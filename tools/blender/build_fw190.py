@@ -818,8 +818,8 @@ def create_materials(texture_dir: str) -> dict[str, bpy.types.Material]:
         "gun_metal": material("gun_metal", (0.055, 0.058, 0.064), roughness=0.38, metallic=0.82),
         "metal_strut": material("metal_strut", (0.145, 0.148, 0.125), roughness=0.46, metallic=0.35),
         "metal_hub": material("metal_hub", (0.068, 0.072, 0.068), roughness=0.44, metallic=0.52),
-        # Realistic oiled steel oleo rod (toned down from mirror chrome per Phase 1 #5)
-        "chrome": material("chrome", (0.44, 0.46, 0.48), roughness=0.26, metallic=0.82),
+        # Satin oiled-steel main-gear oleo rod (no mirror-blue chrome reflection, Spec 0153 EXT-01)
+        "chrome": material("chrome", (0.34, 0.35, 0.36), roughness=0.42, metallic=0.65),
         "tyre": material("tyre", (0.032, 0.031, 0.030), roughness=0.84, metallic=0.0),
         "tyre_tread": material("tyre_tread", (0.060, 0.056, 0.049), roughness=0.93, metallic=0.0),
         "wheel_well": material("wheel_well", (0.125, 0.130, 0.105), roughness=0.68, metallic=0.14, double_sided=True),
@@ -1589,8 +1589,9 @@ def main() -> None:
     build_hinged_surface("FlapR", air_grp["flap_r"], 0.16)
     build_hinged_surface("AileronL", air_grp["aileron_l"], 0.17)
     build_hinged_surface("AileronR", air_grp["aileron_r"], 0.17)
-    build_hinged_surface("ElevatorL", air_grp["elevator_l"], 0.16)
-    build_hinged_surface("ElevatorR", air_grp["elevator_r"], 0.16)
+    elev_l_obj = build_hinged_surface("ElevatorL", air_grp["elevator_l"], 0.16)
+    elev_r_obj = build_hinged_surface("ElevatorR", air_grp["elevator_r"], 0.16)
+    ext_detail.clean_tailplane_and_elevator_hinge(elev_l_obj, elev_r_obj)
 
     fin_rudder_raw = make_mesh_from_islands(
         "FinRudderIntact", air_grp["fin_rudder"], exterior, mats["airframe"],
@@ -1600,8 +1601,15 @@ def main() -> None:
 
     # --- Static painted airframe (ExteriorStatic) ---
     # Keep lower wing skin intact (no obsolete keyhole carving; build_gear.py cuts true A-8 wells cleanly!)
-    # Apply 28-deg EdgeSplit directly so wingtip caps & control-surface cutouts have crisp smooth normals!
-    wing_obj = make_mesh_from_islands("Wing", air_grp["wings"], exterior, mats["airframe"], decimate_ratio=0.19, split_angle_deg=28.0)
+    # Use 36-deg EdgeSplit so 90-deg cutouts split crisply while curved underwing/gear-door skin stays smooth.
+    wing_obj = make_mesh_from_islands("Wing", air_grp["wings"], exterior, mats["airframe"], decimate_ratio=0.19, split_angle_deg=36.0)
+    tailplane_obj = make_mesh_from_islands("Tailplane", air_grp["tailplane"], exterior, mats["airframe"], decimate_ratio=0.19, split_angle_deg=28.0)
+    smooth_tip_painted, flush_nav_hw = ext_detail.rebuild_smooth_wing_and_tail_tips(
+        wing_obj, tailplane_obj, exterior, mats
+    )
+    belly_root_painted = ext_detail.build_wing_root_belly_fairings(
+        fuselage_front, wing_obj, exterior, mats
+    )
 
     # Weld outer nose cowl ring (details_painted island at y>3.15) with inner CowlLip,
     # then open the flat solid inner backplate disc (Spec 0153 EXT-05) so the dark BMW 801
@@ -1643,12 +1651,14 @@ def main() -> None:
     static_painted = [
         wing_obj,
         fin_obj,
-        make_mesh_from_islands("Tailplane", air_grp["tailplane"], exterior, mats["airframe"], decimate_ratio=0.19, split_angle_deg=50.0),
+        tailplane_obj,
         make_mesh_from_islands("WingFillets", air_grp["fillets"], exterior, mats["airframe"], decimate_ratio=0.45, split_angle_deg=42.0),
         cowl_ring_obj,
         make_mesh_from_islands("SpinnerCone", hw_grp["spinner_cone"], exterior, mats["airframe"], decimate_ratio=0.65, split_angle_deg=45.0),
         *mg131_bulge_objs,
         *cowl_gill_painted,
+        *smooth_tip_painted,
+        *belly_root_painted,
     ]
     if other_details_isls:
         det_obj = make_mesh_from_islands("PaintedDetails", other_details_isls, exterior, mats["airframe"], decimate_ratio=0.65, split_angle_deg=38.0)
@@ -1669,12 +1679,9 @@ def main() -> None:
     aerial_only = [isl for isl in hw_grp["pitot_and_aerial"] if isl["ctr"].x <= 4.5]
     if aerial_only:
         hardware_parts.append(make_mesh_from_islands("PitotAerial", aerial_only, exterior, mats["gun_metal"], split_angle_deg=42.0))
-    # Authentic swept-aft FuG 16ZY Morane whip under port wing
+    # Authentic swept-aft FuG 16ZY Morane whip under port wing + flush recessed wingtip nav lights (EXT-08)
     hardware_parts.append(cylinder_between("MoraneWhip", (-2.42, 0.42, -0.27), (-2.42, 0.22, -0.51), 0.005, exterior, mats["dark"], vertices=8))
-    if nav_green_isl:
-        hardware_parts.append(make_mesh_from_islands("NavGreen", nav_green_isl, exterior, mats["starboard_lens"], split_angle_deg=60.0))
-    if nav_red_isl:
-        hardware_parts.append(make_mesh_from_islands("NavRed", nav_red_isl, exterior, mats["port_lens"], split_angle_deg=60.0))
+    hardware_parts.extend(flush_nav_hw)
     if nav_tail_isl:
         nav_t = make_mesh_from_islands("NavTail", nav_tail_isl, exterior, mats["tail_lens"], split_angle_deg=60.0)
         # Seat tail white nav light flush into rudder trailing edge (zero floating dot, #5)

@@ -40,7 +40,7 @@ from PIL import Image, ImageDraw, ImageFilter
 # ---------------------------------------------------------------------------
 
 COL_RLM74 = np.array([58, 66, 61], dtype=np.float32) / 255.0        # RLM 74 Graugrün
-COL_RLM75 = np.array([93, 92, 102], dtype=np.float32) / 255.0       # RLM 75 Grauviolett
+COL_RLM75 = np.array([98, 99, 104], dtype=np.float32) / 255.0       # RLM 75 Grauviolett (neutral grey-violet, avoids navy shadow)
 COL_RLM76 = np.array([156, 170, 179], dtype=np.float32) / 255.0     # RLM 76 Lichtblau
 COL_RLM70 = np.array([30, 36, 30], dtype=np.float32) / 255.0        # RLM 70 Schwarzgrün (spinner)
 COL_RLM02 = np.array([104, 106, 86], dtype=np.float32) / 255.0      # RLM 02 Grau primer / wells
@@ -245,9 +245,9 @@ def build_splinter_plan_mask(u_range=(-5.5, 5.5), v_range=(-5.4, 4.2), ppm=160) 
     # Nose upper cowling & spine
     poly_m([(-0.58, 3.45), (0.58, 3.45), (0.55, 1.85), (0.14, 1.50), (-0.14, 1.50), (-0.55, 1.85)])
     poly_m([(-0.35, -0.85), (0.35, -0.85), (0.30, -2.55), (-0.30, -2.55)])
-    # Tailplane port/starboard angular patches
-    poly_m([(-0.12, -3.45), (-1.95, -3.65), (-1.95, -4.55), (-0.10, -4.55)])
-    poly_m([(0.65, -3.48), (1.95, -3.72), (1.95, -4.52), (0.85, -4.52)])
+    # Tailplane port/starboard balanced RLM 74/75 splinter (avoids stark dark starboard root contrast, EXT-03)
+    poly_m([(-0.10, -3.45), (-1.22, -3.62), (-1.08, -4.55), (-0.10, -4.55)])
+    poly_m([(0.10, -3.45), (1.22, -3.62), (1.08, -4.55), (0.10, -4.55)])
 
     img = img.filter(ImageFilter.GaussianBlur(0.028 * ppm))
     return np.asarray(img, dtype=np.float32) / 255.0
@@ -287,6 +287,44 @@ def build_side_camo_masks(side: int, u_range=(-5.4, 4.2), v_range=(-1.0, 1.8), p
         np.asarray(img75, dtype=np.float32) / 255.0,
         np.asarray(img74, dtype=np.float32) / 255.0,
     )
+
+
+def build_side_mottle_masks(
+    side: int, u_range=(-5.4, 4.2), v_range=(-1.0, 1.8), ppm=220
+) -> tuple[np.ndarray, np.ndarray]:
+    """Synthesize genuine soft-feathered Luftwaffe spraygun airbrush mottle clouds (zero grid pixels!)."""
+    u0, u1 = u_range
+    v0, v1 = v_range
+    W = int(round((u1 - u0) * ppm))
+    H = int(round((v1 - v0) * ppm))
+    rng = np.random.default_rng(19044 if side > 0 else 19088)
+
+    def _spray_layer(n_clouds: int, r_range: tuple[float, float], blur_m: float, alpha_hi: int) -> np.ndarray:
+        img = Image.new("L", (W, H), 0)
+        d = ImageDraw.Draw(img)
+        for _ in range(n_clouds):
+            # Cluster spray dabs organically along fuselage & fin sides (-4.85..+2.95, Z=-0.22..+1.35)
+            yc = float(rng.uniform(-4.85, 2.95))
+            zc = float(rng.uniform(-0.20, 0.58 if yc > -3.55 else 1.38))
+            rx = float(rng.uniform(r_range[0], r_range[1])) * float(rng.uniform(0.75, 1.55))
+            rz = float(rng.uniform(r_range[0], r_range[1])) * float(rng.uniform(0.70, 1.35))
+            # Soft irregular blotch made of 2-3 overlapping offset ellipses
+            for _sub in range(int(rng.integers(2, 4))):
+                oy = yc + float(rng.uniform(-rx * 0.45, rx * 0.45))
+                oz = zc + float(rng.uniform(-rz * 0.45, rz * 0.45))
+                srx = rx * float(rng.uniform(0.55, 1.05))
+                srz = rz * float(rng.uniform(0.55, 1.05))
+                px0, px1 = (oy - srx - u0) * ppm, (oy + srx - u0) * ppm
+                py0, py1 = (v1 - (oz + srz)) * ppm, (v1 - (oz - srz)) * ppm
+                val = int(rng.integers(int(alpha_hi * 0.55), alpha_hi))
+                d.ellipse([px0, py0, px1, py1], fill=val)
+        img = img.filter(ImageFilter.GaussianBlur(blur_m * ppm))
+        return np.asarray(img, dtype=np.float32) / 255.0
+
+    # Multi-scale feathered spray clouds: broad soft mist + organic medium blotches
+    m75 = np.clip(_spray_layer(160, (0.055, 0.145), 0.052, 225) * 0.72 + _spray_layer(90, (0.035, 0.085), 0.032, 180) * 0.48, 0.0, 1.0)
+    m74 = np.clip(_spray_layer(120, (0.045, 0.120), 0.046, 215) * 0.68 + _spray_layer(75, (0.030, 0.075), 0.028, 175) * 0.45, 0.0, 1.0)
+    return m75, m74
 
 
 def sample_2d(
@@ -406,27 +444,23 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     # Start from RLM 76 Lichtblau everywhere
     albedo = np.broadcast_to(COL_RLM76, (H, W, 3)).copy()
 
-    # Fuselage & fin sprayed mottle on RLM 76 sides (soft feathered airbrush transition, never blocky)
+    # Soft-feathered 2D airbrush spraygun mottle (replaces blocky 3D grid lattice noise, EXT-09)
+    mot75_stbd, mot74_stbd = build_side_mottle_masks(+1, side_u, side_v)
+    mot75_port, mot74_port = build_side_mottle_masks(-1, side_u, side_v)
+    mottle_field_75 = np.where(X >= 0.0, sample_2d(mot75_stbd, Y, Z, side_u, side_v), sample_2d(mot75_port, Y, Z, side_u, side_v))
+    mottle_field_74 = np.where(X >= 0.0, sample_2d(mot74_stbd, Y, Z, side_u, side_v), sample_2d(mot74_port, Y, Z, side_u, side_v))
+    del mot75_stbd, mot74_stbd, mot75_port, mot74_port
+
+    # Fuselage & fin sprayed mottle on RLM 76 sides (zero pale rectangular box behind 170393!)
     fuse_mottle_env = np.where(
         is_fuse_or_fin & (np.abs(Nx) > 0.25) & (Y < 3.12),
-        smoothstep(-0.34, 0.16, Z) * (1.0 - smoothstep(0.45, 0.72, Z) * 0.30),
+        smoothstep(-0.32, 0.16, Z) * (1.0 - smoothstep(0.45, 0.72, Z) * 0.28),
         0.0,
     )
-    # Keep upper fin Werknummer zone gently lighter RLM 76 mist so "170393" stays clearly legible
-    wn_clear = np.where(
-        (tag == 7) & (Y > -4.40) & (Y < -3.86) & (Z > 0.80) & (Z < 1.01),
-        0.48,
-        1.0,
-    )
-    fin_mottle_boost = np.where((tag == 7) | ((tag == 2) & (absX < 0.14)), 0.10, 0.0)
-    m75_raw = m_75_a * 0.54 + m_75_b * 0.30 + m_mist * 0.16 + 0.10 * m_cluster + fin_mottle_boost
-    m74_raw = m_74_a * 0.52 + m_74_b * 0.30 + m_mist * 0.18 + 0.08 * m_cluster + fin_mottle_boost
-    # Wide soft airbrush ramp (0.40..0.78) + gentle mist veil eliminates hard pixelated edges
-    mottle_field_75 = 0.22 * smoothstep(0.32, 0.68, m75_raw) + 0.78 * smoothstep(0.46, 0.79, m75_raw)
-    mottle_field_74 = 0.18 * smoothstep(0.36, 0.72, m74_raw) + 0.82 * smoothstep(0.52, 0.83, m74_raw)
-
-    m75_w = fuse_mottle_env * wn_clear * mottle_field_75 * 0.72
-    m74_w = fuse_mottle_env * wn_clear * mottle_field_74 * 0.62
+    # Naturally slightly airier mottle density on upper fin so Werknummer 170393 reads cleanly without any backing box
+    fin_scale = np.where((tag == 7) | ((tag == 2) & (absX < 0.14)), 0.72, 1.0)
+    m75_w = fuse_mottle_env * fin_scale * mottle_field_75 * 0.74
+    m74_w = fuse_mottle_env * fin_scale * mottle_field_74 * 0.58
     albedo = albedo * (1.0 - m75_w[:, :, None]) + COL_RLM75 * m75_w[:, :, None]
     albedo = albedo * (1.0 - m74_w[:, :, None]) + COL_RLM74 * m74_w[:, :, None]
 
@@ -438,8 +472,8 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     )
     # Keep lower cowl / belly clean RLM 76
     upper_fuse_w = np.where(is_fuse_or_fin & (Z < -0.10) & (Nz < 0.15), 0.0, upper_fuse_w)
-    # Keep entire vertical fin & rudder mottled/camo (fin sides are RLM 76+mottle, spine RLM 74/75)
-    upper_fuse_w = np.where((tag == 7) | ((tag == 2) & (absX < 0.14)), side_75 * 0.65 * wn_clear, upper_fuse_w)
+    # Keep vertical fin & rudder softly mottled without any sharp rectangular sticker box
+    upper_fuse_w = np.where((tag == 7) | ((tag == 2) & (absX < 0.14)), side_75 * 0.52, upper_fuse_w)
 
     # Wrap upper wing & horizontal tailplane camouflage cleanly over the rounded leading edge
     # down to the lower stagnation curvature (eliminates light RLM 76 leading-edge stripe, EXT-03)
@@ -801,27 +835,27 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     roughness += 0.02 * marking_mask * up_exposure
     metallic = np.full((H, W), 0.025, dtype=np.float32)
 
-    # --- A. BMW 801 lateral & lower cowl exhaust staining (sweeps from gills/exhausts Y=1.45..2.0 across fillet & wing root) ---
-    ex_t = np.clip((1.95 - Y) / 2.85, 0.0, 1.0)
-    ex_z_center = -0.18 - 0.18 * (ex_t ** 1.1)
-    ex_half_h = 0.08 + 0.20 * (ex_t ** 0.85)
-    in_ex_y = smoothstep(2.05, 1.72, Y) * (1.0 - smoothstep(-0.20, -1.05, Y))
-    on_ex_zone = ((tag == 0) | (tag == 1)) & (absX > 0.30) & (absX < 0.88) & (Y < 2.10) & (Y > -1.10)
+    # --- A. Subtle realistic lower-fillet BMW 801 exhaust staining (no dark smudge band across upper fillet, EXT-09) ---
+    ex_t = np.clip((1.95 - Y) / 2.65, 0.0, 1.0)
+    ex_z_center = -0.32 - 0.10 * (ex_t ** 1.1)
+    ex_half_h = 0.065 + 0.12 * (ex_t ** 0.85)
+    in_ex_y = smoothstep(2.02, 1.72, Y) * (1.0 - smoothstep(-0.10, -0.90, Y))
+    on_ex_zone = ((tag == 0) | (tag == 1)) & (absX > 0.34) & (absX < 0.72) & (Y < 2.05) & (Y > -0.95) & (Z < -0.05)
     dz_ex = (Z - ex_z_center) / ex_half_h
-    ex_turb = 0.82 + 0.32 * n_stream + 0.15 * (n_fine - 0.5)
+    ex_turb = 0.82 + 0.28 * n_stream + 0.14 * (n_fine - 0.5)
 
     soot_halo = np.where(
         on_ex_zone,
-        in_ex_y * np.exp(-0.65 * dz_ex * dz_ex) * (1.0 - 0.44 * ex_t) * ex_turb * 0.68,
+        in_ex_y * np.exp(-0.80 * dz_ex * dz_ex) * (1.0 - 0.48 * ex_t) * ex_turb * 0.34,
         0.0,
     )
-    soot_halo = np.clip(soot_halo, 0.0, 0.64)
+    soot_halo = np.clip(soot_halo, 0.0, 0.32)
     soot_dark = np.where(
         on_ex_zone,
-        in_ex_y * np.exp(-1.55 * dz_ex * dz_ex) * (1.0 - 0.44 * ex_t) * ex_turb * 0.78,
+        in_ex_y * np.exp(-1.90 * dz_ex * dz_ex) * (1.0 - 0.48 * ex_t) * ex_turb * 0.38,
         0.0,
     )
-    soot_dark = np.clip(soot_dark, 0.0, 0.76)
+    soot_dark = np.clip(soot_dark, 0.0, 0.36)
 
     # Upper MG 131 cowling gun-trough soot wisps (|X|=0.11..0.20, Y=1.80..3.15, Z>0.36)
     mg131_soot = np.where(
@@ -862,10 +896,11 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     chip_grain = 0.35 * n_fine + 0.42 * n_micro + 0.23 * n_ultra
     chip_cluster = smoothstep(0.42, 0.74, n_mid * 0.70 + n_broad * 0.30)
     root_bias = np.clip(fillet_hug * 0.80 + root_falloff * 0.34, 0.0, 1.0)
+    # Subtle walkway root scuffing only (eliminates noisy white flecks on port wing-root fillet, EXT-09)
     chip_root = np.where(
-        port_root,
-        smoothstep(0.64, 0.76, chip_grain + 0.08 * root_bias) * root_bias * (0.45 + 0.55 * chip_cluster),
-        np.where(stbd_root, smoothstep(0.70, 0.80, chip_grain) * root_bias * 0.35, 0.0),
+        port_root & (Y > -0.10) & (Y < 0.65),
+        smoothstep(0.72, 0.82, chip_grain + 0.04 * root_bias) * root_bias * (0.35 + 0.45 * chip_cluster) * 0.45,
+        np.where(stbd_root & (Y > -0.10) & (Y < 0.55), smoothstep(0.75, 0.84, chip_grain) * root_bias * 0.25, 0.0),
     )
     chip_panel = np.where(
         (wear_edge_prox > 0.05) & (Y < 3.04),
@@ -938,13 +973,20 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     cavity_s = np.asarray(cav_img.filter(ImageFilter.GaussianBlur(0.60)), dtype=np.float32) / 255.0
     del cav_img, cavity
 
-    # Keep outer nose-ring cowling joint clean (eliminate wavy AO seam around Y=3.15)
+    # Keep outer nose-ring cowling joint, wing-root fillets & tailplane clean in AO (EXT-03 / EXT-09)
     is_outer_nose_seam = ((tag == 0) | (tag == 1)) & (Y > 3.06) & (Y < 3.24) & (np.hypot(X, Z + 0.02) > 0.44)
+    is_wing_fillet_top = (tag == 1) & (absX > 0.42) & (absX < 0.90) & (Y > -0.25) & (Y < 2.15) & (Nz > 0.15)
+    is_tail_surf = (tag == 8) | ((tag == 2) & (absX >= 0.14))
     ao_clean = np.where(is_outer_nose_seam, np.maximum(ao_4k, 0.90), ao_4k)
-    ao_lifted = 0.20 + 0.80 * np.clip(ao_clean, 0.0, 1.0)
+    ao_clean = np.where(is_wing_fillet_top, np.maximum(ao_clean, 0.84), ao_clean)
+    ao_clean = np.where(is_tail_surf & (Nz > 0.35), np.maximum(ao_clean, 0.84), ao_clean)
+    # Darken recessed horizontal elevator hinge cove faces so vertical hinge lips never glare white (EXT-03)
+    is_elev_hinge_wall = is_tail_surf & (Y > -4.16) & (Y < -4.08) & (np.abs(Nz) < 0.45)
+    ao_lifted = 0.22 + 0.78 * np.clip(ao_clean, 0.0, 1.0)
     combined_ao = np.clip(ao_lifted * cavity_s, 0.0, 1.0)
     albedo *= (0.78 + 0.22 * cavity_s)[:, :, None]
     albedo *= (0.86 + 0.14 * ao_lifted)[:, :, None]
+    albedo = np.where(is_elev_hinge_wall[:, :, None], albedo * 0.42, albedo)
     roughness = np.clip(roughness + (1.0 - cavity_s) * 0.20, 0.15, 0.96)
 
     # =========================================================================

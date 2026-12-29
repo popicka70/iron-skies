@@ -283,22 +283,23 @@ def build_cowl_gills_and_exhausts(
         return abs(h.x) if h is not None else fallback
 
     for side, sfx in ((-1, "L"), (1, "R")):
-        # 1. Five authentic Fw 190 A-8 stamped painted cowling louvers (y = 1.48..1.85, z = 0.01..0.33)
-        #    with narrow recessed dark cooling slots tucked cleanly behind each slat trailing edge.
-        n_vanes = 5
-        z_steps = [0.015 + 0.310 * k / 7.0 for k in range(8)]
+        # 1. Six authentic Fw 190 A-8 stamped painted cowling louvers (y = 1.46..1.86, z = 0.01..0.33)
+        #    with crisp narrow recessed dark cooling slots (1.0 cm) tucked behind sculpted painted slats
+        #    so they read as stamped sheet-metal cooling gills rather than flat black barcode stripes.
+        n_vanes = 6
+        z_steps = [0.012 + 0.316 * k / 7.0 for k in range(8)]
         for vi in range(n_vanes):
-            y_lead = 1.845 - vi * 0.072
+            y_lead = 1.855 - vi * 0.062
             y_trail = y_lead - 0.044
-            # Narrow recessed dark slot strictly behind the louver trailing lip (width ~1.8 cm)
+            # Narrow recessed dark slot tucked strictly behind the louver trailing lip (1.0 cm wide)
             y_slot0 = y_trail + 0.002
-            y_slot1 = y_trail - 0.018
+            y_slot1 = y_trail - 0.010
             sl_v: list[tuple[float, float, float]] = []
             for z in z_steps:
                 y_off = (z - 0.17) * 0.032
                 ys0, ys1 = y_slot0 + y_off, y_slot1 + y_off
-                sl_v.append((side * (surf_x(side, ys0, z) + 0.0022), ys0, z))
-                sl_v.append((side * (surf_x(side, ys1, z) + 0.0022), ys1, z))
+                sl_v.append((side * (surf_x(side, ys0, z) + 0.0018), ys0, z))
+                sl_v.append((side * (surf_x(side, ys1, z) + 0.0018), ys1, z))
             sl_f = []
             for k in range(len(z_steps) - 1):
                 a, b, c, d = 2 * k, 2 * k + 1, 2 * (k + 1) + 1, 2 * (k + 1)
@@ -307,25 +308,27 @@ def build_cowl_gills_and_exhausts(
                 mesh_object(f"CowlVentSlot_{sfx}_{vi}", sl_v, sl_f, exterior, mats["exhaust_bore"], smooth=True, split_angle_deg=60.0)
             )
 
-            # Painted flush-tapered aerodynamic louver slat conforming cleanly to curved cowling skin
+            # Painted flush-tapered aerodynamic louver slat with sculpted bevel relief catching daylight
             vane_rings: list[list[tuple[float, float, float]]] = []
             for k, z in enumerate(z_steps):
-                # Smoothly taper slat relief to zero at top & bottom ends like stamped sheet metal
-                t_end = math.sin(math.pi * k / (len(z_steps) - 1)) ** 0.55
+                t_end = math.sin(math.pi * k / (len(z_steps) - 1)) ** 0.50
                 y_off = (z - 0.17) * 0.032
                 yl, yt = y_lead + y_off, y_trail + y_off
+                ym = 0.45 * yl + 0.55 * yt
                 xl = surf_x(side, yl, z)
+                xm = surf_x(side, ym, z)
                 xt = surf_x(side, yt, z)
-                lift = 0.0105 * t_end + 0.0015
+                lift = 0.0135 * t_end + 0.0018
                 vane_rings.append([
-                    (side * (xl + 0.001), yl, z),
+                    (side * (xl + 0.0012), yl, z),
+                    (side * (xm + lift * 0.78), ym, z),
                     (side * (xt + lift), yt, z),
                     (side * (xt + max(0.001, lift - 0.0045)), yt, z),
                     (side * (xl - 0.004), yl, z),
                 ])
             painted_parts.append(
                 _loft_closed_rings(
-                    f"CowlLouver_{sfx}_{vi}", vane_rings, exterior, mats["airframe"], split_deg=42.0
+                    f"CowlLouver_{sfx}_{vi}", vane_rings, exterior, mats["airframe"], split_deg=36.0
                 )
             )
 
@@ -650,93 +653,90 @@ def build_exterior_cockpit_and_canopy(
     legacy_parts: list[bpy.types.Object] = []
     hood_parts: list[bpy.types.Object] = []
 
-    # 1. Heavy armored windscreen frame posts meeting sliding hood front arch flush (zero V-notch! #2 EXT-04)
+    # 1. Clean armored windscreen pillars meeting CanopyHoodFrame front arch flush (NO stray crossbar,
+    #    NO V-notch, and ONE single flush canopy sill strip instead of stacked double rails! Spec 0153 EXT-04)
+    ws_bvh = _bvh_from_objects([canopy_windscreen])
     for side, sfx in ((-1, "L"), (1, "R")):
-        p_bot = Vector((side * 0.188, 0.835, 0.722))
-        p_top = Vector((side * 0.162, 0.396, 0.942))
+        # Armored front windshield pillars anchored flush at bottom cowl corner & directly into CanopyHoodFrame front arch
+        p_bot = Vector((side * 0.184, 0.836, 0.720))
+        p_top = Vector((side * 0.158, 0.400, 0.946))
         legacy_parts.append(
-            cylinder_between(f"WindscreenPillar_{sfx}", p_bot, p_top, 0.016, exterior, mats["airframe"], vertices=8)
+            cylinder_between(f"WindscreenPillar_{sfx}", p_bot, p_top, 0.0155, exterior, mats["airframe"], vertices=8)
         )
-        # Sleek flush-seated fixed windscreen sill rail (tucked tight to fuselage contour)
-        p_sill_f = Vector((side * 0.270, 0.832, 0.696))
-        p_sill_r = Vector((side * 0.299, 0.398, 0.486))
-        legacy_parts.append(
-            cylinder_between(f"WindscreenSill_{sfx}", p_sill_f, p_sill_r, 0.011, exterior, mats["airframe"], vertices=8)
-        )
-        # Flush-seated sleek sliding hood lower rail inside CanopyHood (tucked tight into sill seam)
+        # Single thin flush lower windscreen quarter-glass bead hugging exact Canopy bottom edge
+        sill_pts = []
+        for k in range(5):
+            yk = 0.834 - k * (0.834 - 0.400) / 4.0
+            h = ws_bvh.find_nearest(Vector((side * 0.30, yk, 0.48 + 0.21 * (1.0 - k / 4.0))))[0]
+            if h is not None:
+                sill_pts.append(Vector((side * (abs(h.x) - 0.002), yk, h.z + 0.002)))
+        for a_p, b_p in zip(sill_pts, sill_pts[1:]):
+            legacy_parts.append(cylinder_between(f"WindscreenSill_{sfx}", a_p, b_p, 0.0075, exterior, mats["airframe"], vertices=6))
+        # Single slim flush sliding-hood lower edge strip tucked cleanly along fuselage cutout (NO stacked double rails!)
         hood_parts.append(
             cylinder_between(
                 f"HoodFlushRail_{sfx}",
-                Vector((side * 0.298, 0.398, 0.486)),
-                Vector((side * 0.271, -0.875, 0.512)),
-                0.0095,
+                Vector((side * 0.296, 0.398, 0.486)),
+                Vector((side * 0.268, -0.875, 0.512)),
+                0.0072,
                 exterior,
                 mats["airframe"],
                 vertices=8,
             )
         )
-    # Curved heavy armored windscreen top transom header seated flush against CanopyHood front arch
-    hdr_pts = [
-        Vector((-0.244, 0.395, 0.848)),
-        Vector((-0.162, 0.396, 0.942)),
-        Vector((0.0, 0.396, 0.958)),
-        Vector((0.162, 0.396, 0.942)),
-        Vector((0.244, 0.395, 0.848)),
-    ]
-    for a_p, b_p in zip(hdr_pts, hdr_pts[1:]):
-        legacy_parts.append(cylinder_between("WindscreenHeader", a_p, b_p, 0.016, exterior, mats["airframe"], vertices=8))
-    # Lower front armored windscreen coaming bar
+    # Lower front armored windscreen coaming bar (CanopyHoodFrame supplies the curved upper front arch — no flat WindscreenHeader!)
     legacy_parts.append(
-        cylinder_between("WindscreenFrontBar", Vector((-0.198, 0.836, 0.720)), Vector((0.198, 0.836, 0.720)), 0.015, exterior, mats["airframe"], vertices=8)
+        cylinder_between("WindscreenFrontBar", Vector((-0.194, 0.836, 0.720)), Vector((0.194, 0.836, 0.720)), 0.014, exterior, mats["airframe"], vertices=8)
     )
     # Clean slim aerial lead-in ferrule on top of blown canopy (replaces chunky black mgg8 pebble!)
     hood_parts.append(
         cylinder_between("CanopyAerialFerrule", Vector((0.0, -0.250, 0.934)), Vector((0.0, -0.250, 0.958)), 0.0055, exterior, mats["gun_metal"], vertices=8)
     )
 
-    # 2. Sealed opaque RLM 66 exterior cockpit tub (blocks looking straight through the floor!)
-    #    Bottom pan sits at z=-0.26 well inside FuselageCenter (z_min=-0.82), walls rise to z=0.49
-    legacy_parts.append(box("ExtCkpFloor", (0.0, -0.10, -0.26), (0.64, 1.48, 0.04), exterior, mats["interior"]))
-    legacy_parts.append(box("ExtCkpWallL", (-0.31, -0.10, 0.10), (0.04, 1.48, 0.74), exterior, mats["interior"]))
-    legacy_parts.append(box("ExtCkpWallR", (0.31, -0.10, 0.10), (0.04, 1.48, 0.74), exterior, mats["interior"]))
-    legacy_parts.append(box("ExtCkpBulkheadFwd", (0.0, 0.64, 0.14), (0.64, 0.04, 0.82), exterior, mats["cockpit_dark"]))
-    legacy_parts.append(box("ExtCkpBulkheadAft", (0.0, -0.82, 0.14), (0.58, 0.04, 0.80), exterior, mats["interior"]))
-    # Side consoles visible through exterior canopy
-    legacy_parts.append(box("ExtConsoleL", (-0.23, -0.02, 0.18), (0.14, 1.05, 0.24), exterior, mats["cockpit_dark"]))
-    legacy_parts.append(box("ExtConsoleR", (0.23, -0.02, 0.18), (0.14, 1.05, 0.24), exterior, mats["cockpit_dark"]))
+    # 2. Sealed, solid, opaque RLM 66 exterior cockpit interior (authentic seat, consoles, crash pad, floor —
+    #    prevents seeing far wing markings through a hollow cockpit from side 3/4 views, EXT-04!)
+    legacy_parts.append(box("ExtCkpFloor", (0.0, -0.08, 0.06), (0.60, 1.50, 0.06), exterior, mats["interior"]))
+    legacy_parts.append(box("ExtCkpWallL", (-0.294, -0.08, 0.27), (0.045, 1.50, 0.46), exterior, mats["interior"]))
+    legacy_parts.append(box("ExtCkpWallR", (0.294, -0.08, 0.27), (0.045, 1.50, 0.46), exterior, mats["interior"]))
+    legacy_parts.append(box("ExtCkpBulkheadFwd", (0.0, 0.64, 0.28), (0.62, 0.04, 0.68), exterior, mats["cockpit_dark"]))
+    legacy_parts.append(box("ExtCkpBulkheadAft", (0.0, -0.82, 0.28), (0.56, 0.05, 0.64), exterior, mats["interior"]))
+    # Raised authentic wrap-around side consoles filling interior to sill line
+    legacy_parts.append(box("ExtConsoleL", (-0.215, 0.04, 0.30), (0.16, 0.96, 0.24), exterior, mats["cockpit_dark"]))
+    legacy_parts.append(box("ExtConsoleR", (0.215, 0.04, 0.30), (0.16, 0.96, 0.24), exterior, mats["cockpit_dark"]))
 
-    # Forward instrument panel shroud + coaming deck + sleek Revi 16B gunsight
-    legacy_parts.append(box("ExtInstCoaming", (0.0, 0.62, 0.62), (0.46, 0.34, 0.08), exterior, mats["cockpit_dark"]))
-    legacy_parts.append(box("ExtInstPanelUpper", (0.0, 0.48, 0.50), (0.44, 0.05, 0.22), exterior, mats["cockpit_dark"]))
-    legacy_parts.append(box("ExtInstPanelLower", (0.0, 0.52, 0.28), (0.32, 0.05, 0.24), exterior, mats["cockpit_dark"]))
+    # Forward instrument panel shroud + dark curved leather crash pad + sleek Revi 16B gunsight
+    legacy_parts.append(box("ExtInstCoaming", (0.0, 0.62, 0.65), (0.50, 0.36, 0.11), exterior, mats["cockpit_dark"]))
+    legacy_parts.append(box("ExtCrashPad", (0.0, 0.51, 0.705), (0.44, 0.055, 0.045), exterior, mats["leather"]))
+    legacy_parts.append(box("ExtInstPanelUpper", (0.0, 0.48, 0.54), (0.48, 0.06, 0.28), exterior, mats["cockpit_dark"]))
+    legacy_parts.append(box("ExtInstPanelLower", (0.0, 0.52, 0.30), (0.36, 0.06, 0.28), exterior, mats["cockpit_dark"]))
     # Revi 16B body & small angled tinted reflector glass
-    legacy_parts.append(box("ExtReviBody", (0.0, 0.52, 0.69), (0.068, 0.11, 0.052), exterior, mats["cockpit_dark"]))
-    revi_g = box("ExtReviGlass", (0.0, 0.495, 0.742), (0.056, 0.004, 0.058), exterior, mats["glass"])
+    legacy_parts.append(box("ExtReviBody", (0.0, 0.52, 0.73), (0.064, 0.10, 0.050), exterior, mats["cockpit_dark"]))
+    revi_g = box("ExtReviGlass", (0.0, 0.495, 0.782), (0.052, 0.004, 0.054), exterior, mats["glass"])
     revi_g.rotation_euler = (math.radians(-45.0), 0.0, 0.0)
     bpy.context.view_layer.update()
     revi_g.data.transform(revi_g.matrix_world)
     revi_g.matrix_world = Matrix.Identity(4)
     legacy_parts.append(revi_g)
 
-    # Pilot seat bucket, tan seat pad & KG 13B stick silhouette
-    legacy_parts.append(box("ExtSeatPan", (0.0, -0.26, -0.04), (0.40, 0.38, 0.05), exterior, mats["interior"]))
-    legacy_parts.append(box("ExtSeatPad", (0.0, -0.26, 0.00), (0.36, 0.34, 0.04), exterior, mats["leather"]))
-    seat_back = box("ExtSeatBack", (0.0, -0.45, 0.24), (0.38, 0.045, 0.52), exterior, mats["interior"])
+    # Raised full-height opaque pilot seat bucket, side bolsters, tan pad & KG 13B stick silhouette
+    legacy_parts.append(box("ExtSeatPan", (0.0, -0.22, 0.14), (0.44, 0.40, 0.07), exterior, mats["interior"]))
+    legacy_parts.append(box("ExtSeatPad", (0.0, -0.22, 0.19), (0.38, 0.34, 0.05), exterior, mats["leather"]))
+    seat_back = box("ExtSeatBack", (0.0, -0.44, 0.36), (0.44, 0.06, 0.50), exterior, mats["interior"])
     seat_back.rotation_euler = (math.radians(-14.0), 0.0, 0.0)
     bpy.context.view_layer.update()
     seat_back.data.transform(seat_back.matrix_world)
     seat_back.matrix_world = Matrix.Identity(4)
     legacy_parts.append(seat_back)
     legacy_parts.append(
-        cylinder_between("ExtStick", Vector((0.0, 0.08, -0.24)), Vector((0.0, 0.02, 0.26)), 0.015, exterior, mats["cockpit_dark"], vertices=8)
+        cylinder_between("ExtStick", Vector((0.0, 0.14, 0.08)), Vector((0.0, 0.08, 0.42)), 0.015, exterior, mats["cockpit_dark"], vertices=8)
     )
 
     # 3. Authentic Fw 190 A-8 sloped Kopfpanzer headrest armor & aft deck (slides with CanopyHood!)
-    #    Positioned strictly inside CanopyHoodGlass (z_max ~ 0.92 at y=-0.35, 0.86 at y=-0.65)
+    #    Meets ExtSeatBack cleanly with zero open gap below Kopfpanzer!
     kp_rings = []
     for t_h, y_c, z_c, hw in (
-        (0.0, -0.58, 0.50, 0.175),
-        (0.5, -0.49, 0.67, 0.145),
+        (0.0, -0.58, 0.48, 0.185),
+        (0.5, -0.49, 0.66, 0.150),
         (1.0, -0.40, 0.835, 0.105),
     ):
         th = 0.018
@@ -746,9 +746,9 @@ def build_exterior_cockpit_and_canopy(
             (hw, y_c - th, z_c),
             (-hw, y_c - th, z_c),
         ])
-    hood_parts.append(_loft_closed_rings("ExtKopfpanzer", kp_rings, exterior, mats["cockpit_dark"], split_deg=35.0))
+    hood_parts.append(_loft_closed_rings("ExtKopfpanzer", kp_rings, exterior, mats["interior"], split_deg=35.0))
     # Quilted leather head pad on front face of Kopfpanzer
-    pad = box("ExtHeadrestPad", (0.0, -0.445, 0.725), (0.17, 0.042, 0.135), exterior, mats["leather"])
+    pad = box("ExtHeadrestPad", (0.0, -0.445, 0.725), (0.165, 0.040, 0.130), exterior, mats["leather"])
     pad.rotation_euler = (math.radians(-26.0), 0.0, 0.0)
     bpy.context.view_layer.update()
     pad.data.transform(pad.matrix_world)
@@ -756,10 +756,10 @@ def build_exterior_cockpit_and_canopy(
     hood_parts.append(pad)
     # Rear tubular armor bracing strut running aft into sliding canopy deck
     hood_parts.append(
-        cylinder_between("ExtKopfpanzerStrut", Vector((0.0, -0.46, 0.76)), Vector((0.0, -0.82, 0.55)), 0.016, exterior, mats["cockpit_dark"], vertices=8)
+        cylinder_between("ExtKopfpanzerStrut", Vector((0.0, -0.46, 0.76)), Vector((0.0, -0.82, 0.55)), 0.015, exterior, mats["cockpit_dark"], vertices=8)
     )
-    # Sealed aft deck shelf inside rear sliding canopy
-    hood_parts.append(box("ExtAftCanopyDeck", (0.0, -0.71, 0.505), (0.48, 0.34, 0.03), exterior, mats["interior"]))
+    # Sealed full-width aft deck shelf inside rear sliding canopy
+    hood_parts.append(box("ExtAftCanopyDeck", (0.0, -0.68, 0.495), (0.54, 0.40, 0.04), exterior, mats["interior"]))
 
     return legacy_parts, hood_parts
 
@@ -810,3 +810,234 @@ def clean_manifold_control_surface(obj: bpy.types.Object) -> None:
     bm.to_mesh(obj.data)
     bm.free()
     obj.data.update()
+
+
+# ---------------------------------------------------------------------------
+# EXT-08 / EXT-01 / EXT-03: Smooth wing/tail tips, belly root fairings & elevator hinge
+# ---------------------------------------------------------------------------
+
+
+def rebuild_smooth_wing_and_tail_tips(
+    wing_obj: bpy.types.Object,
+    tailplane_obj: bpy.types.Object,
+    exterior: bpy.types.Collection,
+    mats: dict[str, bpy.types.Material],
+) -> tuple[list[bpy.types.Object], list[bpy.types.Object]]:
+    """Replace stepped/notched mgg8 wingtips and tailplane tips with smooth rounded airfoil caps.
+
+    Returns ``(painted_tip_parts, nav_light_parts)``. Preserves exact 10.507 m span and
+    3.746 m tailplane span while seating flush teardrop red/green nav lights into the smooth
+    wingtip leading shoulders (zero stepped shelf or floating beads, Spec 0153 EXT-08).
+    """
+    painted_parts: list[bpy.types.Object] = []
+    nav_parts: list[bpy.types.Object] = []
+
+    bvh_w = _bvh_from_objects([wing_obj])
+    bvh_t = _bvh_from_objects([tailplane_obj])
+
+    def _sample_airfoil_section(bvh: BVHTree, x_cut: float, y_te: float, y_le: float, z_mid_fb: float, half_t_fb: float):
+        """Sample smooth upper/lower airfoil envelope (y, z_top, z_bot) along chord."""
+        pts = []
+        n_c = 13
+        for i in range(n_c):
+            # Cosine clustering toward leading & trailing edges for crisp rounded airfoil nose
+            u = 0.5 * (1.0 - math.cos(math.pi * i / (n_c - 1)))
+            y = y_te + u * (y_le - y_te)
+            ht = bvh.ray_cast(Vector((x_cut, y, 2.0)), Vector((0.0, 0.0, -1.0)), 4.0)[0]
+            hb = bvh.ray_cast(Vector((x_cut, y, -2.0)), Vector((0.0, 0.0, 1.0)), 4.0)[0]
+            if ht is not None and hb is not None and ht.z > hb.z:
+                zt, zb = ht.z, hb.z
+            else:
+                # Smooth NACA-like thickness fallback near exact TE/LE endpoints
+                th = half_t_fb * max(0.08, math.sin(math.pi * u) ** 0.72)
+                zt, zb = z_mid_fb + th, z_mid_fb - th
+            pts.append((u, zt, zb))
+        return pts
+
+    # 1. Trim stepped mgg8 wingtips cleanly outside |X| = 4.935 (outboard of Aileron end at 4.92)
+    bm_w = bmesh.new()
+    bm_w.from_mesh(wing_obj.data)
+    for side in (-1.0, 1.0):
+        bmesh.ops.bisect_plane(
+            bm_w,
+            geom=[*bm_w.verts, *bm_w.edges, *bm_w.faces],
+            plane_co=(side * 4.935, 0.0, 0.0),
+            plane_no=(side, 0.0, 0.0),
+            clear_outer=True,
+        )
+    bm_w.to_mesh(wing_obj.data)
+    bm_w.free()
+    wing_obj.data.update()
+
+    # Loft smooth elliptical Fw 190 A-8 wingtip caps (|X| = 4.928 -> 5.2535 m, exact 10.507 m span)
+    for side, sfx in ((-1.0, "L"), (1.0, "R")):
+        y_te0, y_le0 = 0.340, 1.622
+        sec = _sample_airfoil_section(bvh_w, side * 4.930, y_te0, y_le0, 0.070, 0.062)
+        z_root_mid = 0.5 * (sec[6][1] + sec[6][2])
+        # Smooth elliptical tip stations: (t_span 0..1, y_te, y_le, thick_scale, dihedral_dz)
+        stations = [
+            (0.00, 0.340, 1.622, 1.00, 0.000),
+            (0.22, 0.355, 1.612, 0.96, 0.006),
+            (0.45, 0.395, 1.585, 0.87, 0.013),
+            (0.68, 0.468, 1.530, 0.72, 0.020),
+            (0.84, 0.565, 1.450, 0.52, 0.025),
+            (0.94, 0.675, 1.345, 0.32, 0.029),
+            (1.00, 0.810, 1.190, 0.11, 0.032),
+        ]
+        rings: list[list[tuple[float, float, float]]] = []
+        for ts, yte, yle, tscale, dz in stations:
+            x = side * (4.928 + ts * (5.2535 - 4.928))
+            ring: list[tuple[float, float, float]] = []
+            # Upper surface TE -> LE, then lower surface LE -> TE (closed airfoil ring)
+            for u, zt, zb in sec:
+                y = yte + u * (yle - yte)
+                zm = 0.5 * (zt + zb) + dz
+                ht = 0.5 * (zt - zb) * tscale
+                ring.append((x, y, zm + ht))
+            for u, zt, zb in reversed(sec[1:-1]):
+                y = yte + u * (yle - yte)
+                zm = 0.5 * (zt + zb) + dz
+                ht = 0.5 * (zt - zb) * tscale
+                ring.append((x, y, zm - ht))
+            rings.append(ring)
+        painted_parts.append(
+            _loft_closed_rings(f"SmoothWingTip_{sfx}", rings, exterior, mats["airframe"], split_deg=48.0)
+        )
+        # Flush recessed teardrop navigation light lens on wingtip leading-edge shoulder
+        nav_mat = mats["starboard_lens"] if side > 0 else mats["port_lens"]
+        nav_rings = []
+        nx0, ny0, nz0 = side * 5.145, 1.465, z_root_mid + 0.024
+        for j_s, (dy_n, rad_n) in enumerate(((-0.042, 0.008), (-0.015, 0.018), (0.015, 0.017), (0.038, 0.007))):
+            nav_rings.append([
+                (nx0 + side * rad_n * 0.75 * math.cos(math.tau * k / 10), ny0 + dy_n, nz0 + rad_n * 0.65 * math.sin(math.tau * k / 10))
+                for k in range(10)
+            ])
+        nav_parts.append(_loft_closed_rings(f"NavFlush_{sfx}", nav_rings, exterior, nav_mat, split_deg=60.0))
+
+    # 2. Trim stepped mgg8 horizontal tailplane tips cleanly outside |X| = 1.758 & loft smooth tips
+    bm_t = bmesh.new()
+    bm_t.from_mesh(tailplane_obj.data)
+    for side in (-1.0, 1.0):
+        bmesh.ops.bisect_plane(
+            bm_t,
+            geom=[*bm_t.verts, *bm_t.edges, *bm_t.faces],
+            plane_co=(side * 1.758, 0.0, 0.0),
+            plane_no=(side, 0.0, 0.0),
+            clear_outer=True,
+        )
+    bm_t.to_mesh(tailplane_obj.data)
+    bm_t.free()
+    tailplane_obj.data.update()
+
+    for side, sfx in ((-1.0, "L"), (1.0, "R")):
+        sec_t = _sample_airfoil_section(bvh_t, side * 1.750, -4.340, -3.725, 0.292, 0.030)
+        t_stations = [
+            (0.00, -4.360, -3.725, 1.00),
+            (0.35, -4.355, -3.750, 0.88),
+            (0.70, -4.325, -3.815, 0.64),
+            (0.90, -4.270, -3.905, 0.36),
+            (1.00, -4.185, -4.010, 0.12),
+        ]
+        trings: list[list[tuple[float, float, float]]] = []
+        for ts, yte, yle, tscale in t_stations:
+            x = side * (1.754 + ts * (1.873 - 1.754))
+            ring: list[tuple[float, float, float]] = []
+            for u, zt, zb in sec_t:
+                y = yte + u * (yle - yte)
+                zm = 0.5 * (zt + zb)
+                ht = 0.5 * (zt - zb) * tscale
+                ring.append((x, y, zm + ht))
+            for u, zt, zb in reversed(sec_t[1:-1]):
+                y = yte + u * (yle - yte)
+                zm = 0.5 * (zt + zb)
+                ht = 0.5 * (zt - zb) * tscale
+                ring.append((x, y, zm - ht))
+            trings.append(ring)
+        painted_parts.append(
+            _loft_closed_rings(f"SmoothTailTip_{sfx}", trings, exterior, mats["airframe"], split_deg=48.0)
+        )
+
+    return painted_parts, nav_parts
+
+
+def clean_tailplane_and_elevator_hinge(
+    elev_l: bpy.types.Object,
+    elev_r: bpy.types.Object,
+) -> None:
+    """Recess proud vertical elevator leading-edge overhang cleanly inside stabilizer hinge cove.
+
+    Eliminates the bright sunlit +Y flat strip poking 26 mm ahead of the stabilizer cove
+    on ElevatorL/ElevatorR (Spec 0153 EXT-03).
+    """
+    for obj in (elev_l, elev_r):
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        py_world = obj.location.y
+        pz_world = obj.location.z
+        for v in bm.verts:
+            wy = v.co.y + py_world
+            wz = v.co.z + pz_world
+            if wy > -4.116:
+                v.co.y = -4.116 - py_world
+                # Tuck leading-edge crest 2.5 mm inside stabilizer airfoil contour so no sunlit step catches light
+                if wz > 0.305:
+                    v.co.z -= 0.0025
+                elif wz < 0.275:
+                    v.co.z += 0.0025
+        _ensure_outward(bm)
+        bm.to_mesh(obj.data)
+        bm.free()
+        obj.data.update()
+
+
+def build_wing_root_belly_fairings(
+    fuselage_front: bpy.types.Object,
+    wing_obj: bpy.types.Object,
+    exterior: bpy.types.Collection,
+    mats: dict[str, bpy.types.Material],
+) -> list[bpy.types.Object]:
+    """Seal the open triangular wing-root belly pocket under both inboard MG 151/20 roots (EXT-01).
+
+    Lofts smooth painted RLM 76 sheet-metal lower root fairings bridging FuselageFront lower
+    cheek cleanly across into the inboard Wing leading edge & underside ahead of the main gear bays.
+    """
+    bvh_f = _bvh_from_objects([fuselage_front])
+    bvh_w = _bvh_from_objects([wing_obj])
+    parts: list[bpy.types.Object] = []
+
+    def _bot_z(bvh: BVHTree, x: float, y: float, fb: float) -> float:
+        h = bvh.ray_cast(Vector((x, y, -2.0)), Vector((0.0, 0.0, 1.0)), 3.0)[0]
+        return h.z if h is not None else fb
+
+    for side, sfx in ((-1.0, "L"), (1.0, "R")):
+        # Stations span from inside FuselageFront lower cheek (|x|=0.40) out across open notch into Wing (|x|=1.02)
+        x_specs = [
+            # (abs_x, y_aft, y_fwd, z_bot_off, z_top_off)
+            (0.40, 1.56, 2.16, -0.515, -0.220),
+            (0.52, 1.58, 2.14, -0.500, -0.215),
+            (0.65, 1.72, 2.10, -0.478, -0.210),
+            (0.80, 1.84, 2.06, -0.460, -0.205),
+            (0.96, 1.90, 2.02, -0.438, -0.205),
+            (1.06, 1.92, 1.99, -0.410, -0.210),
+        ]
+        n_seg = 12
+        rings: list[list[tuple[float, float, float]]] = []
+        for ax, ya, yf, zb_fb, zt_fb in x_specs:
+            px = side * ax
+            yc = 0.5 * (ya + yf)
+            hy = 0.5 * (yf - ya)
+            # Sample actual wing/fuselage bottom height so fairing blends seamlessly with zero step
+            zb_m = _bot_z(bvh_w if ax > 0.58 else bvh_f, px, yc, zb_fb)
+            zb = min(zb_fb, zb_m + 0.004)
+            zc = 0.5 * (zb + zt_fb)
+            hz = 0.5 * (zt_fb - zb)
+            ring = []
+            for j in range(n_seg):
+                a = math.tau * j / n_seg
+                ring.append((px, yc + hy * math.cos(a), zc + hz * math.sin(a)))
+            rings.append(ring)
+        parts.append(
+            _loft_closed_rings(f"WingRootBellyFairing_{sfx}", rings, exterior, mats["airframe"], split_deg=48.0)
+        )
+
+    return parts
