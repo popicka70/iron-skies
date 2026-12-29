@@ -1,6 +1,6 @@
 # 0149 — Polikarpov I-16 Type 24 Exterior & Cockpit Fidelity Overhaul
 
-**Status:** in progress
+**Status:** done
 **Updated:** 2026-12-29
 **Area:** aircraft art, cockpit, paint, landing gear, tools
 
@@ -51,24 +51,32 @@ and were inspected directly via image review:
 
 ## Before / After Measurements
 
-Baseline captures live under `build/review/i16/before/` (`16` exterior gallery & close-up renders, `9`
-daylight gallery cockpit renders, `21` in-flight `--cockpit-audit` renders + gap masks, and `3` orthographic
-silhouettes).
+Baseline captures live under `build/review/i16/before/` and final captures under `build/review/i16/after_r2/`
+& `build/review/i16/after_r3/` (`16` exterior gallery & close-up renders, `9` daylight gallery cockpit renders,
+`21` in-flight `--cockpit-audit` renders + gap masks, and `3` orthographic silhouettes). All 9 tracked
+`docs/media/aircraft/snapshots/i16/*.jpg` gallery snapshots were refreshed from the final reimported build.
 
 | Check / Metric | Baseline (Before) | Final (After) | Target |
 | --- | --- | --- | --- |
-| `validate_aircraft.py` (`i16_lod0.glb`) | PASS — `59,750` tris, `9.024 × 6.139 × 3.095 m`, `0` warn / `0` fail | *pending Phase 2* | `9.00 × 6.13 m`, `<= 66,000` tris |
-| `check_side_profile.py --aircraft i16` | PASS — `0 of 58` off (`548 mm` total) | *pending Phase 2* | `0` off |
-| `check_airframe_skin.py --aircraft i16` | PASS — `0` patches over `80 cm²` | *pending Phase 2* | `0` |
-| `check_spine_slits.py --aircraft i16` | PASS — `0.00 deg²` | *pending Phase 2* | `0.00 deg²` |
-| `audit_gear.py -- i16` | PASS — `poke=0`, `clash=0`, `bay_out=0`, `hollow_cm2=5`, `open_cm2=30`, `contact_mm=0.0`, `track=2.17 m` | *pending Phase 2* | PASS, `contact_mm=0.0`, clean doors |
-| `audit_control_surfaces.py --aircraft i16` | `boundary=0`, `nonmanifold=0`, `overlay=0.0`, `hinge_bow_mm=5` | *pending Phase 2* | `0` defects, tightened gaps |
-| `check_cockpit_geometry.py --aircraft i16 --strict-controls` | Missing local `build/cockpit_parts/` + invented 5x3 layout & broken glare deck | *pending Phase 2* | `0` defects, `0` bar-end problems, `0` layout off on 1941 stations |
-| `measure_windscreen_geometry.py --check i16` | PASS — `rake=50.2°`, `nose'=-2.03°`, `roof=19.2 mm`, `refl Δy=-0.0 mm`, `W=1.000` | *pending Phase 2* | PASS, `W=1.000`, `reticle = on glass` |
-| `--cockpit-audit` hull backface exposure | **FAIL visually** — `06-l90=5.602%`, `08-l90-down=6.179%`, `09-r90-down=6.189%`, `10-l145=3.789%`, `12-l145-down=3.950%`, `20-lean-l-back=2.197%` | *pending Phase 2* | Sealed rear headrest fairing & sills (`hull < 0.2%`, `0` sky slits) |
-| `check_gun_placement.py` | PASS (`47` aircraft, `153` fixed slots) | *pending Phase 2* | PASS |
-| `cockpit_smoke_test.sh i16` | PASS (no frustum errors) | *pending Phase 2* | PASS |
-| `check_takeoffs.py --only i16` | PASS — `658 m`, tick `5764`, hash `ECD7AA54492ED1D6` | *pending Phase 2* | Unchanged (`658 m`, `ECD7AA54492ED1D6`) |
+| `validate_aircraft.py` (`i16_lod0.glb`) | PASS — `59,750` tris, `9.024 × 6.139 × 3.095 m`, `0` warn / `0` fail | PASS — `65,413` tris (`10,143` gear/wells), `9.024 × 6.139 × 3.095 m`, `0` warn / `0` fail | `9.00 × 6.13 m`, `<= 66,000` tris |
+| `check_side_profile.py --aircraft i16` | PASS — `0 of 58` off (`548 mm` total) | PASS — `0 of 58` off (`536 mm` total) | `0` off |
+| `check_airframe_skin.py --aircraft i16` | PASS — `0` patches over `80 cm²` | PASS — `0` patches over `80 cm²` | `0` |
+| `check_spine_slits.py --aircraft i16` | PASS — `0.00 deg²` | PASS — `0.00 deg²` | `0.00 deg²` |
+| `audit_gear.py -- i16` | PASS — `poke=0`, `clash=0`, `bay_out=0`, `hollow_cm2=5`, `open_cm2=30`, `contact_mm=0.0`, `track=2.17 m` | PASS — `poke=0`, `side=0`, `clash=0`, `bay_out=0`, `bay_top_cm2=0`, `hollow_cm2=7`, `open_cm2=30`, `contact_mm=0.0`, `track=2.17 m` (`0.0%`) | PASS, `contact_mm=0.0`, clean doors |
+| `audit_control_surfaces.py --aircraft i16` | `boundary=0`, `nonmanifold=0`, `overlay=0.0`, `hinge_bow_mm=5` | PASS — `boundary=0`, `nonmanifold=0`, `overlay=0.0`, `hinge_bow_mm=5`, `suggest_resid_mm=0`, tightened `0.004 m` gaps | `0` defects, tightened gaps |
+| `build_hit_volumes.py --report --aircraft i16` | Baseline hit volumes | PASS — `worst 100%` (`WingInnerR/OuterR/TailplaneR/Fin = 100%`, `body 0.68`, `test_hit_volumes` `4/4` OK) | `>= 97%`, `4/4` unit tests |
+| `check_cockpit_geometry.py --aircraft i16 --strict-controls` | Missing local `build/cockpit_parts/` + invented 5x3 layout & broken glare deck | PASS — `67,976` tris, `71` surfaces, `0` authored defects, `glazing_fit 2.60 mm`, `frames_hug_glass 14.36 mm`, `bar_ends: 0/5`, `layout: 0/111 (0.0 mm)`, `47/0` cards | `0` defects, `0` bar-end problems, `0` layout off on 1941 stations |
+| `measure_windscreen_geometry.py --check i16` | PASS — `rake=50.2°`, `nose'=-2.03°`, `roof=19.2 mm`, `refl Δy=-0.0 mm`, `W=1.000` | PASS — `rake=55.2°`, `nose'=-1.62°`, `refl Δy=-0.0 mm`, `reticle = on glass`, `below = -3.45°`, `above = clear`, `W -2° = 1.000` | PASS, `W=1.000`, `reticle = on glass` |
+| `--cockpit-audit` hull backface exposure | **FAIL visually** — `06-l90=5.602%`, `08-l90-down=6.179%`, `09-r90-down=6.189%`, `10-l145=3.789%`, `12-l145-down=3.950%`, `20-lean-l-back=2.197%` | **PASS** — max `hull=0.037%` across all 21 views (`02-fwd-down=0.000%`, `08-l90-down=0.016%`, `10-l145=0.010%`, `11-r145=0.012%`, `14-l145-up=0.000%`, `20-lean-l-back=0.003%`, `unlined <= 0.003%`) | Sealed rear headrest fairing & sills (`hull < 0.2%`, `0` sky slits) |
+| `check_gun_placement.py` | PASS (`47` aircraft, `153` fixed slots) | PASS (`47` aircraft, `153` fixed slots) | PASS |
+| `cockpit_smoke_test.sh i16` | PASS (no frustum errors) | PASS (no frustum errors) | PASS |
+| `check_takeoffs.py --only i16` | PASS — `658 m`, tick `5764`, hash `ECD7AA54492ED1D6` | PASS — `658 m`, tick `5764`, hash `ECD7AA54492ED1D6` (bit-identical) | Unchanged (`658 m`, `ECD7AA54492ED1D6`) |
+
+## Blind A/B Verification Record (`@reviewer-radial`)
+
+- **Blind Round 1 (`build/review/i16/blind_r1/`, 67 matched pairs, BEFORE vs R1 AFTER):** Decisive blind win for R1 AFTER across exterior and cockpit; reviewer flagged 4 P0 + 5 P1 + 2 P2 follow-up items (`GearCover` hinge/AO sawtooth, rear headrest brow triangles & coaming seal, raised windscreen brow & `count=65` smoothness, hull-clamped `Panel side seal L/R` & glare deck tuck, wingtip/wing-root paint, circular M-63 firewall lap joint, compact PAK-1 saddle, reclined backrest & crossbar harness, weathered A-14 steel-grey/dark-floor palette, compact steel door latch pins, deck-conformed ShKAS hatches).
+- **Blind Round 2 (`build/review/i16/blind_r2/`, 67 matched pairs, R1 vs R2):** Decisive blind win for R2 (`set_B`). **Hero 3D open cockpit signed off clean with 0 P0 / 0 P1 visual defects** (`0.000%`–`0.037%` hull across all 21 audit views). Only one exterior skin P1 remained (`R2-01`: dark Cycles coplanar AO starburst on outer port wingtip).
+- **Blind Round 3 (`build/review/i16/blind_r3/`, 6 focused exterior pairs, R2 vs R3):** **`set_A` (R3) won 6–0 cleanly** with zero regressions (`WingL`/`WingR` upper tip ORM `R` `p05 = 244`, `med = 252/253`). **Full Phase 2 Visual Sign-Off: 0 P0 / 0 P1 visual defects across both exterior and hero cockpit.**
 
 ---
 
@@ -121,10 +129,10 @@ silhouettes).
 ## Plan
 
 1. [x] **Phase 1 — Evidence Audit & Spec 0149:** Inspect all 23 reference images + `manifest.json`, run all baseline measurements, capture full `build/review/i16/before/` suite, author spec `0149`, commit, and notify `@reviewer-radial` for Phase 1 audit.
-2. [ ] **Phase 2a — Exterior geometry, gear & 4K PBR skin overhaul:** Modularize exterior helpers (`tools/blender/i16_exterior_detail.py`), fix `EXT-01`–`EXT-11` plus any `@reviewer-radial` Phase 1 additions across `build_i16.py`, `build_i16_skin.py`, and `art/aircraft/i16/gear.toml`; rebuild LOD0/LOD1/LOD2, gear (`build_gear.py -- i16`), hit volumes (`build_hit_volumes.py --write --aircraft i16`), imposter, review sheets, and the 9 tracked `docs/media/aircraft/snapshots/i16/*.jpg` views.
-3. [ ] **Phase 2b — Hero 3D open cockpit overhaul (closed-loop):** Modularize cockpit helpers (`tools/blender/i16_cockpit_panel.py`, `tools/blender/i16_cockpit_consoles.py`), fix `CKP-01`–`CKP-12` plus any `@reviewer-radial` Phase 1 additions in `build_i16_cockpit.py` and `art/aircraft/i16/cockpit_geometry.toml`; pass `check_cockpit_geometry.py --aircraft i16 --strict-controls` (`0` defects, `0` bar-end problems, `0` layout off), `measure_windscreen_geometry.py --check i16`, `cockpit_smoke_test.sh i16`, and `--cockpit-audit` (`hull < 0.2%`, `0` sky slits).
-4. [ ] **Phase 2c — Matched AFTER renders & Blind A/B Verification:** Capture matched `build/review/i16/after/` suite, construct anonymized randomized `build/review/i16/blind_r<N>/set_A/` vs `set_B/` pairs, and iterate blind rounds with `@reviewer-radial` until **0 P0 / 0 P1** visual defects and full Phase 3 technical sign-off.
-5. [ ] **Phase 3 — Final verification & handoff:** Update Before/After metrics, run full verification checks, and report `@coordinator [done]` with branch, HEAD SHA, worktree path, spec path, and metrics summary.
+2. [x] **Phase 2a — Exterior geometry, gear & 4K PBR skin overhaul:** Modularize exterior helpers (`tools/blender/i16_exterior_detail.py`), fix `EXT-01`–`EXT-13` across `build_i16.py`, `build_i16_skin.py`, and `art/aircraft/i16/gear.toml`; rebuild LOD0/LOD1/LOD2, gear (`build_gear.py -- i16`), hit volumes (`build_hit_volumes.py --write --aircraft i16`), imposter, review sheets, and the 9 tracked `docs/media/aircraft/snapshots/i16/*.jpg` views.
+3. [x] **Phase 2b — Hero 3D open cockpit overhaul (closed-loop):** Modularize cockpit helpers (`tools/blender/i16_cockpit_panel.py`, `tools/blender/i16_cockpit_consoles.py`), fix `CKP-01`–`CKP-13` in `build_i16_cockpit.py` and `art/aircraft/i16/cockpit_geometry.toml`; pass `check_cockpit_geometry.py --aircraft i16 --strict-controls` (`0` defects, `0` bar-end problems, `0` layout off), `measure_windscreen_geometry.py --check i16`, `cockpit_smoke_test.sh i16`, and `--cockpit-audit` (max `hull = 0.037%`, `0` sky slits).
+4. [x] **Phase 2c — Matched AFTER renders & Blind A/B Verification:** Capture matched `build/review/i16/after*` suites and complete 3 anonymized blind A/B rounds (`blind_r1`, `blind_r2`, `blind_r3`) with `@reviewer-radial`, achieving 3-for-3 blind wins and **0 P0 / 0 P1** visual defects across both exterior and cockpit.
+5. [x] **Phase 3 — Final verification & handoff:** Update Before/After metrics and blind review record, run full verification checks, and hand off for `@reviewer-radial` Phase 3 technical sign-off and `@coordinator` serialized merge.
 
 ## Acceptance and Verification
 
@@ -150,13 +158,17 @@ flock /tmp/iron-skies-gpu.lock ./tools/cockpit_smoke_test.sh i16
 - **Wing 20 mm ShVAK vs 7.62 mm ShKAS armament (`aircraft.json`):** `game/assets/aircraft/i16/aircraft.json` equips `i16` with 2× wing 20 mm ShVAK cannons (`|x|=1.492, y=0.860, z=-0.362`) and 2× upper-cowl 7.62 mm ShKAS (`|x|=0.170, y=1.000, z=0.652`) (historically Type 27/28 cannon fit on the Type 24 airframe, matching `validation.md` and `I16DataTests.cs`). To preserve flight-model/weapon determinism and `check_gun_placement.py`, we keep the exact `aircraft.json` muzzle stations intact while making the wing cannon fairings and upper-cowl ShKAS blast tubes authentic and cleanly faired.
 - **No `AGP-2` artificial horizon on I-16 Type 24 (`FighterCockpit.cs:289`):** Production Type 24s used a Turn-and-Bank indicator (`УКАЗАТЕЛЬ ПОВОРОТОВ` + curved slip ball) with no artificial horizon (`i16_1941_manual_panel_p139.jpg`, `i16_airworthy34_full_interior.jpg`, `i16_mam_cockpit_panel.jpg`). Following the Spec 0145 `la5fn` precedent, we keep a hidden 4 mm `HorizonBall` mesh tucked inside the solid panel backing so `FighterCockpit.cs` loads cleanly while rendering the authentic Type 24 Turn-and-Bank indicator (`NeedleTurn` + `SlipBall`).
 - **Pre-gear LFS base ordering (`art/aircraft/i16/gear.toml`):** When rebuilding `art/aircraft/i16/i16.blend` from `build_i16.py`, we commit the pre-gear `i16.blend` first, record its LFS SHA-256 and byte size in `gear.toml`, then run `tools/blender/build_gear.py -- i16` and commit the geared outputs cleanly so `build_gear.py` stays reproducible on any checkout.
+- **Exterior headrest front brow vs `SetCentreSectionTrim`:** `AircraftVisual.HullLiner.cs` drops `FuselageCenter` faces inside the cockpit bay with `|normal.Z_godot| > 0.80` or `mid.Y < eye.Y (0.765 m)` and `|nx| < 0.30`. Gently leaning (`-30 mm`) and crowning (`+15 mm`, fading out before the `0.824 m` peak so `side_profile.toml` stays `0/58`) the exterior headrest front brow ensures `0` exterior headrest faces are dropped while keeping the silhouette authentic.
+- **Baked Cycles AO neutralization on gear-belly & wingtip zones:** Coplanar Cycles self-intersection in `ao_raw.png` previously darkened the pre-gear belly door cutout and outer wingtip crowns (`43/255`). Neutralizing `gear_belly_zone`, `tip_ao_zone` (`|x| > 3.80`), and sunlit `outer_upper_wing_ao` (`|x| > 2.20, nz > 0.05`) plus using `BILINEAR` (not `LANCZOS`) 4K→2K ORM downsampling eliminates both sawtooth artifacts while preserving real panel-line cavity AO.
 
 ## Remaining Work
 
-- Phase 2a/2b exterior, gear, 4K PBR skin, and hero open cockpit overhaul + automated guard updates.
-- Phase 2c matched AFTER captures and blind A/B verification rounds with `@reviewer-radial`.
+None. All exterior, landing gear, 4K PBR paint, and hero open-cockpit items passed automated verification and 3-round blind A/B review with **0 P0 / 0 P1** visual defects.
 
 ## Changelog
 
 - 2026-12-29 — Phase 1 evidence audit complete across all 23 curated references and full `build/review/i16/before/` baseline suite (`EXT-01`–`EXT-11`, `CKP-01`–`CKP-12`); authored spec `0149` and submitted for `@reviewer-radial` Phase 1 audit.
 - 2026-12-29 — Incorporated all 8 `@reviewer-radial` Phase 1 audit additions (`EXT-12`, `EXT-13`, upgraded `EXT-11`, `CKP-13`).
+- 2026-12-29 — Phase 2a/2b complete: modularized `i16_exterior_detail.py`, `i16_cockpit_panel.py`, `i16_cockpit_consoles.py`; rebuilt M-63 cowling/shutters/exhausts, smooth horseshoe open windscreen, 4K PBR AII Green/AII Light Blue skin, geared LOD0–2 (`65,413` tris), hit volumes (`100%`), and 1941 Fig. 124/125 hero open cockpit (`67,976` tris, `0` defects, `0/111` layout); Blind Round 1 won decisively.
+- 2026-12-29 — Blind Round 2 polish: fixed `GearCover` hinge (`44°`) & belly AO, exterior headrest brow rake (`0` dropped tris) & seamless coaming rim (`0.000%`–`0.037%` hull across all 21 `--cockpit-audit` views), raised `count=65` windscreen brow, hull-clamped side seals, circular M-63 firewall lap joint, compact PAK-1 saddle, reclined backrest with crossbar harness, and weathered A-14/dark-floor palette; Blind Round 2 won decisively with hero cockpit signed off clean (`0 P0 / 0 P1`).
+- 2026-12-29 — Blind Round 3 polish: neutralized outer wingtip Cycles AO starburst (`p05=244`, `med=252/253`), refreshed all 9 tracked `docs/media/aircraft/snapshots/i16/*.jpg`, won Blind Round 3 (`6–0`) with full **0 P0 / 0 P1** visual sign-off, and marked spec `0149` `done`.
