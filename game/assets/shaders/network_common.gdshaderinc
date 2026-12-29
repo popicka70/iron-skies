@@ -102,13 +102,20 @@ void fragment() {
 		float u_signed = clamp(UV.x / half_w, -1.0, 1.0);
 		float edge_norm = abs(u_signed);
 		float verge_noise = (net_value_noise(vec2(UV.y * 0.22, UV.x * 0.45)) - 0.5) * 0.16;
+		// Multi-scale world-space edge wobble (±0.24) so rural gravel/dirt verges stay organic.
+		float rural_edge_wobble = (net_value_noise(world_pos.xz * 0.11 + vec2(7.3, 19.1)) - 0.5) * 0.28
+			+ (net_value_noise(world_pos.xz * 0.31 + vec2(29.7, 3.4)) - 0.5) * 0.20;
 
-		// Multi-scale world-space macro weathering active at ALL altitudes/distances (> 2.2 km too).
+		// Multi-scale world-space weathering: macro (~143 m) + medium (~24 m) at all distances,
+		// plus ~7 m aerial patchiness (90-350 m) with exact 1.0 mean (zero 1400-2200 m fade pop).
 		float macro_n = net_value_noise(world_pos.xz * 0.007);
-		float med_n = net_value_noise(world_pos.xz * 0.032 + vec2(17.3, 41.9));
-		float world_var = macro_n * 0.60 + med_n * 0.40;
-		colour *= mix(0.87, 1.13, world_var);
-		colour *= mix(vec3(0.97, 0.99, 1.02), vec3(1.03, 1.00, 0.96), med_n);
+		float med_n = net_value_noise(world_pos.xz * 0.042 + vec2(17.3, 41.9));
+		float aerial_w = 1.0 - smoothstep(450.0, 1100.0, d);
+		float fine_patch_n = net_value_noise(world_pos.xz * 0.14 + vec2(53.1, 11.7));
+		float world_var = macro_n * 0.48 + med_n * 0.52;
+		float aerial_mod = 1.0 + (world_var - 0.5) * 0.22 + (fine_patch_n - 0.5) * 0.26 * aerial_w;
+		colour *= clamp(aerial_mod, 0.72, 1.28);
+		colour *= mix(vec3(0.985, 0.995, 1.010), vec3(1.015, 1.000, 0.985), med_n);
 
 		// Per-surface base far roughness (matches each texture slice mean alpha to prevent fade pops).
 		float base_rough = surface_type == 0 ? 0.82
@@ -135,7 +142,7 @@ void fragment() {
 		} else if (surface_type == 1) {
 			road_slice = 4.0;
 			slice_lin_mean = 0.61;
-			road_uv = vec2(UV.x * 0.24, UV.y * 0.24);
+			road_uv = vec2(UV.x * 0.17, UV.y * 0.17);
 		} else if (surface_type == 2) {
 			road_slice = 1.0;
 			slice_lin_mean = 0.63;
@@ -155,6 +162,9 @@ void fragment() {
 			float patch = hash12(floor(vec2(UV.x * 0.5, UV.y / 6.0)));
 			colour *= 0.95 + 0.08 * patch * near;
 		}
+		// Medium-scale aerial roughness patchiness (±0.07) to break up uniform reflections at 90-350 m.
+		float rough_var = (med_n - 0.5) * 0.06 + (fine_patch_n - 0.5) * 0.14 * aerial_w;
+		roughness = clamp(roughness + rough_var, 0.48, 0.99);
 
 		// Surface-specific wear, markings, kerbs/verges and analytical normal perturbations.
 		float road_edge = 0.0;
@@ -187,31 +197,32 @@ void fragment() {
 			}
 
 			if (is_urban) {
-				float gutter = smoothstep(0.76, 0.80, edge_norm) * (1.0 - smoothstep(0.83, 0.87, edge_norm));
-				colour *= mix(1.0, 0.66, gutter * (0.45 + 0.55 * tex_w));
-				float kerb = smoothstep(0.84, 0.88, edge_norm);
+				float gutter = smoothstep(0.79, 0.83, edge_norm) * (1.0 - smoothstep(0.86, 0.90, edge_norm));
+				colour *= mix(1.0, 0.72, gutter * (0.45 + 0.55 * tex_w));
+				float kerb = smoothstep(0.87, 0.92, edge_norm);
 				float kerb_joint = smoothstep(0.92, 0.98, fract(UV.y / 1.2)) * near;
-				vec3 kerb_col = mix(colour * 1.45, vec3(0.24, 0.24, 0.23), 0.55) * (1.0 - 0.22 * kerb_joint);
-				colour = mix(colour, kerb_col, kerb * 0.88);
+				vec3 kerb_col = mix(colour * 1.18, vec3(0.115, 0.115, 0.112), 0.55) * (1.0 - 0.22 * kerb_joint);
+				colour = mix(colour, kerb_col, kerb * 0.62);
 				roughness = mix(roughness, 0.88, kerb);
 				road_edge = kerb;
 			} else {
-				float en = edge_norm + verge_noise;
-				float shoulder = smoothstep(0.74, 0.86, en);
+				float en = edge_norm + verge_noise * 1.15;
+				float shoulder = smoothstep(0.76, 0.88, en);
 				float verge = smoothstep(0.86, 1.0, en);
-				vec3 shoulder_col = mix(colour * vec3(1.18, 1.15, 1.08), vec3(0.16, 0.155, 0.135), 0.45);
-				vec3 verge_col = mix(shoulder_col * vec3(0.82, 0.88, 0.66), vec3(0.085, 0.098, 0.052), 0.58);
-				colour = mix(colour, shoulder_col, shoulder * 0.72);
-				colour = mix(colour, verge_col, verge * 0.88);
-				roughness = mix(roughness, 0.95, clamp(shoulder * 0.70 + verge * 0.30, 0.0, 1.0));
-				road_edge = max(shoulder * 0.50, verge);
+				vec3 shoulder_col = mix(colour * vec3(1.10, 1.08, 1.02), vec3(0.095, 0.094, 0.086), 0.50);
+				vec3 verge_col = mix(shoulder_col * vec3(0.82, 0.90, 0.65), vec3(0.072, 0.086, 0.045), 0.60);
+				colour = mix(colour, shoulder_col, shoulder * 0.55);
+				colour = mix(colour, verge_col, verge * 0.86);
+				roughness = mix(roughness, 0.95, clamp(shoulder * 0.65 + verge * 0.35, 0.0, 1.0));
+				road_edge = max(shoulder * 0.45, verge);
 			}
 			camber_tilt = u_signed * 0.07 * (1.0 - road_edge);
 			nrm_str = 0.40;
 		} else if (surface_type == 1) {
-			// Paved / cobblestone setts: world-scale stones, wheel-path polish, stone kerb or rural pave edge.
-			float stone_patch = net_value_noise(world_pos.xz * 0.085 + vec2(9.1, 3.7));
-			colour *= mix(vec3(0.95, 0.96, 1.02), vec3(1.04, 1.01, 0.96), stone_patch);
+			// Paved / cobblestone setts: world-scale stones, stone-patch contrast, kerb or rural pave edge.
+			float stone_patch = net_value_noise(world_pos.xz * 0.18 + vec2(9.1, 3.7));
+			colour *= 1.0 + (stone_patch - 0.5) * 0.20;
+			colour *= mix(vec3(0.96, 0.97, 1.01), vec3(1.03, 1.01, 0.97), stone_patch);
 
 			float tire_d = (edge_norm - 0.35) * 4.8;
 			float tire_w = exp(-(tire_d * tire_d));
@@ -220,23 +231,23 @@ void fragment() {
 			roughness = clamp(roughness - 0.09 * tire_w * (0.40 + 0.60 * tex_w), 0.50, 0.96);
 
 			if (is_urban) {
-				float gutter = smoothstep(0.79, 0.83, edge_norm) * (1.0 - smoothstep(0.85, 0.89, edge_norm));
-				colour *= mix(1.0, 0.74, gutter * (0.40 + 0.60 * tex_w));
-				float kerb = smoothstep(0.84, 0.89, edge_norm);
+				float gutter = smoothstep(0.80, 0.84, edge_norm) * (1.0 - smoothstep(0.86, 0.90, edge_norm));
+				colour *= mix(1.0, 0.76, gutter * (0.40 + 0.60 * tex_w));
+				float kerb = smoothstep(0.87, 0.92, edge_norm);
 				float kerb_joint = smoothstep(0.92, 0.98, fract(UV.y / 1.1)) * near;
-				vec3 kerb_col = mix(colour * 1.20, vec3(0.26, 0.255, 0.245), 0.45) * (1.0 - 0.18 * kerb_joint);
-				colour = mix(colour, kerb_col, kerb * 0.82);
+				vec3 kerb_col = mix(colour * 1.10, vec3(0.135, 0.134, 0.130), 0.55) * (1.0 - 0.18 * kerb_joint);
+				colour = mix(colour, kerb_col, kerb * 0.55);
 				roughness = mix(roughness, 0.86, kerb);
 				road_edge = kerb;
 			} else {
-				float verge = smoothstep(0.76, 1.0, edge_norm + verge_noise * 1.15);
-				vec3 verge_col = mix(colour * vec3(0.90, 0.92, 0.74), vec3(0.105, 0.112, 0.065), 0.52);
+				float verge = smoothstep(0.76, 1.0, edge_norm + verge_noise * 1.25);
+				vec3 verge_col = mix(colour * vec3(0.86, 0.90, 0.72), vec3(0.088, 0.098, 0.056), 0.55);
 				colour = mix(colour, verge_col, verge * 0.85);
 				roughness = mix(roughness, 0.96, verge);
 				road_edge = verge;
 			}
 			camber_tilt = u_signed * 0.05 * (1.0 - road_edge);
-			nrm_str = 0.52;
+			nrm_str = 0.54;
 		} else if (surface_type == 2) {
 			// Gravel / macadam: brighter loose centre crown & shoulders, darker wheel tracks, matte stone.
 			float crown = 1.0 - smoothstep(0.08, 0.24, edge_norm);
@@ -244,26 +255,26 @@ void fragment() {
 			float tire_w = exp(-(tire_d * tire_d));
 			float loose_sh = smoothstep(0.62, 0.78, edge_norm) * (1.0 - smoothstep(0.84, 0.96, edge_norm));
 			wheel_rut_w = tire_w;
-			colour *= 1.0 + 0.08 * crown + 0.07 * loose_sh - 0.11 * tire_w;
+			colour *= 1.0 + 0.08 * crown + 0.06 * loose_sh - 0.11 * tire_w;
 			roughness = clamp(mix(roughness, 0.92, 0.35) - 0.05 * tire_w + 0.04 * (crown + loose_sh), 0.86, 0.97);
 
 			if (is_grassy_track) {
 				float crown_noise = (net_value_noise(vec2(UV.y * 0.28, world_pos.z * 0.14)) - 0.5) * 2.0;
-				float grass_patch = smoothstep(0.28, 0.75, net_value_noise(world_pos.xz * 0.07 + vec2(3.1, 8.4)));
-				float g_strip = (1.0 - smoothstep(0.06, 0.22, edge_norm + crown_noise * 0.10)) * grass_patch * 0.62;
+				float grass_patch = smoothstep(0.22, 0.70, net_value_noise(world_pos.xz * 0.075 + vec2(3.1, 8.4)));
+				float g_strip = (1.0 - smoothstep(0.10, 0.28, edge_norm + crown_noise * 0.12)) * (0.40 + 0.60 * grass_patch) * 0.72;
 				grass_crown_w = g_strip;
-				vec3 grass_col = mix(vec3(0.068, 0.088, 0.036), vec3(0.095, 0.108, 0.048), crown_noise * 0.5 + 0.5);
+				vec3 grass_col = mix(vec3(0.082, 0.105, 0.042), vec3(0.115, 0.128, 0.055), crown_noise * 0.5 + 0.5);
 				colour = mix(colour, grass_col, g_strip);
 				roughness = mix(roughness, 0.97, g_strip);
 			}
 
-			float verge = smoothstep(0.64, 1.0, edge_norm + verge_noise * 1.45);
-			vec3 verge_col = mix(colour * vec3(0.82, 0.86, 0.66), vec3(0.095, 0.105, 0.055), 0.55);
-			colour = mix(colour, verge_col, verge * 0.86);
+			float verge = smoothstep(0.62, 1.0, edge_norm + rural_edge_wobble);
+			vec3 verge_col = mix(colour * vec3(0.76, 0.80, 0.66), vec3(0.082, 0.092, 0.052), 0.58);
+			colour = mix(colour, verge_col, verge * 0.88);
 			roughness = mix(roughness, 0.97, verge);
 			road_edge = verge;
 			camber_tilt = u_signed * 0.05 * (1.0 - road_edge);
-			nrm_str = 0.46;
+			nrm_str = 0.48;
 		} else {
 			// Dirt / earth track: meandering twin compacted wheel ruts, grassy centre strip, wide field verge.
 			float rut_d = track_abs - 0.38;
@@ -273,25 +284,25 @@ void fragment() {
 			roughness = clamp(roughness - 0.06 * rut_w, 0.86, 0.98);
 
 			if (is_grassy_track) {
-				float crown_noise = net_value_noise(vec2(UV.y * 0.32, world_pos.x * 0.16)) - 0.5;
-				float grass_patch = smoothstep(0.18, 0.68, net_value_noise(world_pos.xz * 0.065 + vec2(11.7, 5.3)));
-				float g_strip = (1.0 - smoothstep(0.10, 0.28, track_abs + crown_noise * 0.14))
-					* (0.42 + 0.58 * grass_patch);
+				float crown_noise = (net_value_noise(vec2(UV.y * 0.30, world_pos.x * 0.18)) - 0.5) * 2.0;
+				float grass_patch = smoothstep(0.14, 0.62, net_value_noise(world_pos.xz * 0.085 + vec2(11.7, 5.3)));
+				float g_strip = (1.0 - smoothstep(0.14, 0.34, track_abs + crown_noise * 0.14))
+					* (0.55 + 0.45 * grass_patch);
 				grass_crown_w = g_strip;
-				vec3 grass_col = mix(vec3(0.060, 0.082, 0.032), vec3(0.092, 0.108, 0.044),
+				vec3 grass_col = mix(vec3(0.082, 0.105, 0.042), vec3(0.115, 0.128, 0.055),
 					net_value_noise(world_pos.xz * 0.19));
-				colour = mix(colour, grass_col, g_strip * 0.88);
+				colour = mix(colour, grass_col, g_strip * 0.92);
 				roughness = mix(roughness, 0.97, g_strip);
 			}
 
-			float verge = smoothstep(0.52, 1.0, edge_norm + verge_noise * 1.85);
-			vec3 verge_col = mix(colour * vec3(0.76, 0.86, 0.58), vec3(0.072, 0.090, 0.038), 0.64);
-			colour = mix(colour, verge_col, verge * 0.90);
+			float verge = smoothstep(0.54, 1.0, edge_norm + rural_edge_wobble);
+			vec3 verge_col = mix(colour * vec3(0.78, 0.86, 0.62), vec3(0.078, 0.095, 0.044), 0.65);
+			colour = mix(colour, verge_col, verge * 0.92);
 			roughness = mix(roughness, 0.97, verge);
 			road_edge = verge;
 			float rut_slope = -sign(u_track) * rut_d * exp(-(rut_d * rut_d) * 55.0) * 1.8;
 			camber_tilt = rut_slope * (0.35 + 0.65 * nrm_w) * (1.0 - road_edge * 0.75);
-			nrm_str = 0.46;
+			nrm_str = 0.48;
 		}
 
 		// Road-aligned tangent frame from world/UV derivatives for accurate crown camber, rut troughs
@@ -392,26 +403,32 @@ void fragment() {
 	if ((weather_wetness > 0.001 || weather_snow > 0.001) && material < 0.87) {
 		if (weather_wetness > 0.001) {
 			if (is_road) {
+				// Medium-scale world-space wet film & puddle patchiness (~9 m + ~28 m) for broken-up rain sheen.
+				float wet_patch = net_value_noise(world_pos.xz * 0.11 + vec2(31.4, 13.7));
+				float wet_macro = net_value_noise(world_pos.xz * 0.035 + vec2(5.2, 23.8));
+				float p_world = wet_patch * 0.65 + wet_macro * 0.35;
 				float p_n = weather_puddles > 0.005
-					? net_value_noise(vec2(UV.x * 0.45, UV.y * 0.07))
+					? (net_value_noise(vec2(UV.x * 0.45, UV.y * 0.07)) * 0.45 + p_world * 0.55)
 					: 0.0;
 				float puddle = 0.0;
 				if (surface_type == 0) {
-					// Asphalt: impermeable — darkens 0.55x, glossy sheen, prominent tire-track puddles.
-					colour *= mix(1.0, 0.55, weather_wetness * 0.90);
+					// Asphalt: impermeable — darkens 0.55x, patchy glossy sheen, prominent tire-track puddles.
+					float wet_film = weather_wetness * (0.52 + 0.48 * p_world);
+					colour *= mix(1.0, 0.55, weather_wetness * (0.82 + 0.14 * p_world));
 					if (weather_puddles > 0.005) {
-						puddle = clamp(weather_puddles * (0.55 * wheel_rut_w + 0.55 * smoothstep(0.48, 0.78, p_n)), 0.0, 1.0);
+						puddle = clamp(weather_puddles * (0.50 * wheel_rut_w * (0.55 + 0.45 * wet_patch) + 0.65 * smoothstep(0.46, 0.76, p_n)), 0.0, 1.0);
 					}
-					roughness = mix(roughness, 0.14, clamp(weather_wetness * 0.72 + puddle * 0.45, 0.0, 0.94));
-					net_spec = mix(net_spec, 0.54, clamp(weather_wetness * 0.62 + puddle * 0.48, 0.0, 1.0));
+					roughness = mix(roughness, 0.14, clamp(wet_film * 0.70 + puddle * 0.52, 0.0, 0.94));
+					net_spec = mix(net_spec, 0.54, clamp(wet_film * 0.58 + puddle * 0.50, 0.0, 1.0));
 				} else if (surface_type == 1) {
-					// Paved / cobblestone: semi-impermeable — darkens 0.60x, glossy wet crowns, pooled puddles.
-					colour *= mix(1.0, 0.60, weather_wetness * 0.88);
+					// Paved / cobblestone: semi-impermeable — darkens 0.60x, patchy wet crowns, pooled puddles.
+					float wet_film = weather_wetness * (0.50 + 0.50 * p_world);
+					colour *= mix(1.0, 0.60, weather_wetness * (0.80 + 0.14 * p_world));
 					if (weather_puddles > 0.005) {
-						puddle = clamp(weather_puddles * (0.30 * wheel_rut_w + 0.70 * smoothstep(0.50, 0.78, p_n)), 0.0, 1.0);
+						puddle = clamp(weather_puddles * (0.28 * wheel_rut_w + 0.76 * smoothstep(0.48, 0.76, p_n)), 0.0, 1.0);
 					}
-					roughness = mix(roughness, 0.18, clamp(weather_wetness * 0.65 + puddle * 0.45, 0.0, 0.92));
-					net_spec = mix(net_spec, 0.48, clamp(weather_wetness * 0.55 + puddle * 0.45, 0.0, 1.0));
+					roughness = mix(roughness, 0.18, clamp(wet_film * 0.64 + puddle * 0.50, 0.0, 0.92));
+					net_spec = mix(net_spec, 0.48, clamp(wet_film * 0.52 + puddle * 0.48, 0.0, 1.0));
 				} else if (surface_type == 2) {
 					// Gravel / macadam: permeable — darkens 0.70x, stays damp-matte, sparse wheel-track hollows.
 					colour *= mix(1.0, 0.70, weather_wetness * 0.85);
