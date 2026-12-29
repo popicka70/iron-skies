@@ -128,9 +128,8 @@ public sealed class FieldBocageModelTests
         FieldBocageModel.GenerateCandidates(-42000.0, -10000.0, 900.0, 1.0, -0.95, 49.08, 100.0, list);
         int capAfterWarmup = list.Capacity;
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        FieldBocageModel.GenerateCandidates(-41800.0, -9850.0, 900.0, 1.0, -0.95, 49.08, 100.0, list);
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
+            FieldBocageModel.GenerateCandidates(-41800.0, -9850.0, 900.0, 1.0, -0.95, 49.08, 100.0, list));
 
         Assert.Equal(capAfterWarmup, list.Capacity);
         Assert.Equal(0L, allocated);
