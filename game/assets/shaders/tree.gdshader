@@ -288,6 +288,7 @@ void fragment() {
     ROUGHNESS = rough;
     SPECULAR = spec;
     BACKLIGHT = lod_debug ? vec3(0.0) : col * vec3(1.38, 1.54, 0.44) * leaf_sss;
-    FOG = atmo_fog(to_frag, ALBEDO);
-    direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + to_frag) * crown_sun_occ, SPECULAR);
+    float frag_sun = cloud_sun_share(CAMERA_POSITION_WORLD + to_frag);
+    FOG = atmo_fog_lit(to_frag, ALBEDO, frag_sun);
+    direct_sun = vec2(frag_sun * cloud_sun_light.x * crown_sun_occ, SPECULAR);
 }

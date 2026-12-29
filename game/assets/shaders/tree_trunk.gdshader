@@ -117,6 +117,7 @@ void fragment() {
     AO_LIGHT_AFFECT = 0.50;
     ROUGHNESS = 0.95;
     vec3 to_frag = mat3(INV_VIEW_MATRIX) * VERTEX;
-    FOG = atmo_fog(to_frag, ALBEDO);
-    direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + to_frag) * mix(0.55, 1.0, under_crown_ao), SPECULAR);
+    float frag_sun = cloud_sun_share(CAMERA_POSITION_WORLD + to_frag);
+    FOG = atmo_fog_lit(to_frag, ALBEDO, frag_sun);
+    direct_sun = vec2(frag_sun * cloud_sun_light.x * mix(0.55, 1.0, under_crown_ao), SPECULAR);
 }
