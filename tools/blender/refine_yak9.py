@@ -21,6 +21,20 @@ from build_yak9 import (  # noqa: E402
     CANOPY_WS_BOW_Y, CANOPY_WS_FOOT_Y, canopy_arch_points,
 )
 from yak9_canopy_shape import rear_armour_corners, rear_foot_curve, rear_rings, rear_section  # noqa: E402
+from yak9_exterior_detail import (  # noqa: E402
+    aerial_mast_single_wire,
+    cooler_cores_and_intakes,
+    exhausts_1221_tucked,
+    propeller_all_black,
+    rear_bay_authentic,
+    round_hstab_tips,
+    rudder_heel_and_tail_lamp,
+    seal_spinner_collar,
+    slender_pitot_and_lenses,
+    smooth_cowl_flank_pocket,
+    spinner_aperture_and_guns,
+    tighten_control_end_gaps,
+)
 
 FUSELAGE = ("FuselageFront", "FuselageCenter", "FuselageRear")
 
@@ -574,7 +588,7 @@ def exhausts() -> None:
 
 # --- Y9-4 -----------------------------------------------------------------------------------------
 
-LENS_X, LENS_Y = 4.768, 0.385
+LENS_X, LENS_Y = 4.812, 0.425
 
 
 def wingtip_lamps() -> None:
@@ -966,20 +980,28 @@ def main() -> None:
     args = parse_args()
     open_base("yak9")
     reshape_profile()
-    aerial_mast()
+    aerial_mast_single_wire()
     windscreen_frame()
     hood_frame()
     rear_glazing()
-    rear_bay()
-    exhausts()
+    rear_bay_authentic()
+    exhausts_1221_tucked(cut_polygon)
+    smooth_cowl_flank_pocket()
+    cooler_cores_and_intakes()
+    spinner_aperture_and_guns()
+    seal_spinner_collar()
     wingtip_lamps()
-    propeller_tips()
+    slender_pitot_and_lenses()
+    propeller_all_black()
     main_gear()
     tail_gear()
     folding_gear()
     rudder_tab()
     tail_lamp()
+    rudder_heel_and_tail_lamp()
+    round_hstab_tips()
     hinge_noses()
+    tighten_control_end_gaps()
     clear_normals(("Rudder", "ElevatorL", "ElevatorR", "Fin", "AileronL", "AileronR", "FlapL", "FlapR"), 28.0)
     clear_normals(("ExteriorStatic", "GearDoorsL", "GearDoorsR", "RadiatorFlap"), 35.0)
     fuselage_normals()
