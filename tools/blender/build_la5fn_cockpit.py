@@ -466,17 +466,17 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
     a14_orm[..., 1] = np.clip(144 + a14_h * 20, 112, 182)
     a14_orm[..., 2] = 40
 
-    # 3. Lavochkin Delta-Drevesina Plywood Sidewall painted smooth matte A-14 steel-grey (NO sine stripes!)
+    # 3. Lavochkin Delta-Drevesina Plywood Sidewall painted smooth matte neutral A-14 grey (NO blue tint!)
     ply_h = 0.24 * _tile_noise(96) + 0.44 * _tile_noise(28) + 0.32 * _tile_noise(10)
     ply_albedo = np.zeros((n, n, 3), dtype=np.uint8)
-    ply_albedo[..., 0] = np.clip(88 + ply_h * 14, 66, 114)
-    ply_albedo[..., 1] = np.clip(98 + ply_h * 14, 76, 124)
-    ply_albedo[..., 2] = np.clip(104 + ply_h * 14, 82, 130)
+    ply_albedo[..., 0] = np.clip(74 + ply_h * 12, 54, 96)
+    ply_albedo[..., 1] = np.clip(78 + ply_h * 12, 58, 100)
+    ply_albedo[..., 2] = np.clip(80 + ply_h * 12, 60, 102)
     ply_nrm = _height_to_normal(ply_h, 1.05)
     ply_orm = np.zeros((n, n, 3), dtype=np.uint8)
     ply_orm[..., 0] = 255
-    ply_orm[..., 1] = np.clip(180 + ply_h * 18, 148, 218)
-    ply_orm[..., 2] = 14
+    ply_orm[..., 1] = np.clip(220 + ply_h * 14, 192, 244)
+    ply_orm[..., 2] = 0
 
     # 4. Authentic A-14 Medium-Dark Steel-Grey Canopy Framing & Coaming (NOT pitch-black!)
     frame_h = 0.22 * _tile_noise(96) + 0.42 * _tile_noise(24)
@@ -1063,31 +1063,36 @@ def build_tub_and_interior(c: La5fnShowcaseCockpit, ext: dict) -> None:
 
     c.skin("Lavochkin plywood cockpit wall", [tub_ring(y) for y in ys], "plywood", thickness=0.005, smooth=True)
 
-    # Forward engine firewall bulkhead (y=-0.398) & aft fuselage bulkhead (y=-1.615)
+    # Forward engine firewall bulkhead (y=-0.398) & aft fuselage bulkhead (y=-1.615, full-width seal!)
     fwd_ring = tub_ring(-0.398)
     c.plate("Forward engine firewall", [(p[0] * 0.996, p[2]) for p in fwd_ring], -0.402, .016, "paint", .002)
     aft_ring = tub_ring(-1.612)
-    c.plate("Aft cockpit bulkhead", [(p[0] * 0.96, p[2]) for p in aft_ring], -1.618, .016, "paint", .002)
+    c.plate("Aft cockpit bulkhead", [(p[0] * 0.998, p[2]) for p in aft_ring], -1.618, .018, "paint", .002)
 
-    # Cut-down rear deck shelf visible through the transparent rear teardrop glazing (Y=-1.52..-2.34)
+    # Cut-down rear deck shelf visible through transparent rear teardrop glazing (sealed tightly at sides!)
     deck_rings = []
     for k in range(13):
-        yk = CANOPY_REAR_Y + 0.025 + (CANOPY_SLIDE_REAR_Y + 0.02 - (CANOPY_REAR_Y + 0.025)) * k / 12.0
+        yk = CANOPY_REAR_Y + 0.025 + (CANOPY_SLIDE_REAR_Y + 0.03 - (CANOPY_REAR_Y + 0.025)) * k / 12.0
         wk, sk, _ = _interp_canopy(yk)
-        w_use = max(0.08, wk - 0.014)
+        w_use = max(0.08, wk - 0.005)
         deck_rings.append([
-            (-w_use, yk, sk - 0.010),
-            (-w_use * 0.55, yk, sk - 0.006),
-            (0.0, yk, sk - 0.004),
-            (w_use * 0.55, yk, sk - 0.006),
-            (w_use, yk, sk - 0.010),
+            (-w_use, yk, sk - 0.048),
+            (-w_use, yk, sk - 0.004),
+            (-w_use * 0.55, yk, sk - 0.003),
+            (0.0, yk, sk - 0.002),
+            (w_use * 0.55, yk, sk - 0.003),
+            (w_use, yk, sk - 0.004),
+            (w_use, yk, sk - 0.048),
         ])
     c.skin("Cut-down rear deck shelf", deck_rings, "paint", thickness=0.008, smooth=True)
+    # Seal forward face of rear deck down behind seat shoulder so zero daylight pinhole shows on port/stbd
+    w_rd, s_rd, _ = _interp_canopy(CANOPY_SLIDE_REAR_Y)
+    c.box("Rear deck front apron", (0.0, CANOPY_SLIDE_REAR_Y - 0.010, s_rd - 0.085), ((w_rd - 0.010) * 2.0, 0.016, 0.170), "paint", .002)
     w_tip, s_tip, _ = _interp_canopy(CANOPY_REAR_Y + 0.025)
     c.box("Rear deck bulkhead cap", (0.0, CANOPY_REAR_Y + 0.032, s_tip - 0.002), (w_tip * 1.1, 0.014, 0.030), "paint", .002)
 
-    # Weathered painted wooden floorboards with twin recessed heel guide slots (1944 manual p.5, IL-2 wide)
-    c.box("Cockpit floor deck", (0.0, -1.005, FLOOR_Z + 0.008), (.520, 1.180, .016), "floor", .003)
+    # Weathered painted wooden floorboards extending cleanly to sidewalls (no bright blue flank strips!)
+    c.box("Cockpit floor deck", (0.0, -1.005, FLOOR_Z + 0.008), (.610, 1.180, .016), "floor", .003)
     for side in (-1, 1):
         # Twin narrow recessed heel/rudder guide channels (like IL-2 wide & 1944 manual p.5)
         c.box("Floor heel track", (side * .120, -.760, FLOOR_Z + 0.016), (.018, .660, .005), "black", .001)
@@ -1100,31 +1105,62 @@ def build_tub_and_interior(c: La5fnShowcaseCockpit, ext: dict) -> None:
             r_pts = [(side * (tub_wall_x(y_rib, z, inset=0.035) - 0.003), y_rib, z) for z in (-0.08, 0.08, 0.24, 0.40, 0.50)]
             c.tube("Fuselage bulkhead frame", r_pts, .0100, "paint", 2)
 
-        # CKP-07: Iconic La-5FN padded riveted dark leather cockpit sill armrests (1944 manual p.6/7, IL-2 wide)
-        pad_pts = []
-        for yk in (-1.41, -1.24, -1.06, -0.88, -0.715):
+        # CKP-07: Iconic La-5FN flattened riveted dark leather cockpit sill armrests meeting rear deck cleanly
+        pad_rings = []
+        for yk in (-1.438, -1.32, -1.18, -1.04, -0.90, -0.78, -0.702):
             wk, sk, _ = _interp_canopy(yk)
-            pad_pts.append((side * (wk - 0.020), yk, sk - 0.015))
-        c.tube("Sill leather armrest", pad_pts, .0175, "sill_leather", 4)
-        for y_riv in (-1.38, -1.26, -1.14, -1.02, -0.90, -0.78):
+            cx_p, cz_p = side * (wk - 0.018), sk - 0.012
+            rx_p, rz_p = 0.0155, 0.0105
+            ring = []
+            for j in range(12):
+                a = math.tau * j / 12.0
+                ring.append((cx_p + rx_p * math.cos(a), yk, cz_p + rz_p * math.sin(a)))
+            pad_rings.append(ring)
+        # Build closed oval bolster tube with end caps
+        b_verts, b_faces = [], []
+        n_s = 12
+        for ring in pad_rings:
+            b_verts.extend(ring)
+        for i in range(len(pad_rings) - 1):
+            for j in range(n_s):
+                jn = (j + 1) % n_s
+                a0, b0 = i * n_s + j, i * n_s + jn
+                a1, b1 = (i + 1) * n_s + j, (i + 1) * n_s + jn
+                b_faces.append((a0, b0, b1, a1) if side > 0 else (a0, a1, b1, b0))
+        b_faces.append(tuple(range(n_s)) if side < 0 else tuple(reversed(range(n_s))))
+        off_e = (len(pad_rings) - 1) * n_s
+        b_faces.append(tuple(range(off_e, off_e + n_s)) if side > 0 else tuple(reversed(range(off_e, off_e + n_s))))
+        c.mesh("Sill leather armrest", b_verts, b_faces, "sill_leather", smooth=True)
+        for y_riv in (-1.40, -1.28, -1.16, -1.04, -0.92, -0.80, -0.72):
             wk, sk, _ = _interp_canopy(y_riv)
-            c.disk("Sill armrest rivet", (side * (wk - 0.012), y_riv, sk - 0.002), .0032, .003, "alloy", 8, (0, 0, 1))
+            c.disk("Sill armrest rivet", (side * (wk - 0.012), y_riv, sk - 0.002), .0030, .003, "alloy", 8, (0, 0, 1))
 
-    # Clean A-14 steel-grey arched instrument coaming from main panel (Y=-0.625) forward to windscreen foot
+        # Forward windscreen-corner sill gusset sealing the triangular slit beside panel upper bevel (P1 #3)
+        w_p, s_p, _ = _interp_canopy(-0.625)
+        w_b, s_b, _ = _interp_canopy(CANOPY_BOW_Y)
+        cheek_rings = [
+            [(side * (w_p - 0.032), -0.618, s_p - 0.055), (side * (w_p - 0.004), -0.618, s_p + 0.008)],
+            [(side * (w_b - 0.024), CANOPY_BOW_Y - 0.006, s_b - 0.055), (side * (w_b - 0.004), CANOPY_BOW_Y - 0.006, s_b + 0.008)],
+        ]
+        c.skin("Forward sill cheek closure", cheek_rings if side > 0 else [list(reversed(r)) for r in cheek_rings], "frame", thickness=0.006, smooth=False)
+
+    # Clean A-14 steel-grey arched instrument coaming from main panel (Y=-0.642) forward to windscreen foot
     coam_rings = []
     y_coam_end = ARMOUR_Y_BOT - 0.008
     for k in range(11):
         t_c = k / 10.0
-        yk = -0.628 + (y_coam_end - (-0.628)) * t_c
+        yk = -0.642 + (y_coam_end - (-0.642)) * t_c
         wk, sk, _ = _interp_canopy(yk)
         z_mid = 0.663 - 0.014 * t_c
-        w_in = max(0.11, wk - 0.006)
+        w_in = max(0.11, wk - 0.003)
         coam_rings.append([
-            (-w_in, yk, sk - 0.002),
+            (-w_in, yk, sk - 0.032),
+            (-w_in, yk, sk + 0.002),
             (-w_in * 0.68, yk, max(sk, z_mid - 0.010)),
             (0.0, yk, z_mid),
             (w_in * 0.68, yk, max(sk, z_mid - 0.010)),
-            (w_in, yk, sk - 0.002),
+            (w_in, yk, sk + 0.002),
+            (w_in, yk, sk - 0.032),
         ])
     c.skin("Anti-glare instrument coaming", coam_rings, "frame", thickness=0.007, smooth=True)
 
@@ -1166,23 +1202,26 @@ def build_tub_and_interior(c: La5fnShowcaseCockpit, ext: dict) -> None:
     c.box("Leather headrest pad", (0.0, -1.425, .615), (.235, .040, .082), "sill_leather", .018, smooth=True)
     for side in (-1, 1):
         c.box("Seat side cheek", (side * .178, -1.225, .132), (.028, .300, .088), "paint", .012)
-        # CKP-14: Drape shoulder harness naturally flat against Seat back & Seat cushion (no floating plank!)
+        # CKP-14: Drape shoulder harness strictly flush (<=3 mm) along tilted Seat back & Seat cushion!
+        def _sb_y(z_val: float) -> float:
+            return -1.364 - (z_val - 0.305) * math.sin(0.10) + 0.002
+
         web = [
             (side * .078, SEAT_ARMOUR_Y + .004, .500),
-            (side * .080, -1.412, .518),
-            (side * .084, -1.362, .488),
-            (side * .088, -1.352, .390),
-            (side * .092, -1.342, .290),
-            (side * .094, -1.330, .195),
-            (side * .084, -1.290, .132),
-            (side * .054, -1.225, .128),
-            (side * .016, -1.160, .128),
+            (side * .080, -1.412, .513),
+            (side * .084, _sb_y(.490), .490),
+            (side * .088, _sb_y(.390), .390),
+            (side * .090, _sb_y(.290), .290),
+            (side * .090, _sb_y(.190), .190),
+            (side * .082, -1.335, .130),
+            (side * .054, -1.245, .127),
+            (side * .016, -1.160, .127),
         ]
-        c.skin("VVS shoulder harness", [[(x - .018, y, z), (x, y + .002, z + .003), (x + .018, y, z)]
+        c.skin("VVS shoulder harness", [[(x - .017, y, z), (x, y + .001, z + .002), (x + .017, y, z)]
                                         for x, y, z in web], "webbing", .003)
         bx, by, bz = web[-3]
-        c.box("Harness buckle", (bx, by, bz + .003), (.040, .014, .009), "steel", .002)
-    c.disk("Harness centre clasp", (0.0, -1.160, .133), .022, .014, "steel", 18, (0, 0, 1))
+        c.box("Harness buckle", (bx, by, bz + .003), (.038, .014, .008), "steel", .002)
+    c.disk("Harness centre clasp", (0.0, -1.160, .132), .022, .014, "steel", 18, (0, 0, 1))
 
     # CKP-06: Animated Iconic Lavochkin Cord-Wrapped Ring-Loop Spade Grip (`ControlColumn`)
     fork_parts = [
@@ -1193,21 +1232,43 @@ def build_tub_and_interior(c: La5fnShowcaseCockpit, ext: dict) -> None:
     ]
     join_meshes("Control column base", fork_parts, c.group)
 
-    # Ring-loop spade grip geometry (1944 manual p.5/6/59, IL-2 wide & left console) — smooth 32-seg loop
-    loop_pts = []
-    for i in range(33):
-        th = -math.pi * 0.5 + math.tau * i / 32.0
-        lx = 0.044 * math.cos(th)
-        lz = 0.376 + 0.064 * math.sin(th)
-        ly = -0.865 - 0.014 * ((lz - 0.312) / 0.128)
-        loop_pts.append((lx, ly, lz))
+    # Analytical closed toroidal oval spade-grip ring (ZERO twist/pinch seam, subtle cord-wrap ribs!)
+    n_ring, n_sec = 36, 14
+    rx_l, rz_l, base_r = 0.043, 0.064, 0.0096
+    sp_verts, sp_faces = [], []
+    tilt_y = -0.014 / (2.0 * rz_l)
+    for i in range(n_ring):
+        th = -math.pi * 0.5 + math.tau * i / n_ring
+        cx = rx_l * math.cos(th)
+        cz = 0.376 + rz_l * math.sin(th)
+        cy = -0.865 + (cz - 0.312) * tilt_y
+        # Analytical tangent & outward radial normal in the loop plane (zero Frenet flip!)
+        tx = -rx_l * math.sin(th)
+        tz = rz_l * math.cos(th)
+        ty = tz * tilt_y
+        t_vec = Vector((tx, ty, tz)).normalized()
+        plane_n = Vector((0.0, 1.0, -tilt_y)).normalized()
+        out_n = t_vec.cross(plane_n).normalized()
+        # Subtle cord-wrap rib modulation along the gripping flanks (not buried in top/bottom hubs)
+        rib = 1.0 + (0.045 * math.sin(i * math.pi) if abs(math.cos(th)) > 0.25 else 0.0)
+        r_loc = base_r * rib
+        ctr = Vector((cx, cy, cz))
+        for j in range(n_sec):
+            phi = math.tau * j / n_sec
+            pt = ctr + (out_n * math.cos(phi) + plane_n * math.sin(phi)) * r_loc
+            sp_verts.append((pt.x, pt.y, pt.z))
+    for i in range(n_ring):
+        in_ = (i + 1) % n_ring
+        for j in range(n_sec):
+            jn = (j + 1) % n_sec
+            sp_faces.append((i * n_sec + j, in_ * n_sec + j, in_ * n_sec + jn, i * n_sec + jn))
 
     col_parts = [
         c.tube("Control column shaft", [
             (0.0, -.890, FLOOR_Z + .044), (0.0, -.885, .040), (0.0, -.872, .185), (0.0, -.864, .282),
         ], .0155, "paint", 4),
-        c.box("Stick lower grip housing", (0.0, -.865, .298), (.036, .038, .052), "paint", .005),
-        c.tube("Soviet loop spade grip", loop_pts, .0122, "cord", 4),
+        c.box("Stick lower grip housing", (0.0, -.865, .298), (.034, .034, .046), "paint", .005),
+        c.mesh("Soviet loop spade grip", sp_verts, sp_faces, "cord", smooth=True),
         # Upper metallic firing-button hub on top of ring loop
         c.disk("Stick trigger hub", (0.0, -.879, .440), .016, .022, "alloy", 16, (0, 1, 0)),
         c.disk("ShVAK cannon button", (0.0, -.892, .442), .0075, .010, "black", 14),
@@ -1381,13 +1442,11 @@ def build_canopy(c: La5fnShowcaseCockpit, ext: dict) -> None:
     ]
     c.mitred_bar("Windscreen frame", armour_frame_pts, screen_sec, lambda _d: pane_n, "canopy", closed=True, outward_from=a_ctr)
     add_shadow("Windscreen shadow", armour_frame_pts, 0.006)
-    # Center roof spine header linking top of Windscreen frame to Hood bow main (cleanly inside exterior glass)
-    c.strip("Windscreen header spine", (0.0, y_top - 0.008, z_top - 0.002), (0.0, CANOPY_BOW_Y, 0.903), 0.022, 0.007, "canopy")
 
-    # Compact overhead rear-view mirror mounted inside top center of Hood bow main (1944 manual p.5 #52)
-    c.box("Rear view mirror stalk", (0.0, CANOPY_BOW_Y + 0.004, 0.902), (.014, .014, .022), "canopy", .002)
-    c.box("Rear view mirror housing", (0.0, CANOPY_BOW_Y + 0.010, 0.890), (.076, .014, .026), "canopy", .003)
-    c.box("Rear view mirror glass", (0.0, CANOPY_BOW_Y + 0.002, 0.890), (.068, .003, .020), "alloy", .001)
+    # Compact overhead rear-view mirror mounted solely to top of Hood bow main (clear sky above windscreen arch!)
+    c.box("Rear view mirror stalk", (0.0, CANOPY_BOW_Y + 0.004, 0.908), (.014, .014, .016), "canopy", .002)
+    c.box("Rear view mirror housing", (0.0, CANOPY_BOW_Y + 0.010, 0.896), (.076, .014, .024), "canopy", .003)
+    c.box("Rear view mirror glass", (0.0, CANOPY_BOW_Y + 0.002, 0.896), (.068, .003, .018), "alloy", .001)
 
     # Continuous arched frame around 55 mm RearArmourPane + vertical bracing posts anchored to outer corners
     c.mitred_bar("Rear armour frame", rear_armour_pts, screen_sec, lambda _d: ra_n, "canopy", closed=True, outward_from=ra_ctr)
@@ -1564,9 +1623,12 @@ def build_panel_and_sight(c: La5fnShowcaseCockpit) -> None:
         c.box("PBP-1A mount pedestal", (0.0, sy + .018, .678), (.072, .088, .034), "frame", .004),
         c.box("PBP-1A optical body", (0.0, sy + .010, .718), (.066, .084, .052), "sight_body", .005),
         c.disk("PBP-1A condenser lens rim", (0.0, sy, .745), .024, .007, "steel", 24, axis=(0, 0, 1)),
-        # Iconic left-mounted circular range/wingspan drum dial + knurled knob (1944 manual p.12, IL-2 4K)
-        c.disk("PBP-1A range drum", (-.040, sy - .004, .718), .024, .016, "alloy", 24, axis=(0, 1, 0)),
-        c.disk("PBP-1A range knob", (-.040, sy - .015, .718), .012, .012, "sight_body", 18, axis=(0, 1, 0)),
+        # Iconic left-mounted circular range/wingspan drum dial with engraved ticks + knurled knob (P2 #1)
+        c.disk("PBP-1A range drum rim", (-.040, sy - .003, .718), .0255, .014, "black", 24, axis=(0, 1, 0)),
+        c.disk("PBP-1A range drum face", (-.040, sy - .006, .718), .0235, .012, "alloy", 24, axis=(0, 1, 0)),
+        c.disk("PBP-1A range knob collar", (-.040, sy - .013, .718), .0125, .010, "black", 18, axis=(0, 1, 0)),
+        c.disk("PBP-1A range knob", (-.040, sy - .017, .718), .0095, .008, "sight_body", 18, axis=(0, 1, 0)),
+        c.box("PBP-1A range index pointer", (-.040, sy - .014, .742), (.003, .004, .007), "black", .0005),
         c.disk("PBP-1A dimmer rheostat", (.040, sy + .004, .714), .010, .014, "bakelite", 16, axis=(1, 0, 0)),
         c.disk("PBP-1A lamp housing", (0.0, sy + .056, .714), .016, .032, "sight_body", 18, axis=(0, 1, 0)),
         # Backup mechanical ring-and-bead sight beside left side of PBP-1A (IL-2 4K windscreen shot)
@@ -1584,6 +1646,14 @@ def build_panel_and_sight(c: La5fnShowcaseCockpit) -> None:
             (side * .038, sy - .016, .748),
             (side * .038, sy + .002, .774),
             .006, .007, "sight_body",
+        ))
+    for k in range(12):
+        ang_t = math.tau * k / 12.0
+        sight_parts.append(c.box(
+            "PBP-1A range tick",
+            (-.040 + .0185 * math.cos(ang_t), sy - .0125, .718 + .0185 * math.sin(ang_t)),
+            (.0016, .002, .0055 if k % 3 == 0 else .0038),
+            "black", 0, (0, ang_t - math.pi * 0.5, 0),
         ))
     join_meshes("PBP-1A reflector sight", sight_parts, c.group)
 
@@ -1685,18 +1755,18 @@ def build_sidewall_controls(c: La5fnShowcaseCockpit, ext: dict) -> None:
     c.placard_side("FuelCock", -0.312, -1.270, 0.290, .078, .024, normal_x=1.0)
 
     # ==================== STARBOARD SIDEWALL (+X, 1944 Manual p.7 & IL-2 Right Console) ====================
-    # 1. Horizontal Air/Oxygen Manifold Pipe along upper-mid starboard wall with T-valve & vertical downpipe
+    # 1. Horizontal Air/Oxygen Manifold Pipe routed cleanly BELOW jettison lever/placard, branch aft of KPA-3bis
     pipe_x = 0.332
     c.tube("Starboard manifold pipe", [
-        (pipe_x, -0.660, 0.395), (pipe_x, -0.920, 0.392), (pipe_x, -1.160, 0.392), (pipe_x, -1.420, 0.392),
-    ], .0065, "alloy", 3)
-    c.disk("Manifold T-valve body", (pipe_x - .006, -1.040, 0.392), .014, .022, "steel", 14, (1, 0, 0))
+        (pipe_x, -0.660, 0.365), (pipe_x, -0.920, 0.365), (pipe_x, -1.180, 0.365), (pipe_x, -1.420, 0.365),
+    ], .0060, "alloy", 3)
+    c.disk("Manifold T-valve body", (pipe_x - .006, -1.180, 0.365), .013, .020, "steel", 14, (1, 0, 0))
     c.tube("Manifold branch downpipe", [
-        (pipe_x - .004, -1.040, 0.390), (pipe_x - .006, -1.060, 0.260), (pipe_x - .004, -1.070, 0.080),
-    ], .0058, "alloy", 3)
+        (pipe_x - .004, -1.180, 0.362), (pipe_x - .006, -1.185, 0.240), (pipe_x - .004, -1.190, 0.080),
+    ], .0055, "alloy", 3)
 
     # 2. Iconic KPA-3bis Twin-Gauge Oxygen Regulator (1944 manual p.7 & IL-2 4K right console!)
-    ox, oy, oz = 0.326, -0.920, 0.295
+    ox, oy, oz = 0.326, -0.920, 0.275
     c.box("KPA-3bis oxygen regulator", (ox, oy, oz), (.046, .128, .076), "paint", .005)
     c.rod("Oxygen mount", (ox, oy, oz), (wall_x(1, oy, oz), oy, oz), .009, "steel", 10)
     # Twin round black KPA-3bis gauges facing inward (-X) with REAL Oxygen dial tiles!
@@ -1713,7 +1783,8 @@ def build_sidewall_controls(c: La5fnShowcaseCockpit, ext: dict) -> None:
     # Perforated aluminum KPA-3bis mixing wheel & valve knob below twin gauges
     c.disk("KPA3 mixing wheel", (ox - .034, oy + .004, oz - .026), .028, .016, "alloy", 20, (1, 0, 0))
     c.disk("KPA3 valve knob", (ox - .046, oy + .042, oz - .048), .014, .012, "steel", 16, (1, 0, 0))
-    c.placard_side("OxygenPlacard", ox - .026, oy - .110, oz + .065, .072, .024, normal_x=-1.0)
+    # Centered cleanly above KPA-3bis body, well clear above horizontal manifold pipe from every viewing angle
+    c.placard_side("OxygenPlacard", ox - .016, oy - .002, oz + .162, .072, .024, normal_x=-1.0)
 
     # 3. Signal Flare Pistol in Perforated Metal Holster + Yellow T-Handle Fuel Primer Pump (fwd lower right)
     fx, fy, fz = 0.282, -0.760, 0.140
@@ -1757,12 +1828,12 @@ def build_sidewall_controls(c: La5fnShowcaseCockpit, ext: dict) -> None:
         c.disk("Flare cartridge tube", (rk_x - .012, cy_f, rk_z), .011, .072, "alloy", 12, (0, 0, 1))
         c.disk("Flare cartridge cap", (rk_x - .012, cy_f, rk_z + .038), .011, .006, "red" if idx % 2 == 0 else "green", 12, (0, 0, 1))
 
-    # 6. Compact Authentic Red Canopy Jettison Handle (starboard upper-forward, IL-2 right console)
-    jx, jy, jz = 0.312, -0.765, 0.445
+    # 6. Compact Authentic Red Canopy Jettison Handle (starboard upper-forward, cleanly ABOVE manifold pipe!)
+    jx, jy, jz = 0.312, -0.765, 0.464
     c.box("Jettison bracket", (jx, jy, jz), (.024, .052, .022), "paint", .003)
     c.rod("Jettison mount", (jx, jy, jz), (wall_x(1, jy, jz), jy, jz), .008, "steel", 10)
-    c.strip("Jettison red lever", (jx - .014, jy, jz), (jx - .022, jy - .028, jz - .052), .008, .009, "red")
-    c.placard_side("Jettison", jx - .015, jy - .065, jz, .076, .022, normal_x=-1.0)
+    c.strip("Jettison red lever", (jx - .014, jy, jz), (jx - .022, jy - .022, jz - .036), .008, .009, "red")
+    c.placard_side("Jettison", jx - .010, jy - .072, jz - .004, .076, .022, normal_x=-1.0)
 
 
 # ---------------------------------------------------------------------------

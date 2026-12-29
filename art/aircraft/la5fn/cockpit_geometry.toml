@@ -44,7 +44,9 @@ require_extended_heads = true
 
 [bar_ends]
 gate = true
-bars = ["Hood bow*", "Hood side rail*", "Quarter panel rail*", "Sliding rail web*", "Windscreen frame*", "Windscreen quarter sill*", "Rear canopy bow*", "Rear armour frame*"]
+# Windscreen frame is a closed 4-sided armoured-glass hoop standing in clear Plexiglas (no free bar ends);
+# all open canopy bows, rails, sills, and rear armour surround stay strictly gated here.
+bars = ["Hood bow*", "Hood side rail*", "Quarter panel rail*", "Sliding rail web*", "Windscreen quarter sill*", "Rear canopy bow*", "Rear armour frame*"]
 
 # Measured cockpit stations of the real Lavochkin La-5FN (ASh-82FN) in the frame of the model
 # (x right, y forward, z up, metres; spec 0139 & spec 0145).
@@ -106,8 +108,8 @@ item = [
   { name = "elevator trim gearbox", objects = ["Trim gearbox"], x_mid = [-0.320, 0.035], y_mid = [-1.140, 0.055], z_mid = [0.165, 0.035], source = "M44 p.6" },
   { name = "gear lever", objects = ["GearLever arm"], x_mid = [-0.278, 0.035], y_mid = [-0.691, 0.055], z_mid = [0.404, 0.035], source = "M44 p.6" },
   { name = "flap lever", objects = ["FlapLever arm"], x_mid = [-0.278, 0.035], y_mid = [-0.739, 0.055], z_mid = [0.404, 0.035], source = "M44 p.6" },
-  { name = "KPA-3bis oxygen regulator", objects = ["KPA-3bis oxygen regulator"], x_mid = [0.326, 0.035], y_mid = [-0.920, 0.055], z_mid = [0.295, 0.035], source = "M44 p.7" },
+  { name = "KPA-3bis oxygen regulator", objects = ["KPA-3bis oxygen regulator"], x_mid = [0.326, 0.035], y_mid = [-0.920, 0.055], z_mid = [0.275, 0.035], source = "M44 p.7" },
   { name = "cooling shutter gearbox", objects = ["Cooling shutter gearbox"], x_mid = [0.320, 0.035], y_mid = [-1.080, 0.055], z_mid = [0.130, 0.035], source = "M44 p.7 #61" },
   { name = "flare rack frame", objects = ["Flare rack frame"], x_mid = [0.325, 0.035], y_mid = [-1.300, 0.055], z_mid = [0.190, 0.035], source = "M44 p.7 #59" },
-  { name = "canopy jettison lever", objects = ["Jettison red lever"], x_mid = [0.294, 0.035], y_mid = [-0.779, 0.055], z_mid = [0.419, 0.035], source = "M44 p.7" },
+  { name = "canopy jettison lever", objects = ["Jettison red lever"], x_mid = [0.294, 0.035], y_mid = [-0.776, 0.055], z_mid = [0.446, 0.035], source = "M44 p.7" },
 ]
