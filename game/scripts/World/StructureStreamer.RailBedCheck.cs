@@ -86,10 +86,9 @@ public sealed partial class StructureStreamer
             double buildMs = System.Diagnostics.Stopwatch.GetElapsedTime(buildStart).TotalMilliseconds;
             report.BuildMs += buildMs;
             report.SlowestLineMs = Math.Max(report.SlowestLineMs, buildMs);
-            Color track = StructureNetwork.KindColour(line.Kind);
             for (int v = 0; v + 2 < bridges.Count; v += 3)
             {
-                if (bridges.Colors[v] == track)
+                if (StructureNetwork.IsSurfaceDeck(bridges.Colors[v], line.IsRail))
                 {
                     report.BridgeSamples++;
                     MeasureTriangle(bridges.Vertices[v], bridges.Vertices[v + 1], bridges.Vertices[v + 2],
@@ -100,7 +99,7 @@ public sealed partial class StructureStreamer
             report.RibbonVertices += roads.Count;
             for (int v = 0; v + 2 < roads.Count; v += 3)
             {
-                if (roads.Colors[v] != track)
+                if (!StructureNetwork.IsSurfaceDeck(roads.Colors[v], line.IsRail))
                 {
                     continue; // culvert walls belong in the ground
                 }

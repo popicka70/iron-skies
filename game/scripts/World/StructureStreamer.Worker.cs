@@ -288,7 +288,8 @@ public sealed partial class StructureStreamer : Node3D
             }
             roads = RentNetMesh(roadVerts);
             bridges = RentNetMesh(bridgeVerts);
-            BuildRoadsAndRails(roads, data, polish, originEast, originNorth, size, request.Kind == Kind.Block);
+            RoadRegionStyle roadRegion = RoadSurfaceModel.RegionFromKitId(PaletteOf(request).Kit.Id);
+            BuildRoadsAndRails(roads, data, polish, originEast, originNorth, size, request.Kind == Kind.Block, roadRegion);
             float[]? roadMinX = null, roadMaxX = null, roadMinZ = null, roadMaxZ = null;
             if (request.Kind == Kind.Block)
             {
@@ -383,16 +384,21 @@ public sealed partial class StructureStreamer : Node3D
     /// milliseconds per line near water, too long for the main thread (spec 0070).
     /// </summary>
     private void BuildRoadsAndRails(NetMesh roads, StructureCell.Data data, NetworkPolishPlan polish,
-        double originEast, double originNorth, double size, bool isBlock)
+        double originEast, double originNorth, double size, bool isBlock, RoadRegionStyle roadRegion)
     {
         ITerrainSource heightMap = HeightSourceFor(isBlock ? Kind.Block : Kind.Cell);
         var frame = new StructureNetwork.Frame(
             originEast, originNorth, originEast + size * 0.5, originNorth + size * 0.5);
+        RoadUrbanGrid urbanGrid = t_urbanGrid ??= new RoadUrbanGrid();
+        urbanGrid.Populate(data, originEast, originNorth, size, isBlock);
+        var roadSurface = new StructureNetwork.RoadSurfaceContext(roadRegion, urbanGrid);
+        StructureNetwork.SetThreadTileSurfaceContext(originEast, originNorth, isBlock, in roadSurface);
+
         foreach (StructureCell.Line line in data.Lines)
         {
             if (!IsBridge(line) && !LineInClearZone(line, originEast, originNorth))
             {
-                StructureNetwork.AddLine(roads, roads, line, frame, heightMap, isBlock);
+                StructureNetwork.AddLine(roads, roads, line, frame, heightMap, isBlock, surface: roadSurface);
             }
         }
 
@@ -400,7 +406,7 @@ public sealed partial class StructureStreamer : Node3D
         {
             if (!Airfield.IsInClearZone(cap.East, cap.North))
             {
-                StructureNetwork.AddJunctionCap(roads, cap, frame, heightMap);
+                StructureNetwork.AddJunctionCap(roads, cap, frame, heightMap, roadSurface);
             }
         }
 
@@ -429,6 +435,8 @@ public sealed partial class StructureStreamer : Node3D
     /// </summary>
     [ThreadStatic]
     private static NetworkPolishWorkspace? t_polishWorkspace;
+    [ThreadStatic]
+    private static RoadUrbanGrid? t_urbanGrid;
 
     private static (int Roads, int Bridges) NetworkCapacity(
         StructureCell.Data data, NetworkPolishPlan polish, int[]? bridgeQuadrants, double halfBlock)

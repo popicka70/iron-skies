@@ -110,6 +110,7 @@ public sealed partial class StructureStreamer : Node3D
     private static readonly string[] NetTextureNames =
     {
         "net_0_tarmac", "net_1_gravel", "net_2_ballast", "net_3_masonry",
+        "net_4_paved", "net_5_dirt",
     };
 
     private static bool _structTexLoadAttempted;
