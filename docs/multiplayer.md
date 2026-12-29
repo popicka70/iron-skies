@@ -64,7 +64,7 @@ Options:
 | `--registry-interval-s <n>` | Server registry heartbeat interval in seconds (default `30`, clamped `5..300`) |
 | `--discovery-port <n>` | LAN discovery port (default 7778, `0` disables) |
 | `--operation <id-or-path>` | Activate Theatre Operations mode (e.g. `normandy-breakout-1944`), or select the starting operation within `--operation-playlist`; omitting both keeps legacy free-flight |
-| `--operation-playlist <path>` | Load a Theatre Operations playlist JSON (e.g. `default-playlist.json` for all 11 operations, `fast-combat-playlist.json`, `bomber-ops-playlist.json`, `coop-bomber-defense-playlist.json`, `all-coop-playlist.json`, custom file, or comma-separated IDs) with automatic & Admin rotation |
+| `--operation-playlist <path>` | Load a Theatre Operations playlist JSON (e.g. `default-playlist.json` for all 12 operations, `fast-paced-playlist.json`, `medium-paced-playlist.json`, `long-term-playlist.json`, `fast-combat-playlist.json`, `bomber-ops-playlist.json`, `coop-bomber-defense-playlist.json`, `all-coop-playlist.json`, custom file, or comma-separated IDs) with automatic & Admin rotation |
 | `--operations-dir <dir>` | Optional directory of operator drop-in operation JSON files (e.g. `/data/operations`) |
 | `--play-mode <pvp\|coop>` | Optional play mode override (`pvp` Competitive or `coop` Players vs AI; omit to use each operation's default) |
 | `--coop-side <coalition>` | Optional player coalition ID when Co-op mode is active (e.g. `allies` or `axis`; rejected with `--play-mode pvp`) |
@@ -262,25 +262,31 @@ free-flight sandbox into data-driven **Theatre Operations**
 ([Spec 0127](specs/0127-online-theatre-operations-and-ready-room.md)–[Spec 0130](specs/0130-online-playlist-and-oidc-logbook.md),
 [Spec 0143](specs/0143-online-mission-variety-and-coop-mode.md)):
 
-- **Eleven Curated Operations & Five Playlists (`1940–1945`):** All 11 operations run on the
-  standard Europe + North Africa world packs across four distinct mission profiles
-  (`theatre_ops`, `fast_air_combat`, `long_range_bomber`, `bomber_swarm_defense`):
-  1. `battle-of-britain-1940` — *Battle of Britain — Eagle Day* (`1940-08-15`, `theatre_ops`)
-  2. `el-alamein-1942` — *Second Battle of El Alamein* (`1942-10-23`, `theatre_ops`)
-  3. `kursk-belgorod-1943` — *Operation Citadel — Kursk & Belgorod* (`1943-07-10`, `theatre_ops`)
-  4. `normandy-breakout-1944` — *Normandy Breakout* (`1944-06-20`, `theatre_ops`)
-  5. `ardennes-winter-1944` — *Ardennes Winter Offensive* (`1944-12-20`, `theatre_ops`)
-  6. `defense-of-the-reich-1945` — *Defense of the Reich — Ruhr & Rhine* (`1945-03-15`, `theatre_ops`)
-  7. `channel-fighter-sweep-1944` — *Dover Strait Fighter Sweep* (`1944-05-15`, `fast_air_combat`, `pvp`, multi-altitude airborne combat gates `1800–5200 m`)
-  8. `kursk-air-supremacy-1943` — *Kursk Salient Air Supremacy* (`1943-07-12`, `fast_air_combat`, `pvp`, airborne combat gates `1500–4500 m`)
-  9. `big-week-strategic-raids-1944` — *Big Week — Strategic Bomber Offensive* (`1944-02-22`, `long_range_bomber`, `pvp`, East Anglia → Ruhr/Bremen heavy bomber air gates)
-  10. `blitz-london-swarm-defense-1940` — *Eagle Day — London Bomber Swarm Defense* (`1940-08-15`, `bomber_swarm_defense`, `coop` Allies vs AI multi-wave Axis bomber swarms)
-  11. `ruhr-bomber-swarm-defense-1945` — *Ruhr Air Defense — Heavy Bomber Swarms* (`1945-03-18`, `bomber_swarm_defense`, `coop` Axis vs AI multi-wave Allied heavy bomber swarms)
+- **Twelve Curated Operations Across Fast / Medium / Long-Term Pacing Tiers & Eight Playlists (`1940–1945`, [Spec 0147](specs/0147-online-action-radio-and-mission-tiers.md)):** All 12 operations run on the
+  standard Europe + North Africa world packs, classified into three clear pacing tiers
+  (`fast`, `medium`, `long_term`) across four mission profiles (`theatre_ops`, `fast_air_combat`,
+  `long_range_bomber`, `bomber_swarm_defense`), with optional forward tactical Air Gates added to
+  Medium and Long-Term theatres alongside runway/apron starts:
+  - **Fast-Paced (25–45 min · Instant Action):** `caen-scramble-1944` (`25 min`, Normandy beachhead-to-Caen airborne dogfight), `channel-fighter-sweep-1944` (`35 min`), `kursk-air-supremacy-1943` (`35 min`), `blitz-london-swarm-defense-1940` (`45 min`, Co-op bomber swarm scramble)
+  - **Medium-Paced (60–90 min · Tactical Sorties):** `battle-of-britain-1940` (`75 min`), `el-alamein-1942` (`75 min`), `ardennes-winter-1944` (`75 min`), `ruhr-bomber-swarm-defense-1945` (`75 min`, Co-op heavy bomber swarm defense)
+  - **Long-Term (3 hr / Multi-Day Dynamic · Campaign & Strategic):** `normandy-breakout-1944` (`180 min`), `kursk-belgorod-1943` (`180 min`), `defense-of-the-reich-1945` (`180 min`), `big-week-strategic-raids-1944` (`180 min`, long-range strategic heavy bombers)
 
-  Playlists: `default-playlist.json` (all 11 operations), `fast-combat-playlist.json`,
+  Playlists: `default-playlist.json` (all 12 operations), `fast-paced-playlist.json`,
+  `medium-paced-playlist.json`, `long-term-playlist.json`, `fast-combat-playlist.json`,
   `bomber-ops-playlist.json`, `coop-bomber-defense-playlist.json`, and `all-coop-playlist.json`.
   Passing both `--operation-playlist <playlist>` and `--operation <id>` starts on `<id>` within the
   playlist. Invalid playlist or operation IDs fail closed before binding UDP.
+- **Occasional Player-Relative VHF Action Radio Guidance (`Tab`, [Spec 0147](specs/0147-online-action-radio-and-mission-tiers.md)):**
+  `OnlineActionRadioDirector` pairs with `OnlineGciDirector` to keep pilots oriented toward live
+  combat without arcade 3D markers or enemy GPS pins. Airborne pilots receive an opening vector
+  shortly after takeoff or Air-Gate entry, occasional pace-tuned updates (`38 s` Fast / `58 s`
+  Medium / `80 s` Long-Term — automatically silenced while actively dogfighting within `4.5 km`),
+  and on-demand vectors anytime by pressing **`Tab`** (`FlightAction.RadioRequestVector`,
+  `SortieRequestAction.RequestVector = 4`, rate-limited `8 s` per peer). Bearings and ranges are
+  computed relative to **each player's own aircraft**, prioritizing hostile bomber raids & bandits
+  for fighters, strike targets & close-in threat warnings for bombers/attackers, and resupply /
+  paratroop drop zones for transports, with a dedicated top-center `HudRadioFeedPanel` below the
+  compass and a subtle synthesized VHF squelch/pip cue. EWR radar SEAD blind zones remain intact.
 - **Competitive (PvP) vs Co-op (Players vs AI) play modes ([Spec 0143](specs/0143-online-mission-variety-and-coop-mode.md)):**
   Any operation can run in **Competitive (PvP)** mode (players vs players across both coalitions)
   or **Co-op** mode (all human players united on one coalition against AI on the opposing side,
@@ -336,8 +342,8 @@ free-flight sandbox into data-driven **Theatre Operations**
   (`OidcAdminOp.NextOperation = 9` or `SwitchOperation = 10`), cleanly returning airborne pilots
   to the Ready Room and re-broadcasting the new theatre briefing, date, weather, and logbook
   without dropping ENet or OIDC sessions.
-- **Validation:** `python3 tools/check_online_operations.py` validates all 11 operations and
-  5 playlists against shipped airfields (`1,036`), aircraft/loadouts, facilities, AAA
+- **Validation:** `python3 tools/check_online_operations.py` validates all 12 operations and
+  8 playlists against shipped airfields (`1,036`), aircraft/loadouts, facilities, AAA
   sites, logistics corridors, and weather presets; `./tools/net_online_ops_test.sh 7861`,
   `./tools/net_online_ai_test.sh 7863`, `./tools/net_online_campaign_test.sh 7864`,
   `./tools/net_online_playlist_test.sh 7865`, and `./tools/net_online_variety_coop_test.sh 7875`
