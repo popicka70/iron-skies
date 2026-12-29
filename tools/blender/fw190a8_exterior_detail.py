@@ -984,7 +984,6 @@ def clean_tailplane_and_elevator_hinge(
                     v.co.z -= 0.0025
                 elif wz < 0.275:
                     v.co.z += 0.0025
-        _ensure_outward(bm)
         bm.to_mesh(obj.data)
         bm.free()
         obj.data.update()
@@ -998,8 +997,8 @@ def build_wing_root_belly_fairings(
 ) -> list[bpy.types.Object]:
     """Seal the open triangular wing-root belly pocket under both inboard MG 151/20 roots (EXT-01).
 
-    Lofts smooth painted RLM 76 sheet-metal lower root fairings bridging FuselageFront lower
-    cheek cleanly across into the inboard Wing leading edge & underside ahead of the main gear bays.
+    Stays strictly forward of the main-gear wheel well (y >= 1.955 vs well y_max = 1.944) so
+    retracted wheels and doors retain 100% clearance (clash_wheel=0, clash_door=0).
     """
     bvh_f = _bvh_from_objects([fuselage_front])
     bvh_w = _bvh_from_objects([wing_obj])
@@ -1010,15 +1009,15 @@ def build_wing_root_belly_fairings(
         return h.z if h is not None else fb
 
     for side, sfx in ((-1.0, "L"), (1.0, "R")):
-        # Stations span from inside FuselageFront lower cheek (|x|=0.40) out across open notch into Wing (|x|=1.02)
+        # Stations span strictly ahead of wheel well (y >= 1.955) from FuselageFront cheek into Wing LE
         x_specs = [
-            # (abs_x, y_aft, y_fwd, z_bot_off, z_top_off)
-            (0.40, 1.56, 2.16, -0.515, -0.220),
-            (0.52, 1.58, 2.14, -0.500, -0.215),
-            (0.65, 1.72, 2.10, -0.478, -0.210),
-            (0.80, 1.84, 2.06, -0.460, -0.205),
-            (0.96, 1.90, 2.02, -0.438, -0.205),
-            (1.06, 1.92, 1.99, -0.410, -0.210),
+            # (abs_x, y_aft, y_fwd, z_bot_fb, z_top_fb)
+            (0.42, 1.958, 2.22, -0.505, -0.220),
+            (0.54, 1.958, 2.18, -0.488, -0.215),
+            (0.68, 1.958, 2.13, -0.466, -0.210),
+            (0.82, 1.958, 2.08, -0.445, -0.205),
+            (0.95, 1.958, 2.04, -0.420, -0.205),
+            (1.04, 1.960, 2.01, -0.395, -0.210),
         ]
         n_seg = 12
         rings: list[list[tuple[float, float, float]]] = []
@@ -1026,7 +1025,6 @@ def build_wing_root_belly_fairings(
             px = side * ax
             yc = 0.5 * (ya + yf)
             hy = 0.5 * (yf - ya)
-            # Sample actual wing/fuselage bottom height so fairing blends seamlessly with zero step
             zb_m = _bot_z(bvh_w if ax > 0.58 else bvh_f, px, yc, zb_fb)
             zb = min(zb_fb, zb_m + 0.004)
             zc = 0.5 * (zb + zt_fb)
