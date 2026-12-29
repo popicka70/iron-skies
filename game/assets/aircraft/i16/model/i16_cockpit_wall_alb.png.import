@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bwmutoqa1q8b"
-path="res://.godot/imported/i16_cockpit_plywood_orm.png-1e072cc07753d9a65894e4c5031d06ae.ctex"
+uid="uid://dstm002h2b243"
+path="res://.godot/imported/i16_cockpit_wall_alb.png-7606c110a35569916c4a5a4cb4817288.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "90bf42cb355c567011290c60e37dbdcb"
+"md5": "e16a2389e5950b90b2cfb655e90021e3"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/i16/model/i16_cockpit_plywood_orm.png"
-dest_files=["res://.godot/imported/i16_cockpit_plywood_orm.png-1e072cc07753d9a65894e4c5031d06ae.ctex"]
+source_file="res://assets/aircraft/i16/model/i16_cockpit_wall_alb.png"
+dest_files=["res://.godot/imported/i16_cockpit_wall_alb.png-7606c110a35569916c4a5a4cb4817288.ctex"]
 
 [params]
 
