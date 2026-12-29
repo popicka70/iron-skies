@@ -125,21 +125,34 @@ void fragment() {
 	float chip_noise = smoothstep(0.45, 0.80, macro * 0.52 + fine * 0.48);
 	float edge_wear = clamp(geom_edge * exposed * chip_noise * painted_or_metal * 0.56, 0.0, 0.54);
 
-	// Organic leather/rubber micro-creasing & hand-rubbed sheen variation on soft pads.
-	float soft_dielectric = (1.0 - smoothstep(0.02, 0.08, met)) * smoothstep(0.52, 0.72, rough);
+	// Organic leather/rubber micro-creasing & hand-rubbed sheen variation on soft pads,
+	// plus material-class differentiation: painted satin frames vs anodized/Bakelite bezels
+	// vs brushed bare alloy vs matte leather/rubber grips (Spec 0080).
+	float soft_dielectric = (1.0 - smoothstep(0.02, 0.08, met)) * smoothstep(0.54, 0.74, rough);
+	float bare_alloy = smoothstep(0.52, 0.74, met);
+	float glossy_bezel = (1.0 - smoothstep(0.02, 0.14, met)) * (1.0 - smoothstep(0.32, 0.46, rough));
+	float satin_painted = smoothstep(0.03, 0.12, met) * (1.0 - smoothstep(0.40, 0.56, met)) * (1.0 - smoothstep(0.62, 0.78, rough));
 	float sheen_var = (oil_mottle - 0.5) * mix(0.14, 0.22, soft_dielectric);
 
-	col *= 1.0 + (oil_mottle - 0.5) * 0.14;
+	// Directional brushed grain on bare metallic levers, linkages & structural channels.
+	float brush_g = 0.0;
+	if (bare_alloy > 0.02) {
+		brush_g = (cp_vnoise(vec3(local_pos.x * 210.0, local_pos.y * 42.0, local_pos.z * 210.0)) - 0.5) * bare_alloy;
+	}
+
+	col *= 1.0 + (oil_mottle - 0.5) * 0.14 + brush_g * 0.14;
 	col = mix(col, grease_col, dirt_mask * 0.34);
 	col = mix(col, vec3(0.56, 0.58, 0.56), edge_wear * 0.65);
 
 	rough = clamp(
-		mix(rough + sheen_var + dirt_mask * 0.08, 0.26, edge_wear * 0.82),
+		mix(rough + sheen_var + brush_g * 0.12 + dirt_mask * 0.08, 0.26, edge_wear * 0.82),
 		0.16, 0.96);
 	met = clamp(
-		mix(met * (1.0 - dirt_mask * 0.58), max(met, 0.78), edge_wear * 0.82),
+		mix(met * (1.0 - dirt_mask * 0.58), max(met, 0.80), edge_wear * 0.82),
 		0.0, 0.92);
-	SPECULAR = mix(specular, max(specular, 0.58), max(edge_wear, painted_or_metal * 0.35));
+	SPECULAR = mix(specular, max(specular, 0.60), max(max(edge_wear, satin_painted * 0.45), glossy_bezel * 0.60));
+	CLEARCOAT = clamp((satin_painted * 0.16 + glossy_bezel * 0.24) * (1.0 - dirt_mask * 0.70) * (1.0 - edge_wear * 0.85), 0.0, 0.30);
+	CLEARCOAT_ROUGHNESS = mix(0.28, 0.20, glossy_bezel);
 #else
 #ifdef VERTEX_TINT
 	col *= COLOR.rgb;

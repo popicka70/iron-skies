@@ -3,6 +3,8 @@ render_mode cull_disabled, shadows_disabled;
 
 #include "res://assets/shaders/cockpit_rigid.gdshaderinc"
 #include "res://assets/shaders/canopy_rain.gdshaderinc"
+#include "res://assets/shaders/atmosphere.gdshaderinc"
+#include "res://assets/shaders/ground_weather.gdshaderinc"
 
 // Dedicated showcase optical glass & Mk II reflector-sight combiner shader for
 // Spitfire LF Mk IX (both interior cockpit glazing and exterior Canopy hood).
@@ -50,6 +52,7 @@ instance uniform float lost_behind_z = 1000.0;
 
 varying vec3 vertex_local;
 varying vec3 eye_local;
+varying vec3 world_pos;
 
 float hash3(vec3 p) {
 	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -80,6 +83,7 @@ void vertex() {
 	MODELVIEW_MATRIX[3] = cockpit_rigid_origin(MODELVIEW_MATRIX[3]);
 	vertex_local = VERTEX;
 	eye_local = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
@@ -139,6 +143,18 @@ void fragment() {
 	float horiz_band = exp(-pow(elev / 0.16, 2.0)) * (0.22 + 0.16 * env_low_sun) * mix(1.0, 0.28, env_night);
 	env_col += horiz_glint_col * horiz_band + env_sun_color * sun_glint + vec3(0.76, 0.84, 0.98) * moon_glint;
 
+	// Couple live physical atmosphere sky/cloud reflections on canopy glazing (keep reflector combiner clear).
+	if (!reflector && atmo_range.w > 0.0) {
+		vec3 phys_sky = atmo_mirrored(refl_world);
+		vec3 phys_mapped = phys_sky / (vec3(1.0) + phys_sky * 0.72);
+		vec3 phys_col = elev >= 0.0
+			? phys_mapped
+			: mix(phys_mapped * 0.68, ground_col * mix(1.0, 0.30, env_night), pow(clamp(-elev, 0.0, 1.0), 0.45));
+		float sdot_day = max(dot(refl_world, normalize(env_sun_dir)), 0.0);
+		float day_glint = pow(sdot_day, 64.0) * 0.32 * (1.0 - env_night);
+		env_col = mix(env_col, phys_col + env_sun_color * max(sun_glint, day_glint) + vec3(0.76, 0.84, 0.98) * moon_glint, 0.62);
+	}
+
 	// Aircraft-local reflection of the Spitfire's cowling, camo wings, roundels, and
 	// cockpit instrument panel/coaming (baked 512x256 RGBA equirectangular panorama in
 	// aircraft-local frame; alpha=0 keeps open sky reflections live in world space).
@@ -163,7 +179,7 @@ void fragment() {
 		? (1.0 - smoothstep(0.002, 0.016, uv_border)) * edge_strength
 		: 0.0;
 
-	// Barely-there continuous Perspex micro-haze & sun-facing wipe micro-scratches (Spec 0080).
+	// Barely-there continuous Perspex micro-haze & sun-facing wipe/polishing micro-scratches (Spec 0080).
 	float micro_haze = 0.0;
 	float sun_scratch = 0.0;
 	if (!reflector && grime_strength > 0.001) {
@@ -172,12 +188,14 @@ void fragment() {
 		micro_haze = smoothstep(0.60, 0.92, n1 * 0.65 + n2 * 0.35) * grime_strength;
 		if (!exterior_mode && env_night < 0.85) {
 			vec3 view_world = normalize((INV_VIEW_MATRIX * vec4(-v, 0.0)).xyz);
-			float toward_sun = pow(max(dot(view_world, normalize(env_sun_dir)), 0.0), 4.5) * (1.0 - env_night);
-			if (toward_sun > 0.01) {
+			float toward_sun = pow(max(dot(view_world, normalize(env_sun_dir)), 0.0), 6.0) * (1.0 - env_night);
+			if (toward_sun > 0.008) {
 				vec3 p_a = vec3(vertex_local.x * 190.0 + vertex_local.y * 55.0, vertex_local.y * 16.0, vertex_local.z * 140.0);
 				vec3 p_b = vec3(vertex_local.x * 42.0 - vertex_local.z * 175.0, vertex_local.y * 165.0, vertex_local.z * 18.0);
-				float sc = max(smoothstep(0.84, 0.97, vnoise(p_a)), smoothstep(0.86, 0.98, vnoise(p_b)));
-				sun_scratch = clamp((sc * 0.85 + smoothstep(0.76, 0.95, n2) * 0.30) * toward_sun * 0.13, 0.0, 0.28);
+				float swirl_r = length(vertex_local.xy - vec2(0.0, 0.72)) * 220.0 + vertex_local.z * 28.0;
+				float sc_arc = smoothstep(0.88, 0.99, sin(swirl_r) * 0.5 + 0.5) * smoothstep(0.62, 0.88, n2);
+				float sc = max(max(smoothstep(0.84, 0.97, vnoise(p_a)), smoothstep(0.86, 0.98, vnoise(p_b))), sc_arc * 0.82);
+				sun_scratch = clamp((sc * 0.88 + smoothstep(0.76, 0.95, n2) * 0.28) * toward_sun * 0.14, 0.0, 0.26);
 			}
 		}
 	}
@@ -248,6 +266,17 @@ void fragment() {
 		// Weight EMISSION so screen-space reflection equals ~env_refl_strength * R(theta) * env_col
 		float refl_gain = env_refl_strength * mix(0.65, 1.15, clamp(fresnel * 1.4 + local_hit * 0.45, 0.0, 1.0));
 		vec3 final_emission = env_col * refl_gain + env_sun_color * (sun_scratch * 1.10);
+
+		// Exterior canopy rain sheen when active rain hits the aircraft (zero cost when dry).
+		if (exterior_mode && ground_weather_area.w > 0.0) {
+			vec4 ext_wx = ground_weather(world_pos, 0.0);
+			float ext_wet = clamp(ext_wx.w * 0.90 + ext_wx.x * smoothstep(80.0, 5.0, max(world_pos.y, 0.0)) * 0.50, 0.0, 1.0);
+			if (ext_wet > 0.01) {
+				ROUGHNESS = mix(ROUGHNESS, 0.010, ext_wet * 0.85);
+				final_alpha = clamp(final_alpha + ext_wet * 0.08 * fresnel, 0.0, 0.72);
+				final_emission += env_col * (0.18 * ext_wet * fresnel);
+			}
+		}
 
 		if (!exterior_mode && (weather_rain > 0.001 || weather_frost > 0.001 || weather_cloud_mist > 0.001)) {
 			// Scene-coupled optical illumination for water glints and frost crystals

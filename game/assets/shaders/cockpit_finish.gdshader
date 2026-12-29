@@ -111,23 +111,43 @@ void fragment() {
 	ALBEDO = mix(base_col, wear, edge_rub * 0.72);
 
 	// Material-family roughness separation: matte crinkle/leather/rubber vs satin enamel vs
-	// brushed bare metal & scuffed bevel highlights (~0.28 on painted-metal edges).
-	float sheen_breakup = (macro - 0.5) * 0.14 * painted_metal;
+	// glossy phenolic Bakelite/anodized bezels vs brushed bare metal & scuffed bevel highlights.
+	float is_bare_metal = smoothstep(0.52, 0.72, metalness);
+	float is_bezel = (1.0 - smoothstep(0.01, 0.06, metalness))
+		* (1.0 - smoothstep(0.32, 0.44, roughness))
+		* (1.0 - smoothstep(0.18, 0.30, wrinkle))
+		* (1.0 - smoothstep(0.02, 0.12, weave));
+	float is_soft_organic = (1.0 - smoothstep(0.01, 0.05, metalness)) * smoothstep(0.26, 0.42, wrinkle);
+	float sheen_breakup = (macro - 0.5) * mix(0.14, 0.18, is_soft_organic) * max(painted_metal, is_soft_organic);
 	float rough_base = roughness
 		+ sheen_breakup
 		+ 0.12 * wrinkle * pebble * cov
 		+ 0.11 * (oil_mottle - 0.5)
 		+ 0.14 * brush_g
 		+ 0.08 * dirt_mask;
-	float wear_rough = metalness >= 0.04 ? 0.28 : max(roughness - 0.14, 0.28);
-	ROUGHNESS = clamp(mix(rough_base, wear_rough, edge_rub * 0.80), 0.18, 0.96);
+	float wear_rough = metalness >= 0.04 ? 0.26 : max(roughness - 0.14, 0.28);
+	ROUGHNESS = clamp(mix(rough_base, wear_rough, edge_rub * 0.80), 0.16, 0.96);
 
-	// Painted metal & structural frames chip to scuffed bare aluminum (~0.78 metallic);
+	// Painted metal & structural frames chip to scuffed bare aluminum (~0.80 metallic);
 	// organic/dielectric surfaces (leather, rubber, webbing, Bakelite) stay non-metallic.
 	float met_base = metalness * (1.0 - dirt_mask * 0.65);
-	float wear_met = metalness >= 0.04 ? max(metalness, 0.78) : metalness;
-	METALLIC = clamp(mix(met_base, wear_met, edge_rub * 0.85), 0.0, 0.90);
-	SPECULAR = mix(0.50, 0.62, max(painted_metal, brushed * 0.5));
+	float wear_met = metalness >= 0.04 ? max(metalness, 0.80) : metalness;
+	METALLIC = clamp(mix(met_base, wear_met, edge_rub * 0.85), 0.0, 0.92);
+	SPECULAR = mix(0.46, 0.64, max(max(painted_metal, is_bezel), brushed * 0.5));
+
+	// Spec 0080 physical class response: satin resin coat on painted frames & Bakelite bezels,
+	// procedural brushed grain on machined alloy/steel/brass (avoid hardware ANISOTROPY because
+	// procedural cockpit meshes may omit UV tangents), zero coat on leather/rubber/webbing.
+	float coat_amt = (painted_metal * 0.18 + is_bezel * 0.24) * (1.0 - dirt_mask * 0.72) * (1.0 - edge_rub * 0.85);
+	CLEARCOAT = clamp(coat_amt, 0.0, 0.30);
+	CLEARCOAT_ROUGHNESS = mix(0.28, 0.20, is_bezel);
+
+	// Subtle fibrous grazing velvet lift on woven harness webbing so cloth reads distinct from rubber.
+	if (weave > 0.05) {
+		float ndv_w = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+		float fuzz = pow(1.0 - ndv_w, 3.0) * weave * 0.10;
+		ALBEDO = clamp(ALBEDO + vec3(0.14, 0.125, 0.095) * fuzz, vec3(0.0), vec3(1.0));
+	}
 
 	if (micro_normal) {
 		// Add mid-scale leather/rubber pebble & crease relief so close-up crash pads and

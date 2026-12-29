@@ -3,6 +3,7 @@ render_mode cull_disabled, shadows_disabled;
 
 #include "res://assets/shaders/cockpit_rigid.gdshaderinc"
 #include "res://assets/shaders/canopy_rain.gdshaderinc"
+#include "res://assets/shaders/atmosphere.gdshaderinc"
 
 // Shared fleet interior canopy, armoured windscreen, and instrument cover glass shader
 // (Spec 0080 / 0134). Replaces flat unshaded tint with true dielectric Schlick Fresnel
@@ -136,6 +137,25 @@ void fragment() {
 	float horiz_band = exp(-pow(elev / 0.16, 2.0)) * (0.22 + 0.16 * env_low_sun) * mix(1.0, 0.28, env_night);
 	env_col += horiz_glint_col * horiz_band + env_sun_color * sun_glint + vec3(0.76, 0.84, 0.98) * moon_glint;
 
+	// Couple live physical atmosphere sky/cloud-ceiling reflections when active (Spec 0075/0080).
+	if (atmo_range.w > 0.0) {
+		vec3 phys_sky = atmo_mirrored(refl_world);
+		vec3 phys_mapped = phys_sky / (vec3(1.0) + phys_sky * 0.72);
+		vec3 phys_col = elev >= 0.0
+			? phys_mapped
+			: mix(phys_mapped * 0.68, ground_col * mix(1.0, 0.30, env_night), pow(clamp(-elev, 0.0, 1.0), 0.45));
+		env_col = mix(env_col, phys_col + env_sun_color * sun_glint + vec3(0.76, 0.84, 0.98) * moon_glint, 0.62);
+	}
+
+	// Subtle interior cockpit frame & dark coaming reflection on curved Perspex when reflection
+	// vector dips into the cabin (Spec 0080 — never obstructs forward spotting).
+	if (glass_mode == 0) {
+		vec3 refl_local = normalize(transpose(mat3(MODEL_MATRIX)) * refl_world);
+		float cabin_refl = smoothstep(-0.04, -0.42, refl_local.y) * (1.0 - smoothstep(0.55, 0.92, abs(refl_local.x)));
+		vec3 coaming_col = vec3(0.065, 0.070, 0.062) * mix(1.0, 0.12, env_night);
+		env_col = mix(env_col, coaming_col, cabin_refl * 0.58);
+	}
+
 	// Chamfered green-cyan optical border on thick laminated armoured windscreen panes,
 	// plus whisper-thin rubber-seal perimeter haze on canopy glazing so glass planes read
 	// as physical Perspex rather than open air without ever obscuring sightlines.
@@ -147,8 +167,8 @@ void fragment() {
 		? (1.0 - smoothstep(0.006, 0.048, uv_border)) * 0.032
 		: 0.0;
 
-	// Subtle Perspex micro-haze & sun-facing wipe micro-scratches (Spec 0080): visible only
-	// when sunlight grazes the canopy toward the pilot's eye, clear in all other directions.
+	// Subtle Perspex micro-haze & sun-facing wipe/polishing micro-scratches (Spec 0080): visible
+	// strictly near the sun angle (~25 deg cone), 100% clear everywhere else for air spotting.
 	float micro_haze = 0.0;
 	float sun_scratch = 0.0;
 	if (glass_mode != 2 && grime_strength > 0.001) {
@@ -157,29 +177,32 @@ void fragment() {
 		micro_haze = smoothstep(0.58, 0.92, n1 * 0.65 + n2 * 0.35) * grime_strength;
 		if (glass_mode == 0 && scratch_strength > 0.001 && env_night < 0.85) {
 			vec3 view_world = normalize((INV_VIEW_MATRIX * vec4(-v, 0.0)).xyz);
-			float toward_sun = pow(max(dot(view_world, sun_n), 0.0), 4.5) * (1.0 - env_night);
-			if (toward_sun > 0.01) {
-				// Anisotropic cloth-wipe micro-scratches at two crossed angles.
+			float sun_cos = max(dot(view_world, sun_n), 0.0);
+			float toward_sun = pow(sun_cos, 6.0) * (1.0 - env_night);
+			if (toward_sun > 0.008) {
+				// Crossed cloth-wipe streaks + fine concentric buffing swirl arcs on curved Perspex.
 				vec3 p_a = vec3(vertex_local.x * 190.0 + vertex_local.y * 55.0, vertex_local.y * 16.0, vertex_local.z * 140.0);
 				vec3 p_b = vec3(vertex_local.x * 42.0 - vertex_local.z * 175.0, vertex_local.y * 165.0, vertex_local.z * 18.0);
+				float swirl_r = length(vertex_local.xy - vec2(0.0, 0.78)) * 220.0 + vertex_local.z * 28.0;
 				float sc1 = smoothstep(0.84, 0.97, wx_vnoise(p_a));
 				float sc2 = smoothstep(0.86, 0.98, wx_vnoise(p_b));
-				float fine_dust = smoothstep(0.76, 0.95, n2) * 0.35;
-				sun_scratch = clamp((max(sc1, sc2) * 0.85 + fine_dust) * toward_sun * scratch_strength, 0.0, 0.32);
+				float sc_arc = smoothstep(0.88, 0.99, sin(swirl_r) * 0.5 + 0.5) * smoothstep(0.62, 0.88, n2);
+				float fine_dust = smoothstep(0.76, 0.95, n2) * 0.30;
+				sun_scratch = clamp((max(max(sc1, sc2), sc_arc * 0.82) * 0.88 + fine_dust) * toward_sun * scratch_strength, 0.0, 0.28);
 			}
 		}
 	}
 
-	// Instrument cover glass (mode 2) sits recessed in shadow with delicate curved reflections.
+	// Instrument cover glass (mode 2) sits recessed in shadow with crisp curved glass cover optics.
 	vec3 glass_albedo = glass_mode == 1
 		? mix(vec3(0.022, 0.056, 0.044), edge_tint, clamp(edge * 1.6, 0.0, 1.0))
 		: mix(tint, edge_tint, clamp(edge * 1.5, 0.0, 1.0));
 	ALBEDO = glass_albedo;
 	METALLIC = 0.0;
-	ROUGHNESS = clamp(glass_roughness + micro_haze * 2.0 + sun_scratch * 0.4, 0.015, 0.26);
-	SPECULAR = glass_mode == 2 ? 0.85 : 0.94;
-	CLEARCOAT = glass_mode == 2 ? 0.80 : 1.0;
-	CLEARCOAT_ROUGHNESS = glass_mode == 2 ? 0.022 : 0.028;
+	ROUGHNESS = clamp((glass_mode == 2 ? 0.018 : glass_roughness) + micro_haze * 2.0 + sun_scratch * 0.35, 0.014, 0.26);
+	SPECULAR = glass_mode == 2 ? 0.90 : 0.94;
+	CLEARCOAT = glass_mode == 2 ? 0.92 : 1.0;
+	CLEARCOAT_ROUGHNESS = glass_mode == 2 ? 0.016 : 0.028;
 
 	float refl_gain = env_refl_strength * mix(0.70, 1.18, clamp(fresnel * 1.4, 0.0, 1.0));
 	vec3 final_emission = env_col * refl_gain + env_sun_color * (sun_scratch * 1.15);

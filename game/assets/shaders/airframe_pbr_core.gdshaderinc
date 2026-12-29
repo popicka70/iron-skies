@@ -1,0 +1,584 @@
+// Shared fleet layered exterior airframe PBR + battle-damage shader core (Spec 0080 / Spec 0071).
+// Protected project-original shader (ADR-0015). All rights reserved — never label CC BY.
+//
+// Included by:
+//   - airframe_exterior_pbr.gdshader (cull_back, intact LOD0, full hardware Early-Z, NextPass hull inside)
+//   - airframe_damaged.gdshader      (cull_disabled + AIRFRAME_FRACTURE_CUTS, LOD1/2 + detached LOD0)
+//
+// Coordinates are aircraft model-local Godot space (+X right, +Y up, -Z forward).
+
+#include "res://assets/shaders/atmosphere.gdshaderinc"
+#include "res://assets/shaders/ground_weather.gdshaderinc"
+
+// Source glTF / StandardMaterial3D PBR maps and scalar multipliers.
+uniform sampler2D albedo_tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
+uniform sampler2D roughness_tex : hint_default_white, filter_linear_mipmap;
+uniform sampler2D metallic_tex : hint_default_white, filter_linear_mipmap;
+uniform sampler2D ao_tex : hint_default_white, filter_linear_mipmap;
+uniform vec4 albedo_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform float roughness_val = 0.65;
+uniform float metallic_val = 0.15;
+uniform float normal_scale = 1.0;
+uniform bool has_albedo_tex = false;
+uniform bool has_normal_tex = false;
+uniform bool has_roughness_tex = false;
+uniform bool has_metallic_tex = false;
+uniform bool has_ao_tex = false;
+uniform bool same_orm_tex = false; // true when roughness_tex packs glTF ORM (.r=AO, .g=R, .b=M)
+
+// Surface role: 0 = airframe 4K skin, 1 = painted hardware, 2 = machined metal, 3 = rubber tyre.
+uniform int material_mode = 0;
+
+// Spec 0080 per-aircraft finish uniforms (uploaded once from AircraftMaterialFinishModel).
+// finish_rough_params = (roughness_scale, roughness_min, roughness_max, bare_metal_rough_target)
+uniform vec4 finish_rough_params = vec4(0.68, 0.24, 0.88, 0.28);
+// finish_coat_params  = (clearcoat_strength, clearcoat_roughness, specular_strength, sky_fresnel_boost)
+uniform vec4 finish_coat_params = vec4(0.30, 0.22, 0.60, 0.12);
+// finish_skin_params  = (skin_waviness, rib_spacing_m, panel_variation, brushed_anisotropy)
+uniform vec4 finish_skin_params = vec4(0.25, 0.44, 0.036, 0.0);
+// finish_wear_params  = (edge_wear, exhaust_oil, grime, fabric_control_blend)
+uniform vec4 finish_wear_params = vec4(0.42, 0.56, 0.44, 0.50);
+// finish_bounds       = (wing_root_x, nose_z, tail_fabric_z, half_span)
+uniform vec4 finish_bounds = vec4(0.75, -3.2, 2.4, 5.6);
+
+// Per-instance deterministic wear & wetness (shared MergedMeshCache across formation aircraft!).
+// x = wear_scale (0.35 New / 1.0 Used / 1.55 Worn), y = wear_seed [0..100), z = wetness_override [0..1], w = unused.
+instance uniform vec4 instance_wear = vec4(1.0, 0.0, 0.0, 0.0);
+
+// Battle damage uniforms (AirframeDamageVisualModel.ComputeShaderUniforms).
+uniform uint detached_mask = 0u;
+uniform vec4 wing_cut_x = vec4(-0.6, -2.5, 0.6, 2.5);   // (innerL, outerL, innerR, outerR)
+uniform vec4 tail_cut_zy = vec4(2.2, 3.6, 0.85, -2.4);  // (rearFuseZ, tailplaneZ, finY, wingZMin)
+uniform vec4 tail_shape = vec4(0.33, 0.0, 100.0, 3.6);  // (tail root half width, |x| of fin, half width of fin cut, finZ)
+uniform float boom_x = 0.0;                             // |x| where tail booms begin, 0 = none
+uniform vec4 damage_scorch = vec4(0.0, 0.0, 0.0, 0.0);  // (centerFire, wingLFire, wingRFire, overallScorch)
+uniform vec4 panel_damage = vec4(0.0, 0.0, 0.0, 0.0);   // (wingL, wingR, tail, fuselage) 0..1
+
+// Aerial wires whose tail end is gone.
+uniform int lost_wire_count = 0;
+uniform vec3 lost_wire_from[8];
+uniform vec3 lost_wire_to[8];
+
+// Place of the mesh in the model: merged hardware keeps the origin and rotation (quaternion) of its first piece.
+instance uniform vec3 mesh_origin = vec3(0.0);
+instance uniform vec4 mesh_rotation = vec4(0.0, 0.0, 0.0, 1.0);
+
+varying vec3 v_local_pos;
+varying vec3 v_local_n;
+varying vec3 v_tangent_local;
+varying vec3 v_binormal_local;
+varying vec3 v_world_pos;
+
+float af_hash31(vec3 p) {
+	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yxz + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+float af_vnoise3(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float n000 = af_hash31(i + vec3(0.0, 0.0, 0.0));
+	float n100 = af_hash31(i + vec3(1.0, 0.0, 0.0));
+	float n010 = af_hash31(i + vec3(0.0, 1.0, 0.0));
+	float n110 = af_hash31(i + vec3(1.0, 1.0, 0.0));
+	float n001 = af_hash31(i + vec3(0.0, 0.0, 1.0));
+	float n101 = af_hash31(i + vec3(1.0, 0.0, 1.0));
+	float n011 = af_hash31(i + vec3(0.0, 1.0, 1.0));
+	float n111 = af_hash31(i + vec3(1.0, 1.0, 1.0));
+	float nx00 = mix(n000, n100, f.x);
+	float nx10 = mix(n010, n110, f.x);
+	float nx01 = mix(n001, n101, f.x);
+	float nx11 = mix(n011, n111, f.x);
+	float nxy0 = mix(nx00, nx10, f.y);
+	float nxy1 = mix(nx01, nx11, f.y);
+	return mix(nxy0, nxy1, f.z);
+}
+
+float af_hash21(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+
+float af_vnoise2(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = af_hash21(i);
+	float b = af_hash21(i + vec2(1.0, 0.0));
+	float c = af_hash21(i + vec2(0.0, 1.0));
+	float d = af_hash21(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+#ifdef AIRFRAME_FRACTURE_CUTS
+float af_tear_noise(vec3 p) {
+	return af_vnoise3(p) * 0.62 + af_vnoise3(p * 2.37 + vec3(4.1, -2.7, 7.3)) * 0.38 - 0.5;
+}
+#endif
+
+vec3 af_quat_rotate(vec4 q, vec3 v) {
+	return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
+}
+
+void vertex() {
+	v_local_pos = af_quat_rotate(mesh_rotation, VERTEX) + mesh_origin;
+	v_local_n = normalize(af_quat_rotate(mesh_rotation, NORMAL));
+	v_tangent_local = af_quat_rotate(mesh_rotation, TANGENT);
+	v_binormal_local = af_quat_rotate(mesh_rotation, BINORMAL);
+	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	float px = v_local_pos.x;
+	float py = v_local_pos.y;
+	float pz = v_local_pos.z;
+
+	float inner_l = wing_cut_x.x;
+	float outer_l = wing_cut_x.y;
+	float inner_r = wing_cut_x.z;
+	float outer_r = wing_cut_x.w;
+	float rear_fuse_z = tail_cut_zy.x;
+	float wing_z_min = tail_cut_zy.w;
+	float inner_abs = max(0.25, max(abs(inner_l), abs(inner_r)));
+	float outer_abs = max(inner_abs + 0.30, max(abs(outer_l), abs(outer_r)));
+	float scale_ref = clamp(outer_abs / 2.75, 0.75, 2.60);
+
+	float edge_dist = 100.0;
+
+#ifdef AIRFRAME_FRACTURE_CUTS
+	for (int i = 0; i < lost_wire_count; i++) {
+		vec3 along = lost_wire_to[i] - lost_wire_from[i];
+		vec3 to_point = v_local_pos - lost_wire_from[i];
+		vec3 off = to_point - along * clamp(dot(to_point, along) / dot(along, along), 0.0, 1.0);
+		if (dot(off, off) < 0.0006) {
+			discard;
+		}
+	}
+
+	float tailplane_z = tail_cut_zy.y;
+	float fin_y = tail_cut_zy.z;
+	float tail_root_x = tail_shape.x;
+
+	if (detached_mask != 0u) {
+		float wing_amp = clamp(outer_abs * 0.065, 0.14, 0.55);
+		float fuse_amp = clamp(inner_abs * 0.16, 0.10, 0.34);
+		float tail_amp = clamp(inner_abs * 0.14, 0.08, 0.28);
+		bool in_wing_z = (pz > wing_z_min) && (pz < rear_fuse_z);
+
+		if (in_wing_z && px < 0.0) {
+			if ((detached_mask & (1u << 4u)) != 0u) {
+				float n = af_tear_noise(vec3(py * 2.8, pz * 2.4 + 1.7, 3.1));
+				float cut_x = inner_l + n * wing_amp;
+				if (px < cut_x) { discard; }
+				edge_dist = min(edge_dist, px - cut_x);
+			} else if ((detached_mask & (1u << 5u)) != 0u) {
+				float n = af_tear_noise(vec3(py * 3.1, pz * 2.6 + 8.3, 5.7));
+				float cut_x = outer_l + n * wing_amp;
+				if (px < cut_x) { discard; }
+				edge_dist = min(edge_dist, px - cut_x);
+			}
+		}
+
+		if (in_wing_z && px > 0.0) {
+			if ((detached_mask & (1u << 6u)) != 0u) {
+				float n = af_tear_noise(vec3(py * 2.9, pz * 2.5 + 13.7, -2.3));
+				float cut_x = inner_r - n * wing_amp;
+				if (px > cut_x) { discard; }
+				edge_dist = min(edge_dist, cut_x - px);
+			} else if ((detached_mask & (1u << 7u)) != 0u) {
+				float n = af_tear_noise(vec3(py * 3.2, pz * 2.7 + 19.1, -6.9));
+				float cut_x = outer_r - n * wing_amp;
+				if (px > cut_x) { discard; }
+				edge_dist = min(edge_dist, cut_x - px);
+			}
+		}
+
+		if ((detached_mask & (1u << 2u)) != 0u) {
+			float n = af_tear_noise(vec3(px * 2.6 + 5.1, py * 2.6 - 3.7, 11.3));
+			float cut_z = rear_fuse_z + n * fuse_amp;
+			if (pz > cut_z) { discard; }
+			edge_dist = min(edge_dist, cut_z - pz);
+		} else if (boom_x > 0.0 && pz >= rear_fuse_z
+				&& (detached_mask & (px < 0.0 ? (1u << 4u) : (1u << 6u))) != 0u
+				&& abs(px) > boom_x - tail_amp) {
+			float cut_x = boom_x + af_tear_noise(vec3(py * 3.4, pz * 3.0 + 31.7, 6.1)) * tail_amp;
+			if (abs(px) > cut_x) { discard; }
+			edge_dist = min(edge_dist, cut_x - abs(px));
+		} else if (pz > min(tailplane_z, tail_shape.w)) {
+			if ((detached_mask & (1u << 12u)) != 0u && px < 0.0 && pz > tailplane_z) {
+				float n = af_tear_noise(vec3(py * 3.4, pz * 3.0 + 23.3, 4.9));
+				float cut_x = -tail_root_x + n * tail_amp;
+				if (px < cut_x) { discard; }
+				edge_dist = min(edge_dist, px - cut_x);
+			}
+			if ((detached_mask & (1u << 13u)) != 0u && px > 0.0 && pz > tailplane_z) {
+				float n = af_tear_noise(vec3(py * 3.5, pz * 3.1 - 17.9, 9.2));
+				float cut_x = tail_root_x - n * tail_amp;
+				if (px > cut_x) { discard; }
+				edge_dist = min(edge_dist, cut_x - px);
+			}
+			if ((detached_mask & (1u << 16u)) != 0u && pz > tail_shape.w && py > fin_y - tail_amp
+					&& abs(abs(px) - tail_shape.y) < tail_shape.z) {
+				float n = af_tear_noise(vec3(px * 3.8 + 14.3, pz * 2.8, 2.7));
+				float cut_y = fin_y + n * tail_amp;
+				if (py > cut_y) { discard; }
+				edge_dist = min(edge_dist, cut_y - py);
+			}
+		}
+	}
+#endif
+
+	// 1. Sample base 4K textures with single-tap ORM optimization when packed.
+	vec4 base_sample = has_albedo_tex ? texture(albedo_tex, UV) : vec4(1.0);
+	vec3 albedo = base_sample.rgb * albedo_color.rgb;
+	float baked_ao = 1.0;
+	float raw_rough = roughness_val;
+	float raw_metal = metallic_val;
+	if (same_orm_tex && has_roughness_tex) {
+		vec3 orm = texture(roughness_tex, UV).rgb;
+		baked_ao = has_ao_tex ? orm.r : 1.0;
+		raw_rough = orm.g * roughness_val;
+		raw_metal = orm.b * metallic_val;
+	} else {
+		if (has_roughness_tex) { raw_rough = texture(roughness_tex, UV).g * roughness_val; }
+		if (has_metallic_tex) { raw_metal = texture(metallic_tex, UV).b * metallic_val; }
+		if (has_ao_tex) { baked_ao = texture(ao_tex, UV).r; }
+	}
+
+	vec3 nm_sample = has_normal_tex ? texture(normal_tex, UV).xyz : vec3(0.5, 0.5, 1.0);
+	float rough = raw_rough;
+	float metal = raw_metal;
+	float spec = 0.50;
+	float ao_out = 1.0;
+	float ao_light_affect = 0.35;
+	vec3 emission = vec3(0.0);
+
+	float view_dist = length(VERTEX);
+	float detail_fade = 1.0 - smoothstep(18.0, 54.0, view_dist);
+	float wave_fade = 1.0 - smoothstep(14.0, 40.0, view_dist);
+	float wear_scale = max(instance_wear.x, 0.0);
+	float wear_seed = instance_wear.y;
+
+	// Dynamic rain/precipitation wetness (zero texture fetches when ground_weather_area.w == 0).
+	float wetness = clamp(instance_wear.z, 0.0, 1.0);
+	if (ground_weather_area.w > 0.0) {
+		vec4 wx = ground_weather(v_world_pos, 0.0);
+		float low_agl_wet = wx.x * smoothstep(80.0, 5.0, max(v_world_pos.y, 0.0));
+		wetness = max(wetness, clamp(wx.w * 0.90 + low_agl_wet * 0.55, 0.0, 1.0));
+	}
+
+	if (FRONT_FACING) {
+		if (material_mode == 0) {
+			// --- Airframe 4K exterior skin (painted camo, bare Alclad metal, doped fabric, plywood) ---
+			float rough_scale = finish_rough_params.x;
+			float rough_min = finish_rough_params.y;
+			float rough_max = finish_rough_params.z;
+			float bare_metal_target = finish_rough_params.w;
+
+			float coat_strength = finish_coat_params.x;
+			float spec_base = finish_coat_params.z;
+
+			float skin_waviness = finish_skin_params.x;
+			float rib_spacing = max(finish_skin_params.y, 0.25);
+			float panel_var = finish_skin_params.z;
+			float brushed_aniso = finish_skin_params.w;
+
+			float edge_wear_cfg = finish_wear_params.x;
+			float exhaust_oil_cfg = finish_wear_params.y;
+			float grime_cfg = finish_wear_params.z;
+			float fabric_cfg = finish_wear_params.w;
+
+			float wing_root_x = max(finish_bounds.x, 0.35);
+			float nose_z = finish_bounds.y;
+			float tail_fab_z = finish_bounds.z;
+
+			// Per-texel material masks: bare Alclad panels vs painted camo/anti-glare vs doped fabric.
+			float bare_metal_mask = smoothstep(0.38, 0.72, raw_metal);
+			float fabric_zone = fabric_cfg >= 0.88
+				? smoothstep(nose_z + 0.65, nose_z + 1.35, pz)
+				: smoothstep(tail_fab_z - 0.35, tail_fab_z + 0.45, pz);
+			float fabric_mask = clamp(fabric_zone * fabric_cfg * (1.0 - bare_metal_mask), 0.0, 1.0);
+
+			// Protect high-chroma roundels, fin flashes, and yellow ID bands from muddy discoloration.
+			float max_c = max(albedo.r, max(albedo.g, albedo.b));
+			float min_c = min(albedo.r, min(albedo.g, albedo.b));
+			float marking_protect = smoothstep(0.22, 0.46, max_c - min_c);
+
+			// Deeper structural self-shadowing from baked Cycles AO (wing roots, cowling scoops, tail fillets).
+			float ao_clean = smoothstep(0.06, 0.96, baked_ao);
+			ao_out = mix(0.28, 1.0, ao_clean);
+			ao_light_affect = 0.44;
+
+			// Object-space discrete sheet-metal panel cell hash (zero-mean tonal + roughness breakup).
+			float on_wing = smoothstep(wing_root_x * 0.65, wing_root_x * 1.25, abs(px));
+			vec3 cell_pitch = mix(vec3(0.55, 0.50, 0.88), vec3(0.95, 0.45, 0.72), on_wing);
+			vec3 panel_cell = floor(v_local_pos / cell_pitch);
+			float h_tone = af_hash31(panel_cell + vec3(wear_seed * 0.37, 1.3, 4.7));
+			float h_rough = af_hash31(panel_cell + vec3(19.7 + wear_seed * 0.53, 8.1, 2.9));
+			float h_dir = af_hash31(panel_cell + vec3(31.1 + wear_seed * 0.19, 3.7, 11.3));
+
+			// Zero-mean panel variation: painted camo stays <= +/-3.8% (mean 0%), bare Alclad +/-9.5%.
+			float effective_panel_var = mix(
+				min(panel_var, 0.042) * (1.0 - 0.62 * marking_protect),
+				max(panel_var, 0.088),
+				bare_metal_mask);
+			float panel_tone = (h_tone - 0.5) * 2.0 * effective_panel_var;
+			albedo *= (1.0 + panel_tone);
+
+			// Subtle cool/warm oxide hue variation across replacement Alclad sheets.
+			if (bare_metal_mask > 0.02) {
+				vec3 alloy_tint = mix(vec3(0.985, 0.992, 1.012), vec3(1.015, 1.005, 0.985), h_dir);
+				albedo *= mix(vec3(1.0), alloy_tint, bare_metal_mask);
+			}
+
+			// Calibrated single-lobe physical roughness per material class (avoids double-lobe
+			// clearcoat GPU overhead and automotive-gloss glare while preserving wartime satin sheen):
+			//   - Bare Alclad metal remaps baked ~0.525 down to gleaming 0.18..0.34 brushed aluminum.
+			//   - Painted camo scales baked ORM roughness + satin binder bias per historical scheme.
+			//   - Doped fabric surfaces remain flatter and more diffuse than metal skin.
+			float paint_rough = raw_rough * rough_scale - coat_strength * 0.055 * (1.0 - fabric_mask);
+			float metal_rough = mix(bare_metal_target * 0.80, bare_metal_target * 1.24,
+				clamp((raw_rough - 0.38) * 1.8 + 0.5, 0.0, 1.0));
+			rough = mix(paint_rough, metal_rough, bare_metal_mask);
+			rough += (h_rough - 0.5) * mix(0.085, 0.135, bare_metal_mask);
+			rough = mix(rough, max(rough, 0.72) + 0.08, fabric_mask);
+
+			// Brushed bare-metal directional mill grain (cheap 2D projected noise, distance-faded).
+			if (bare_metal_mask > 0.02 && detail_fade > 0.01) {
+				float aniso_gain = max(brushed_aniso, 0.65) * bare_metal_mask;
+				vec2 grain_uv = h_dir > 0.5
+					? vec2((px + py) * 7.5, pz * 125.0)
+					: vec2(px * 125.0, (pz + py) * 7.5);
+				float brush = (af_vnoise2(grain_uv + vec2(wear_seed * 0.11, 3.7)) - 0.5) * detail_fade;
+				albedo *= 1.0 + brush * 0.060 * aniso_gain;
+				rough += brush * 0.090 * aniso_gain;
+			}
+
+			// Shared fast 2D organic weathering noise (reused for grime, streaks & oil-canning).
+			float macro_w = 0.5;
+			if (detail_fade > 0.01) {
+				macro_w = af_vnoise2(vec2((px + py * 0.73) * 1.75, pz * 1.75) + vec2(wear_seed * 0.29, 1.9));
+				float streak_n = af_vnoise2(vec2((px + py * 0.85) * 4.4, pz * 0.52 + wear_seed * 0.41));
+
+				// Subtle sheen breakup across painted panels (sun oxidation & hand-polishing).
+				rough += (macro_w - 0.5) * 0.085 * (1.0 - fabric_mask * 0.5) * detail_fade;
+
+				// Crevice & fillet grime tied strictly to baked Cycles AO recesses.
+				float crevice = 1.0 - smoothstep(0.28, 0.80, baked_ao);
+				float grime_amt = clamp(
+					crevice * (0.55 + 0.60 * macro_w) * grime_cfg * wear_scale * (1.0 - 0.45 * marking_protect),
+					0.0, 0.34) * detail_fade;
+				vec3 grime_col = vec3(0.068, 0.062, 0.052);
+				albedo = mix(albedo, grime_col, grime_amt * 0.55);
+				rough = mix(rough, 0.86, grime_amt * 0.45);
+				metal *= (1.0 - grime_amt * 0.45);
+
+				// Exhaust soot & oil airflow streaks trailing aft along +Z behind cowling & wing roots.
+				float aft_cowling = smoothstep(nose_z + 0.55, nose_z + 1.35, pz)
+					* (1.0 - smoothstep(nose_z + 2.8, nose_z + 5.6, pz));
+				float flank_band = (1.0 - smoothstep(wing_root_x * 0.72, wing_root_x * 1.35, abs(px)))
+					* smoothstep(-0.55, 0.05, py) * (1.0 - smoothstep(0.32, 0.68, py));
+				float belly_oil = (1.0 - smoothstep(wing_root_x * 0.55, wing_root_x * 1.10, abs(px)))
+					* smoothstep(0.15, -0.30, py)
+					* smoothstep(nose_z + 0.9, nose_z + 2.2, pz)
+					* (1.0 - smoothstep(tail_fab_z - 0.4, tail_fab_z + 0.8, pz));
+				float exhaust_mask = clamp(
+					aft_cowling * flank_band * smoothstep(0.36, 0.84, streak_n) * exhaust_oil_cfg * wear_scale,
+					0.0, 0.25) * detail_fade;
+				float oil_mask = clamp(
+					belly_oil * smoothstep(0.44, 0.86, streak_n) * exhaust_oil_cfg * wear_scale * 0.85,
+					0.0, 0.22) * detail_fade;
+
+				albedo = mix(albedo, vec3(0.048, 0.044, 0.040), exhaust_mask * 0.74);
+				rough = mix(rough, 0.90, exhaust_mask * 0.65);
+				albedo = mix(albedo, vec3(0.062, 0.054, 0.042), oil_mask * 0.58);
+				rough = mix(rough, 0.24, oil_mask * 0.55);
+
+				// Restrained edge/fastener & wing-root walkway scuffing to bare duralumin (painted metal only).
+				if (bare_metal_mask < 0.85 && fabric_mask < 0.85 && edge_wear_cfg > 0.01) {
+					float nm_slope = length(nm_sample.xy - vec2(0.5)) * 2.0;
+					float geom_edge = smoothstep(0.09, 0.30, length(fwidth(NORMAL)));
+					float edge_signal = max(smoothstep(0.08, 0.34, nm_slope) * 0.85, geom_edge * 0.95);
+					float walkway = smoothstep(wing_root_x * 0.45, wing_root_x * 0.85, abs(px))
+						* (1.0 - smoothstep(wing_root_x * 1.15, wing_root_x * 1.75, abs(px)))
+						* smoothstep(0.05, 0.40, v_local_n.y)
+						* smoothstep(nose_z + 1.2, nose_z + 2.2, pz)
+						* (1.0 - smoothstep(tail_fab_z - 1.2, tail_fab_z - 0.1, pz));
+					float cluster = smoothstep(0.54, 0.84, macro_w * 0.62 + streak_n * 0.38 + walkway * 0.26);
+					float chip = clamp(
+						edge_signal * cluster * smoothstep(0.45, 0.90, baked_ao)
+						* edge_wear_cfg * wear_scale * (1.0 - bare_metal_mask) * (1.0 - fabric_mask)
+						* (1.0 - 0.65 * marking_protect),
+						0.0, 0.42) * detail_fade;
+					float primer_ring = smoothstep(0.04, 0.18, chip) * (1.0 - smoothstep(0.18, 0.32, chip));
+					float bare_core = smoothstep(0.14, 0.36, chip);
+					albedo = mix(albedo, vec3(0.30, 0.34, 0.21), primer_ring * 0.45);
+					albedo = mix(albedo, vec3(0.56, 0.58, 0.61), bare_core * 0.72);
+					metal = mix(metal, 0.78, bare_core * 0.82);
+					rough = mix(rough, 0.30, bare_core * 0.75);
+				}
+			}
+
+			// Stressed-skin micro-waviness (oil-canning between ribs & stringers): per-sheet phase
+			// jitter + elongated rib pitch avoids any synthetic checkerboard while subtly undulating
+			// specular highlights; projected onto vertex-precomputed local tangent/binormal.
+			float wave_amp = skin_waviness * wave_fade * (1.0 - fabric_mask);
+			if (wave_amp > 0.002) {
+				float kz = 6.2831853 / rib_spacing;
+				float kxy = 6.2831853 / (rib_spacing * 1.38);
+				float env = (0.35 + 0.65 * macro_w) * (0.65 + 0.35 * h_rough);
+				float phase_z = pz * kz + h_tone * 6.2831853 + macro_w * 2.1 + wear_seed * 0.73;
+				float phase_xy = (px + py * 0.55) * kxy + h_dir * 6.2831853 + macro_w * 1.7 + wear_seed * 0.31;
+				float sz = sin(phase_z);
+				float cz = cos(phase_z);
+				float sxy = sin(phase_xy);
+				float cxy = cos(phase_xy);
+
+				float gain = wave_amp * env * mix(0.024, 0.034, bare_metal_mask);
+				vec3 grad_local = vec3(sz * cxy * 0.85 * gain, sz * cxy * 0.42 * gain, cz * sxy * gain);
+				float inv_ns = 0.5 / max(normal_scale, 0.25);
+				nm_sample.x = clamp(nm_sample.x - dot(grad_local, v_tangent_local) * inv_ns, 0.04, 0.96);
+				nm_sample.y = clamp(nm_sample.y - dot(grad_local, v_binormal_local) * inv_ns, 0.04, 0.96);
+			} else if (fabric_mask > 0.25 && wave_fade > 0.01) {
+				float rib_k = 6.2831853 / max(rib_spacing * 0.72, 0.22);
+				float rib_slope = cos(px * rib_k) * 0.015 * fabric_mask * wave_fade;
+				float inv_ns = 0.5 / max(normal_scale, 0.25);
+				nm_sample.x = clamp(nm_sample.x - rib_slope * v_tangent_local.x * inv_ns, 0.04, 0.96);
+				nm_sample.y = clamp(nm_sample.y - rib_slope * v_binormal_local.x * inv_ns, 0.04, 0.96);
+			}
+
+			// Dielectric satin specular F0 + calibrated roughness (driven by physical sky/cloud IBL).
+			spec = mix(clamp(spec_base + coat_strength * 0.06, 0.36, 0.64), 0.38, fabric_mask);
+			rough = clamp(rough, rough_min, rough_max);
+		} else if (material_mode == 1) {
+			// --- Untextured painted exterior hardware (canopy frames, spinners, cowl flaps, gear doors) ---
+			float macro_h = detail_fade > 0.01 ? af_vnoise2(vec2(px * 8.5 + py * 4.0, pz * 8.5 + wear_seed * 0.23)) : 0.5;
+			float geom_edge = smoothstep(0.06, 0.26, length(fwidth(NORMAL))) * detail_fade;
+			float chip = clamp(geom_edge * smoothstep(0.42, 0.78, macro_h) * finish_wear_params.x * wear_scale * 0.55, 0.0, 0.42);
+			albedo *= 1.0 + (macro_h - 0.5) * 0.055;
+			albedo = mix(albedo, vec3(0.56, 0.58, 0.61), chip * 0.65);
+			rough = clamp(mix(raw_rough * 0.76 + (macro_h - 0.5) * 0.07, 0.26, chip * 0.80), 0.20, 0.88);
+			metal = clamp(mix(raw_metal, 0.78, chip * 0.80), 0.0, 0.90);
+			spec = 0.62;
+		} else if (material_mode == 2) {
+			// --- Machined bare metal hardware (oleo struts, wheel hubs, chrome, gun barrels) ---
+			float brush = detail_fade > 0.01
+				? (af_vnoise2(vec2((px + pz) * 85.0, py * 18.0 + wear_seed * 0.15)) - 0.5) * detail_fade
+				: 0.0;
+			albedo *= 1.0 + brush * 0.08;
+			rough = clamp(raw_rough * 0.86 + brush * 0.09, 0.08, 0.72);
+			metal = clamp(max(raw_metal, 0.55), 0.0, 0.98);
+			spec = 0.60;
+		} else if (material_mode == 3) {
+			// --- Vulcanized rubber landing-gear tyres ---
+			float dust = detail_fade > 0.01 ? af_vnoise2(vec2((px + py) * 18.0, pz * 18.0 + wear_seed * 0.31)) : 0.5;
+			albedo = mix(albedo * (0.94 + dust * 0.12), vec3(0.14, 0.125, 0.105), 0.14 * dust * wear_scale);
+			rough = clamp(max(raw_rough, 0.82) + (dust - 0.5) * 0.08, 0.72, 0.96);
+			metal = 0.0;
+			spec = 0.34;
+		}
+
+		// Dynamic rain wetness across all exterior roles: darkens porous paint/rubber/fabric and adds
+		// glossy airflow-streaked specular water film.
+		if (wetness > 0.01) {
+			float rivulet = detail_fade > 0.01
+				? af_vnoise2(vec2((px + py) * 8.5, pz * 1.4 - ground_weather_levels.z * 2.2))
+				: 0.55;
+			float wet_film = clamp(wetness * (0.68 + 0.48 * rivulet), 0.0, 1.0);
+			float porosity = material_mode == 3 ? 0.30 : (1.0 - metal) * 0.22;
+			albedo *= (1.0 - porosity * wet_film);
+			rough = mix(rough, 0.10, wet_film * 0.76);
+			spec = mix(spec, 0.82, wet_film * 0.75);
+		}
+	} else {
+		// Double-sided hollow cavity interior tint on severed shells / LOD1-2 backfaces.
+		albedo = vec3(0.085, 0.095, 0.070);
+		rough = 0.88;
+		metal = 0.16;
+	}
+
+	// 2. Battle damage scorching, engine oil wash, and (under AIRFRAME_FRACTURE_CUTS) sheared fracture lips.
+	float max_scorch = max(max(damage_scorch.x, damage_scorch.y), max(damage_scorch.z, damage_scorch.w));
+	float max_panel = max(max(panel_damage.x, panel_damage.y), max(panel_damage.z, panel_damage.w));
+
+	if (detached_mask != 0u || max_scorch > 0.002 || max_panel > 0.002) {
+		float in_wing_band = smoothstep(wing_z_min - 0.35, wing_z_min + 0.15, pz)
+			* (1.0 - smoothstep(rear_fuse_z - 0.25, rear_fuse_z + 0.40, pz));
+		float w_wing_l = smoothstep(inner_abs * 0.55, inner_abs * 1.15, -px) * in_wing_band;
+		float w_wing_r = smoothstep(inner_abs * 0.55, inner_abs * 1.15, px) * in_wing_band;
+		float w_tail = smoothstep(rear_fuse_z - 0.35, rear_fuse_z + 0.65, pz);
+		float w_fuse = (1.0 - smoothstep(inner_abs * 0.70, inner_abs * 1.35, abs(px))) * (1.0 - w_tail);
+
+		float local_dmg = clamp(
+			w_wing_l * panel_damage.x + w_wing_r * panel_damage.y + w_tail * panel_damage.z + w_fuse * panel_damage.w,
+			0.0, 1.0);
+		float local_fire = clamp(
+			w_fuse * damage_scorch.x + w_wing_l * damage_scorch.y + w_wing_r * damage_scorch.z,
+			0.0, 1.0);
+
+		float wash_n = af_vnoise3(vec3(px * 1.15, py * 1.35, pz * 0.42)) * 0.68
+			+ af_vnoise3(vec3(px * 2.35 + 3.2, py * 2.40 - 1.9, pz * 0.90)) * 0.32;
+		float aft_mask = smoothstep(wing_z_min - 0.50, wing_z_min + 0.75, pz);
+		float oil_wash_drive = max(damage_scorch.w * 0.55, local_dmg * 0.48) * aft_mask;
+		float oil_wash = mix(0.28, 0.82, wash_n) * oil_wash_drive * (0.35 + 0.65 * w_fuse);
+
+		float scorch_amt = clamp(oil_wash * 0.52 + local_fire * mix(0.28, 0.62, wash_n), 0.0, 0.78);
+		vec3 soot_col = vec3(0.042, 0.038, 0.034);
+		albedo = mix(albedo, soot_col, scorch_amt);
+		rough = mix(rough, 0.94, scorch_amt * 0.85);
+		metal = mix(metal, 0.04, scorch_amt * 0.78);
+		spec *= (1.0 - scorch_amt * 0.45);
+
+#ifdef AIRFRAME_FRACTURE_CUTS
+		float lip_width = 0.036 * scale_ref;
+		float rim_width = 0.34 * scale_ref;
+		if (edge_dist < rim_width) {
+			float rim_noise = af_vnoise3(v_local_pos * 10.5);
+			float rim_scorch = 1.0 - smoothstep(lip_width * 0.6, rim_width, edge_dist + (rim_noise - 0.5) * 0.14 * scale_ref);
+			albedo = mix(albedo, vec3(0.038, 0.034, 0.030), rim_scorch * 0.88);
+			rough = mix(rough, 0.92, rim_scorch * 0.80);
+			metal = mix(metal, 0.10, rim_scorch * 0.70);
+			spec *= (1.0 - rim_scorch * 0.45);
+
+			float sheared_lip = 1.0 - smoothstep(0.0, lip_width, edge_dist);
+			albedo = mix(albedo, vec3(0.58, 0.60, 0.63), sheared_lip * (FRONT_FACING ? 0.85 : 0.55));
+			metal = mix(metal, 0.86, sheared_lip * 0.85);
+			rough = mix(rough, 0.34, sheared_lip * 0.80);
+
+			float ember_limit = 0.14 * scale_ref;
+			if (edge_dist < ember_limit && local_fire > 0.02) {
+				float ember_flicker = 0.78 + 0.22 * sin(TIME * 7.3 + pz * 3.1 + px * 2.7);
+				float ember_band = (1.0 - smoothstep(0.0, ember_limit, edge_dist)) * (0.45 + 0.55 * rim_noise);
+				emission += vec3(1.55, 0.36, 0.05) * ember_band * local_fire * ember_flicker;
+			}
+		}
+#endif
+	}
+
+	if ((has_normal_tex || (material_mode == 0 && wave_fade > 0.01)) && FRONT_FACING) {
+		NORMAL_MAP = nm_sample;
+		NORMAL_MAP_DEPTH = normal_scale;
+	}
+
+	ALBEDO = albedo;
+	ROUGHNESS = clamp(rough, 0.04, 1.0);
+	METALLIC = clamp(metal, 0.0, 1.0);
+	SPECULAR = clamp(spec, 0.0, 1.0);
+	AO = ao_out;
+	AO_LIGHT_AFFECT = ao_light_affect;
+	EMISSION = emission;
+
+	// Skip aerial-perspective fog math on close-up aircraft (< 25 m) and Gallery (atmo_range.w == 0);
+	// always assign FOG unconditionally so Godot never substitutes default opaque black fog.
+	if (atmo_range.w > 0.0 && view_dist > 25.0) {
+		vec4 f = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
+		f.a *= smoothstep(25.0, 60.0, view_dist);
+		FOG = f;
+	} else {
+		FOG = vec4(0.0);
+	}
+}
