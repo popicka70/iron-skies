@@ -75,8 +75,8 @@ public class RoadSurfaceModelTests
             {
                 for (int ix = 0; ix < grid; ix++)
                 {
-                    double e = ix * 3137.0 - 40000.0;
-                    double n = iy * 3251.0 - 25000.0;
+                    double e = ix * 3373.0 + iy * 419.0 - 40000.0;
+                    double n = iy * 3499.0 + ix * 317.0 - 25000.0;
                     RoadSurfaceStyle s = RoadSurfaceModel.Classify(kind, e, n, width, urbanity, region);
                     counts[(int)s.Surface]++;
                     if (s.IsMajor) majorCount++;
@@ -127,14 +127,18 @@ public class RoadSurfaceModelTests
         int[] minRuralEast = CountSurfaces(StructureCell.LineKind.Minor, 4.5f, 0.05f, RoadRegionStyle.EasternEurope, out _, out _, out _);
         Assert.InRange(minRuralEast[(int)RoadSurfaceType.Dirt] / (double)total, 0.52, 0.68);
 
-        // Lane: never Asphalt; rural ~30% Gravel / ~70% Dirt with grassy tracks.
+        // Lane: never Asphalt; rural ~30% Gravel / ~70% Dirt with high grassy-track coverage.
         int[] laneRural = CountSurfaces(StructureCell.LineKind.Lane, 3.0f, 0.05f, RoadRegionStyle.WesternAtlantic, out int laneMajor, out int laneRuralUrban, out int laneGrassy);
         Assert.Equal(0, laneRural[(int)RoadSurfaceType.Asphalt]);
         Assert.Equal(0, laneMajor);
         Assert.Equal(0, laneRuralUrban);
         Assert.InRange(laneRural[(int)RoadSurfaceType.Gravel] / (double)total, 0.22, 0.38);
         Assert.InRange(laneRural[(int)RoadSurfaceType.Dirt] / (double)total, 0.62, 0.78);
-        Assert.InRange(laneGrassy / (double)total, 0.50, 0.72); // ~0.70*0.75 + 0.30*0.30 = 0.615
+        Assert.InRange(laneGrassy / (double)total, 0.64, 0.84); // ~0.70*0.88 + 0.30*0.40 = 0.736
+
+        // Village-edge lane (u = 0.38 < 0.40) can still produce grassy tracks.
+        _ = CountSurfaces(StructureCell.LineKind.Lane, 3.0f, 0.38f, RoadRegionStyle.WesternAtlantic, out _, out _, out int laneVillageEdgeGrassy);
+        Assert.True(laneVillageEdgeGrassy > total / 5);
 
         // Urban Lane: still never Asphalt, IsUrban false on Dirt.
         int[] laneUrban = CountSurfaces(StructureCell.LineKind.Lane, 3.0f, 0.8f, RoadRegionStyle.WesternAtlantic, out _, out int laneUrbanFlag, out int laneUrbanGrassy);
@@ -182,8 +186,8 @@ public class RoadSurfaceModelTests
 
                     if (s.Surface == RoadSurfaceType.Asphalt)
                     {
-                        // Cool/neutral charcoal-slate, never muddy brown.
-                        Assert.True(s.B >= s.R - 0.03f, $"Region {region} asphalt too warm: ({s.R},{s.G},{s.B})");
+                        // Neutral-cool charcoal: no brown cast and no steel-blue tint.
+                        Assert.InRange(s.B - s.R, 0.007f, 0.015f);
                         minAsphaltLuma = System.Math.Min(minAsphaltLuma, luma);
                         maxAsphaltLuma = System.Math.Max(maxAsphaltLuma, luma);
                     }
@@ -206,9 +210,11 @@ public class RoadSurfaceModelTests
             double avgDirt = lumaSum[(int)RoadSurfaceType.Dirt] / counts[(int)RoadSurfaceType.Dirt];
 
             Assert.True(avgPaved > avgAsphalt + 0.08, $"Region {region}: Paved ({avgPaved:F3}) must be lighter than Asphalt ({avgAsphalt:F3})");
+            Assert.True(avgPaved < 0.48, $"Region {region}: Paved ({avgPaved:F3}) should not glow chalky white");
             Assert.True(avgGravel > avgAsphalt + 0.16, $"Region {region}: Gravel ({avgGravel:F3}) must be paler than Asphalt ({avgAsphalt:F3})");
-            Assert.True(avgGravel > avgDirt + 0.08, $"Region {region}: Gravel ({avgGravel:F3}) must be paler than Dirt ({avgDirt:F3})");
-            Assert.True(maxAsphaltLuma - minAsphaltLuma > 0.025, $"Region {region}: expected per-road age/tone variety on Asphalt");
+            Assert.True(avgGravel > avgDirt + 0.075, $"Region {region}: Gravel ({avgGravel:F3}) must be paler than Dirt ({avgDirt:F3})");
+            Assert.True(avgGravel < 0.58, $"Region {region}: Gravel ({avgGravel:F3}) should not glow chalky white");
+            Assert.True(maxAsphaltLuma - minAsphaltLuma > 0.020, $"Region {region}: expected per-road age/tone variety on Asphalt");
         }
     }
 

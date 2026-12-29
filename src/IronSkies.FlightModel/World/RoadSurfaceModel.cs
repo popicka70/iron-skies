@@ -223,10 +223,11 @@ public sealed class RoadUrbanGrid
 /// <summary>Engine-free, deterministic, zero-allocation road surface classifier (Spec 0147).</summary>
 public static class RoadSurfaceModel
 {
-    private const double MajorCellScaleMeters = 1100.0;
-    private const double MinorCellScaleMeters = 420.0;
+    private const double MajorCellScaleMeters = 1800.0;
+    private const double MinorCellScaleMeters = 650.0;
     private const double AgeCellScaleMeters = 260.0;
     private const double RuralAnchor = 0.18, VillageAnchor = 0.35, UrbanAnchor = 0.50, UrbanKerbThreshold = 0.45;
+    private const double GrassyTrackMaxUrbanity = 0.40;
     private const uint TrackSalt = 0x6C8E9CF5u;
 
     // Symmetric 33-point CDF for smoothstep-interpolated 2D value noise (uniform marginal on [0, 1]).
@@ -305,14 +306,14 @@ public static class RoadSurfaceModel
     // Calibrated sRGB palettes indexed by [region * 4 + (int)surface]: Asphalt, Paved, Gravel, Dirt.
     private static readonly Rgb[] BasePalettes =
     {
-        new(0.315f, 0.325f, 0.345f), new(0.475f, 0.475f, 0.478f), new(0.615f, 0.592f, 0.532f), new(0.435f, 0.365f, 0.270f), // WesternAtlantic
-        new(0.305f, 0.315f, 0.338f), new(0.465f, 0.468f, 0.476f), new(0.600f, 0.585f, 0.538f), new(0.415f, 0.352f, 0.262f), // British
-        new(0.310f, 0.320f, 0.342f), new(0.485f, 0.484f, 0.486f), new(0.620f, 0.598f, 0.540f), new(0.440f, 0.372f, 0.278f), // ParisUrban
-        new(0.320f, 0.330f, 0.348f), new(0.485f, 0.476f, 0.468f), new(0.595f, 0.580f, 0.535f), new(0.425f, 0.348f, 0.245f), // CentralEurope
-        new(0.330f, 0.338f, 0.352f), new(0.475f, 0.470f, 0.462f), new(0.590f, 0.572f, 0.522f), new(0.410f, 0.330f, 0.228f), // EasternEurope
-        new(0.385f, 0.390f, 0.398f), new(0.545f, 0.520f, 0.468f), new(0.640f, 0.610f, 0.535f), new(0.500f, 0.430f, 0.330f), // Mediterranean
-        new(0.300f, 0.312f, 0.338f), new(0.470f, 0.476f, 0.488f), new(0.585f, 0.590f, 0.582f), new(0.420f, 0.358f, 0.268f), // Nordic
-        new(0.400f, 0.404f, 0.410f), new(0.555f, 0.525f, 0.462f), new(0.675f, 0.635f, 0.545f), new(0.585f, 0.508f, 0.380f), // NorthAfrica
+        new(0.304f, 0.309f, 0.315f), new(0.402f, 0.400f, 0.397f), new(0.512f, 0.494f, 0.448f), new(0.390f, 0.344f, 0.278f), // WesternAtlantic
+        new(0.296f, 0.301f, 0.308f), new(0.392f, 0.392f, 0.394f), new(0.500f, 0.486f, 0.450f), new(0.378f, 0.335f, 0.274f), // British
+        new(0.300f, 0.305f, 0.312f), new(0.408f, 0.406f, 0.404f), new(0.518f, 0.500f, 0.454f), new(0.396f, 0.350f, 0.284f), // ParisUrban
+        new(0.310f, 0.314f, 0.320f), new(0.406f, 0.400f, 0.392f), new(0.502f, 0.488f, 0.450f), new(0.386f, 0.338f, 0.268f), // CentralEurope
+        new(0.315f, 0.319f, 0.325f), new(0.408f, 0.403f, 0.395f), new(0.498f, 0.482f, 0.440f), new(0.378f, 0.330f, 0.262f), // EasternEurope
+        new(0.355f, 0.359f, 0.365f), new(0.465f, 0.448f, 0.412f), new(0.558f, 0.534f, 0.474f), new(0.440f, 0.385f, 0.305f), // Mediterranean
+        new(0.295f, 0.300f, 0.308f), new(0.396f, 0.398f, 0.402f), new(0.485f, 0.490f, 0.485f), new(0.382f, 0.338f, 0.274f), // Nordic
+        new(0.368f, 0.371f, 0.376f), new(0.476f, 0.456f, 0.412f), new(0.582f, 0.556f, 0.490f), new(0.530f, 0.465f, 0.360f), // NorthAfrica
     };
 
     /// <summary>Maps an architectural kit identifier (e.g. <c>french_atlantic</c>) to a regional road style.</summary>
@@ -379,11 +380,11 @@ public static class RoadSurfaceModel
         bool isUrban = u >= UrbanKerbThreshold && surface != RoadSurfaceType.Dirt;
 
         bool isGrassyTrack = false;
-        if (kind == StructureCell.LineKind.Lane && u < VillageAnchor)
+        if (kind == StructureCell.LineKind.Lane && u < GrassyTrackMaxUrbanity)
         {
             double trackChance = surface == RoadSurfaceType.Dirt
-                ? (regionIdx == (int)RoadRegionStyle.NorthAfrica ? 0.25 : 0.75)
-                : (surface == RoadSurfaceType.Gravel ? (regionIdx == (int)RoadRegionStyle.NorthAfrica ? 0.10 : 0.30) : 0.0);
+                ? (regionIdx == (int)RoadRegionStyle.NorthAfrica ? 0.30 : 0.88)
+                : (surface == RoadSurfaceType.Gravel ? (regionIdx == (int)RoadRegionStyle.NorthAfrica ? 0.14 : 0.40) : 0.0);
             if (trackChance > 0.0)
             {
                 isGrassyTrack = EqualizedNoise2D(worldEast / MinorCellScaleMeters, worldNorth / MinorCellScaleMeters, TrackSalt) < trackChance;
@@ -496,19 +497,23 @@ public static class RoadSurfaceModel
             ? kind switch { StructureCell.LineKind.Primary => -0.010, StructureCell.LineKind.Secondary => 0.0, StructureCell.LineKind.Tertiary => 0.007, _ => 0.012 }
             : 0.0;
 
-        double dLuma = age * (surface == RoadSurfaceType.Asphalt ? 0.032 : 0.028) + classDelta;
+        double dLuma = age * 0.024 + classDelta;
         (double tr, double tg, double tb) = surface switch
         {
-            RoadSurfaceType.Asphalt => (-0.004, 0.0, 0.006),
-            RoadSurfaceType.Paved => (0.008, 0.0, -0.008),
-            RoadSurfaceType.Gravel => (0.010, 0.004, -0.010),
-            _ => (0.012, 0.003, -0.012),
+            RoadSurfaceType.Asphalt => (-0.0015, 0.0, 0.0015),
+            RoadSurfaceType.Paved => (0.006, 0.0, -0.006),
+            RoadSurfaceType.Gravel => (0.008, 0.003, -0.008),
+            _ => (0.008, 0.003, -0.008),
         };
 
         double rVal = baseCol.R + dLuma + tr * tint;
         double gVal = baseCol.G + dLuma + tg * tint;
         double bVal = baseCol.B + dLuma + tb * tint;
-        if (surface == RoadSurfaceType.Asphalt && bVal < rVal) bVal = rVal + 0.004;
+        if (surface == RoadSurfaceType.Asphalt)
+        {
+            bVal = DeterministicMath.Clamp(bVal, rVal + 0.008, rVal + 0.014);
+            gVal = DeterministicMath.Clamp(gVal, rVal + 0.002, bVal - 0.002);
+        }
 
         r = (float)DeterministicMath.Clamp(rVal, 0.14, 0.88);
         g = (float)DeterministicMath.Clamp(gVal, 0.14, 0.88);
