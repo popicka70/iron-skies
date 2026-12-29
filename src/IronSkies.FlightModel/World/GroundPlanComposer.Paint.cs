@@ -6,7 +6,7 @@ namespace IronSkies.FlightModel.World;
 /// <summary>Colours of the ground plan and their compression.</summary>
 public sealed partial class GroundPlanComposer
 {
-    // Colours in sRGB as seen from the air on a clear summer day (spec 0077 / spec 0147).
+    // Colours in sRGB as seen from the air on a clear summer day (spec 0077 / spec 0148).
     private static readonly uint Asphalt = Rgb(84, 86, 90), Cobble = Rgb(118, 117, 114),
         Kerb = Rgb(150, 146, 138), Slabs = Rgb(136, 132, 124),
         Ballast = Rgb(96, 89, 82), Shade = Rgb(66, 62, 58), Lawn = Rgb(98, 112, 62), DryLawn = Rgb(128, 126, 82),

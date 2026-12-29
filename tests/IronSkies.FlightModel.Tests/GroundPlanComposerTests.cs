@@ -91,7 +91,7 @@ public class GroundPlanComposerTests
         Assert.True(cover.AsSpan().SequenceEqual(coverAgain));
 
         // The same number on Linux and Windows: two clients see the same garden.
-        // Updated for Spec 0147 road-surface-aware cool Asphalt / Cobble carriageway classification.
+        // Updated for Spec 0148 road-surface-aware cool Asphalt / Cobble carriageway classification.
         Assert.Equal("9087F75229055786", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(colour))[..16]);
     }
 

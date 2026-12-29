@@ -9,7 +9,7 @@ Outputs (512x512 toroidally seamless PNGs under game/assets/structures/textures/
     0: plaster, 1: brick, 2: stone, 3: timber,
     4: clay_tile, 5: slate, 6: corrugated, 7: concrete,
     8: zinc, 9: tar_gravel, 10: beavertail, 11: stucco
-  6 Network slices (net_0..5, Spec 0147):
+  6 Network slices (net_0..5, Spec 0148):
     0: tarmac, 1: gravel, 2: ballast, 3: masonry, 4: paved, 5: dirt
 
 Each <name>.png is RGBA8 (RGB = calibrated tintable albedo detail around ~0.78-0.86

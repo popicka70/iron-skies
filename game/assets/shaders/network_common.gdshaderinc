@@ -90,7 +90,7 @@ void fragment() {
 	float grass_crown_w = 0.0;
 
 	if (is_road) {
-		// Road (spec 0147): 4 surface types driven by UV2.y bitfield, world-space macro
+		// Road (spec 0148): 4 surface types driven by UV2.y bitfield, world-space macro
 		// weathering at all distances, analytical road-aligned tangent frame, and Early-Z verges.
 		int road_code = max(int(round(UV2.y)), 0);
 		surface_type = road_code & 3; // 0 Asphalt, 1 Paved, 2 Gravel, 3 Dirt

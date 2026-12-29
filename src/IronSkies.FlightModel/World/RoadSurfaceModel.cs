@@ -3,7 +3,7 @@ using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.World;
 
-/// <summary>Physical road carriageway surface material (Spec 0147).</summary>
+/// <summary>Physical road carriageway surface material (Spec 0148).</summary>
 public enum RoadSurfaceType : byte { Asphalt = 0, Paved = 1, Gravel = 2, Dirt = 3 }
 
 /// <summary>Regional WW2 1944 road character matching the 8 architectural kit profiles.</summary>
@@ -220,7 +220,7 @@ public sealed class RoadUrbanGrid
     };
 }
 
-/// <summary>Engine-free, deterministic, zero-allocation road surface classifier (Spec 0147).</summary>
+/// <summary>Engine-free, deterministic, zero-allocation road surface classifier (Spec 0148).</summary>
 public static class RoadSurfaceModel
 {
     private const double MajorCellScaleMeters = 1800.0;

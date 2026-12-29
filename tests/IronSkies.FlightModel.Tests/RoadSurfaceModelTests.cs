@@ -3,7 +3,7 @@ using IronSkies.FlightModel.World;
 
 namespace IronSkies.FlightModel.Tests;
 
-/// <summary>Unit tests for deterministic road surface classification and urbanity grid (Spec 0147).</summary>
+/// <summary>Unit tests for deterministic road surface classification and urbanity grid (Spec 0148).</summary>
 public class RoadSurfaceModelTests
 {
     [Theory]
