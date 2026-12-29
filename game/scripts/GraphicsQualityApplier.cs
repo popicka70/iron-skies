@@ -125,6 +125,7 @@ internal static class GraphicsQualityApplier
             profile.StructureDetailScale,
             allowShadows: profile.Preset >= GraphicsQualityPreset.Medium);
         structures?.SetGroundPlanQuality(profile.Preset);
+        OpticalFinishCompositorEffect.SetGlobalQualityPreset(profile.Preset);
 
         return profile;
     }
@@ -185,7 +186,19 @@ internal static class GraphicsQualityApplier
         environment.GlowIntensity = (float)profile.GlowIntensity;
         environment.GlowBloom = (float)profile.GlowBloom;
         environment.GlowHdrThreshold = (float)profile.GlowHdrThreshold;
-        environment.GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Softlight;
+        environment.GlowHdrScale = 1.6f;
+        environment.GlowHdrLuminanceCap = 12.0f;
+        environment.GlowNormalized = true;
+        environment.GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Screen;
+        // Soft wide optical halation concentrated on genuine HDR peaks (sun breaks, tracers, flashes)
+        // without blooming ordinary clouds or introducing 1-px edge sparkle.
+        environment.SetGlowLevel(0, 0.00f);
+        environment.SetGlowLevel(1, 0.35f);
+        environment.SetGlowLevel(2, 0.80f);
+        environment.SetGlowLevel(3, 0.55f);
+        environment.SetGlowLevel(4, 0.30f);
+        environment.SetGlowLevel(5, 0.12f);
+        environment.SetGlowLevel(6, 0.00f);
 
         environment.SsaoEnabled = profile.SsaoEnabled && !uhdHigh;
         environment.SsaoIntensity = (float)profile.SsaoIntensity;
@@ -259,6 +272,9 @@ internal static class GraphicsQualityApplier
     internal static void FitFirstShadowCascade(
         DirectionalLight3D? sun, DirectionalLight3D? moon, bool inCockpit, float cameraDistanceM, double wingSpanM)
     {
+        bool trueInteriorView = inCockpit && cameraDistanceM <= (float)Math.Max(4.5, 0.65 * wingSpanM);
+        OpticalFinishCompositorEffect.UpdateCameraInterior(trueInteriorView);
+
         double end = GraphicsQualityModel.FirstShadowCascade(inCockpit, cameraDistanceM, wingSpanM);
         if (GpuBudgetDiagnostics.ShadowSplits.Length > 0)
         {
