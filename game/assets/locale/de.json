@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S Schub  Space Feuer  [ \\\\ ] FOV  F Klapp  G Fahrw  B Bremse  I/O Gem  E/A/R Trim ,/.  Z Rst  X Ext  T/Y Last  F7 Schütz  V Bomb  Strg+C Bes  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "EINSATZ GESCHEITERT — R FÜR NEUSTART",
     "hud.banner.mission_complete": "EINSATZ ERFÜLLT  {0} — R FÜR ERNEUTEN FLUG",
-    "hud.banner.takeoff_prompt": "W HALTEN — BEI 90–100 MPH SANFT ZIEHEN",
     "hud.banner.shot_down_resetting": "ABGESCHOSSEN — NEUSTART",
     "hud.banner.shot_down_respawning": "ABGESCHOSSEN — Wiedereinstieg",
     "hud.banner.bombers_down": "BOMBER ABGESCHOSSEN",

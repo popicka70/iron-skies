@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S trauk.  Space ugnis  [ \\\\ ] FOV  F užsp.  G važ.  B stabd.  I/O miš.  E/A/R trim. ,/.  Z nust.  X gesint.  T/Y pakab.  F7 šaul.  V bomb.  Ctrl+C įgula  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISIJA ŽLUGO — R PAKARTOTI",
     "hud.banner.mission_complete": "MISIJA ĮVYKDYTA  {0} — R NAUJAM SKRYDŽIUI",
-    "hud.banner.takeoff_prompt": "LAIKYKITE W — ŠVELNIAI PATRAUKITE ESANT 90–100 MPH",
     "hud.banner.shot_down_resetting": "NUMUŠTAS — ATSTATOMA",
     "hud.banner.shot_down_respawning": "NUMUŠTAS — atgimstama",
     "hud.banner.bombers_down": "BOMBONEŠIAI NUMUŠTI",

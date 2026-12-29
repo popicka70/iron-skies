@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S газ  Space вогонь  [ \\\\ ] FOV  F закр.  G шасі  B гальма  I/O суміш  E/A/R трим. ,/.  Z скид  X вогнегасн.  T/Y підвіси  F7 стр  V бомб  Ctrl+C екіп  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "МІСІЮ ПРОВАЛЕНО — R ДЛЯ ПОВТОРУ",
     "hud.banner.mission_complete": "МІСІЮ ВИКОНАНО  {0} — R ДЛЯ НОВОГО ВИЛЬОТУ",
-    "hud.banner.takeoff_prompt": "ТРИМАЙТЕ W — ПЛАВНО НА СЕБЕ НА 90–100 МИЛЬ/ГОД",
     "hud.banner.shot_down_resetting": "ЗБИТО — ПЕРЕЗАПУСК",
     "hud.banner.shot_down_respawning": "ЗБИТО — відродження",
     "hud.banner.bombers_down": "БОМБАРДУВАЛЬНИКИ ЗБИТО",

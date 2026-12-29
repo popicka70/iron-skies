@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S газ  Space агонь  [ \\\\ ] FOV  F закр.  G шасі  B торм.  I/O сумесь  E/A/R трым. ,/.  Z скід  X вогнетуш.  T/Y падвесы  F7 стр.  V бомб.  Ctrl+C экіп.  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "МІСІЯ ПРАВАЛЕНА — R ДЛЯ ПАЎТОРУ",
     "hud.banner.mission_complete": "МІСІЯ ВЫКАНАНА  {0} — R ДЛЯ НОВАГА ВЫЛЕТУ",
-    "hud.banner.takeoff_prompt": "ТРЫМАЙЦЕ W — ПЛАЎНА НА СЯБЕ НА 90–100 МІЛЬ/Г",
     "hud.banner.shot_down_resetting": "ЗБІТЫ — ПЕРАЗАПУСК",
     "hud.banner.shot_down_respawning": "ЗБІТЫ — адраджэнне",
     "hud.banner.bombers_down": "БАМБАРДЗІРОЎШЧЫКІ ЗБІТЫЯ",

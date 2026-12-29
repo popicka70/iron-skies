@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S thr  Space fire  [ \\\\ ] FOV  F flap  G gear  B brk  I/O mix  E/A/R trim ,/.  Z rst  X ext  T/Y stores  F7 gun  V bomb  Ctrl+C crew  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISSION FAILED — R TO RETRY",
     "hud.banner.mission_complete": "MISSION COMPLETE  {0} — R TO FLY AGAIN",
-    "hud.banner.takeoff_prompt": "HOLD W — EASE BACK AT 90-100 MPH",
     "hud.banner.shot_down_resetting": "SHOT DOWN — RESETTING",
     "hud.banner.shot_down_respawning": "SHOT DOWN — respawning",
     "hud.banner.bombers_down": "BOMBERS DOWN",

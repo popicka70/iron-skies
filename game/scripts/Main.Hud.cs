@@ -385,11 +385,6 @@ public partial class Main : Node3D
                 _hudText.Append('\n');
             }
 
-            if (_sim.Telemetry.OnGround && _sim.Telemetry.SpeedMs < 35.0 && !_replaying)
-            {
-                _hudText.Append("Takeoff   hold W for full throttle; ease back at 90-100 mph\n");
-            }
-
             _hudText.Append("Camera    ")
                 .Append(_cameraMode switch
                 {

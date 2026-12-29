@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S gaas  Space tuli  [ \\\\ ] FOV  F tagat.  G telik  B pidur  I/O segu  E/A/R trim. ,/.  Z läht.  X kust.  T/Y relv.  F7 lask  V pomm  Ctrl+C meesk  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISSIOON EBAÕNNESTUS — R KORDAMISEKS",
     "hud.banner.mission_complete": "MISSIOON TÄIDETUD  {0} — R UUEKS LENNUKS",
-    "hud.banner.takeoff_prompt": "HOIDKE W — TÕMMAKE SUJUVALT 90–100 MPH JUURES",
     "hud.banner.shot_down_resetting": "ALLA TULISTATUD — TAASKÄIVITAMINE",
     "hud.banner.shot_down_respawning": "ALLA TULISTATUD — taastamine",
     "hud.banner.bombers_down": "POMMITAJAD ALLA TULISTATUD",

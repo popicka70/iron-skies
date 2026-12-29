@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S plyn  Medzera streľba  [ \\\\ ] FOV  F klapky  G podv  B brzda  I/O zmes  E/A/R vyv ,/.  Z rst  X has  T/Y záves  F7 str  V bomb  Ctrl+C pos  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISIA ZLYHALA — R PRE OPAKOVANIE",
     "hud.banner.mission_complete": "MISIA SPLNENÁ  {0} — R PRE ĎALŠÍ LET",
-    "hud.banner.takeoff_prompt": "DRŽTE W — PRI 90-100 MPH JEMNE PRITIAHNITE",
     "hud.banner.shot_down_resetting": "ZOSTRELENÝ — OBNOVUJE SA",
     "hud.banner.shot_down_respawning": "ZOSTRELENÝ — nasadzujem znova",
     "hud.banner.bombers_down": "BOMBARDÉRY ZOSTRELENÉ",

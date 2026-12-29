@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S гас  Space паљба  [ \\\\ ] FOV  F закр.  G трап  B кочн.  I/O смеша  E/A/R трим ,/.  Z рес.  X пож.  T/Y терет  F7 стр  V бомб  Ctrl+C пос  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "МИСИЈА НЕУСПЕШНА — R ЗА ПОНОВНИ ПОКУШАЈ",
     "hud.banner.mission_complete": "МИСИЈА ЗАВРШЕНА  {0} — R ЗА НОВИ ЛЕТ",
-    "hud.banner.takeoff_prompt": "ДРЖИТЕ W — ПОВУЦИТЕ БЛАГО НА 90-100 MPH",
     "hud.banner.shot_down_resetting": "ОБОРЕНИ — ПОНОВНО ПОКРЕТАЊЕ",
     "hud.banner.shot_down_respawning": "ОБОРЕНИ — повратак",
     "hud.banner.bombers_down": "БОМБАРДЕРИ ОБОРЕНИ",

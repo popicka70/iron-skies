@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-28
+updated: 2026-12-29
 covers:
   - "*"
 related_adrs:
@@ -56,7 +56,7 @@ Standing owner decisions collected from direct feedback. Update or replace bulle
 ## Non-Negotiable Invariants
 
 - **Pilot aids are optional and simple (spec 0069, owner 2026-12-22):** rudder assistance and the autopilot are hotkey toggles, off by default. The autopilot flies straight and level and nothing else; never grow it into navigation, throttle or landing help without being asked.
-- **Clean UI / HUD minimalism:** When the HUD is enabled (`H`), do **not** show legacy top-left debug text by default (keep debug text on `F11`); always include the top compass strip. Never show the yellow `+` crosshair in outside views (`Chase`, `Fly-By`, `Track`, `Top`) or inside hero 3D cockpits that have their own gunsight.
+- **Clean UI / HUD minimalism:** When the HUD is enabled (`H`), do **not** show legacy top-left debug text by default (keep debug text on `F11`); always include the top compass strip. Never show the yellow `+` crosshair in outside views (`Chase`, `Fly-By`, `Track`, `Top`) or inside hero 3D cockpits that have their own gunsight. Do not show runway take-off hint banners (`HOLD W — EASE BACK...`) on the HUD or debug overlay.
 - **Historical authenticity over cartoons:** Drop exaggerated/cartoonish artwork (e.g., old inflated Tempest canopy renders) and ground aircraft/cockpit geometry, markings, and landmarks (e.g., true stepped/smooth pyramids in Egypt, Prague Castle, Slovakian landmarks) in real historical proportions and reference photos. Cockpit and exterior armoured windscreen framing must match real historical photographs and museum airframes per variant (never invent boxy headers or outward-flaring mullions — e.g. P-47D-25 bubble-top uses an arch-topped integral flat pane inside a continuous horseshoe bow, while P-47B razorback uses a curved wrap-around outer windscreen with a curved upper brow and an internal flat rectangular bulletproof glass slab).
 - **Armoured windscreen periscope matters:** Thick angled fighter windscreen armour refracts the outside view upward by a few centimetres; never dismiss this effect — gunsights (`Revi 16 B`, `EZ 42`, `K-14A`) sit behind that sloped glass and depend on the eye-point + periscopic lift to see over the engine cowling.
 - **Protect user configuration & open-code / protected-assets boundary:** Never mutate `~/.local/share/godot/app_userdata/Iron Skies/settings.cfg`, never commit `reference-photos/`, and never label new original art CC BY (ADR-0015).

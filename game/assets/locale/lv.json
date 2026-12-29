@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S drosele  Space uguns  [ \\\\ ] FOV  F aizsp.  G šas.  B bremz.  I/O mais.  E/A/R trim. ,/.  Z atiest.  X dzēs.  T/Y pak.  F7 šāv.  V bomb.  Ctrl+C apkalpe  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISIJA NEIZDEVĀS — R ATKĀRTOT",
     "hud.banner.mission_complete": "MISIJA PABEIGTA  {0} — R JAUNAM LIDOJUMAM",
-    "hud.banner.takeoff_prompt": "TURIET W — MAIGI VELCIET PIE 90–100 MPH",
     "hud.banner.shot_down_resetting": "NOTRIEKTS — PĀRSTARTĒ",
     "hud.banner.shot_down_respawning": "NOTRIEKTS — atdzimšana",
     "hud.banner.bombers_down": "BUMBVEDĒJI NOTRIEKTI",
