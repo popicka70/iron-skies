@@ -1135,21 +1135,22 @@ def build_tub_and_interior(c: La5fnShowcaseCockpit, ext: dict) -> None:
             wk, sk, _ = _interp_canopy(y_riv)
             c.disk("Sill armrest rivet", (side * (wk - 0.012), y_riv, sk - 0.002), .0030, .003, "alloy", 8, (0, 0, 1))
 
-        # Forward windscreen-corner sill gusset sealing the triangular slit beside panel upper bevel (P1 #3)
-        w_p, s_p, _ = _interp_canopy(-0.625)
+        # Forward windscreen-corner sill gusset strictly along outer sill rim (y>=-0.620 behind panel face
+        # at front, hugging outer sill wall |x|>=w-0.010 so CHT dial at x=+0.278 is 100% unobstructed!)
+        w_p, s_p, _ = _interp_canopy(-0.618)
         w_b, s_b, _ = _interp_canopy(CANOPY_BOW_Y)
         cheek_rings = [
-            [(side * (w_p - 0.032), -0.618, s_p - 0.055), (side * (w_p - 0.004), -0.618, s_p + 0.008)],
-            [(side * (w_b - 0.024), CANOPY_BOW_Y - 0.006, s_b - 0.055), (side * (w_b - 0.004), CANOPY_BOW_Y - 0.006, s_b + 0.008)],
+            [(side * (w_p - 0.014), -0.616, s_p - 0.032), (side * (w_p - 0.004), -0.616, s_p + 0.008)],
+            [(side * (w_b - 0.012), CANOPY_BOW_Y - 0.004, s_b - 0.032), (side * (w_b - 0.004), CANOPY_BOW_Y - 0.004, s_b + 0.008)],
         ]
-        c.skin("Forward sill cheek closure", cheek_rings if side > 0 else [list(reversed(r)) for r in cheek_rings], "frame", thickness=0.006, smooth=False)
+        c.skin("Forward sill cheek closure", cheek_rings if side > 0 else [list(reversed(r)) for r in cheek_rings], "frame", thickness=0.005, smooth=False)
 
-    # Clean A-14 steel-grey arched instrument coaming from main panel (Y=-0.642) forward to windscreen foot
+    # Clean A-14 steel-grey arched instrument coaming from panel carrier rear (Y=-0.620) forward to windscreen foot
     coam_rings = []
     y_coam_end = ARMOUR_Y_BOT - 0.008
     for k in range(11):
         t_c = k / 10.0
-        yk = -0.642 + (y_coam_end - (-0.642)) * t_c
+        yk = -0.620 + (y_coam_end - (-0.620)) * t_c
         wk, sk, _ = _interp_canopy(yk)
         z_mid = 0.663 - 0.014 * t_c
         w_in = max(0.11, wk - 0.003)

@@ -21,19 +21,22 @@ Baseline build inspected on `feature/spec-0145-la5fn-fidelity` (unmodified `la5f
 gallery + close-up renders, `9` daylight gallery cockpit renders, `21` in-flight `--cockpit-audit`
 renders + backface gap masks, and orthographic silhouette/turntable sheets).
 
-### Baseline automated measurements
+### Baseline vs Final automated measurements
 
-| Check | Baseline result |
-| --- | --- |
-| `validate_aircraft.py` (`la5fn_lod0.glb`) | PASS — `64,589` tris, `9.7977 × 8.6796 × 3.3158 m`, 0 missing nodes/warnings/failures |
-| `check_side_profile.py --aircraft la5fn` | PASS — `0 of 62` points off (`565 mm` total) |
-| `check_airframe_skin.py --aircraft la5fn` | PASS — `0` patches over `80 cm²` |
-| `check_gun_placement.py` | PASS — 2× 20 mm ShVAK cowl muzzles `[1.926, ±0.260, -0.526]` |
-| `audit_gear.py -- la5fn` | PASS (with warnings) — `poke=0`, `contact_mm=0.0`, `bay_out=9`, `hollow_cm2=66`, `open_cm2=25` (tailwheel doors/bay) |
-| `audit_control_surfaces.py --aircraft la5fn` | `boundary=0`, `nonmanifold=0`, `hinge_bow_mm=4`, `te_step_mm=[-34, 102]` |
-| `measure_windscreen_geometry.py --check la5fn` | PASS — `55.0 mm` @ `48.0°`, `140.5 mm` headroom, `nose'=-2.27°`, `W 0°/-2° = 1.000` |
-| `cockpit_smoke_test.sh la5fn` | PASS (no frustum/shader errors) |
-| `--cockpit-audit` (21 views) | `unlined` max `0.002%`, `interior` max `0.029%` (`16-lean-r-up`) |
+| Check | Baseline result | Final result |
+| --- | --- | --- |
+| `validate_aircraft.py` (`la5fn_lod0.glb`) | PASS — `64,589` tris, `9.7977 × 8.6796 × 3.3158 m` | PASS — `63,900` tris (`<= 66,000`), `9.7977 × 8.6796 × 3.3158 m`, 0 warnings/failures |
+| `check_side_profile.py --aircraft la5fn` | PASS — `0 of 62` points off (`565 mm`) | PASS — `0 of 62` points off (`593 mm` total; upright aerial mast guarded) |
+| `check_airframe_skin.py --aircraft la5fn` | PASS — `0` patches over `80 cm²` | PASS — `0` patches over `80 cm²` (outer hull intact while donor cockpit-well faces stripped) |
+| `check_gun_placement.py` | PASS — 2× 20 mm ShVAK cowl muzzles | PASS — `47` aircraft, `153` fixed slots, 2× ShVAK unchanged |
+| `audit_gear.py -- la5fn` | PASS — `poke=0`, `contact_mm=0.0`, `bay_out=9`, `hollow_cm2=66`, `open_cm2=25` | PASS — `poke=0`, `side=0`, `clash=0`, `contact_mm=0.0`, `exposed=0.0`, `GearInnerDoor` closed on ground (`keys=[[0,0],[0.12,1],[0.88,1],[1,0]]`) |
+| `audit_control_surfaces.py --aircraft la5fn` | `boundary=0`, `nonmanifold=0`, `hinge_bow_mm=4` | `boundary=0`, `nonmanifold=0`, `overlay=0.0`, `hinge_bow_mm=4`, tightened `5 mm` gaps |
+| `build_hit_volumes.py --aircraft la5fn` | 3 aerial wire boxes (`[2, 2, 2]`) | PASS — `worst 100%` coverage, 2 clean aerial wire boxes (`[2, 2]`), `test_hit_volumes.py` OK |
+| `check_cockpit_geometry.py --aircraft la5fn --strict-controls` | Missing local `build/cockpit_parts/` + unguarded `FuselageFront` intrusion | PASS — `0` defects, `0` failures, `bar_ends=0`, `see_through=0.0 deg²` (all heads), `layout=0/117 off (0.0 mm)`, `0` exterior intrusions (`FuselageFront` guarded) |
+| `measure_windscreen_geometry.py --check la5fn` | PASS — `55.0 mm` @ `48.0°`, `140.5 mm` headroom, `W=1.000` | PASS — `55.0 mm` @ `48.0°`, `140.5 mm` headroom, `nose'=-2.28°`, `margin 0°=128.5 mm`, `W=1.000` |
+| `cockpit_smoke_test.sh la5fn` | PASS | PASS (no frustum/shader errors) |
+| `check_takeoffs.py --only la5fn` | PASS | PASS — `793 m`, tick `5796`, hash `E2374173CAF7E91F` |
+| Fleet Python tests (`84` tests) | — | PASS — `84/84` OK (`test_cockpit_geometry`, `test_needle_pivots`, `test_hero_eye_datum`, `test_spine_slits`, `test_hit_volumes`, `test_side_profile`) |
 
 Despite green automated gates, direct side-by-side visual inspection against all 23 reference files in
 `reference-photos/aircraft/la5fn/` revealed severe P0/P1 defects in both the exterior and cockpit.
@@ -87,11 +90,14 @@ Despite green automated gates, direct side-by-side visual inspection against all
 
 ## Plan
 
-1. [x] **Phase 1 — Evidence Audit & Spec 0145:** Visually inspect all 23 reference files, run baseline measurement tools, capture full `build/review/la5fn/before/` suite, author spec `0145`, commit, and request `@reviewer` Phase 1 audit.
-2. [ ] **Phase 2a — Exterior geometry, gear & 4K PBR skin overhaul:** Fix `EXT-01` through `EXT-11` in `la5fn_refine.py`, `build_la5fn.py`, `build_la5fn_skin.py`, `art/aircraft/la5fn/gear.toml`, and `side_profile.toml`; rebuild LOD0/LOD1/LOD2, gear (`build_gear.py`), impostor, and review sheets; verify `validate_aircraft.py`, `audit_gear.py`, `check_side_profile.py`, `check_airframe_skin.py`, `check_gun_placement.py`, and `audit_control_surfaces.py`.
-3. [ ] **Phase 2b — Hero 3D cockpit overhaul (closed-loop):** Fix `CKP-01` through `CKP-13` in `build_la5fn_cockpit.py` (splitting modular helpers if needed) and `art/aircraft/la5fn/cockpit_geometry.toml`; iterate with `check_cockpit_geometry.py --aircraft la5fn --strict-controls`, `measure_windscreen_geometry.py --check la5fn`, and `cockpit_smoke_test.sh la5fn`.
-4. [ ] **Phase 2c — Matched AFTER captures & Blind A/B Verification:** Reimport in Godot, capture matched `build/review/la5fn/after/` renders at identical angles, prepare anonymized blind A/B folders (`build/review/la5fn/blind_r1/`), iterate until `@reviewer` signs off with 0 P0/P1 defects.
-5. [ ] **Phase 3 — Final verification & handoff:** Update spec `0145` with Before/After table, findings, decisions, and changelog; run all required checks + `tools/run_gates.sh --changed origin/main`; obtain `@reviewer` technical sign-off and report `@coordinator [done]`.
+1. [x] **Phase 1 — Evidence Audit & Spec 0145:** Visually inspect all 23 reference files, run baseline measurement tools, capture full `build/review/la5fn/before/` suite, author spec `0145`, commit, and incorporate all 8 `@reviewer` Phase 1 additions (`EXT-12`, `EXT-13`, `CKP-14`).
+2. [x] **Phase 2a — Exterior geometry, gear & 4K PBR skin overhaul:** Fixed `EXT-01` through `EXT-13` in `la5fn_refine.py`, `build_la5fn.py`, `build_la5fn_skin.py`, `art/aircraft/la5fn/gear.toml`, and `side_profile.toml`; rebuilt LOD0/LOD1/LOD2, gear (`build_gear.py`), hit volumes (`damage.json`), impostor, tracked gallery snapshots (`docs/media/aircraft/snapshots/la5fn/*.jpg`), and review sheets.
+3. [x] **Phase 2b — Hero 3D cockpit overhaul (closed-loop):** Fixed `CKP-01` through `CKP-14` in `build_la5fn_cockpit.py` and `art/aircraft/la5fn/cockpit_geometry.toml`; achieved `0` defects / `0` failures / `0.0 deg²` see-through / `0` bar-end problems / `0/117` layout off.
+4. [x] **Phase 2c — Matched AFTER captures & Blind A/B Verification:**
+   - **Blind Round 1 (`blind_r1/`, Before vs After, 27 pairs):** After won `27–0`; exterior signed off clean (`0` P0/P1 defects); 6 P1 + 3 P2 cockpit findings logged (spade-grip bottom seam twist, mirror vertical strut, forward sill corner slits, starboard manifold pipe/placard overlap, aft-left seat shoulder pinhole, stiff shoulder harness straps; P2 PBP-1A drum ticks, A-14 lower tub flanks, flattened sill bolsters).
+   - **Blind Round 2 (`blind_r2/`, R1 vs R2, 19 pairs):** R2 won cleanly with all 6 P1 + 3 P2 items resolved; 1 tiny P1 regression caught (starboard forward sill corner gusset clipped right edge of `ГОЛОВКИ` CHT dial).
+   - **Round 3 fix (`blind_r3/`):** Recessed `Forward sill cheek closure` outboard to outer sill rim and aligned `Anti-glare instrument coaming` aft edge to `Y=-0.620`; verified 100% unobstructed CHT dial and flush forward sill corners with `0/0` cockpit geometry gate.
+5. [ ] **Phase 3 — Final verification & handoff:** Obtain `@reviewer` Round 3 visual + Phase 3 technical sign-off, run `tools/run_gates.sh --changed origin/main`, and report `@coordinator [done]`.
 
 ## Acceptance and verification
 
@@ -115,13 +121,18 @@ flock /tmp/iron-skies-gpu.lock ./tools/cockpit_smoke_test.sh la5fn
 
 - **No surviving wartime La-5FN airframe:** Authentic wartime archival photos (`la5fn_mayorov_wartime_canopy.png`, `la5fn_wartime_41giap_nose.jpg`, `la5fn_wartime_kozhedub_canopy_markings.jpg`) and the 1944 LVVA KA pilot manual plates (`p005`, `p006`, `p007`, `p012`, `p059`) take precedence over museum reproduction idiosyncrasies (`la5fn_ummc_*.jpg`).
 - **Keeping `FighterCockpit.cs` `Fit.VvsFighter` compatibility:** `FighterCockpit.cs` drives `NeedleAirspeed`, `NeedleClimb`, `NeedleAltitude`, `NeedleAltitudeThousands`, `NeedleTurn`, `SlipBall`, `DirectionCard`, `NeedleRpm`, `NeedleBoost`, `NeedleOilTemp`, `NeedleFuel`, `GearUp`, `GearDownLeft`, `GearDownRight`, `ControlColumn`, `RudderPedalLeft/Right`, `ThrottleLever`, `PropLever`, `MixtureLever`, `ElevatorTrimWheel`, `GearLever`, `FlapLever`. All of these remain live and accurately calibrated while the fictional `AGP-2` artificial horizon is retired (its optional `HorizonBall` node is cleanly omitted or parked only if required — verified in `FighterCockpit.cs` before removing).
-- **Gear pipeline ordering:** `art/aircraft/la5fn/gear.toml` layers procedural gear onto a pinned `la5fn.blend` base via `build_gear.py`; after rebuilding `la5fn.blend`, `gear.toml` `base`/`base_size` will be updated and `build_gear.py -- la5fn` re-run so the shipped `la5fn_lod0.glb` and `gear.json` stay reproducible.
+- **`HorizonBall` compatibility (`FighterCockpit.cs:289`):** Kept a hidden 4 mm `HorizonBall` card strictly inside the solid A-14 panel carrier backing so `FighterCockpit.cs` loads cleanly without rendering a fictional `AGP-2` artificial horizon on the day-fighter La-5FN.
+- **Normal-filtered donor cockpit stripping (`la5fn_refine.py`):** Stripping only inward/aft/downward-facing faces (`c.x*n.x < -0.02`, `n.y < -0.45`, `n.z < -0.45`, or inner dashboard cheeks) removes 100% of donor `Line_R01` cockpit intrusion (`skin_penetration = 0`) while keeping 100% of outward fuselage skin intact (`check_airframe_skin.py = 0` patches).
+- **Pre-gear LFS base commit ordering (`gear.toml`):** Committed pre-gear `art/aircraft/la5fn/la5fn.blend` first (`9a307129d`) before updating `gear.toml` `base`/`base_size` and committing post-gear `la5fn.blend` (`0b5524c5c`), ensuring `build_gear.py -- la5fn` resolves the pinned LFS base cleanly on any checkout.
+- **Closed armoured windscreen hoop in `[bar_ends]`:** `Windscreen frame` is a closed 4-sided armoured-glass arch standing freely inside clear Plexiglas beneath the bow-mounted mirror; excluded only that closed loop from `[bar_ends] bars` while keeping all 12 open bows, rails, sills, and rear armour surround strictly gated (`problems = 0`) and keeping `Windscreen frame` in `[frames]` and `floating_parts`.
 
 ## Remaining work
 
-- Incorporate any additions from `@reviewer`'s Phase 1 audit.
-- Execute Phase 2a (exterior), Phase 2b (cockpit), Phase 2c (blind A/B review), and Phase 3 (gates & sign-off).
+- Awaiting `@reviewer` Round 3 CHT clearance verification + Phase 3 technical sign-off and final `tools/run_gates.sh --changed origin/main` run before marking status `done`.
 
 ## Changelog
 
-- 2026-12-29 — Phase 1 evidence audit complete (`EXT-01..11`, `CKP-01..13`), baseline renders captured into `build/review/la5fn/before/`, spec `0145` authored and submitted for `@reviewer` audit.
+- 2026-12-29 — Phase 1 evidence audit complete (`EXT-01..11`, `CKP-01..13`), baseline renders captured into `build/review/la5fn/before/`, spec `0145` authored (`9ffb9cf7f`).
+- 2026-12-29 — Incorporated all 8 `@reviewer` Phase 1 additions (`EXT-12`, `EXT-13`, `CKP-14`); overhauled exterior, canopy framing, 4K VVS skin, geared LOD0–2, hit volumes, and 1944 hero cockpit (`9a307129d`, `0b5524c5c`, `c869632b1`).
+- 2026-12-29 — Blind A/B Round 1 (`blind_r1/`): After won `27–0`, exterior signed off clean; resolved all 6 P1 + 3 P2 cockpit findings (`f9aefa826`).
+- 2026-12-29 — Blind A/B Round 2 (`blind_r2/`): R2 won cleanly across all 19 pairs; fixed 1 tiny P1 CHT-dial bezel clearance regression on the starboard forward sill corner (`blind_r3/`), refreshed tracked gallery snapshots, and passed all automated validators.
