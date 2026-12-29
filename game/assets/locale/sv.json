@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S gas  Mellanslag skjut  [ \\\\ ] FOV  F klaff  G ställ  B broms  I/O blnd  E/A/R trim ,/.  Z rst  X släck  T/Y last  F7 skyt  V bomb  Ctrl+C bes  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "UPPDRAG MISSLYCKADES — R FÖR NYTT FÖRSÖK",
     "hud.banner.mission_complete": "UPPDRAG SLUTFÖRT  {0} — R FÖR ATT FLYGA IGEN",
-    "hud.banner.takeoff_prompt": "HÅLL W — DRA FÖRSIKTIGT BAKÅT VID 90-100 MPH",
     "hud.banner.shot_down_resetting": "NEDSKJUTEN — ÅTERSTÄLLER",
     "hud.banner.shot_down_respawning": "NEDSKJUTEN — återuppstår",
     "hud.banner.bombers_down": "BOMBFÖRBAND NERE",

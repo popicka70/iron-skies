@@ -1,16 +1,13 @@
 namespace IronSkies.Game;
 
 /// <summary>
-/// Pure visibility rules for the centre-screen status and take-off tutorial banner.
+/// Pure visibility rules for the centre-screen status banner.
 /// Shared between <see cref="Main"/> and the unit test project so <c>--no-hud</c>
-/// (and the interactive HUD toggle) always hides prompts for every aircraft.
+/// (and the interactive HUD toggle) always hides banners for every aircraft.
 /// </summary>
 public static class HudMessagePolicy
 {
     public const double AllBanditsDownBannerDurationSeconds = 5.0;
-
-    public static bool ShouldShowTakeoffPrompt(bool hudVisible, bool replaying, bool onGround, long tick) =>
-        hudVisible && !replaying && onGround && tick > 30;
 
     public static bool ShouldShowAllBanditsDownBanner(bool allBanditsDown, double elapsedSinceAllDownSeconds) =>
         allBanditsDown
@@ -23,10 +20,7 @@ public static class HudMessagePolicy
         bool playerDown,
         bool allBanditsDown,
         bool allBombersDown,
-        bool missionOver,
-        bool replaying,
-        bool onGround,
-        long tick)
+        bool missionOver)
     {
         if (!hudVisible)
         {
@@ -36,8 +30,7 @@ public static class HudMessagePolicy
         return playerDown
             || allBanditsDown
             || allBombersDown
-            || missionOver
-            || ShouldShowTakeoffPrompt(hudVisible, replaying, onGround, tick);
+            || missionOver;
     }
 
     public static bool ShouldShowEnginePanel(

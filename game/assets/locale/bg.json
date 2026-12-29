@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S газ  Space огън  [ \\\\ ] FOV  F закр.  G кол.  B спир.  I/O смес  E/A/R трим ,/.  Z нул.  X пож.  T/Y товар  F7 стр.  V бомб.  Ctrl+C екип.  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "МИСИЯТА Е ПРОВАЛЕНА — R ЗА ПОВТОРЕНИЕ",
     "hud.banner.mission_complete": "МИСИЯТА Е ИЗПЪЛНЕНА  {0} — R ЗА НОВ ПОЛЕТ",
-    "hud.banner.takeoff_prompt": "ЗАДРЪЖТЕ W — ИЗТЕГЛЕТЕ ЛЕКО ПРИ 90-100 MPH",
     "hud.banner.shot_down_resetting": "СВАЛЕН — РЕСТАРТИРАНЕ",
     "hud.banner.shot_down_respawning": "СВАЛЕН — възраждане",
     "hud.banner.bombers_down": "БОМБАРДИРОВАЧИТЕ СА СВАЛЕНИ",

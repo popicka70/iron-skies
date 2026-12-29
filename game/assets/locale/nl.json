@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S gas  Spatie vuur  [ \\\\ ] FOV  F klep  G gestel  B rem  I/O mng  E/A/R trim ,/.  Z rst  X blus  T/Y last  F7 schut  V bomb  Ctrl+C bem  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISSIE MISLUKT — R VOOR OPNIEUW",
     "hud.banner.mission_complete": "MISSIE VOLTOOID  {0} — R OM OPNIEUW TE VLIEGEN",
-    "hud.banner.takeoff_prompt": "HOUD W IN — TREK RUSTIG OP BIJ 90-100 MPH",
     "hud.banner.shot_down_resetting": "NEERGESCHOTEN — HERSTELLEN",
     "hud.banner.shot_down_respawning": "NEERGESCHOTEN — opnieuw starten",
     "hud.banner.bombers_down": "BOMMENWERPERS NEER",

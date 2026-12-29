@@ -471,7 +471,6 @@
     "hud.key_legend_mp": "W/S газ  Пробел огонь  [ \\\\ ] FOV  F закр  G шасси  B торм  I/O смесь  E/A/R трим ,/.  Z сбр  X туш  T/Y подв  F7 стр  V бомб  Ctrl+C эк  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "МИССИЯ ПРОВАЛЕНА — R: ПОВТОР",
     "hud.banner.mission_complete": "МИССИЯ ВЫПОЛНЕНА  {0} — R: ЕЩЁ РАЗ",
-    "hud.banner.takeoff_prompt": "ДЕРЖИТЕ W — НА 90-100 MPH ПЛАВНО НА СЕБЯ",
     "hud.banner.shot_down_resetting": "СБИТ — СБРОС",
     "hud.banner.shot_down_respawning": "СБИТ — возврат в бой",
     "hud.banner.bombers_down": "БОМБАРДИРОВЩИКИ СБИТЫ",
