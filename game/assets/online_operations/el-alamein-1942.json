@@ -7,8 +7,9 @@
   "theatre": "europe-1944",
   "missionDate": "1942-10-23",
   "utcStartHour": 6.5,
-  "durationSeconds": 10800,
+  "durationSeconds": 4500,
   "debriefSeconds": 60,
+  "missionPace": "medium",
   "aoBounds": {
     "minLat": 29.4,
     "maxLat": 31.6,
@@ -39,18 +40,38 @@
       "airfieldId": "airfield-el-alamein-lg104",
       "coalition": "allies",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
-      "airSpawnGate": null,
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 30.82,
+        "lon": 29.02,
+        "altitudeM": 2400.0,
+        "headingDeg": 285.0,
+        "speedMs": 125.0
+      },
       "planeset": [
         {
           "aircraftId": "hurricane-mk2b",
-          "allowedLoadouts": ["", "2x250lb", "2x500lb"],
+          "allowedLoadouts": [
+            "",
+            "2x250lb",
+            "2x500lb"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "spitfire-mk9",
-          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "allowedLoadouts": [
+            "",
+            "1x500lb",
+            "1x500lb+2x250lb",
+            "1x45gal-slipper",
+            "1x90gal-slipper"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
@@ -66,18 +87,31 @@
       "airfieldId": "eg-jiyanklis-air-base",
       "coalition": "allies",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "hurricane-mk2b",
-          "allowedLoadouts": ["", "2x250lb", "2x500lb"],
+          "allowedLoadouts": [
+            "",
+            "2x250lb",
+            "2x500lb"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "spitfire-mk9",
-          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "allowedLoadouts": [
+            "",
+            "1x500lb",
+            "1x500lb+2x250lb",
+            "1x45gal-slipper",
+            "1x90gal-slipper"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
@@ -89,13 +123,22 @@
         },
         {
           "aircraftId": "b25j",
-          "allowedLoadouts": ["", "6x500lb-bay", "3x1000lb-bay", "8x250lb-bay"],
+          "allowedLoadouts": [
+            "",
+            "6x500lb-bay",
+            "3x1000lb-bay",
+            "8x250lb-bay"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "c47",
-          "allowedLoadouts": ["", "supply-cargo", "paratroop-stick"],
+          "allowedLoadouts": [
+            "",
+            "supply-cargo",
+            "paratroop-stick"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -105,30 +148,52 @@
       "airfieldId": "eg-gebel-el-basur-air-base",
       "coalition": "allies",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "spitfire-mk9",
-          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "allowedLoadouts": [
+            "",
+            "1x500lb",
+            "1x500lb+2x250lb",
+            "1x45gal-slipper",
+            "1x90gal-slipper"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "hurricane-mk2b",
-          "allowedLoadouts": ["", "2x250lb", "2x500lb"],
+          "allowedLoadouts": [
+            "",
+            "2x250lb",
+            "2x500lb"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "b25j",
-          "allowedLoadouts": ["", "6x500lb-bay", "3x1000lb-bay", "8x250lb-bay"],
+          "allowedLoadouts": [
+            "",
+            "6x500lb-bay",
+            "3x1000lb-bay",
+            "8x250lb-bay"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "c47",
-          "allowedLoadouts": ["", "supply-cargo", "paratroop-stick"],
+          "allowedLoadouts": [
+            "",
+            "supply-cargo",
+            "paratroop-stick"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -138,7 +203,11 @@
       "airfieldId": "airfield-cairo-west",
       "coalition": "allies",
       "tier": "strategic",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 30.72,
         "lon": 29.85,
@@ -149,25 +218,45 @@
       "planeset": [
         {
           "aircraftId": "wellington-bx",
-          "allowedLoadouts": ["", "4000lb-cookie", "9x500lb", "18x250lb"],
+          "allowedLoadouts": [
+            "",
+            "4000lb-cookie",
+            "9x500lb",
+            "18x250lb"
+          ],
           "maxStock": 4,
           "replenishSeconds": 900
         },
         {
           "aircraftId": "b25j",
-          "allowedLoadouts": ["", "6x500lb-bay", "3x1000lb-bay", "8x250lb-bay"],
+          "allowedLoadouts": [
+            "",
+            "6x500lb-bay",
+            "3x1000lb-bay",
+            "8x250lb-bay"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "c47",
-          "allowedLoadouts": ["", "supply-cargo", "paratroop-stick"],
+          "allowedLoadouts": [
+            "",
+            "supply-cargo",
+            "paratroop-stick"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "spitfire-mk9",
-          "allowedLoadouts": ["", "1x500lb", "1x500lb+2x250lb", "1x45gal-slipper", "1x90gal-slipper"],
+          "allowedLoadouts": [
+            "",
+            "1x500lb",
+            "1x500lb+2x250lb",
+            "1x45gal-slipper",
+            "1x90gal-slipper"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -177,18 +266,41 @@
       "airfieldId": "el-daba",
       "coalition": "axis",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
-      "airSpawnGate": null,
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 31.01,
+        "lon": 28.34,
+        "altitudeM": 2400.0,
+        "headingDeg": 105.0,
+        "speedMs": 125.0
+      },
       "planeset": [
         {
           "aircraftId": "bf109-g6",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "4xsc50",
+            "2xwgr21",
+            "4xsd50"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "ju87d",
-          "allowedLoadouts": ["", "sc-500", "sc-1000", "sc-250+4x-sc50", "sc-500+4x-sc50"],
+          "allowedLoadouts": [
+            "",
+            "sc-500",
+            "sc-1000",
+            "sc-250+4x-sc50",
+            "sc-500+4x-sc50"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -198,24 +310,49 @@
       "airfieldId": "fuka",
       "coalition": "axis",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "bf109-g6",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "4xsc50",
+            "2xwgr21",
+            "4xsd50"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "ju87d",
-          "allowedLoadouts": ["", "sc-500", "sc-1000", "sc-250+4x-sc50", "sc-500+4x-sc50"],
+          "allowedLoadouts": [
+            "",
+            "sc-500",
+            "sc-1000",
+            "sc-250+4x-sc50",
+            "sc-500+4x-sc50"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "ju88-a4",
-          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "allowedLoadouts": [
+            "",
+            "internal-sc50+2xsc250",
+            "2xsc500",
+            "2xsc1000",
+            "4xpc500",
+            "4xsd250",
+            "4xab250",
+            "2xsc1800"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         }
@@ -225,30 +362,62 @@
       "airfieldId": "eg-osman-air-base",
       "coalition": "axis",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "bf109-g6",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "4xsc50",
+            "2xwgr21",
+            "4xsd50"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "ju88-a4",
-          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "allowedLoadouts": [
+            "",
+            "internal-sc50+2xsc250",
+            "2xsc500",
+            "2xsc1000",
+            "4xpc500",
+            "4xsd250",
+            "4xab250",
+            "2xsc1800"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "he111-h16",
-          "allowedLoadouts": ["", "8xsc250", "2xsc1000", "1xsc1000+1xsc500", "1xsc1800", "2xpc1000", "8xsd250"],
+          "allowedLoadouts": [
+            "",
+            "8xsc250",
+            "2xsc1000",
+            "1xsc1000+1xsc500",
+            "1xsc1800",
+            "2xpc1000",
+            "8xsd250"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "ju52-3m",
-          "allowedLoadouts": ["", "10xsc50", "supply-cargo", "paratroop-stick"],
+          "allowedLoadouts": [
+            "",
+            "10xsc50",
+            "supply-cargo",
+            "paratroop-stick"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -258,7 +427,11 @@
       "airfieldId": "eg-habata-airport",
       "coalition": "axis",
       "tier": "strategic",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 31.05,
         "lon": 27.6,
@@ -269,25 +442,54 @@
       "planeset": [
         {
           "aircraftId": "ju88-a4",
-          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "allowedLoadouts": [
+            "",
+            "internal-sc50+2xsc250",
+            "2xsc500",
+            "2xsc1000",
+            "4xpc500",
+            "4xsd250",
+            "4xab250",
+            "2xsc1800"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "he111-h16",
-          "allowedLoadouts": ["", "8xsc250", "2xsc1000", "1xsc1000+1xsc500", "1xsc1800", "2xpc1000", "8xsd250"],
+          "allowedLoadouts": [
+            "",
+            "8xsc250",
+            "2xsc1000",
+            "1xsc1000+1xsc500",
+            "1xsc1800",
+            "2xpc1000",
+            "8xsd250"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "ju52-3m",
-          "allowedLoadouts": ["", "10xsc50", "supply-cargo", "paratroop-stick"],
+          "allowedLoadouts": [
+            "",
+            "10xsc50",
+            "supply-cargo",
+            "paratroop-stick"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf109-g6",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50", "2xwgr21", "4xsd50"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "4xsc50",
+            "2xwgr21",
+            "4xsd50"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }

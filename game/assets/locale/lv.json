@@ -468,7 +468,7 @@
     "pause.yes": "Jā",
     "pause.no": "Nē",
     "hud.key_legend_sp": "W/S dros  B bremz  SPACE uguns  C kam  [ \\\\ ] FOV  RMB skats  PgUp/Dn sēd  F aizsp  G šas  K/L rad  I/O mais  U kompr  E/A/R trim ,/.  Z atiest  X dzēs  T/Y pak  F7 šāv  V bomb  Ctrl+C ap  ↑/↓ tang  ←/→ sānsv  A/D stūr  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S drosele  Space uguns  [ \\\\ ] FOV  F aizsp.  G šas.  B bremz.  I/O mais.  E/A/R trim. ,/.  Z atiest.  X dzēs.  T/Y pak.  F7 šāv.  V bomb.  Ctrl+C apkalpe  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S drosele  Space uguns  [ \\\\ ] FOV  F aizsp.  G šas.  B bremz.  I/O mais.  E/A/R trim. ,/.  Z atiest.  X dzēs.  T/Y pak.  F7 šāv.  V bomb.  Ctrl+C apkalpe  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISIJA NEIZDEVĀS — R ATKĀRTOT",
     "hud.banner.mission_complete": "MISIJA PABEIGTA  {0} — R JAUNAM LIDOJUMAM",
     "hud.banner.takeoff_prompt": "TURIET W — MAIGI VELCIET PIE 90–100 MPH",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Gaiss {0} m",
     "admin.ops.play_mode_pvp": "Sacensību (Spēlētāji pret Spēlētājiem)",
     "admin.ops.play_mode_coop": "Koop ({0} Spēlētāji pret MI)",
-    "admin.ops.apply_mode_button": "Lietot režīmu"
+    "admin.ops.apply_mode_button": "Lietot režīmu",
+    "radio.gci.action_vector": "Vadība: Kaujas kurss — {0}, peilējums {1}°, {2} km, augstums {3}, kurss {4} ({5}).",
+    "radio.gci.strike_vector": "Vadība: Trieciena kurss — mērķis peilējumā {0}°, {1} km sektorā {2}.",
+    "radio.gci.supply_vector": "Vadība: Apgādes kurss — turiet {0}°, {1} km uz {2}.",
+    "radio.gci.patrol_vector": "Vadība: Kauja ziņota {0}°, {1} km virs {2} — kurss {0}°.",
+    "online.radio.tag_gci": "GCI",
+    "online.radio.tag_ops": "OPS",
+    "online.radio.tag_pilot": "PILOTS",
+    "input.action.radio_request_vector": "Radio: pieprasīt GCI kursu",
+    "online.pace.fast_badge": "ĀTRA KAUJA",
+    "online.pace.medium_badge": "VIDĒJS TEMPS",
+    "online.pace.long_term_badge": "ILGTERMIŅA",
+    "online.pace.tag_fast": "ĀTRA",
+    "online.pace.tag_medium": "VID",
+    "online.pace.tag_long_term": "ILGA",
+    "admin.ops.pace_all": "Visi tempi",
+    "online.op.caen_scramble.title": "Kānas placdarma trauksme — Ātra gaisa kauja",
+    "online.op.caen_scramble.briefing": "20.06.1944. — Ātras 25 minūšu gaisa kaujas virs Baje, Omahas un Kānas ar tuvām gaisa ieejas vārtiem un aktīvu radara vadību."
   }
 }

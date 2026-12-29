@@ -468,7 +468,7 @@
     "pause.yes": "Da",
     "pause.no": "Ne",
     "hud.key_legend_sp": "W/S gas  B koč  SPACE paljba  C kam  [ \\\\ ] FOV  DT pogled  PgUp/Dn sjed  F zakr  G trap  K/L hlad  I/O smj  U komp  E/A/R trim ,/.  Z rst  X gaš.  T/Y teret  F7 str  V bomb  Ctrl+C pos  ↑/↓ pon  ←/→ nag  A/D korm  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S gas  Space paljba  [ \\\\ ] FOV  F zakr  G trap  B koč  I/O smj  E/A/R trim ,/.  Z rst  X gaš.  T/Y teret  F7 str  V bomb  Ctrl+C pos  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S gas  Space paljba  [ \\\\ ] FOV  F zakr  G trap  B koč  I/O smj  E/A/R trim ,/.  Z rst  X gaš.  T/Y teret  F7 str  V bomb  Ctrl+C pos  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISIJA NEUSPJEŠNA — R ZA PONOVNI POKUŠAJ",
     "hud.banner.mission_complete": "MISIJA USPJEŠNA  {0} — R ZA NOVI LET",
     "hud.banner.takeoff_prompt": "DRŽITE W — LAGANO POVUCITE NA 90-100 MPH",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Zrak {0} m",
     "admin.ops.play_mode_pvp": "Natjecateljski (Igrači vs Igrači)",
     "admin.ops.play_mode_coop": "Koop ({0} Igrači vs AI)",
-    "admin.ops.apply_mode_button": "Primijeni način"
+    "admin.ops.apply_mode_button": "Primijeni način",
+    "radio.gci.action_vector": "Kontrolor: Kurs u borbu — {0}, azimut {1}°, {2} km, visina {3}, kurs {4} ({5}).",
+    "radio.gci.strike_vector": "Kontrolor: Napadni kurs — cilj na azimutu {0}°, {1} km u sektoru {2}.",
+    "radio.gci.supply_vector": "Kontrolor: Opskrbni kurs — leti {0}°, {1} km prema {2}.",
+    "radio.gci.patrol_vector": "Kontrolor: Borba javljena na {0}°, {1} km iznad {2} — kurs {0}°.",
+    "online.radio.tag_gci": "GCI",
+    "online.radio.tag_ops": "OPS",
+    "online.radio.tag_pilot": "PILOT",
+    "input.action.radio_request_vector": "Radio: zatraži GCI kurs",
+    "online.pace.fast_badge": "BRZA AKCIJA",
+    "online.pace.medium_badge": "SREDNJI TEMPO",
+    "online.pace.long_term_badge": "DUGOROČNA",
+    "online.pace.tag_fast": "BRZA",
+    "online.pace.tag_medium": "SRED",
+    "online.pace.tag_long_term": "DUGA",
+    "admin.ops.pace_all": "Svi tempi",
+    "online.op.caen_scramble.title": "Uzbuna na mostobranu Caen — Brza zračna borba",
+    "online.op.caen_scramble.briefing": "20.06.1944. — Brze 25-minutne zračne borbe iznad Bayeuxa, Omahe i Caena s bliskim zračnim vratima i aktivnim radarskim navođenjem."
   }
 }

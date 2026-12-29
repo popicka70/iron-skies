@@ -7,9 +7,10 @@
   "theatre": "europe-1944",
   "missionDate": "1943-07-12",
   "utcStartHour": 8.5,
-  "durationSeconds": 3600,
+  "durationSeconds": 2100,
   "debriefSeconds": 60,
   "missionProfile": "fast_air_combat",
+  "missionPace": "fast",
   "defaultPlayMode": "pvp",
   "defaultCoopCoalition": "allies",
   "aiTuning": {
@@ -50,7 +51,11 @@
       "airfieldId": "oboyan-steppe",
       "coalition": "allies",
       "tier": "forward",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 51.04,
         "lon": 36.45,
@@ -61,7 +66,10 @@
       "planeset": [
         {
           "aircraftId": "yak1",
-          "allowedLoadouts": ["", "6x-rs82"],
+          "allowedLoadouts": [
+            "",
+            "6x-rs82"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
@@ -73,13 +81,18 @@
         },
         {
           "aircraftId": "la5fn",
-          "allowedLoadouts": [""],
+          "allowedLoadouts": [
+            ""
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p39q",
-          "allowedLoadouts": ["", "1x75gal"],
+          "allowedLoadouts": [
+            "",
+            "1x75gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -89,7 +102,11 @@
       "airfieldId": "korocha-steppe",
       "coalition": "allies",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 50.9,
         "lon": 36.92,
@@ -106,7 +123,9 @@
         },
         {
           "aircraftId": "la5fn",
-          "allowedLoadouts": [""],
+          "allowedLoadouts": [
+            ""
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
@@ -118,7 +137,10 @@
         },
         {
           "aircraftId": "p39q",
-          "allowedLoadouts": ["", "1x75gal"],
+          "allowedLoadouts": [
+            "",
+            "1x75gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -128,7 +150,11 @@
       "airfieldId": "kursk-vostochny",
       "coalition": "allies",
       "tier": "strategic",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 51.28,
         "lon": 36.5,
@@ -139,13 +165,17 @@
       "planeset": [
         {
           "aircraftId": "la5fn",
-          "allowedLoadouts": [""],
+          "allowedLoadouts": [
+            ""
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "la7",
-          "allowedLoadouts": [""],
+          "allowedLoadouts": [
+            ""
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
@@ -167,7 +197,11 @@
       "airfieldId": "belgorod-mikoyanovka",
       "coalition": "axis",
       "tier": "forward",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 50.65,
         "lon": 36.45,
@@ -178,19 +212,30 @@
       "planeset": [
         {
           "aircraftId": "bf109-g6",
-          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "2xwgr21"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-a8",
-          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "2xwgr21"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf109-f2",
-          "allowedLoadouts": ["", "1x300l-tank"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -200,7 +245,11 @@
       "airfieldId": "ru-belgorod-international-airport",
       "coalition": "axis",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 50.72,
         "lon": 36.68,
@@ -211,19 +260,31 @@
       "planeset": [
         {
           "aircraftId": "bf109-g6",
-          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "2xwgr21"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-a8",
-          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "2xwgr21"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf110-g4",
-          "allowedLoadouts": ["", "2x300l-tank", "4xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "2x300l-tank",
+            "4xwgr21"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -233,7 +294,11 @@
       "airfieldId": "kharkiv-rogan",
       "coalition": "axis",
       "tier": "strategic",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 50.42,
         "lon": 36.55,
@@ -244,19 +309,29 @@
       "planeset": [
         {
           "aircraftId": "bf109-g6",
-          "allowedLoadouts": ["", "1x300l-tank"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-a8",
-          "allowedLoadouts": ["", "1x300l-tank"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf110-g4",
-          "allowedLoadouts": ["", "2x300l-tank", "4xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "2x300l-tank",
+            "4xwgr21"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -272,7 +347,9 @@
       "lat": 51.75,
       "lon": 36.3,
       "radiusKm": 35.0,
-      "airfieldIds": ["kursk-vostochny"]
+      "airfieldIds": [
+        "kursk-vostochny"
+      ]
     },
     {
       "id": "oboyan-north",
@@ -282,7 +359,10 @@
       "lat": 51.14,
       "lon": 36.55,
       "radiusKm": 30.0,
-      "airfieldIds": ["oboyan-steppe", "korocha-steppe"]
+      "airfieldIds": [
+        "oboyan-steppe",
+        "korocha-steppe"
+      ]
     },
     {
       "id": "prokhorovka-air-arena",
@@ -302,7 +382,10 @@
       "lat": 50.56,
       "lon": 36.48,
       "radiusKm": 30.0,
-      "airfieldIds": ["belgorod-mikoyanovka", "ru-belgorod-international-airport"]
+      "airfieldIds": [
+        "belgorod-mikoyanovka",
+        "ru-belgorod-international-airport"
+      ]
     },
     {
       "id": "kharkiv-rear",
@@ -312,7 +395,9 @@
       "lat": 49.92,
       "lon": 36.48,
       "radiusKm": 35.0,
-      "airfieldIds": ["kharkiv-rogan"]
+      "airfieldIds": [
+        "kharkiv-rogan"
+      ]
     }
   ],
   "staticTargets": [

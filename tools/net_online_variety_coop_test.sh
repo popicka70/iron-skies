@@ -170,7 +170,7 @@ stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
 srv_coop_pid=$!
 pids+=("$srv_coop_pid")
 
-if ! wait_for_log "$srv_coop_log" "\[online-ops\] active op=blitz-london-swarm-defense-1940 .* mode=coop profile=bomber_swarm_defense coopSide=allies" 120; then
+if ! wait_for_log "$srv_coop_log" "\[online-ops\] active op=blitz-london-swarm-defense-1940 .* mode=coop profile=bomber_swarm_defense pace=fast coopSide=allies" 120; then
   echo "FAIL: Co-op swarm defense server did not start cleanly:" >&2
   cat "$srv_coop_log" >&2
   exit 1
@@ -229,7 +229,7 @@ stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
 srv_fast_pid=$!
 pids+=("$srv_fast_pid")
 
-if ! wait_for_log "$srv_fast_log" "\[online-ops\] active op=channel-fighter-sweep-1944 .* mode=pvp profile=fast_air_combat" 120; then
+if ! wait_for_log "$srv_fast_log" "\[online-ops\] active op=channel-fighter-sweep-1944 .* mode=pvp profile=fast_air_combat pace=fast" 120; then
   echo "FAIL: Fast Air Combat server did not start cleanly:" >&2
   cat "$srv_fast_log" >&2
   exit 1
@@ -240,12 +240,12 @@ c_fast_axis_log="$tmpdir/c-fast-axis.log"
 timeout 60 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
   --connect 127.0.0.1 --port "$p_fast" "${globe_args[@]}" \
   --callsign SpitOne --online-sortie "allies|raf-manston|air_gate|spitfire-mk9||0.7" \
-  --net-test 4 --headless-client >"$c_fast_allies_log" 2>&1 &
+  --online-request-vector 1.5 --net-test 6 --headless-client >"$c_fast_allies_log" 2>&1 &
 p1=$!; pids+=("$p1")
 timeout 60 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
   --connect 127.0.0.1 --port "$p_fast" "${globe_args[@]}" \
   --callsign FwOne --online-sortie "axis|be-koksijde-air-base|air_gate|fw190-a8||0.7" \
-  --net-test 4 --headless-client >"$c_fast_axis_log" 2>&1 &
+  --net-test 6 --headless-client >"$c_fast_axis_log" 2>&1 &
 p2=$!; pids+=("$p2")
 wait "$p1" || true
 wait "$p2" || true
@@ -263,7 +263,7 @@ stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
 srv_bomber_pid=$!
 pids+=("$srv_bomber_pid")
 
-if ! wait_for_log "$srv_bomber_log" "\[online-ops\] active op=big-week-strategic-raids-1944 .* mode=pvp profile=long_range_bomber" 120; then
+if ! wait_for_log "$srv_bomber_log" "\[online-ops\] active op=big-week-strategic-raids-1944 .* mode=pvp profile=long_range_bomber pace=long_term" 120; then
   echo "FAIL: Long-Range Bomber server did not start cleanly:" >&2
   cat "$srv_bomber_log" >&2
   exit 1
@@ -273,7 +273,7 @@ c_b17_log="$tmpdir/c-b17.log"
 timeout 60 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
   --connect 127.0.0.1 --port "$p_bomber" "${globe_args[@]}" \
   --callsign FortressLead --online-sortie "allies|usaaf-bassingbourn|air_gate|b17g|12x500lb|0.85" \
-  --net-test 4 --headless-client >"$c_b17_log" 2>&1 || true
+  --online-request-vector 1.5 --net-test 6 --headless-client >"$c_b17_log" 2>&1 || true
 stop_server "$srv_bomber_pid"
 
 # --- Assert all outcomes ---
@@ -319,15 +319,22 @@ must("spawn_accepted af=be-koksijde-air-base kind=AirSpawnGate" in srv_fast and 
      "Fast Air Combat Axis Air-Gate spawn failed", srv_fast + "\n---CLIENT---\n" + c_fx)
 must("[net-test] aircraft=spitfire-mk9" in c_fa and "[net-test] aircraft=fw190-a8" in c_fx,
      "Fast Air Combat clients did not survive airborne flight", c_fa + "\n---\n" + c_fx)
+must("[online-client] sent manual RequestVector" in c_fa and "[online-radio-guide]" in srv_fast and "manual=True" in srv_fast,
+     "Fast Air Combat manual RequestVector did not round-trip to action radio guidance", srv_fast + "\n---\n" + c_fa)
+must(("[online-radio-guide]" in c_fa or "[online-gci]" in c_fa),
+     "Fast Air Combat pilot did not receive player-relative radio vector", c_fa)
 
-# Long-Range Bomber checks
+# Long-Range Bomber checks (including zero-Allied-EWR StrikeVector guidance!)
 must("spawn_accepted af=usaaf-bassingbourn kind=AirSpawnGate" in srv_bomb and "sortie_accepted" in c_b17,
      "Long-Range Bomber B-17G Air-Gate spawn failed", srv_bomb + "\n---CLIENT---\n" + c_b17)
 must("[net-test] aircraft=b17g" in c_b17,
      "B-17G did not survive airborne Air-Gate spawn in Big Week", c_b17)
+must("kind=StrikeVector" in srv_bomb and "kind=StrikeVector" in c_b17,
+     "Long-Range B-17G pilot did not receive StrikeVector action guidance without Allied EWR", srv_bomb + "\n---\n" + c_b17)
 
-print("Variety & Co-op E2E verified: fail-closed CLI, Co-op CoalitionAiOnly reject + defender Air-Gate + swarm budget, "
-      "RBAC SetPlayMode + live PvP switch, Fast Air Combat dual Air-Gate spawns, Long-Range B-17G Air-Gate spawn.")
+print("Variety, Co-op & Action Radio E2E verified: fail-closed CLI, pace tiers (fast/long_term), "
+      "Co-op CoalitionAiOnly reject + defender Air-Gate + swarm budget, RBAC SetPlayMode + live PvP switch, "
+      "Fast Air Combat dual Air-Gate spawns + manual RequestVector, Long-Range B-17G StrikeVector guidance.")
 PY
 
 mode_label="flat"

@@ -468,7 +468,7 @@
     "pause.yes": "Kyllä",
     "pause.no": "Ei",
     "hud.key_legend_sp": "W/S kaasu  B jarru  VÄLI tuli  C kam  [ \\\\ ] FOV  Oik katse  PgUp/Dn ist  F laip  G tel  K/L jäähd  I/O seos  U ahd  E/A/R trim ,/.  Z noll  X sam  T/Y kuorm  F7 amp  V pomm  Ctrl+C mieh  ↑/↓ nokka  ←/→ kall  A/D sivu  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S kaasu  Väli tuli  [ \\\\ ] FOV  F laip  G tel  B jarru  I/O seos  E/A/R trim ,/.  Z noll  X sam  T/Y kuorma  F7 amp  V pomm  Ctrl+C mieh  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S kaasu  Väli tuli  [ \\\\ ] FOV  F laip  G tel  B jarru  I/O seos  E/A/R trim ,/.  Z noll  X sam  T/Y kuorma  F7 amp  V pomm  Ctrl+C mieh  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "TEHTÄVÄ EPÄONNISTUI — R YRITÄ UUDELLEEN",
     "hud.banner.mission_complete": "TEHTÄVÄ SUORITETTU  {0} — R LENNÄ UUDELLEEN",
     "hud.banner.takeoff_prompt": "PIDÄ W — VEDÄ KEVYESTI NOPEUDESSA 90-100 MPH",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Ilma {0} m",
     "admin.ops.play_mode_pvp": "Kilpailu (Pelaajat vs Pelaajat)",
     "admin.ops.play_mode_coop": "Yhteistyö ({0} Pelaajat vs AI)",
-    "admin.ops.apply_mode_button": "Käytä tilaa"
+    "admin.ops.apply_mode_button": "Käytä tilaa",
+    "radio.gci.action_vector": "Taistelunjohto: Toimintasuunta — {0}, suunta {1}°, {2} km, korkeus {3}, kurssi {4} ({5}).",
+    "radio.gci.strike_vector": "Taistelunjohto: Iskusuunta — maali suunnassa {0}°, {1} km sektorilla {2}.",
+    "radio.gci.supply_vector": "Taistelunjohto: Huoltosuunta — ohjaa {0}°, {1} km kohteeseen {2}.",
+    "radio.gci.patrol_vector": "Taistelunjohto: Taistelua havaittu suunnassa {0}°, {1} km ({2}) — ohjaa {0}°.",
+    "online.radio.tag_gci": "GCI",
+    "online.radio.tag_ops": "OPS",
+    "online.radio.tag_pilot": "LENTÄJÄ",
+    "input.action.radio_request_vector": "Radio: pyydä GCI-suuntaa",
+    "online.pace.fast_badge": "NOPEATEMPOINEN",
+    "online.pace.medium_badge": "KESKIPITKÄ",
+    "online.pace.long_term_badge": "PITKÄKESTOINEN",
+    "online.pace.tag_fast": "NOPEA",
+    "online.pace.tag_medium": "KESKI",
+    "online.pace.tag_long_term": "PITKÄ",
+    "admin.ops.pace_all": "Kaikki temmot",
+    "online.op.caen_scramble.title": "Caenin sillanpään hälytys — Nopea ilmataistelu",
+    "online.op.caen_scramble.briefing": "20.6.1944 — Nopeat 25 minuutin hävittäjähälytykset ilmassa Bayeux'n, Omahan ja Caenin yllä läheisillä ilmaporteilla ja tutkaohjauksella."
   }
 }

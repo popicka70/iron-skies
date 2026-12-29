@@ -468,7 +468,7 @@
     "pause.yes": "Da",
     "pause.no": "Nu",
     "hud.key_legend_sp": "W/S gaze  B frână  SPACE foc  C cam  [ \\\\ ] FOV  RMB priv  PgUp/Dn sc  F flaps  G tren  K/L rad  I/O amst  U compr  E/A/R comp ,/.  Z rst  X sting  T/Y înc  F7 mitr  V bomb  Ctrl+C ech  ↑/↓ tang  ←/→ rul  A/D dir  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S gaze  Space foc  [ \\\\ ] FOV  F flaps  G tren  B frână  I/O amest.  E/A/R comp ,/.  Z rst  X sting.  T/Y încărc.  F7 mitr  V bomb  Ctrl+C ech  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S gaze  Space foc  [ \\\\ ] FOV  F flaps  G tren  B frână  I/O amest.  E/A/R comp ,/.  Z rst  X sting.  T/Y încărc.  F7 mitr  V bomb  Ctrl+C ech  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISIUNE EȘUATĂ — R PENTRU REÎNCERCARE",
     "hud.banner.mission_complete": "MISIUNE ÎNDEPLINITĂ  {0} — R PENTRU A ZBURA DIN NOU",
     "hud.banner.takeoff_prompt": "ȚINE W — TRAGE UȘOR LA 90-100 MPH",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Aer {0} m",
     "admin.ops.play_mode_pvp": "Competitiv (Jucători vs Jucători)",
     "admin.ops.play_mode_coop": "Coop ({0} Jucători vs IA)",
-    "admin.ops.apply_mode_button": "Aplică modul"
+    "admin.ops.apply_mode_button": "Aplică modul",
+    "radio.gci.action_vector": "Controlor: Vector de luptă — {0}, relevment {1}°, {2} km, altitudine {3}, cap {4} ({5}).",
+    "radio.gci.strike_vector": "Controlor: Vector de atac — țintă la {0}°, {1} km în sectorul {2}.",
+    "radio.gci.supply_vector": "Controlor: Vector aprovizionare — cap {0}°, {1} km spre {2}.",
+    "radio.gci.patrol_vector": "Controlor: Luptă raportată la {0}°, {1} km peste {2} — cap {0}°.",
+    "online.radio.tag_gci": "GCI",
+    "online.radio.tag_ops": "OPS",
+    "online.radio.tag_pilot": "PILOT",
+    "input.action.radio_request_vector": "Radio: solicită vector GCI",
+    "online.pace.fast_badge": "RITM RAPID",
+    "online.pace.medium_badge": "RITM MEDIU",
+    "online.pace.long_term_badge": "TERMEN LUNG",
+    "online.pace.tag_fast": "RAPID",
+    "online.pace.tag_medium": "MEDIU",
+    "online.pace.tag_long_term": "LUNG",
+    "admin.ops.pace_all": "Toate ritmurile",
+    "online.op.caen_scramble.title": "Alarmă cap de pod Caen — Luptă aeriană rapidă",
+    "online.op.caen_scramble.briefing": "20.06.1944 — Lupte aeriene rapide de 25 de minute deasupra Bayeux, Omaha și Caen cu porți aeriene apropiate și ghidare radar activă."
   }
 }

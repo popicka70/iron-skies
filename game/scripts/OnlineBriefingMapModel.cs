@@ -337,7 +337,9 @@ internal sealed partial class OnlineBriefingMapCanvas : Control
                 ? LocalizationService.Tr("online.gci.radar_lost_badge")
                 : (a.Kind == OnlineGciCalloutKind.TaskAssigned
                     ? LocalizationService.Tr("online.gci.legend_alert")
-                    : LocalizationService.Tr("online.gci.sector_alert", string.Create(CultureInfo.InvariantCulture, $"{a.BearingDeg:000}"), a.AltitudeAngels));
+                    : (a.AltitudeAngels > 0
+                        ? LocalizationService.Tr("online.gci.sector_alert", string.Create(CultureInfo.InvariantCulture, $"{a.BearingDeg:000}"), a.AltitudeAngels)
+                        : string.Create(CultureInfo.InvariantCulture, $"{LocalizationService.Tr("online.gci.legend_alert")} {a.BearingDeg:000}°")));
             PlaceLabel(p + new Vector2(0.0f, -r - 4.0f), tag, new Color(col.R, col.G, col.B, MathF.Min(1.0f, alpha * 1.2f)), 9);
         }
     }

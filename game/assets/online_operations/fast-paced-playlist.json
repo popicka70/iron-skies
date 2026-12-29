@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "fast-paced-playlist",
+  "title": "Fast-Paced Actions (25–45 min) — Instant Airborne Combat & Scrambles",
+  "loop": true,
+  "operations": [
+    "caen-scramble-1944",
+    "channel-fighter-sweep-1944",
+    "kursk-air-supremacy-1943",
+    "blitz-london-swarm-defense-1940"
+  ]
+}

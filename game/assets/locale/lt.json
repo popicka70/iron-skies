@@ -468,7 +468,7 @@
     "pause.yes": "Taip",
     "pause.no": "Ne",
     "hud.key_legend_sp": "W/S trauk  B stab  SPACE ugn  C kam  [ \\\\ ] FOV  RMB žvalg  PgUp/Dn sėd  F užsp  G važ  K/L rad  I/O miš  U kompr  E/A/R trim ,/.  Z nust  X ges  T/Y pak  F7 šaul  V bomb  Ctrl+C įg  ↑/↓ tang  ←/→ posv  A/D vair  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S trauk.  Space ugnis  [ \\\\ ] FOV  F užsp.  G važ.  B stabd.  I/O miš.  E/A/R trim. ,/.  Z nust.  X gesint.  T/Y pakab.  F7 šaul.  V bomb.  Ctrl+C įgula  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S trauk.  Space ugnis  [ \\\\ ] FOV  F užsp.  G važ.  B stabd.  I/O miš.  E/A/R trim. ,/.  Z nust.  X gesint.  T/Y pakab.  F7 šaul.  V bomb.  Ctrl+C įgula  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISIJA ŽLUGO — R PAKARTOTI",
     "hud.banner.mission_complete": "MISIJA ĮVYKDYTA  {0} — R NAUJAM SKRYDŽIUI",
     "hud.banner.takeoff_prompt": "LAIKYKITE W — ŠVELNIAI PATRAUKITE ESANT 90–100 MPH",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Oras {0} m",
     "admin.ops.play_mode_pvp": "Varžybos (Žaidėjai prieš Žaidėjus)",
     "admin.ops.play_mode_coop": "Koop ({0} Žaidėjai prieš DI)",
-    "admin.ops.apply_mode_button": "Taikyti režimą"
+    "admin.ops.apply_mode_button": "Taikyti režimą",
+    "radio.gci.action_vector": "Valdymas: Kovos kursas — {0}, pelengas {1}°, {2} km, aukštis {3}, kursas {4} ({5}).",
+    "radio.gci.strike_vector": "Valdymas: Smūgio kursas — taikinys pelengu {0}°, {1} km sektoriuje {2}.",
+    "radio.gci.supply_vector": "Valdymas: Tiekimo kursas — laikykite {0}°, {1} km link {2}.",
+    "radio.gci.patrol_vector": "Valdymas: Kova pranešta {0}°, {1} km virš {2} — kursas {0}°.",
+    "online.radio.tag_gci": "GCI",
+    "online.radio.tag_ops": "OPS",
+    "online.radio.tag_pilot": "PILOT",
+    "input.action.radio_request_vector": "Radijas: prašyti GCI kurso",
+    "online.pace.fast_badge": "GREITAS TEMPAS",
+    "online.pace.medium_badge": "VIDUTINIS TEMPAS",
+    "online.pace.long_term_badge": "ILGALAIKĖ",
+    "online.pace.tag_fast": "GREIT",
+    "online.pace.tag_medium": "VID",
+    "online.pace.tag_long_term": "ILGA",
+    "admin.ops.pace_all": "Visi tempai",
+    "online.op.caen_scramble.title": "Kano placdarmo pavojus — Greitas oro mūšis",
+    "online.op.caen_scramble.briefing": "1944-06-20 — Greiti 25 minučių oro mūšiai virš Bajė, Omahos ir Kano su artimais oro vartais ir aktyviu radaro nukreipimu."
   }
 }

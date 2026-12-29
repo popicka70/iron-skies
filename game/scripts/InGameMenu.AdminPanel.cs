@@ -24,6 +24,7 @@ public sealed partial class InGameMenu : CanvasLayer
     private PanelContainer? _adminOpsCard;
     private Label? _adminOpsHeader, _adminOpsCurrentLabel;
     private Button? _adminOpsNextButton, _adminOpsSwitchButton;
+    private OptionButton? _adminOpsPaceFilter;
     private OptionButton? _adminOpsSelector;
     private OptionButton? _adminPlayModeSelector;
     private Button? _adminPlayModeApplyButton;
@@ -45,6 +46,7 @@ public sealed partial class InGameMenu : CanvasLayer
     private OidcAdminStatePacket? _latestAdminState;
     private bool _adminSyncing;
     private bool _adminOpenedDirectly;
+    private int _adminSelectedPaceFilter = -1; // -1 = all, 0 = Fast, 1 = Medium, 2 = LongTerm
     private string[] _adminPlaylistOperationIds = Array.Empty<string>();
     private int _adminActiveOperationIndex = -1;
     private string _adminActiveOperationId = string.Empty;
@@ -526,6 +528,16 @@ public sealed partial class InGameMenu : CanvasLayer
         topRow.AddChild(_adminOpsNextButton);
 
         var switchRow = new HBoxContainer(); switchRow.AddThemeConstantOverride("separation", 8); col.AddChild(switchRow);
+        _adminOpsPaceFilter = new OptionButton { CustomMinimumSize = new Vector2(128.0f, 30.0f), Disabled = true };
+        RegisterFontScale(_adminOpsPaceFilter, 12);
+        _adminOpsPaceFilter.ItemSelected += idx =>
+        {
+            if (_adminSyncing || _adminOpsPaceFilter is null) return;
+            _adminSelectedPaceFilter = _adminOpsPaceFilter.GetItemMetadata((int)idx).AsInt32();
+            RefreshAdminOperationsSection();
+        };
+        switchRow.AddChild(_adminOpsPaceFilter);
+
         _adminOpsSelector = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0.0f, 30.0f), Disabled = true };
         RegisterFontScale(_adminOpsSelector, 13); switchRow.AddChild(_adminOpsSelector);
 
@@ -563,22 +575,56 @@ public sealed partial class InGameMenu : CanvasLayer
             : (!string.IsNullOrEmpty(activeId) ? LocalizationService.Tr("admin.ops.current", activeTitle) : LocalizationService.Tr("admin.ops.none"));
         _adminOpsCurrentLabel.TooltipText = activeId;
 
+        if (_adminOpsPaceFilter is not null)
+        {
+            bool prevSync = _adminSyncing;
+            _adminSyncing = true;
+            try
+            {
+                _adminOpsPaceFilter.Clear();
+                _adminOpsPaceFilter.AddItem(LocalizationService.Tr("admin.ops.pace_all")); _adminOpsPaceFilter.SetItemMetadata(0, -1);
+                _adminOpsPaceFilter.AddItem(LocalizationService.Tr("online.pace.fast_badge")); _adminOpsPaceFilter.SetItemMetadata(1, (int)OnlineMissionPace.Fast);
+                _adminOpsPaceFilter.AddItem(LocalizationService.Tr("online.pace.medium_badge")); _adminOpsPaceFilter.SetItemMetadata(2, (int)OnlineMissionPace.Medium);
+                _adminOpsPaceFilter.AddItem(LocalizationService.Tr("online.pace.long_term_badge")); _adminOpsPaceFilter.SetItemMetadata(3, (int)OnlineMissionPace.LongTerm);
+                int selFilterIdx = _adminSelectedPaceFilter switch
+                {
+                    (int)OnlineMissionPace.Fast => 1,
+                    (int)OnlineMissionPace.Medium => 2,
+                    (int)OnlineMissionPace.LongTerm => 3,
+                    _ => 0,
+                };
+                _adminOpsPaceFilter.Selected = selFilterIdx;
+                _adminOpsPaceFilter.Disabled = !canAdmin || _adminPlaylistOperationIds.Length == 0;
+            }
+            finally { _adminSyncing = prevSync; }
+        }
+
         string prevSelectedId = _adminOpsSelector.Selected >= 0 && _adminOpsSelector.Selected < _adminOpsSelector.ItemCount
             ? _adminOpsSelector.GetItemMetadata(_adminOpsSelector.Selected).AsString() : string.Empty;
         _adminOpsSelector.Clear();
         int selectIdx = -1;
+        int activeMatchIdx = -1;
         for (int i = 0; i < _adminPlaylistOperationIds.Length; i++)
         {
             string opId = _adminPlaylistOperationIds[i];
-            _adminOpsSelector.AddItem(ReadyRoomPanel.LocalizeOperationId(opId));
-            _adminOpsSelector.SetItemMetadata(i, opId);
-            if (string.Equals(opId, prevSelectedId, StringComparison.OrdinalIgnoreCase)) selectIdx = i;
+            OnlineMissionPace opPace = ReadyRoomPanel.ResolveKnownOperationPace(opId);
+            if (_adminSelectedPaceFilter >= 0 && (int)opPace != _adminSelectedPaceFilter) continue;
+            int itemIdx = _adminOpsSelector.ItemCount;
+            string paceTag = ReadyRoomPanel.LocalizePaceTag(opPace);
+            _adminOpsSelector.AddItem($"[{paceTag}] {ReadyRoomPanel.LocalizeOperationId(opId)}");
+            _adminOpsSelector.SetItemMetadata(itemIdx, opId);
+            if (string.Equals(opId, prevSelectedId, StringComparison.OrdinalIgnoreCase)) selectIdx = itemIdx;
+            if (string.Equals(opId, activeId, StringComparison.OrdinalIgnoreCase)) activeMatchIdx = itemIdx;
         }
         if (_adminPlaylistOperationIds.Length == 0 && !string.IsNullOrEmpty(activeId))
-        { _adminOpsSelector.AddItem(activeTitle); _adminOpsSelector.SetItemMetadata(0, activeId); }
+        {
+            string paceTag = ReadyRoomPanel.LocalizePaceTag(ReadyRoomPanel.ResolveKnownOperationPace(activeId));
+            _adminOpsSelector.AddItem($"[{paceTag}] {activeTitle}");
+            _adminOpsSelector.SetItemMetadata(0, activeId);
+        }
 
         if (selectIdx < 0 && _adminOpsSelector.ItemCount > 0)
-            selectIdx = _adminActiveOperationIndex >= 0 && _adminActiveOperationIndex < _adminOpsSelector.ItemCount ? _adminActiveOperationIndex : 0;
+            selectIdx = activeMatchIdx >= 0 ? activeMatchIdx : 0;
         if (selectIdx >= 0) _adminOpsSelector.Selected = selectIdx;
 
         _adminOpsNextButton.Disabled = !canAdmin;

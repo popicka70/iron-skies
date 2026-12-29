@@ -468,7 +468,7 @@
     "pause.yes": "Yes",
     "pause.no": "No",
     "hud.key_legend_sp": "W/S thr  B brk  SPACE fire  C cam  [ \\\\ ] FOV  RMB look  PgUp/Dn seat  F flap  G gear  K/L rad  I/O mix  U s/c  E/A/R trim ,/.  Z rst  X ext  T/Y stores  F7 gun  V bomb  Ctrl+C crew  ↑/↓ pitch  ←/→ roll  A/D rud  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S thr  Space fire  [ \\\\ ] FOV  F flap  G gear  B brk  I/O mix  E/A/R trim ,/.  Z rst  X ext  T/Y stores  F7 gun  V bomb  Ctrl+C crew  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S thr  Space fire  [ \\\\ ] FOV  F flap  G gear  B brk  I/O mix  E/A/R trim ,/.  Z rst  X ext  T/Y stores  F7 gun  V bomb  Ctrl+C crew  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISSION FAILED — R TO RETRY",
     "hud.banner.mission_complete": "MISSION COMPLETE  {0} — R TO FLY AGAIN",
     "hud.banner.takeoff_prompt": "HOLD W — EASE BACK AT 90-100 MPH",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Air {0} m",
     "admin.ops.play_mode_pvp": "Competitive (Players vs Players)",
     "admin.ops.play_mode_coop": "Co-op ({0} Players vs AI)",
-    "admin.ops.apply_mode_button": "Apply Mode"
+    "admin.ops.apply_mode_button": "Apply Mode",
+    "radio.gci.action_vector": "Controller: Action vector — {0} bearing {1}°, {2} km, angels {3}, heading {4} ({5}).",
+    "radio.gci.strike_vector": "Controller: Strike vector — target bearing {0}°, {1} km in sector {2}.",
+    "radio.gci.supply_vector": "Controller: Supply vector — steer {0}°, {1} km to {2}.",
+    "radio.gci.patrol_vector": "Controller: Action reported bearing {0}°, {1} km over {2} — steer {0}°.",
+    "online.radio.tag_gci": "GCI",
+    "online.radio.tag_ops": "OPS",
+    "online.radio.tag_pilot": "PILOT",
+    "input.action.radio_request_vector": "Radio: request GCI vector",
+    "online.pace.fast_badge": "FAST-PACED",
+    "online.pace.medium_badge": "MEDIUM-PACED",
+    "online.pace.long_term_badge": "LONG-TERM",
+    "online.pace.tag_fast": "FAST",
+    "online.pace.tag_medium": "MED",
+    "online.pace.tag_long_term": "LONG",
+    "admin.ops.pace_all": "All Paces",
+    "online.op.caen_scramble.title": "Caen Beachhead Scramble — Fast Air Combat",
+    "online.op.caen_scramble.briefing": "1944-06-20 — Fast 25-minute airborne fighter scrambles over Bayeux, Omaha, and Caen with close multi-altitude combat gates and live radar vectoring."
   }
 }

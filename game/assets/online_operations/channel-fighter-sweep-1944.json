@@ -7,9 +7,10 @@
   "theatre": "europe-1944",
   "missionDate": "1944-05-15",
   "utcStartHour": 11.0,
-  "durationSeconds": 3600,
+  "durationSeconds": 2100,
   "debriefSeconds": 60,
   "missionProfile": "fast_air_combat",
+  "missionPace": "fast",
   "defaultPlayMode": "pvp",
   "defaultCoopCoalition": "allies",
   "aiTuning": {
@@ -50,7 +51,11 @@
       "airfieldId": "raf-manston",
       "coalition": "allies",
       "tier": "forward",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 51.2,
         "lon": 1.48,
@@ -61,25 +66,40 @@
       "planeset": [
         {
           "aircraftId": "spitfire-mk9",
-          "allowedLoadouts": ["", "1x45gal-slipper", "1x90gal-slipper"],
+          "allowedLoadouts": [
+            "",
+            "1x45gal-slipper",
+            "1x90gal-slipper"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "spitfire-mk14",
-          "allowedLoadouts": ["", "1x45gal-slipper", "1x90gal-slipper"],
+          "allowedLoadouts": [
+            "",
+            "1x45gal-slipper",
+            "1x90gal-slipper"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "typhoon-1b",
-          "allowedLoadouts": ["", "2x45gal", "8xRP3"],
+          "allowedLoadouts": [
+            "",
+            "2x45gal",
+            "8xRP3"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p51d-25",
-          "allowedLoadouts": ["", "2x75gal"],
+          "allowedLoadouts": [
+            "",
+            "2x75gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -89,7 +109,11 @@
       "airfieldId": "gb-headcorn-aerodrome",
       "coalition": "allies",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 51.08,
         "lon": 1.18,
@@ -100,25 +124,39 @@
       "planeset": [
         {
           "aircraftId": "spitfire-mk9",
-          "allowedLoadouts": ["", "1x45gal-slipper", "1x90gal-slipper"],
+          "allowedLoadouts": [
+            "",
+            "1x45gal-slipper",
+            "1x90gal-slipper"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p51d-25",
-          "allowedLoadouts": ["", "2x75gal", "2x108gal"],
+          "allowedLoadouts": [
+            "",
+            "2x75gal",
+            "2x108gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p47d-25",
-          "allowedLoadouts": ["", "1x108gal"],
+          "allowedLoadouts": [
+            "",
+            "1x108gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p38j",
-          "allowedLoadouts": ["", "2x150gal"],
+          "allowedLoadouts": [
+            "",
+            "2x150gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -128,7 +166,11 @@
       "airfieldId": "raf-biggin-hill",
       "coalition": "allies",
       "tier": "strategic",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 51.18,
         "lon": 0.9,
@@ -139,31 +181,48 @@
       "planeset": [
         {
           "aircraftId": "spitfire-mk14",
-          "allowedLoadouts": ["", "1x45gal-slipper", "1x90gal-slipper"],
+          "allowedLoadouts": [
+            "",
+            "1x45gal-slipper",
+            "1x90gal-slipper"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p51d-25",
-          "allowedLoadouts": ["", "2x75gal", "2x108gal"],
+          "allowedLoadouts": [
+            "",
+            "2x75gal",
+            "2x108gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p47d-25",
-          "allowedLoadouts": ["", "1x108gal"],
+          "allowedLoadouts": [
+            "",
+            "1x108gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "tempest-v",
-          "allowedLoadouts": ["", "2x45gal"],
+          "allowedLoadouts": [
+            "",
+            "2x45gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p38j",
-          "allowedLoadouts": ["", "2x150gal"],
+          "allowedLoadouts": [
+            "",
+            "2x150gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -173,7 +232,11 @@
       "airfieldId": "saint-omer-longuenesse",
       "coalition": "axis",
       "tier": "forward",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 50.86,
         "lon": 1.88,
@@ -184,19 +247,31 @@
       "planeset": [
         {
           "aircraftId": "bf109-g6",
-          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "2xwgr21"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-a8",
-          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "2xwgr21"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf110-g4",
-          "allowedLoadouts": ["", "2x300l-tank", "4xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "2x300l-tank",
+            "4xwgr21"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -206,7 +281,11 @@
       "airfieldId": "be-koksijde-air-base",
       "coalition": "axis",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 51.02,
         "lon": 2.22,
@@ -217,25 +296,38 @@
       "planeset": [
         {
           "aircraftId": "fw190-a8",
-          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "2xwgr21"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf109-g6",
-          "allowedLoadouts": ["", "1x300l-tank"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf109-k4",
-          "allowedLoadouts": ["", "1x300l-tank"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-d9",
-          "allowedLoadouts": ["", "1x300l-tank"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -245,7 +337,11 @@
       "airfieldId": "abbeville-drucat",
       "coalition": "axis",
       "tier": "strategic",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 50.62,
         "lon": 1.8,
@@ -256,25 +352,37 @@
       "planeset": [
         {
           "aircraftId": "bf109-g6",
-          "allowedLoadouts": ["", "1x300l-tank"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-a8",
-          "allowedLoadouts": ["", "1x300l-tank"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-d9",
-          "allowedLoadouts": ["", "1x300l-tank"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf109-k4",
-          "allowedLoadouts": ["", "1x300l-tank"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -290,7 +398,9 @@
       "lat": 51.33,
       "lon": 0.25,
       "radiusKm": 35.0,
-      "airfieldIds": ["raf-biggin-hill"]
+      "airfieldIds": [
+        "raf-biggin-hill"
+      ]
     },
     {
       "id": "dover-strait-west",
@@ -300,7 +410,10 @@
       "lat": 51.18,
       "lon": 1.32,
       "radiusKm": 28.0,
-      "airfieldIds": ["raf-manston", "gb-headcorn-aerodrome"]
+      "airfieldIds": [
+        "raf-manston",
+        "gb-headcorn-aerodrome"
+      ]
     },
     {
       "id": "mid-channel-merge",
@@ -320,7 +433,10 @@
       "lat": 50.86,
       "lon": 2.02,
       "radiusKm": 28.0,
-      "airfieldIds": ["saint-omer-longuenesse", "be-koksijde-air-base"]
+      "airfieldIds": [
+        "saint-omer-longuenesse",
+        "be-koksijde-air-base"
+      ]
     },
     {
       "id": "picardy-rear",
@@ -330,7 +446,9 @@
       "lat": 50.22,
       "lon": 1.9,
       "radiusKm": 35.0,
-      "airfieldIds": ["abbeville-drucat"]
+      "airfieldIds": [
+        "abbeville-drucat"
+      ]
     }
   ],
   "staticTargets": [

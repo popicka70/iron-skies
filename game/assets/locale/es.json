@@ -468,7 +468,7 @@
     "pause.yes": "Sí",
     "pause.no": "No",
     "hud.key_legend_sp": "W/S gas  B frn  SPACE fuego  C cám  [ \\\\ ] FOV  BD vista  PgUp/Dn asnt  F flap  G tren  K/L rad  I/O mez  U comp  E/A/R trim ,/.  Z rst  X ext  T/Y armas  F7 art  V bomb  Ctrl+C trip  ↑/↓ cab  ←/→ alab  A/D tim  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S gas  Space fuego  [ \\\\ ] FOV  F flap  G tren  B frn  I/O mez  E/A/R trim ,/.  Z rst  X ext  T/Y armas  F7 art  V bomb  Ctrl+C trip  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S gas  Space fuego  [ \\\\ ] FOV  F flap  G tren  B frn  I/O mez  E/A/R trim ,/.  Z rst  X ext  T/Y armas  F7 art  V bomb  Ctrl+C trip  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISIÓN FALLIDA — R PARA REINTENTAR",
     "hud.banner.mission_complete": "MISIÓN COMPLETADA  {0} — R PARA VOLAR DE NUEVO",
     "hud.banner.takeoff_prompt": "MANTENGA W — TIRE SUAVEMENTE A 90-100 MPH",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Aire {0} m",
     "admin.ops.play_mode_pvp": "Competitivo (Jugadores vs Jugadores)",
     "admin.ops.play_mode_coop": "Coop ({0} Jugadores vs IA)",
-    "admin.ops.apply_mode_button": "Aplicar modo"
+    "admin.ops.apply_mode_button": "Aplicar modo",
+    "radio.gci.action_vector": "Controlador: Rumbo a combate — {0}, marcación {1}°, {2} km, altitud {3}, rumbo {4} ({5}).",
+    "radio.gci.strike_vector": "Controlador: Rumbo de ataque — objetivo en marcación {0}°, {1} km en sector {2}.",
+    "radio.gci.supply_vector": "Controlador: Rumbo de suministro — vire a {0}°, {1} km hacia {2}.",
+    "radio.gci.patrol_vector": "Controlador: Combate reportado en {0}°, {1} km sobre {2} — rumbo {0}°.",
+    "online.radio.tag_gci": "GCI",
+    "online.radio.tag_ops": "OPS",
+    "online.radio.tag_pilot": "PILOTO",
+    "input.action.radio_request_vector": "Radio: solicitar vector GCI",
+    "online.pace.fast_badge": "ACCIÓN RÁPIDA",
+    "online.pace.medium_badge": "RITMO MEDIO",
+    "online.pace.long_term_badge": "LARGO PLAZO",
+    "online.pace.tag_fast": "RÁPIDA",
+    "online.pace.tag_medium": "MEDIA",
+    "online.pace.tag_long_term": "LARGA",
+    "admin.ops.pace_all": "Todos los ritmos",
+    "online.op.caen_scramble.title": "Alarma en la cabeza de playa de Caen — Combate aéreo rápido",
+    "online.op.caen_scramble.briefing": "20/06/1944 — Rápidos combates de 25 minutos en el aire sobre Bayeux, Omaha y Caen con puertas aéreas cercanas y guía radar continua."
   }
 }

@@ -9,7 +9,7 @@
 #   0a. Invalid --operation-playlist fails closed (non-zero exit).
 #   0b. --operation-playlist default-playlist.json --operation kursk-belgorod-1943 starts on Kursk.
 #   1. Server Run 1 (--operation-playlist default-playlist.json --auth oidc --campaign-db "$TMP/campaign.db"):
-#      - Starts on battle-of-britain-1940 (1940-08-15, 11-op playlist).
+#      - Starts on battle-of-britain-1940 (1940-08-15, 12-op playlist).
 #      - Connects real Owner OIDC client + Regular Player OIDC client over ENet.
 #      - Owner spawns real spitfire-mk2a at raf-biggin-hill and completes RTB sortie.
 #      - Owner sets squadron tag RAF303 via TypeLogbookAction (55); invalid tag rejected without clobbering.
@@ -236,13 +236,13 @@ timeout 60 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
   --quit-after 2 \
   >"$kursk_log" 2>&1 || true
 if ! grep -q "\[online-ops\] active op=kursk-belgorod-1943 date=1943-07-10" "$kursk_log" \
-  || ! grep -q "\[online-logbook\] ready .* playlist=default-playlist ops=11 activeOp=kursk-belgorod-1943" "$kursk_log"; then
+  || ! grep -q "\[online-logbook\] ready .* playlist=default-playlist ops=12 activeOp=kursk-belgorod-1943" "$kursk_log"; then
   echo "server with --operation-playlist + --operation kursk-belgorod-1943 did not start cleanly on Kursk:" >&2
   cat "$kursk_log" >&2
   exit 1
 fi
 
-# --- Server Run 1: 11-op playlist + OIDC auth + live rotation + logbook persistence ---
+# --- Server Run 1: 12-op playlist + OIDC auth + live rotation + logbook persistence ---
 srv1_log="$tmpdir/srv1.log"
 owner1_log="$tmpdir/owner1.log"
 player1_log="$tmpdir/player1.log"
@@ -393,13 +393,13 @@ def must(cond, msg, dump=""):
         sys.exit(1)
 
 
-# 1. Run 1 startup, OIDC auth, initial Battle of Britain briefing & snapshot (playlistOps=11)
+# 1. Run 1 startup, OIDC auth, initial Battle of Britain briefing & snapshot (playlistOps=12)
 must(
     "[online-ops] active op=battle-of-britain-1940 date=1940-08-15" in srv1,
     "Run 1 did not start on battle-of-britain-1940 (1940-08-15)", srv1,
 )
 must(
-    re.search(r"\[online-logbook\] ready db=\S+ loaded=False pilots=0 .* playlist=default-playlist ops=11 activeOp=battle-of-britain-1940", srv1),
+    re.search(r"\[online-logbook\] ready db=\S+ loaded=False pilots=0 .* playlist=default-playlist ops=12 activeOp=battle-of-britain-1940", srv1),
     "Run 1 missing expected [online-logbook] ready line", srv1,
 )
 must(
@@ -411,12 +411,12 @@ must(
     "Run 1 did not authenticate WingPlayer as player", srv1,
 )
 must(
-    re.search(r"\[online-logbook\] snapshot_sent peer=\d+ callsign=OwnerLead .* playlistOps=11 activeIdx=0", srv1),
-    "Run 1 did not send initial TypeLogbookSnapshot (playlistOps=11, activeIdx=0) to OwnerLead", srv1,
+    re.search(r"\[online-logbook\] snapshot_sent peer=\d+ callsign=OwnerLead .* playlistOps=12 activeIdx=0", srv1),
+    "Run 1 did not send initial TypeLogbookSnapshot (playlistOps=12, activeIdx=0) to OwnerLead", srv1,
 )
 must(
-    re.search(r"\[online-logbook\] snapshot_sent peer=\d+ callsign=WingPlayer .* playlistOps=11 activeIdx=0", srv1),
-    "Run 1 did not send initial TypeLogbookSnapshot (playlistOps=11, activeIdx=0) to WingPlayer", srv1,
+    re.search(r"\[online-logbook\] snapshot_sent peer=\d+ callsign=WingPlayer .* playlistOps=12 activeIdx=0", srv1),
+    "Run 1 did not send initial TypeLogbookSnapshot (playlistOps=12, activeIdx=0) to WingPlayer", srv1,
 )
 
 # 2. Real Owner sortie completion + RAF303 squadron tag + anti-padding FF check
@@ -438,7 +438,7 @@ must(
 )
 must(
     "[online-playlist-test] phase=complete ownerTag=RAF303 ownerSorties=1 ownerRtb=1 ownerScore=50 "
-    "playerAirKills=0 playerFfKills=1 playerScore=-250 wireClean=True playlistOps=11 activeIdx=5" in srv1,
+    "playerAirKills=0 playerFfKills=1 playerScore=-250 wireClean=True playlistOps=12 activeIdx=5" in srv1,
     "Run 1 phase=complete logbook/anti-padding/wireClean assertions failed", srv1,
 )
 
@@ -456,7 +456,7 @@ must(
     "Owner NextOperation did not succeed to el-alamein-1942", srv1,
 )
 must(
-    "[online-playlist] switched op=el-alamein-1942 index=2/11 date=1942-10-23 weather=desert-clear byAdmin=OwnerLead" in srv1,
+    "[online-playlist] switched op=el-alamein-1942 index=2/12 date=1942-10-23 weather=desert-clear byAdmin=OwnerLead" in srv1,
     "Run 1 missing [online-playlist] switched line for el-alamein-1942", srv1,
 )
 must(
@@ -464,7 +464,7 @@ must(
     "Owner SwitchOperation to defense-of-the-reich-1945 did not succeed", srv1,
 )
 must(
-    "[online-playlist] switched op=defense-of-the-reich-1945 index=6/11 date=1945-03-15 weather=03-alpine-pyrenees-wave-deck byAdmin=OwnerLead" in srv1,
+    "[online-playlist] switched op=defense-of-the-reich-1945 index=6/12 date=1945-03-15 weather=03-alpine-pyrenees-wave-deck byAdmin=OwnerLead" in srv1,
     "Run 1 missing [online-playlist] switched line for defense-of-the-reich-1945", srv1,
 )
 
@@ -481,14 +481,14 @@ for label, clog in (("owner1", owner1), ("player1", player1)):
         must(expected in clog, f"{label} missing '{expected}' after live playlist rotation", clog)
 
 must(
-    "[online-logbook-client] callsign=OwnerLead tag=RAF303 sorties=1 score=50 leaderboard=2 playlistOps=11 activeOp=defense-of-the-reich-1945"
+    "[online-logbook-client] callsign=OwnerLead tag=RAF303 sorties=1 score=50 leaderboard=2 playlistOps=12 activeOp=defense-of-the-reich-1945"
     in owner1,
     "Run 1 owner1 missing decoded [online-logbook-client] packet 54 snapshot with RAF303 tag, sorties=1, score=50, activeOp=defense-of-the-reich-1945",
     owner1,
 )
 must(
-    re.search(r"\[online-logbook-client\] callsign=WingPlayer .* playlistOps=11 activeOp=defense-of-the-reich-1945", player1),
-    "Run 1 player1 missing decoded [online-logbook-client] packet 54 snapshot with playlistOps=11",
+    re.search(r"\[online-logbook-client\] callsign=WingPlayer .* playlistOps=12 activeOp=defense-of-the-reich-1945", player1),
+    "Run 1 player1 missing decoded [online-logbook-client] packet 54 snapshot with playlistOps=12",
     player1,
 )
 
@@ -498,13 +498,13 @@ must(
     "Run 1 missing clean SIGTERM [online-logbook] flushed log", srv1,
 )
 must(
-    re.search(r"\[online-logbook\] ready db=\S+ loaded=True pilots=2 .* playlist=default-playlist ops=11 activeOp=battle-of-britain-1940", srv2),
+    re.search(r"\[online-logbook\] ready db=\S+ loaded=True pilots=2 .* playlist=default-playlist ops=12 activeOp=battle-of-britain-1940", srv2),
     "Run 2 did not load persisted logbook with 2 pilots", srv2,
 )
 must(
     re.search(
         r"\[online-logbook\] snapshot_sent peer=\d+ callsign=OwnerLead tag=RAF303 persistent=True "
-        r"sorties=1 rtb=1 airKills=0 ffKills=0 score=50 leaderboard=2 playlistOps=11 activeIdx=0",
+        r"sorties=1 rtb=1 airKills=0 ffKills=0 score=50 leaderboard=2 playlistOps=12 activeIdx=0",
         srv2,
     ),
     "Run 2 did not restore and broadcast OwnerLead's persisted RAF303/sorties=1/rtb=1/score=50 logbook", srv2,
@@ -514,13 +514,13 @@ must(
     "Run 2 reconnected OwnerLead did not receive battle-of-britain-1940 briefing", owner2,
 )
 must(
-    "[online-logbook-client] callsign=OwnerLead tag=RAF303 sorties=1 score=50 leaderboard=2 playlistOps=11 activeOp=battle-of-britain-1940"
+    "[online-logbook-client] callsign=OwnerLead tag=RAF303 sorties=1 score=50 leaderboard=2 playlistOps=12 activeOp=battle-of-britain-1940"
     in owner2,
     "Run 2 reconnected owner2 missing decoded [online-logbook-client] packet 54 snapshot with restored RAF303 tag & sorties=1",
     owner2,
 )
 must(
-    "[online-playlist] switched op=el-alamein-1942 index=2/11 date=1942-10-23 weather=desert-clear byAdmin=OwnerLead" in srv2,
+    "[online-playlist] switched op=el-alamein-1942 index=2/12 date=1942-10-23 weather=desert-clear byAdmin=OwnerLead" in srv2,
     "Run 2 live Ready-Room OIDC admin switch to el-alamein-1942 failed",
     srv2,
 )
@@ -545,7 +545,7 @@ for forbidden_b in (b"owner@example.test", b"player1@example.test"):
     must(forbidden_b not in logbook_raw, f"PRIVACY LEAK: {forbidden_b!r} found in persisted .logbook file!")
 
 print(
-    "Playlist & OIDC logbook E2E verified: 11-op playlist boot, kursk start override, "
+    "Playlist & OIDC logbook E2E verified: 12-op playlist boot, kursk start override, "
     "OIDC RAF303 tag + invalid-tag guard, FF anti-padding (airKills=0, score=-250), "
     "RBAC AccessDenied + Owner rotation (BoB 1940 -> El Alamein 1942 -> Defense of the Reich 1945) "
     "broadcast to 2 live clients, SIGTERM flush -> Run 2 lossless restore, zero email/sub leaks."

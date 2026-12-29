@@ -1,0 +1,349 @@
+{
+  "version": 1,
+  "id": "caen-scramble-1944",
+  "title": "Caen Beachhead Scramble — Fast Air Combat",
+  "titleKey": "online.op.caen_scramble.title",
+  "briefingKey": "online.op.caen_scramble.briefing",
+  "theatre": "europe-1944",
+  "missionDate": "1944-06-20",
+  "utcStartHour": 10.0,
+  "durationSeconds": 1500,
+  "debriefSeconds": 45,
+  "missionProfile": "fast_air_combat",
+  "missionPace": "fast",
+  "defaultPlayMode": "pvp",
+  "defaultCoopCoalition": "allies",
+  "aiTuning": {
+    "bomberWaveSize": 0,
+    "maxConcurrentBomberWaves": 0,
+    "bomberAttackerCoalition": "",
+    "airCombatTempoMultiplier": 2.2,
+    "airKillTicketDrain": 25,
+    "preferredDefaultSpawn": "air_gate"
+  },
+  "aoBounds": {
+    "minLat": 48.8,
+    "maxLat": 49.75,
+    "minLon": -1.6,
+    "maxLon": 1.4
+  },
+  "weather": {
+    "preset": "06-azores-summer-fair",
+    "semiDynamicSeed": 194406201,
+    "evolving": true
+  },
+  "coalitions": [
+    {
+      "id": "allies",
+      "displayName": "Allies — 2nd TAF & 9th AF",
+      "initialTickets": 500,
+      "sectorGoal": 0
+    },
+    {
+      "id": "axis",
+      "displayName": "Luftwaffe — II. Jagdkorps",
+      "initialTickets": 500,
+      "sectorGoal": 0
+    }
+  ],
+  "airfields": [
+    {
+      "airfieldId": "alg-b3-sainte-croix",
+      "coalition": "allies",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 49.33,
+        "lon": -0.58,
+        "altitudeM": 1300.0,
+        "headingDeg": 130.0,
+        "speedMs": 130.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "spitfire-mk9",
+          "allowedLoadouts": ["", "1x45gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "spitfire-mk14",
+          "allowedLoadouts": ["", "1x45gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "typhoon-1b",
+          "allowedLoadouts": ["", "2x45gal", "8xRP3"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "tempest-v",
+          "allowedLoadouts": ["", "2x45gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "alg-a1-saint-pierre-du-mont",
+      "coalition": "allies",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 49.38,
+        "lon": -0.82,
+        "altitudeM": 2700.0,
+        "headingDeg": 112.0,
+        "speedMs": 138.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "p51d-25",
+          "allowedLoadouts": ["", "2x75gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p47d-25",
+          "allowedLoadouts": ["", "1x108gal", "10xHVAR"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "spitfire-mk9",
+          "allowedLoadouts": ["", "1x45gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p38j",
+          "allowedLoadouts": ["", "2x150gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "alg-a8-picauville",
+      "coalition": "allies",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 49.36,
+        "lon": -1.12,
+        "altitudeM": 4300.0,
+        "headingDeg": 102.0,
+        "speedMs": 146.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "p51d-25",
+          "allowedLoadouts": ["", "2x75gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "spitfire-mk14",
+          "allowedLoadouts": ["", "1x45gal-slipper"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p47d-25",
+          "allowedLoadouts": ["", "1x108gal"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "mosquito-fb6",
+          "allowedLoadouts": ["", "8xRP3"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "caen-carpiquet",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 49.12,
+        "lon": -0.28,
+        "altitudeM": 1300.0,
+        "headingDeg": 308.0,
+        "speedMs": 130.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf109-k4",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "beaumont-le-roger",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 49.10,
+        "lon": 0.48,
+        "altitudeM": 2700.0,
+        "headingDeg": 284.0,
+        "speedMs": 138.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-d9",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": 4,
+          "replenishSeconds": 300
+        }
+      ]
+    },
+    {
+      "airfieldId": "evreux-fauville",
+      "coalition": "axis",
+      "tier": "tactical",
+      "spawnModes": ["apron", "runway", "air_gate"],
+      "airSpawnGate": {
+        "lat": 49.05,
+        "lon": 0.92,
+        "altitudeM": 4300.0,
+        "headingDeg": 282.0,
+        "speedMs": 146.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "bf109-k4",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": ["", "1x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf110-g4",
+          "allowedLoadouts": ["", "2x300l-tank"],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    }
+  ],
+  "sectors": [
+    {
+      "id": "bayeux-beachhead",
+      "name": "Bayeux & Omaha Beachhead",
+      "owner": "allies",
+      "contested": false,
+      "lat": 49.36,
+      "lon": -0.78,
+      "radiusKm": 18.0,
+      "airfieldIds": ["alg-b3-sainte-croix", "alg-a1-saint-pierre-du-mont", "alg-a8-picauville"]
+    },
+    {
+      "id": "caen-orne-corridor",
+      "name": "Caen & Orne Valley",
+      "owner": "axis",
+      "contested": true,
+      "lat": 49.22,
+      "lon": -0.36,
+      "radiusKm": 16.0,
+      "airfieldIds": ["caen-carpiquet"]
+    },
+    {
+      "id": "villers-bocage-front",
+      "name": "Villers-Bocage Front",
+      "owner": "axis",
+      "contested": true,
+      "lat": 49.12,
+      "lon": -0.62,
+      "radiusKm": 16.0,
+      "airfieldIds": []
+    },
+    {
+      "id": "lisieux-ridge",
+      "name": "Lisieux & Pays d'Auge",
+      "owner": "axis",
+      "contested": true,
+      "lat": 49.14,
+      "lon": 0.22,
+      "radiusKm": 18.0,
+      "airfieldIds": []
+    },
+    {
+      "id": "evreux-staging",
+      "name": "Évreux & Risle Valley",
+      "owner": "axis",
+      "contested": false,
+      "lat": 49.06,
+      "lon": 0.96,
+      "radiusKm": 20.0,
+      "airfieldIds": ["beaumont-le-roger", "evreux-fauville"]
+    }
+  ],
+  "staticTargets": [
+    {
+      "id": "omaha-gold-ewr",
+      "name": "Allied Omaha/Gold EWR & AAA",
+      "kind": "aaa_radar",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 1012,
+      "lat": 49.365,
+      "lon": -0.785,
+      "ticketValue": 40,
+      "sectorId": "bayeux-beachhead",
+      "airfieldId": "",
+      "radiusMeters": 450.0
+    },
+    {
+      "id": "caen-carpiquet-ewr",
+      "name": "Caen–Carpiquet Würzburg EWR & Flak",
+      "kind": "aaa_radar",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 1004,
+      "lat": 49.173,
+      "lon": -0.45,
+      "ticketValue": 40,
+      "sectorId": "caen-orne-corridor",
+      "airfieldId": "caen-carpiquet",
+      "radiusMeters": 450.0
+    }
+  ]
+}

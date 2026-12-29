@@ -901,6 +901,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
             "big-week-strategic-raids-1944" => "online.op.big_week_strategic.title",
             "blitz-london-swarm-defense-1940" => "online.op.blitz_swarm_defense.title",
             "ruhr-bomber-swarm-defense-1945" => "online.op.ruhr_swarm_defense.title",
+            "caen-scramble-1944" => "online.op.caen_scramble.title",
             _ => null,
         };
         string fallback = !string.IsNullOrWhiteSpace(fallbackTitle)
@@ -908,6 +909,27 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
             : (string.IsNullOrEmpty(id) ? "—" : MultiplayerMain.FormatLogisticsLinkName(id));
         return TrOrFallback(titleKey, fallback);
     }
+
+    internal static OnlineMissionPace ResolveKnownOperationPace(string? operationId) =>
+        (operationId ?? string.Empty).Trim().ToLowerInvariant() switch
+        {
+            "caen-scramble-1944"
+                or "channel-fighter-sweep-1944"
+                or "kursk-air-supremacy-1943"
+                or "blitz-london-swarm-defense-1940" => OnlineMissionPace.Fast,
+            "battle-of-britain-1940"
+                or "el-alamein-1942"
+                or "ardennes-winter-1944"
+                or "ruhr-bomber-swarm-defense-1945" => OnlineMissionPace.Medium,
+            _ => OnlineMissionPace.LongTerm,
+        };
+
+    internal static string LocalizePaceTag(OnlineMissionPace pace) => pace switch
+    {
+        OnlineMissionPace.Fast => LocalizationService.Tr("online.pace.tag_fast"),
+        OnlineMissionPace.Medium => LocalizationService.Tr("online.pace.tag_medium"),
+        _ => LocalizationService.Tr("online.pace.tag_long_term"),
+    };
 
     private static string TrOrFallback(string? key, string fallback)
     {

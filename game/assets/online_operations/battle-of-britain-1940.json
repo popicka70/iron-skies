@@ -7,8 +7,9 @@
   "theatre": "europe-1944",
   "missionDate": "1940-08-15",
   "utcStartHour": 10.0,
-  "durationSeconds": 10800,
+  "durationSeconds": 4500,
   "debriefSeconds": 60,
+  "missionPace": "medium",
   "aoBounds": {
     "minLat": 49.7,
     "maxLat": 52.1,
@@ -39,8 +40,18 @@
       "airfieldId": "raf-manston",
       "coalition": "allies",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
-      "airSpawnGate": null,
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 51.25,
+        "lon": 1.38,
+        "altitudeM": 2800.0,
+        "headingDeg": 130.0,
+        "speedMs": 128.0
+      },
       "planeset": [
         {
           "aircraftId": "spitfire-mk2a",
@@ -50,7 +61,11 @@
         },
         {
           "aircraftId": "hurricane-mk2b",
-          "allowedLoadouts": ["", "2x250lb", "2x500lb"],
+          "allowedLoadouts": [
+            "",
+            "2x250lb",
+            "2x500lb"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -60,7 +75,10 @@
       "airfieldId": "raf-biggin-hill",
       "coalition": "allies",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
@@ -71,7 +89,11 @@
         },
         {
           "aircraftId": "hurricane-mk2b",
-          "allowedLoadouts": ["", "2x250lb", "2x500lb"],
+          "allowedLoadouts": [
+            "",
+            "2x250lb",
+            "2x500lb"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -81,7 +103,10 @@
       "airfieldId": "raf-hornchurch",
       "coalition": "allies",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
@@ -92,7 +117,11 @@
         },
         {
           "aircraftId": "hurricane-mk2b",
-          "allowedLoadouts": ["", "2x250lb", "2x500lb"],
+          "allowedLoadouts": [
+            "",
+            "2x250lb",
+            "2x500lb"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -102,12 +131,19 @@
       "airfieldId": "raf-kenley",
       "coalition": "allies",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "hurricane-mk2b",
-          "allowedLoadouts": ["", "2x250lb", "2x500lb"],
+          "allowedLoadouts": [
+            "",
+            "2x250lb",
+            "2x500lb"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
@@ -123,7 +159,11 @@
       "airfieldId": "gb-raf-odiham",
       "coalition": "allies",
       "tier": "strategic",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 51.2,
         "lon": -0.4,
@@ -134,13 +174,22 @@
       "planeset": [
         {
           "aircraftId": "wellington-bx",
-          "allowedLoadouts": ["", "4000lb-cookie", "9x500lb", "18x250lb"],
+          "allowedLoadouts": [
+            "",
+            "4000lb-cookie",
+            "9x500lb",
+            "18x250lb"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "hurricane-mk2b",
-          "allowedLoadouts": ["", "2x250lb", "2x500lb"],
+          "allowedLoadouts": [
+            "",
+            "2x250lb",
+            "2x500lb"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
@@ -156,18 +205,39 @@
       "airfieldId": "saint-omer-longuenesse",
       "coalition": "axis",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
-      "airSpawnGate": null,
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 50.78,
+        "lon": 2.08,
+        "altitudeM": 3000.0,
+        "headingDeg": 310.0,
+        "speedMs": 128.0
+      },
       "planeset": [
         {
           "aircraftId": "bf109-f2",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "4xsc50"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "ju87d",
-          "allowedLoadouts": ["", "sc-500", "sc-1000", "sc-250+4x-sc50", "sc-500+4x-sc50"],
+          "allowedLoadouts": [
+            "",
+            "sc-500",
+            "sc-1000",
+            "sc-250+4x-sc50",
+            "sc-500+4x-sc50"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         }
@@ -177,24 +247,44 @@
       "airfieldId": "abbeville-drucat",
       "coalition": "axis",
       "tier": "forward",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "bf109-f2",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "4xsc50"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf110-g4",
-          "allowedLoadouts": ["", "2x300l-tank", "2xsc250", "2xsc500", "4xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "2x300l-tank",
+            "2xsc250",
+            "2xsc500",
+            "4xwgr21"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "ju87d",
-          "allowedLoadouts": ["", "sc-500", "sc-1000", "sc-250+4x-sc50", "sc-500+4x-sc50"],
+          "allowedLoadouts": [
+            "",
+            "sc-500",
+            "sc-1000",
+            "sc-250+4x-sc50",
+            "sc-500+4x-sc50"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         }
@@ -204,24 +294,47 @@
       "airfieldId": "fr-amiens-glisy-airfield",
       "coalition": "axis",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "bf109-f2",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "4xsc50"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf110-g4",
-          "allowedLoadouts": ["", "2x300l-tank", "2xsc250", "2xsc500", "4xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "2x300l-tank",
+            "2xsc250",
+            "2xsc500",
+            "4xwgr21"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "ju88-a4",
-          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "allowedLoadouts": [
+            "",
+            "internal-sc50+2xsc250",
+            "2xsc500",
+            "2xsc1000",
+            "4xpc500",
+            "4xsd250",
+            "4xab250",
+            "2xsc1800"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -231,24 +344,49 @@
       "airfieldId": "lille-marcq",
       "coalition": "axis",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway"],
+      "spawnModes": [
+        "apron",
+        "runway"
+      ],
       "airSpawnGate": null,
       "planeset": [
         {
           "aircraftId": "bf109-f2",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "4xsc50"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "he111-h16",
-          "allowedLoadouts": ["", "8xsc250", "2xsc1000", "1xsc1000+1xsc500", "1xsc1800", "2xpc1000", "8xsd250"],
+          "allowedLoadouts": [
+            "",
+            "8xsc250",
+            "2xsc1000",
+            "1xsc1000+1xsc500",
+            "1xsc1800",
+            "2xpc1000",
+            "8xsd250"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "ju88-a4",
-          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "allowedLoadouts": [
+            "",
+            "internal-sc50+2xsc250",
+            "2xsc500",
+            "2xsc1000",
+            "4xpc500",
+            "4xsd250",
+            "4xab250",
+            "2xsc1800"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -258,7 +396,11 @@
       "airfieldId": "fr-cambrai-epinoy-ba-103-air-base",
       "coalition": "axis",
       "tier": "strategic",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 50.65,
         "lon": 2.1,
@@ -269,25 +411,53 @@
       "planeset": [
         {
           "aircraftId": "he111-h16",
-          "allowedLoadouts": ["", "8xsc250", "2xsc1000", "1xsc1000+1xsc500", "1xsc1800", "2xpc1000", "8xsd250"],
+          "allowedLoadouts": [
+            "",
+            "8xsc250",
+            "2xsc1000",
+            "1xsc1000+1xsc500",
+            "1xsc1800",
+            "2xpc1000",
+            "8xsd250"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "ju88-a4",
-          "allowedLoadouts": ["", "internal-sc50+2xsc250", "2xsc500", "2xsc1000", "4xpc500", "4xsd250", "4xab250", "2xsc1800"],
+          "allowedLoadouts": [
+            "",
+            "internal-sc50+2xsc250",
+            "2xsc500",
+            "2xsc1000",
+            "4xpc500",
+            "4xsd250",
+            "4xab250",
+            "2xsc1800"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf110-g4",
-          "allowedLoadouts": ["", "2x300l-tank", "2xsc250", "2xsc500", "4xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "2x300l-tank",
+            "2xsc250",
+            "2xsc500",
+            "4xwgr21"
+          ],
           "maxStock": 6,
           "replenishSeconds": 600
         },
         {
           "aircraftId": "bf109-f2",
-          "allowedLoadouts": ["", "1x300l-tank", "1xsc250", "4xsc50"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "1xsc250",
+            "4xsc50"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }

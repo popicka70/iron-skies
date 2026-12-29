@@ -468,7 +468,7 @@
     "pause.yes": "Jah",
     "pause.no": "Ei",
     "hud.key_legend_sp": "W/S gaas  B pid.  SPACE tuli  C kaam  [ \\\\ ] FOV  RMB vaade  PgUp/Dn iste  F tagat  G telik  K/L rad  I/O segu  U ülel  E/A/R trim ,/.  Z läht  X kust  T/Y relv  F7 lask  V pomm  Ctrl+C meesk  ↑/↓ pik  ←/→ külg  A/D tüür  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S gaas  Space tuli  [ \\\\ ] FOV  F tagat.  G telik  B pidur  I/O segu  E/A/R trim. ,/.  Z läht.  X kust.  T/Y relv.  F7 lask  V pomm  Ctrl+C meesk  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S gaas  Space tuli  [ \\\\ ] FOV  F tagat.  G telik  B pidur  I/O segu  E/A/R trim. ,/.  Z läht.  X kust.  T/Y relv.  F7 lask  V pomm  Ctrl+C meesk  H HUD  F9/F10  Tab GCI",
     "hud.banner.mission_failed": "MISSIOON EBAÕNNESTUS — R KORDAMISEKS",
     "hud.banner.mission_complete": "MISSIOON TÄIDETUD  {0} — R UUEKS LENNUKS",
     "hud.banner.takeoff_prompt": "HOIDKE W — TÕMMAKE SUJUVALT 90–100 MPH JUURES",
@@ -1247,6 +1247,23 @@
     "online.ready.air_gate_short": "Õhk {0} m",
     "admin.ops.play_mode_pvp": "Võistlus (Mängijad vs Mängijad)",
     "admin.ops.play_mode_coop": "Koostöö ({0} Mängijad vs TI)",
-    "admin.ops.apply_mode_button": "Rakenda režiim"
+    "admin.ops.apply_mode_button": "Rakenda režiim",
+    "radio.gci.action_vector": "Juhtija: Lahingukurss — {0}, peiling {1}°, {2} km, kõrgus {3}, kurss {4} ({5}).",
+    "radio.gci.strike_vector": "Juhtija: Ründekurss — sihtmärk peilingul {0}°, {1} km sektoris {2}.",
+    "radio.gci.supply_vector": "Juhtija: Varustuskurss — hoia {0}°, {1} km sihtkohta {2}.",
+    "radio.gci.patrol_vector": "Juhtija: Lahing teatatud peilingul {0}°, {1} km ({2}) — kurss {0}°.",
+    "online.radio.tag_gci": "GCI",
+    "online.radio.tag_ops": "OPS",
+    "online.radio.tag_pilot": "PILOOT",
+    "input.action.radio_request_vector": "Raadio: küsi GCI kurssi",
+    "online.pace.fast_badge": "KIIRE TEMPO",
+    "online.pace.medium_badge": "KESKMINE TEMPO",
+    "online.pace.long_term_badge": "PIKAAJALINE",
+    "online.pace.tag_fast": "KIIRE",
+    "online.pace.tag_medium": "KESK",
+    "online.pace.tag_long_term": "PIKK",
+    "admin.ops.pace_all": "Kõik tempod",
+    "online.op.caen_scramble.title": "Caeni sillapea häire — Kiire õhulahing",
+    "online.op.caen_scramble.briefing": "20.06.1944 — Kiired 25-minutilised õhulahingud Bayeux', Omaha ja Caeni kohal lähedaste õhuväravate ja reaalajas radarijuhtimisega."
   }
 }

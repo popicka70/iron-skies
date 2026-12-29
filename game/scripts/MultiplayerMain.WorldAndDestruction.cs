@@ -420,6 +420,9 @@ public sealed partial class MultiplayerMain : Node3D
         _visualCaptionsPanel = new HudVisualCaptionsPanel { Visible = false };
         layer.AddChild(_visualCaptionsPanel);
 
+        _radioFeedPanel = new HudRadioFeedPanel { Visible = false };
+        layer.AddChild(_radioFeedPanel);
+
         _crosshair = new Label
         {
             Text = "+",

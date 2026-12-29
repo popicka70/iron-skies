@@ -7,7 +7,7 @@ using IronSkies.FlightModel.Online;
 namespace IronSkies.FlightModel.Net;
 
 /// <summary>Client action in <see cref="OnlineSortieRequestPacket"/> (<see cref="OnlineNetProtocol.TypeSortieRequest"/> = 49).</summary>
-public enum SortieRequestAction : byte { Spawn = 0, FinishSortie = 1, ReturnToReadyRoom = 2, SelectCoalition = 3 }
+public enum SortieRequestAction : byte { Spawn = 0, FinishSortie = 1, ReturnToReadyRoom = 2, SelectCoalition = 3, RequestVector = 4 }
 
 /// <summary>Result kind in <see cref="OnlineSortieResultPacket"/> (<see cref="OnlineNetProtocol.TypeSortieResult"/> = 50).</summary>
 public enum SortieResultKind : byte { SpawnAccepted = 0, SpawnRejected = 1, SortieDebrief = 2 }
@@ -37,7 +37,13 @@ public sealed record OnlineBriefingPacket(
     OnlinePlayMode PlayMode = OnlinePlayMode.Competitive,
     OnlineMissionProfile MissionProfile = OnlineMissionProfile.TheatreOps,
     string CoopPlayerCoalition = "",
-    SpawnKind PreferredDefaultSpawn = SpawnKind.RunwayThreshold);
+    SpawnKind PreferredDefaultSpawn = SpawnKind.RunwayThreshold,
+    OnlineMissionPace? MissionPace = null)
+{
+    /// <summary>Effective player-facing mission pacing tier (explicit or derived from profile &amp; duration).</summary>
+    public OnlineMissionPace EffectiveMissionPace =>
+        MissionPace ?? OnlineMissionModeHelpers.DefaultPaceFor(MissionProfile, DurationSeconds);
+}
 
 /// <summary>Frontline sector entry inside <see cref="OnlineFrontlinePacket"/>.</summary>
 public readonly record struct OnlineFrontlineSector(
@@ -133,6 +139,7 @@ public static class OnlineNetProtocol
     private const byte AllSpawnModeMask = (byte)(SpawnModeFlags.Apron | SpawnModeFlags.Runway | SpawnModeFlags.AirGate);
     private const byte BriefingExtMagic0 = 0xB4;
     private const byte BriefingExtMagic1 = 0x01;
+    private const byte BriefingExtMagic1V2 = 0x02;
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     public static bool IsOnlineOpsPacket(byte packetType) =>
@@ -220,20 +227,26 @@ public static class OnlineNetProtocol
 
         if ((byte)packet.PlayMode > (byte)OnlinePlayMode.Coop
             || (byte)packet.MissionProfile > (byte)OnlineMissionProfile.BomberSwarmDefense
-            || (byte)packet.PreferredDefaultSpawn > (byte)SpawnKind.AirSpawnGate)
-            throw new ArgumentOutOfRangeException(nameof(packet), "Invalid briefing playMode, missionProfile, or preferredDefaultSpawn.");
+            || (byte)packet.PreferredDefaultSpawn > (byte)SpawnKind.AirSpawnGate
+            || (packet.MissionPace is OnlineMissionPace pVal && (byte)pVal > (byte)OnlineMissionPace.LongTerm))
+            throw new ArgumentOutOfRangeException(nameof(packet), "Invalid briefing playMode, missionProfile, missionPace, or preferredDefaultSpawn.");
 
         string coopCol = packet.CoopPlayerCoalition ?? string.Empty;
+        OnlineMissionPace defaultPace = OnlineMissionModeHelpers.DefaultPaceFor(packet.MissionProfile, packet.DurationSeconds);
+        OnlineMissionPace effectivePace = packet.EffectiveMissionPace;
+        bool hasPaceOverride = effectivePace != defaultPace;
         if (packet.PlayMode != OnlinePlayMode.Competitive
             || packet.MissionProfile != OnlineMissionProfile.TheatreOps
             || coopCol.Length > 0
-            || packet.PreferredDefaultSpawn != SpawnKind.RunwayThreshold)
+            || packet.PreferredDefaultSpawn != SpawnKind.RunwayThreshold
+            || hasPaceOverride)
         {
             buf.Add(BriefingExtMagic0);
-            buf.Add(BriefingExtMagic1);
+            buf.Add(hasPaceOverride ? BriefingExtMagic1V2 : BriefingExtMagic1);
             buf.Add((byte)packet.PlayMode);
             buf.Add((byte)packet.MissionProfile);
             buf.Add((byte)packet.PreferredDefaultSpawn);
+            if (hasPaceOverride) buf.Add((byte)effectivePace);
             WriteString(buf, coopCol, MaxCoalitionIdUtf8Bytes, nameof(packet));
         }
 
@@ -332,17 +345,26 @@ public static class OnlineNetProtocol
         OnlineMissionProfile missionProfile = OnlineMissionProfile.TheatreOps;
         SpawnKind preferredDefaultSpawn = SpawnKind.RunwayThreshold;
         string coopPlayerCoalition = string.Empty;
+        OnlineMissionPace? missionPace = null;
         if (off < data.Length)
         {
-            if (data.Length - off < 7
-                || data[off] != BriefingExtMagic0
-                || data[off + 1] != BriefingExtMagic1)
+            if (data.Length - off < 7 || data[off] != BriefingExtMagic0)
+                return false;
+            byte extVer = data[off + 1];
+            if (extVer != BriefingExtMagic1 && extVer != BriefingExtMagic1V2)
                 return false;
             off += 2;
             if (!TryReadByte(data, ref off, out byte pmByte) || pmByte > (byte)OnlinePlayMode.Coop
                 || !TryReadByte(data, ref off, out byte mpByte) || mpByte > (byte)OnlineMissionProfile.BomberSwarmDefense
-                || !TryReadByte(data, ref off, out byte spByte) || spByte > (byte)SpawnKind.AirSpawnGate
-                || !TryReadString(data, ref off, MaxCoalitionIdUtf8Bytes, out coopPlayerCoalition))
+                || !TryReadByte(data, ref off, out byte spByte) || spByte > (byte)SpawnKind.AirSpawnGate)
+                return false;
+            if (extVer == BriefingExtMagic1V2)
+            {
+                if (!TryReadByte(data, ref off, out byte paceByte) || paceByte > (byte)OnlineMissionPace.LongTerm)
+                    return false;
+                missionPace = (OnlineMissionPace)paceByte;
+            }
+            if (!TryReadString(data, ref off, MaxCoalitionIdUtf8Bytes, out coopPlayerCoalition))
                 return false;
             playMode = (OnlinePlayMode)pmByte;
             missionProfile = (OnlineMissionProfile)mpByte;
@@ -354,7 +376,7 @@ public static class OnlineNetProtocol
             opId, title, titleKey, briefingKey, missionDate, utcStartHour, elapsedS, durationS,
             inDebrief, debriefRemS, winner, new OperationAoBounds(minLat, maxLat, minLon, maxLon),
             weatherPreset, weatherSeed, weatherEvolving, coalitions, airfields,
-            playMode, missionProfile, coopPlayerCoalition, preferredDefaultSpawn);
+            playMode, missionProfile, coopPlayerCoalition, preferredDefaultSpawn, missionPace);
         return true;
     }
 
@@ -521,7 +543,7 @@ public static class OnlineNetProtocol
     public static byte[] EncodeSortieRequest(OnlineSortieRequestPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
-        if ((byte)packet.Action > (byte)SortieRequestAction.SelectCoalition || (byte)packet.SpawnKind > (byte)SpawnKind.AirSpawnGate
+        if ((byte)packet.Action > (byte)SortieRequestAction.RequestVector || (byte)packet.SpawnKind > (byte)SpawnKind.AirSpawnGate
             || !double.IsFinite(packet.FuelFraction) || packet.FuelFraction < 0.0 || packet.FuelFraction > 1.0
             || !double.IsFinite(packet.ConvergenceMeters) || packet.ConvergenceMeters < 0.0 || packet.ConvergenceMeters > 2000.0)
             throw new ArgumentOutOfRangeException(nameof(packet), "Invalid SortieRequest field.");
@@ -541,7 +563,7 @@ public static class OnlineNetProtocol
         packet = null;
         if (data.Length < 27 || data.Length > MaxSortieRequestPacketBytes || data[0] != TypeSortieRequest) return false;
         int off = 1;
-        if (!TryReadByte(data, ref off, out byte act) || act > (byte)SortieRequestAction.SelectCoalition
+        if (!TryReadByte(data, ref off, out byte act) || act > (byte)SortieRequestAction.RequestVector
             || !TryReadByte(data, ref off, out byte sk) || sk > (byte)SpawnKind.AirSpawnGate
             || !TryReadString(data, ref off, MaxCoalitionIdUtf8Bytes, out string col)
             || !TryReadString(data, ref off, MaxIdUtf8Bytes, out string afId)

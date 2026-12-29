@@ -184,6 +184,10 @@ public sealed class RadioCommsModelTests
             RadioMessageId.GciBomberRaid,
             RadioMessageId.GciRadarLost,
             RadioMessageId.GciTaskAssigned,
+            RadioMessageId.GciActionVector,
+            RadioMessageId.GciStrikeVector,
+            RadioMessageId.GciSupplyVector,
+            RadioMessageId.GciPatrolVector,
         };
 
         foreach (RadioMessageId id in gciIds)
@@ -197,6 +201,10 @@ public sealed class RadioCommsModelTests
         Assert.Equal(6, RadioCommsCatalog.GetExpectedArgCount(RadioMessageId.GciBomberRaid));
         Assert.Equal(1, RadioCommsCatalog.GetExpectedArgCount(RadioMessageId.GciRadarLost));
         Assert.Equal(1, RadioCommsCatalog.GetExpectedArgCount(RadioMessageId.GciTaskAssigned));
+        Assert.Equal(6, RadioCommsCatalog.GetExpectedArgCount(RadioMessageId.GciActionVector));
+        Assert.Equal(3, RadioCommsCatalog.GetExpectedArgCount(RadioMessageId.GciStrikeVector));
+        Assert.Equal(3, RadioCommsCatalog.GetExpectedArgCount(RadioMessageId.GciSupplyVector));
+        Assert.Equal(3, RadioCommsCatalog.GetExpectedArgCount(RadioMessageId.GciPatrolVector));
 
         string enVector = RadioCommsCatalog.FormatMessage(
             catalog, "en", RadioMessageId.GciBanditVector, "Flight (3)", "270", "45", "12", "east", "Caen");
@@ -217,14 +225,30 @@ public sealed class RadioCommsModelTests
                 catalog, code, RadioMessageId.GciRadarLost, "Caen");
             string task = RadioCommsCatalog.FormatMessage(
                 catalog, code, RadioMessageId.GciTaskAssigned, "Caen");
+            string action = RadioCommsCatalog.FormatMessage(
+                catalog, code, RadioMessageId.GciActionVector, "Flight (2)", "085", "18", "10", "west", "Caen");
+            string strike = RadioCommsCatalog.FormatMessage(
+                catalog, code, RadioMessageId.GciStrikeVector, "115", "42", "Ruhr");
+            string supply = RadioCommsCatalog.FormatMessage(
+                catalog, code, RadioMessageId.GciSupplyVector, "275", "30", "Manston");
+            string patrol = RadioCommsCatalog.FormatMessage(
+                catalog, code, RadioMessageId.GciPatrolVector, "045", "22", "Bayeux");
 
             Assert.NotEqual(enVector, vec);
             Assert.Contains("270", vec);
             Assert.Contains("090", raid);
             Assert.Contains("Caen", lost);
             Assert.Contains("Caen", task);
+            Assert.Contains("085", action);
+            Assert.Contains("Ruhr", strike);
+            Assert.Contains("Manston", supply);
+            Assert.Contains("Bayeux", patrol);
             Assert.DoesNotContain("{0}", vec);
             Assert.DoesNotContain("{5}", raid);
+            Assert.DoesNotContain("{0}", action);
+            Assert.DoesNotContain("{2}", strike);
+            Assert.DoesNotContain("{2}", supply);
+            Assert.DoesNotContain("{2}", patrol);
         }
     }
 
