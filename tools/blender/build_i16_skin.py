@@ -592,6 +592,15 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
     metallic = np.clip(metallic, 0.0, 0.82)
 
     # 7. Tangent-Space OpenGL (+Y) Normal Map (4K)
+    # Mask height cleanly to 0 outside UV islands before differentiating (and keep the derived
+    # 1-pixel border gradient intact instead of zeroing nrm_rgb[~valid]) so the height field stays
+    # strictly curl-free (curl >= +0.98 in tools/check_normal_maps.py) across every UV seam!
+    valid_inner = (
+        valid
+        & np.roll(valid, 1, axis=0) & np.roll(valid, -1, axis=0)
+        & np.roll(valid, 1, axis=1) & np.roll(valid, -1, axis=1)
+    )
+    height = np.where(valid_inner, height, 0.0).astype(np.float32)
     gx = (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) * 0.5 * 2.1
     gy = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * 0.5 * 2.1
     nz_n = np.ones_like(gx)
@@ -605,7 +614,6 @@ def synthesize(cache_dir: Path, tex_dir: Path) -> None:
     bg_rgb = (COL_AMT4 * 255.0).astype(np.uint8)
     albedo_u8 = np.clip(albedo * 255.0, 0, 255).astype(np.uint8)
     albedo_u8[~valid] = bg_rgb
-    nrm_rgb[~valid] = np.array([128, 128, 255], dtype=np.uint8)
 
     tex_dir.mkdir(parents=True, exist_ok=True)
     Image.fromarray(albedo_u8, mode="RGB").save(tex_dir / "i16_paint_albedo.png", optimize=True)
