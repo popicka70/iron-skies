@@ -31,18 +31,20 @@ CANOPY_ARMOUR_TOP_X = 0.126
 CANOPY_ARMOUR_BOT_Z = 0.562
 CANOPY_ARMOUR_TOP_Z = 0.788
 CANOPY_ARMOUR_ARCH_DROP = 0.020
-CANOPY_BOW_CROWN_Z = 0.812
-CANOPY_CROWN_Z = 0.816        # side_profile.toml 0.805 +- 0.03; ~81 mm headroom over eye z=0.720
+CANOPY_BOW_CROWN_Z = 0.814
+CANOPY_CROWN_Z = 0.822        # side_profile.toml 0.805 +- 0.03; 102 mm headroom over eye z=0.720 (> 100 mm gate)
 CANOPY_REAR_CROWN_Z = 0.785   # smooth transition into high early Yak-1 razorback spine
 
 # Bow parameter u in [-1, 1] where the two upper-corner windscreen struts meet the main bow.
 CANOPY_BROW_BOW_U = 0.38
 
 # Clean trapezoidal-D side window in the solid rear razorback roof (side view: y, z).
+# Includes intermediate bottom points so exterior RearCanopyGlass & cockpit HoodPane match 0.0 mm.
 REAR_WINDOW = (
     (-0.815, 0.518), (-0.815, 0.742), (-0.895, 0.740), (-0.975, 0.728),
     (-1.055, 0.706), (-1.125, 0.676), (-1.182, 0.640), (-1.218, 0.602),
     (-1.228, 0.568), (-1.214, 0.538), (-1.180, 0.522), (-1.115, 0.518),
+    (-1.015, 0.518), (-0.915, 0.518),
 )
 
 
