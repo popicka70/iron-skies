@@ -373,24 +373,24 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
     crinkle = _pack((26, 28, 30), crinkle_h, 16.0, 2.4, 184, 24, 18, 12, 52)
 
     # 2. Matte Weathered Soviet A-14 Steel Grey-Blue (#666c70, neutral steel-grey, NOT royal blue, R1-10)
-    a14_h = 0.22 * _tile_noise(64) + 0.45 * _tile_noise(24) + 0.33 * _tile_noise(10)
-    a14 = _pack((102, 108, 112), a14_h, 14.0, 0.70, 168, 18, 28, 70, 148)
+    a14_h = 0.34 * _tile_noise(96) + 0.40 * _tile_noise(32) + 0.26 * _tile_noise(12)
+    a14 = _pack((102, 108, 112), a14_h, 14.0, 1.35, 168, 18, 28, 70, 148)
 
     # 3. Welded KhMA Tubular Steel Truss (weathered satin A-14 painted steel tubes)
-    tube_h = 0.20 * _tile_noise(64) + 0.45 * _tile_noise(20) + 0.35 * _tile_noise(8)
-    tubular = _pack((108, 114, 118), tube_h, 14.0, 0.65, 144, 16, 48, 74, 156)
+    tube_h = 0.34 * _tile_noise(96) + 0.40 * _tile_noise(28) + 0.26 * _tile_noise(10)
+    tubular = _pack((108, 114, 118), tube_h, 14.0, 1.35, 144, 16, 48, 74, 156)
 
     # 4. Matte Dark Anti-Glare Forward Cowl Hood (#24282b)
-    frame_h = 0.25 * _tile_noise(72) + 0.45 * _tile_noise(24) + 0.30 * _tile_noise(10)
-    frame = _pack((36, 40, 44), frame_h, 12.0, 0.85, 174, 18, 24, 20, 64)
+    frame_h = 0.36 * _tile_noise(96) + 0.38 * _tile_noise(32) + 0.26 * _tile_noise(12)
+    frame = _pack((36, 40, 44), frame_h, 12.0, 1.35, 174, 18, 24, 20, 64)
 
     # 5. Clean Smooth Matte A-14 Interior Sidewall Backing (NO corduroy moire, neutral A-14 steel grey!)
-    wall_h = 0.18 * _tile_noise(40) + 0.48 * _tile_noise(16) + 0.34 * _tile_noise(7)
-    wall = _pack((94, 100, 104), wall_h, 12.0, 0.45, 194, 16, 10, 66, 136)
+    wall_h = 0.34 * _tile_noise(96) + 0.40 * _tile_noise(28) + 0.26 * _tile_noise(10)
+    wall = _pack((94, 100, 104), wall_h, 12.0, 1.30, 194, 16, 10, 66, 136)
 
     # 6. Authentic Olive-Khaki Painted Metal (PBP-1 reflector body, radiator valves)
-    olive_h = 0.24 * _tile_noise(72) + 0.46 * _tile_noise(24) + 0.30 * _tile_noise(10)
-    olive = _pack((78, 86, 60), olive_h, 14.0, 0.90, 156, 20, 34, 46, 118)
+    olive_h = 0.36 * _tile_noise(96) + 0.38 * _tile_noise(32) + 0.26 * _tile_noise(12)
+    olive = _pack((78, 86, 60), olive_h, 14.0, 1.35, 156, 20, 34, 46, 118)
 
     # 7. Warm Chestnut/Saddle-Brown Stitched Leather (bright enough so quilted seatback ribs read cleanly in shadow, R1-12)
     lth_h = 0.34 * _tile_noise(84) + 0.42 * _tile_noise(28) + 0.24 * _tile_noise(10)
@@ -404,8 +404,8 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
 
     # 9. Lacquered Birch/Walnut Wood (mechanical gun-cocking handles)
     grain = np.sin(np.linspace(0, math.tau * 10.0, n, endpoint=False, dtype=np.float32)[None, :] + 3.0 * _tile_noise(12))
-    wood_h = 0.35 * grain + 0.35 * _tile_noise(24) + 0.20 * _tile_noise(8)
-    wood = _pack((118, 76, 44), wood_h, 22.0, 0.9, 136, 18, 2, 64, 164)
+    wood_h = 0.35 * grain + 0.40 * _tile_noise(96) + 0.25 * _tile_noise(24)
+    wood = _pack((118, 76, 44), wood_h, 22.0, 1.40, 136, 18, 2, 64, 164)
 
     # 10. Fine Matte Black Rubber (boot, grommets, throttle grip)
     rub_h = 0.38 * _tile_noise(96) + 0.40 * _tile_noise(32) + 0.22 * _tile_noise(12)
