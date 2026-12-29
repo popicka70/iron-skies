@@ -1,6 +1,6 @@
 # 0154 — Photoreal atmosphere foreground haze, AgX/bloom, optical finish, prop blur & urban grounding
 
-**Status:** active
+**Status:** implemented, owner blind vote open
 **Updated:** 2026-12-29
 **Area:** rendering, atmosphere, shaders, structures, aircraft visuals
 
@@ -47,17 +47,18 @@ Forensic comparison of in-game combat frames (`mp-combat-tracers.jpg` on `main`)
 ### 2. Photographic AgX curve, HDR optical bloom & exposure stability
 
 - **`src/IronSkies.FlightModel/Control/GraphicsQualityModel.cs` & `game/scripts/GraphicsQualityApplier.cs`:**
-  - Refine `PhotographicWhite` (`~6.5–8.0`) and `PhotographicContrast` (`~1.62–1.68`) so sunlit whites and silver linings approach `~0.90+` while shadows settle near `~0.10` across clear midday, storm, dusk, and night without clipping detail.
-  - Raise `GlowHdrThreshold` (`~1.5–1.9`) and shape wide soft bloom levels (calibrated `Screen` or `Softlight` blend) so only genuine HDR peaks — sun disc, Spec 0155 cloud sun-breaks (`> 1.5–4.0`), tracers, and explosions — produce crisp photographic halation without milky mid-tone cloud glow.
+  - Refined `PhotographicWhite = 6.8` (from `10.0`) and `PhotographicContrast = 1.64` (from `1.55`) so sunlit whites and silver linings approach `~0.90+` while shadows settle cleanly without crushing darks or night readability.
+  - Raised `GlowHdrThreshold` (`1.60–1.75`), enabled `GlowNormalized = true`, and shaped wide `Screen` bloom levels so only genuine HDR peaks — sun disc, Spec 0155 cloud sun-breaks (`> 1.5–4.0`), tracers, and explosions — produce photographic halation without milky mid-tone cloud glow.
 - **`src/IronSkies.FlightModel/Atmosphere/ExposureModel.cs` & `game/scripts/World/PhysicalAtmosphere.cs`:**
-  - Verify `ViewExposure` against high-radiance sun-break skies so bright gaps do not over-darken foreground terrain while preserving smooth temporal adaptation and dark nights.
+  - Upgraded `ExposureModel.MeterViewLuminance` to a weighted geometric mean so bright cloud gaps do not over-darken foreground terrain while preserving smooth temporal adaptation and dark nights.
 
 ### 3. Lightweight exterior optical finish compositor
 
 - **New `game/scripts/World/OpticalFinishCompositorEffect.cs` & `game/assets/shaders/optical_finish.glsl`:**
   - Registered alongside `ShockwaveRefractionCompositorEffect` in `game/scripts/Main.WorldBuild.cs` and `game/scripts/MultiplayerMain.WorldAndDestruction.cs`.
-  - Runs at `CompositorEffect.EffectCallbackTypeEnum.PostTransparent` on `Medium`/`High`/`Ultra` (disabled on `Low` and under `--no-optical-finish`, `0 ms` idle cost).
-  - Performs gentle contrast-adaptive local sharpening (CAS) in perceptual/log space with a strict halo clamp and anti-shimmer threshold so 1-px silhouettes, wires, and hedgerows stay clean, plus a subtle exterior-only optical lens vignette (`~5–7%`, smoothly `0%` in cockpit view).
+  - Runs at `CompositorEffect.EffectCallbackTypeEnum.PostTransparent` on `Medium`/`High`/`Ultra` (disabled on `Low` and under `--no-optical-finish`, `0 ms` idle cost; skips `< 256×144` rear-view mirror `SubViewport`s; 6-frame deferred RID retirement).
+  - Caches color-layer `RDTextureFormat` / copy capability flags keyed on `(colorLayer, fullSize)` with `using` disposal (reset in `DisposeGpuResources()`) so steady-state windowed execution allocates `0 B/frame`.
+  - Performs gentle contrast-adaptive local sharpening (CAS) in perceptual/log space with a strict halo clamp and anti-shimmer threshold so 1-px silhouettes, wires, and hedgerows stay clean, plus a subtle exterior-only optical lens vignette (`~6.3%`, smoothly `0%` in cockpit view).
 
 ### 4. Camera-shutter exterior propeller blur
 
@@ -72,12 +73,23 @@ Forensic comparison of in-game combat frames (`mp-combat-tracers.jpg` on `main`)
 
 ## Plan
 
-1. [ ] Add `atmo_air_lit` / `atmo_fog_lit` in `atmosphere.gdshaderinc` and calibrate near-range Mie scattering in `AtmosphereModel.cs` / `AtmosphereFrame.cs` with unit tests.
-2. [ ] Refine `PhotographicWhite`, `PhotographicContrast`, `GlowHdrThreshold`/bloom levels in `GraphicsQualityModel.cs` / `GraphicsQualityApplier.cs` and audit `ExposureModel.cs` / `PhysicalAtmosphere.cs` with unit tests.
-3. [ ] Implement `OpticalFinishCompositorEffect.cs` + `optical_finish.glsl` (ADR-0015 header, MSAA copy, mirror skip, 6-frame RID retirement, `--no-optical-finish`) and register in `Main.WorldBuild.cs` & `MultiplayerMain.WorldAndDestruction.cs`.
-4. [ ] Upgrade exterior camera-shutter prop blur in `spitfire_prop_blur.gdshader` (preserving cockpit subtlety).
-5. [ ] Deepen urban ground/eave contact AO and roof-plane roughness/ridge contrast in `structure_common.gdshaderinc` (Early-Z safe).
-6. [ ] Verify tests, reimport, capture before/after `photoreal_review.sh` views across midday, storm, dusk, night, cockpit, and Spitfire chase, and check luminance/GPU metrics.
+1. [x] Add `atmo_air_lit` / `atmo_fog_lit` / `atmo_apply_lit` in `atmosphere.gdshaderinc` and calibrate near-range Mie scattering in `AtmosphereModel.cs` / `PhysicalAtmosphere.cs` with unit tests.
+2. [x] Refine `PhotographicWhite` (`6.8`), `PhotographicContrast` (`1.64`), `GlowHdrThreshold` (`1.60–1.75`, `Screen`, `GlowNormalized = true`) in `GraphicsQualityModel.cs` / `GraphicsQualityApplier.cs` and weighted geometric-mean metering in `ExposureModel.cs` / `PhysicalAtmosphere.cs` with unit tests.
+3. [x] Implement `OpticalFinishCompositorEffect.cs` + `optical_finish.glsl` (ADR-0015 header, cached `RDTextureFormat`, MSAA compute copy, mirror skip, 6-frame RID retirement, `--no-optical-finish`) and register in `Main.WorldBuild.cs` & `MultiplayerMain.WorldAndDestruction.cs`.
+4. [x] Upgrade exterior camera-shutter prop blur in `spitfire_prop_blur.gdshader` (preserving cockpit subtlety).
+5. [x] Deepen urban ground/eave contact AO, roof-plane roughness/ridge contrast, and `atmo_fog_lit` in `structure_common.gdshaderinc` (Early-Z safe, `0` `discard`).
+6. [x] Verify tests, reimport, capture before/after `photoreal_review.sh` views across midday, storm, dusk, cockpit, and Spitfire chase, and check luminance/GPU metrics (PR #207 `72fac4ebb`; integrated verification on `c388a635d`).
+
+## Results (2026-12-29, PR #207 & integrated `c388a635d`)
+
+- **Tests & gates:** `dotnet test` `5,049 / 5,049` passed (incl. 3 new atmosphere/exposure/quality tests), `dotnet build` 0 warnings/0 errors, `check_licenses.py` / `check_file_sizes.py` / `check_docs.py` 0 issues; integrated `--only alloc` `57.4 B/f`, `0` GCs.
+- **Standalone verification (Ultra `1920×1080` vs baseline `1cb65c526`):**
+  - `stratocumulus-broken`: `p99 0.861 -> 0.874`, `std 0.179 -> 0.185`, `gfg B-R +0.0290 -> +0.0061` (`-79%` blue veil pre-terrain wire-up; `-100%` after [Spec 0079](0079-vegetation-and-canopy.md) PR #209 wired `atmo_fog_lit` into terrain/foliage), GPU `4.58 -> 4.64 ms`, `0%` crush/clip.
+  - `aircraft-closeup`: `gfg p1 0.216 -> 0.190`, `B-R +0.0275 -> +0.0047` (`-83%` standalone; `-> -0.0001` integrated), bold 4-blade exterior shutter prop spokes, zero silhouette halos, GPU `4.17 -> 4.26 ms`.
+  - `london-suburb-150`: crisper roofs and ground/eave AO, `grad 0.03020 -> 0.03161`, uncontended GPU `5.05 -> 5.06 ms` (`--no-optical-finish` A/B `5.08 ms`, confirming `<= 0.05 ms` compositor cost vs `0.15 ms` ceiling).
+  - `caen-cockpit`: clean unobstructed cockpit prop, `0%` vignette, readable gauges, GPU `4.40 -> 4.56 ms`.
+  - `evening-broken-deck`: `p1 0.191 -> 0.167`, `std 0.206 -> 0.219`, GPU `4.75 -> 4.62 ms`, zero dusk building cutouts.
+- **Integrated 4K GPU check (`c388a635d`, `3616×2034` London sideways, all 4 pillars active):** clear `High` `gpu50 = 4.90 ms` (`180.7 fps`), `Ultra` `8.88 ms` (`105.6 fps`); storm `High` `5.60 ms`, `Ultra` `9.92 ms`; `gc0/1/2 = 1/0/0`; `repeat` luma diff `0.0002 / 255`.
 
 ## Acceptance and verification
 
@@ -100,8 +112,10 @@ Forensic comparison of in-game combat frames (`mp-combat-tracers.jpg` on `main`)
 
 ## Remaining work
 
-- Steps 1–6 active on `feature/0154-photoreal-atmo-tonemap-optical`.
+- Owner blind vote across the integrated captures (if desired under ADR-0040 §1):
+  `python3 tools/photoreal_review.py vote --set L --old ~/.cache/iron-skies/photoreal-leap/baseline --new ~/.cache/iron-skies/photoreal-leap/integrated --out build/review/vote154-L`.
 
 ## Changelog
 
-- 2026-12-29 — Created under [ADR-0067](../adr/0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md).
+- 2026-12-29 — Created under [ADR-0067](../adr/0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md) (PR #206).
+- 2026-12-29 — Implemented and merged in PR #207 (`72fac4ebb`), wired across terrain/foliage in PR #209, and verified integrated on `c388a635d`.

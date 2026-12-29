@@ -1,7 +1,7 @@
 # 0084 — Light in, under and between clouds
 
-**Status:** implemented, vote and skylight map open
-**Updated:** 2026-12-24
+**Status:** implemented, vote open (steps 6 & 11 completed in [0155](0155-volumetric-cloud-underside-relief-silver-lining-and-skylight.md))
+**Updated:** 2026-12-29
 **Area:** rendering, atmosphere
 
 > **Related:** [ADR-0041](../adr/0041-living-weather-and-cloud-light.md) step W3,
@@ -51,12 +51,12 @@ ignored the height of the receiver and went out below 12° of sun.
 4. [x] Layered shadow map, two levels, world-fixed texels.
 5. [x] World shaders use it with height through `cloud_shadow_map.gdshaderinc`. The aircraft keeps the exact
    share of the CPU (`CloudFieldModel.OpticalDepth`) in the main light.
-6. [ ] Skylight map. First step only: 18 % of the direct light arrives in the shadow of single clouds.
-7. [x] Sunbeams: 12 looks along the view into the shadow maps change the direct light of the haze.
+6. [x] Skylight map: completed in [spec 0155](0155-volumetric-cloud-underside-relief-silver-lining-and-skylight.md) (PR #208; `128²` spatial skylight map packed in `cloud_sun_map_a/b` Tile 0, replacing flat 18 % bounce).
+7. [x] Sunbeams: 12 looks along the view into the shadow maps change the direct light of the haze (refined in [spec 0155](0155-volumetric-cloud-underside-relief-silver-lining-and-skylight.md)).
 8. [ ] Night: the moon lights clouds with the same formula; city glow and searchlights on bases are open.
 9. [ ] Lightning light inside clouds (with spec 0086).
 10. [x] Nothing tuned by preset.
-11. [ ] Clouds in reflections and in the sky light probe.
+11. [x] Clouds in reflections and in the sky light probe: completed in [spec 0155](0155-volumetric-cloud-underside-relief-silver-lining-and-skylight.md) (PR #208; `128²` octahedral full-sphere cloud reflection dome packed in `cloud_sun_map_a/b` Tile 1, sampled in `sky_physical.gdshader` `AT_CUBEMAP_PASS` with throttled `ProbeRevision`).
 
 ## Results
 
@@ -88,13 +88,13 @@ ignored the height of the receiver and went out below 12° of sun.
 
 ## Remaining work
 
-- Owner: blind vote for set W, in the worktree that holds the captures: `python3 tools/photoreal_review.py
-  vote --set W --old build/review/before75-ultra --new build/review/after84-ultra --out build/review/vote84-W`.
-  "Old" is main before spec 0075, so it judges specs 0075, 0076, 0083 and 0084 together.
-- Skylight map (6), clouds in reflections (11), night (8), lightning (9).
+- Owner: blind vote for set W (updated captures including [spec 0155](0155-volumetric-cloud-underside-relief-silver-lining-and-skylight.md):
+  `python3 tools/photoreal_review.py vote --set W --old ~/.cache/iron-skies/photoreal-leap/baseline --new ~/.cache/iron-skies/photoreal-leap/integrated --out build/review/vote155-W`).
+- Night (8), lightning (9); skylight map (6) and clouds in reflections (11) are now implemented in [spec 0155](0155-volumetric-cloud-underside-relief-silver-lining-and-skylight.md) (PR #208).
 - Time series at one fixed spot under broken cloud from 60° to 2° of sun was not recorded.
 
 ## Changelog
 
 - 2026-12-23 — Proposed.
 - 2026-12-24 — Physical light, reference tool, two layered shadow maps and sunbeams.
+- 2026-12-29 — Spatial skylight map (step 6), cloud reflection dome (step 11), dual-lobe silver lining, and local billow self-shadowing implemented in [spec 0155](0155-volumetric-cloud-underside-relief-silver-lining-and-skylight.md) (PR #208).

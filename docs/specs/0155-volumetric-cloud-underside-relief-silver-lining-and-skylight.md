@@ -1,6 +1,6 @@
 # 0155 — Volumetric cloud underside relief, local self-shadowing, silver lining & spatial skylight
 
-**Status:** active
+**Status:** implemented, owner blind vote open
 **Updated:** 2026-12-29
 **Area:** rendering, atmosphere, weather, shaders
 
@@ -62,12 +62,23 @@ Specs 0083 and 0084 shipped volume-shaped cloud families, integer noise hashes, 
 
 ## Plan
 
-1. [ ] Sculpt `St`/`Sc`/`Cu` underside billow and internal thickness relief in `volumetric_clouds_density.glslinc` with strictly matching `search` margins (`detail_weight < 0`).
-2. [ ] Tighten local billow self-shadowing in `depth_to_light` and `light_at` (`volumetric_clouds_raymarch.glsl`), preserving zero shimmer in motion.
-3. [ ] Add bounded dual-lobe Mie silver-lining forward scatter in `volumetric_clouds_light.glslinc` and calibrate sun-gap crepuscular shafts in `sunbeams()`.
-4. [ ] Pack the `128²` spatial skylight map into the double-buffered `cloud_sun_map_a/b` atlas across `volumetric_clouds_shadow.glsl`, `VolumetricCloudsCompositorEffect*.cs`, `CloudSunlight.cs`, and `cloud_shadow_map.gdshaderinc` (Spec 0084 step 6).
-5. [ ] Pack the `128²` cloud reflection dome into `cloud_sun_map_a/b`, read it in `sky_physical.gdshader` (`AT_CUBEMAP_PASS`), and gate refreshes in `SkyAtmosphereApplier.cs` with strict dirty-checking/throttling (Spec 0084 step 11).
-6. [ ] Clear `game/.godot/imported/volumetric_clouds_*.{res,md5}`, reimport, run tests, and capture before/after weather/cloud `photoreal_review.sh` views (`--set W` subset: stratocumulus, broken cumulus, storm, dusk) checking gradient, luminance, shimmer, and GPU budget.
+1. [x] Sculpt `St`/`Sc`/`Cu` underside billow and internal thickness relief in `volumetric_clouds_density.glslinc` (3-octave Worley `vc_sheet_lump`, 3D-weighted `under_relief`/`sheet_pocket`, undulating heap bases + cauliflower erosion, `Ac` underside pockets) with strictly matching `search` margins (`detail_weight < 0`) and `rim_guard`.
+2. [x] Tighten local billow self-shadowing in `depth_to_light` and `light_at` (`volumetric_clouds_raymarch.glsl`, deterministic non-jittered steps 0–2 + macro `matter_at` step 3 + upward `p_up` / `cavity_ao` + spatial skylight bounce), preserving zero shimmer in motion.
+3. [x] Add bounded dual-lobe Mie silver-lining forward scatter (`g = 0.91`, `exp(-depth * 1.12)`) in `volumetric_clouds_light.glslinc` / `volumetric_clouds_rain.glslinc` and calibrate sun-gap crepuscular shafts in `sunbeams()`.
+4. [x] Pack the `128²` spatial skylight map (Tile 0) into the bottom 128 rows of the double-buffered `cloud_sun_map_a/b` atlas across `volumetric_clouds_shadow.glsl`, `volumetric_clouds_params.glslinc`, `VolumetricCloudsCompositorEffect.Shadows.cs`, `CloudSunlight.cs`, and `cloud_shadow_map.gdshaderinc` (Spec 0084 step 6).
+5. [x] Pack the `128²` seamless octahedral full-sphere cloud reflection dome (Tile 1) into `cloud_sun_map_a/b`, read it in `sky_physical.gdshader` (`AT_CUBEMAP_PASS`), and gate refreshes in `SkyAtmosphereApplier.cs` with strict throttled/dirty-checked `ProbeRevision` (`0` rebakes clear sky, `>= 2.5 s` or `>= 350 m` in clouds; Spec 0084 step 11).
+6. [x] Clear `game/.godot/imported/volumetric_clouds_*.{res,md5}`, reimport, run tests (`CloudMapCacheTests.cs`), and verify before/after weather/cloud `photoreal_review.sh` views, repeat stability, and GPU budget (PR #208 `d865d0a99`; integrated verification on `c388a635d`).
+
+## Results (2026-12-29, PR #208 & integrated `c388a635d`)
+
+- **Tests, parity & stability:** `dotnet test` `5,048 / 5,048` passed (incl. new `CloudMapCacheTests.cs` covering `CLOUD_SKYLIGHT_EXTENT_M`/`VC_SKYLIGHT_DIM` parity, dual-lobe silver-lining bounds, and octahedral wrap continuity; `CloudFieldModel` hashes unchanged), `dotnet build` 0 warnings/0 errors, `check_licenses.py` / `check_file_sizes.py` / `check_docs.py` 0 issues; `photoreal_review.sh repeat --only stratocumulus-broken` -> **`mean luma difference 0.0002 of 255`** (limit `0.1`, zero shimmer).
+- **Standalone verification (Ultra `1920×1080` vs baseline `1cb65c526`):**
+  - `stratocumulus-broken`: sky `std 0.0438 -> 0.0664` (`1.51×`), `grad 0.00073 -> 0.00204` (**`2.79×`**; **`2.66×`** integrated), `p99 0.882 -> 0.926` (`0.910` full-frame integrated), GPU `4.58 -> 4.83 ms` (`+0.25 ms`), `0%` crush/clip.
+  - `cumulus-below`: sky `grad 0.00111 -> 0.00141` (`1.27×`; `1.32×` integrated), sculpted undulating bases and noon cauliflower self-shadowing, GPU `4.36 -> 4.66 ms` (`+0.30 ms`).
+  - `storm-anvil`: sky `grad 0.00137 -> 0.00168` (`1.22×`; `1.27×` integrated), GPU `4.00 -> 4.16 ms` (`+0.16 ms`).
+  - `evening-broken-deck`: sky `std 0.0996 -> 0.1185` (`1.19×`), `grad 0.00257 -> 0.00330` (`1.28×`; `1.26×` integrated), deep backlit undersides, silver-gold rims & crepuscular shafts, GPU `4.75 -> 5.11 ms` (`+0.36 ms`).
+  - Reflection probe check (`probe-spitfire` under `review-broken-stratocumulus` + integrated `aircraft-closeup`/`showcase-spitfire-normandy`): overhead cloud pattern cleanly reflected in exterior airframe satin sheen and cockpit glazing.
+- **Integrated 4K GPU check (`c388a635d`, `3616×2034` London sideways):** storm `High` `gpu50 = 5.60 ms` (storm delta **`+0.70 ms`** vs `<= 3.0 ms` ceiling), storm `Ultra` `gpu50 = 9.92 ms` (storm delta **`+1.04 ms`** vs `<= 4.0 ms` ceiling), `gc0/1/2 = 1/0/0`.
 
 ## Acceptance and verification
 
@@ -92,9 +103,11 @@ Specs 0083 and 0084 shipped volume-shaped cloud families, integer noise hashes, 
 
 ## Remaining work
 
-- Steps 1–6 active on `feature/0155-cloud-underside-silver-lining-skylight`.
+- Owner blind vote across the integrated weather captures (if desired under ADR-0041):
+  `python3 tools/photoreal_review.py vote --set W --old ~/.cache/iron-skies/photoreal-leap/baseline --new ~/.cache/iron-skies/photoreal-leap/integrated --out build/review/vote155-W`.
 - Night moon/city-glow cloud illumination and lightning interior scattering remain tracked under [Spec 0084](0084-cloud-light-and-shadows.md) steps 8–9 and [Spec 0086](0086-precipitation-fog-and-storms.md).
 
 ## Changelog
 
-- 2026-12-29 — Created under [ADR-0067](../adr/0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md), extending [Spec 0083](0083-cloud-shapes-and-layers.md) and [Spec 0084](0084-cloud-light-and-shadows.md).
+- 2026-12-29 — Created under [ADR-0067](../adr/0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md), extending [Spec 0083](0083-cloud-shapes-and-layers.md) and [Spec 0084](0084-cloud-light-and-shadows.md) (PR #206).
+- 2026-12-29 — Implemented and merged in PR #208 (`d865d0a99`) and verified integrated on `c388a635d`.

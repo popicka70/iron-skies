@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-25
+updated: 2026-12-29
 covers:
   - "src/IronSkies.FlightModel/Atmosphere/**"
   - "game/scripts/World/VolumetricCloud*.cs"
@@ -16,6 +16,7 @@ related_adrs:
   - "0014"
   - "0040"
   - "0041"
+  - "0067"
 related_specs:
   - "0024"
   - "0028"
@@ -27,6 +28,7 @@ related_specs:
   - "0086"
   - "0087"
   - "0117"
+  - "0155"
 ---
 
 # Weather, Monthly Continental Maps & Volumetric Clouds
@@ -39,7 +41,8 @@ Schema, runtime architecture, and visual invariants for drop-in European weather
 - **Authoritative multiplayer weather sync:** In online sorties, the server sends preset, seed and its weather time with `WeatherNetProtocol` (type 25, version 9, at most 24 KiB; decodes legacy v1–v8 replays/sessions), and clients use it rather than their local launcher preset. Raise `WeatherNetProtocol.Version` when the layout changes **or** when the same message gives another sky or wind; the client refuses other versions. Online code uses `WeatherTimeSec`, never its own tick count.
 - **Cloud light is calculated, never tinted (spec 0084):** extinction from the catalogue, light of sun, sky and ground from `AtmosphereFrame`, scattering fitted to `tools/cloud_light_reference`. No storm colour, powder or exposure constant in `volumetric_clouds_*.glsl*`; a wrong picture is a wrong depth or a wrong shape.
 - **A storm tower is not a cylinder (spec 0086):** outline, turrets and taper come from `InsideTower` in `CloudFieldModel.Storms.cs`; the shader reads the same `TowerRim` / `TowerReach` / `TowerUnitM` (`vc_tower_inset`), and a test compares them. `InsideTower` must stay a **true distance** from the rim: where it rises faster, slope and heads shrink and a plain wall is left. In `CloudMapCache` a tower also keeps the texels up to `RimReach` outside of its rim; otherwise small clouds beside it cut its heads off along the texel edges. A dome made for small cumulus leans in by only 200 m and looks like a wall on an 8 km storm. Where the cloud map changes from one layer to another, heights must go on smoothly (the anvil continues over the tower), or the interpolation hangs a curtain there.
-- **Cloud shadows know the height (spec 0084):** two maps (`VolumetricCloudModel.ShadowWindow`: 24.6 km, 164 km) store what a ray to the sun meets, by its foot at sea level. World shaders read them only through `cloud_shadow_map.gdshaderinc` / `direct_sun.gdshaderinc`. Clouds block only the direct sun.
+- **Cloud shadows, spatial skylight & reflection dome live in one double-buffered atlas ([Spec 0084](../specs/0084-cloud-light-and-shadows.md), [ADR-0067](../adr/0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md) / [Spec 0155](../specs/0155-volumetric-cloud-underside-relief-silver-lining-and-skylight.md), PR #208):** two shadow maps (`VolumetricCloudModel.ShadowWindow`: `24.6 km`, `164 km`) plus a `128²` spatial skylight map (Tile 0, replacing flat 18 % bounce in `cloud_shadow_map.gdshaderinc`) and a `128²` seamless octahedral full-sphere cloud reflection dome (Tile 1) are packed into the bottom 128 rows of the existing double-buffered ping-pong `cloud_sun_map_a/b` atlas (`volumetric_clouds_shadow.glsl`, `VolumetricCloudsCompositorEffect.Shadows.cs`, `CloudSunlight.cs`) — zero new global uniforms, zero `project.godot` edits, and zero global-uniform texture-swap material rebuilds. `sky_physical.gdshader` (`AT_CUBEMAP_PASS`) samples Tile 1 for aircraft/canopy reflections, driven by strictly throttled/dirty-checked `ProbeRevision` in `SkyAtmosphereApplier.cs` (`0` rebakes in clear sky, `>= 2.5 s` or `>= 350 m` in clouds, `0 B/frame`). World shaders read cloud shadows/skylight only through `cloud_shadow_map.gdshaderinc` / `direct_sun.gdshaderinc`; clouds block only the direct sun.
+- **Underside billow relief, local self-shadowing & dual-lobe silver lining ([Spec 0155](../specs/0155-volumetric-cloud-underside-relief-silver-lining-and-skylight.md), PR #208):** `volumetric_clouds_density.glslinc` adds 3-octave Nyquist-bandlimited Worley `vc_sheet_lump` + 3D-weighted `under_relief`/`sheet_pocket` (`Sc`/`St`/`Ns`), undulating heap bases + cauliflower outer-shell erosion (`Cu`/`TCu`/`Cb`), and `Ac` underside pockets strictly enclosed by coarse `search` margins and `rim_guard` (preserving `CloudFieldModel` hashes and `0.0002 / 255` repeat stability); `volumetric_clouds_raymarch.glsl` runs deterministic non-jittered billow-detail light steps 0–2 + macro `matter_at` step 3 + upward `p_up` / `cavity_ao` and calibrated forward-scatter `sunbeams()`; `volumetric_clouds_light.glslinc` adds bounded `g = 0.91` forward Mie silver-lining glare (`exp(-depth * 1.12)`). Verified on `c388a635d`: `stratocumulus-broken` sky `grad 2.66–2.79×`, 4K storm delta `+0.70 ms` High / `+1.04 ms` Ultra (`<= 3.0 / 4.0 ms` ceiling).
 - **Transparent ground shader cloud occlusion (spec 0058):** Every transparent ground-plane shader drawn after `PreTransparent` (`water_plane.gdshader`, `river.gdshader` with `fog_disabled`, `flood_water.gdshader`, `aircraft_ground_shadow.gdshader`, `detonation_crater.gdshader`) must `#include "volumetric_cloud_overlay.gdshaderinc"` and premultiply `C_src * vc_t + vc.rgb` (scaling `SPECULAR *= vc_t` for `specular_schlick_ggx`) so rivers, craters, and shadows never bleed darkly onto white clouds.
 - **Spiraling rotating synoptic fields with zero wire changes (spec 0058):** `SynopticFieldModel.BakeFromRegions` deterministically bakes up to 2 rotating NH Lows (CCW + 18° inflow, comma-cloud spiral, warm shield, occluded head, dry slot) and 2 Highs (CW + 14° outflow, subsidence clearing) from `WeatherRegion[]` whenever `regions.Length >= 5` — keeping `NetProtocol.cs` untouched while guaranteeing bit-identical server/client parity.
 
