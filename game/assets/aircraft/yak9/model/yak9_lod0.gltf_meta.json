@@ -4,23 +4,23 @@
   "bounds": {
     "min": [
       -4.869,
-      -5.3388,
+      -5.3316,
       -1.66
     ],
     "max": [
       4.869,
-      3.227,
-      1.6415
+      3.184,
+      1.5823
     ],
     "size": [
       9.738,
-      8.5658,
-      3.3015
+      8.5156,
+      3.2423
     ]
   },
   "expected_span_m": 9.74,
-  "expected_length_m": 8.55,
-  "triangles": 54337,
+  "expected_length_m": 8.5,
+  "triangles": 56620,
   "objects": 103,
   "meshes": 78,
   "materials": [
@@ -38,6 +38,8 @@
     "leather",
     "metal_hub",
     "metal_strut",
+    "nav_bulb_green",
+    "nav_bulb_red",
     "needle",
     "pilot_skin",
     "pilot_suit",
@@ -45,7 +47,6 @@
     "prop_blade",
     "starboard_lens.001",
     "tail_lens",
-    "tip_white",
     "tyre",
     "wheel_well",
     "wheel_well_rib"
