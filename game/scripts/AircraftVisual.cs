@@ -385,6 +385,7 @@ public sealed partial class AircraftVisual : Node3D
         switch (stage)
         {
             case 0:
+                InitializeExteriorFinishState();
                 BindModelRigs(_model!);
                 ConfigureMaterials();
                 BuildPropDisc();
@@ -392,6 +393,7 @@ public sealed partial class AircraftVisual : Node3D
                 break;
             case 1:
                 _buildFxBounds = ComputeOrGetFxBounds();
+                ApplyExteriorMaterialBounds(in _buildFxBounds);
                 BuildNavAndLandingLights(_buildFxBounds);
                 BuildCombatFx(_buildFxBounds);
                 _damageDecals = new DamageDecals();
@@ -423,6 +425,7 @@ public sealed partial class AircraftVisual : Node3D
                     MergeStaticSurfaces();
                 }
 
+                FinalizeExteriorPbrInstances();
                 break;
         }
     }

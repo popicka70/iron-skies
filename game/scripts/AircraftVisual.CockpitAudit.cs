@@ -68,7 +68,8 @@ public sealed partial class AircraftVisual : Node3D
             }
             for (int s = 0; s < mesh.GetSurfaceCount(); s++)
             {
-                if (HullSkinModel.IsAirframeMaterial(mesh.SurfaceGetMaterial(s)?.ResourceName))
+                Material? surfaceMat = part.GetActiveMaterial(s) ?? mesh.SurfaceGetMaterial(s);
+                if (HullSkinModel.IsAirframeMaterial(surfaceMat?.ResourceName))
                 {
                     bool covered = _hullLiners?.Exists(entry => entry.Hull == part) ?? false;
                     (covered ? lined : unlined).Add(_model.GetPathTo(part).ToString());
@@ -106,13 +107,20 @@ public sealed partial class AircraftVisual : Node3D
             ArrayMesh? culled = null;
             for (int s = 0; s < mesh.GetSurfaceCount(); s++)
             {
-                if ((source.GetSurfaceOverrideMaterialCount() > s ? source.GetSurfaceOverrideMaterial(s) : null)
-                        is ShaderMaterial
-                    || mesh.SurfaceGetMaterial(s) is not BaseMaterial3D material
-                    || material.CullMode != BaseMaterial3D.CullModeEnum.Back
-                    || material.Transparency != BaseMaterial3D.TransparencyEnum.Disabled
+                Material? overrideMat = source.GetSurfaceOverrideMaterialCount() > s
+                    ? source.GetSurfaceOverrideMaterial(s)
+                    : null;
+                Material? activeMat = overrideMat ?? mesh.SurfaceGetMaterial(s);
+                bool isUpgradedAirframe = activeMat is ShaderMaterial sm
+                    && ReferenceEquals(sm.Shader, s_exteriorPbrShader)
+                    && HullSkinModel.IsAirframeMaterial(sm.ResourceName);
+                bool isPlainBackCulled = overrideMat is not ShaderMaterial
+                    && mesh.SurfaceGetMaterial(s) is BaseMaterial3D baseMat
+                    && baseMat.CullMode == BaseMaterial3D.CullModeEnum.Back
+                    && baseMat.Transparency == BaseMaterial3D.TransparencyEnum.Disabled;
+                if ((!isUpgradedAirframe && !isPlainBackCulled)
                     || (skin != AuditedSkin.Interior
-                        && (!HullSkinModel.IsAirframeMaterial(material.ResourceName)
+                        && (!HullSkinModel.IsAirframeMaterial(activeMat?.ResourceName)
                             || IsHullSkin(source, mesh, s) != (skin == AuditedSkin.Hull))))
                 {
                     continue;

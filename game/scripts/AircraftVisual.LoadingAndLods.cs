@@ -94,7 +94,7 @@ public sealed partial class AircraftVisual : Node3D
         MeshReadback.BeginKeep();
         try
         {
-            var warm = new AircraftVisual();
+            var warm = new AircraftVisual { _isWarmProbe = true };
             warm.Build(aircraftId);
             warm.Free();
         }
@@ -633,21 +633,25 @@ public sealed partial class AircraftVisual : Node3D
                     continue;
                 }
 
-                if (material.ResourceName.Contains("airframe", StringComparison.OrdinalIgnoreCase))
-                {
-                    // The model now ships a packed UV atlas with baked normal/AO/ORM
-                    // maps, so the material must sample UVs. Triplanar would
-                    // misalign those UV-space maps (it was a blockout shortcut).
-                    material.CullMode = BaseMaterial3D.CullModeEnum.Back;
-                    AddHullInside(material);
-                    allSurfacesCanopyGlass = false;
-                }
-                else if (FleetCanopyGlassModel.IsExteriorCanopyGlassMaterial(_aircraftId, material.ResourceName))
+                if (FleetCanopyGlassModel.IsExteriorCanopyGlassMaterial(_aircraftId, material.ResourceName))
                 {
                     ShaderMaterial extGlass = GetOrCreateExteriorCanopyMaterial(_aircraftId);
                     _exteriorCanopyMaterial = extGlass;
                     meshInstance.SetSurfaceOverrideMaterial(surface, extGlass);
                     anySurfaceCanopyGlass = true;
+                }
+                else if (material is StandardMaterial3D stdMat
+                    && TryUpgradeExteriorMaterial(stdMat, out _) is { } exteriorPbr)
+                {
+                    meshInstance.SetSurfaceOverrideMaterial(surface, exteriorPbr);
+                    allSurfacesCanopyGlass = false;
+                }
+                else if (material.ResourceName.Contains("airframe", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Fallback when shader is unavailable: keep UV-mapped back-face culled skin.
+                    material.CullMode = BaseMaterial3D.CullModeEnum.Back;
+                    AddHullInside(material);
+                    allSurfacesCanopyGlass = false;
                 }
                 else
                 {
@@ -742,7 +746,7 @@ public sealed partial class AircraftVisual : Node3D
                     ? cached : _airframeMaterial;
                 if (material is not null)
                 {
-                    mesh.MaterialOverride = LodMaterial(material);
+                    mesh.MaterialOverride = LodMaterial(_aircraftId, material);
                     if (_exteriorCanopyMaterial is not null
                         && ReferenceEquals(material, _exteriorCanopyMaterial))
                     {
@@ -761,13 +765,32 @@ public sealed partial class AircraftVisual : Node3D
     /// which already sets <c>cull_disabled</c>) are returned directly so LOD0/1/2
     /// share the exact live instance for atmosphere updates and merged-mesh caching.
     /// </summary>
-    private static Material LodMaterial(Material source)
+    private static Material LodMaterial(string aircraftId, Material source)
     {
-        if (source is ShaderMaterial)
+        if (source is ShaderMaterial sm)
         {
-            return source;
+            if (!IsExteriorPbrShader(sm.Shader))
+            {
+                return source;
+            }
+
+            string extKey = $"{aircraftId}:{source.ResourceName}:{source.GetInstanceId()}";
+            if (_lodOverrides.TryGetValue(extKey, out Material? cachedExt))
+            {
+                return cachedExt;
+            }
+
+            var lodCopy = (ShaderMaterial)sm.Duplicate();
+            if (EnsureDamagedPbrShader() is { } cullDisabledShader)
+            {
+                lodCopy.Shader = cullDisabledShader;
+            }
+
+            lodCopy.NextPass = null;
+            _lodOverrides[extKey] = lodCopy;
+            return lodCopy;
         }
-        string key = source.ResourceName;
+        string key = $"{aircraftId}:{source.ResourceName}";
         if (_lodOverrides.TryGetValue(key, out Material? cached))
         {
             return cached;

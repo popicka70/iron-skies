@@ -322,7 +322,7 @@ public sealed partial class AircraftVisual : Node3D
                 var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
                 var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
                 var retained = new List<int>(indices.Length);
-                string matName = source.SurfaceGetMaterial(surface)?.ResourceName.ToString() ?? string.Empty;
+                string matName = (_twinSkin.GetActiveMaterial(surface) ?? source.SurfaceGetMaterial(surface))?.ResourceName.ToString() ?? string.Empty;
                 for (int i = 0; i < indices.Length; i += 3)
                 {
                     Vector3 a = vertices[indices[i]];
@@ -471,13 +471,13 @@ public sealed partial class AircraftVisual : Node3D
                 arrays[(int)Mesh.ArrayType.Index] = retained.ToArray();
                 int outSurface = cutaway.GetSurfaceCount();
                 cutaway.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-                cutaway.SurfaceSetMaterial(outSurface, source.SurfaceGetMaterial(surface));
+                cutaway.SurfaceSetMaterial(outSurface, _twinSkin.GetActiveMaterial(surface) ?? source.SurfaceGetMaterial(surface));
             }
             _twinCockpitSkin = cutaway;
         }
         if (_twinExteriorSkin is not null)
         {
-            _twinSkin.Mesh = active ? _twinCockpitSkin : _twinExteriorSkin;
+            SwapMeshPreservingOverrides(_twinSkin, active ? _twinCockpitSkin! : _twinExteriorSkin, active);
         }
     }
 
