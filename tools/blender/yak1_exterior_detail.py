@@ -329,21 +329,21 @@ def build_yak1_canopy(drop_islands_fn, replace_mesh_fn, cut_polygon_fn) -> None:
             if v.co.y < -0.76 and v.co.z > 0.42:
                 v.co.x *= 0.84
                 v.co.z = 0.42 + (v.co.z - 0.42) * 0.48
-    # R1-02: Remove/recess inward-folded exterior cockpit rim faces on FuselageFront & FuselageCenter
-    #        so zero bright-green exterior paint ever pokes inside the forward cockpit walls or glare deck!
+    # R1-02: Remove/recess inward-folded exterior cockpit rim faces strictly inside cockpit opening (y < 0.038)
+    #        so zero bright-green exterior paint pokes inside forward walls while keeping exterior nose cowl sealed!
     for fname in ("FuselageFront", "FuselageCenter"):
         with world_bmesh(obj(fname)) as bm_f:
             bad_faces = [
                 f for f in bm_f.faces
-                if -0.24 < f.calc_center_median().y < 0.14
+                if -0.24 < f.calc_center_median().y < 0.038
                 and 0.43 < f.calc_center_median().z < 0.54
                 and abs(f.calc_center_median().x) < 0.312
             ]
             if bad_faces:
                 bmesh.ops.delete(bm_f, geom=bad_faces, context="FACES")
             for v in bm_f.verts:
-                # Push any surviving forward cockpit-rim inner lip cleanly out to the canopy sill
-                if -0.22 < v.co.y < 0.14 and 0.44 < v.co.z < 0.53 and 0.16 < abs(v.co.x) < 0.328:
+                # Push any surviving cockpit-opening inner lip strictly behind PANEL_Y out to the canopy sill
+                if -0.22 < v.co.y < 0.035 and 0.44 < v.co.z < 0.53 and 0.16 < abs(v.co.x) < 0.328:
                     v.co.x = math.copysign(0.332, v.co.x)
                 # Gently recess top cowl deck inside windscreen cavity so green nose never clips glare deck (17-lean-fwd-up)
                 elif 0.02 < v.co.y < CANOPY_WS_FOOT_Y - 0.018 and abs(v.co.x) < 0.26 and v.co.z > 0.50:
