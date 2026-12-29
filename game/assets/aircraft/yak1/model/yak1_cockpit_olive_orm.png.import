@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cg2w78gklctmi"
-path="res://.godot/imported/i16_cockpit_metal_orm.png-09ff43dbeead7297a55eb245fb582aa6.ctex"
+uid="uid://cul31a8wl8af5"
+path="res://.godot/imported/yak1_cockpit_olive_orm.png-4db59c58adc237cc68e2982a331c36be.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "9c83a6d95e5b915b820cda28b88f7e78"
+"md5": "e6854fef06901c98d6b7fb9820f1bf32"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/i16/model/i16_cockpit_metal_orm.png"
-dest_files=["res://.godot/imported/i16_cockpit_metal_orm.png-09ff43dbeead7297a55eb245fb582aa6.ctex"]
+source_file="res://assets/aircraft/yak1/model/yak1_cockpit_olive_orm.png"
+dest_files=["res://.godot/imported/yak1_cockpit_olive_orm.png-4db59c58adc237cc68e2982a331c36be.ctex"]
 
 [params]
 

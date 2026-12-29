@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bolisq6vbe0r6"
-path="res://.godot/imported/i16_cockpit_plywood_nrm.png-a4738c5398d642b0d702c789708ca411.ctex"
+uid="uid://dy5chwfts86bp"
+path="res://.godot/imported/yak1_cockpit_cord_orm.png-abc9b606704881527bcf6225db14f458.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "67bf22152c3bfedb161ad3bd93b5adf8"
+"md5": "8c041f2ffd25ad8525a444e3ff58cb70"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/i16/model/i16_cockpit_plywood_nrm.png"
-dest_files=["res://.godot/imported/i16_cockpit_plywood_nrm.png-a4738c5398d642b0d702c789708ca411.ctex"]
+source_file="res://assets/aircraft/yak1/model/yak1_cockpit_cord_orm.png"
+dest_files=["res://.godot/imported/yak1_cockpit_cord_orm.png-abc9b606704881527bcf6225db14f458.ctex"]
 
 [params]
 

@@ -3,26 +3,26 @@
   "source": "fw190-a8_lod0.glb",
   "bounds": {
     "min": [
-      -5.2539,
+      -5.2535,
       -5.1019,
       -2.0356
     ],
     "max": [
-      5.2539,
+      5.2535,
       3.85,
       1.6396
     ],
     "size": [
-      10.5078,
+      10.507,
       8.9519,
       3.6752
     ]
   },
   "expected_span_m": 10.506,
   "expected_length_m": 8.95,
-  "triangles": 63894,
-  "objects": 84,
-  "meshes": 61,
+  "triangles": 62885,
+  "objects": 88,
+  "meshes": 65,
   "materials": [
     "airframe",
     "chrome",
@@ -30,7 +30,7 @@
     "dark",
     "door_inner",
     "exhaust_bore",
-    "gauge_face",
+    "fan_blade",
     "glass",
     "gun_metal",
     "hot_steel",
@@ -59,6 +59,7 @@
     "CanopyHood",
     "CanopyHoodFrame",
     "CanopyHoodGlass",
+    "CanopyHoodKopfpanzer",
     "CockpitInterior",
     "CockpitStatic",
     "CoolingFan",
@@ -134,6 +135,9 @@
     "PropBlade0",
     "PropBlade1",
     "PropBlade2",
+    "PropCollar0",
+    "PropCollar1",
+    "PropCollar2",
     "Propeller",
     "Rudder"
   ],
