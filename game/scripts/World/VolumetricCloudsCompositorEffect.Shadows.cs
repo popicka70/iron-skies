@@ -9,8 +9,10 @@ namespace IronSkies.Game.World;
 /// <param name="Slope">Metres the ray to the sun goes east and north per metre up.</param>
 /// <param name="TopM">Height above which there is no cloud.</param>
 /// <param name="ShowSecond">Which of the two pictures is finished.</param>
+/// <param name="ProbeRevision">Monotonic revision bumped (throttled) when the cloud reflection dome updates.</param>
 public readonly record struct CloudShadowBinding(
-    Texture2D? First, Texture2D? Second, bool ShowSecond, Vector4 Centers, Vector2 Slope, float TopM, float Strength);
+    Texture2D? First, Texture2D? Second, bool ShowSecond, Vector4 Centers, Vector2 Slope, float TopM, float Strength,
+    int ProbeRevision = 0);
 
 /// <summary>
 /// Draws the cloud shadow maps: one picture with the near map on the left and the far map on the right.
@@ -21,8 +23,11 @@ public readonly record struct CloudShadowBinding(
 public sealed partial class VolumetricCloudsCompositorEffect
 {
     private const int ShadowSlices = 32;         // frames per update
+    private const int SkylightDim = 128;         // bottom strip height for 128^2 spatial skylight + 128^2 reflection dome
     private const int ShadowRestFrames = 2;      // until no frame reads the old picture any more
     private const double ShadowMaxAgeSec = 0.1;
+    private const double ProbeMinIntervalSec = 2.5;
+    private const double ProbeMinMoveM = 350.0;
 
     private struct ShadowPicture
     {
@@ -44,6 +49,13 @@ public sealed partial class VolumetricCloudsCompositorEffect
     private int _shadowFirstSlice;
     private int _shadowNextSlice = ShadowSlices;
     private int _shadowReadyFrame;
+    private double _shadowJobCamEastM;
+    private double _shadowJobCamNorthM;
+    private double _lastProbeTimeSec = double.NaN;
+    private double _lastProbeEastM;
+    private double _lastProbeNorthM;
+    private bool _lastProbeHadClouds;
+    private int _probeRevision;
 
     // Shared with the main thread, under _stateLock.
     private Rid _shadowRidA;
@@ -52,6 +64,7 @@ public sealed partial class VolumetricCloudsCompositorEffect
     private CloudShadowWindow _shownShadow;
     private float _shownShadowTopM;
     private CloudDrift _shownShadowDrift;
+    private int _shownProbeRevision;
 
     // Main thread: one wrapper per picture.
     private readonly Texture2Drd?[] _shadowTextures = new Texture2Drd?[2];
@@ -59,14 +72,15 @@ public sealed partial class VolumetricCloudsCompositorEffect
     internal bool TryGetShadowBinding(RenderOrigin origin, out CloudShadowBinding binding)
     {
         binding = default;
-        int slot;
+        int slot, probeRev;
         CloudShadowWindow w;
         float topM;
         CloudDrift drawn;
         Rid first, second;
         lock (_stateLock)
         {
-            (slot, w, topM, drawn) = (_shownShadowSlot, _shownShadow, _shownShadowTopM, _shownShadowDrift);
+            (slot, w, topM, drawn, probeRev) =
+                (_shownShadowSlot, _shownShadow, _shownShadowTopM, _shownShadowDrift, _shownProbeRevision);
             (first, second) = (_shadowRidA, _shadowRidB);
         }
 
@@ -89,7 +103,7 @@ public sealed partial class VolumetricCloudsCompositorEffect
             new Vector4(
                 (float)(w.NearEastM + east), (float)(w.NearNorthM + north),
                 (float)(w.FarEastM + east), (float)(w.FarNorthM + north)),
-            new Vector2((float)w.SlopeEast, (float)w.SlopeNorth), topM, (float)w.Strength);
+            new Vector2((float)w.SlopeEast, (float)w.SlopeNorth), topM, (float)w.Strength, probeRev);
         return true;
     }
 
@@ -130,8 +144,13 @@ public sealed partial class VolumetricCloudsCompositorEffect
             }
 
             (_shadowJob, _shadowJobTopM, _shadowJobTimeSec) = (want, state.GlobalMaxTopMslM, state.SimTimeSec);
+            (_shadowJobCamEastM, _shadowJobCamNorthM) = (state.CamAbsEastM, state.CamAbsNorthM);
             _shadowJobDrift = state.Drift;
             _shadowNextSlice = 0;
+            if (reset)
+            {
+                _lastProbeTimeSec = double.NaN;
+            }
         }
 
         _shadowFirstSlice = _shadowNextSlice;
@@ -165,8 +184,14 @@ public sealed partial class VolumetricCloudsCompositorEffect
         f[o++] = (float)shown.Window.SlopeNorth;
         f[o++] = shown.TopM;
         f[o++] = (float)shown.Window.Strength;
+        int slices = Math.Max(_shadowNextSlice - _shadowFirstSlice, 0);
+        int shadowRows = job.Resolution > 0 ? slices * (job.Resolution / ShadowSlices) : 0;
+        int stripFirst = _shadowFirstSlice * (SkylightDim / ShadowSlices);
+        int stripRows = slices * (SkylightDim / ShadowSlices);
         f[o++] = state.SunBelowClouds;
-        o += 3;
+        f[o++] = shadowRows;
+        f[o++] = stripFirst;
+        f[o++] = stripRows;
     }
 
     private void DrawShadowMaps(RenderingDevice rd, long computeList)
@@ -193,13 +218,32 @@ public sealed partial class VolumetricCloudsCompositorEffect
             ]);
         }
 
+        int shadowRows = _shadowDim * slices / ShadowSlices;
+        int stripRows = SkylightDim * slices / ShadowSlices;
         rd.ComputeListBindComputePipeline(computeList, _shadowPipeline);
         rd.ComputeListBindUniformSet(computeList, picture.UniformSet, 0);
         rd.ComputeListDispatch(
-            computeList, (uint)(_shadowDim / 4), (uint)(_shadowDim * slices / (8 * ShadowSlices)), 1);
+            computeList, (uint)(_shadowDim / 4), (uint)((shadowRows + stripRows + 7) / 8), 1);
         if (_shadowNextSlice < ShadowSlices)
         {
             return;
+        }
+
+        // Throttle sky-cubemap probe refreshes strictly (initial/reset, >= 2.5 s, or >= 350 m movement)
+        // so Forward+ never re-bakes sky cubemaps per frame.
+        double moveSq = (_shadowJobCamEastM - _lastProbeEastM) * (_shadowJobCamEastM - _lastProbeEastM)
+            + (_shadowJobCamNorthM - _lastProbeNorthM) * (_shadowJobCamNorthM - _lastProbeNorthM);
+        bool refreshProbe = double.IsNaN(_lastProbeTimeSec)
+            || !_lastProbeHadClouds
+            || Math.Abs(_shadowJobTimeSec - _lastProbeTimeSec) >= ProbeMinIntervalSec
+            || moveSq >= ProbeMinMoveM * ProbeMinMoveM;
+        if (refreshProbe)
+        {
+            _probeRevision++;
+            _lastProbeTimeSec = _shadowJobTimeSec;
+            _lastProbeEastM = _shadowJobCamEastM;
+            _lastProbeNorthM = _shadowJobCamNorthM;
+            _lastProbeHadClouds = true;
         }
 
         (picture.Window, picture.TopM, picture.Drift) = (_shadowJob, _shadowJobTopM, _shadowJobDrift);
@@ -207,6 +251,7 @@ public sealed partial class VolumetricCloudsCompositorEffect
         {
             (_shownShadowSlot, _shownShadow) = (_shadowBack, picture.Window);
             (_shownShadowTopM, _shownShadowDrift) = (picture.TopM, picture.Drift);
+            _shownProbeRevision = _probeRevision;
         }
 
         _shadowBack = 1 - _shadowBack;
@@ -226,7 +271,7 @@ public sealed partial class VolumetricCloudsCompositorEffect
             _shadows[i] = new ShadowPicture
             {
                 Texture = Create2DTexture(
-                    rd, 2 * dim, dim, RenderingDevice.DataFormat.R16G16B16A16Sfloat,
+                    rd, 2 * dim, dim + SkylightDim, RenderingDevice.DataFormat.R16G16B16A16Sfloat,
                     RenderingDevice.TextureUsageBits.SamplingBit | RenderingDevice.TextureUsageBits.StorageBit),
             };
         }
@@ -245,9 +290,16 @@ public sealed partial class VolumetricCloudsCompositorEffect
     {
         _shadows[0].Window = _shadows[1].Window = _shadowJob = default;
         _shadowFirstSlice = _shadowNextSlice = ShadowSlices;
+        if (_lastProbeHadClouds)
+        {
+            _lastProbeHadClouds = false;
+            _lastProbeTimeSec = double.NaN;
+            _probeRevision++;
+        }
         lock (_stateLock)
         {
             (_shownShadowSlot, _shownShadow) = (-1, default);
+            _shownProbeRevision = _probeRevision;
         }
     }
 

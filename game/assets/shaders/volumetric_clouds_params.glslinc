@@ -24,7 +24,7 @@ layout(std140, set = 0, binding = 0) uniform CloudParams {
     vec4 shadow_job;              // texels per side, first row, metres the ray to the sun goes east and north per metre up
     vec4 beam_centers;            // of the finished shadow maps, near xy and far zw
     vec4 beam_slope;              // slope of the rays in them, height without cloud above, strength (0: no map)
-    vec4 beam_share;              // x: mean share of the sun below the clouds, which the haze table contains
+    vec4 beam_share;              // x: mean share of the sun below the clouds; y: shadow slice rows; z: strip first row; w: strip rows
     vec4 adv_delta_and_cone;      // drift since the last frame, pixel angle, north centre of the near map
     vec4 rain;                    // highest base with rain (0: no rain), melting level, lean of the shafts per metre of fall
     vec4 flash_a;                 // the two brightest flashes: east, north, height, light
