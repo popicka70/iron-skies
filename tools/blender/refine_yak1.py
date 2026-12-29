@@ -738,16 +738,16 @@ GUN_X, MUZZLE_Y = .2475, 2.125
 
 
 def guns() -> None:
-    """Y1-16 + Spec 0150 EXT-11: sleek faired cowl blast-port hoods with flush recessed ShKAS muzzles."""
+    """Y1-16 + Spec 0150 EXT-11 / R1-09: sleek low-profile upper-cowl blast depressions with flush recessed ShKAS muzzles."""
     skin = bvh_of("FuselageFront")
     steel, bore, hoods = bmesh.new(), bmesh.new(), bmesh.new()
     for s in (-1, 1):
-        hit = skin.ray_cast(Vector((s * GUN_X, 2.09, 1.0)), Vector((0.0, 0.0, -1.0)), 1.5)[0]
-        gz = (hit.z + 0.001) if hit is not None else 0.400
+        hit = skin.ray_cast(Vector((s * GUN_X, 2.07, 1.0)), Vector((0.0, 0.0, -1.0)), 1.5)[0]
+        # Recess barrel strictly flush INSIDE shallow upper-cowl blast depression (zero proud dark sticks!)
+        gz = (hit.z - 0.008) if hit is not None else 0.392
         p = lambda y: Vector((s * GUN_X, y, gz))
-        # Subtle streamlined aerodynamic cowl fairing lip immediately behind the recessed muzzle port
         hood_rings = []
-        for y_h, rx, rz, dz in ((1.93, .016, .003, -.004), (2.00, .017, .008, .001), (2.07, .014, .010, .003), (2.11, .011, .009, .002)):
+        for y_h, rx, rz, dz in ((1.94, .014, .002, -.005), (2.01, .015, .005, -.002), (2.06, .012, .006, -.002), (2.10, .009, .005, -.003)):
             h_y = skin.ray_cast(Vector((s * GUN_X, y_h, 1.0)), Vector((0.0, 0.0, -1.0)), 1.5)[0]
             z0 = (h_y.z if h_y is not None else gz) + dz
             hood_rings.append([
@@ -755,8 +755,8 @@ def guns() -> None:
                 for a in (math.pi * i / 8 for i in range(9))
             ])
         add_loft(hoods, hood_rings, closed=False)
-        add_tube(steel, [p(2.04), p(2.118)], [.0088, .0076], 12)
-        add_tube(bore, [p(2.105), p(MUZZLE_Y)], .0048, 10)
+        add_tube(steel, [p(2.02), p(2.092)], [.0075, .0065], 12)
+        add_tube(bore, [p(2.082), p(2.098)], .0042, 10)
     merge_into("FuselageFront", [new_object("ShkasFairings", hoods, "airframe", tag=0, smooth_deg=45)])
     merge_into("ExteriorHardware", [new_object("ShkasBarrels", steel, "gun_metal", smooth_deg=40),
                                     new_object("ShkasBores", bore, "exhaust_bore", smooth_deg=40)])
@@ -990,14 +990,14 @@ def main() -> None:
     tighten_control_surface_end_gaps()
     restore_shading_clean(
         "FuselageFront", 42.0, SHADING, clear_normals,
-        skip_pred=lambda c: c.y > 1.72 and (c.y > 2.02 or c.z < -0.25 or (c.z > 0.26 and 0.16 < abs(c.x) < 0.34)),
+        skip_pred=lambda c: c.y > 1.65 or (c.y < 0.25 and c.z > 0.42),
     )
     for n in FUSELAGE[1:]:
         restore_shading(n, 32.0)
     restore_shading_clean(
         "ExteriorStatic", 38.0, SHADING, clear_normals,
-        skip_pred=lambda c: (0.34 < abs(c.x) < 0.88 and 0.40 < c.y < 1.28 and c.z < -0.15)
-        or (abs(c.x) > 4.62 and c.y > -1.0) or (abs(c.x) > 1.44 and c.y < -3.5),
+        skip_pred=lambda c: (0.30 < abs(c.x) < 0.96 and 0.25 < c.y < 1.38)
+        or (abs(c.x) > 4.56 and c.y > -1.0) or (abs(c.x) > 1.40 and c.y < -3.5),
     )
     clear_normals(("Rudder", "ElevatorL", "ElevatorR", "Fin", "AileronL", "AileronR", "FlapL", "FlapR"), 28.0)
     if os.environ.get("YAK1_GEAR_UP"):  # preview with --shots, never for a bake

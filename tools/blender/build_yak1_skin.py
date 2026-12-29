@@ -386,16 +386,18 @@ def main() -> None:
     normal_rgb = np.stack([nnx * inv_l * 0.5 + 0.5, nny * inv_l * 0.5 + 0.5, nnz * inv_l * 0.5 + 0.5], axis=-1)
     normal_rgb = np.where(valid[..., None], normal_rgb, np.array([0.5, 0.5, 1.0], dtype=np.float32))
 
-    # ORM: R=AO, G=Roughness (fabric ~0.80, plywood ~0.64, matte cowl/spinner ~0.58/0.64, soot ~0.88), B=Metallic
-    rough = np.full((h, w), 0.62, dtype=np.float32)
-    rough = np.where(metal_cowl, 0.56, rough)
-    rough = np.where(is_spin, 0.64, rough)
-    rough = np.where(ply_wing, 0.64, rough)
-    rough = np.where(rear_fab | ctrl_fab, 0.80, rough)
-    rough = np.where(is_well, 0.68, rough)
-    rough = rough + (0.88 - rough) * np.clip((soot_core + cord_a) * 1.6, 0.0, 1.0)
-    rough = np.where(tag == 4, 0.54, rough)
-    metal = np.where(metal_cowl, 0.08, 0.02).astype(np.float32)
+    # ORM: R=AO, G=Roughness (matte NKAP wartime finish — zero glossy wing-root fillet glint, R1-05), B=Metallic
+    rough = np.full((h, w), 0.66, dtype=np.float32)
+    rough = np.where(metal_cowl, 0.64, rough)
+    rough = np.where(is_spin, 0.66, rough)
+    rough = np.where(ply_wing, 0.68, rough)
+    fillet_mask = (ax > 0.30) & (ax < 0.96) & (y > 0.25) & (y < 1.38)
+    rough = np.where(fillet_mask, np.maximum(rough, 0.74), rough)
+    rough = np.where(rear_fab | ctrl_fab, 0.82, rough)
+    rough = np.where(is_well, 0.72, rough)
+    rough = rough + (0.90 - rough) * np.clip((soot_core + cord_a) * 1.6, 0.0, 1.0)
+    rough = np.where(tag == 4, 0.58, rough)
+    metal = np.where(metal_cowl & (~fillet_mask), 0.05, 0.02).astype(np.float32)
     orm = np.stack([ao, rough, metal], axis=-1)
 
     albedo_u8 = np.clip(base * 255.0, 0, 255).astype(np.uint8)

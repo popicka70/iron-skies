@@ -190,24 +190,20 @@ def build_yak1_canopy(drop_islands_fn, replace_mesh_fn, cut_polygon_fn) -> None:
     _orient(bm, add_loft(bm, rows, closed=False), lambda c: Vector((c.x, max(c.y, 0.0), 0.6)))
     replace_mesh_fn("WindscreenFrame", bm, "airframe", 4)
 
-    # 4. Sliding greenhouse hood framing: front arch, intermediate arch, rear arch, bottom rails & upper-shoulder rails
+    # 4. Sliding greenhouse hood framing: front arch, forward-of-center mid arch, rear arch & bottom sliding rails
+    #    (NO mid-window or upper-shoulder longitudinal bar — authentic wrap-around early Yak-1 plexiglass, R1-06)
     bm = bmesh.new()
-    _arch_strip(bm, CANOPY_WS_BOW_Y - 0.002, CANOPY_WS_BOW_Y - 0.034, 0.0058, 0.007)
-    _arch_strip(bm, CANOPY_HOOD_MID_Y + 0.013, CANOPY_HOOD_MID_Y - 0.013, 0.0050, 0.006)
-    _arch_strip(bm, CANOPY_HOOD_REAR_Y + 0.036, CANOPY_HOOD_REAR_Y - 0.008, 0.0058, 0.007)
+    _arch_strip(bm, CANOPY_WS_BOW_Y - 0.002, CANOPY_WS_BOW_Y - 0.032, 0.0055, 0.005)
+    _arch_strip(bm, CANOPY_HOOD_MID_Y + 0.011, CANOPY_HOOD_MID_Y - 0.011, 0.0046, 0.004)
+    _arch_strip(bm, CANOPY_HOOD_REAR_Y + 0.034, CANOPY_HOOD_REAR_Y - 0.008, 0.0055, 0.005)
     for s in (-1, 1):
         low, high = [], []
-        sh_lo, sh_hi = [], []
         for y in hood_ys:
             yy = min(max(y, CANOPY_HOOD_REAR_Y - 0.006), CANOPY_WS_BOW_Y - 0.002)
-            sec = canopy_arch_points(yy, 31)
+            sec = canopy_arch_points(yy, 35)
             low.append(_up_section(sec, s, 0.0) + Vector((s * 0.003, 0.0, -0.022)))
-            high.append(_up_section(sec, s, 0.028))
-            # Authentic upper-shoulder longitudinal greenhouse rail aligning with windscreen corner struts
-            sh_lo.append(canopy_arch_point(yy, s * (CANOPY_BROW_BOW_U + 0.035)))
-            sh_hi.append(canopy_arch_point(yy, s * (CANOPY_BROW_BOW_U - 0.035)))
-        _add_strip(bm, low, high, AXIS, 0.005, 0.006)
-        _add_strip(bm, sh_lo, sh_hi, AXIS, 0.0042, 0.0055)
+            high.append(_up_section(sec, s, 0.026))
+        _add_strip(bm, low, high, AXIS, 0.005, 0.005)
     replace_mesh_fn("CanopyHoodFrame", bm, "airframe", 4)
 
     # 5. Solid rear razorback roof with clean trapezoidal-D side windows and seamless aft spine blend
@@ -319,6 +315,12 @@ def build_yak1_canopy(drop_islands_fn, replace_mesh_fn, cut_polygon_fn) -> None:
         _orient(panes, fs, lambda _c, s=s: Vector((s, 0.0, 0.4)))
 
     _arch_strip(roof, CANOPY_HOOD_REAR_Y + 0.004, CANOPY_HOOD_REAR_Y - 0.022, 0.004, 0.008)
+    # R1-06: Relax pinched crease craters directly aft of both rear D-windows (y < -1.21)
+    aft_smooth = [v for v in roof.verts if not v.is_boundary and v.co.y < -1.215 and v.co.z > 0.44]
+    if aft_smooth:
+        bmesh.ops.smooth_vert(roof, verts=aft_smooth, factor=0.42, use_axis_x=True, use_axis_y=False, use_axis_z=True)
+        bmesh.ops.smooth_vert(roof, verts=aft_smooth, factor=0.35, use_axis_x=True, use_axis_y=False, use_axis_z=True)
+        roof.normal_update()
     replace_mesh_fn("RearCanopyFrame", roof, "airframe", 4, 48.0)
     replace_mesh_fn("RearCanopyGlass", panes, "glass", None, 180.0)
     new_object("RearRoofInside", inner, "interior", obj("Canopy"), smooth_deg=45.0)
@@ -327,7 +329,28 @@ def build_yak1_canopy(drop_islands_fn, replace_mesh_fn, cut_polygon_fn) -> None:
             if v.co.y < -0.76 and v.co.z > 0.42:
                 v.co.x *= 0.84
                 v.co.z = 0.42 + (v.co.z - 0.42) * 0.48
-    print(f"[yak1-ext] EXT-02 canopy rebuilt (mid-hood+shoulder rails, arched windscreen, smooth collar, {cuts} cuts)")
+    # R1-02: Remove/recess inward-folded exterior cockpit rim faces on FuselageFront & FuselageCenter
+    #        so zero bright-green exterior paint ever pokes inside the forward cockpit walls or glare deck!
+    for fname in ("FuselageFront", "FuselageCenter"):
+        with world_bmesh(obj(fname)) as bm_f:
+            bad_faces = [
+                f for f in bm_f.faces
+                if -0.24 < f.calc_center_median().y < 0.14
+                and 0.43 < f.calc_center_median().z < 0.54
+                and abs(f.calc_center_median().x) < 0.312
+            ]
+            if bad_faces:
+                bmesh.ops.delete(bm_f, geom=bad_faces, context="FACES")
+            for v in bm_f.verts:
+                # Push any surviving forward cockpit-rim inner lip cleanly out to the canopy sill
+                if -0.22 < v.co.y < 0.14 and 0.44 < v.co.z < 0.53 and 0.16 < abs(v.co.x) < 0.328:
+                    v.co.x = math.copysign(0.332, v.co.x)
+                # Gently recess top cowl deck inside windscreen cavity so green nose never clips glare deck (17-lean-fwd-up)
+                elif 0.03 < v.co.y < CANOPY_WS_FOOT_Y - 0.025 and abs(v.co.x) < 0.25 and v.co.z > 0.52:
+                    t_c = _smoothstep(CANOPY_WS_FOOT_Y - 0.025, 0.08, v.co.y)
+                    v.co.z -= 0.014 * t_c
+            bm_f.normal_update()
+    print(f"[yak1-ext] EXT-02/R1-02/R1-06 canopy rebuilt (wrap-around hood, clean collar, cockpit lip cleared, {cuts} cuts)")
 
 
 def smooth_nose_and_fair_gun_troughs() -> None:
@@ -372,18 +395,18 @@ def smooth_nose_and_fair_gun_troughs() -> None:
                     v.co.z = z + (target_z - z) * min(1.0, 0.96 * w_box + 0.04)
                     trough_vs.append(v)
 
-        # Relax trough transition & forward nose flutes while holding open boundaries fixed
+        # Relax trough transition & forward nose/chin vertical flutes while holding open boundaries fixed (R1-05)
         nose_vs = [
             v for v in bm.verts
             if not v.is_boundary
-            and ((2.26 < v.co.y < 2.642) or (v.co.y > 2.00 and v.co.z < -0.28 and abs(v.co.x) < 0.27))
+            and ((2.12 < v.co.y < 2.642) or (v.co.y > 1.95 and v.co.z < -0.14 and abs(v.co.x) < 0.32))
         ]
         if trough_vs:
-            bmesh.ops.smooth_vert(bm, verts=trough_vs, factor=0.45, use_axis_x=True, use_axis_y=False, use_axis_z=True)
-            bmesh.ops.smooth_vert(bm, verts=trough_vs, factor=0.35, use_axis_x=True, use_axis_y=False, use_axis_z=True)
+            for fac in (0.48, 0.40, 0.32):
+                bmesh.ops.smooth_vert(bm, verts=trough_vs, factor=fac, use_axis_x=True, use_axis_y=False, use_axis_z=True)
         if nose_vs:
-            bmesh.ops.smooth_vert(bm, verts=nose_vs, factor=0.42, use_axis_x=True, use_axis_y=False, use_axis_z=True)
-            bmesh.ops.smooth_vert(bm, verts=nose_vs, factor=0.35, use_axis_x=True, use_axis_y=False, use_axis_z=True)
+            for fac in (0.48, 0.44, 0.38, 0.34, 0.30):
+                bmesh.ops.smooth_vert(bm, verts=nose_vs, factor=fac, use_axis_x=True, use_axis_y=False, use_axis_z=True)
             for v in bm.verts:
                 if v.co.y > 2.635:
                     v.co.y = max(v.co.y, 2.651)
@@ -435,42 +458,59 @@ def add_chin_slot_and_smooth_fillets(merge_into_fn) -> None:
         fillet_vs = [
             v for v in bm_w.verts
             if not v.is_boundary
-            and 0.36 < abs(v.co.x) < 0.84
-            and 0.45 < v.co.y < 1.25
-            and -0.52 < v.co.z < -0.18
+            and 0.34 < abs(v.co.x) < 0.90
+            and 0.35 < v.co.y < 1.32
+            and -0.52 < v.co.z < -0.10
         ]
         if fillet_vs:
-            bmesh.ops.smooth_vert(bm_w, verts=fillet_vs, factor=0.32, use_axis_x=True, use_axis_y=True, use_axis_z=True)
-            bmesh.ops.smooth_vert(bm_w, verts=fillet_vs, factor=0.25, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+            for fac in (0.45, 0.42, 0.38, 0.34, 0.30, 0.26):
+                bmesh.ops.smooth_vert(bm_w, verts=fillet_vs, factor=fac, use_axis_x=True, use_axis_y=True, use_axis_z=True)
         bm_w.normal_update()
-    print("[yak1-ext] EXT-01/07 added recessed chin bypass slot, sealed spinner gap, smoothed wing-root fillets")
+    print("[yak1-ext] EXT-01/07/R1-05 added recessed chin bypass slot, sealed spinner gap, smoothed wing-root fillets")
 
 
 def round_wing_and_tail_tips() -> None:
-    """EXT-12: Replace blunt flat-chopped wingtips (x=4.999) and horizontal stabilizer tips
-    (x=1.663) with exact C-infinity convex semi-elliptical Yak-1 bows (zero step or knob).
+    """EXT-12 / R1-01: Smooth convex semi-elliptical Yak-1 wingtips (exact 10.00 m span, no blunt flat end)
+    and smooth horizontal stabilizer tips (zero frayed sawtooth boundary crinkles).
     """
     with world_bmesh(obj("ExteriorStatic")) as bm:
         wt_count = st_count = 0
+        wt_smooth, st_smooth = [], []
         for v in bm.verts:
             ax, y = abs(v.co.x), v.co.y
             s = 1.0 if v.co.x >= 0.0 else -1.0
-            # Wingtip exact convex semi-ellipse clamp: center (4.62, +0.060), semi-axes (0.376, 0.373) -> span 9.992 m
-            if ax > 4.62 and y > -1.0:
-                eta = min(1.0, abs(y - 0.060) / 0.373)
-                x_ell = 4.62 + 0.376 * math.sqrt(max(0.0, 1.0 - eta * eta))
-                if ax > x_ell:
-                    v.co.x = s * x_ell
-                    wt_count += 1
-            # Horizontal tailplane tip exact convex semi-ellipse clamp: center (1.36, -4.440), semi-axes (0.302, 0.295)
-            elif ax > 1.36 and y < -3.5:
-                eta = min(1.0, abs(y - (-4.440)) / 0.295)
-                x_ell = 1.36 + 0.302 * math.sqrt(max(0.0, 1.0 - eta * eta))
-                if ax > x_ell:
-                    v.co.x = s * x_ell
-                    st_count += 1
+            # Wingtip proportional semi-elliptical rounding: eliminates blunt flat outer vertical wall cleanly
+            if ax > 4.58 and y > -1.0:
+                eta = min(1.0, abs(y - 0.055) / 0.365)
+                arc = math.sqrt(max(0.0, 1.0 - eta * eta))
+                t = _smoothstep(4.58, 4.999, ax)
+                x_ell = 4.58 + 0.419 * arc
+                # Smoothly pull flat blunt outer vertices onto the true convex semi-ellipse
+                target_x = min(ax, x_ell) if ax > x_ell else ax
+                # Also gently curve the flat outer tip cap (|y - 0.055| < 0.18, ax > 4.90) outward to 4.999*arc
+                if ax > 4.88:
+                    target_x = target_x * (1.0 - 0.45 * t) + (4.58 + 0.419 * arc) * (0.45 * t)
+                v.co.x = s * min(4.999, target_x)
+                if not v.is_boundary and ax > 4.78:
+                    wt_smooth.append(v)
+                wt_count += 1
+            # Stabilizer tip: gentle smooth pull strictly on outer cap (no hard boundary clamp -> zero sawtooth!)
+            elif ax > 1.44 and y < -3.5 and y > -4.44:
+                t = _smoothstep(1.44, 1.662, ax)
+                eta = min(1.0, abs(y - (-4.390)) / 0.285)
+                drop = 1.0 - math.sqrt(max(0.0, 1.0 - eta * eta))
+                v.co.x = s * (ax - 0.022 * t * drop)
+                if not v.is_boundary and ax > 1.48:
+                    st_smooth.append(v)
+                st_count += 1
+        if wt_smooth:
+            bmesh.ops.smooth_vert(bm, verts=wt_smooth, factor=0.35, use_axis_x=True, use_axis_y=True, use_axis_z=False)
+            bmesh.ops.smooth_vert(bm, verts=wt_smooth, factor=0.25, use_axis_x=True, use_axis_y=True, use_axis_z=False)
+        if st_smooth:
+            for fac in (0.40, 0.35, 0.30):
+                bmesh.ops.smooth_vert(bm, verts=st_smooth, factor=fac, use_axis_x=True, use_axis_y=True, use_axis_z=True)
         bm.normal_update()
-    print(f"[yak1-ext] EXT-12 convex semi-elliptical wingtips ({wt_count} verts) & tailplane tips ({st_count} verts)")
+    print(f"[yak1-ext] EXT-12/R1-01 smooth semi-elliptical wingtips ({wt_count} verts) & stabilizer tips ({st_count} verts)")
 
 
 def fix_shvak_prop_and_radiators(drop_islands_fn, merge_into_fn) -> None:
@@ -532,8 +572,9 @@ def tighten_control_surface_end_gaps() -> None:
         is_flap = name.startswith("Flap")
         with world_bmesh(o) as bm:
             xs = [v.co.x * s for v in bm.verts]
+            ys = [v.co.y for v in bm.verts]
             x_min, x_max = min(xs), max(xs)
-            y_max = max(v.co.y for v in bm.verts)
+            y_min, y_max = min(ys), max(ys)
             for v in bm.verts:
                 ax = v.co.x * s
                 if ax < x_min + 0.018:
@@ -542,10 +583,18 @@ def tighten_control_surface_end_gaps() -> None:
                 elif ax > x_max - 0.018:
                     t = 1.0 - (x_max - ax) / 0.018
                     v.co.x += s * d_out * t
-                # Bring upper front lip of split flap cleanly flush under upper wing cove (no black L-seam!)
-                if is_flap and v.co.y > y_max - 0.06 and v.co.z > -0.465:
-                    v.co.y += 0.006 * _smoothstep(y_max - 0.06, y_max, v.co.y)
-    print("[yak1-ext] EXT-08/12 tightened flap/aileron/elevator end gaps & upper flap seam")
+                # R1-07: Yak-1 has underside Schrenk split flaps — raise & advance upper flap skin cleanly flush
+                #        with upper wing skin (eliminating stark black upper-wing trench & daylight top-view slit!)
+                if is_flap:
+                    if v.co.z > -0.465:
+                        t_le = _smoothstep(y_min, y_max, v.co.y)
+                        v.co.z += 0.014 * (t_le ** 1.4)
+                        v.co.y += 0.010 * _smoothstep(y_max - 0.08, y_max, v.co.y)
+                    if ax < x_min + 0.022:
+                        v.co.x -= s * 0.004 * (1.0 - (ax - x_min) / 0.022)
+                    elif ax > x_max - 0.022:
+                        v.co.x += s * 0.004 * (1.0 - (x_max - ax) / 0.022)
+    print("[yak1-ext] EXT-08/12/R1-07 tightened flap/aileron/elevator end gaps & sealed upper Schrenk flap seam")
 
 
 def build_compact_lamps(merge_into_fn, bvh_edge_fn) -> None:

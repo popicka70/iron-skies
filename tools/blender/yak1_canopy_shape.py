@@ -17,7 +17,7 @@ from mathutils import Vector
 CANOPY_WS_FOOT_Y = 0.355
 CANOPY_WS_ARMOUR_TOP_Y = 0.030
 CANOPY_WS_BOW_Y = -0.025
-CANOPY_HOOD_MID_Y = -0.410
+CANOPY_HOOD_MID_Y = -0.315
 CANOPY_HOOD_REAR_Y = -0.780
 CANOPY_REAR_END_Y = -1.280
 
@@ -114,7 +114,7 @@ def armour_arch_top_point(u: float) -> Vector:
     return Vector((x, armour_plane_y(z), z))
 
 
-def armour_arch_outline(n_arch: int = 9) -> list[Vector]:
+def armour_arch_outline(n_arch: int = 17) -> list[Vector]:
     """Planar polygon outline of the arched flat armoured windscreen (CCW looking from front)."""
     bl = Vector((-CANOPY_ARMOUR_BOT_X, CANOPY_WS_FOOT_Y, CANOPY_ARMOUR_BOT_Z))
     br = Vector((+CANOPY_ARMOUR_BOT_X, CANOPY_WS_FOOT_Y, CANOPY_ARMOUR_BOT_Z))
