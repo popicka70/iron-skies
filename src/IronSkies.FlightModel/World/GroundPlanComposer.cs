@@ -19,7 +19,8 @@ public sealed partial class GroundPlanComposer
     public const double Reach = 44.0;
 
     private const ushort None = ushort.MaxValue;
-    private const byte RoadCarriageway = 255, RoadKerb = 220, RoadPavement = 160, RoadBallast = 120, RoadFront = 60;
+    private const byte RoadAsphalt = 255, RoadPaved = 248, RoadGravel = 240, RoadDirt = 232;
+    private const byte RoadKerb = 220, RoadPavement = 160, RoadBallast = 120, RoadFront = 60;
 
     private readonly int _size;
     private readonly ushort[] _nearest;
@@ -27,6 +28,7 @@ public sealed partial class GroundPlanComposer
     private readonly byte[] _road;
     private readonly byte[] _cover;
     private readonly uint[] _colour;
+    private readonly RoadUrbanGrid _urbanGrid = new();
     private Plot[] _plots = new Plot[1024];
     private int _plotCount;
     private double _metres;     // per pixel
@@ -82,7 +84,12 @@ public sealed partial class GroundPlanComposer
     }
 
     /// <summary>False when the cell has no buildings and no railway; the outputs then stay as they were.</summary>
-    public bool Compose(StructureCell.Data data, double cellSizeMeters, byte[] colour, byte[] cover)
+    public bool Compose(
+        StructureCell.Data data,
+        double cellSizeMeters,
+        byte[] colour,
+        byte[] cover,
+        RoadRegionStyle region = RoadRegionStyle.WesternAtlantic)
     {
         ArgumentNullException.ThrowIfNull(data);
         if (colour.Length < ColourByteLength || cover.Length < CoverByteLength)
@@ -108,7 +115,7 @@ public sealed partial class GroundPlanComposer
         Array.Fill(_nearest, None);
         Array.Fill(_distance, (float)(Reach / _metres));
         Array.Clear(_road);
-        DrawRoads(data);
+        DrawRoads(data, cellSizeMeters, region);
         SeedPlots();
         SpreadPlots();
         FindFronts();
@@ -365,8 +372,12 @@ public sealed partial class GroundPlanComposer
 
     // --- roads ---------------------------------------------------------------------------------------
 
-    private void DrawRoads(StructureCell.Data data)
+    private void DrawRoads(StructureCell.Data data, double cellSizeMeters, RoadRegionStyle region)
     {
+        double originEast = data.X * cellSizeMeters;
+        double originNorth = data.Y * cellSizeMeters;
+        _urbanGrid.Populate(data, originEast, originNorth, cellSizeMeters, isBlock: false);
+
         foreach (StructureCell.Line line in data.Lines)
         {
             if ((line.Flags & StructureCell.LineBridge) != 0 || line.Bridge != StructureCell.Bridge.None)
@@ -374,20 +385,42 @@ public sealed partial class GroundPlanComposer
                 continue;
             }
 
+            if (line.IsRail)
+            {
+                for (int i = 0; i + 3 < line.Points.Length; i += 2)
+                {
+                    double ax = line.Points[i] / _metres, ay = line.Points[i + 1] / _metres;
+                    double bx = line.Points[i + 2] / _metres, by = line.Points[i + 3] / _metres;
+                    DrawSegment(ax, ay, bx, by, 2.6 / _metres, 0.0, RoadBallast);
+                }
+
+                continue;
+            }
+
+            RoadSurfaceModel.ComputeLineMidpoint(line, originEast, originNorth, out double midEast, out double midNorth);
+            float urbanity = _urbanGrid.SampleUrbanity(midEast, midNorth);
+            RoadSurfaceStyle style = RoadSurfaceModel.Classify(
+                line.Kind, midEast, midNorth, line.Width, urbanity, region);
+
+            byte centre = style.Surface switch
+            {
+                RoadSurfaceType.Asphalt => RoadAsphalt,
+                RoadSurfaceType.Paved => RoadPaved,
+                RoadSurfaceType.Gravel => RoadGravel,
+                _ => RoadDirt,
+            };
+
+            bool hasSidewalk = line.Kind != StructureCell.LineKind.Lane
+                && style.IsUrban
+                && style.Surface is RoadSurfaceType.Asphalt or RoadSurfaceType.Paved;
             double half = System.Math.Max(2.4, line.Width) * 0.5 / _metres;
-            double pavement = (line.Kind is StructureCell.LineKind.Lane ? 0.0 : 2.2) / _metres;
+            double pavement = hasSidewalk ? 2.2 / _metres : 0.0;
+
             for (int i = 0; i + 3 < line.Points.Length; i += 2)
             {
                 double ax = line.Points[i] / _metres, ay = line.Points[i + 1] / _metres;
                 double bx = line.Points[i + 2] / _metres, by = line.Points[i + 3] / _metres;
-                if (line.IsRail)
-                {
-                    DrawSegment(ax, ay, bx, by, 2.6 / _metres, 0.0, RoadBallast);
-                }
-                else
-                {
-                    DrawSegment(ax, ay, bx, by, half, pavement, RoadCarriageway);
-                }
+                DrawSegment(ax, ay, bx, by, half, pavement, centre);
             }
         }
     }

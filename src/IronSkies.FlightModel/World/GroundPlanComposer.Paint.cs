@@ -6,8 +6,9 @@ namespace IronSkies.FlightModel.World;
 /// <summary>Colours of the ground plan and their compression.</summary>
 public sealed partial class GroundPlanComposer
 {
-    // Colours in sRGB as seen from the air on a clear summer day (spec 0077).
-    private static readonly uint Asphalt = Rgb(92, 90, 87), Kerb = Rgb(150, 146, 138), Slabs = Rgb(136, 132, 124),
+    // Colours in sRGB as seen from the air on a clear summer day (spec 0077 / spec 0147).
+    private static readonly uint Asphalt = Rgb(84, 86, 90), Cobble = Rgb(118, 117, 114),
+        Kerb = Rgb(150, 146, 138), Slabs = Rgb(136, 132, 124),
         Ballast = Rgb(96, 89, 82), Shade = Rgb(66, 62, 58), Lawn = Rgb(98, 112, 62), DryLawn = Rgb(128, 126, 82),
         Rough = Rgb(108, 114, 72), Leaf = Rgb(62, 78, 42), Shrub = Rgb(74, 92, 50), Soil = Rgb(116, 96, 74),
         Path = Rgb(146, 138, 126), Yard = Rgb(122, 115, 106), Brick = Rgb(122, 92, 78), Wood = Rgb(98, 86, 72),
@@ -94,7 +95,15 @@ public sealed partial class GroundPlanComposer
                     // Pavements belong to towns; in the country the grass goes up to the road.
                     if (road >= RoadPavement && p.Use != Use.Farm && d < 30.0)
                     {
-                        colour = road == RoadCarriageway ? Asphalt : road == RoadKerb ? Kerb : Slabs;
+                        colour = road switch
+                        {
+                            RoadAsphalt => Asphalt,
+                            RoadPaved => Cobble,
+                            RoadGravel => Gravel,
+                            RoadDirt => Earth,
+                            RoadKerb => Kerb,
+                            _ => Slabs,
+                        };
                         cover = 255;
                     }
                 }
