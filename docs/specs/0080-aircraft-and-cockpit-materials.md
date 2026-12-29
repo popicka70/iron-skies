@@ -1,6 +1,6 @@
 # 0080 — Aircraft and cockpit materials
 
-**Status:** active (in progress)
+**Status:** implemented, owner blind vote open
 **Updated:** 2026-12-29
 **Area:** aircraft art, rendering, shaders, tools
 
@@ -39,33 +39,43 @@ Painted camouflage, bare metal, doped fabric, rubber, leather, and optical glazi
   - Night bomber ultra-matte finishes.
 - Deterministic mission-seed squadron wear presets (`New`, `Used` [default], `Worn`) controlling subtle, non-toy-like edge wear, exhaust soot, and airflow oil streaks.
 
-### 2. Unified layered exterior PBR shader (`game/assets/shaders/airframe_damaged.gdshader`)
+### 2. Unified layered exterior PBR shader core (`airframe_pbr_core.gdshaderinc`, `airframe_exterior_pbr.gdshader`, `airframe_damaged.gdshader`)
 
-- Upgrade and unify `airframe_damaged.gdshader` to serve **both intact and battle-damaged exterior surfaces** across the entire 47-aircraft fleet (zero runtime shader-swap hitch when taking hits), preserving all source 4K albedo/normal/ORM textures (`roughness.g`, `metallic.b`) within `<= 5%` colour reflectance drift under neutral white light while supporting optional baked wear masks later:
-  - **Layered response:** metal, primer, paint/satin sheen, fabric roughness, dirt, exhaust soot, oil streaks, and dynamic rain wetness (`ground_weather()` / aircraft precipitation darkening matte paint and raising wet specular streaks).
-  - **Stressed-skin micro-waviness (oil-canning):** subtle object-space normal perturbation aligned along fuselage/wing rib and stringer spacing so grazing sky/sun highlights undulate organically across riveted aluminum instead of dead-flat CG tubes.
+- Shared shader core `game/assets/shaders/airframe_pbr_core.gdshaderinc` backs both intact `airframe_exterior_pbr.gdshader` (`cull_back`, Early-Z intact LOD0 + `NextPass` hull inside) and `airframe_damaged.gdshader` (`cull_disabled` + `AIRFRAME_FRACTURE_CUTS`, pre-warmed on LOD1/2 for zero runtime shader-swap hitches when taking hits), preserving all source 4K albedo/normal/ORM textures (single-tap ORM: `roughness.g`, `metallic.b`) within `<= 5%` colour reflectance drift under neutral white light while supporting optional baked wear masks later:
+  - **Layered response:** metal, primer, paint/satin sheen, fabric roughness, dirt, exhaust soot, oil streaks, bare Alclad panel breakup & brushed grain, and dynamic rain wetness (`ground_weather()` darkening matte paint and raising wet specular streaks).
+  - **Stressed-skin micro-waviness (oil-canning):** subtle per-sheet object-space normal perturbation (vertex-precomputed local tangents) aligned along fuselage/wing rib and stringer spacing so grazing sky/sun highlights undulate organically across riveted aluminum instead of dead-flat CG tubes.
   - **Environmental sky/cloud Fresnel reflection:** couples `atmo_mirrored(...)` with Godot's reflection probe (receiving overhead clouds from [Spec 0155](0155-volumetric-cloud-underside-relief-silver-lining-and-skylight.md)) for crisp grazing specular highlights along cowlings, spines, wing fillets, and canopy frames.
   - **Full battle-damage compatibility:** preserves all existing `DetachedMask` jagged tear planes, sheared duralumin lips, bullet holes, scorching, embers, and hollow interior tint seamlessly.
 
-### 3. Fleet-wide runtime wiring (`game/scripts/AircraftVisual*.cs`)
+### 3. Fleet-wide runtime wiring (`game/scripts/AircraftVisual.Materials.cs` & `AircraftVisual*.cs`)
 
-- Apply the unified exterior PBR material across all exterior opaque airframe surfaces (excluding glass, propellers, exhausts, lights, and emissives) during aircraft load/preload (`0 B/frame` in flight, no lazy mid-flight shader stalls).
-- Wire deterministic mission-seed wear and `AircraftMaterialFinishModel` parameters consistently across Single Player, Multiplayer, AI/traffic aircraft, and the Aircraft Gallery.
+- Cached shared `ShaderMaterial` per `(aircraft, material, textures, role)` (`0%` VRAM growth, `0 B/frame` steady-state, zero lazy mid-flight shader stalls) applied across all exterior opaque airframe surfaces (excluding glass, propellers, exhausts, lights, and emissives) with per-instance `instance_wear` and `mesh_origin`/`mesh_rotation` set post-`MergeStaticSurfaces` and cutaway override safety.
+- Deterministic FNV-1a/SplitMix64 mission-seed wear (`New`/`Used`/`Worn`, defaulting to `Used` when unseeded) wired consistently across Single Player, Multiplayer, AI/traffic aircraft, and the Aircraft Gallery.
 
 ### 4. Cockpit material classes & canopy micro-scratches
 
-- Refine `cockpit_finish.gdshader`, `cockpit_rigid_pbr.gdshaderinc`, and `spitfire_cockpit_finish.gdshader` (building on [Spec 0134](0134-cockpit-pbr-visual-overhaul.md)) to cleanly separate painted cockpit metal, chipped metallic wear edges, matte leather and webbing, rubber grips, anodized instrument bezels, and glossy dial glass under the Spec 0076/0155 reflection probe and crisp own shadow.
-- Refine `cockpit_glass.gdshader`, `cockpit_passive_glass.gdshader`, and `spitfire_canopy_glass.gdshader` with ultra-subtle sun-facing Perspex micro-scratches and grazing glare (visible only near the sun angle, never obstructing [ADR-0024](../adr/0024-realistic-aircraft-visibility-and-spotting.md) spotting), crisp interior frame reflections, and full rain/frost/cloud-mist compatibility ([Spec 0086](0086-precipitation-fog-and-storms.md)).
+- Refined `cockpit_finish.gdshader`, `cockpit_rigid_pbr.gdshaderinc`, and `spitfire_cockpit_finish.gdshader` (building on [Spec 0134](0134-cockpit-pbr-visual-overhaul.md)) to cleanly separate satin enamel cockpit metal, chipped metallic wear edges, tactile leather micro-relief, harness webbing velvet lift, rubber grips, anodized Bakelite bezels, and glossy dial glass under the Spec 0076/0155 reflection probe and crisp own shadow (zero hardware `ANISOTROPY` on procedural zero-tangent meshes).
+- Refined `cockpit_glass.gdshader`, `cockpit_passive_glass.gdshader`, and `spitfire_canopy_glass.gdshader` with live `atmo_mirrored` sky/cloud reflection coupling (strictly excluding `reflector` optics so gunsight combiners stay glare-free), narrow `pow(cos, 6)` sun-facing Perspex micro-scratches (never obstructing [ADR-0024](../adr/0024-realistic-aircraft-visibility-and-spotting.md) spotting), interior coaming reflection, and exterior rain sheen ([Spec 0086](0086-precipitation-fog-and-storms.md)).
 
 ## Plan
 
 1. [x] Baseline fleet-wide cockpit ContactAO/ORM, patina, directional self-shadowing, and shaded passive glass ([Spec 0134](0134-cockpit-pbr-visual-overhaul.md)).
-2. [ ] Implement engine-free `AircraftMaterialFinishModel.cs` (finish classes & deterministic `New`/`Used`/`Worn` wear presets across the 47-aircraft fleet) with unit tests.
-3. [ ] Upgrade and unify `airframe_damaged.gdshader` into the layered intact+damaged exterior PBR shader (stressed-skin oil-canning, per-scheme satin/fabric/bare-metal response, edge wear/soot/oil, rain wetness, sky/cloud Fresnel reflection, full battle damage).
-4. [ ] Wire fleet-wide exterior material application and wear seeds in `AircraftVisual*.cs` (Single Player, Multiplayer, AI, and Gallery) at preload time with `0 B/frame` runtime alloc.
-5. [ ] Refine cockpit material classes and sun-facing canopy micro-scratches across `cockpit_finish.gdshader`, `cockpit_rigid_pbr.gdshaderinc`, `spitfire_cockpit_finish.gdshader`, `cockpit_glass.gdshader`, `cockpit_passive_glass.gdshader`, and `spitfire_canopy_glass.gdshader`.
-6. [ ] Verify exterior & cockpit before/after captures on painted (`spitfire-mk9`) and bare-metal (`p51d`) pilot aircraft, confirm `<= 5%` neutral-sky colour drift, `p99` specular highlight lift, damage parity, and `<= +0.3 ms` `High` GPU budget.
-7. [ ] Optional follow-up: per-aircraft baked panel/handling wear masks (`tools/blender/` / Colab GPU offload) and update `docs/aircraft-playbook.md` once fleet review passes.
+2. [x] Implement engine-free `AircraftMaterialFinishModel.cs` (7 `AirframeFinishClass` archetypes across all 47 aircraft + deterministic FNV-1a/SplitMix64 `New`/`Used`/`Worn` wear presets) with `AircraftMaterialFinishModelTests.cs`.
+3. [x] Implement unified exterior PBR core `airframe_pbr_core.gdshaderinc` shared by `airframe_exterior_pbr.gdshader` (Early-Z `cull_back` LOD0) and `airframe_damaged.gdshader` (pre-warmed fracture/scorch LOD1/2).
+4. [x] Wire fleet-wide cached `ShaderMaterial` exterior materials and wear seeds in `AircraftVisual.Materials.cs` / `AircraftVisual*.cs` (Single Player, Multiplayer, AI, and Gallery) at preload time with `0%` VRAM growth and `0 B/frame` runtime alloc.
+5. [x] Refine cockpit material classes and sun-facing canopy micro-scratches across `cockpit_finish.gdshader`, `cockpit_rigid_pbr.gdshaderinc`, `spitfire_cockpit_finish.gdshader`, `cockpit_glass.gdshader`, `cockpit_passive_glass.gdshader`, and `spitfire_canopy_glass.gdshader`.
+6. [x] Verify exterior & cockpit before/after captures on painted (`spitfire-mk9`), bare-metal (`p51d`), night matte (`lancaster-b1`), and doped fabric (`po2`), confirm `< 5%` neutral-sky colour drift, `p99` specular highlight lift, damage parity, and `<= +0.3 ms` `High` GPU budget (PR #210 `c388a635d`).
+7. [ ] Optional follow-up: per-aircraft baked panel/handling wear masks (`tools/blender/` / Colab GPU offload) and update `docs/aircraft-playbook.md` after owner review.
+
+## Results (2026-12-29, PR #210 & integrated `c388a635d`)
+
+- **Tests, VRAM & alloc gates:** `dotnet test` `5,076 / 5,076` passed (incl. `AircraftMaterialFinishModelTests` & `FleetEnvelopeTests.Category7` zero-`float` determinism), `dotnet build` 0 warnings/0 errors, `check_licenses.py` / `check_file_sizes.py` / `check_docs.py` 0 issues; `./tools/run_gates.sh --only alloc` PASS (`57.4 B/f`, `0 B/f` added); `0%` texture VRAM growth (`<= 10%` cap).
+- **Standalone & integrated verification (`High`/`Ultra` `1920×1080` + Gallery `1600×900` vs baseline `1cb65c526`):**
+  - `aircraft-closeup` (`spitfire-mk9`): masked diffuse drift **`+2.91%`** (`< 5%` cap; full masked mean `+4.81%` even with specular highlights), `ac p99 0.723 -> 0.818` (`p95 0.627 -> 0.724`), crisp satin cowling/spine/wing-fillet sheen & subtle wear, GPU `4.17 -> 4.27 ms` (`+0.10 ms` standalone; `4.33 ms` integrated).
+  - `p51d-closeup`: distinct bare Alclad aluminum sheets, brushed grain, gleaming wing-root fillet, matte anti-glare panel, `p99 0.928 -> 0.957` (flight), GPU `4.16 ms` (`+0.08..+0.14 ms`).
+  - `caen-cockpit`: satin exterior wing reflection visible from cockpit, crisp enamel frames/Bakelite bezels, glare-free Mk II* combiner, GPU `4.40 -> 4.55 ms` (`+0.15 ms`).
+  - `formation6-high` (6 Spitfires, `High`): GPU `4.48 -> 4.55 ms` (`+0.07 ms`, well under `+0.3 ms` ceiling); `lancaster-b1` night matte and `po2` doped fabric visually verified.
+- **Integrated 4K GPU check (`c388a635d`, `3616×2034` London sideways):** clear `High` `gpu50 = 4.90 ms`, `Ultra` `8.88 ms`, `gc0/1/2 = 1/0/0`.
 
 ## Acceptance and verification
 
@@ -83,10 +93,13 @@ Painted camouflage, bare metal, doped fabric, rubber, leather, and optical glazi
 
 ## Remaining work
 
-- Steps 2–6 active on `feature/0080-aircraft-and-cockpit-materials`; step 7 optional baked masks follow fleet review.
+- Owner blind vote across the integrated captures (if desired under ADR-0040 §1):
+  `python3 tools/photoreal_review.py vote --set L --old ~/.cache/iron-skies/photoreal-leap/baseline --new ~/.cache/iron-skies/photoreal-leap/integrated --out build/review/vote080-L`.
+- Optional step 7: per-aircraft baked wear masks and `docs/aircraft-playbook.md` recipe update after owner review.
 
 ## Changelog
 
 - 2026-12-23 — Proposed.
 - 2026-12-26 — Baseline cockpit PBR, optical glass, and self-shadowing shipped in [Spec 0134](0134-cockpit-pbr-visual-overhaul.md).
-- 2026-12-29 — Activated under [ADR-0067](../adr/0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md) with `AircraftMaterialFinishModel`, unified intact+damaged layered exterior PBR shader (`airframe_damaged.gdshader`), stressed-skin waviness, and cockpit/canopy refinements.
+- 2026-12-29 — Activated under [ADR-0067](../adr/0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md) (PR #206).
+- 2026-12-29 — Implemented and merged in PR #210 (`c388a635d`) with `AircraftMaterialFinishModel`, unified `airframe_pbr_core.gdshaderinc` (`airframe_exterior_pbr`/`airframe_damaged`), fleet `AircraftVisual.Materials.cs`, and cockpit/canopy refinements; verified integrated on `c388a635d`.

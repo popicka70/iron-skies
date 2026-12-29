@@ -1,6 +1,6 @@
 # 0079 — Trees, 3D bocage hedges and continuous forest canopy
 
-**Status:** active (in progress)
+**Status:** implemented, owner blind vote open
 **Updated:** 2026-12-29
 **Area:** vegetation, terrain, rendering, tools, art
 
@@ -50,12 +50,21 @@ Woods read as one rough, deep, continuous organic canopy, single trees read as v
 ## Plan
 
 1. [x] Baseline IGN LOD transitions, initial leaf-cluster normal/crown-core AO, and tiered meadow/airfield 3D grass ([Spec 0135](0135-vegetation-foliage-and-ground-clutter.md)).
-2. [ ] Tier A shader 3D hedgerow ridge normals, lumpy crown relief, ragged directional shadows, and crop-furrow contrast in `terrain_fields.gdshaderinc` & `terrain_common.gdshaderinc`.
-3. [ ] Engine-free deterministic `FieldBocageModel.cs` (with unit tests matching `terrain_fields.gdshaderinc` `10,240 m` wrap math) + Tier B worker-threaded `MultiMesh` 3D *bocage* hedge strips & emergent trees in `ForestStreamer.Bocage.cs` / `ForestAssets.Bocage.cs` with IGN Tier B→A handover.
-4. [ ] Expand `ForestAssets.cs` to 11 European species with multiple crown shapes, regional mix tables (England, Normandy, Central Europe, Alps), and seasonal/snow palettes.
-5. [ ] Upgrade leaf-cluster normal/crown-depth AO/backlit SSS lighting and multi-angle depth/normal impostor shading in `tree.gdshader`, `tree_impostor.gdshader`, `tree_trunk.gdshader`, and `tree_shadow.gdshader`.
-6. [ ] Upgrade the continuous mid/far forest canopy surface (`ForestStreamer.Canopy.cs` + `terrain_common.gdshaderinc`) with crown-dome normal relief, dark crevices, and edge-tree continuity.
-7. [ ] Verify before/after Normandy *bocage*, Kent fields, and forested hill captures, LOD transitions, zero allocations, and `+0.5 ms` `High` GPU budget.
+2. [x] Tier A shader 3D hedgerow ridge normals, lumpy crown relief (`< 3.6 km`, pixel `< 5.5 m`), ragged directional `direct_sun.x` shadows, farm gates, crop-furrow contrast, `--globe` `gd_lat`/`field_photo` sign fix, and Spec 0154 `atmo_fog_lit` wire-up in `terrain_fields.gdshaderinc` & `terrain_common.gdshaderinc`.
+3. [x] Engine-free deterministic `FieldBocageModel.cs` (exact `10,240 m` wrap + analytic Newton preimage + farm gates + emergent trees; `FieldBocageModelTests.cs` using `AllocationProbe.MinAllocatedBytes`) + Tier B worker-threaded `MultiMesh` 3D *bocage* hedge strips, Split-0 shadow proxies & emergent Oak/Elm/Ash/Apple/Lime trees in `ForestStreamer.FieldBocage.cs` / `ForestStreamer.Bocage.cs` / `ForestAssets.Bocage.cs` with IGN Tier B→A handover (`1.55–1.95 km`) and cached-RID `RenderingServer.MultimeshSetBuffer` uploads.
+4. [x] Expand `ForestSpeciesCatalog.cs` / `ForestAssets.Species.cs` / `ForestStreamer.Species.cs` to 11 European species × 3 crown shapes, regional mix tables (England, Normandy, Central Europe, Alps), and seasonal/snow palettes (`ForestSpeciesCatalogTests.cs`).
+5. [x] Upgrade leaf-cluster normal/crown-depth AO/`direct_sun.x` self-occlusion/backlit SSS lighting, unscaled `INSTANCE_CUSTOM.w` height normalization, `atmo_fog_lit`, and IGN trunk fade in `tree.gdshader`, `tree_impostor.gdshader`, `tree_trunk.gdshader`, `tree_shadow.gdshader`, and `ground_clutter.gdshader`.
+6. [x] Upgrade the continuous mid/far forest canopy surface (`terrain_common.gdshaderinc` + deep-interior mid-billboard thinning `> 3.2 km`) with 2-octave crown-dome normal relief, dark crevices, and edge-tree continuity.
+7. [x] Verify before/after Normandy *bocage*, Kent fields, Tyrol valley, and `stratocumulus-broken` captures, zero allocations, and GPU budget (PR #209 `23c1eeacf`; integrated verification on `c388a635d`).
+
+## Results (2026-12-29, PR #209 & integrated `c388a635d`)
+
+- **Tests, size & alloc gates:** `dotnet test` `5,055 / 5,055` passed (`FieldBocageModelTests` 6/6 `0 B` steady-state, `ForestSpeciesCatalogTests`), `dotnet build` 0 warnings/0 errors, `check_licenses.py` / `check_file_sizes.py` (`ForestStreamer.cs` shrank `2,381 -> 2,203`, `ForestAssets.cs` `1,171 -> 1,144`) / `check_docs.py` 0 issues; `./tools/run_gates.sh --only alloc` PASS (`avg_b_per_frame = 57.4`, `living = 57.4`, `0` GCs).
+- **Standalone & integrated verification (Ultra `1920×1080` vs baseline `1cb65c526`):**
+  - `normandy-bocage-200`: full `p1 0.084 -> 0.070` (`0.069` integrated), `std 0.143 -> 0.163` (`0.164` integrated), `gfg_grad +17.5%` (`+18%` integrated), GPU **`4.66 -> 4.01 ms`** (`4.12 ms` integrated, **`-0.54 ms`** faster than baseline!), `0%` crush/clip.
+  - `kent-fields-300` (`std 0.168`, `gfg_grad 0.03489`, GPU `4.22 ms`) and `tyrol-valley` (`std 0.162`, `gfg_grad 0.02853`, GPU `4.23 ms`): 11-species crowns, 3D field hedges, and continuous alpine/lowland canopy verified with `0%` crush/clip.
+  - `stratocumulus-broken` (with `atmo_fog_lit` wired across terrain & foliage): foreground shadowed ground blue veil `B-R` dropped `-87%` standalone and `-> -0.0392` (`gfg grad +61%`) integrated, `p1 0.184 -> 0.122`.
+- **Integrated 4K GPU check (`c388a635d`, `3616×2034` London sideways):** clear `High` `gpu50 = 4.90 ms` (`180.7 fps`), `Ultra` `8.88 ms` (`105.6 fps`), `gc0/1/2 = 1/0/0`.
 
 ## Acceptance and verification
 
@@ -73,10 +82,12 @@ Woods read as one rough, deep, continuous organic canopy, single trees read as v
 
 ## Remaining work
 
-- Steps 2–7 active on `feature/0079-bocage-hedges-and-vegetation-canopy`.
+- Owner blind vote across the integrated captures (if desired under ADR-0040 §1):
+  `python3 tools/photoreal_review.py vote --set L --old ~/.cache/iron-skies/photoreal-leap/baseline --new ~/.cache/iron-skies/photoreal-leap/integrated --out build/review/vote079-L`.
 
 ## Changelog
 
 - 2026-12-23 — Proposed.
 - 2026-12-26 — Baseline IGN transitions, crown-core AO, and 3D meadow/airfield grass shipped in [Spec 0135](0135-vegetation-foliage-and-ground-clutter.md).
-- 2026-12-29 — Activated under [ADR-0067](../adr/0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md) with two-tier 3D *bocage* hedgerow relief (`terrain_fields`/`terrain_common` + `FieldBocageModel` `MultiMesh`), 11-species crown/impostor lighting, and continuous canopy relief.
+- 2026-12-29 — Activated under [ADR-0067](../adr/0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md) (PR #206).
+- 2026-12-29 — Implemented and merged in PR #209 (`23c1eeacf`, including Spec 0154 `atmo_fog_lit` terrain/foliage wire-up) and verified integrated on `c388a635d`.

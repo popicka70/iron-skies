@@ -1,11 +1,13 @@
 ---
-updated: 2026-12-27
+updated: 2026-12-29
 covers:
   - "game/assets/shaders/**"
   - "game/scripts/World/Structure*.cs"
   - "game/scripts/World/Forest*.cs"
   - "game/scripts/World/Detonation*.cs"
   - "game/scripts/World/Shockwave*.cs"
+  - "game/scripts/World/OpticalFinishCompositorEffect.cs"
+  - "game/scripts/World/PhysicalAtmosphere.cs"
   - "game/scripts/World/TargetDestructionAnimator*.cs"
   - "game/scripts/World/EntityDestructionFx.cs"
   - "game/scripts/World/FarTerrainLod.cs"
@@ -13,6 +15,8 @@ covers:
   - "game/scripts/World/WaterwayStreamer.cs"
   - "game/scripts/GraphicsQuality*.cs"
   - "game/scripts/Main*.cs"
+  - "src/IronSkies.FlightModel/World/FieldBocageModel.cs"
+  - "src/IronSkies.FlightModel/World/ForestSpeciesCatalog.cs"
   - "tools/photoreal_review*"
   - "data/photoreal/**"
 related_adrs:
@@ -28,6 +32,7 @@ related_adrs:
   - "0044"
   - "0045"
   - "0066"
+  - "0067"
 related_specs:
   - "0015"
   - "0029"
@@ -54,6 +59,8 @@ related_specs:
   - "0074"
   - "0075"
   - "0076"
+  - "0079"
+  - "0080"
   - "0088"
   - "0089"
   - "0093"
@@ -62,6 +69,8 @@ related_specs:
   - "0114"
   - "0135"
   - "0137"
+  - "0154"
+  - "0155"
 ---
 
 # Rendering, Frame Pacing & London High Budgets
@@ -72,7 +81,8 @@ Streaming, GPU Early-Z, shader material consolidation, and GC-elimination rules 
 
 - **Zero per-frame LOH or scene-graph hitches:** Streamed structures, forests, landmarks, waterways, terrain chunks, and obstacle prewarm work run asynchronously off the main thread; pool scratch lists and decompression/sample buffers (`ArrayPool<byte>` / `ConcurrentBag<short[]>` / value structs), compact multi-million-entry structure catalogs into reference-free flat arrays (`CompactStructureCatalog`), build large polygon `PolygonEdgeIndex` lazily with `8 B` `short` edges, run `GC.Collect(2, ...)` in `Main.CompactHeapForFlight()` *after* all spawn streamers finish, and hold `GCLatencyMode.SustainedLowLatency` during flight.
 - **Zero idle uniform/cubemap churn:** Dirty-check `WeatherVisualController`, `SkyAtmosphereApplier`, `ProceduralSkyMaterial`, and `TerrainWorld` cached `StringName` uniforms; only update daytime `time_sec` on `sky_atmosphere.gdshader` at night/aurora so Godot Forward+ never re-bakes sky cubemaps per frame.
-- **One atmosphere for sun, sky, haze and exposure ([spec 0075](../specs/0075-physical-atmosphere-and-exposure.md)):** `AtmosphereModel` calculates, `PhysicalAtmosphere` uploads, `atmosphere.gdshaderinc` applies. Never pick a light, fog or ambient colour by hand; change air, clouds or the model. New world shaders include the file and end with `FOG = atmo_fog(...)`; a shader that writes `FOG` ignores environment and volumetric fog. Glowing objects keep constant strength: exposure is already in the natural light. `--legacy-light` shows the old picture for one release.
+- **One atmosphere for sun, sky, haze and exposure ([spec 0075](../specs/0075-physical-atmosphere-and-exposure.md), [ADR-0067](../adr/0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md) / [spec 0154](../specs/0154-photoreal-atmosphere-tonemap-bloom-and-optical-finish.md)):** `AtmosphereModel` calculates, `PhysicalAtmosphere` uploads, `atmosphere.gdshaderinc` applies. Never pick a light, fog or ambient colour by hand; change air, clouds or the model. New world shaders include the file and end with `FOG = atmo_fog_lit(to_frag, ALBEDO, frag_sun);` (reusing `cloud_sun_share` to eliminate the foreground blue haze veil in cloud shadows while keeping `atmo_fog(...)` backward-compatible; a shader that writes `FOG` ignores environment and volumetric fog). `GraphicsQualityModel` locks `AgX` `PhotographicWhite = 6.8` / `PhotographicContrast = 1.64` and wide `Screen` `GlowHdrThreshold = 1.60–1.75` (`GlowNormalized = true`), and `ExposureModel.MeterViewLuminance` uses weighted geometric-mean metering. Glowing objects keep constant strength: exposure is already in the natural light. `--legacy-light` shows the old picture for one release.
+- **Steady-state compositor zero-alloc pitfall (`OpticalFinishCompositorEffect.cs`, Spec 0154 / PR #207):** `OpticalFinishCompositorEffect` (`PostTransparent`, `optical_finish.glsl`, ADR-0015) applies halo-clamped perceptual CAS + subtle exterior-only vignette (`~6.3%`, `0%` in cockpit; disabled on `Low` / `--no-optical-finish`, skips `< 256×144` mirror `SubViewport`, `<= 0.05 ms` Ultra, 6-frame deferred RID retirement). Any steady-state `CompositorEffect` running every frame must **never** call `rd.TextureGetFormat(colorLayer)` per frame — it allocates a `RefCounted` `RDTextureFormat` wrapper (~160×/s at 160 Hz, hidden from headless `--only alloc` because headless disables the pass!). Cache format/copy capability flags keyed on `(colorLayer, fullSize)` with `using` disposal and reset in `DisposeGpuResources()`.
 - **Clouds block only the sun ([spec 0076](../specs/0076-direct-shadows-and-aircraft-light.md)):** a world shader includes `direct_sun.gdshaderinc` and ends with `direct_sun = vec2(sun_factor(world position), SPECULAR);`. Never darken `ALBEDO` for a cloud shadow, and never pass the map per material: `CloudSunlight` publishes it once. `DirectionalLight3D.LightEnergy` is the sun at the camera; code that needs the sun above the clouds uses `PhysicalAtmosphere.MainLightEnergy`.
 - **Shadow cascades follow the aircraft:** `FitFirstShadowCascade` ends the first cascade behind the aircraft in view. Stripes on a wing mean too little `ShadowBias` (below about `0.05`), not a wrong split. Try values with `--shadow-splits a:b:c:bias:normalBias`.
 - **Which light casts shadows:** ask `SkyAtmosphereApplier.SunIsMainLight`, not the sun's height. High up the sun shines after it has set on the ground.
@@ -95,7 +105,7 @@ Streaming, GPU Early-Z, shader material consolidation, and GC-elimination rules 
 - **Per-aircraft work multiplies by traffic and 240 Hz (spec 0111):** 10 us per aircraft and tick is about 0.5 ms of a 60 Hz frame with 14 aircraft. A globe-to-map conversion costs about 1 us, so test the cheap bound first (`IObstacleField.MayHitWithin`), and take no lock on the ground-height path.
 - **A long frame without a cause:** look at `cpu_queue_ms` in the pacing trace first. It is the time the main thread waited for a CPU core because other programs (builds, `opentrack`) held them. Never measure frame times while another session builds.
 - **Ground photorealism Milestone A (ADR-0025 / spec 0043):** `AtmosphericFogModel` (double-only core) starts clear aerial perspective at `<= 1.5 km` (`Curve = 1.55`, `SkyAffect = 0.12`, `AerialPerspective = 0.84`), `SkyAtmosphereModel.ComputeAmbientLight{Color,Energy}` lifts outdoor shadow fill when GI/SSIL is off, `Medium`/`High`/`Ultra` standardize on `AgX`, `terrain_common.gdshaderinc` runs 3-octave (`6.4/32/136.5 m` out to `5.5 km`, normals `3.2 km`) + `682.7 m` rotated midground macro breakup (`1.4–14 km`) + damp water banks, and `river.gdshader` removes the hard `0.10` shore alpha floor (`3608×2030` London `High` sideways `gpu50 = 6.67 ms`, `143.5 fps`, `0` Gen1/Gen2).
-- **Ground photorealism Milestone B1 (ADR-0025 / spec 0044 & spec 0135):** `tree.gdshader`/`tree_impostor.gdshader` use `diffuse_burley`, foliage normal/thickness atlases (`0.62` near / `0.44` impostor) + world-space multi-bough normal breakup, crown-core PBR `AO` (`AO_LIGHT_AFFECT = 0.58`), natural olive/oak European summer deciduous calibration, backlit SSS, and complementary IGN (`ign(FRAGCOORD.xy)`) LOD transitions (eliminating 4×4 Bayer checkerboard stipple); `RoadsideAvenuePlanner` & `ForestStreamer.Bocage.cs` add continuous *bocage* hedgerows + mixed broadleaf trees; `WorldSurfaceWeatherModel` drives wet puddles/snow across terrain, networks, structures, and trees; `GroundClutterRing` (`MaxGrass = 14,000`, `0 B/frame`, strictly `< 270 m AGL`) scatters distance-tiered meadow grass (`GroundClutterModel.ItemsPerCellForDistance`) and graded mown airfield verge grass strictly outside paved runways/shoulders/aprons/perimeter tracks (`GroundClutterModel.IsOnAirfieldHardSurface`) with vertex height tapering + IGN fade.
+- **Ground photorealism Milestone B1 & 3D *bocage*/canopy ([ADR-0025](../adr/0025-ground-photorealism-pipeline.md), [ADR-0067](../adr/0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md), [Spec 0044](../specs/0044-ground-photorealism-milestone-b1.md), [Spec 0135](../specs/0135-vegetation-foliage-and-ground-clutter.md), [Spec 0079](../specs/0079-vegetation-and-canopy.md)):** `ForestSpeciesCatalog` + `ForestAssets.Species.cs` / `ForestStreamer.Species.cs` provide 11 European tree species × 3 multi-bough crown shapes with regional mixes (England/Normandy/Central Europe/Alps) and seasonal palettes; `tree.gdshader`/`tree_impostor.gdshader`/`tree_trunk.gdshader` use `diffuse_burley`, unscaled height normalization (`INSTANCE_CUSTOM.w`), 3D bough-cluster normals, crown-depth PBR `AO` + `direct_sun.x` interior occlusion, backlit SSS, `atmo_fog_lit`, and complementary IGN LOD fades (zero `bayer4`). Rural *bocage* uses a two-tier system matching `terrain_fields.gdshaderinc`'s exact `10,240 m` wrap: Tier A perturbs terrain `NORMAL` (`< 3.6 km`, pixel `< 5.5 m`) with lumpy hedge/crown domes + ragged `direct_sun.x` shadows + 2-octave continuous mid/far forest canopy relief (thinning deep-interior mid billboards `> 3.2 km`), while Tier B runs engine-free `FieldBocageModel.cs` (analytic Newton preimage, farm gates, emergent trees; verified `0 B` steady-state via `AllocationProbe.MinAllocatedBytes`, never bare `GC.GetAllocatedBytesForCurrentThread()`) in `ForestStreamer.FieldBocage.cs` with IGN Tier B→A handover (`1.55–1.95 km`) and cached-RID `RenderingServer.MultimeshSetBuffer` uploads (`57.4 B/f`, `0` GCs). `GroundClutterRing` (`MaxGrass = 14,000`, `0 B/frame`, `< 270 m AGL`) scatters tiered meadow and mown airfield-verge grass strictly outside hard surfaces.
 - **Ground photorealism Milestone B2 (ADR-0025 / spec 0045):** `TerrainGroundMaskCache` maintains a zero-alloc `7×7` sliding `Texture2DArray` of `512×512` mipmapped `RGBA8` masks (`TerrainWorld` + `StructureStreamer` worker rasterization); `terrain_common.gdshaderinc` expands to 10 detail slices (`8_urban_residential`, `9_urban_industrial`), suppresses Sentinel-2 modern white-roof ghosts while guarding `local_weight` runways, grounds buildings with `gm.r` contact-AO cradles, softens road verges (`gm.b` + slice 7), applies permeability-aware rain wetness/puddles (matte open meadows with sparse flat-hollow storm puddles vs wet paved yards/roads), and applies `10,240 m` periodic `64×160 m` Voronoi parcel rational-rotated (`0°`, `90°`, `±36.87°`) arable furrows (`3608×2030` London `High` sideways `gpu50 = 6.69 ms`, `p99 = 7.88 ms`, `143.0 fps`, `gc0/1/2 = 1/0/0`).
 - **Ground photorealism Milestone C1 (ADR-0025 / spec 0046):** `Airfield.cs` reuses `TerrainWorld`'s cached 10-slice `ground_detail` arrays (`TerrainWorld.ApplyGroundDetailOverlay`) so `airfield.gdshader` matches outer shoulder turf micro-detail and keeps wet grass shoulders matte; `structure_common.gdshaderinc` adds patina, flat-roof skylight/seam ribs (`< 1.8 km`), and pitched ridge accents (`0` `discard`/Early-Z); `river.gdshader` adds Beer-Lambert depth absorption, patchy reed/silt banks, and dual-lobe glint; `precipitation.gdshader` softens sky-matched rain streaks; `ground_clutter.gdshader` adds meadow/straw patch variety and matte wet grass (`3608×2030` London `High` sideways `gpu50 = 6.72 ms`, `p99 = 7.89 ms`, `143.3 fps`, `gc0/1/2 = 1/0/0`).
 - **Fields and ground plans (spec 0077, replaces the parcels of spec 0047):** `terrain_fields.gdshaderinc` gives every rural place one field, crop and hedge; crop odds and brightness come from the photograph at the middle of the field. `GroundPlanComposer` draws gardens, yards and pavements of a 2 km cell on a worker, `TerrainGroundPlanCache` shows 7×7 of them (`Low` none, `Medium` half size). Look at one cell with `tools/ground_plan_preview`. Patterns must repeat after 10,240 m (wrap of the render origin), and a change of the plan changes the hash in `GroundPlanComposerTests`. New ground without fields (a new kind of airfield, a camp) must be added to `field_gap()`.
@@ -140,6 +150,8 @@ Streaming, GPU Early-Z, shader material consolidation, and GC-elimination rules 
   - `MuzzleFlashVisualModel` derives mount archetypes A–G deterministically from `WeaponDefinition` metadata (zero fleet JSON edits), quenches forward flash reach by `1 - 0.55 * clamp(V_TAS/150, 0, 1.4)`, holds daylight flashes to `<= 16 ms` (`<= 12 %` opacity on recessed wing ports, `0.0` daylight `OmniLight3D` energy in `CombatLightingModel`) with a dedicated `MaxCorditePuffs = 256` aft-swept cordite smoke ring (`SpitfireCombatFx.Weapons.cs`, separate from engine fire's `MaxPlumes = 96`), and ramps into compact `20–32 ms` sheared flashes + warm bounce light + `3–8` powder embers/shot at night (`GunnerVisual.cs` shares the same archetype-F shader + crossflow shearing + turret cordite ring).
   - `TracerVisualModel` + single-quad `tracer_streak.gdshader` / `tracer_smoke.gdshader` (`CombatVisual.Tracers.cs`) replace legacy additive `px_expand` with a 1080p-normalized angular screen-space floor (`max(w_world, px_min * dist_taper * max(1.0, VIEWPORT_SIZE.y / 1080.0) * meters_per_px)`) so tracers keep identical angular readability across 1080p/1440p/4K displays without piling into blobs at `400–600 m` convergence, monotonically scaling world width, `px_min`, single-applied `HdrMultiplier` (never double-multiplied in shader), halo radius, pure AgX-safe national pyrotechnic primaries (`Red = (1.0, 0.05, 0.01)`), and sun-lit smoke width/duration across `7.7 < 12.7 < 15 < 20 < 23 < 30 < 37 mm` with `tau = 0.024 s` shutter (clamped behind muzzle). Fixed guns, defensive gunners (`TryGetProjectileBallistics`), and remote MP tracers all share `_calibratedTracers`.
   - `BallisticImpactFxModel` + `ballistic_impact_fx.gdshader` (`CombatVisual.Impacts.cs`) route Spec 0092's `ProjectileImpactEvent` into 5 distinct pooled modes (AP sparks, Incendiary white-blue/amber flash + white tuft, 13/15/20 mm HE dark burst + flash core, 30 mm *Minengeschoss* 2.8–4.0 m dark blast cloud, and spherical *Zerleger* `AirburstPuff` — never vertical ground dirt in mid-air). `CombatVisual.cs` dropped to `<= 500` lines and was pruned from `file_size_baseline.json`.
+
+- **Photoreal finish integrated 4K budgets ([ADR-0067](../adr/0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md), PRs #206–#210, `c388a635d`):** With all four pillars active (Spec 0154 shadow-aware `atmo_fog_lit` + AgX `6.8/1.64` + `OpticalFinishCompositorEffect` + urban contact/eave AO, Spec 0155 sculpted clouds + skylight/reflection atlas, Spec 0079 two-tier 3D *bocage* + 11-species canopy, Spec 0080 unified aircraft/cockpit PBR), London cockpit sideways at `3616×2034` measures: clear `High` **`gpu50 = 4.90 ms`** (`180.7 fps`, ceiling `8.5 ms`), clear `Ultra` **`8.88 ms`** (`105.6 fps`, ceiling `16.0 ms`), storm `High` **`5.60 ms`** (`+0.70 ms` cloud delta vs `3.0 ms`), storm `Ultra` **`9.92 ms`** (`+1.04 ms` vs `4.0 ms`), `gc0/1/2 = 1/0/0`, `repeat` luma diff `0.0002 / 255`, and `8/8` `photoreal_review` visual wins (`normandy-bocage-200` `-0.54 ms` faster than baseline, `stratocumulus-broken` sky `grad 2.66×` & `-100%` foreground cyan veil).
 
 ## Key Entry Points
 

@@ -1,7 +1,7 @@
 # 0083 — Cloud shapes for every type and real layers
 
-**Status:** implemented, vote and naming test open
-**Updated:** 2026-12-24
+**Status:** implemented, vote and naming test open (underside relief & noon contrast extended in [0155](0155-volumetric-cloud-underside-relief-silver-lining-and-skylight.md))
+**Updated:** 2026-12-29
 **Area:** rendering, atmosphere
 
 > **Related:** [ADR-0041](../adr/0041-living-weather-and-cloud-light.md) step W2 and its stop rule,
@@ -88,12 +88,13 @@ were blank, cirrus was one flat sheet and white specks sat on cloud edges.
 
 ## Remaining work
 
-- Owner: naming test and blind vote. The command is in spec 0084.
+- Owner: naming test and blind vote. The command is in spec 0084 (and [spec 0155](0155-volumetric-cloud-underside-relief-silver-lining-and-skylight.md)).
 - Open points of the plan: 5, 7 (valley fog, with spec 0086), 8 (rolls), 9, 10, 11, 12.
-- Stratocumulus seen from close below is still plain; lit sides of heaps have little contrast at noon.
-- Shimmer in a fast roll was not measured; two views of 100 and 140 frames in straight flight have no jumps.
+- Plain stratocumulus undersides and low noon heap contrast are now addressed in [spec 0155](0155-volumetric-cloud-underside-relief-silver-lining-and-skylight.md) (PR #208; `stratocumulus-broken` sky `grad` `2.66–2.79×`, `repeat` diff `0.0002 / 255`).
+- Shimmer in a fast roll was not measured; straight-flight and `repeat` captures have no jumps.
 
 ## Changelog
 
 - 2026-12-23 — Proposed.
 - 2026-12-24 — Shapes, test scene, noise and search for the surface rewritten.
+- 2026-12-29 — Underside billow relief, thickness pockets, and noon lobe contrast implemented in [spec 0155](0155-volumetric-cloud-underside-relief-silver-lining-and-skylight.md) (PR #208).
