@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cg2w78gklctmi"
-path="res://.godot/imported/i16_cockpit_metal_orm.png-09ff43dbeead7297a55eb245fb582aa6.ctex"
+uid="uid://dstm002h2b243"
+path="res://.godot/imported/i16_cockpit_wall_alb.png-7606c110a35569916c4a5a4cb4817288.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "9c83a6d95e5b915b820cda28b88f7e78"
+"md5": "a0b4fcad2bb3af8a492bf9d5091aab4d"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/i16/model/i16_cockpit_metal_orm.png"
-dest_files=["res://.godot/imported/i16_cockpit_metal_orm.png-09ff43dbeead7297a55eb245fb582aa6.ctex"]
+source_file="res://assets/aircraft/i16/model/i16_cockpit_wall_alb.png"
+dest_files=["res://.godot/imported/i16_cockpit_wall_alb.png-7606c110a35569916c4a5a4cb4817288.ctex"]
 
 [params]
 

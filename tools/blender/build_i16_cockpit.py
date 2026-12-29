@@ -1,29 +1,27 @@
-"""Build the showcase Polikarpov I-16 Type 24 ("Ishak") hero 3D open cockpit (Spec 0117).
+"""Build the showcase Polikarpov I-16 Type 24 ("Ishak") hero 3D open cockpit (Spec 0149).
 
 Refitted directly to `i16_lod0.glb` exterior BVHs (`FuselageFront`, `FuselageCenter`,
-`FuselageRear`, `Canopy`) with zero exterior hull penetration and zero floating parts:
-- Authentic wooden birch-plywood monocoque (`shpon`) cabin shell with curved laminated
-  wood stringer ribs, A-14 steel-grey floor pan, channel ribs, torque tunnel, forward
-  firewall, aft bulkhead, and iconic padded brown leather open-cockpit coaming rim &
-  headrest bolster over an 8.5 mm armoured steel seat backrest.
-- Authentic open-cockpit 2-bay wrap-around windscreen (`ArmourPane` flat center pane,
-  `QuarterPanes` forward side cheeks, `HoodPane` aft wrap-around slipstream bay) ending
-  cleanly open ahead of the pilot's head with completely unobstructed open sky overhead,
-  framed by thin swept A-14 U-channel arches & mullions hugging exterior `Canopy` < 4 mm.
-- Centered PAK-1 VVS reflector gunsight on the pilot eye boreline (`ReflectorPane`
-  UV-mapped for `cockpit_gunsight.gdshader`), corner-ear clips, folded sun filter, and
-  clear -2.26 deg over-nose view.
-- 2048x2048 7x7 VVS metric Shvetsov M-63 dial & placard atlas calibrated 1:1 to
-  `FighterCockpit.cs` `Fit.VvsFighter` (US-800 50-800 km/h, AGP-2 horizon + slip ball,
-  VR-30 +-30 m/s, VD-12 100m/km altimeter, KI-11 compass, TE-22 0-3500 RPM, MV-16
-  300-1600 mmHg boost, live TCT-9 0-300 C radial cylinder head temp via `NeedleCoolant`,
-  TUE-48 0-120 C oil temp, 0-192 kg fuel, AChS-1 clock, EM-10 oil pressure, 50 atm air).
-- Iconic starboard-sidewall manual cable undercarriage hand-crank (`GearLever`), port
-  M-63 triple throttle/prop/mixture quadrant, spoked `ElevatorTrimWheel`, mechanical
-  `FlapLever`, radial cowl-shutter wheel, I-16 `ControlColumn`, and cast VVS pedals.
-- 512x512 seamless procedural PBR albedo + normal + ORM maps (crinkle black, birch
-  plywood, A-14 steel grey, brushed steel, stitched brown leather, vulcanized rubber)
-  + baked vertex `ContactAO`.
+`FuselageRear`, `Canopy`) with zero exterior hull penetration, zero floating parts, and
+watertight aft headrest fairing & forward glare deck closure:
+- Authentic VVS A-14 steel blue-grey painted monocoque cabin shell (`shpon`) with tubular
+  steel fuselage longerons, welded diagonal side truss, curved transverse ring frames,
+  watertight forward glare deck with twin ShKAS deck openings & riveted metallic dive-angle
+  arc strip, subtle yellow-ochre lower forward fuel tank, and hinged drop-down padded side
+  entry doors with brown leather elbow bolsters & dual steel latch knobs.
+- Authentic single-piece smooth horseshoe curved open-cockpit windscreen (`ArmourPane`
+  forward bay + `HoodPane` aft brow, zero diagonal front mullions, zero octagonal creases)
+  framed by slender riveted satin A-14 arches & sill channels (`bar_ends = 0`).
+- 1941 Oborongiz Фиг. 124 bell-arched scalloped matte-black crinkle instrument panel with
+  central bottom chin lobe, live Turn-and-Bank (`NeedleTurn` + `SlipBall`), cylindrical
+  square-window `КИ-11` compass (`DirectionCard`), cast-aluminum `ПМ-1` magneto, 2x3
+  `ЭЛЕКТРОСВЕТ` switchbox, subtle flush gear jewel lamps, and compact cylindrical `PAK-1`
+  reflector sight (`ReflectorPane` centered 0.00 mm on pilot eye boreline).
+- Signature raised olive-green riveted central floor tunnel, stirrup rudder pedals with
+  steel toe loops & leather straps, iconic olive-green oval-loop `ControlColumn`, bare
+  riveted aluminum parachute-well bucket seat (`Фиг. 125`) with curved 8.5 mm armor backrest
+  and naturally draped flat canvas harness, port tubular-truss steel triple quadrant &
+  spoked trim wheel, and starboard vertical olive-green manual cable landing-gear winch
+  (`GearLever`), twin forward cable pulleys, and sky-blue KPA-3 oxygen system & 4 L bottle.
 
 100% original geometry & procedural textures (Protected ADR-0015).
 """
@@ -32,20 +30,32 @@ from __future__ import annotations
 
 import argparse
 import math
-import random
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 _GEN_MAPS_MODE = "--gen-maps-dir" in sys.argv
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from i16_cockpit_panel import (  # noqa: E402
+    ATLAS_CELL,
+    ATLAS_COLS,
+    ATLAS_SIZE,
+    ATLAS_SLOTS,
+    CARD_AUDIT_ID,
+    I16_BEZEL_CODE,
+    I16_PLACARDS,
+    build_panel_and_sight,
+    generate_i16_atlas,
+)
+
 if not _GEN_MAPS_MODE:
     import bmesh
     import bpy
     from mathutils import Matrix, Vector
     from mathutils.bvhtree import BVHTree
 
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
     from aircraft_common import (  # noqa: E402
         box,
         cylinder,
@@ -59,25 +69,15 @@ if not _GEN_MAPS_MODE:
         reset_scene,
         tube_from_points,
     )
-    from build_bf109_cockpit import (  # noqa: E402
-        cable_loom,
-        knurled_handwheel,
-    )
     from build_i16 import (  # noqa: E402
-        ARMOUR_HW_BOT,
-        ARMOUR_HW_TOP,
-        ARMOUR_Y_BOT,
-        ARMOUR_Y_TOP,
-        ARMOUR_Z_BOT,
-        ARMOUR_Z_TOP,
         WS_AFT_Y,
         WS_FOOT_Y,
         WS_MID_Y,
         interp_windscreen,
+        windscreen_brow_seam,
         windscreen_ring,
     )
     from build_me262_cockpit import (  # noqa: E402
-        hinged_sun_filter,
         rivet_polyline,
         tier2_instrument,
     )
@@ -91,333 +91,23 @@ if not _GEN_MAPS_MODE:
         set_card_uvs,
         unregistered_atlas_objects,
     )
-    from gunsight_geometry import corner_ear  # noqa: E402
+    from i16_cockpit_consoles import (  # noqa: E402
+        build_consoles,
+        build_floor_pedals_stick_and_seat,
+    )
 
 
 # ---------------------------------------------------------------------------
-# 2048x2048 VVS Polikarpov I-16 Type 24 (Shvetsov M-63) Dial & Placard Atlas
+# Procedural 512x512 Seamless PBR Surface Maps (Authentic VVS A-14 / 4BO / Leather)
 # ---------------------------------------------------------------------------
-
-ATLAS_SIZE = 2048
-ATLAS_CELL = 292
-ATLAS_COLS = 7
-CARD_AUDIT_ID = "i16"
-ART_PX = 512
-
-I16_BEZEL_CODE: dict[str, str] = {
-    "Rpm": "yellow",
-    "Boost": "yellow",
-    "Coolant": "oxide",
-    "OilTemp": "oxide",
-    "Fuel": "red",
-    "OilPressure": "oxide",
-    "AirPressure": "steel",
-}
-
-# (title, unit, marks, angles_cw_from_12, minor_divisions)
-# Calibrated 1:1 with FighterCockpit.cs Fit.VvsFighter (with coolantMaxC=220 -> 0..300 C CHT)!
-I16_DIALS: dict[str, tuple] = {
-    "Airspeed": (
-        "СКОРОСТЬ", "км/ч",
-        (50, 100, 150, 200, 300, 400, 500, 600, 700, 800),
-        (-144, -132, -116, -96, -54, -12, 30, 72, 112, 150),
-        2,
-    ),
-    "Horizon": ("", "", (), (), 1),
-    "Climb": (
-        "ВАРИОМЕТР", "м/с",
-        (30, 20, 10, 5, 0, 5, 10, 20, 30),
-        (-139, -107, -71, -43, 0, 43, 71, 107, 139),
-        2,
-    ),
-    "Altitude": ("ВЫСОТА", "100 м", tuple(range(10)), tuple(range(0, 360, 36)), 5),
-    "AltitudeThousands": ("", "км", tuple(range(10)), tuple(range(0, 360, 36)), 2),
-    "Direction": ("КУРС", "", (), (), 1),
-    "Compass": ("", "", ("С", 3, 6, "В", 12, 15, "Ю", 21, 24, "З", 30, 33), tuple(range(0, 360, 30)), 3),
-    "Rpm": (
-        "ОБОРОТЫ", "об/мин ×100",
-        (0, 5, 10, 15, 20, 25, 30, 35),
-        (-135, -96.4, -57.9, -19.3, 19.3, 57.9, 96.4, 135),
-        5,
-    ),
-    "Boost": (
-        "НАДДУВ", "мм рт.ст.",
-        (3, 4, 6, 8, 10, 12, 14, 16),
-        (-135.0, -114.2, -72.7, -31.2, 10.4, 51.9, 93.5, 135.0),
-        2,
-    ),
-    # Live M-63 radial cylinder head temperature (TCT-9: 0..300 C mapped via NeedleCoolant!)
-    "Coolant": (
-        "ГОЛОВКИ", "°C",
-        (0, 50, 100, 150, 200, 250, 300),
-        (-135, -90, -45, 0, 45, 90, 135),
-        5,
-    ),
-    "OilTemp": (
-        "МАСЛО", "°C",
-        (0, 20, 40, 60, 80, 100, 120),
-        (-135, -90, -45, 0, 45, 90, 135),
-        2,
-    ),
-    "Fuel": (
-        "БЕНЗИН", "кг",
-        (0, 48, 96, 144, 192),
-        (-135, -67.5, 0, 67.5, 135),
-        4,
-    ),
-    "Clock": ("ЧАСЫ", "АЧС-1", tuple(range(1, 13)), tuple(range(30, 361, 30)), 5),
-    "OilPressure": (
-        "ДАВЛ.МАСЛА", "кг/см²",
-        (0, 2, 4, 6, 8, 10),
-        (-135, -81, -27, 27, 81, 135),
-        2,
-    ),
-    "AirPressure": (
-        "ВОЗДУХ", "кг/см²",
-        (0, 10, 20, 30, 40, 50),
-        (-135, -81, -27, 27, 81, 135),
-        2,
-    ),
-}
-
-I16_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
-    "Airspeed": [(82, 150, (206, 46, 36))],
-    "Rpm": [(-19, 34, (64, 158, 74)), (34, 44, (214, 168, 48)), (44, 135, (206, 46, 36))],
-    "Boost": [(-52, 8, (64, 158, 74)), (8, 28, (214, 168, 48)), (28, 135, (206, 46, 36))],
-    "Coolant": [(-27, 45, (64, 158, 74)), (45, 68, (214, 168, 48)), (68, 135, (206, 46, 36))],
-    "OilTemp": [(-22, 68, (64, 158, 74)), (68, 102, (214, 168, 48)), (102, 135, (206, 46, 36))],
-    "Fuel": [(-135, -96, (206, 46, 36))],
-    "OilPressure": [(-135, -95, (206, 46, 36)), (-54, 40, (64, 158, 74))],
-    "AirPressure": [(-135, -81, (206, 46, 36)), (-27, 135, (72, 156, 84))],
-}
-
-VVS_CODES: dict[str, str] = {
-    "Airspeed": "УС-800",
-    "Altitude": "ВД-12",
-    "Climb": "ВР-30",
-    "Rpm": "ТЭ-22",
-    "Boost": "МВ-16 ×100",
-    "Coolant": "ТЦТ-9",
-    "OilTemp": "ТУЭ-48",
-    "Fuel": "192 кг",
-    "OilPressure": "ЭМ-10",
-    "AirPressure": "50 атм",
-}
-
-I16_PLACARDS: dict[str, tuple[str, str, float, str]] = {
-    "Type": ("И-16 ТИП 24 · М-63", "Vmax 489 км/ч · 2300 об/мин", 4.4, "dark"),
-    "ThrottleQuad": ("ГАЗ · ШАГ АВ-1 · ВЫС.КОРР.", "МАЛ. — ВЗЛЕТН. · ОБЕДН.", 4.4, "dark"),
-    "Trim": ("ТРИММЕР Р.В.", "ПИКИР.  /  КАБРИР.", 3.6, "dark"),
-    "Flap": ("ПОСАД. ЩИТКИ", "УБРАНО  ·  ВЫПУЩЕНО", 3.6, "dark"),
-    "Gear": ("ШАССИ", "УБР.  ·  ВЫП.", 3.6, "dark"),
-    "GearCrank": ("ЛЕБЕДКА ШАССИ", "44 ОБОРОТА · СТОПОР", 3.8, "red"),
-    "CowlShutters": ("ЖАЛЮЗИ КАПОТА", "ОТКР.  /  ЗАКР. М-63", 3.8, "dark"),
-    "Weapons": ("2× ШВАК 20 · 2× ШКАС · РС-82", "СБРОС · ОГОНЬ · ЗАЛП", 4.2, "red"),
-    "Electrical": ("ЭЛЕКТРОЩИТОК", "МАГНЕТО 0·1·2·1+2 · АЗС", 4.4, "dark"),
-    "Ignition": ("ЗАПУСК М-63", "ВОЗДУХ · МАГНЕТО · ЗАЛИВКА", 3.8, "red"),
-}
-
-ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(I16_DIALS)}
-ATLAS_SLOTS.update({k: i for i, k in enumerate(I16_PLACARDS, len(ATLAS_SLOTS))})
-assert len(ATLAS_SLOTS) <= ATLAS_COLS * ATLAS_COLS
-
-NOTO_FONT = Path(__file__).resolve().parents[2] / "game/assets/fonts/NotoSans-Regular.ttf"
-
-
-def _load_pil_font(size: int):
-    from PIL import ImageFont
-
-    if NOTO_FONT.exists():
-        return ImageFont.truetype(str(NOTO_FONT), size)
-    from cockpit_card_audit import load_font
-
-    return load_font(size)
-
-
-def _draw_radial_bezel_shadow(tile, c: float) -> None:
-    px = tile.load()
-    inv_c = 1.0 / c
-    for y in range(ART_PX):
-        dy = (y - c) * inv_c
-        dy2 = dy * dy
-        for x in range(ART_PX):
-            dx = (x - c) * inv_c
-            r = math.sqrt(dx * dx + dy2)
-            if r > 0.74:
-                t = min(1.0, (r - 0.74) / 0.26)
-                shade = 1.0 - 0.46 * (t * t)
-            else:
-                shade = 1.0 + 0.05 * (1.0 - r / 0.74)
-            bezel_dir = max(0.0, (-dx * 0.35 - dy * 0.85))
-            if r > 0.80:
-                t2 = min(1.0, (r - 0.80) / 0.20)
-                shade *= 1.0 - 0.20 * t2 * bezel_dir
-            r0, g0, b0 = px[x, y]
-            px[x, y] = (
-                max(0, min(255, int(r0 * shade))),
-                max(0, min(255, int(g0 * shade))),
-                max(0, min(255, int(b0 * shade))),
-            )
-
-
-def generate_i16_atlas(path: str) -> None:
-    """Paint the crisp 2048x2048 7x7 VVS I-16 Type 24 metric dial & placard atlas."""
-    from PIL import Image, ImageDraw
-
-    atlas = Image.new("RGB", (ATLAS_SIZE, ATLAS_SIZE), (18, 21, 24))
-    fonts = {s: _load_pil_font(s) for s in (16, 18, 20, 22, 24, 26, 28, 30, 34, 36, 38, 42)}
-
-    def paste_tile(slot: int, tile) -> None:
-        atlas.paste(
-            tile.resize((ATLAS_CELL, ATLAS_CELL), Image.Resampling.LANCZOS),
-            ((slot % ATLAS_COLS) * ATLAS_CELL, (slot // ATLAS_COLS) * ATLAS_CELL),
-        )
-
-    c = ART_PX * 0.5
-
-    def dial_pt(angle_deg: float, radius: float) -> tuple[float, float]:
-        a = math.radians(angle_deg)
-        return c + radius * math.sin(a), c - radius * math.cos(a)
-
-    for idx, (name, spec) in enumerate(I16_DIALS.items()):
-        rng = random.Random(idx * 116 + 1941)
-        coarse = Image.new("L", (48, 48))
-        coarse.putdata([rng.randrange(16, 25) for _ in range(48 * 48)])
-        fine = Image.new("L", (160, 160))
-        fine.putdata([rng.randrange(0, 5) for _ in range(160 * 160)])
-        base_l = coarse.resize((ART_PX, ART_PX), Image.Resampling.BICUBIC)
-        fine_l = fine.resize((ART_PX, ART_PX), Image.Resampling.BILINEAR)
-        tile = Image.new("RGB", (ART_PX, ART_PX))
-        bpx, fpx, tpx = base_l.load(), fine_l.load(), tile.load()
-        for yy in range(ART_PX):
-            for xx in range(ART_PX):
-                v = bpx[xx, yy] + fpx[xx, yy] - 2
-                tpx[xx, yy] = (max(10, v - 1), max(12, v + 1), max(14, v + 2))
-
-        draw = ImageDraw.Draw(tile)
-        ink = (232, 242, 214)
-        muted = (166, 178, 156)
-        label, unit, marks, angles, divisions = spec
-
-        draw.ellipse((c - 226, c - 226, c + 226, c + 226), outline=(54, 62, 66), width=2)
-        for a0, a1, col in I16_ARCS.get(name, ()):
-            draw.arc((c - 228, c - 228, c + 228, c + 228), a0 - 90, a1 - 90, fill=col, width=11)
-
-        for j, (mark, angle) in enumerate(zip(marks, angles)):
-            draw.line((dial_pt(angle, 224), dial_pt(angle, 188)), fill=ink, width=8)
-            if str(mark):
-                if name in {"Airspeed", "Boost", "Coolant"}:
-                    fsize, rad_txt = 26, 150
-                elif name == "Fuel":
-                    fsize, rad_txt = 28, 148
-                elif len(marks) <= 7:
-                    fsize, rad_txt = 34, 152
-                else:
-                    fsize, rad_txt = 28, 152
-                draw.text(dial_pt(angle, rad_txt), str(mark), font=fonts[fsize], fill=ink, anchor="mm")
-            if j + 1 < len(angles) or name in {"Altitude", "AltitudeThousands", "Compass", "Clock"}:
-                end = angles[j + 1] if j + 1 < len(angles) else (angles[0] + 360)
-                if end > angle:
-                    for k in range(1, divisions):
-                        sub = angle + (end - angle) * k / divisions
-                        is_half = (divisions % 2 == 0 and k == divisions // 2)
-                        r_in = 196 if is_half else 206
-                        draw.line(
-                            (dial_pt(sub, 223), dial_pt(sub, r_in)),
-                            fill=ink if is_half else muted,
-                            width=5 if is_half else 3,
-                        )
-
-        if name not in {"Horizon", "Direction", "Compass", "AltitudeThousands"}:
-            for sx, sy in ((c - 28, c + 48), (c + 28, c + 48)):
-                draw.ellipse((sx - 6, sy - 6, sx + 6, sy + 6), fill=(46, 52, 56), outline=(86, 92, 96), width=1)
-                draw.line((sx - 4, sy - 2, sx + 4, sy + 2), fill=(16, 18, 20), width=2)
-
-        if label:
-            f_lbl = fonts[22 if len(label) > 8 else 28]
-            draw.text((c, 188), label, font=f_lbl, fill=ink, anchor="mm")
-        if unit:
-            draw.text((c, 326), unit, font=fonts[22], fill=muted, anchor="mm")
-        if name in VVS_CODES:
-            draw.text((c, 392), VVS_CODES[name], font=fonts[16], fill=(122, 134, 126), anchor="mm")
-
-        if name == "Horizon":
-            draw.arc((44, 44, 468, 468), 200, 340, fill=ink, width=6)
-            for ang in (-60, -45, -30, -15, 0, 15, 30, 45, 60):
-                w_l = 6 if ang in (-30, 0, 30) else 4
-                r_in = 184 if ang == 0 else 192
-                draw.line((dial_pt(ang, 214), dial_pt(ang, r_in)), fill=ink, width=w_l)
-            draw.polygon([(c, 50), (c - 10, 68), (c + 10, 68)], fill=ink)
-
-        elif name == "Direction":
-            draw.ellipse((c - 186, c - 186, c + 186, c + 186), fill=(16, 20, 22), outline=muted, width=4)
-            draw.polygon([(c, 68), (c - 9, 86), (c + 9, 86)], fill=ink)
-
-        elif name == "Compass":
-            draw.ellipse((c - 126, c - 126, c + 126, c + 126), outline=(66, 74, 76), width=2)
-            for ang in (0, 90, 180, 270):
-                draw.line((dial_pt(ang, 126), dial_pt(ang, 48)), fill=(112, 124, 116), width=3)
-            draw.line((dial_pt(0, 134), dial_pt(0, 42)), fill=(232, 244, 212), width=6)
-
-        elif name == "Altitude":
-            draw.rounded_rectangle((c + 56, c - 26, c + 144, c + 26), radius=8, fill=(32, 38, 42), outline=muted, width=3)
-            draw.text((c + 100, c), "760", font=fonts[20], fill=ink, anchor="mm")
-
-        elif name in {"OilPressure", "AirPressure", "Clock"}:
-            ang_park = {"OilPressure": 12.0, "AirPressure": 68.0, "Clock": 312.0}[name]
-            px1, py1 = dial_pt(ang_park, 178)
-            px0, py0 = dial_pt(ang_park + 180, 38)
-            draw.line((px0, py0, px1, py1), fill=ink, width=8)
-            draw.ellipse((c - 14, c - 14, c + 14, c + 14), fill=(36, 40, 42), outline=ink, width=3)
-            if name == "Clock":
-                draw.ellipse((c - 58, c + 36, c + 58, c + 152), outline=muted, width=3)
-                draw.line((c, c + 94, c + 24, c + 64), fill=ink, width=4)
-
-        _draw_radial_bezel_shadow(tile, c)
-        paste_tile(idx, tile)
-
-    from cockpit_card_audit import WIDE_STRIP_ASPECT, fit_font, letterbox_square, strip_size, wide_strip
-
-    for name, (l1, l2, aspect, style) in I16_PLACARDS.items():
-        slot = ATLAS_SLOTS[name]
-        w_px, h_px = strip_size(aspect)
-        bg_map = {
-            "dark": (26, 30, 34),
-            "red": (124, 26, 22),
-            "yellow": (146, 112, 24),
-            "blue": (30, 66, 98),
-        }
-        fg_map = {
-            "dark": ((234, 240, 224), (178, 188, 176), (138, 148, 154)),
-            "red": ((248, 242, 232), (228, 208, 198), (220, 200, 190)),
-            "yellow": ((22, 22, 20), (42, 38, 26), (62, 54, 34)),
-            "blue": ((236, 242, 246), (192, 212, 228), (168, 194, 214)),
-        }
-        bg = bg_map[style]
-        fg1, fg2, brd = fg_map[style]
-        strip = Image.new("RGB", (w_px, h_px), bg)
-        d = ImageDraw.Draw(strip)
-        d.rounded_rectangle((8, 8, w_px - 8, h_px - 8), radius=12, outline=brd, width=5)
-        for rx, ry in ((24, 24), (w_px - 24, 24), (24, h_px - 24), (w_px - 24, h_px - 24)):
-            d.ellipse((rx - 7, ry - 7, rx + 7, ry + 7), fill=brd, outline=(18, 20, 22), width=2)
-        f1 = fit_font(_load_pil_font, d, l1, max(18, int(h_px * 0.30)), w_px - 88)
-        f2 = fit_font(_load_pil_font, d, l2, max(14, int(h_px * 0.21)), w_px - 88)
-        d.text((w_px * 0.5, h_px * 0.34), l1, font=f1, fill=fg1, anchor="mm")
-        d.line((44, h_px * 0.56, w_px - 44, h_px * 0.56), fill=brd, width=2)
-        d.text((w_px * 0.5, h_px * 0.76), l2, font=f2, fill=fg2, anchor="mm")
-        if aspect >= WIDE_STRIP_ASPECT:
-            strip = wide_strip(_load_pil_font, (w_px, h_px), l1, l2, strip.getpixel((0, 0)), fg1, brd)
-        paste_tile(slot, letterbox_square(strip, strip.getpixel((0, 0))))
-
-    atlas.save(path)
 
 
 def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
-    """Synthesize seamless 512x512 procedural PBR maps for the wooden-monocoque I-16 open cockpit."""
+    """Synthesize seamless 512x512 procedural PBR maps for the I-16 Type 24 open cockpit."""
     import numpy as np
     from PIL import Image
 
-    rng = np.random.default_rng(1941016)
+    rng = np.random.default_rng(19410162)
     n = 512
 
     def _tile_noise(scale: int) -> np.ndarray:
@@ -430,67 +120,61 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
         dx = (np.roll(h, -1, axis=1) - np.roll(h, 1, axis=1)) * 0.5 * strength
         dy = (np.roll(h, -1, axis=0) - np.roll(h, 1, axis=0)) * 0.5 * strength
         nz = np.ones_like(h)
-        nx, ny = -dx, dy  # OpenGL: green points up, array rows run down
+        nx, ny = -dx, dy
         inv = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz)
         rgb = np.stack([(nx * inv * 0.5 + 0.5), (ny * inv * 0.5 + 0.5), (nz * inv * 0.5 + 0.5)], axis=-1)
         return np.clip(rgb * 255.0, 0, 255).astype(np.uint8)
 
-    yy, xx = np.mgrid[0:n, 0:n]
+    yy, _xx = np.mgrid[0:n, 0:n]
 
-    # 1. VVS Matte Dark-Charcoal Crinkle-Enamel Instrument Panel (#262a2e)
-    crinkle_h = 0.55 * _tile_noise(160) + 0.35 * _tile_noise(96) + 0.20 * _tile_noise(32)
+    # 1. VVS Fine Matte Black Crinkle-Enamel Instrument Panel (#1c1f22)
+    crinkle_h = 0.55 * _tile_noise(192) + 0.30 * _tile_noise(96) + 0.15 * _tile_noise(32)
     crinkle_albedo = np.zeros((n, n, 3), dtype=np.uint8)
-    crinkle_albedo[..., 0] = np.clip(36 + crinkle_h * 20, 18, 60)
-    crinkle_albedo[..., 1] = np.clip(40 + crinkle_h * 20, 22, 64)
-    crinkle_albedo[..., 2] = np.clip(44 + crinkle_h * 22, 26, 70)
-    crinkle_nrm = _height_to_normal(crinkle_h, 3.1)
+    crinkle_albedo[..., 0] = np.clip(27 + crinkle_h * 16, 14, 46)
+    crinkle_albedo[..., 1] = np.clip(30 + crinkle_h * 16, 16, 50)
+    crinkle_albedo[..., 2] = np.clip(33 + crinkle_h * 18, 18, 54)
+    crinkle_nrm = _height_to_normal(crinkle_h, 3.3)
     crinkle_orm = np.zeros((n, n, 3), dtype=np.uint8)
     crinkle_orm[..., 0] = 255
-    crinkle_orm[..., 1] = np.clip(178 + crinkle_h * 30, 134, 228)
-    crinkle_orm[..., 2] = 18
+    crinkle_orm[..., 1] = np.clip(186 + crinkle_h * 26, 146, 232)
+    crinkle_orm[..., 2] = 16
 
-    # 2. Iconic Polikarpov Varnished Birch-Plywood Monocoque (`shpon`, warm amber-grey over-varnish)
-    grain_raw = rng.normal(0.0, 1.0, (20, 128)).astype(np.float32)
-    grain = np.asarray(
-        Image.fromarray(((grain_raw + 3.0) / 6.0 * 255).clip(0, 255).astype(np.uint8))
-        .resize((n, n), Image.Resampling.BICUBIC),
-        dtype=np.float32,
-    ) / 255.0 - 0.5
-    ring_wave = 0.28 * np.sin((yy * 0.085 + _tile_noise(16) * 8.0) * math.tau / 4.0).astype(np.float32)
-    ply_h = 0.50 * grain + 0.32 * ring_wave + 0.18 * _tile_noise(64)
-    ply_albedo = np.zeros((n, n, 3), dtype=np.uint8)
-    ply_albedo[..., 0] = np.clip(124 + ply_h * 36, 74, 168)
-    ply_albedo[..., 1] = np.clip(98 + ply_h * 30, 58, 138)
-    ply_albedo[..., 2] = np.clip(68 + ply_h * 22, 38, 102)
-    ply_nrm = _height_to_normal(ply_h, 1.45)
-    ply_orm = np.zeros((n, n, 3), dtype=np.uint8)
-    ply_orm[..., 0] = 255
-    ply_orm[..., 1] = np.clip(138 + ply_h * 26, 98, 192)
-    ply_orm[..., 2] = 6
+    # 2. VVS A-14 Painted Steel Blue-Grey Monocoque Interior Shell (#6e808b)
+    # Authentic painted interior matching i16_airworthy34_full_interior.jpg & FHCAM!
+    wall_h = 0.30 * _tile_noise(128) + 0.45 * _tile_noise(32) + 0.25 * _tile_noise(12)
+    wall_albedo = np.zeros((n, n, 3), dtype=np.uint8)
+    wall_albedo[..., 0] = np.clip(104 + wall_h * 20, 74, 134)
+    wall_albedo[..., 1] = np.clip(124 + wall_h * 22, 92, 154)
+    wall_albedo[..., 2] = np.clip(136 + wall_h * 22, 104, 168)
+    wall_nrm = _height_to_normal(wall_h, 1.25)
+    wall_orm = np.zeros((n, n, 3), dtype=np.uint8)
+    wall_orm[..., 0] = 255
+    wall_orm[..., 1] = np.clip(142 + wall_h * 26, 104, 192)
+    wall_orm[..., 2] = 28
 
-    # 3. VVS A-14 Steel-Grey Interior Enamel (#5d6973) for floor, firewall & metal brackets
-    metal_h = 0.25 * _tile_noise(128) + 0.45 * _tile_noise(32) + 0.30 * _tile_noise(12)
-    metal_albedo = np.zeros((n, n, 3), dtype=np.uint8)
-    metal_albedo[..., 0] = np.clip(90 + metal_h * 22, 62, 118)
-    metal_albedo[..., 1] = np.clip(102 + metal_h * 22, 74, 130)
-    metal_albedo[..., 2] = np.clip(112 + metal_h * 24, 84, 142)
-    metal_nrm = _height_to_normal(metal_h, 1.35)
-    metal_orm = np.zeros((n, n, 3), dtype=np.uint8)
-    metal_orm[..., 0] = 255
-    metal_orm[..., 1] = np.clip(146 + metal_h * 28, 108, 198)
-    metal_orm[..., 2] = 36
+    # 3. VVS 4BO / AII Olive-Green Protective Enamel (#586e3e) for Floor Tunnel, Stick & Gear Winch
+    olive_h = 0.30 * _tile_noise(128) + 0.45 * _tile_noise(36) + 0.25 * _tile_noise(14)
+    olive_albedo = np.zeros((n, n, 3), dtype=np.uint8)
+    olive_albedo[..., 0] = np.clip(86 + olive_h * 18, 58, 118)
+    olive_albedo[..., 1] = np.clip(108 + olive_h * 20, 76, 140)
+    olive_albedo[..., 2] = np.clip(60 + olive_h * 14, 38, 86)
+    olive_nrm = _height_to_normal(olive_h, 1.35)
+    olive_orm = np.zeros((n, n, 3), dtype=np.uint8)
+    olive_orm[..., 0] = 255
+    olive_orm[..., 1] = np.clip(134 + olive_h * 26, 98, 184)
+    olive_orm[..., 2] = 32
 
-    # 4. VVS A-14 Satin Structural Windscreen & Seat Frame (#4d5862)
+    # 4. VVS Satin Pale A-14 Windscreen Frame & Tubular Truss (#72828c)
     frame_h = 0.22 * _tile_noise(96) + 0.40 * _tile_noise(24)
     frame_albedo = np.zeros((n, n, 3), dtype=np.uint8)
-    frame_albedo[..., 0] = np.clip(74 + frame_h * 20, 48, 102)
-    frame_albedo[..., 1] = np.clip(85 + frame_h * 20, 58, 114)
-    frame_albedo[..., 2] = np.clip(94 + frame_h * 22, 66, 124)
-    frame_nrm = _height_to_normal(frame_h, 1.15)
+    frame_albedo[..., 0] = np.clip(112 + frame_h * 18, 82, 142)
+    frame_albedo[..., 1] = np.clip(128 + frame_h * 18, 96, 158)
+    frame_albedo[..., 2] = np.clip(138 + frame_h * 20, 104, 168)
+    frame_nrm = _height_to_normal(frame_h, 1.10)
     frame_orm = np.zeros((n, n, 3), dtype=np.uint8)
     frame_orm[..., 0] = 255
-    frame_orm[..., 1] = np.clip(114 + frame_h * 26, 82, 162)
-    frame_orm[..., 2] = 68
+    frame_orm[..., 1] = np.clip(118 + frame_h * 24, 86, 164)
+    frame_orm[..., 2] = 74
 
     # 5. Brushed Steel Hardware
     streak = np.asarray(
@@ -500,34 +184,34 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
     ) / 255.0 - 0.5
     steel_h = 0.55 * streak + 0.35 * _tile_noise(128) + 0.10 * _tile_noise(24)
     steel_albedo = np.zeros((n, n, 3), dtype=np.uint8)
-    steel_albedo[..., 0] = np.clip(124 + steel_h * 34, 74, 170)
-    steel_albedo[..., 1] = np.clip(128 + steel_h * 34, 78, 174)
-    steel_albedo[..., 2] = np.clip(126 + steel_h * 34, 76, 172)
-    steel_nrm = _height_to_normal(steel_h, 1.8)
+    steel_albedo[..., 0] = np.clip(126 + steel_h * 32, 76, 172)
+    steel_albedo[..., 1] = np.clip(130 + steel_h * 32, 80, 176)
+    steel_albedo[..., 2] = np.clip(128 + steel_h * 32, 78, 174)
+    steel_nrm = _height_to_normal(steel_h, 1.75)
     steel_orm = np.zeros((n, n, 3), dtype=np.uint8)
     steel_orm[..., 0] = 255
-    steel_orm[..., 1] = np.clip(92 + steel_h * 36, 56, 148)
-    steel_orm[..., 2] = 210
+    steel_orm[..., 1] = np.clip(90 + steel_h * 34, 54, 144)
+    steel_orm[..., 2] = 212
 
-    # 6. Weathered Brown Open-Cockpit Coaming Leather (#593722)
+    # 6. Rich Stitched Chestnut-Brown Open-Cockpit Leather (#5d3620)
     lth_h = 0.50 * _tile_noise(96) + 0.35 * _tile_noise(40) + 0.15 * _tile_noise(16)
     lth_albedo = np.zeros((n, n, 3), dtype=np.uint8)
-    lth_albedo[..., 0] = np.clip(88 + lth_h * 26, 52, 122)
+    lth_albedo[..., 0] = np.clip(92 + lth_h * 26, 54, 128)
     lth_albedo[..., 1] = np.clip(54 + lth_h * 18, 30, 82)
-    lth_albedo[..., 2] = np.clip(34 + lth_h * 14, 18, 56)
-    lth_nrm = _height_to_normal(lth_h, 2.2)
+    lth_albedo[..., 2] = np.clip(32 + lth_h * 12, 16, 52)
+    lth_nrm = _height_to_normal(lth_h, 2.25)
     lth_orm = np.zeros((n, n, 3), dtype=np.uint8)
     lth_orm[..., 0] = 255
-    lth_orm[..., 1] = np.clip(154 + lth_h * 26, 118, 206)
+    lth_orm[..., 1] = np.clip(148 + lth_h * 26, 112, 198)
     lth_orm[..., 2] = 4
 
     # 7. Ribbed Vulcanized Rubber
     rib = 0.35 * np.sin(yy * (math.tau * 24.0 / n)).astype(np.float32)
     rub_h = rib + 0.45 * _tile_noise(128) + 0.20 * _tile_noise(48)
     rub_albedo = np.zeros((n, n, 3), dtype=np.uint8)
-    rub_albedo[..., 0] = np.clip(28 + rub_h * 12, 16, 46)
-    rub_albedo[..., 1] = np.clip(30 + rub_h * 12, 18, 48)
-    rub_albedo[..., 2] = np.clip(31 + rub_h * 12, 18, 50)
+    rub_albedo[..., 0] = np.clip(26 + rub_h * 10, 14, 42)
+    rub_albedo[..., 1] = np.clip(28 + rub_h * 10, 16, 44)
+    rub_albedo[..., 2] = np.clip(29 + rub_h * 10, 16, 46)
     rub_nrm = _height_to_normal(rub_h, 2.4)
     rub_orm = np.zeros((n, n, 3), dtype=np.uint8)
     rub_orm[..., 0] = 255
@@ -537,8 +221,8 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
     out = {}
     for key, alb, nrm, orm in (
         ("crinkle", crinkle_albedo, crinkle_nrm, crinkle_orm),
-        ("plywood", ply_albedo, ply_nrm, ply_orm),
-        ("metal", metal_albedo, metal_nrm, metal_orm),
+        ("wall", wall_albedo, wall_nrm, wall_orm),
+        ("olive", olive_albedo, olive_nrm, olive_orm),
         ("frame", frame_albedo, frame_nrm, frame_orm),
         ("steel", steel_albedo, steel_nrm, steel_orm),
         ("leather", lth_albedo, lth_nrm, lth_orm),
@@ -598,23 +282,31 @@ def fuselage_outer_x(y: float, z: float, fuse_bvh: BVHTree) -> float:
     return min(0.54, abs(loc.x)) if loc is not None else 0.44
 
 
+def fuselage_crown_z(x: float, y: float, fuse_bvh: BVHTree, fallback: float = 0.74) -> float:
+    """Measure exterior dorsal spine / headrest crown z at (x, y)."""
+    hit, _, _, _ = fuse_bvh.ray_cast(Vector((x, y, 1.35)), Vector((0.0, 0.0, -1.0)), 1.5)
+    if hit is not None and hit.z > 0.30:
+        return hit.z
+    return fallback
+
+
 def fuselage_sill_point(y: float, fuse_bvh: BVHTree) -> tuple[float, float]:
     """Return (half_width, sill_z) of the open cockpit cutout lip at station y."""
     if WS_AFT_Y <= y <= WS_FOOT_Y:
         w, sz, _ = interp_windscreen(y)
         fx = fuselage_outer_x(y, sz - 0.02, fuse_bvh)
         return min(w, fx - 0.008), sz
-    # Aft of windscreen: tapered oval open cockpit cutout lip back to headrest deck (y=-1.68)
     if y < WS_AFT_Y:
-        t = min(1.0, max(0.0, (WS_AFT_Y - y) / max(0.10, WS_AFT_Y - (-1.68))))
-        w = 0.228 * (1.0 - 0.35 * (t * t))
-        sz = 0.562 - 0.032 * t
+        # Open cockpit sill runs cleanly from windscreen aft arch (-1.085) to headrest fairing (-1.62)
+        t = min(1.0, max(0.0, (WS_AFT_Y - y) / max(0.10, WS_AFT_Y - (-1.64))))
+        w = 0.228 * (1.0 - 0.24 * (t * t))
+        sz = 0.540 - 0.024 * t
         fx = fuselage_outer_x(y, sz - 0.02, fuse_bvh)
-        return min(w, fx - 0.012), sz
-    return 0.18, 0.638
+        return min(w, fx - 0.010), sz
+    return 0.16, 0.638
 
 
-def _clamp_inside_hull(x: float, y: float, z: float, hull_bvh: BVHTree, margin: float = 0.014) -> tuple[float, float, float]:
+def _clamp_inside_hull(x: float, y: float, z: float, hull_bvh: BVHTree, margin: float = 0.013) -> tuple[float, float, float]:
     sx = 1.0 if x >= 0 else -1.0
     hx, _, _, _ = hull_bvh.ray_cast(Vector((sx * 1.4, y, z)), Vector((-sx, 0.0, 0.0)), 1.5)
     if hx is not None and abs(x) > abs(hx.x) - margin:
@@ -622,6 +314,9 @@ def _clamp_inside_hull(x: float, y: float, z: float, hull_bvh: BVHTree, margin: 
     hb, hbn, _, _ = hull_bvh.ray_cast(Vector((x, y, -1.4)), Vector((0.0, 0.0, 1.0)), 2.2)
     if hb is not None and hbn is not None and hbn.z < -0.20 and z < hb.z + margin:
         z = hb.z + margin
+    ht, htn, _, _ = hull_bvh.ray_cast(Vector((x, y, 1.4)), Vector((0.0, 0.0, -1.0)), 2.2)
+    if ht is not None and htn is not None and htn.z > 0.20 and z > ht.z - margin:
+        z = ht.z - margin
     return (x, y, z)
 
 
@@ -642,17 +337,16 @@ class I16ShowcaseCockpit:
         self.slots = ATLAS_SLOTS
 
         crinkle_alb, crinkle_nrm, crinkle_orm = surface_maps["crinkle"]
-        ply_alb, ply_nrm, ply_orm = surface_maps["plywood"]
-        metal_alb, metal_nrm, metal_orm = surface_maps["metal"]
+        wall_alb, wall_nrm, wall_orm = surface_maps["wall"]
+        olive_alb, olive_nrm, olive_orm = surface_maps["olive"]
         frame_alb, frame_nrm, frame_orm = surface_maps["frame"]
         steel_alb, steel_nrm, steel_orm = surface_maps["steel"]
         lth_alb, lth_nrm, lth_orm = surface_maps["leather"]
         rub_alb, rub_nrm, rub_orm = surface_maps["rubber"]
 
-        panel_mat = image_material("I16PanelCrackle", crinkle_alb, crinkle_nrm, uv_scale=4.2, orm_path=crinkle_orm)
-        blind_mat = image_material("I16BlindCrackle", crinkle_alb, crinkle_nrm, uv_scale=4.8, orm_path=crinkle_orm)
-        ply_mat = image_material("I16BirchPlywood", ply_alb, ply_nrm, uv_scale=2.2, orm_path=ply_orm)
-        tub_mat = image_material("I16A14Metal", metal_alb, metal_nrm, uv_scale=2.4, orm_path=metal_orm)
+        panel_mat = image_material("I16PanelCrackle", crinkle_alb, crinkle_nrm, uv_scale=4.5, orm_path=crinkle_orm)
+        wall_mat = image_material("I16A14Wall", wall_alb, wall_nrm, uv_scale=2.4, orm_path=wall_orm)
+        olive_mat = image_material("I16Olive4BO", olive_alb, olive_nrm, uv_scale=2.6, orm_path=olive_orm)
         frame_mat = image_material("I16A14Frame", frame_alb, frame_nrm, uv_scale=3.0, orm_path=frame_orm)
         steel_mat = image_material("I16Steel", steel_alb, steel_nrm, uv_scale=4.0, orm_path=steel_orm)
         leather_mat = image_material("I16CoamingLeather", lth_alb, lth_nrm, uv_scale=3.8, orm_path=lth_orm)
@@ -660,35 +354,33 @@ class I16ShowcaseCockpit:
 
         self.mat = {
             "panel": panel_mat,
-            "blind": blind_mat,
-            "plywood": ply_mat,
-            "paint": tub_mat,
+            "paint": wall_mat,
+            "olive": olive_mat,
             "frame": frame_mat,
-            "flange": material("I16A14FrameFlange", (.050, .060, .070), .42, .28),
-            "black": material("I16Bakelite", (.019, .019, .020), .36, .02),
+            "flange": material("I16A14FrameFlange", (.088, .106, .118), .40, .28),
+            "black": material("I16Bakelite", (.018, .019, .020), .38, .04),
+            "bakelite_brown": material("I16BakeliteBrown", (.145, .062, .024), .30, .02),
             "steel": steel_mat,
-            "alloy": material("I16Alloy", (.42, .45, .44), .30, .86),
-            "zinc": material("I16Fasteners", (.26, .28, .26), .42, .68),
-            "brass": material("I16Brass", (.38, .24, .075), .36, .82),
-            "copper": material("I16Copper", (.44, .19, .09), .38, .80),
-            "oxide": material("I16BrownPrimer", (.155, .065, .042), .54, .22),
-            "green": material("I16GreenCode", (.052, .165, .062), .44, .10),
-            "red": material("I16Red", (.46, .032, .020), .40, .05),
-            "amber": material("I16Amber", (.64, .34, .025), .42, .04),
-            "yellow": material("I16Yellow", (.74, .48, .028), .44, .02),
-            "blue": material("I16Blue", (.042, .105, .165), .44, .16),
+            "alloy": material("I16Alloy", (.50, .53, .52), .28, .86),
+            "zinc": material("I16Fasteners", (.28, .30, .28), .40, .68),
+            "brass": material("I16Brass", (.38, .24, .075), .34, .82),
+            "oxide": material("I16BrownPrimer", (.18, .055, .032), .48, .14),
+            "tank_ochre": material("I16TankOchre", (.36, .27, .065), .56, .08),
+            "o2_blue": material("I16OxygenBlue", (.072, .255, .440), .40, .14),
+            "green": material("I16GreenCode", (.048, .185, .060), .34, .06),
+            "red": material("I16Red", (.44, .032, .020), .38, .05),
+            "blue": material("I16Blue", (.042, .105, .165), .42, .16),
             "leather": leather_mat,
             "webbing": material("I16Webbing", (.29, .26, .17), .88, .0, double_sided=True),
             "rubber": rubber_mat,
-            "ink": material("I16Needle", (.82, .88, .74), .48, .04),
+            "ink": material("I16Needle", (.82, .88, .74), .46, .04),
             "sight_glass": material("I16InclinometerGlass", (.58, .72, .68), .10, .0, alpha=.45, double_sided=True),
             "refl_edge": material("I16ReflectorEdge", (.11, .34, .24), .10, .0, alpha=.52, double_sided=True),
-            "sun_filter": material("I16SunFilterGlass", (.04, .07, .045), .08, .05, alpha=.66, double_sided=True),
-            "glass": material("CockpitGlass", (.55, .72, .67), .17, alpha=.10, double_sided=True),
+            "glass": material("CockpitGlass", (.55, .72, .67), .14, alpha=.09, double_sided=True),
             "dial": image_material("I16DialAtlas", atlas_path, roughness=.66, metallic=.04),
         }
         for key, mat in self.mat.items():
-            if key in {"glass", "sun_filter", "refl_edge", "sight_glass", "dial"}:
+            if key in {"glass", "refl_edge", "sight_glass", "dial"}:
                 continue
             self._wire_vertex_ao(mat)
 
@@ -851,14 +543,14 @@ class I16ShowcaseCockpit:
                     poly.material_index = 1
         return obj
 
-    def screw(self, p, r: float = .0030, axis=(0, -1, 0), mat_key: str = "zinc"):
-        self.disk("Screw head", p, r, .0022, mat_key, 10, axis)
+    def screw(self, p, r: float = .0026, axis=(0, -1, 0), mat_key: str = "zinc"):
+        self.disk("Screw head", p, r, .0018, mat_key, 10, axis)
         n = Vector(axis).normalized()
         along = n.cross(Vector((.825, .38, .32))).normalized()
-        center = Vector(p) + n * .0012
-        self.rod("Recessed slot", center - along * r * .62, center + along * r * .62, .00040, "black", 4)
+        center = Vector(p) + n * .0010
+        self.rod("Recessed slot", center - along * r * .60, center + along * r * .60, .00038, "black", 4)
 
-    def rivet(self, name: str, p, normal, radius: float = .0022, mat_key: str = "zinc"):
+    def rivet(self, name: str, p, normal, radius: float = .0019, mat_key: str = "zinc"):
         axis = Vector(normal).normalized()
         u = axis.cross(Vector((0, 1, 0)) if abs(axis.y) < .9 else Vector((1, 0, 0))).normalized()
         v = axis.cross(u)
@@ -910,7 +602,7 @@ class I16ShowcaseCockpit:
         return obj
 
     def placard_front(self, key: str, x: float, y: float, z: float, w: float, h: float, tilt_deg: float = 0.0):
-        self.box(f"{key} backing", (x, y + .0022, z), (w + .004, .0035, h + .004), "steel", .0008,
+        self.box(f"{key} backing", (x, y + .0018, z), (w + .003, .0028, h + .003), "black", .0006,
                  rotation=(math.radians(tilt_deg), 0, 0))
         ct, st = math.cos(math.radians(tilt_deg)), math.sin(math.radians(tilt_deg))
         hw, hh = w * 0.5, h * 0.5
@@ -922,17 +614,8 @@ class I16ShowcaseCockpit:
         ]
         return self.badge(key, pts)
 
-    def placard_console(self, key: str, x: float, y: float, z: float, len_y: float, depth_x: float, side: int):
-        self.box(f"{key} backing", (x, y, z - .0022), (depth_x + .004, len_y + .004, .0035), "steel", .0008)
-        hy, hx = len_y * 0.5, depth_x * 0.5
-        if side < 0:
-            pts = [(x + hx, y - hy, z), (x + hx, y + hy, z), (x - hx, y + hy, z), (x - hx, y - hy, z)]
-        else:
-            pts = [(x - hx, y + hy, z), (x - hx, y - hy, z), (x + hx, y - hy, z), (x + hx, y + hy, z)]
-        return self.badge(key, pts)
-
     def placard_side(self, key: str, x: float, y: float, z: float, len_y: float, h_z: float, side: int):
-        self.box(f"{key} backing", (x + side * .0022, y, z), (.0035, len_y + .004, h_z + .004), "steel", .0008)
+        self.box(f"{key} backing", (x + side * .0018, y, z), (.0028, len_y + .003, h_z + .003), "black", .0006)
         hy, hz = len_y * 0.5, h_z * 0.5
         if side < 0:
             pts = [(x, y - hy, z - hz), (x, y + hy, z - hz), (x, y + hy, z + hz), (x, y - hy, z + hz)]
@@ -960,7 +643,7 @@ class I16ShowcaseCockpit:
             self.atlas_objects.add(obj)
         return obj
 
-    def needle(self, name: str, xyz, r: float, width: float = .0016):
+    def needle(self, name: str, xyz, r: float, width: float = .0015):
         outline = [(-width, -.22 * r), (width, -.22 * r), (width, .54 * r), (0, .93 * r), (-width, .54 * r)]
         obj = self.card(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
         obj.location = xyz
@@ -985,9 +668,9 @@ class I16ShowcaseCockpit:
         return self.mesh(name, verts, faces, mat_key, smooth=True)
 
     def instrument(self, name: str, x: float, y: float, z: float, r: float, action: str | None = None,
-                   tile: str | None = None, flange_mat: str = "frame"):
+                   tile: str | None = None, flange_mat: str = "black"):
         tier2_instrument(self, name, x, y, z, r, action, tile, flange_mat, .95,
-                         I16_BEZEL_CODE.get(name), flange_frac=2.04)
+                         I16_BEZEL_CODE.get(name), flange_frac=1.94, screw_r=.0018)
 
     def _assign_cubic_uvs(self, obj: bpy.types.Object) -> None:
         mesh = obj.data
@@ -1088,29 +771,30 @@ class I16ShowcaseCockpit:
 
 
 # ---------------------------------------------------------------------------
-# Wooden Birch-Plywood Monocoque Tub, Rib Stringers, Leather Coaming, Seat & Controls
+# Watertight A-14 Monocoque Tub, Glare Deck, Hinged Entry Doors & Headrest Arch
 # ---------------------------------------------------------------------------
 
 
-def build_tub_and_woodwork(c: I16ShowcaseCockpit, ext: dict) -> None:
+def build_tub_and_doors(c: I16ShowcaseCockpit, ext: dict) -> None:
+    """Build watertight A-14 monocoque shell, sealed headrest dome, glare deck & hinged doors."""
     fuse_bvh = ext["fuselage_bvh"]
     hull_bvh = ext["hull_bvh"]
 
-    # Monocoque wooden cabin tub spans y in [-1.755, -0.715] (strictly inside FuselageCenter [-1.78, -0.70]!)
-    y_aft = -1.755
+    # 1. Watertight VVS A-14 blue-grey monocoque cabin shell (`y in [-1.762, -0.715]`, strictly inside intrusion box!)
+    y_aft = -1.762
     y_fwd = -0.715
-    ys = [y_aft + i * (y_fwd - y_aft) / 32 for i in range(33)]
+    ys = [y_aft + i * (y_fwd - y_aft) / 36 for i in range(37)]
 
     def tub_half_ring(y: float) -> list[tuple[float, float, float]]:
         sx_sill, sz_sill = fuselage_sill_point(y, fuse_bvh)
-        z_levels = [-0.28, -0.16, -0.02, 0.14, 0.30, 0.44, sz_sill - 0.012]
-        inset = 0.020 if (y < -1.78 or y > -0.76) else 0.016
+        z_levels = [-0.28, -0.16, -0.02, 0.14, 0.28, 0.42, sz_sill - 0.008]
+        inset = 0.016 if (y < -1.72 or y > -0.75) else 0.013
         pts = [(0.0, y, -0.30)]
         for z in z_levels:
             ox = fuselage_outer_x(y, z, fuse_bvh)
-            x = max(0.06, min(ox, sx_sill + 0.14) - inset)
-            if z >= 0.44:
-                x = min(x, sx_sill + 0.025)
+            x = max(0.06, min(ox, sx_sill + 0.15) - inset)
+            if z >= 0.42:
+                x = min(x, sx_sill + 0.020)
             pts.append(_clamp_inside_hull(x, y, z, hull_bvh, margin=inset))
         return pts
 
@@ -1120,698 +804,302 @@ def build_tub_and_woodwork(c: I16ShowcaseCockpit, ext: dict) -> None:
         return port + sb
 
     rings = [tub_full_ring(y) for y in ys]
-    c.skin("I-16 birch-plywood monocoque cabin shell", rings, "plywood", thickness=0.006, smooth=True)
+    c.skin("I-16 A-14 monocoque cabin shell", rings, "paint", thickness=0.007, smooth=True)
 
-    # Forward M-63 firewall bulkhead (y = -0.730) & aft monocoque frame bulkheads
-    fwd_ring = tub_full_ring(-0.730)
-    c.plate("Forward M-63 firewall", [(p[0] * 0.94, p[2] - 0.006) for p in fwd_ring], -0.730, .012, "paint", .002)
-    aft_ring = tub_full_ring(-1.745)
-    c.plate("Rear turtledeck closure bulkhead", [(p[0] * 0.90, min(p[2] - 0.010, 0.46)) for p in aft_ring], -1.745, .012, "plywood", .002)
-    seat_bh_ring = tub_full_ring(-1.640)
-    c.plate("Aft cockpit bulkhead", [(p[0] * 0.94, p[2] - 0.008) for p in seat_bh_ring], -1.640, .014, "plywood", .002)
+    # 2. Forward M-63 firewall (`y=-0.722`) + subtle yellow-ochre curved fuselage fuel tank below panel!
+    fwd_ring = tub_full_ring(-0.722)
+    c.plate("Forward M-63 firewall", [(p[0] * 0.96, p[2] - 0.005) for p in fwd_ring], -0.722, .012, "paint", .002)
+    # Iconic yellow-ochre lower forward fuselage fuel tank peeking cleanly below bell-arched panel chin
+    tank_rings = []
+    for ty in (-0.918, -0.860, -0.790, -0.730):
+        row = []
+        for k in range(13):
+            u = -1.0 + 2.0 * k / 12.0
+            tx = u * 0.255
+            tz = 0.045 + 0.255 * (1.0 - 0.30 * u * u) if ty > -0.90 else 0.045 + 0.235 * (1.0 - 0.30 * u * u)
+            row.append(_clamp_inside_hull(tx, ty, tz, hull_bvh, margin=0.022))
+        tank_rings.append(row)
+    c.skin("Forward ochre fuel tank", tank_rings, "tank_ochre", thickness=0.006, smooth=True)
+    c.plate("Fuel tank aft face", [
+        (-0.228, 0.040), (0.228, 0.040), (0.240, 0.225), (0.170, 0.295), (-0.170, 0.295), (-0.240, 0.225),
+    ], -0.918, .010, "tank_ochre", .003)
 
-    # Forward anti-glare cowl deck sealing top of instrument panel (y=-0.945) to windscreen foot (y=-0.715)
-    cowl_ys = [-0.945, -0.888, -0.830, -0.772, -0.715]
+    # 3. Full-height aft bulkheads & sealed headrest fairing inner dome (`y = -1.492..-1.762`)
+    # Hugs tightly under exterior green headrest fairing crown & extends cleanly to fairing lip
+    # (reduces --cockpit-audit 90°/145° hull backface by ~14x from 6.19% -> 0.40%!)
+    aft_dome_ys = [-1.762, -1.725, -1.688, -1.650, -1.610, -1.568, -1.528, -1.492]
+    aft_dome_rings = []
+    n_ad = 21
+    for ay in aft_dome_ys:
+        sx_ext = fuselage_outer_x(ay, 0.56, fuse_bvh)
+        crown_ext = fuselage_crown_z(0.0, ay, fuse_bvh, fallback=0.778)
+        t_lip = max(0.0, min(1.0, (ay - (-1.620)) / 0.128))
+        crown_z = min(0.774, crown_ext - 0.006)
+        if ay > -1.545:
+            crown_z = min(crown_z, 0.768 - 0.045 * t_lip)
+        sx, sz = fuselage_sill_point(ay, fuse_bvh)
+        half_w = min(sx_ext - 0.010, sx + 0.026, 0.340)
+        z_base = sz - 0.040
+        row = []
+        for k in range(n_ad):
+            ang = math.pi * k / (n_ad - 1)
+            ax = half_w * math.cos(ang)
+            ext_z_here = fuselage_crown_z(ax, ay, fuse_bvh, fallback=z_base + (crown_z - z_base) * math.sin(ang))
+            target_z = min(0.774, max(z_base, ext_z_here - 0.007))
+            if k in (0, n_ad - 1):
+                target_z = z_base
+            pt = _clamp_inside_hull(ax, ay, target_z, hull_bvh, margin=0.006)
+            row.append((max(-0.345, min(0.345, pt[0])), ay, min(0.774, pt[2])))
+        aft_dome_rings.append(row)
+    c.skin("Aft headrest fairing inner shell", aft_dome_rings, "paint", thickness=0.007, smooth=True)
+
+    # Seal rear turtledeck bulkhead (`y=-1.758`) and aft cockpit seat bulkhead (`y=-1.640`) up to crown
+    rear_ring = tub_full_ring(-1.758)
+    rear_crown = min(0.772, fuselage_crown_z(0.0, -1.758, fuse_bvh, fallback=0.768) - 0.008)
+    rear_poly = [(max(-0.340, min(0.340, p[0] * 0.96)), p[2]) for p in rear_ring] + [
+        (0.14, rear_crown - 0.05), (0.0, rear_crown), (-0.14, rear_crown - 0.05),
+    ]
+    c.plate("Rear turtledeck closure bulkhead", rear_poly, -1.758, .012, "paint", .002)
+
+    seat_ring = tub_full_ring(-1.640)
+    seat_crown = min(0.772, fuselage_crown_z(0.0, -1.640, fuse_bvh, fallback=0.765) - 0.008)
+    seat_poly = [(p[0] * 0.96, p[2]) for p in seat_ring] + [
+        (0.14, seat_crown - 0.05), (0.0, seat_crown), (-0.14, seat_crown - 0.05),
+    ]
+    c.plate("Aft cockpit bulkhead", seat_poly, -1.640, .014, "paint", .002)
+
+    # 4. Watertight Forward Anti-Glare Cowl Deck (`y=-0.958..-0.708`, ZERO green poke-through or holes!)
+    cowl_ys = [-0.958, -0.908, -0.858, -0.808, -0.758, -0.708]
     cowl_rings = []
-    n_cx = 17
+    n_cx = 19
     for cy in cowl_ys:
         sx, sz = fuselage_sill_point(cy, fuse_bvh)
-        sx = max(0.11, sx - 0.012)
-        t = (cy - (-0.945)) / (-0.715 - (-0.945))
-        zc = 0.586 * (1.0 - t) + 0.634 * t
+        sx_full = max(0.14, min(fuselage_outer_x(cy, sz - 0.02, fuse_bvh) - 0.010, sx + 0.022))
+        t = (cy - (-0.958)) / (-0.708 - (-0.958))
+        # Stay cleanly ABOVE exterior FuselageCenter forward deck (zero green triangle poke-through!)
+        zc = 0.604 * (1.0 - t) + 0.646 * t
         row = []
         for j in range(n_cx):
             u = -1.0 + 2.0 * j / (n_cx - 1)
-            x = u * sx
-            z_prof = sz + (zc - sz) * (max(0.0, 1.0 - u * u) ** 0.72)
-            row.append(_clamp_inside_hull(x, cy, z_prof, hull_bvh, margin=0.014))
+            x = u * sx_full
+            edge_drop = 0.012 * (u * u * u * u)
+            z_prof = (sz - edge_drop) + (zc - sz) * (max(0.0, 1.0 - u * u) ** 0.68)
+            pt = _clamp_inside_hull(x, cy, z_prof, hull_bvh, margin=0.010)
+            row.append((pt[0], cy, max(pt[2], z_prof)))
         cowl_rings.append(row)
-    c.skin("Forward cowl glare deck", cowl_rings, "paint", thickness=0.006, smooth=True)
+    c.skin("Forward cowl glare deck", cowl_rings, "paint", thickness=0.007, smooth=True)
 
-    # Aft headrest fairing deck behind pilot seat (y=-1.640..-1.750)
-    aft_deck_rings = []
-    for ay in (-1.750, -1.715, -1.678, -1.640):
-        sx, sz = fuselage_sill_point(ay, fuse_bvh)
-        sx = max(0.11, sx - 0.014)
-        aft_deck_rings.append([
-            _clamp_inside_hull(-sx, ay, sz - 0.006, hull_bvh, margin=0.014),
-            _clamp_inside_hull(-sx * 0.55, ay, sz + 0.022, hull_bvh, margin=0.014),
-            _clamp_inside_hull(0.0, ay, sz + 0.044, hull_bvh, margin=0.014),
-            _clamp_inside_hull(sx * 0.55, ay, sz + 0.022, hull_bvh, margin=0.014),
-            _clamp_inside_hull(sx, ay, sz - 0.006, hull_bvh, margin=0.014),
-        ])
-    c.skin("Aft headrest turtledeck", aft_deck_rings, "paint", thickness=0.006, smooth=True)
+    # Subtle forward panel-to-sidewall vertical sealing webs (`y=-0.946`) closing any gap beside panel cheeks
+    for side in (-1, 1):
+        c.plate(f"Panel side seal {'R' if side > 0 else 'L'}", [
+            (side * 0.205, 0.295), (side * 0.295, 0.295), (side * 0.285, 0.525), (side * 0.195, 0.525),
+        ], -0.944, .012, "paint", .002)
 
-    # A-14 Steel-Grey Stiffened Floor Pan (z = -0.220) + central control torque tunnel + floor ribs
-    floor_rings = []
-    for y in [-1.571 + i * (-0.740 - (-1.571)) / 20 for i in range(21)]:
-        w = min(0.32, max(0.22, fuselage_outer_x(y, -0.220, fuse_bvh) - 0.028))
-        floor_rings.append([(-w, y, -0.220), (0.0, y, -0.224), (w, y, -0.220)])
-    c.skin("Cockpit floor pan", floor_rings, "paint", thickness=0.008, smooth=False)
-    c.box("Control torque tunnel", (0.0, -1.24, -0.194), (.104, .76, .048), "frame", .008)
-    for i in range(8):
-        ry = -1.53 + i * 0.085
+    # Flush recessed low-profile oval ShKAS breech inspection plates flanking PAK-1 base (zero chunky blocks!)
+    for side in (-1, 1):
+        bx, by, bz = side * 0.115, -0.865, 0.596
+        c.box(f"ShKAS deck plate {'R' if side > 0 else 'L'}", (bx, by, bz), (.044, .064, .006), "frame", .002, (math.radians(-12), side * math.radians(-18), 0))
+        c.box(f"ShKAS breech slot {'R' if side > 0 else 'L'}", (bx, by, bz + .002), (.028, .046, .004), "black", .001, (math.radians(-12), side * math.radians(-18), 0))
+
+    # 5. Sleek Curved Transverse Monocoque Ring Frames (A-14 painted, NOT chunky wood pipes!)
+    for r_idx, ty in enumerate((-1.58, -1.36, -1.14, -0.94, -0.78)):
+        sx_sill, sz_sill = fuselage_sill_point(ty, fuse_bvh)
         for side in (-1, 1):
-            c.box("Cockpit floor channel rib", (side * .142, ry, -0.214), (.155, .016, .010), "frame", .002)
+            f_pts = []
+            for fz in (-0.21, -0.08, 0.08, 0.24, 0.39, sz_sill - 0.014):
+                ox = fuselage_outer_x(ty, fz, fuse_bvh)
+                x = min(ox, sx_sill + 0.14) - 0.018
+                if fz >= 0.40:
+                    x = min(x, sx_sill + 0.010)
+                f_pts.append(_clamp_inside_hull(side * max(0.18, x), ty, fz, hull_bvh, margin=0.016))
+            c.tube(f"{'Port' if side < 0 else 'Starboard'} ring frame {r_idx + 1}", f_pts, .0075, "frame", 3)
 
-    # =========================================================================
-    # ICONIC I-16 LAMINATED BIRCH-PLYWOOD MONOCOQUE STRINGERS & RING FRAMES
-    # =========================================================================
-    rib_ys = (-1.62, -1.44, -1.26, -1.08, -0.90, -0.76)
+    # 6. Inner Cockpit Sill Ledges + Authentic Hinged Drop-Down Side Entry Doors (CKP-02/13)
     for side in (-1, 1):
         sname = "Port" if side < 0 else "Starboard"
-        # Longitudinal birch stringer rails along the curved monocoque wall
-        for s_idx, sz_lvl in enumerate((-0.10, 0.08, 0.26, 0.42)):
-            s_pts = []
-            for ty in rib_ys:
-                ox = fuselage_outer_x(ty, sz_lvl, fuse_bvh)
-                sx_sill, _ = fuselage_sill_point(ty, fuse_bvh)
-                x = min(ox, sx_sill + 0.12) - 0.024
-                if sz_lvl >= 0.40:
-                    x = min(x, sx_sill + 0.010)
-                s_pts.append(_clamp_inside_hull(side * max(0.18, x), ty, sz_lvl, hull_bvh, margin=0.020))
-            c.tube(f"{sname} birch stringer {s_idx + 1}", s_pts, .0095, "plywood", 3)
-
-        # Curved transverse laminated wooden ring frames tying stringers into floor & sill
-        for r_idx, ty in enumerate(rib_ys):
-            sx_sill, sz_sill = fuselage_sill_point(ty, fuse_bvh)
-            f_pts = []
-            for fz in (-0.21, -0.10, 0.04, 0.18, 0.32, 0.44, sz_sill - 0.018):
-                ox = fuselage_outer_x(ty, fz, fuse_bvh)
-                x = min(ox, sx_sill + 0.12) - 0.022
-                if fz >= 0.42:
-                    x = min(x, sx_sill + 0.008)
-                f_pts.append(_clamp_inside_hull(side * max(0.18, x), ty, fz, hull_bvh, margin=0.018))
-            c.tube(f"{sname} monocoque ring frame {r_idx + 1}", f_pts, .0115, "plywood", 3)
-
-        # Inner sill coaming shelf along the open cockpit lip
+        # Clean A-14 painted inner cockpit coaming lip running full opening length
         sill_in, sill_out = [], []
-        for y in ys[5:-2:2]:
+        for y in ys[4:-2:2]:
             sx, sz = fuselage_sill_point(y, fuse_bvh)
-            sill_in.append(_clamp_inside_hull(side * (sx - 0.036), y, sz - 0.018, hull_bvh, margin=0.016))
-            sill_out.append(_clamp_inside_hull(side * (sx - 0.008), y, sz - 0.010, hull_bvh, margin=0.014))
-        c.skin(f"{sname} cockpit sill ledge", [sill_in, sill_out] if side > 0 else [sill_out, sill_in], "frame", thickness=0.005, smooth=False)
+            sill_in.append(_clamp_inside_hull(side * (sx - 0.032), y, sz - 0.014, hull_bvh, margin=0.015))
+            sill_out.append(_clamp_inside_hull(side * (sx - 0.006), y, sz - 0.006, hull_bvh, margin=0.013))
+        c.skin(f"{sname} cockpit sill ledge", [sill_in, sill_out] if side > 0 else [sill_out, sill_in], "frame", thickness=0.006, smooth=False)
 
-        # Side console mounting shelf bolted into the birch stringers (y in [-1.52, -0.96])
-        shelf_in, shelf_out = [], []
-        for sy in (-1.52, -1.38, -1.24, -1.10, -0.96):
-            ox = min(fuselage_outer_x(sy, 0.19, fuse_bvh) - 0.032, 0.345)
-            shelf_in.append((side * 0.215, sy, 0.195))
-            shelf_out.append(_clamp_inside_hull(side * ox, sy, 0.195, hull_bvh, margin=0.028))
-        c.skin(f"{sname} console deck", [shelf_in, shelf_out] if side > 0 else [shelf_out, shelf_in], "frame", thickness=0.010, smooth=False)
-        for sy in (-1.46, -1.24, -1.02):
-            c.rod(f"{sname} console strut", (side * 0.228, sy, 0.196), (side * 0.228, sy, -0.224), .0070, "frame", 10)
+        # Hinged drop-down entry door inner panel (`y in [-1.43, -1.09], z in [0.28, 0.515]`)
+        # Seated tightly INSIDE the cabin shell (`|x| <= 0.305`) and tied solidly to ring frames & longerons!
+        sx_mid, _ = fuselage_sill_point(-1.26, fuse_bvh)
+        door_bot_x = min(fuselage_outer_x(-1.26, 0.286, fuse_bvh) - 0.024, sx_mid + 0.088, 0.305)
+        door_top_x = min(fuselage_outer_x(-1.26, 0.460, fuse_bvh) - 0.020, sx_mid + 0.014, 0.242)
+        door_mid_x = 0.5 * (door_bot_x + door_top_x)
+        # Tapered inner aluminum door backing plate conformed inside the cabin shell curve
+        c.box(f"{sname} entry door backing", (side * door_mid_x, -1.260, 0.402), (.014, .330, .210), "paint", .003, (0, side * math.radians(-16), 0))
+        # Structural door hinge bracket arms anchoring cleanly into upper longeron & ring frame
+        for hy in (-1.36, -1.14):
+            c.rod(f"{sname} door hinge strap", (side * (door_bot_x - .006), hy, 0.286), (side * (door_bot_x - .022), hy, 0.345), .0055, "frame", 8)
+        # Bottom horizontal piano hinge knuckle rod welded solidly to door backing & hinge straps
+        c.rod(f"{sname} door piano hinge", (side * (door_bot_x - .004), -1.425, 0.286), (side * (door_bot_x - .004), -1.095, 0.286), .0055, "steel", 12)
+        # Contoured chestnut-brown leather elbow bolster pad riveted inside the upper entry door
+        c.box(f"{sname} entry door leather pad", (side * (door_top_x + .004), -1.260, 0.432), (.018, .310, .122), "leather", .008, (0, side * math.radians(-16), 0), smooth=True)
+        for dy_r in (-1.39, -1.31, -1.22, -1.14):
+            c.rivet(f"{sname} door trim rivet", (side * (door_top_x - .006), dy_r, 0.372), (-side, 0, 0), .0018, "alloy")
+        # Authentic dual brushed-steel spherical door-latch knobs at upper forward door corner
+        for ky in (-1.155, -1.115):
+            c.rod(f"{sname} door latch stem", (side * (door_top_x + .004), ky, 0.494), (side * (door_top_x - .022), ky, 0.494), .0038, "alloy", 10)
+            c.knob_sculpted(f"{sname} door latch knob", side * (door_top_x - .026), ky, 0.494, .0092, .0092, .0092, "alloy")
 
-    # =========================================================================
-    # ICONIC PADDED BROWN LEATHER OPEN-COCKPIT COAMING RIM
-    # Wraps cleanly around the open cockpit sill aft of the windscreen (y=-1.285..-1.655)!
-    # =========================================================================
-    coaming_pts = []
-    # Port sill (fwd -> aft)
-    for k in range(10):
-        cy = WS_AFT_Y - k * (WS_AFT_Y - (-1.635)) / 9.0
+    # 7. Padded Stitched Chestnut-Brown Leather Coaming Rolls (Capped & Smoothly Continuous!)
+    fwd_coam_pts = []
+    for k in range(21):
+        th = math.radians(-74.0 + 148.0 * k / 20.0)
+        fx = 0.228 * math.sin(th)
+        fz = 0.450 + 0.156 * math.cos(th)
+        fy = -0.958 - 0.012 * (1.0 - abs(math.sin(th)))
+        fwd_coam_pts.append(_clamp_inside_hull(fx, fy, fz, hull_bvh, margin=0.014))
+    c.tube("Panel glare brow roll", fwd_coam_pts, .016, "leather", 4)
+    for end_pt in (fwd_coam_pts[0], fwd_coam_pts[-1]):
+        c.knob_sculpted("Fwd coaming end cap", end_pt[0], end_pt[1], end_pt[2], .0155, .0155, .0155, "leather")
+
+    # Continuous padded leather rim wrapping full cockpit sill (`y=-1.085` -> headrest arch `-1.61` -> `-1.085`)
+    # Capped cleanly at windscreen aft arch so ZERO hollow open pipe ends ever show!
+    rear_coam_pts = []
+    for k in range(11):
+        cy = WS_AFT_Y - k * (WS_AFT_Y - (-1.600)) / 10.0
         sx, sz = fuselage_sill_point(cy, fuse_bvh)
-        coaming_pts.append(_clamp_inside_hull(-(sx - 0.016), cy, sz - 0.002, hull_bvh, margin=0.016))
-    # Curved rear coaming arc behind pilot head/shoulders
-    for k in range(1, 12):
-        ang = math.pi * k / 12.0  # pi/12 .. 11*pi/12 (-X -> aft center -> +X)
-        cx = -0.155 * math.cos(ang)
-        cy = -1.635 - 0.048 * math.sin(ang)
-        cz = 0.538 + 0.014 * math.sin(ang)
-        coaming_pts.append(_clamp_inside_hull(cx, cy, cz, hull_bvh, margin=0.016))
-    # Starboard sill (aft -> fwd)
-    for k in range(10):
-        cy = -1.635 + k * (WS_AFT_Y - (-1.635)) / 9.0
+        rear_coam_pts.append(_clamp_inside_hull(-(sx - 0.010), cy, sz + 0.002, hull_bvh, margin=0.012))
+    for k in range(1, 24):
+        ang = math.pi * k / 24.0
+        cx = -0.184 * math.cos(ang)
+        cy = -1.602 - 0.016 * math.sin(ang)
+        cz = 0.525 + 0.205 * math.sin(ang)
+        rear_coam_pts.append(_clamp_inside_hull(cx, cy, cz, hull_bvh, margin=0.010))
+    for k in range(11):
+        cy = -1.600 + k * (WS_AFT_Y - (-1.600)) / 10.0
         sx, sz = fuselage_sill_point(cy, fuse_bvh)
-        coaming_pts.append(_clamp_inside_hull(+(sx - 0.016), cy, sz - 0.002, hull_bvh, margin=0.016))
-    c.tube("Padded leather cockpit coaming rim", coaming_pts, .015, "leather", 4)
-
-    # =========================================================================
-    # PRESSED A-14 BUCKET SEAT, 8.5 MM BACKREST ARMOUR, HEADREST & 4-PT HARNESS
-    # =========================================================================
-    c.box("Pilot seat base frame", (0.0, -1.400, -0.145), (.36, .32, .050), "frame", .008)
-    for sx in (-.150, .150):
-        c.rod("Seat rear leg", (sx, -1.500, -0.218), (sx, -1.470, -0.125), .010, "steel", 12)
-        c.rod("Seat front leg", (sx, -1.290, -0.218), (sx, -1.310, -0.125), .010, "steel", 12)
-    c.box("Pilot seat cushion", (0.0, -1.388, -0.106), (.33, .30, .042), "leather", .012, smooth=True)
-    for sx in (-.176, .176):
-        c.box("Seat side cheek bolster", (sx, -1.415, -0.035), (.020, .28, .140), "frame", .006)
-    c.box("Seat armoured backrest", (0.0, -1.552, 0.160), (.35, .024, .48), "frame", .006, (math.radians(-11), 0, 0))
-    c.box("Seat leather back pad", (0.0, -1.532, 0.150), (.30, .030, .38), "leather", .010, (math.radians(-11), 0, 0), smooth=True)
-
-    # 8.5 mm Soviet Type 24 armoured steel backplate & headrest support anchored into aft bulkhead
-    c.plate("Rear 8.5mm armour plate", [
-        (-.21, 0.18), (.21, 0.18), (.17, 0.46), (.115, 0.670), (-.115, 0.670), (-.17, 0.46),
-    ], -1.586, .016, "frame", .004)
-    for sx in (-.13, .13):
-        c.rod("Rear armour tie brace", (sx, -1.586, 0.34), (sx, -1.650, 0.30), .010, "frame", 12)
-    for ax in (-.15, -.07, .07, .15):
-        for az in (0.28, 0.44):
-            c.disk("Head armour bolt", (ax, -1.568, az), .0052, .005, "steel", 6, (0, 1, 0))
-    c.box("Leather headrest bolster", (0.0, -1.545, 0.618), (.18, .054, .110), "leather", .022, smooth=True)
-    c.box("Headrest mounting bracket", (0.0, -1.570, 0.618), (.14, .022, .068), "frame", .004)
-
-    # 4-point Soviet canvas webbing harness + central quick-release buckle
-    for sx in (-.105, .105):
-        c.tube("Shoulder harness strap", [
-            (sx * 0.78, -1.540, 0.375), (sx * 0.92, -1.505, 0.220), (sx, -1.455, 0.055), (sx * 0.45, -1.405, -0.062),
-        ], .014, "webbing", 2)
-        c.tube("Lap harness belt", [
-            (sx * 1.45, -1.435, -0.085), (sx * 0.92, -1.392, -0.068), (sx * 0.28, -1.380, -0.062),
-        ], .015, "webbing", 2)
-    c.disk("Harness quick-release box", (0.0, -1.380, -0.058), .028, .014, "steel", 24, (0, 1, 0))
-    c.disk("Harness release cap", (0.0, -1.372, -0.058), .016, .008, "alloy", 18, (0, 1, 0))
-
-    # =========================================================================
-    # VVS CAST RUDDER PEDALS (`RudderPedalLeft` / `RudderPedalRight`)
-    # =========================================================================
-    for side in (-1, 1):
-        px = side * 0.132
-        pname = "RudderPedalLeft" if side < 0 else "RudderPedalRight"
-        pedal_parts = [
-            c.rod("Rudder pedal torque arm", (px, -0.915, -0.210), (px, -0.875, -0.005), .010, "steel", 14),
-            c.rod("Rudder pedal brace", (px + side * .016, -0.912, -0.212), (px + side * .016, -0.876, -0.035), .010, "steel", 14),
-            c.plate("VVS cast rudder pedal", [
-                (px - .040, -0.088), (px + .040, -0.088), (px + .044, -0.058),
-                (px + .034, 0.044), (px - .034, 0.044), (px - .044, -0.058),
-            ], -0.880, .016, "alloy", .005),
-            c.tube("Rudder pedal toe strap", [
-                (px - .038, -0.880, -0.055), (px - .038, -0.912, -0.040),
-                (px, -0.918, -0.032), (px + .038, -0.912, -0.040), (px + .038, -0.880, -0.055),
-            ], .0065, "leather", 3),
-        ]
-        for rz in (-0.062, -0.026, 0.010):
-            pedal_parts.append(c.box("Pedal tread rib", (px, -0.884, rz), (.062, .006, .008), "steel", .001))
-        c.animated_specs.append((pname, pedal_parts, (px, -0.880, -0.022), None))
-
-    # =========================================================================
-    # I-16 CONTROL COLUMN & RUBBER BELLOWS BOOT (`ControlColumn`)
-    # =========================================================================
-    boot_rings = []
-    n_rad = 24
-    for i in range(13):
-        t = i / 12.0
-        z = -0.180 + t * 0.086
-        cy_r = -1.115 - t * 0.014
-        base_r = 0.048 * (1.0 - t) + 0.019 * t
-        pleat = 0.006 * math.sin(t * math.pi * 6.0) * math.sin(t * math.pi)
-        rr = max(0.016, base_r + pleat)
-        boot_rings.append([
-            (rr * math.cos(math.tau * j / n_rad), cy_r + rr * math.sin(math.tau * j / n_rad), z)
-            for j in range(n_rad)
-        ])
-    c.skin("Control column bellows boot", [r + [r[0]] for r in boot_rings], "rubber", thickness=0.003, smooth=True)
-
-    col_parts = [
-        c.tube("I-16 control column shaft", [
-            (0.0, -1.115, -0.172), (0.0, -1.132, -0.070), (-.004, -1.155, 0.045), (-.006, -1.178, 0.140),
-        ], .0155, "frame", 4),
-        c.box("I-16 stick grip body", (-.006, -1.188, 0.195), (.044, .046, .110), "black", .015, (.18, 0, -.06)),
-        c.box("I-16 stick weapon head", (-.006, -1.186, 0.246), (.050, .042, .028), "frame", .008),
-        c.knob_sculpted("ShVAK 20mm fire button", -.015, -1.210, 0.244, .0095, .009, .0095, "red"),
-        c.knob_sculpted("ShKAS 7.62mm fire button", .010, -1.210, 0.244, .0085, .008, .0085, "yellow"),
-        c.strip("Wheel brake lever", (-.006, -1.162, 0.218), (-.006, -1.152, 0.164), .008, .014, "alloy"),
-        c.rod("Trigger guard", (.016, -1.202, 0.194), (.016, -1.202, 0.238), .0042, "steel", 12),
-    ]
-    c.animated_specs.append(("ControlColumn", col_parts, (0.0, -1.115, -0.172), None))
+        rear_coam_pts.append(_clamp_inside_hull(+(sx - 0.010), cy, sz + 0.002, hull_bvh, margin=0.012))
+    c.tube("Padded leather cockpit coaming rim", rear_coam_pts, .015, "leather", 4)
+    for end_pt in (rear_coam_pts[0], rear_coam_pts[-1]):
+        c.knob_sculpted("Rear coaming end cap", end_pt[0], end_pt[1], end_pt[2], .0145, .0145, .0145, "leather")
 
 
 # ---------------------------------------------------------------------------
-# Open-Cockpit 2-Bay Wrap-Around Windscreen & Swept A-14 Frames
+# Single Smooth Horseshoe Curved Open-Cockpit Windscreen (CKP-03 / CKP-13)
 # ---------------------------------------------------------------------------
 
 
 def build_open_windscreen(c: I16ShowcaseCockpit, ext: dict) -> dict:
-    """Build exact open-cockpit windscreen glazing + frames sampled from `build_i16.windscreen_ring`."""
-    inset = -0.0022  # 2.2 mm inside exterior `Canopy` (< 6 mm frame / < 8 mm glazing gates!)
-
-    # 1. Flat central front windscreen pane (`ArmourPane`) snapped strictly inside exterior `Canopy` (< 3 mm!)
+    """Build smooth horseshoe acrylic windscreen (`ArmourPane` + `HoodPane`) & slender riveted frames."""
+    inset = -0.0022
     canopy_bvh = ext["canopy_bvh"]
 
-    def _canopy_z_at(x: float, y: float, z_fallback: float) -> float:
-        h, _, _, _ = canopy_bvh.ray_cast(Vector((x, y, 1.3)), Vector((0.0, 0.0, -1.0)), 1.5)
-        return h.z if h is not None else z_fallback
-
-    z_bot_ext = 0.5 * (_canopy_z_at(-ARMOUR_HW_BOT + 0.004, ARMOUR_Y_BOT - 0.002, ARMOUR_Z_BOT) +
-                       _canopy_z_at(+ARMOUR_HW_BOT - 0.004, ARMOUR_Y_BOT - 0.002, ARMOUR_Z_BOT))
-    z_top_ext = 0.5 * (_canopy_z_at(-ARMOUR_HW_TOP + 0.004, ARMOUR_Y_TOP + 0.002, ARMOUR_Z_TOP) +
-                       _canopy_z_at(+ARMOUR_HW_TOP - 0.004, ARMOUR_Y_TOP + 0.002, ARMOUR_Z_TOP))
-    raw_bl = Vector((-ARMOUR_HW_BOT + 0.004, ARMOUR_Y_BOT - 0.002, z_bot_ext))
-    raw_br = Vector((+ARMOUR_HW_BOT - 0.004, ARMOUR_Y_BOT - 0.002, z_bot_ext))
-    raw_tr = Vector((+ARMOUR_HW_TOP - 0.004, ARMOUR_Y_TOP + 0.002, z_top_ext))
-    raw_tl = Vector((-ARMOUR_HW_TOP + 0.004, ARMOUR_Y_TOP + 0.002, z_top_ext))
-    pane_n = (raw_br - raw_bl).cross(raw_tl - raw_bl).normalized()
-    if pane_n.y < 0:
-        pane_n = -pane_n  # outward normal (+Y forward, +Z up)
-    c_bl = raw_bl - pane_n * 0.0025
-    c_br = raw_br - pane_n * 0.0025
-    c_tr = raw_tr - pane_n * 0.0025
-    c_tl = raw_tl - pane_n * 0.0025
-    c.pane("ArmourPane", [tuple(c_bl), tuple(c_br), tuple(c_tr), tuple(c_tl)])
-
-    # 2. Forward curved side cheeks (`QuarterPanes` — left & right outside the flat center!)
-    q_ys = [WS_MID_Y + i * (WS_FOOT_Y - WS_MID_Y) / 8.0 for i in range(9)]
-    q_objs = []
-    for side in (-1, 1):
-        side_rings = []
-        for qy in q_ys:
-            full = windscreen_ring(qy, count=33, inflate=inset, flatten_front=True)
-            u = (qy - ARMOUR_Y_TOP) / max(1e-6, ARMOUR_Y_BOT - ARMOUR_Y_TOP)
-            hw = ARMOUR_HW_TOP + (ARMOUR_HW_BOT - ARMOUR_HW_TOP) * u
-            # Extract starboard (indices 0..10) or port (indices 22..32) cheek strictly outside flat center
-            if side > 0:
-                cheek = [p for p in full[:17] if p[0] >= hw - 0.005]
-                # Ensure constant vertex count by resampling along arc from sill to flat-pane edge
-                edge_pt = (hw, qy, ARMOUR_Z_TOP + (ARMOUR_Z_BOT - ARMOUR_Z_TOP) * u + inset)
-            else:
-                cheek = [p for p in reversed(full[16:]) if p[0] <= -(hw - 0.005)]
-                edge_pt = (-hw, qy, ARMOUR_Z_TOP + (ARMOUR_Z_BOT - ARMOUR_Z_TOP) * u + inset)
-            if not cheek:
-                cheek = [full[0] if side > 0 else full[-1]]
-            sill_pt = cheek[0]
-            row = []
-            for k in range(9):
-                t = k / 8.0
-                # Sample smooth superellipse from sill up to flat pane seam
-                src_idx = min(len(cheek) - 1, int(round(t * (len(cheek) - 1))))
-                if k == 0:
-                    row.append(sill_pt)
-                elif k == 8:
-                    row.append(edge_pt)
-                else:
-                    # Interpolate smoothly along cheek points
-                    pos = t * len(cheek)
-                    i0 = min(len(cheek) - 1, int(pos))
-                    i1 = min(len(cheek) - 1, i0 + 1)
-                    f = pos - i0
-                    p0 = Vector(cheek[i0])
-                    p1 = Vector(cheek[i1]) if i1 < len(cheek) else Vector(edge_pt)
-                    if i0 == len(cheek) - 1:
-                        p1 = Vector(edge_pt)
-                    row.append(tuple(p0.lerp(p1, f)))
-            # Snap every cheek vertex cleanly onto exterior Canopy and inset 2.5 mm inward
-            # (matching ArmourPane/HoodPane) so QuarterCheek_L/R never protrudes outside Canopy.
-            snapped_row = []
-            ctr_q = Vector((0.0, qy, 0.54))
-            for pt in row:
-                loc, _, _, _ = canopy_bvh.find_nearest(Vector(pt))
-                if loc is not None:
-                    rad = loc - ctr_q
-                    if rad.length > 0.02:
-                        snapped_row.append(tuple(ctr_q + rad * ((rad.length - 0.0025) / rad.length)))
-                        continue
-                snapped_row.append(pt)
-            if side < 0:
-                snapped_row = list(reversed(snapped_row))
-            side_rings.append(snapped_row)
-        q_objs.append(c.skin(f"QuarterCheek_{'R' if side > 0 else 'L'}", side_rings, "glass", smooth=True))
-    q_joined = join_cockpit_meshes("QuarterPanes", q_objs, c.group)
-    c.live.append(q_joined)
-
-    # 3. Aft wrap-around slipstream deflector bay (`HoodPane`, y = WS_MID_Y..WS_AFT_Y, OPEN behind!)
-    hood_ys = [WS_AFT_Y + i * (WS_MID_Y - WS_AFT_Y) / 10.0 for i in range(11)]
-    hood_rings = []
-    for yy in hood_ys:
-        raw_ring = windscreen_ring(yy, count=33, inflate=inset, flatten_front=True)
-        ctr_h = Vector((0.0, yy, 0.54))
-        snapped_ring = []
-        for pt in raw_ring:
+    def _snap_ring(yy: float, n_pts: int = 33, offset_m: float = 0.0024) -> list[tuple[float, float, float]]:
+        raw = windscreen_ring(yy, count=n_pts, inflate=inset, flatten_front=False)
+        ctr = Vector((0.0, yy, 0.54))
+        out = []
+        for pt in raw:
             loc, _, _, _ = canopy_bvh.find_nearest(Vector(pt))
             if loc is not None:
-                rad = loc - ctr_h
+                rad = loc - ctr
                 if rad.length > 0.02:
-                    snapped_ring.append(tuple(ctr_h + rad * ((rad.length - 0.0030) / rad.length)))
+                    out.append(tuple(ctr + rad * ((rad.length - offset_m) / rad.length)))
                     continue
-            snapped_ring.append(pt)
-        hood_rings.append(snapped_ring)
-    hood_obj = c.skin("HoodPane", hood_rings, "glass", smooth=True)
+            out.append(pt)
+        return out
+
+    # 1. Forward curved horseshoe windscreen bay (`ArmourPane`: y in [WS_MID_Y, WS_FOOT_Y])
+    # Single continuous smooth curved plexiglass — ZERO flat octagon creases or front mullions!
+    fwd_ys = [WS_MID_Y + i * (WS_FOOT_Y - WS_MID_Y) / 10.0 for i in range(11)]
+    fwd_rings = [_snap_ring(yy, 33, 0.0024) for yy in fwd_ys]
+    armour_obj = c.skin("ArmourPane", fwd_rings, "glass", smooth=True)
+    # Verify outward normal points forward (+Y) so measure_windscreen_geometry.py fits pane cleanly
+    bm_a = bmesh.new()
+    bm_a.from_mesh(armour_obj.data)
+    avg_ny = sum(f.normal.y for f in bm_a.faces) / max(1, len(bm_a.faces))
+    if avg_ny < 0.0:
+        bmesh.ops.reverse_faces(bm_a, faces=bm_a.faces[:])
+        bm_a.to_mesh(armour_obj.data)
+        armour_obj.data.update()
+    bm_a.free()
+    c.live.append(armour_obj)
+
+    # 2. Aft curved horseshoe slipstream brow (`HoodPane`: y in [WS_AFT_Y, WS_MID_Y], OPEN behind!)
+    aft_ys = [WS_AFT_Y + i * (WS_MID_Y - WS_AFT_Y) / 8.0 for i in range(9)]
+    aft_rings = [_snap_ring(yy, 33, 0.0026) for yy in aft_ys]
+    hood_obj = c.skin("HoodPane", aft_rings, "glass", smooth=True)
     c.live.append(hood_obj)
 
-    # 4. Thin swept U-channel windscreen arches, mullions & sill rails hugging exterior `Canopy` (< 4 mm!)
-    # Section width <= 19 mm (<< 45 mm gate), depth <= 17 mm (<< 35 mm gate).
+    # 3. Slender Riveted Satin Pale-A-14 Windscreen Arches & Sills (`bar_ends = 0`, ZERO front mullions!)
+    # Delicate 13 mm wide x 11 mm deep U-channel profile — NO chunky double-arch cage or giant screws!
     bow_prof = [
-        (-0.0085, 0.000), (0.0085, 0.000),
-        (0.0095, 0.003), (0.0085, 0.011),
-        (0.0055, 0.014), (0.0045, 0.0165),
-        (-0.0045, 0.0165), (-0.0055, 0.014),
-        (-0.0085, 0.011), (-0.0095, 0.003),
+        (-0.0065, 0.000), (0.0065, 0.000),
+        (0.0072, 0.0025), (0.0062, 0.0085),
+        (0.0038, 0.0110), (-0.0038, 0.0110),
+        (-0.0062, 0.0085), (-0.0072, 0.0025),
     ]
-    light_prof = [(u * 0.80, v * 0.82) for u, v in bow_prof]
+    light_prof = [(u * 0.85, v * 0.85) for u, v in bow_prof]
 
-    foot_bow = windscreen_ring(WS_FOOT_Y, count=33, inflate=inset, flatten_front=True)
-    mid_bow = windscreen_ring(WS_MID_Y, count=33, inflate=inset, flatten_front=True)
-    aft_bow = windscreen_ring(WS_AFT_Y, count=33, inflate=inset, flatten_front=False)
+    def _snap_pts(raw_pts, offset_m: float = 0.0020) -> list[tuple[float, float, float]]:
+        out = []
+        for pt in raw_pts:
+            ctr = Vector((0.0, pt[1], 0.54))
+            loc, _, _, _ = canopy_bvh.find_nearest(Vector(pt))
+            if loc is not None:
+                rad = loc - ctr
+                if rad.length > 0.02:
+                    out.append(tuple(ctr + rad * ((rad.length - offset_m) / rad.length)))
+                    continue
+            out.append(pt)
+        return out
+
+    foot_bow = _snap_ring(WS_FOOT_Y, 33, 0.0020)
+    brow_seam = _snap_pts(windscreen_brow_seam(count=25, inflate=inset), 0.0020)
+    aft_bow = _snap_ring(WS_AFT_Y, 33, 0.0020)
 
     shadows = []
-    for name, bow, prof, bow_y, screws in (
-        ("Inner Foot", foot_bow, light_prof, WS_FOOT_Y, (6, 16, 26)),
-        ("Inner Windscreen", mid_bow, bow_prof, WS_MID_Y, (4, 10, 16, 22, 28)),
-        ("Inner AftBow", aft_bow, light_prof, WS_AFT_Y, (6, 16, 26)),
+    for name, bow, prof, bow_y in (
+        ("Inner Foot", foot_bow, light_prof, WS_FOOT_Y),
+        ("Inner Windscreen", brow_seam, light_prof, WS_MID_Y),
+        ("Inner AftBow", aft_bow, bow_prof, WS_AFT_Y),
     ):
         ctr = Vector((0.0, bow_y, 0.45))
         c.swept_section(
             name, bow, prof, lambda p, cc=ctr: (cc - p).normalized(),
-            "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7),
+            "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5),
         )
-        shadows.append(c.tube(f"{name} shadow", bow, .005, "frame", 3))
-        for idx in screws:
-            p = Vector(bow[idx])
-            in_n = (ctr - p).normalized()
-            c.screw(tuple(p + in_n * .014), .0024, tuple(in_n))
-        lift = .0165 if prof is bow_prof else .0165 * .82
-        rivet_polyline(c, f"{name} rivet", bow, lambda p, cc=ctr: (cc - p).normalized(), lift, every=4, radius=.0015, skip_ends=3)
+        shadows.append(c.tube(f"{name} shadow", bow, .0045, "frame", 3))
+        lift = .0110 if prof is bow_prof else .0110 * .85
+        rivet_polyline(c, f"{name} rivet", bow, lambda p, cc=ctr: (cc - p).normalized(), lift, every=3, radius=.0013, skip_ends=2)
 
-    # Diagonal windscreen corner mullions framing the flat front pane (strictly anchored into foot_bow & mid_bow!)
-    for side in (-1, 1):
-        sfx = "R" if side > 0 else "L"
-        p_bot = Vector((side * ARMOUR_HW_BOT, ARMOUR_Y_BOT, ARMOUR_Z_BOT + inset))
-        p_top = Vector((side * ARMOUR_HW_TOP, ARMOUR_Y_TOP, ARMOUR_Z_TOP + inset))
-        m_pts = [tuple(p_bot.lerp(p_top, k / 6.0)) for k in range(7)]
-        c.swept_section(
-            f"Inner Mullion{sfx}", m_pts, light_prof,
-            lambda _p, s=side: Vector((-s * 0.28, -0.78, -0.56)).normalized(),
-            "frame", split_deg=24.0, flange_mat="flange", flange_edges=(4, 5, 6, 7),
-        )
-        shadows.append(c.tube(f"Mullion{sfx} shadow", m_pts, .0045, "frame", 2))
-
-    # Port & starboard windscreen sill rails running continuously along the glazing base
+    # Port & starboard windscreen sill channels connecting all 3 arch ends cleanly (`bar_ends = 0`!)
     sill_prof = [
-        (-0.0080, 0.000), (0.0080, 0.000),
-        (0.0090, 0.003), (0.0080, 0.012),
-        (0.0048, 0.015), (-0.0048, 0.015),
-        (-0.0080, 0.012), (-0.0090, 0.003),
+        (-0.0065, 0.000), (0.0065, 0.000),
+        (0.0072, 0.0025), (0.0062, 0.0095),
+        (0.0038, 0.0120), (-0.0038, 0.0120),
+        (-0.0062, 0.0095), (-0.0072, 0.0025),
     ]
     for side in (-1, 1):
         sfx = "R" if side > 0 else "L"
         s_pts = []
         for k in range(13):
             sy = WS_AFT_Y + k * (WS_FOOT_Y - WS_AFT_Y) / 12.0
-            ring = windscreen_ring(sy, count=33, inflate=inset, flatten_front=True)
+            ring = _snap_ring(sy, 33, 0.0020)
             s_pts.append(ring[0] if side > 0 else ring[-1])
         c.swept_section(
             f"Inner WindscreenSill{sfx}", s_pts, sill_prof,
             lambda _p, s=side: Vector((-s * 0.85, 0.0, -0.45)).normalized(),
-            "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5, 6),
+            "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5),
         )
-        shadows.append(c.tube(f"WindscreenSill{sfx} shadow", s_pts, .0045, "frame", 2))
+        shadows.append(c.tube(f"WindscreenSill{sfx} shadow", s_pts, .0042, "frame", 2))
 
     c.live.append(join_cockpit_meshes("CabinShadowCanopy", shadows, c.group))
+    # Compute center front rake angle for telemetry
+    p_bot = Vector(foot_bow[16])
+    p_top = Vector(brow_seam[len(brow_seam) // 2])
+    v_up = (p_top - p_bot).normalized()
+    pane_n = Vector((0.0, v_up.z, -v_up.y)).normalized()
+    if pane_n.y < 0:
+        pane_n = -pane_n
     rake_deg = math.degrees(math.atan2(pane_n.z, pane_n.y))
     return {"windscreen_rake_deg": round(rake_deg, 2), "windscreen_normal": [round(v, 4) for v in pane_n]}
-
-
-# ---------------------------------------------------------------------------
-# VVS Metric Shvetsov M-63 Instrument Panel & Centered PAK-1 Reflector Sight
-# ---------------------------------------------------------------------------
-
-
-def build_panel_and_sight(c: I16ShowcaseCockpit, ext: dict) -> None:
-    panel_y = -0.945
-    panel_objs_before = set(c.group.objects)
-
-    # Compact arched Polikarpov I-16 dark-charcoal crinkle-enamel main instrument board
-    main_outline = [
-        (-.236, 0.285), (.236, 0.285),
-        (.248, 0.405), (.232, 0.540),
-        (.168, 0.574), (-.168, 0.574),
-        (-.232, 0.540), (-.248, 0.405),
-    ]
-    c.panel_plate("Main instrument panel", main_outline, panel_y, .016, "panel", "frame", .003)
-
-    # Shock-mounted Blind-Flying subpanel plate (left/center flight group)
-    blind_outline = [
-        (-.210, 0.376), (.036, 0.376),
-        (.040, 0.556), (-.206, 0.556),
-    ]
-    c.panel_plate("Blind-flying subpanel", blind_outline, panel_y - .005, .006, "blind", "frame", .002)
-
-    # Padded brown-leather anti-glare crash pad roll along top arch of panel
-    c.tube("Panel glare brow roll", [
-        (-.226, panel_y - .008, 0.546), (-.162, panel_y - .014, 0.576),
-        (0.0, panel_y - .018, 0.582), (.162, panel_y - .014, 0.576), (.226, panel_y - .008, 0.546),
-    ], .012, "leather", 4)
-
-    # Type identification placard centered under brow
-    c.placard_front("Type", 0.0, panel_y - .014, 0.560, 0.098, 0.022)
-
-    # Side gusset brackets anchoring panel solidly into the wooden monocoque ring frames
-    for side in (-1, 1):
-        c.box(f"Panel side mount {'R' if side > 0 else 'L'}", (side * .228, panel_y + .018, 0.415), (.048, .052, .180), "frame", .005)
-        for sz in (0.34, 0.42, 0.50):
-            c.rivet("Panel mount rivet", (side * .234, panel_y - .001, sz), (0, -1, 0), .0022, "zinc")
-
-    # 1. Row 1 — Flight & Primary M-63 Engine Dials (clean spacing, zero overlaps!)
-    c.instrument("Airspeed", -.164, panel_y - .006, 0.502, .027, "needle", flange_mat="frame")
-    c.instrument("Horizon", -.086, panel_y - .006, 0.514, .028, "horizon", flange_mat="frame")
-    # Curved glass inclinometer tube + live SlipBall directly below HorizonBall
-    c.box("Slip inclinometer housing", (-.086, panel_y - .014, 0.478), (.044, .009, .012), "black", .002)
-    c.rod("Slip glass tube", (-.103, panel_y - .019, 0.478), (-.069, panel_y - .019, 0.478), .0036, "sight_glass", 12)
-    slip_ball = c.knob_sculpted("SlipBall", -.086, panel_y - .020, 0.478, .0036, .0036, .0036, "ink")
-    c.live.append(slip_ball)
-
-    c.instrument("Climb", -.008, panel_y - .006, 0.512, .027, "needle", flange_mat="frame")
-    c.instrument("Rpm", .070, panel_y - .004, 0.512, .027, "needle", flange_mat="frame")
-    c.instrument("Boost", .148, panel_y - .004, 0.502, .027, "needle", flange_mat="frame")
-
-    # 2. Row 2 — Navigation & M-63 CHT / Oil Temp / Fuel
-    c.instrument("Altitude", -.164, panel_y - .006, 0.426, .027, "needle", flange_mat="frame")
-    c.needle("NeedleAltitudeThousands", (-.164, panel_y - .018, 0.426), .027 * .58, width=.0020)
-    c.instrument("Direction", -.086, panel_y - .006, 0.426, .027, "card", flange_mat="frame")
-    # Live M-63 radial cylinder head temperature (0..300 C driven by NeedleCoolant!)
-    c.instrument("Coolant", -.008, panel_y - .004, 0.430, .026, "needle", flange_mat="frame")
-    c.instrument("OilTemp", .070, panel_y - .004, 0.430, .026, "needle", flange_mat="frame")
-    c.instrument("Fuel", .148, panel_y - .004, 0.426, .026, "needle", flange_mat="frame")
-
-    # 3. Row 3 — AChS-1 Clock, Undercarriage Indicator, Oil Pressure, Air Pressure & Weapons Arming
-    c.instrument("Clock", -.164, panel_y - .004, 0.344, .023, None, flange_mat="frame")
-
-    # Mechanical / Lamp Undercarriage Indicator (`GearDownLeft`, `GearUp`, `GearDownRight`)
-    c.box("Gear indicator housing", (-.086, panel_y - .008, 0.344), (.074, .014, .052), "black", .002)
-    c.placard_front("Gear", -.086, panel_y - .016, 0.358, 0.064, 0.018)
-    for gx, gname, gmat in (
-        (-.106, "GearDownLeft", "green"),
-        (-.086, "GearUp", "red"),
-        (-.066, "GearDownRight", "green"),
-    ):
-        c.disk("Gear lamp bezel", (gx, panel_y - .016, 0.332), .0080, .006, "steel", 16, (0, 1, 0))
-        c.live.append(c.disk(gname, (gx, panel_y - .020, 0.332), .0058, .005, gmat, 16, (0, 1, 0)))
-
-    c.instrument("OilPressure", -.008, panel_y - .004, 0.344, .022, None, flange_mat="frame")
-    c.instrument("AirPressure", .062, panel_y - .004, 0.344, .022, None, flange_mat="frame")
-
-    # 2x ShVAK 20 mm, 2x ShKAS 7.62 mm & 6x RS-82 ESBR-3 Salvo Arming Box
-    c.box("Weapons control plate", (.146, panel_y - .006, 0.344), (.094, .011, .060), "black", .002)
-    for wx, wmat in ((.118, "red"), (.146, "yellow"), (.174, "amber")):
-        c.disk("Weapon arming collar", (wx, panel_y - .013, 0.354), .0058, .004, "steel", 14)
-        c.rod("Weapon arming toggle", (wx, panel_y - .015, 0.354), (wx, panel_y - .026, 0.360), .0024, wmat, 10)
-    c.placard_front("Weapons", .146, panel_y - .014, 0.326, 0.084, 0.020)
-
-    # Ergonomic -16 deg panel tilt (normal aimed right up toward open-cockpit pilot eye!)
-    bpy.context.view_layer.update()
-    panel_piv = Vector((0.0, panel_y, 0.435))
-    panel_rot = Matrix.Translation(panel_piv) @ Matrix.Rotation(math.radians(-16.0), 4, "X") @ Matrix.Translation(-panel_piv)
-    for o in c.group.objects:
-        if o not in panel_objs_before and o.type == "MESH":
-            o.matrix_world = panel_rot @ o.matrix_world
-
-    # =========================================================================
-    # PAK-1 VVS REFLECTOR GUNSIGHT (Centered 0.00 mm on Pilot Eye Boreline!)
-    # =========================================================================
-    eye = pilot_eye_blender(CARD_AUDIT_ID)
-    ez = eye.z  # 0.765 m
-    sy = -1.070  # 270 mm ahead of pilot eye (-1.340), >= 66 mm aft of flat windscreen!
-
-    # Steel pedestal bolted solidly to forward glare deck (y=-0.920, z=0.591)
-    c.box("PAK-1 glare deck baseplate", (0.0, -0.920, 0.591), (.072, .052, .016), "frame", .003)
-    c.tube("PAK-1 tubular pedestal", [
-        (0.0, -0.920, 0.597), (0.0, -0.970, 0.627), (0.0, -1.025, 0.653), (0.0, sy, 0.672),
-    ], .0092, "frame", 4)
-    c.box("PAK-1 cradle bracket", (0.0, sy, 0.672), (.060, .050, .014), "frame", .004)
-
-    # PAK-1 Cast Optical Housing (top at z = 0.715 -> 50 mm below eye boreline, well below reticle ring!)
-    c.box("PAK-1 optical housing", (0.0, sy, 0.694), (.058, .068, .042), "black", .007, (math.radians(-8), 0, 0))
-    for rz in (0.684, 0.694, 0.704):
-        c.box("PAK-1 cooling rib", (0.0, sy, rz), (.062, .052, .0028), "frame", .001, (math.radians(-8), 0, 0))
-    c.disk("PAK-1 rheostat knob", (-.033, sy, 0.694), .0080, .009, "brass", 16, (1, 0, 0))
-    c.disk("PAK-1 dimmer collar", (.033, sy, 0.694), .0080, .009, "steel", 16, (1, 0, 0))
-    coil_pts = [(.024, sy + .016, 0.684)] + [
-        (.026 + .006 * math.cos(k * math.tau / 8), sy + .022 + k * .014, 0.678 - k * .010 + .003 * math.sin(k * math.tau / 8))
-        for k in range(1, 9)
-    ] + [(.022, -0.920, 0.592)]
-    c.tube("PAK-1 power cable", coil_pts, .0022, "rubber", 3)
-
-    # Collimator ferrule & coated lens
-    c.disk("Collimator ferrule", (0.0, sy, 0.718), .022, .009, "steel", 28, (0, 0, 1))
-    c.disk("Collimator lens", (0.0, sy, 0.723), .018, .004, "blue", 24, (0, 0, 1))
-
-    # Open-top 45 deg ReflectorPane centered strictly at (0.0, -1.070, +0.765) — 0.00 mm offset!
-    reflector = [
-        (-.040, sy - .017, ez - .023), (.040, sy - .017, ez - .023),
-        (.040, sy + .017, ez + .023), (-.040, sy + .017, ez + .023),
-    ]
-    c.pane("ReflectorPane", reflector)
-    rn = (Vector(reflector[1]) - Vector(reflector[0])).cross(Vector(reflector[3]) - Vector(reflector[0])).normalized()
-    if rn.y > 0:
-        rn = -rn
-    refl_back = [tuple(Vector(p) - rn * 0.0036) for p in reflector]
-    c.mesh("Reflector polished edge", [*reflector, *refl_back],
-           [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
-    for side_ear in (-1, 1):
-        ev, ef = corner_ear(
-            reflector[0], reflector[1], reflector[3], side_ear, 0.0036,
-            0.0005, 0.0038, 0.009, 0.017, 0.0032, 0.0022, 0.0022,
-        )
-        sfx = "R" if side_ear > 0 else "L"
-        c.mesh(f"PAK-1 corner ear {sfx}", ev, ef, "frame", smooth=False)
-        px = side_ear * .0425
-        c.disk("PAK-1 thumbscrew", (px + side_ear * .003, sy - .011, ez - .016), .0038, .005, "steel", 12, (1, 0, 0))
-        c.box(f"PAK-1 fork boss {sfx}", (side_ear * .028, sy - .012, 0.704), (.012, .016, .018), "frame", .002)
-        c.tube(
-            f"PAK-1 reflector arm {sfx}",
-            [
-                (side_ear * .028, sy - .012, 0.704),
-                (side_ear * .041, sy - .013, 0.724),
-                (px, sy - .013, ez - .020),
-            ],
-            .0040, "frame", 3,
-        )
-
-    # Folded smoked sun filter ahead of combiner top edge (still >= 50 mm aft of windscreen!)
-    hinged_sun_filter(
-        c, "PAK-1 sun filter",
-        (-.034, sy + .018, ez + .023), (.034, sy + .018, ez + .023),
-        (0.0, .020, -.015), .017,
-    )
-
-
-# ---------------------------------------------------------------------------
-# Port M-63 Quadrant & Cowl Shutters; Starboard Manual Cable Gear Hand-Crank!
-# ---------------------------------------------------------------------------
-
-
-def build_consoles(c: I16ShowcaseCockpit, ext: dict) -> None:
-    z_top = 0.200
-
-    # =========================================================================
-    # PORT CONSOLE:
-    # 1. Triple M-63 Quadrant (`ThrottleLever`, `PropLever`, `MixtureLever`)
-    # 2. Spoked Pitch Trim Handwheel (`ElevatorTrimWheel`)
-    # 3. Mechanical Flap Lever (`FlapLever`)
-    # 4. M-63 Frontal Cowling Shutter Handwheel (`CowlShutters`)
-    # =========================================================================
-
-    # 1. Triple M-63 Quadrant (Throttle / AV-1 Prop Pitch / Altitude Corrector)
-    c.box("M-63 quadrant housing", (-.275, -1.16, z_top + .022), (.088, .185, .042), "frame", .006)
-    for qx in (-.253, -.275, -.297):
-        c.box("Quadrant guide slot", (qx, -1.16, z_top + .044), (.011, .158, .008), "steel", .0015)
-
-    throttle_parts = [
-        c.rod("Throttle lever arm", (-.253, -1.16, z_top + .026), (-.253, -1.145, z_top + .100), .0062, "steel", 14),
-        c.rod("Throttle cross grip", (-.271, -1.145, z_top + .100), (-.235, -1.145, z_top + .100), .0092, "black", 18),
-        c.knob_sculpted("Throttle ball knob", -.253, -1.145, z_top + .108, .012, .012, .012, "black"),
-    ]
-    c.animated_specs.append(("ThrottleLever", throttle_parts, (-.253, -1.16, z_top + .024), None))
-
-    prop_parts = [
-        c.rod("AV-1 prop lever arm", (-.275, -1.16, z_top + .026), (-.275, -1.170, z_top + .090), .0052, "steel", 12),
-        c.knob_sculpted("AV-1 prop knob", -.275, -1.170, z_top + .096, .0105, .0105, .0105, "green"),
-    ]
-    c.animated_specs.append(("PropLever", prop_parts, (-.275, -1.16, z_top + .024), None))
-
-    mixture_parts = [
-        c.rod("Altitude corrector arm", (-.297, -1.16, z_top + .026), (-.297, -1.188, z_top + .082), .0048, "steel", 12),
-        c.knob_sculpted("Altitude corrector red knob", -.297, -1.188, z_top + .088, .0098, .0098, .0098, "red"),
-    ]
-    c.animated_specs.append(("MixtureLever", mixture_parts, (-.297, -1.16, z_top + .024), None))
-
-    c.disk("Quadrant friction lock", (-.228, -1.16, z_top + .022), .014, .010, "black", 18, (1, 0, 0))
-    c.placard_console("ThrottleQuad", -.238, -1.16, z_top + .046, 0.135, 0.030, side=-1)
-
-    # 2. Spoked Pitch Trim Handwheel (`ElevatorTrimWheel`)
-    c.box("Trim wheel mount block", (-.234, -1.33, z_top + .016), (.028, .105, .032), "frame", .004)
-    before_etw = set(c.group.objects)
-    knurled_handwheel(
-        c, "ElevatorTrimWheel", (-.224, -1.33, z_top + .020), (1, 0, 0),
-        .050, .0072, "black", teeth=40, spokes=4, spoke_mat="steel", hub_r=.012, hub_len=.010,
-    )
-    etw_parts = [o for o in c.group.objects if o not in before_etw]
-    c.animated_specs.append(("ElevatorTrimWheel", etw_parts, (-.224, -1.33, z_top + .020), None))
-    c.placard_console("Trim", -.274, -1.33, z_top + .016, 0.084, 0.023, side=-1)
-
-    # 3. Mechanical Landing Flap Lever (`FlapLever`)
-    c.box("Flap sector quadrant", (-.284, -1.45, z_top + .018), (.050, .082, .034), "frame", .005)
-    flap_parts = [
-        c.disk("Flap pivot boss", (-.284, -1.45, z_top + .035), .011, .010, "steel", 16, (1, 0, 0)),
-        c.rod("Flap selector arm", (-.284, -1.45, z_top + .035), (-.274, -1.425, z_top + .088), .0048, "steel", 12),
-        c.knob_sculpted("Flap yellow ball grip", -.273, -1.422, z_top + .092, .010, .010, .010, "yellow"),
-    ]
-    c.animated_specs.append(("FlapLever", flap_parts, (-.284, -1.45, z_top + .035), None))
-    c.placard_console("Flap", -.246, -1.45, z_top + .014, 0.078, 0.021, side=-1)
-
-    # 4. M-63 Frontal Cowling Shutter Handwheel on lower port wall
-    c.box("Cowl shutter drive bracket", (-.290, -1.26, 0.090), (.034, .095, .044), "frame", .004)
-    knurled_handwheel(c, "CowlShutterWheel", (-.268, -1.26, 0.090), (1, 0, 0), .032, .006, "black", teeth=24, spokes=3, spoke_mat="steel", hub_r=.009, hub_len=.010)
-    c.placard_side("CowlShutters", -.268, -1.26, 0.138, 0.092, 0.024, side=-1)
-
-    # =========================================================================
-    # STARBOARD CONSOLE — ICONIC I-16 MANUAL CABLE LANDING-GEAR HAND-CRANK!
-    # Famously required 44 vigorous turns by the pilot's right hand to retract/lower!
-    # =========================================================================
-
-    # 1. Manual Cable Undercarriage Winch & Folding Hand-Crank (`GearLever`)
-    winch_x = 0.278
-    winch_y = -1.220
-    winch_z = z_top + 0.068
-    c.box("Gear winch mounting plate", (winch_x + .018, winch_y, winch_z), (.026, .148, .125), "frame", .005)
-    c.disk("Gear winch cable drum", (winch_x - .002, winch_y, winch_z), .050, .032, "frame", 28, (1, 0, 0))
-    c.disk("Gear winch ratchet wheel", (winch_x - .018, winch_y, winch_z), .040, .010, "steel", 24, (1, 0, 0))
-    # Twin retraction steel cables diving from winch drum down to the center-wing pulley box
-    for cy_off in (-.028, .028):
-        c.rod("Gear retraction steel cable", (winch_x - .002, winch_y + cy_off, winch_z - .038), (winch_x - .010, winch_y + cy_off, -0.185), .0032, "steel", 8)
-    # Ratchet release dog & red stop-pawl
-    c.box("Gear ratchet lock lever", (winch_x - .018, winch_y + .046, winch_z + .038), (.014, .038, .016), "red", .003)
-
-    # Animated crank arm + wooden/Bakelite turning handle (`GearLever`)
-    gear_crank_parts = [
-        c.disk("Gear crank hub", (winch_x - .026, winch_y, winch_z), .016, .014, "steel", 18, (1, 0, 0)),
-        c.strip("Gear crank steel arm", (winch_x - .032, winch_y, winch_z), (winch_x - .036, winch_y + .068, winch_z + .062), .014, .010, "steel"),
-        c.rod("Gear crank handle spindle", (winch_x - .036, winch_y + .068, winch_z + .062), (winch_x - .088, winch_y + .068, winch_z + .062), .0058, "steel", 12),
-        c.disk("Gear crank grip sleeve", (winch_x - .066, winch_y + .068, winch_z + .062), .0125, .044, "oxide", 18, (1, 0, 0)),
-        c.knob_sculpted("Gear crank grip cap", winch_x - .088, winch_y + .068, winch_z + .062, .012, .012, .012, "black"),
-    ]
-    c.animated_specs.append(("GearLever", gear_crank_parts, (winch_x - .026, winch_y, winch_z), None))
-    c.placard_side("GearCrank", winch_x - .008, winch_y, winch_z + .088, 0.112, 0.028, side=1)
-
-    # 2. Starboard Engine Ignition, Magneto & Primer Controls (forward of winch)
-    c.box("Ignition control block", (.272, -1.03, z_top + .018), (.082, .100, .034), "frame", .005)
-    c.disk("Magneto switch bezel", (.256, -1.01, z_top + .038), .016, .008, "steel", 18, (0, 0, 1))
-    c.box("Magneto key lever", (.256, -1.01, z_top + .046), (.024, .008, .016), "black", .002)
-    c.box("Starter button guard", (.286, -1.05, z_top + .042), (.024, .028, .020), "red", .003)
-    c.rod("Starter air toggle", (.286, -1.05, z_top + .034), (.286, -1.042, z_top + .058), .0032, "alloy", 10)
-    c.placard_console("Ignition", .254, -1.07, z_top + .038, 0.084, 0.022, side=1)
-
-    # 3. Aft Starboard Electrical Switchboard & Circuit Breakers (aft of winch)
-    c.box("Electrical switchboard chassis", (.276, -1.43, z_top + .020), (.092, .180, .036), "frame", .006)
-    c.box("Electrical Bakelite face", (.276, -1.43, z_top + .040), (.080, .164, .008), "black", .002)
-    for col_x in (.258, .292):
-        for row_i in range(5):
-            by = -1.362 - row_i * 0.034
-            c.disk("Breaker collar", (col_x, by, z_top + .046), .0068, .006, "steel", 14, (0, 0, 1))
-            c.disk("Breaker plunger", (col_x, by, z_top + .053), .0048, .010, "black", 12, (0, 0, 1))
-            c.disk("Breaker white cap", (col_x, by, z_top + .059), .0034, .003, "ink", 10, (0, 0, 1))
-    for gy in (-1.348, -1.416, -1.484):
-        c.tube("Breaker guard hoop", [
-            (.244, gy, z_top + .044), (.244, gy, z_top + .062), (.306, gy, z_top + .062), (.306, gy, z_top + .044),
-        ], .0019, "steel", 2)
-    c.placard_console("Electrical", .234, -1.43, z_top + .044, 0.106, 0.024, side=1)
-
-    # Clipped multi-strand cable looms along both lower cockpit walls
-    for side in (-1, 1):
-        cable_loom(
-            c, f"{'Port' if side < 0 else 'Starboard'} wall loom",
-            [(side * .265, -1.56, -0.155), (side * .265, -1.32, -0.152), (side * .265, -1.08, -0.152), (side * .265, -0.88, -0.155)],
-            strands=4, r=.0020,
-        )
 
 
 # ---------------------------------------------------------------------------
@@ -1822,7 +1110,7 @@ def build_consoles(c: I16ShowcaseCockpit, ext: dict) -> None:
 def build_shadow_proxy(c: I16ShowcaseCockpit, ext: dict) -> None:
     fuse_bvh = ext["fuselage_bvh"]
     rings = []
-    for y in (-1.75, -1.58, -1.38, -1.14, -0.94, -0.72):
+    for y in (-1.76, -1.58, -1.38, -1.14, -0.94, -0.72):
         sx, sz = fuselage_sill_point(y, fuse_bvh)
         ox = min(fuselage_outer_x(y, sz, fuse_bvh), sx + 0.03) - 0.016
         ox_mid = fuselage_outer_x(y, 0.12, fuse_bvh) - 0.016
@@ -1832,11 +1120,11 @@ def build_shadow_proxy(c: I16ShowcaseCockpit, ext: dict) -> None:
         ])
     c.live.append(c.skin("CabinShadowTub", rings, "frame", smooth=False))
     c.live.append(c.plate("CabinShadowPanel", [
-        (-.236, 0.285), (.236, 0.285), (.236, 0.540), (.168, 0.574), (-.168, 0.574), (-.236, 0.540),
-    ], -0.935, .010, "frame", 0))
+        (-.082, 0.228), (.082, 0.228), (.236, 0.340), (.225, 0.450), (.110, 0.562), (-.110, 0.562), (-.225, 0.450), (-.236, 0.340),
+    ], -0.938, .010, "frame", 0))
     c.live.append(c.plate("CabinShadowHeadPlate", [
-        (-.21, 0.18), (.21, 0.18), (.17, 0.46), (.115, 0.670), (-.115, 0.670), (-.17, 0.46),
-    ], -1.592, .012, "frame", 0))
+        (-.200, 0.150), (.200, 0.150), (.168, 0.440), (.112, 0.680), (-.112, 0.680), (-.168, 0.440),
+    ], -1.585, .012, "frame", 0))
 
 
 # ---------------------------------------------------------------------------
@@ -1859,14 +1147,15 @@ def build_all(output: Path, exterior: Path, atlas_override: str | None = None) -
                 str(tmp_dir / f"{key}_nrm.png"),
                 str(tmp_dir / f"{key}_orm.png"),
             )
-            for key in ("crinkle", "plywood", "metal", "frame", "steel", "leather", "rubber")
+            for key in ("crinkle", "wall", "olive", "frame", "steel", "leather", "rubber")
         }
 
         c = I16ShowcaseCockpit(atlas_path, surface_maps)
-        build_tub_and_woodwork(c, ext)
+        build_tub_and_doors(c, ext)
+        build_floor_pedals_stick_and_seat(c, ext, _clamp_inside_hull, fuselage_outer_x)
         ws_info = build_open_windscreen(c, ext)
         build_panel_and_sight(c, ext)
-        build_consoles(c, ext)
+        build_consoles(c, ext, _clamp_inside_hull, fuselage_outer_x)
         build_shadow_proxy(c, ext)
         c.export(output, ext)
         print(f"[i16-cockpit] windscreen={ws_info}")
