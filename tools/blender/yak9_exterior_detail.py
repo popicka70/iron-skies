@@ -818,37 +818,41 @@ def propeller_all_black() -> None:
 def rudder_heel_and_tail_lamp() -> None:
     """EXT-09/R1-01: eliminate drooping square FuselageRear tailpost tooth, close rudder/fin
     hinge daylight slits, fair rudder heel & replace protruding lamp with flush teardrop lens."""
-    # 1. Sweep drooping square FuselageRear tailpost (y in [-4.81, -4.68], z < -0.10) smoothly up
-    #    from z=-0.215 at y=-4.68 (preserving side_profile.toml [-4.68, -0.220+-0.04]!) to z=-0.140
-    #    at y=-4.81 so it merges cleanly into Rudder's lower heel with ZERO hanging square tooth!
+    # 1. Sweep drooping lower FuselageRear tailpost (y in [-4.81, -4.55], z < -0.10) smoothly up
+    #    from -0.235 at y=-4.55 through -0.184 at y=-4.68 (inside side_profile.toml [-4.68, -0.220+-0.04]!)
+    #    to -0.145 at y=-4.80 so it flows seamlessly into Rudder's lower heel with ZERO hanging tooth!
     fr = obj("FuselageRear")
     lifted = 0
     with world_bmesh(fr) as bm:
         for v in bm.verts:
             p = v.co
-            if p.y < -4.685 and p.z < -0.095:
-                t_y = _smoothstep(-4.685, -4.805, p.y)
-                z_floor = -0.212 + 0.072 * t_y
+            if p.y < -4.55 and p.z < -0.095:
+                t_y = _smoothstep(-4.55, -4.805, p.y)
+                z_floor = -0.238 + 0.093 * t_y
                 if p.z < z_floor:
                     v.co.z = z_floor
                     lifted += 1
 
-    # 2. Tuck Rudder leading edge smoothly forward (+14 mm lower heel, +10 mm mid/upper fin hinge)
-    #    inside the FuselageRear tailpost & Fin shroud so ZERO white daylight slits appear!
+    # 2. Tuck Rudder leading edge smoothly forward inside FuselageRear tailpost & Fin shroud
+    #    across the FULL height (z=-0.16..+1.55) so ZERO white daylight slits appear!
     rudder = obj("Rudder")
     with world_bmesh(rudder) as bm:
         for v in bm.verts:
             p = v.co
-            # Approximate rudder hinge line y_h(z): -4.775 at z=-0.10 up to -4.595 at z=1.50
-            y_h = -4.765 + 0.112 * max(0.0, p.z + 0.10)
-            if p.y > y_h - 0.040:
-                t_le = _smoothstep(y_h - 0.040, y_h + 0.005, p.y)
-                pull = 0.015 if p.z < 0.10 else (0.012 if p.z > 1.25 else 0.010)
-                v.co.y += pull * t_le
+            if p.z < 0.08 and p.y > -4.87:
+                # Lower rudder heel LE (starts at y=-4.814): pull smoothly forward +22 mm into tailpost!
+                t_lo = _smoothstep(-4.87, -4.79, p.y)
+                v.co.y += 0.022 * t_lo
+            else:
+                y_h = -4.765 + 0.112 * max(0.0, p.z + 0.10)
+                if p.y > y_h - 0.045:
+                    t_le = _smoothstep(y_h - 0.045, y_h + 0.005, p.y)
+                    pull = 0.014 if p.z > 1.25 else 0.011
+                    v.co.y += pull * t_le
             # Smoothly blend lower rudder heel corner
             if p.z < -0.08 and p.y > -4.98:
                 wt = _smoothstep(-4.98, -4.80, p.y) * _smoothstep(-0.08, -0.155, p.z)
-                v.co.z += 0.024 * wt
+                v.co.z += 0.020 * wt
 
     # Replace protruding glowing toothpick RudderTailLamp with compact flush teardrop glass lens
     lamp_obj = bpy.data.objects.get("RudderTailLamp")
