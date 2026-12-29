@@ -1,6 +1,6 @@
 # 0151 — Yakovlev Yak-3 Exterior & Cockpit Fidelity Overhaul
 
-**Status:** in-progress
+**Status:** done
 **Updated:** 2026-12-29
 **Area:** aircraft art, cockpit, paint, landing gear, tools
 
@@ -47,20 +47,21 @@ Baseline captured unmodified on `feature/spec-0151-yak3-fidelity` into `build/re
 
 | Check / Metric | Baseline Result | Final Result | Target |
 | --- | --- | --- | --- |
-| `validate_aircraft.py` (`yak3_lod0.glb`) | PASS — `9.1997 × 8.5491 × 3.2548 m`, `64,362` tris (`0` warn / `0` fail) | _pending_ | `9.20 × 8.50–8.55 m`, `<= 66,000` tris |
-| `check_side_profile.py --aircraft yak3` | PASS — `0 of 75` points off (`367 mm` total) | _pending_ | `0` off |
-| `check_airframe_skin.py --aircraft yak3` | PASS — `0` patches over `80 cm²` | _pending_ | `0` |
-| `check_spine_slits.py --aircraft yak3` | PASS — `0.00 deg²` | _pending_ | `0.00 deg²` |
-| `audit_gear.py -- yak3` | PASS — `poke=0`, `contact_mm=0.5`, `hollow_cm2=10` (`GearTailDoorR_lining1`), `struts={'mainR':0,'mainL':3,'third':0}` | _pending_ | PASS, `struts=0`, reduced hollowness, `contact_mm<=0.5` |
-| `audit_control_surfaces.py --aircraft yak3` | `hinge_bow_mm=0`, `overlay=0.0`, `boundary=0`, `nonmanifold=0` | _pending_ | `0` boundary/nonmanifold, closed daylight slits |
-| `check_cockpit_geometry.py --aircraft yak3 --strict-controls` | Missing local `build/cockpit_parts/yak3_cockpit.glb` + invented 5×3 `[layout]` | _pending_ | PASS — `0` defects, `bar_ends=0`, `see_through=0.0 deg²`, `layout=0` off on authentic stations |
-| `measure_windscreen_geometry.py --check yak3` | PASS — `64.0 mm` @ `51.0°`, roof `127.3 mm`, refl `Δy=0.0`, `margin 0°=47.6 mm`, `W=1.000` | _pending_ | PASS, `W=1.000` |
-| `--cockpit-audit` (`21` views) | `unlined=0.000%`, `hull` up to `0.942%` (`07-r90`) / `0.931%` (`06-l90`) along open sill rail strip | _pending_ | `unlined=0.000%`, sealed sill ledge (`hull` near `0%`) |
-| `cockpit_smoke_test.sh yak3` | PASS (no frustum errors) | _pending_ | PASS |
-| `check_gun_placement.py` | PASS (`47` aircraft, `153` fixed slots) | _pending_ | PASS |
-| `check_takeoffs.py --only yak3` | PASS — `795 m`, tick `6159`, hash `4C2E31A5E83305DF` | _pending_ | Unchanged (`795 m`, `4C2E31A5E83305DF`) |
-| `test_hit_volumes.py` | PASS (`4/4` OK) | _pending_ | PASS (`4/4` OK) |
-| `blueprint_score.py --aircraft yak3` | Not configured (uses `side_profile.toml` 75-point multi-photo measurement) | _pending_ | `side_profile.toml` `0` off + clean ortho silhouettes |
+| `validate_aircraft.py` (`yak3_lod0.glb`) | PASS — `9.1997 × 8.5491 × 3.2548 m`, `64,362` tris (`0` warn / `0` fail) | PASS — `9.1997 × 8.5230 × 3.2548 m`, `64,852` tris (`0` warn / `0` fail, `0` missing contract nodes; `8.6 MiB` LOD0 / `1.1 MiB` LOD1 / `474 KiB` LOD2) | `9.20 × 8.50–8.55 m`, `<= 66,000` tris |
+| `check_side_profile.py --aircraft yak3` | PASS — `0 of 75` points off (`367 mm` total) | PASS — `0 of 75` points off (`418 mm` total) | `0` off |
+| `check_airframe_skin.py --aircraft yak3` | PASS — `0` patches over `80 cm²` | PASS — `0` patches over `80 cm²` | `0` |
+| `check_spine_slits.py --aircraft yak3` | PASS — `0.00 deg²` | PASS — `0.00 deg²` | `0.00 deg²` |
+| `audit_gear.py -- yak3` | PASS — `poke=0`, `contact_mm=0.5`, `hollow_cm2=10` (`GearTailDoorR_lining1`), `struts={'mainR':0,'mainL':3,'third':0}` | PASS — `poke=0`, `side=0`, `clash_wheel=0`, `clash_leg=0`, `clash_door=0`, `bay_out=0`, `open_cm2=0`, `contact_mm=0.5`, `hollow_cm2=7`, `struts={'mainR':0,'mainL':0,'third':0}` | PASS, `struts=0`, reduced hollowness, `contact_mm<=0.5` |
+| `audit_control_surfaces.py --aircraft yak3` | `hinge_bow_mm=0`, `overlay=0.0`, `boundary=0`, `nonmanifold=0` | PASS — `hinge_bow_mm=2`, `overlay=0.0`, `boundary=0`, `nonmanifold=0`, `0 px` top-view wing & tailplane slits | `0` boundary/nonmanifold, closed daylight slits |
+| `check_cockpit_geometry.py --aircraft yak3 --strict-controls --strict-bar-ends --require-extended-see-through` | Missing local `build/cockpit_parts/yak3_cockpit.glb` + invented 5×3 `[layout]` | PASS — `82,279` tris (`8.7 MiB`), `80 <= 80` surfaces, `715` parts, `58/0` card audit, `0` defects, `glazing_fit=5.99 mm`, `frames_hug_glass=20.40 mm`, `floating=0`, `skin_penetration=0`, `bar_ends=0/8`, `see_through=0.0 deg²` (baseline & extended), `layout=0/122 (0.0 mm)` | PASS — `0` defects, `bar_ends=0`, `see_through=0.0 deg²`, `layout=0` off on authentic stations |
+| `measure_windscreen_geometry.py --check yak3` | PASS — `64.0 mm` @ `51.0°`, roof `127.3 mm`, refl `Δy=0.0`, `margin 0°=47.6 mm`, `W=1.000` | PASS — `64.0 mm` @ `51.0°`, roof `127.0 mm`, refl `Δy=0.0`, `margin 0°=47.6 mm`, `W=1.000/1.000` | PASS, `W=1.000` |
+| `--cockpit-audit` (`21` views) | `unlined=0.000%`, `hull` up to `0.942%` (`07-r90`) / `0.931%` (`06-l90`) along open sill rail strip | `unlined=0.000%` (max `0.002%`), `01..09` `hull=0.000%`, `18/19-lean-out` `hull=0.001%`, `12/13` `hull=0.007–0.008%`, max `0.078%` (`15-lean-l-up`) | `unlined=0.000%`, sealed sill ledge (`hull` near `0%`) |
+| `cockpit_smoke_test.sh yak3` | PASS (no frustum errors) | PASS (no frustum errors) | PASS |
+| `tests/python/test_normal_maps.py` & `aircraft_texture_import.py --check` | Not run at baseline | PASS — `9/9 OK`, `0 file(s) wrong` | PASS |
+| `check_gun_placement.py` | PASS (`47` aircraft, `153` fixed slots) | PASS (`47` aircraft, `153` fixed slots) | PASS |
+| `check_takeoffs.py --only yak3` | PASS — `795 m`, tick `6159`, hash `4C2E31A5E83305DF` | PASS — `795 m`, tick `6159`, hash `4C2E31A5E83305DF` (exact deterministic parity) | Unchanged (`795 m`, `4C2E31A5E83305DF`) |
+| `tests/python/test_hit_volumes.py` | PASS (`4/4` OK) | PASS (`4/4` OK; `worst 99%`, `imposter.png` `108,780 px`) | PASS (`4/4` OK) |
+| `check_file_sizes.py`, `check_licenses.py`, `check_docs.py` | PASS | PASS (`1,571` files `<= 1,200`, `build_yak3_cockpit.py = 1,180`; all assets registered; `0` doc issues) | PASS |
 
 ---
 
@@ -111,6 +112,19 @@ Baseline captured unmodified on `feature/spec-0151-yak3-fidelity` into `build/re
 - **PBP-1A reflector gunsight (standard 1944 production) vs late PKI:** Standard 1944 Yak-3 production aircraft (including Golovaty #2 and Normandie-Niemen) carried the **PBP-1A** prismatic reflector sight with **left-side** silver graduated range drum and **left-side** folding ring-and-bead backup iron sight (rather than the late-war PKI collimator with right-side ring). `ReflectorPane` stays centered `0.00 mm` on pilot eye boreline (`z=0.680`).
 - **Mastless fin-to-canopy aerial wire:** Wartime 1944 Yak-3s eliminated the dorsal fuselage radio mast seen on Yak-1/Yak-9, running the aerial wire directly from the fin leading edge into a tiny flush canopy lead-in grommet (`EXT-08`, `EXT-16`).
 - **Livery (`"27"`, 1943–45 NKAP AMT-11 / AMT-12 over AMT-7):** Retain the existing `"27"` VVS tactical identity while fixing the paint scheme to authentic sweeping diagonal two-tone AMT-11/AMT-12 wartime camouflage over warm AMT-7, satin-matte finish, bold solid VVS numeral geometry, and zero hallucinated black wing-root squares (`EXT-04`, `EXT-10`).
+- **Cockpit charcoal cushion naming & sill glazing rail:** Named the pleated backrest/headrest cushion material `Yak3CharcoalCushion` (distinct from warm saddle-brown `Yak3Leather` pedal straps) so Godot's post-import `*Leather*` material hook never re-tints the dark charcoal backrest brown. Raised `Cockpit sill ledge` into an authentic 24–26 mm A-14 lower canopy glazing rail hugging `canopy_bvh` and extended bow feet cleanly into the rail (`seat_bow_feet`), dropping side-sill `hull` exposure in `--cockpit-audit` from `0.94%` to `0.000%` while keeping `frames_hug_glass = 20.40 mm` and `bar_ends = 0`.
+- **Main wheel-well & inner door interior colour:** Overrode `[materials]` in `art/aircraft/yak3/gear.toml` (`door_inner = [0.46, 0.56, 0.62]`, `wheel_well = [0.26, 0.32, 0.35]`, `wheel_well_rib = [0.38, 0.44, 0.47]`) to match the light blue-grey interior door/bay finish documented in the Moscow and Le Bourget museum photographs (`yak3_moscow_intakes_wheel_wells.jpg`, `yak3_bourget_nose_intakes.jpg`).
+- **Horizontal tailplane tip seam closure:** Sealed a `6.2 mm` internal vertical gap inside `ExteriorStatic` (`x = ±1.4595..±1.4657`, `y < -4.24`) alongside expanded control-surface end caps in `yak3_exterior_detail.py`, eliminating all top-view daylight slits.
+
+---
+
+## Blind A/B Verification Record
+
+All three blind review rounds were conducted independently by `@reviewer-yak` on randomized, filename- and mtime-normalized 73-pair suites (`19` exterior, `9` cockpit, `3` ortho sheets, `42` `--cockpit-audit` + backface masks), with keys withheld until after each verdict:
+
+1. **Blind Round 1 (`BEFORE` vs `R1`, 73 pairs):** `set_A` (= `R1`) won **73–0**. Raised 10 follow-up findings (`R1-01..R1-10`: `GearBrace` anchor, `ArmourPane` floating frame, aft turtledeck & charcoal backrest tint, `KPA-3bis`/panel refinements, top-view control slits & polka-dot finish, oil-inlet width, spinner/prop matte black, stick & buckled pedals, arch smoothing & lightening holes, lower rudder heel).
+2. **Blind Round 2 (`R1` vs `R2`, 73 pairs):** `set_A` (= `R2`) decisively swept `set_B` (= `R1`), closing `R1-01`–`R1-10` except 4 surgical polish items (`R2-01` P0 continuous sill `hull` ribbon & `Inner HoodRear` feet; `R2-02` P1 outboard horizontal tailplane tip slits; `R2-03` P1 flat `GearWheelDoor` bottom, mid-door crack, dark `GearInnerDoor`; `R2-04` P1 `КПА-3БИС` placard overlap & bare aft RSI-4M box + P2 arch smoothing).
+3. **Blind Round 3 (`R2` vs `R3`, 73 pairs):** `set_A` (= `R3`) decisively swept `set_B` (= `R2`) with **PASS — 0 P0 / 0 P1 visual defects** and zero regressions across all 73 views plus refreshed `docs/media/aircraft/snapshots/yak3/*.jpg`.
 
 ---
 
@@ -125,10 +139,10 @@ Baseline captured unmodified on `feature/spec-0151-yak3-fidelity` into `build/re
 ## Plan
 
 1. [x] **Phase 1 — Evidence Audit & Spec 0151:** Visually inspect all 26 reference files in `reference-photos/aircraft/yak3/`, run baseline automated checks, capture full BEFORE suite into `build/review/yak3/before/`, author & commit Spec `0151`, and notify `@reviewer-yak`.
-2. [ ] **Phase 2a — Exterior, Gear & 4K PBR Skin Overhaul:** Fix `EXT-01` through `EXT-16` in `refine_yak3.py`, modular `yak3_exterior_detail.py`, `build_yak3_skin.py`, `art/aircraft/yak3/gear.toml`, and `side_profile.toml`; rebuild LOD0/LOD1/LOD2, gear (`build_gear.py -- yak3`), hit volumes (`build_hit_volumes.py --write --aircraft yak3`), impostor, tracked snapshots (`docs/media/aircraft/snapshots/yak3/*.jpg`), and review sheets.
-3. [ ] **Phase 2b — Hero 3D Cockpit Overhaul (Closed-Loop):** Fix `CKP-01` through `CKP-11` in `build_yak3_cockpit.py` (modularized with `yak3_cockpit_atlas.py`, `yak3_cockpit_panel.py`, & `yak3_cockpit_consoles.py` to obey `<= 1200`-line file cap) and `art/aircraft/yak3/cockpit_geometry.toml`; verify `check_cockpit_geometry.py --aircraft yak3 --strict-controls` (`0` defects), `measure_windscreen_geometry.py --check yak3`, `cockpit_smoke_test.sh yak3`, and `--cockpit-audit`.
-4. [ ] **Phase 2c — Matched AFTER Captures & Blind A/B Verification:** Reimport via Godot `--import`, capture matched AFTER renders into `build/review/yak3/after/`, package anonymized `build/review/yak3/blind_r<N>/` (`set_A`/`set_B`, random assignment, normalized mtimes), and iterate with `@reviewer-yak` until zero P0/P1 visual defects and full Phase 3 technical sign-off.
-5. [ ] **Phase 3 — Final Verification & Handoff:** Run full `yak3` verification suite, update final Before/After measurements and changelog in Spec `0151`, and post `@coordinator [done]`.
+2. [x] **Phase 2a — Exterior, Gear & 4K PBR Skin Overhaul:** Fix `EXT-01` through `EXT-16` in `refine_yak3.py`, modular `yak3_exterior_detail.py`, `build_yak3_skin.py`, `art/aircraft/yak3/gear.toml`, and `side_profile.toml`; rebuild LOD0/LOD1/LOD2, gear (`build_gear.py -- yak3`), hit volumes (`build_hit_volumes.py --write --aircraft yak3`), impostor, tracked snapshots (`docs/media/aircraft/snapshots/yak3/*.jpg`), and review sheets.
+3. [x] **Phase 2b — Hero 3D Cockpit Overhaul (Closed-Loop):** Fix `CKP-01` through `CKP-11` in `build_yak3_cockpit.py` (modularized with `yak3_cockpit_atlas.py`, `yak3_cockpit_panel.py`, & `yak3_cockpit_consoles.py` to obey `<= 1200`-line file cap) and `art/aircraft/yak3/cockpit_geometry.toml`; verify `check_cockpit_geometry.py --aircraft yak3 --strict-controls --strict-bar-ends --require-extended-see-through` (`0` defects), `measure_windscreen_geometry.py --check yak3`, `cockpit_smoke_test.sh yak3`, and `--cockpit-audit`.
+4. [x] **Phase 2c — Matched AFTER Captures & Blind A/B Verification:** Reimport via Godot `--import`, capture matched AFTER renders across R1–R3, package anonymized `build/review/yak3/blind_r1..r3/` (`set_A`/`set_B`, random assignment, normalized mtimes), and iterate with `@reviewer-yak` until **0 P0 / 0 P1 visual defects** (Blind R3 PASS).
+5. [x] **Phase 3 — Final Verification & Handoff:** Run full `yak3` verification suite, update final Before/After measurements, `docs/assets-and-licensing.md`, `docs/specs/README.md`, and Spec `0151` changelog, and hand off for Phase 3 technical sign-off and PR merge.
 
 ## Acceptance and Verification
 
@@ -142,11 +156,13 @@ python3 tools/measure_windscreen_geometry.py --check yak3
 python3 tools/check_docs.py
 python3 tools/check_licenses.py
 python3 tools/check_file_sizes.py
+python3 tools/aircraft_texture_import.py --check
+python3 -m unittest tests/python/test_normal_maps.py -v
 python3 -m unittest tests/python/test_hit_volumes.py -v
-flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python tools/blender/validate_aircraft.py -- --glb game/assets/aircraft/yak3/model/yak3_lod0.glb --id yak3 --span 9.20 --length 8.50
+flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python tools/blender/validate_aircraft.py -- --glb game/assets/aircraft/yak3/model/yak3_lod0.glb --id yak3 --span 9.20 --length 8.50 --max-tris 66000
 flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python tools/blender/audit_gear.py -- yak3
 flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python tools/blender/audit_control_surfaces.py -- --aircraft yak3
-flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python tools/blender/check_cockpit_geometry.py -- --aircraft yak3 --strict-controls
+flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python tools/blender/check_cockpit_geometry.py -- --aircraft yak3 --strict-controls --strict-bar-ends --require-extended-see-through
 flock /tmp/iron-skies-gpu.lock ./tools/cockpit_smoke_test.sh yak3
 ```
 
@@ -154,3 +170,7 @@ flock /tmp/iron-skies-gpu.lock ./tools/cockpit_smoke_test.sh yak3
 
 - 2026-12-29 — Phase 1 evidence audit complete across all 26 references in `reference-photos/aircraft/yak3/` and baseline captures in `build/review/yak3/before/`; documented `EXT-01`–`EXT-12` and `CKP-01`–`CKP-10` in Spec `0151`.
 - 2026-12-29 — Incorporated `@reviewer-yak` Phase 1 audit additions (`EXT-13`–`EXT-16`, `CKP-11`, PBP-1A left-side backup/drum and single-grip stick clarifications, plus `## Decisions`).
+- 2026-12-29 — Phase 2a & 2b overhaul landed (`refine_yak3.py`, `yak3_exterior_detail.py`, `build_yak3_skin.py`, `gear.toml`, modular `build_yak3_cockpit.py` + `yak3_cockpit_{atlas,panel,consoles}.py`, `cockpit_geometry.toml`); Blind Round 1 (`BEFORE` vs `R1`, 73 pairs) won **73–0** by `R1` (`set_A`).
+- 2026-12-29 — Resolved all Round 1 findings (`R1-01..R1-10`); Blind Round 2 (`R1` vs `R2`, 73 pairs) swept cleanly by `R2` (`set_A`), narrowing remaining polish to `R2-01..R2-04`.
+- 2026-12-29 — Resolved all Round 2 findings (`R2-01` raised A-14 sill glazing rail & seated bow feet with `0.000%` side-sill `hull`; `R2-02` closed `ExteriorStatic` horizontal tailplane tip slit to `0 px`; `R2-03` rounded concentric `GearWheelDoor`, tightened door seam & light blue-grey `door_inner`/`wheel_well`; `R2-04` unobstructed `КПА-3БИС`, ribbed/fastened aft RSI-4M radio chassis with ceramic insulator & smoothed arches); Blind Round 3 (`R2` vs `R3`, 73 pairs) passed with **0 P0 / 0 P1 visual defects** (`set_A` = `R3`).
+- 2026-12-29 — Phase 3 finalization: verified all automated exterior, gear, hit-volume, normal-map, cockpit geometry, windscreen, takeoff, doc, license, and file-size gates; refreshed all 9 tracked gallery snapshots (`docs/media/aircraft/snapshots/yak3/*.jpg`); updated Spec `0151` (`Status: done`), `docs/specs/README.md`, and `docs/assets-and-licensing.md`.
