@@ -56,7 +56,38 @@ public readonly record struct AaaFireRecord(
     AaaFireEventKind Kind,
     Vec3 Position,
     byte RadiusCode,
-    byte Seed);
+    byte Seed,
+    Vec3 Velocity = default,
+    AaaFaction Faction = AaaFaction.Axis,
+    byte CaliberCode = 0)
+{
+    /// <summary>Compact 2-bit caliber band: 0 (&lt;=25 mm), 1 (26–50 mm), 2 (51–119 mm), 3 (&gt;=120 mm).</summary>
+    public static byte EncodeCaliberCode(double caliberMm) =>
+        caliberMm >= 120.0 ? (byte)3
+        : caliberMm >= 51.0 ? (byte)2
+        : caliberMm >= 26.0 ? (byte)1
+        : (byte)0;
+
+    /// <summary>Representative caliber (mm) for a 2-bit wire <paramref name="caliberCode"/>.</summary>
+    public static double DecodeCaliberMm(byte caliberCode) => (caliberCode & 0x03) switch
+    {
+        0 => 20.0,
+        1 => 40.0,
+        2 => 88.0,
+        _ => 128.0,
+    };
+}
+
+/// <summary>Live searchlight projector beam state emitted from surviving <see cref="AaaBatteryModel"/> units (0 B alloc).</summary>
+public readonly record struct AaaSearchlightBeamInfo(
+    ushort SiteId,
+    byte UnitIndex,
+    AaaFaction Faction,
+    Vec3 BasePosition,
+    double AzimuthRad,
+    double ElevationRad,
+    bool Locked,
+    uint Seed);
 
 /// <summary>Shrapnel, tracer, or barrage-balloon cable damage output targeting <see cref="AirframeDamageState"/>.</summary>
 public readonly record struct AaaAirframeDamageEvent(
@@ -567,7 +598,16 @@ public sealed partial class AaaBatteryModel
                 double tntKg = 12.0 + _rng.NextDouble() * 53.0;
                 uint cookSeed = (uint)(_rng.NextUInt64() & 0xFFFF_FFFFUL);
                 EmitCookOffEvent(site.SiteId, (byte)unitIndex, u.Position, tntKg, cookSeed);
-                EmitFireEvent(site.SiteId, (byte)unitIndex, AaaFireEventKind.ReadyAmmoCookOff, u.Position, 3, (byte)(cookSeed & 0xFFu));
+                EmitFireEvent(
+                    site.SiteId,
+                    (byte)unitIndex,
+                    AaaFireEventKind.ReadyAmmoCookOff,
+                    u.Position,
+                    3,
+                    (byte)(cookSeed & 0xFFu),
+                    Vec3.Zero,
+                    site.Faction,
+                    AaaFireRecord.EncodeCaliberCode(u.Spec.CaliberMm));
             }
         }
 
@@ -746,14 +786,18 @@ public sealed partial class AaaBatteryModel
         AaaFireEventKind kind,
         Vec3 position,
         byte radiusCode,
-        byte seed = 0)
+        byte seed = 0,
+        Vec3 velocity = default,
+        AaaFaction faction = AaaFaction.Axis,
+        byte caliberCode = 0)
     {
         if (_fireEventCount >= MaxFireEvents)
         {
             return;
         }
 
-        _fireEvents[_fireEventCount++] = new AaaFireRecord(siteId, unitIndex, kind, position, radiusCode, seed);
+        _fireEvents[_fireEventCount++] = new AaaFireRecord(
+            siteId, unitIndex, kind, position, radiusCode, seed, velocity, faction, caliberCode);
     }
 
     private void EmitDamageEvent(

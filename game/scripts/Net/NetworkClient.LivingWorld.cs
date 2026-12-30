@@ -17,6 +17,9 @@ public sealed partial class NetworkClient
     /// <summary>Raw Channel 3 AAA fire/burst/lock event (type 33, ADR-0035).</summary>
     public event Action<byte[]>? AaaFireEventReceived;
 
+    /// <summary>Raw Channel 3 AAA ballistic muzzle/tracer/airburst/beam event (type 58, Spec 0164 / ADR-0069).</summary>
+    public event Action<byte[]>? AaaBallisticEventReceived;
+
     /// <summary>Raw Channel 3 multi-domain traffic entity packet (types 34..38, ADR-0036).</summary>
     public event Action<byte[]>? EntityPacketReceived;
 
@@ -37,6 +40,10 @@ public sealed partial class NetworkClient
 
             case AaaNetProtocol.TypeAaaFireEvent:
                 AaaFireEventReceived?.Invoke(packet);
+                return true;
+
+            case AaaNetProtocolBallistic.TypeAaaBallisticEvent:
+                AaaBallisticEventReceived?.Invoke(packet);
                 return true;
 
             case EntityNetProtocol.TypeEntitySpawnBatch:

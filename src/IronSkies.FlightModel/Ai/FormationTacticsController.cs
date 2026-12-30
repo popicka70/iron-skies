@@ -17,9 +17,12 @@ public sealed class FormationTacticsController
     public const double MinBombCueLagSeconds = 0.30;
     public const double MaxBombCueLagSeconds = 0.90;
     public const double MinFlakJinkHeadingRad = 10.0 * DeterministicMath.DegToRad;
-    public const double MaxFlakJinkHeadingRad = 25.0 * DeterministicMath.DegToRad;
+    public const double MaxFlakJinkHeadingRad = 30.0 * DeterministicMath.DegToRad;
     public const double MinFlakJinkAltMeters = 80.0;
-    public const double MaxFlakJinkAltMeters = 200.0;
+    public const double MaxFlakJinkAltMeters = 250.0;
+    public const double MinFlakHoldSeconds = 12.0;
+    public const double MaxFlakHoldSeconds = 22.0;
+    public const double FlakBarrageSpreadMultiplier = 1.35;
     public const double JoinUpCompleteErrorMeters = 60.0;
     public const int RadioQueueCapacity = 32;
 
@@ -43,11 +46,19 @@ public sealed class FormationTacticsController
     private double _tacTurnAngleRad;
     private bool _tacTurnSwappedAtMidpoint;
 
-    // Flak evasion
+    // Flak evasion (Spec 0164: deterministic seeded aperiodic WW2 evasion schedule, 12-22 s steps)
     private bool _flakThreatActive;
-    private double _flakJinkPeriodSeconds = 7.0;
-    private double _flakHeadingAmpRad = 16.0 * DeterministicMath.DegToRad;
-    private double _flakAltAmpMeters = 140.0;
+    private double _flakHeadingAmpRad = 22.0 * DeterministicMath.DegToRad;
+    private double _flakAltAmpMeters = 180.0;
+    private DeterministicRandom _flakRng;
+    private double _flakStepRemainingSeconds;
+    private double _flakTargetHeadingRad;
+    private double _flakCurrentHeadingRad;
+    private double _flakTargetAltOffsetMeters;
+    private double _flakCurrentAltOffsetMeters;
+    private int _flakLastHeadingSign;
+    private int _flakLastAltSign;
+    private int _flakStepIndex;
 
     // Escort weave
     private bool _escortWeaveActive;
@@ -78,6 +89,7 @@ public sealed class FormationTacticsController
         _returnState = FormationTactic.Cruise;
 
         var rng = new DeterministicRandom(seed ^ 0xB03B_C0E1_4711_0067UL);
+        _flakRng = new DeterministicRandom(seed ^ 0xF1A4_E7AD_1944_0164UL);
         for (int i = 0; i < count; i++)
         {
             double lag = i == 0
@@ -99,6 +111,9 @@ public sealed class FormationTacticsController
     public bool LeadBombCueTriggered => _leadBombCueTriggered;
     public double TacTurnProgress => _tacTurnProgress;
     public bool FlakThreatActive => _flakThreatActive;
+    public bool IsFlakBarrageSpreadActive => _state == FormationTactic.EvadingFlak;
+    public double ActiveFlakHoldRemainingSeconds => _state == FormationTactic.EvadingFlak ? _flakStepRemainingSeconds : 0.0;
+    public int FlakEvasionStepCount => _flakStepIndex;
     public int RadioEventCount => _radioCount;
     public double BreakRunwayHeadingRad => _breakRunwayHeadingRad;
 
@@ -159,8 +174,8 @@ public sealed class FormationTacticsController
 
     public void SetFlakThreat(
         bool active,
-        double headingAmpDeg = 16.0,
-        double altitudeAmpMeters = 140.0)
+        double headingAmpDeg = 22.0,
+        double altitudeAmpMeters = 180.0)
     {
         _flakThreatActive = active;
         _flakHeadingAmpRad = DeterministicMath.Clamp(
@@ -177,10 +192,15 @@ public sealed class FormationTacticsController
         {
             _returnState = _state;
             TransitionTo(FormationTactic.EvadingFlak);
-            EmitRadio(0, RadioMessageId.FlightBreakLeft);
+            ScheduleNextAperiodicFlakStep(initial: true);
+            EmitRadio(0, _flakTargetHeadingRad >= 0.0 ? RadioMessageId.FlightBreakRight : RadioMessageId.FlightBreakLeft);
         }
         else if (!active && _state == FormationTactic.EvadingFlak)
         {
+            _flakTargetHeadingRad = 0.0;
+            _flakTargetAltOffsetMeters = 0.0;
+            _flakCurrentHeadingRad = 0.0;
+            _flakCurrentAltOffsetMeters = 0.0;
             TransitionTo(_returnState);
         }
     }
@@ -445,6 +465,10 @@ public sealed class FormationTacticsController
                 }
                 break;
 
+            case FormationTactic.EvadingFlak:
+                StepAperiodicFlakEvasion(dt);
+                break;
+
             case FormationTactic.EngagedSplit:
                 UpdateDetachLeases(states, active, leaderIndex, threatCleared, bingoFuel);
                 break;
@@ -459,8 +483,9 @@ public sealed class FormationTacticsController
     }
 
     /// <summary>
-    /// Computes the active flak-evasion heading jink offset (radians). Returns 0 during
-    /// <see cref="FormationTactic.BombRun"/> so bombsight tracking remains undisturbed.
+    /// Computes the active aperiodic WW2 flak-evasion heading offset (radians, held for 12–22 s steps).
+    /// Returns strictly <c>0.0</c> during <see cref="FormationTactic.BombRun"/> so bombsight tracking
+    /// remains undisturbed (Spec 0164 / ADR-0069).
     /// </summary>
     public double ComputeFlakHeadingJinkRad()
     {
@@ -469,8 +494,83 @@ public sealed class FormationTacticsController
             return 0.0;
         }
 
-        double omega = DeterministicMath.TwoPi / _flakJinkPeriodSeconds;
-        return _flakHeadingAmpRad * DeterministicMath.Sin(_simTimeSeconds * omega);
+        return DeterministicMath.Clamp(_flakCurrentHeadingRad, -_flakHeadingAmpRad, _flakHeadingAmpRad);
+    }
+
+    /// <summary>
+    /// Computes the active aperiodic WW2 flak-evasion altitude offset (metres, positive = climb).
+    /// Returns strictly <c>0.0</c> during <see cref="FormationTactic.BombRun"/>.
+    /// </summary>
+    public double ComputeFlakAltitudeOffsetMeters()
+    {
+        if (_state != FormationTactic.EvadingFlak)
+        {
+            return 0.0;
+        }
+
+        return DeterministicMath.Clamp(_flakCurrentAltOffsetMeters, -_flakAltAmpMeters, _flakAltAmpMeters);
+    }
+
+    private void StepAperiodicFlakEvasion(double dt)
+    {
+        if (_flakStepRemainingSeconds <= 0.0)
+        {
+            ScheduleNextAperiodicFlakStep(initial: false);
+        }
+        else
+        {
+            _flakStepRemainingSeconds -= dt;
+            if (_flakStepRemainingSeconds <= 0.0)
+            {
+                ScheduleNextAperiodicFlakStep(initial: false);
+            }
+        }
+
+        // Smooth heavy-bomber bank-in (~10 deg/s) and climb/descent (~14 m/s) to the discrete step.
+        double maxHdgDelta = (10.0 * DeterministicMath.DegToRad) * dt;
+        double dH = _flakTargetHeadingRad - _flakCurrentHeadingRad;
+        _flakCurrentHeadingRad += DeterministicMath.Clamp(dH, -maxHdgDelta, maxHdgDelta);
+
+        double maxAltDelta = 14.0 * dt;
+        double dA = _flakTargetAltOffsetMeters - _flakCurrentAltOffsetMeters;
+        _flakCurrentAltOffsetMeters += DeterministicMath.Clamp(dA, -maxAltDelta, maxAltDelta);
+    }
+
+    private void ScheduleNextAperiodicFlakStep(bool initial)
+    {
+        _flakStepIndex++;
+        _flakStepRemainingSeconds = MinFlakHoldSeconds + _flakRng.NextDouble() * (MaxFlakHoldSeconds - MinFlakHoldSeconds);
+
+        // Pick a discrete magnitude in [0.68..1.00] * _flakHeadingAmpRad (~15-30 deg when amp >= 22 deg),
+        // never reversing symmetrically back onto the prior course (asymmetric magnitude + biased non-periodic turns).
+        double minMag = DeterministicMath.Max(MinFlakJinkHeadingRad * 0.75, _flakHeadingAmpRad * 0.68);
+        double magRad = minMag + _flakRng.NextDouble() * DeterministicMath.Max(0.0, _flakHeadingAmpRad - minMag);
+
+        int sign;
+        if (initial || _flakLastHeadingSign == 0)
+        {
+            sign = (_flakRng.NextUInt64() & 1UL) == 0UL ? 1 : -1;
+        }
+        else
+        {
+            // 35% chance to step further / change magnitude in same hemisphere; 65% switch side with distinct amplitude
+            // so the track breaks director velocity solutions without oscillating symmetrically onto a predictable line.
+            sign = _flakRng.NextDouble() < 0.35 ? _flakLastHeadingSign : -_flakLastHeadingSign;
+            if (sign != _flakLastHeadingSign && DeterministicMath.Abs(magRad - DeterministicMath.Abs(_flakTargetHeadingRad)) < 2.0 * DeterministicMath.DegToRad)
+            {
+                magRad = DeterministicMath.Clamp(magRad * (0.76 + _flakRng.NextDouble() * 0.24), minMag, _flakHeadingAmpRad);
+            }
+        }
+        _flakLastHeadingSign = sign;
+        _flakTargetHeadingRad = sign * magRad;
+
+        double minAlt = DeterministicMath.Min(_flakAltAmpMeters, DeterministicMath.Max(MinFlakJinkAltMeters, _flakAltAmpMeters * 0.56));
+        double altMag = minAlt + _flakRng.NextDouble() * DeterministicMath.Max(0.0, _flakAltAmpMeters - minAlt);
+        int altSign = (initial || _flakLastAltSign == 0)
+            ? ((_flakRng.NextUInt64() & 1UL) == 0UL ? 1 : -1)
+            : (_flakRng.NextDouble() < 0.30 ? _flakLastAltSign : -_flakLastAltSign);
+        _flakLastAltSign = altSign;
+        _flakTargetAltOffsetMeters = altSign * altMag;
     }
 
     /// <summary>
@@ -508,9 +608,10 @@ public sealed class FormationTacticsController
         }
         else if (_state == FormationTactic.EvadingFlak)
         {
-            double omega = DeterministicMath.TwoPi / _flakJinkPeriodSeconds;
-            double jinkAlt = _flakAltAmpMeters * DeterministicMath.Sin(_simTimeSeconds * omega * 0.8 + memberIndex * 0.4);
-            down += jinkAlt;
+            // Widen horizontal & vertical combat-box slot spacing by +35% under detected barrage fire
+            // and apply the deterministic aperiodic altitude step (Spec 0164).
+            right *= FlakBarrageSpreadMultiplier;
+            down = down * FlakBarrageSpreadMultiplier - ComputeFlakAltitudeOffsetMeters();
         }
         else if (_state == FormationTactic.EscortWeave || _escortWeaveActive)
         {

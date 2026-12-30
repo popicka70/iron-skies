@@ -481,6 +481,7 @@ public sealed class AaaProjectilePool
             : c.CaliberMm >= 75.0 ? (byte)2
             : (byte)1;
 
+        byte calCode = AaaFireRecord.EncodeCaliberCode(c.CaliberMm);
         if (fireCount < fireOut.Length)
         {
             fireOut[fireCount++] = new AaaFireRecord(
@@ -489,7 +490,10 @@ public sealed class AaaProjectilePool
                 eventKind,
                 burstPos,
                 radiusCode,
-                c.Seed);
+                c.Seed,
+                p.Velocity,
+                c.Faction,
+                calCode);
         }
 
         Vec3 shellDir = p.Velocity.NormalizedOrZero();

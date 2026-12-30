@@ -146,6 +146,11 @@ public partial class Main : Node3D
             _detonationAudio.UpdateListener(
                 _camera.GlobalPosition, _camera.GlobalTransform.Basis.X, interiorStation, effectiveCanopyOpen);
         }
+        if (_aaaAudio is not null)
+        {
+            _aaaAudio.UpdateListener(
+                _camera.GlobalPosition, _camera.GlobalTransform.Basis.X, interiorStation, effectiveCanopyOpen);
+        }
         if (!_audio.HasShowcaseSoundscape)
         {
             _audio.UpdateFrom(_sim, _throttle, interiorStation);

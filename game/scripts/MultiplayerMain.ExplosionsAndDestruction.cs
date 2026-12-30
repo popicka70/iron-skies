@@ -115,6 +115,7 @@ public sealed partial class MultiplayerMain : Node3D
         _worldRoot.AddChild(_entityDestructionFx);
         _entityDestructionFx.SetRenderOrigin(_renderOrigin);
         _entityDestructionFx.SetQualityPreset(GameSettings.GraphicsQuality);
+        BuildClientAaaPresentation();
     }
 
     private void BindClientDestructionSyncExplosions(DestructionClientSync sync)
@@ -230,6 +231,7 @@ public sealed partial class MultiplayerMain : Node3D
         SyncBlastLightsToWorldRenderers();
         _targetDestructionAnimator?.Update(delta, camPos, _renderOrigin);
         _entityDestructionFx?.Update(delta, camPos);
+        UpdateClientAaaPresentation(delta);
         PollAircraftShockwaveBuffet(delta);
     }
 

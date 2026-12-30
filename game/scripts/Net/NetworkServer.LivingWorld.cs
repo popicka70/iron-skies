@@ -56,7 +56,11 @@ public sealed partial class NetworkServer
     private readonly RailCutWireEntry[] _lwRailWireScratch = new RailCutWireEntry[RailNetProtocol.MaxEntriesPerPacket];
     private readonly AaaSiteNetEntry[] _lwAaaWireScratch = new AaaSiteNetEntry[32];
     private readonly AaaUnitState[] _lwAaaStateScratch = new AaaUnitState[AaaNetProtocol.MaxUnitsPerSiteEntry];
-    private readonly AaaFireRecord[] _lwAaaFireScratch = new AaaFireRecord[32];
+    private readonly AaaFireRecord[] _lwAaaFireScratch = new AaaFireRecord[64];
+    private readonly int[] _lwAaaPeerBytesSec = new int[MaxLivingWorldNetPeers];
+    private double _lwAaaRateWindowSec;
+    private readonly byte[] _lwAaaBallistic18 = new byte[AaaNetProtocolBallistic.BurstEventPacketSize];
+    private readonly byte[] _lwAaaBallistic24 = new byte[AaaNetProtocolBallistic.KinematicEventPacketSize];
     private readonly AaaAirframeDamageEvent[] _lwAaaDmgScratch = new AaaAirframeDamageEvent[32];
     private readonly AaaAircraftTarget[] _lwAaaTargetScratch = new AaaAircraftTarget[MaxLivingWorldNetPeers];
     private readonly Vec3[] _lwHazardPosScratch = new Vec3[MaxLivingWorldNetPeers];
@@ -132,19 +136,47 @@ public sealed partial class NetworkServer
             {
                 var activeSites = new List<AaaSiteSpec>();
                 catalogs.Aaa.GetActiveSites(date, activeSites);
+                var siteOrigins = new List<Vec3>(activeSites.Count + 64);
+                for (int i = 0; i < activeSites.Count; i++)
+                {
+                    Vec3 pos = activeSites[i].ExactLocalEast is double e && activeSites[i].ExactLocalNorth is double n
+                        ? new Vec3(e, n, 0.0)
+                        : nav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(activeSites[i].Latitude, activeSites[i].Longitude));
+                    siteOrigins.Add(new Vec3(pos.X, pos.Y, _map.HeightAt(pos.X, pos.Y)));
+                }
+
+                // Append deterministic seeded procedural airfield point-defence rings (skipping curated sites within 4 km).
+                AirfieldPlacementSpec[] airfields = Airfield.RegisteredAirfields;
+                if (airfields.Length > 0)
+                {
+                    var ringSites = new List<AaaSiteSpec>(64);
+                    var ringPositions = new List<Vec3>(64);
+                    AaaAirfieldRingGenerator.GenerateRings(
+                        airfields,
+                        activeSites.ToArray(),
+                        siteOrigins.ToArray(),
+                        catalogs.Aaa,
+                        catalogs.Frontlines,
+                        date,
+                        ringSites,
+                        ringPositions,
+                        maxGeneratedSites: 128);
+                    for (int r = 0; r < ringSites.Count; r++)
+                    {
+                        Vec3 rp = ringPositions[r];
+                        activeSites.Add(ringSites[r]);
+                        siteOrigins.Add(new Vec3(rp.X, rp.Y, _map.HeightAt(rp.X, rp.Y)));
+                    }
+                }
+
                 _lwAaaSites = activeSites.ToArray();
-                _lwAaaOrigins = new Vec3[_lwAaaSites.Length];
+                _lwAaaOrigins = siteOrigins.ToArray();
                 _lwAaaSiteElevations = new double[_lwAaaSites.Length];
                 for (int i = 0; i < _lwAaaSites.Length; i++)
                 {
-                    Vec3 pos = _lwAaaSites[i].ExactLocalEast is double e && _lwAaaSites[i].ExactLocalNorth is double n
-                        ? new Vec3(e, n, 0.0)
-                        : nav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(_lwAaaSites[i].Latitude, _lwAaaSites[i].Longitude));
-                    double elev = _map.HeightAt(pos.X, pos.Y);
-                    _lwAaaOrigins[i] = new Vec3(pos.X, pos.Y, elev);
-                    _lwAaaSiteElevations[i] = elev;
+                    _lwAaaSiteElevations[i] = _lwAaaOrigins[i].Z;
                 }
-                _lwAaa = new AaaBatteryModel(_lwAaaSites, _lwAaaOrigins, catalogs.Aaa);
+                _lwAaa = new AaaBatteryModel(_lwAaaSites, _lwAaaOrigins, catalogs.Aaa, missionDate: date);
                 SyncOnlineAaaSiteFactions();
             }
 
@@ -558,10 +590,14 @@ public sealed partial class NetworkServer
             }
         }
 
-        // Step authoritative AAA and replicate dirty Channel 2 states + Channel 3 fire events.
+        // Step authoritative AAA with real solar elevation & live weather wind, then replicate
+        // dirty Ch 2 states + interest-culled (<= 20 km, <= 2.5 KB/s/peer) Ch 3 Type 58 ballistic events.
         if (_lwAaa is not null && playerCount > 0)
         {
-            _lwAaa.Step(dt, _lwAaaTargetScratch.AsSpan(0, aaaTargetCount), 35.0, AiCloudSight(), Vec3.Zero);
+            double sunElevDeg = ComputeServerAaaSunElevationDeg();
+            Vec3 windVec = ComputeServerAaaSurfaceWindEnu();
+
+            _lwAaa.Step(dt, _lwAaaTargetScratch.AsSpan(0, aaaTargetCount), sunElevDeg, AiCloudSight(), windVec);
             _lwAaa.StepMobileMounts(
                 dt,
                 _lwCatalogs?.Vehicles,
@@ -569,9 +605,9 @@ public sealed partial class NetworkServer
                 _lwTrains,
                 vessels: null,
                 _lwAaaTargetScratch.AsSpan(0, aaaTargetCount),
-                35.0,
+                sunElevDeg,
                 AiCloudSight(),
-                Vec3.Zero);
+                windVec);
 
             int dmgCount = _lwAaa.DrainDamageEvents(_lwAaaDmgScratch);
             for (int i = 0; i < dmgCount; i++)
@@ -585,19 +621,46 @@ public sealed partial class NetworkServer
                 }
             }
 
+            _lwAaaRateWindowSec += dt;
+            if (_lwAaaRateWindowSec >= 1.0)
+            {
+                _lwAaaRateWindowSec = 0.0;
+                Array.Clear(_lwAaaPeerBytesSec);
+            }
+
             int fireCount = _lwAaa.DrainFireEvents(_lwAaaFireScratch);
             for (int i = 0; i < fireCount; i++)
             {
-                AaaFireRecord rec = _lwAaaFireScratch[i];
-                // Legacy TypeAaaFireEvent (33) encodes only 2-bit fire kinds 0..3; ballistic launch/SD events use Type 58 (Spec 0164).
-                if ((byte)rec.Kind > 3)
-                {
-                    continue;
-                }
+                ref readonly AaaFireRecord rec = ref _lwAaaFireScratch[i];
                 // rec.Position is theatre-local ENU metres, never ECEF even when IsGlobe is true.
-                var wireEvt = new AaaFireNetEvent(rec.SiteId, rec.UnitIndex, rec.Kind, IsEcef: false, rec.RadiusCode, rec.Seed, rec.Position);
-                int bytes = AaaNetProtocol.EncodeFireEvent(in wireEvt, _lwCh2Scratch);
-                BroadcastLivingWorldBytes(_lwCh2Scratch.AsSpan(0, bytes), LivingWorldChannel3, MultiplayerPeer.TransferModeEnum.Unreliable);
+                AaaBallisticNetEvent wireEvt = AaaNetProtocolBallistic.FromFireRecord(in rec, isEcef: false);
+                byte[] pktBuf = AaaNetProtocolBallistic.HasVectorPayload(wireEvt.SubKind)
+                    ? _lwAaaBallistic24
+                    : _lwAaaBallistic18;
+                int bytes = AaaNetProtocolBallistic.Encode(in wireEvt, pktBuf);
+                bool highPriority = wireEvt.SubKind is AaaBallisticEventSubKind.AirburstHeavy
+                    or AaaBallisticEventSubKind.SelfDestructLight
+                    or AaaBallisticEventSubKind.CookOff
+                    or AaaBallisticEventSubKind.MuzzleHeavy;
+
+                for (int p = 0; p < playerCount; p++)
+                {
+                    (double pe, double pn) = _lwTrafficPosScratch[p];
+                    if (!AaaNetProtocolBallistic.IsWithinInterestRadius(wireEvt.Position, pe, pn))
+                    {
+                        continue;
+                    }
+
+                    int limit = highPriority ? 2500 : 2100;
+                    if (_lwAaaPeerBytesSec[p] + bytes > limit)
+                    {
+                        continue;
+                    }
+
+                    _multiplayer.SendBytes(pktBuf, (int)_lwPlayerPeerIdsScratch[p], MultiplayerPeer.TransferModeEnum.Unreliable, LivingWorldChannel3);
+                    _lwAaaPeerBytesSec[p] += bytes;
+                    _bytesThisSecond += bytes;
+                }
             }
 
             BroadcastDirtyAaaSites();
@@ -793,6 +856,43 @@ public sealed partial class NetworkServer
                 op, sectors, planeset, spec.Id, spec.Latitude, spec.Longitude, spec.Faction);
             _lwAaa.SetSiteFaction(i, liveFaction);
         }
+    }
+
+    private double ComputeServerAaaSunElevationDeg()
+    {
+        double utc = _onlineDirector is not null
+            ? _onlineDirector.CurrentUtcHour
+            : (_timeOfDayUtcHours ?? 12.0);
+        int day = _onlineDirector is not null
+            ? _onlineDirector.CurrentMissionDate.DayOfYear
+            : _dayOfYear;
+        double lat;
+        double lon;
+        if (_onlineDirector is not null)
+        {
+            lat = _onlineDirector.Operation.AoBounds.CenterLat;
+            lon = _onlineDirector.Operation.AoBounds.CenterLon;
+        }
+        else
+        {
+            WeatherPresetDiscovery.LocalToGeodetic(GlobeOrigin ?? DefaultWeatherOrigin, 0.0, 0.0, out lat, out lon);
+        }
+
+        return CelestialEphemeris.Evaluate(utc, lat, lon, day).SolarElevationDeg;
+    }
+
+    private Vec3 ComputeServerAaaSurfaceWindEnu()
+    {
+        if (_weather is null || _weather.SurfaceWindSpeedMs <= 0.0)
+        {
+            return Vec3.Zero;
+        }
+
+        double dirRad = _weather.SurfaceWindDirectionDeg * DeterministicMath.DegToRad;
+        return new Vec3(
+            -DeterministicMath.Sin(dirRad) * _weather.SurfaceWindSpeedMs,
+            -DeterministicMath.Cos(dirRad) * _weather.SurfaceWindSpeedMs,
+            0.0);
     }
 
     private void BroadcastLivingWorldBytes(

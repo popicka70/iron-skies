@@ -296,11 +296,6 @@ public sealed partial class AaaBatteryModel
             || sensor.State.HasFireControlRadar
             || sensor.State.HasSearchlightLock;
 
-        if (sensor.State.HasSearchlightLock)
-        {
-            EmitFireEvent(site.SiteId, 0, AaaFireEventKind.SearchlightLock, heavyTarget.Position, 0);
-        }
-
         if (!site.HasHeavyGuns)
         {
             return;
@@ -543,13 +538,15 @@ public sealed partial class AaaBatteryModel
         byte shotSeed = (byte)(_rng.NextUInt64() & 0xFFUL);
         bool vtWillFunction = u.Turret.CommittedVt && (_rng.NextDouble() < AaaFuzePolicy.VtDefaultReliability);
 
+        Vec3 launchVelocity = launchDir * u.Spec.MuzzleVelocityMs;
+        byte calCode = AaaFireRecord.EncodeCaliberCode(u.Spec.CaliberMm);
         _projectiles.Spawn(
             site.SiteId,
             (byte)uIdx,
             site.Faction,
             u.Turret.CommittedVt ? AaaProjectileKind.HeavyVt : AaaProjectileKind.HeavyTimed,
             muzzlePos,
-            launchDir * u.Spec.MuzzleVelocityMs,
+            launchVelocity,
             u.Turret.CommittedAimPoint,
             u.Spec.MuzzleVelocityMs,
             u.Turret.CommittedFuzeSec,
@@ -565,7 +562,16 @@ public sealed partial class AaaBatteryModel
             vtWillFunction,
             shotSeed);
 
-        EmitFireEvent(site.SiteId, (byte)uIdx, AaaFireEventKind.HeavyMuzzleFire, muzzlePos, 2, shotSeed);
+        EmitFireEvent(
+            site.SiteId,
+            (byte)uIdx,
+            AaaFireEventKind.HeavyMuzzleFire,
+            muzzlePos,
+            radiusCode: calCode >= 3 ? (byte)3 : (byte)2,
+            seed: shotSeed,
+            velocity: launchVelocity,
+            faction: site.Faction,
+            caliberCode: calCode);
     }
 
     private void StepSearchlights(
@@ -631,7 +637,83 @@ public sealed partial class AaaBatteryModel
                     u.Turret.SearchlightLocked = false;
                 }
             }
+
+            Vec3 beamDir = AaaTurretKinematics.DirectionFromAngles(
+                u.Turret.CurrentAzimuthRad, u.Turret.CurrentElevationRad);
+            EmitFireEvent(
+                site.SiteId,
+                (byte)uIdx,
+                AaaFireEventKind.SearchlightLock,
+                u.Position,
+                radiusCode: u.Turret.SearchlightLocked ? (byte)1 : (byte)0,
+                seed: (byte)((site.SiteId * 31 + uIdx * 17) & 0xFF),
+                velocity: beamDir * 4800.0,
+                faction: site.Faction,
+                caliberCode: 0);
         }
+    }
+
+    /// <summary>
+    /// Copies active, surviving, unsuppressed night searchlight beams within <paramref name="maxRangeM"/>
+    /// of <paramref name="focusEastM"/>, <paramref name="focusNorthM"/> (0 B alloc; Spec 0164).
+    /// Destroying or suppressing a searchlight unit immediately removes its beam from the returned span.
+    /// </summary>
+    public int CopyActiveSearchlightBeams(
+        double sunElevationDeg,
+        double focusEastM,
+        double focusNorthM,
+        double maxRangeM,
+        Span<AaaSearchlightBeamInfo> destination)
+    {
+        if (destination.IsEmpty
+            || !double.IsFinite(sunElevationDeg)
+            || sunElevationDeg >= DuskSunThresholdDeg)
+        {
+            return 0;
+        }
+
+        double maxR2 = maxRangeM > 0.0 ? maxRangeM * maxRangeM : double.PositiveInfinity;
+        int written = 0;
+
+        for (int s = 0; s < _sites.Length && written < destination.Length; s++)
+        {
+            ref readonly RuntimeSite site = ref _sites[s];
+            double de = site.Position.X - focusEastM;
+            double dn = site.Position.Y - focusNorthM;
+            if (de * de + dn * dn > maxR2)
+            {
+                continue;
+            }
+
+            for (int uIdx = 0; uIdx < site.UnitCount && written < destination.Length; uIdx++)
+            {
+                ref readonly RuntimeUnit u = ref _units[site.UnitOffset + uIdx];
+                if (u.Spec.Category != AaaEquipmentCategory.Searchlight
+                    || u.Destroyed
+                    || u.SuppressionRemainingSec > 0.0)
+                {
+                    continue;
+                }
+
+                // Only illuminate when the site is alerted or the lamp is actively sweeping/locked at night.
+                uint lampSeed = unchecked((uint)site.SiteId * 0x9E37_79B9u ^ (uint)(uIdx + 1) * 0x85EB_CA6Bu);
+                double elRad = DeterministicMath.Clamp(
+                    u.Turret.CurrentElevationRad,
+                    25.0 * DeterministicMath.DegToRad,
+                    85.0 * DeterministicMath.DegToRad);
+                destination[written++] = new AaaSearchlightBeamInfo(
+                    site.SiteId,
+                    (byte)uIdx,
+                    site.Faction,
+                    u.Position,
+                    u.Turret.CurrentAzimuthRad,
+                    elRad,
+                    u.Turret.SearchlightLocked,
+                    lampSeed);
+            }
+        }
+
+        return written;
     }
 
     private void ClearHeavyGunCommands(ref RuntimeSite site)
