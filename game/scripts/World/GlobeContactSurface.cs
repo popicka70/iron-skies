@@ -13,8 +13,27 @@ internal sealed class GlobeContactSurface(double easting, double northing, IGrou
     // aircraft has a surface of its own and reads new cells for as long as it flies: a growing cache
     // cost half a megabyte for each.
     private const int CacheSide = 16;
+    private const double MaxGeoidUndulationMarginMeters = 120.0;
     private readonly Slot[] _slots = new Slot[CacheSide * CacheSide];
     private readonly IAltitudeAwareGroundSurface? _altitudeAware = ground as IAltitudeAwareGroundSurface;
+    private readonly IGeodeticHeightBounds? _geodeticBounds = ground as IGeodeticHeightBounds;
+    private readonly bool _isFlatGround = ReferenceEquals(ground, FlatGround.Instance) || ground is FlatGround;
+
+    internal double ComputeLocalEllipsoidalUpperBound(Geodetic anchor)
+    {
+        if (_isFlatGround)
+        {
+            return MaxGeoidUndulationMarginMeters + 30.0;
+        }
+
+        if (_geodeticBounds is not null)
+        {
+            double mslUpper = _geodeticBounds.ComputeNeighborhoodMslUpperBound(anchor.Latitude, anchor.Longitude);
+            return double.IsFinite(mslUpper) ? mslUpper + MaxGeoidUndulationMarginMeters : double.PositiveInfinity;
+        }
+
+        return double.PositiveInfinity;
+    }
 
     private struct Slot
     {
@@ -66,6 +85,33 @@ internal sealed class GlobeContactSurface(double easting, double northing, IGrou
         }
 
         return AtGrid(east, north);
+    }
+
+    /// <summary>
+    /// Fast ground-contact test for projectiles and stores: when <see cref="_altitudeAware"/>
+    /// confirms <paramref name="world"/> is strictly above the coarse-detail AGL threshold, returns
+    /// <see langword="false"/> immediately without running inverse UTM unprojection or ECEF rebuilds.
+    /// Ground hits are 100% bit-identical to <see cref="AtEcef"/>.
+    /// </summary>
+    internal bool TryGroundContact(Vec3 world, out Vec3 contact)
+    {
+        Geodetic geo = FromEcef(world);
+        Utm p = Project(geo);
+        double east = p.East - easting;
+        double north = p.North - northing;
+        if (_altitudeAware is not null)
+        {
+            double altMsl = datum.OrthometricHeight(geo);
+            if (_altitudeAware.TryGetCoarseHeightIfAboveThreshold(east, north, altMsl, out _))
+            {
+                contact = default;
+                return false;
+            }
+        }
+
+        GroundContact surface = AtGrid(east, north);
+        contact = surface.Point;
+        return surface.DepthAt(world) >= 0;
     }
 
     internal void EcefToGridHorizontal(Vec3 ecef, out double east, out double north)

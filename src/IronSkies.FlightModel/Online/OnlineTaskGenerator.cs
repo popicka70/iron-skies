@@ -591,6 +591,55 @@ public sealed class OnlineTaskGenerator
     }
 
     public int DrainSpawnRequests(Span<OnlineTaskSpawnRequest> destination) => DrainArray(_spawnQueue, ref _spawnQueueCount, destination);
+
+    /// <summary>
+    /// Re-queues spawn directives for currently active air tasks (<see cref="OnlineTaskKind.BomberStreamEscort"/>
+    /// and <see cref="OnlineTaskKind.AerialRecon"/>) that are not already pending in the spawn queue.
+    /// Used when an idle server sheds airborne AI at 0 humans so the next joining player immediately
+    /// receives fresh bomber swarms and recon flights instead of waiting out the task timer (0 B).
+    /// </summary>
+    public int RequeueActiveAirTaskSpawns()
+    {
+        int added = 0;
+        for (int i = 0; i < _tasks.Length; i++)
+        {
+            ref readonly TaskRecord t = ref _tasks[i];
+            if (!t.Used || t.Status != OnlineTaskStatus.Active) continue;
+            OnlineTaskSpawnKind spawnKind;
+            if (t.Kind == OnlineTaskKind.BomberStreamEscort) spawnKind = OnlineTaskSpawnKind.BomberRaid;
+            else if (t.Kind == OnlineTaskKind.AerialRecon) spawnKind = OnlineTaskSpawnKind.ReconFlight;
+            else continue;
+
+            bool alreadyQueued = false;
+            for (int q = 0; q < _spawnQueueCount; q++)
+            {
+                if (_spawnQueue[q].TaskId == t.TaskId && _spawnQueue[q].SpawnKind == spawnKind)
+                {
+                    alreadyQueued = true;
+                    break;
+                }
+            }
+            if (alreadyQueued) continue;
+
+            double oLat = t.ExactLat, oLon = t.ExactLon;
+            for (int a = 0; a < _airfields.Length; a++)
+            {
+                if (string.Equals(_airfields[a].AirfieldId, t.OriginAirfieldId, StringComparison.OrdinalIgnoreCase))
+                {
+                    oLat = _airfields[a].Lat;
+                    oLon = _airfields[a].Lon;
+                    break;
+                }
+            }
+
+            EnqueueSpawn(new OnlineTaskSpawnRequest(
+                t.TaskId, t.PairedTaskId, spawnKind, t.CoalitionId, t.TargetCoalitionId,
+                t.OriginAirfieldId, t.TargetId, t.SectorId, oLat, oLon, t.ExactLat, t.ExactLon,
+                t.TotalUnits > 0 ? t.TotalUnits : DefaultBomberFlightCount));
+            added++;
+        }
+        return added;
+    }
     public int DrainTicketDrains(Span<OnlineTaskTicketDrain> destination) => DrainArray(_ticketQueue, ref _ticketQueueCount, destination);
     public int DrainGciAlerts(Span<OnlineTaskGciAlert> destination) => DrainArray(_gciQueue, ref _gciQueueCount, destination);
     public int DrainSectorShifts(Span<OnlineTaskSectorShift> destination) => DrainArray(_sectorShiftQueue, ref _sectorShiftQueueCount, destination);

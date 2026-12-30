@@ -33,12 +33,26 @@ public interface IAltitudeAwareGroundSurface : IGroundSurface
 }
 
 /// <summary>
+/// Engine-free neighborhood MSL elevation upper bound for round-Earth projectile ground-contact
+/// early-outs (zero disk I/O, zero allocations).
+/// </summary>
+public interface IGeodeticHeightBounds
+{
+    /// <summary>
+    /// Returns a conservative MSL elevation upper bound (metres) covering at least a 50 km radius
+    /// around (<paramref name="latitudeRad"/>, <paramref name="longitudeRad"/>), or
+    /// <see cref="double.PositiveInfinity"/> if no safe bound is known.
+    /// </summary>
+    double ComputeNeighborhoodMslUpperBound(double latitudeRad, double longitudeRad);
+}
+
+/// <summary>
 /// Engine-free, zero-allocation wrapper that gates fine terrain, 30 m inset, waterway carving,
 /// and graded airfield lookups behind an AGL threshold for airborne simulation, weather, GCI,
 /// and destruction interest queries (ADR-0066 Pillar 1).
 /// </summary>
 public sealed class AltitudeGatedGroundSurface
-    : IAltitudeAwareGroundSurface, ISurfaceMaterialQuery, IWaterSurfaceProvider
+    : IAltitudeAwareGroundSurface, ISurfaceMaterialQuery, IWaterSurfaceProvider, IGroundSurfaceBounds, IGeodeticHeightBounds
 {
     public const double DefaultDetailThresholdAglMeters = 400.0;
 
@@ -46,6 +60,8 @@ public sealed class AltitudeGatedGroundSurface
     private readonly IGroundSurface _detailedSurface;
     private readonly ISurfaceMaterialQuery? _detailedMaterials;
     private readonly IWaterSurfaceProvider? _detailedWater;
+    private readonly IGroundSurfaceBounds? _detailedBounds;
+    private readonly IGeodeticHeightBounds? _geodeticBounds;
     private readonly double _detailThresholdAglMeters;
 
     public AltitudeGatedGroundSurface(
@@ -66,6 +82,8 @@ public sealed class AltitudeGatedGroundSurface
         _detailedSurface = detailedSurface;
         _detailedMaterials = detailedSurface as ISurfaceMaterialQuery;
         _detailedWater = detailedSurface as IWaterSurfaceProvider;
+        _detailedBounds = detailedSurface as IGroundSurfaceBounds;
+        _geodeticBounds = (coarseMidSurface as IGeodeticHeightBounds) ?? (detailedSurface as IGeodeticHeightBounds);
         _detailThresholdAglMeters = detailThresholdAglMeters;
     }
 
@@ -122,4 +140,10 @@ public sealed class AltitudeGatedGroundSurface
         waterSurfaceMeters = 0.0;
         return false;
     }
+
+    public double UpperBoundHeightAt(double eastMeters, double northMeters) =>
+        _detailedBounds?.UpperBoundHeightAt(eastMeters, northMeters) ?? double.PositiveInfinity;
+
+    public double ComputeNeighborhoodMslUpperBound(double latitudeRad, double longitudeRad) =>
+        _geodeticBounds?.ComputeNeighborhoodMslUpperBound(latitudeRad, longitudeRad) ?? double.PositiveInfinity;
 }

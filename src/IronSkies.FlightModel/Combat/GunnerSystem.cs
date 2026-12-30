@@ -345,7 +345,9 @@ public sealed partial class GunnerSystem
     }
 
     public void AddTarget(DamageTarget target) => _targets.Add(target);
+    public bool RemoveTarget(DamageTarget target) => _targets.Remove(target);
     public void AddFriendlyHitTarget(DamageTarget target) => _friendlyTargets.Add(target);
+    public bool RemoveFriendlyHitTarget(DamageTarget target) => _friendlyTargets.Remove(target);
     public void AddFriend(GunnerFriend friend) => _friends.Add(friend);
 
     /// <summary>

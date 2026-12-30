@@ -5,7 +5,7 @@ using IronSkies.FlightModel.World;
 namespace IronSkies.Game.World;
 
 /// <summary>Wraps a terrain source and subtracts river-channel depth from it.</summary>
-public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider, IMappedWater, IGroundSurfaceBounds
+public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider, IMappedWater, IGroundSurfaceBounds, IGeodeticHeightBounds
 {
     public delegate bool DynamicWaterQuery(
         double eastMeters, double northMeters, out double waterSurfaceMeters);
@@ -114,6 +114,11 @@ public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider, IMapp
             ? bounds.UpperBoundHeightAt(eastMeters, northMeters)
             : double.PositiveInfinity;
 
+    public double ComputeNeighborhoodMslUpperBound(double latitudeRad, double longitudeRad) =>
+        _base is IGeodeticHeightBounds bounds
+            ? bounds.ComputeNeighborhoodMslUpperBound(latitudeRad, longitudeRad)
+            : double.PositiveInfinity;
+
     internal double HeightAt(double eastMeters, double northMeters, double bankShoulder, out double raw)
     {
         raw = _base.HeightAt(eastMeters, northMeters);
@@ -152,8 +157,10 @@ public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider, IMapp
     }
 
     private sealed class DetailedGround(CarvedTerrain map, WaterwayData waterways, WaterMask? mask)
-        : IGroundSurface, IWaterSurfaceProvider, IGroundSurfaceBounds
+        : IGroundSurface, IWaterSurfaceProvider, IGroundSurfaceBounds, IGeodeticHeightBounds
     {
+        public double ComputeNeighborhoodMslUpperBound(double latitudeRad, double longitudeRad) =>
+            map.ComputeNeighborhoodMslUpperBound(latitudeRad, longitudeRad);
         public bool TryGetWaterSurface(double eastMeters, double northMeters, out double waterSurfaceMeters)
         {
             if (map.TryGetWaterSurface(eastMeters, northMeters, out double mapped))

@@ -531,23 +531,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
     /// </summary>
     private static GunnerSystem? CreateGunner(AircraftDefinition definition, ulong seed)
     {
-        string path = $"res://assets/aircraft/{definition.Id}/gunners.json";
-        if (!FileAccess.FileExists(path))
-        {
-            return null;
-        }
-
-        try
-        {
-            GunMountDefinition[] mounts =
-                GunnerLoader.Parse(FileAccess.GetFileAsString(path));
-            return mounts.Length == 0 ? null : new GunnerSystem(mounts, seed, AmmoCatalog.Catalogue);
-        }
-        catch (Exception error)
-        {
-            GD.PushError($"Could not load {definition.Id} gunners: {error.Message}");
-            return null;
-        }
+        GunMountDefinition[]? mounts = GetCachedGunnerMounts(definition);
+        return mounts is null ? null : new GunnerSystem(mounts, seed, AmmoCatalog.Catalogue);
     }
 
     private void SendGunnerFire(ServerPlayer player, GunnerSystem gunner) =>
@@ -756,9 +741,11 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
 
         foreach (ServerPlayer other in _players.Values)
         {
-            if (other.Targets.TryGetValue(removed.Id, out DamageTarget? target))
+            if (other.Targets.Remove(removed.Id, out DamageTarget? target))
             {
                 target.Health = 0.0;
+                other.Sim.RemoveTarget(target);
+                other.Gunner?.RemoveTarget(target);
             }
         }
 
@@ -1030,6 +1017,13 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
 
         QueueServerObstaclesAsync();
 
+        // Sample weather once per 30 Hz server tick per human (matching AI in PreStepOnlineAi
+        // and the client's 30 Hz weather refresh) instead of 8x per tick inside the 240 Hz loop.
+        foreach (ServerPlayer player in _players.Values)
+        {
+            ApplyWeather(player.Sim, player.GlobeGround?.AirborneSurface ?? _map, player.Globe);
+        }
+
         for (int step = 0; step < SimStepsPerTick; step++)
         {
             long index = _simStep;
@@ -1066,7 +1060,6 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                         target.Orientation = victim.Sim.State.Orientation;
                 }
 
-                ApplyWeather(player.Sim, player.GlobeGround?.AirborneSurface ?? _map, player.Globe);
                 double healthBeforeStep = player.Sim.Health;
                 if (player.Globe is { } flight)
                     flight.Step(player.Sim, player.Controls, 1.0 / 240.0);

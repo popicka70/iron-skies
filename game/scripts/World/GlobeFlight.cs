@@ -21,6 +21,8 @@ internal readonly record struct GlobeFlightDiagnostics(
 // UTM state; navigation takes a separate WGS84/MSL position and true-local pose.
 internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
 {
+    private static readonly Frame EcefIdentityFrame = new(Vec3.Zero, Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ);
+
     private readonly TerrainOrigin _origin;
     private readonly GlobeDatum _datum = GlobeRender.Datum;
     private readonly GlobeContactSurface _ground;
@@ -32,8 +34,11 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
     private Vec3 _position, _velocity;
     private Vec3 _trackPoint;
     private Vec3 _forward, _right, _down;
+    private Quat _orientationEcef = Quat.Identity;
     private Frame _integrationFrame, _gridFrame;
     private Geodetic _geodetic;
+    private int _boundPageWest = int.MinValue;
+    private int _boundPageSouth = int.MinValue;
     private double _lastGridEast, _lastGridNorth;
     private bool _gridTrackInitialized;
     private double _convergence;
@@ -84,7 +89,7 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
     internal Frame Axes => _integrationFrame;
     internal Vec3 PositionEcef => _position;
     internal Vec3 VelocityEcef => _velocity;
-    internal Quat OrientationEcef => AttitudeIn(new Frame(Vec3.Zero, Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ));
+    internal Quat OrientationEcef => _orientationEcef;
 
     internal Vec3 TrueEnuToLocal(Vec3 trueEnu) =>
         GlobeWindMapping.TrueEnuToFrame(trueEnu, _geodetic, _integrationFrame);
@@ -108,6 +113,7 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
     {
         (_position, _velocity, _forward, _right, _down) =
             (frame.Position, frame.Velocity, frame.Forward, frame.Right, frame.Down);
+        _orientationEcef = AttitudeIn(EcefIdentityFrame);
         _geodetic = FromEcef(_position);
         _trackPoint = ToEcef(_geodetic with { Height = 0 });
         Publish(state);
@@ -119,7 +125,7 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
     internal void PublishTarget(DamageTarget target)
     {
         target.Position = _position;
-        target.Orientation = AttitudeIn(new Frame(Vec3.Zero, Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ));
+        target.Orientation = _orientationEcef;
         // Keep the solo gunner's legacy target observation; do not introduce
         // predictive target velocity as part of the coordinate migration.
     }
@@ -127,7 +133,21 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
     internal void StepGunner(GunnerSystem gunner, AircraftState state, double dt)
     {
         _combatFrame.Axes = _gridFrame with { Origin = _position };
+        SyncCombatFrameBounds();
         gunner.Step(state.Orientation, Vec3.Zero, state.VelocityEnu, this, dt, _combatFrame);
+    }
+
+    private void SyncCombatFrameBounds()
+    {
+        _combatFrame.OriginEllipsoidalHeight = _geodetic.Height;
+        int west = (int)DeterministicMath.Floor(_geodetic.Longitude / Degrees);
+        int south = (int)DeterministicMath.Floor(_geodetic.Latitude / Degrees);
+        if (west != _boundPageWest || south != _boundPageSouth)
+        {
+            _boundPageWest = west;
+            _boundPageSouth = south;
+            _combatFrame.LocalMaxEllipsoidalHeight = _ground.ComputeLocalEllipsoidalUpperBound(_geodetic);
+        }
     }
 
     // Scripted test setup only: the grid mirror is never authoritative during a tick.
@@ -182,6 +202,7 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
             : GlobeDatum.GeopotentialAltitude(_geodetic.Latitude,
                 _geodetic.Height - undulation, undulation);
         _combatFrame.Axes = _integrationFrame;
+        SyncCombatFrameBounds();
         sim.Step(controls, dt, new LocalFlightEnvironment(altitude, gravity, coriolis, g), _combatFrame);
 
         _position = _integrationFrame.ToEcef(sim.State.Position);
@@ -223,6 +244,7 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
         _down = -surface.Normal;
         _forward = (_forward - _down * _forward.Dot(_down)).NormalizedOrZero();
         _right = Vec3.Cross(_down, _forward);
+        _orientationEcef = AttitudeIn(EcefIdentityFrame);
         _position = surface.Point;
         double lift = 0.05;
         foreach (GearLeg leg in definition.GearLegs)
@@ -310,6 +332,7 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
         _forward = frame.ToEcefVector(q.Rotate(Vec3.UnitX));
         _right = frame.ToEcefVector(q.Rotate(Vec3.UnitY));
         _down = frame.ToEcefVector(q.Rotate(Vec3.UnitZ));
+        _orientationEcef = AttitudeIn(EcefIdentityFrame);
     }
 
     private Quat AttitudeIn(Frame frame)

@@ -6,12 +6,13 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
+using IronSkies.FlightModel.World;
 using static IronSkies.Game.World.GlobeGeodesy;
 using FileAccess = Godot.FileAccess;
 
 namespace IronSkies.Game.World;
 
-internal sealed class GeodeticTerrain : ITerrainSource
+internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
 {
     private const string ResourceDirectory = "res://assets/terrain/europe-geodetic-1944";
     private const string UserDirectory = "user://terrain/europe-geodetic-1944";
@@ -50,15 +51,36 @@ internal sealed class GeodeticTerrain : ITerrainSource
 
     private sealed class Cache(string directory, int capacity)
     {
-        private sealed class Entry(short[] data, long lastUsed)
+        private sealed class Entry(short[] data, long lastUsed, short maxHeight)
         {
             public readonly short[] Data = data;
+            public readonly short MaxHeight = maxHeight;
             public long LastUsed = lastUsed;
         }
 
         private readonly Dictionary<Key, Entry> _entries = new();
         private readonly ReaderWriterLockSlim _lock = new();
         private long _clock;
+
+        internal bool TryGetCachedMaxHeight(Key key, out short maxHeight)
+        {
+            _lock.EnterReadLock();
+            try
+            {
+                if (_entries.TryGetValue(key, out Entry? cached))
+                {
+                    maxHeight = cached.MaxHeight;
+                    return true;
+                }
+            }
+            finally
+            {
+                _lock.ExitReadLock();
+            }
+
+            maxHeight = 0;
+            return false;
+        }
 
         internal int Count
         {
@@ -103,6 +125,13 @@ internal sealed class GeodeticTerrain : ITerrainSource
             if (stream.ReadByte() != -1)
                 throw new InvalidDataException($"Oversized geodetic height page: {path}");
 
+            short maxHeight = short.MinValue;
+            for (int i = 0; i < data.Length; i++)
+            {
+                if (data[i] > maxHeight)
+                    maxHeight = data[i];
+            }
+
             _lock.EnterWriteLock();
             try
             {
@@ -127,7 +156,7 @@ internal sealed class GeodeticTerrain : ITerrainSource
                         break;
                     _entries.Remove(victim);
                 }
-                _entries.Add(key, new Entry(data, Interlocked.Increment(ref _clock)));
+                _entries.Add(key, new Entry(data, Interlocked.Increment(ref _clock), maxHeight));
                 return data;
             }
             finally
@@ -216,6 +245,54 @@ internal sealed class GeodeticTerrain : ITerrainSource
 
     internal double HeightAt(double east, double north, int density) =>
         HeightAt(east, north, density, includeInset30: density == Fine);
+
+    /// <summary>
+    /// Returns a conservative MSL elevation upper bound (metres) covering the 3x3 1-degree
+    /// neighborhood (&gt;= 70 km radius) around <paramref name="anchor"/> using only already-cached
+    /// pages (zero disk I/O). Falls back to a safe continental Europe ceiling (5,800 m MSL) if any
+    /// in-extent neighbor page is not resident yet.
+    /// </summary>
+    public double ComputeNeighborhoodMslUpperBound(double latitudeRad, double longitudeRad)
+    {
+        var center = new Key((int)Math.Floor(longitudeRad / Degrees), (int)Math.Floor(latitudeRad / Degrees));
+        double maxMsl = 0.0;
+        for (int dy = -1; dy <= 1; dy++)
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                var key = new Key(center.West + dx, center.South + dy);
+                if (!_extent.Contains(key))
+                {
+                    continue;
+                }
+
+                if (_mid.TryGetCachedMaxHeight(key, out short midMax))
+                {
+                    maxMsl = Math.Max(maxMsl, midMax + 450.0);
+                }
+                else if (_fine.TryGetCachedMaxHeight(key, out short fineMax))
+                {
+                    maxMsl = Math.Max(maxMsl, fineMax + 250.0);
+                }
+                else if (_coarse.TryGetCachedMaxHeight(key, out short coarseMax))
+                {
+                    maxMsl = Math.Max(maxMsl, coarseMax + 1100.0);
+                }
+                else
+                {
+                    return 5800.0;
+                }
+            }
+        }
+
+        // Cover Normandy heightmap inlay peak (~417 m) plus margin when within inlay neighborhood.
+        if (center.West >= -3 && center.West <= 2 && center.South >= 47 && center.South <= 51)
+        {
+            maxMsl = Math.Max(maxMsl, 550.0);
+        }
+
+        return maxMsl;
+    }
 
     /// <summary>
     /// Warms uncarved <see cref="Mid"/> (300x300) pages covering a theatre operation's AO bounds

@@ -27,6 +27,8 @@ public static partial class NetProtocol
     private const byte PlayerIdMask = 0x7F;
     private const byte PlayerFiringBit = 0x80;
     private const int GunnerFireExtendedSize = GunnerFireSize + 3;
+    public const int GunnerFireLegacyByteLength = GunnerFireSize;
+    public const int GunnerFireExtendedByteLength = GunnerFireExtendedSize;
 
     /// <summary>
     /// Packs player id (<c>0..127</c>) and fixed-gun firing bit into one byte so every
@@ -42,12 +44,11 @@ public static partial class NetProtocol
         weaponsFiring = (packed & PlayerFiringBit) != 0;
     }
 
-    private static byte[] EncodeGunnerFireBody(in NetGunnerFire fire)
+    /// <summary>Encodes <paramref name="fire"/> into a caller-owned buffer (0 B alloc).</summary>
+    public static int EncodeGunnerFireInto(in NetGunnerFire fire, Span<byte> span)
     {
         bool hasBallistics = fire.CaliberMm > 0.0f || fire.TracerColor != TracerColorKind.None;
         int size = hasBallistics ? GunnerFireExtendedSize : GunnerFireSize;
-        byte[] data = new byte[size];
-        Span<byte> span = data;
         span[0] = TypeGunnerFire;
         span[1] = fire.ShooterId;
         span[2] = fire.MountIndex;
@@ -66,6 +67,14 @@ public static partial class NetProtocol
             BinaryPrimitives.WriteUInt16LittleEndian(span.Slice(51), calTenths);
             span[53] = (byte)fire.TracerColor;
         }
+        return size;
+    }
+
+    private static byte[] EncodeGunnerFireBody(in NetGunnerFire fire)
+    {
+        bool hasBallistics = fire.CaliberMm > 0.0f || fire.TracerColor != TracerColorKind.None;
+        byte[] data = new byte[hasBallistics ? GunnerFireExtendedSize : GunnerFireSize];
+        EncodeGunnerFireInto(in fire, data);
         return data;
     }
 

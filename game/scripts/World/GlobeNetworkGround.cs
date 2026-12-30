@@ -8,10 +8,15 @@ internal sealed record GlobeNetworkGround(
     IGroundSurface Surface,
     IGroundSurface AirborneSurface)
 {
-    private sealed class MidElevationSurface(GeodeticTerrain terrain) : IGroundSurface
+    internal sealed class MidElevationSurface(GeodeticTerrain terrain) : IGroundSurface, IGeodeticHeightBounds
     {
+        internal GeodeticTerrain Terrain => terrain;
+
         public double HeightAt(double eastMeters, double northMeters) =>
             terrain.HeightAtMid(eastMeters, northMeters);
+
+        public double ComputeNeighborhoodMslUpperBound(double latitudeRad, double longitudeRad) =>
+            terrain.ComputeNeighborhoodMslUpperBound(latitudeRad, longitudeRad);
     }
 
     internal static GlobeNetworkGround Create(

@@ -14,7 +14,13 @@ internal sealed class GlobeCombatFrame(
     Vec3 flatUpEcef,
     Func<Vec3, GroundContact>? flatContact = null) : ICombatFrame
 {
+    // 3x3 1-degree neighborhood covers >= 70 km in every direction; bound fast early-out to 50 km
+    // horizontal/3D distance from Axes.Origin so the local height ceiling is strictly valid.
+    private const double LocalBoundRadiusSq = 50_000.0 * 50_000.0;
+
     internal Frame Axes { get; set; }
+    internal double OriginEllipsoidalHeight { get; set; }
+    internal double LocalMaxEllipsoidalHeight { get; set; } = double.PositiveInfinity;
 
     public Vec3 ToWorldPoint(Vec3 local) => Axes.ToEcef(local);
     public Vec3 ToWorldVector(Vec3 local) => Axes.ToEcefVector(local);
@@ -46,9 +52,31 @@ internal sealed class GlobeCombatFrame(
 
     public bool TryGroundContact(Vec3 world, out Vec3 contact)
     {
-        GroundContact surface = flatContact?.Invoke(world) ?? ground.AtEcef(world);
-        contact = surface.Point;
-        return surface.DepthAt(world) >= 0;
+        if (flatContact is not null)
+        {
+            GroundContact surface = flatContact.Invoke(world);
+            contact = surface.Point;
+            return surface.DepthAt(world) >= 0;
+        }
+
+        // WGS84 ellipsoid is strictly convex, so for any point world, its signed distance above
+        // the supporting tangent plane at the ellipsoid foot below Axes.Origin:
+        //   minEllipsoidalH = OriginEllipsoidalHeight + (world - Axes.Origin).Dot(Axes.Up)
+        // is guaranteed <= world's true ellipsoidal height. When strictly above the neighborhood's
+        // terrain+geoid upper bound, no ground contact is possible (1 dot product vs full Bowring+UTM).
+        double localBound = LocalMaxEllipsoidalHeight;
+        if (double.IsFinite(localBound))
+        {
+            Vec3 rel = world - Axes.Origin;
+            if (rel.LengthSquared <= LocalBoundRadiusSq
+                && OriginEllipsoidalHeight + rel.Dot(Axes.Up) > localBound)
+            {
+                contact = default;
+                return false;
+            }
+        }
+
+        return ground.TryGroundContact(world, out contact);
     }
 
     public bool TryWorldToHorizontal(Vec3 world, out double eastM, out double northM)

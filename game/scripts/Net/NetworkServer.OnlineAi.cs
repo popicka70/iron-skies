@@ -132,16 +132,16 @@ public sealed partial class NetworkServer
 
         int humans = EffectiveOnlineHumanCount;
         OnlineAiBudget initialBudget = _onlineAiScaler.Tick(
-            0.0, humans > 0 ? humans : 1, 0.0,
+            0.0, humans, 0.0,
             _onlineDirector.PlayMode, _onlineDirector.MissionProfile, op.EffectiveAiTuning);
-        DrainOnlineTaskQueues();
         if (humans > 0)
         {
+            DrainOnlineTaskQueues();
             ReplenishOnlineAiCapFlights(in initialBudget);
         }
 
         LogOnlineTaskBoardSummary("init");
-        LogOnlineAiBudgetIfChanged(humans > 0 ? humans : 1, in initialBudget);
+        LogOnlineAiBudgetIfChanged(humans, in initialBudget);
         _onlineTasksDirty = true;
     }
 
@@ -192,6 +192,16 @@ public sealed partial class NetworkServer
                 _onlineDirector.PlayMode, _onlineDirector.MissionProfile, _onlineDirector.Operation.EffectiveAiTuning);
             LogOnlineAiBudgetIfChanged(humans, in budget);
 
+            if (humans <= 0)
+            {
+                if (_onlineAiAircraft.Count > 0)
+                {
+                    ShedOnlineAiOverBudget(in budget, allowEngagedAndNonCap: true);
+                    _onlineTaskGenerator.RequeueActiveAirTaskSpawns();
+                }
+                return;
+            }
+
             OnlineTaskTickResult tickRes = _onlineTaskGenerator.Tick(stepDt);
             if ((tickRes.Events & (OnlineTaskTickEvents.TasksUpdated | OnlineTaskTickEvents.ReconTargetRevealed)) != 0)
             {
@@ -203,15 +213,11 @@ public sealed partial class NetworkServer
             bool hardOverload = _onlineAiEmaTickMs > OnlineAiScaler.HardOverloadTickMs;
             bool fastTimers = OnlineOpsConfig?.FastTestTimers ?? false;
             double capInterval = fastTimers ? 1.0 : OnlineAiCapReplenishIntervalSeconds;
-            if (humans <= 0 && _onlineAiAircraft.Count > 0)
+            if (hardOverload && _onlineAiAircraft.Count > budget.TotalCombatCap)
             {
                 ShedOnlineAiOverBudget(in budget, allowEngagedAndNonCap: true);
             }
-            else if (hardOverload && _onlineAiAircraft.Count > budget.TotalCombatCap)
-            {
-                ShedOnlineAiOverBudget(in budget, allowEngagedAndNonCap: true);
-            }
-            else if (humans > 0 && _onlineAiCapAccum >= capInterval)
+            else if (_onlineAiCapAccum >= capInterval)
             {
                 _onlineAiCapAccum = 0.0;
                 ReplenishOnlineAiCapFlights(in budget);
