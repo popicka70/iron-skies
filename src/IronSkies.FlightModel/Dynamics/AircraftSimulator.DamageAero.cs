@@ -215,22 +215,63 @@ public sealed partial class AircraftSimulator
         double elevatorRaw,
         double aileronRaw,
         double rudderRaw,
+        double trimElevator,
+        double trimAileron,
+        double trimRudder,
+        double alpha,
+        double beta,
+        double qbar,
+        double easMs,
+        double rollRateRadS,
+        double airspeedMs,
+        double gDownBody,
         out double elevator,
         out double aileron,
         out double rudder,
+        out double physicalElevator,
+        out double physicalRudder,
         out double effectiveFlapPos,
         out DamageAeroState s)
     {
         AircraftDefinition d = Definition;
         s = default;
 
-        EvaluateControlSurface(AirframePartId.AileronL, aileronRaw, out double ailL, out double dAilL);
-        EvaluateControlSurface(AirframePartId.AileronR, aileronRaw, out double ailR, out double dAilR);
-        EvaluateControlSurface(AirframePartId.ElevatorL, elevatorRaw, out double elevL, out double dElevL);
-        EvaluateControlSurface(AirframePartId.ElevatorR, elevatorRaw, out double elevR, out double dElevR);
-        EvaluateControlSurface(AirframePartId.Rudder, rudderRaw, out double rudDef, out double dRud);
-        EvaluateControlSurface(AirframePartId.FlapL, _flapPosition, out double flapL, out double dFlapL);
-        EvaluateControlSurface(AirframePartId.FlapR, _flapPosition, out double flapR, out double dFlapR);
+        UpdateComputedStickFreeStabilityFactors();
+
+        EvaluateControlSurfacePhysical(
+            AirframePartId.AileronL, ControlRunAxis.AileronL, aileronRaw, trimAileron,
+            alpha, beta, qbar, rollRateRadS, airspeedMs, gDownBody,
+            out double ailL, out _, out double dAilL);
+        EvaluateControlSurfacePhysical(
+            AirframePartId.AileronR, ControlRunAxis.AileronR, aileronRaw, trimAileron,
+            alpha, beta, qbar, rollRateRadS, airspeedMs, gDownBody,
+            out double ailR, out _, out double dAilR);
+        EvaluateControlSurfacePhysical(
+            AirframePartId.ElevatorL, ControlRunAxis.Elevator, elevatorRaw, trimElevator,
+            alpha, beta, qbar, rollRateRadS, airspeedMs, gDownBody,
+            out double elevL, out double physElevL, out double dElevL);
+        EvaluateControlSurfacePhysical(
+            AirframePartId.ElevatorR, ControlRunAxis.Elevator, elevatorRaw, trimElevator,
+            alpha, beta, qbar, rollRateRadS, airspeedMs, gDownBody,
+            out double elevR, out double physElevR, out double dElevR);
+        EvaluateControlSurfacePhysical(
+            AirframePartId.Rudder, ControlRunAxis.Rudder, rudderRaw, trimRudder,
+            alpha, beta, qbar, rollRateRadS, airspeedMs, gDownBody,
+            out double rudDef, out double physRudDef, out double dRud);
+        EvaluateControlSurfacePhysical(
+            AirframePartId.FlapL, null, _flapPosition, 0.0,
+            alpha, beta, qbar, rollRateRadS, airspeedMs, gDownBody,
+            out double flapL, out _, out double dFlapL);
+        EvaluateControlSurfacePhysical(
+            AirframePartId.FlapR, null, _flapPosition, 0.0,
+            alpha, beta, qbar, rollRateRadS, airspeedMs, gDownBody,
+            out double flapR, out _, out double dFlapR);
+
+        // Couple high-speed aeroelastic aileron reversal to per-wing torsional stiffness k_GJ(I) * k_T(T) (Spec 0157).
+        ailL *= ComputeAileronReversalFactor(d, easMs, side: 0);
+        ailR *= ComputeAileronReversalFactor(d, easMs, side: 1);
+        _lastAileronLeftDeflection = ailL;
+        _lastAileronRightDeflection = ailR;
 
         double hingeDrag = dAilL + dAilR + dElevL + dElevR + dRud + dFlapL + dFlapR;
 
@@ -241,17 +282,26 @@ public sealed partial class AircraftSimulator
         elevL *= tailL;
         elevR *= tailR;
         elevator = DeterministicMath.Clamp(0.5 * (elevL + elevR), -1.0, 1.0);
+        physicalElevator = DeterministicMath.Clamp(0.5 * (physElevL * tailL + physElevR * tailR), -1.0, 1.0);
         aileron = DeterministicMath.Clamp(0.5 * (ailL + ailR), -1.0, 1.0);
+        ControlLinkageState rudRunState = AirframeDamage.GetControlRunState(ControlRunAxis.Rudder);
         if (AirframeDamage.FinCount >= 2
             && !AirframeDamage.IsDetached(AirframePartId.Rudder)
             && !AirframeDamage.IsJammed(AirframePartId.Rudder)
-            && !AirframeDamage.IsFreeFloating(AirframePartId.Rudder))
+            && !AirframeDamage.IsFreeFloating(AirframePartId.Rudder)
+            && (rudRunState == ControlLinkageState.Intact || rudRunState == ControlLinkageState.Restricted))
         {
-            rudder = DeterministicMath.Clamp(rudderRaw * AirframeDamage.EffectiveTwinRudderScale(), -1.0, 1.0);
+            double twinCap = DeterministicMath.Min(
+                AirframeDamage.GetSurfaceRestrictedCap(AirframePartId.Rudder),
+                AirframeDamage.GetControlRunTravelCap(ControlRunAxis.Rudder));
+            double clampedRud = DeterministicMath.Clamp(rudderRaw, -twinCap, twinCap);
+            rudder = DeterministicMath.Clamp(clampedRud * AirframeDamage.EffectiveTwinRudderScale(), -1.0, 1.0);
+            physicalRudder = rudder;
         }
         else
         {
             rudder = DeterministicMath.Clamp(rudDef * finEff, -1.0, 1.0);
+            physicalRudder = DeterministicMath.Clamp(physRudDef * finEff, -1.0, 1.0);
         }
         effectiveFlapPos = DeterministicMath.Clamp(0.5 * (flapL + flapR), 0.0, 1.0);
 

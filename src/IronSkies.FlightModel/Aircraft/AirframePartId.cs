@@ -58,6 +58,54 @@ public enum PilotCondition : byte
     Killed = 2,
 }
 
+/// <summary>Spatially routed per-axis control linkage run (Spec 0157).</summary>
+public enum ControlRunAxis : byte
+{
+    Elevator = 0,
+    Rudder = 1,
+    AileronL = 2,
+    AileronR = 3,
+}
+
+/// <summary>Mechanical integrity state of a routed control linkage (Spec 0157).</summary>
+public enum ControlLinkageState : byte
+{
+    Intact = 0,
+    Restricted = 1,
+    Jammed = 2,
+    Severed = 3,
+}
+
+/// <summary>Physical control linkage construction class (Spec 0157).</summary>
+public enum ControlLinkageKind : byte
+{
+    Cable = 0,
+    Pushrod = 1,
+    Mixed = 2,
+}
+
+/// <summary>WW2 airframe structural archetype governing bending, torsion, and fatigue curves (Spec 0157).</summary>
+public enum StructuralArchetype : byte
+{
+    SingleSparMetal = 0,
+    MultiSparMetal = 1,
+    HeavyTrussBomber = 2,
+    GeodeticFabric = 3,
+    WoodMonocoque = 4,
+    LightAlloy = 5,
+    EarlyJet = 6,
+}
+
+/// <summary>Zero-allocation deterministic simulation event bitflags for FX, audio, HUD, and MP (Spec 0157).</summary>
+[Flags]
+public enum AirframeDamageEventFlags : uint
+{
+    None = 0u,
+    SparYieldCrack = 1u << 0,
+    FlutterOnset = 1u << 1,
+    CableSnapped = 1u << 2,
+}
+
 /// <summary>
 /// Progressive onboard equipment and system failures from hits or sustained fire (spec 0071).
 /// </summary>
@@ -223,6 +271,31 @@ public static class AirframePartHierarchy
         AirframePartId.FlapL or AirframePartId.FlapR or
         AirframePartId.ElevatorL or AirframePartId.ElevatorR or
         AirframePartId.Rudder;
+
+    /// <summary>Compact 0..6 index for the 7 movable control surfaces, or -1 for non-movable parts.</summary>
+    public static int MovableSurfaceIndex(AirframePartId part) => part switch
+    {
+        AirframePartId.AileronL => 0,
+        AirframePartId.AileronR => 1,
+        AirframePartId.FlapL => 2,
+        AirframePartId.FlapR => 3,
+        AirframePartId.ElevatorL => 4,
+        AirframePartId.ElevatorR => 5,
+        AirframePartId.Rudder => 6,
+        _ => -1,
+    };
+
+    /// <summary>Inverse of <see cref="MovableSurfaceIndex"/> for indices 0..6.</summary>
+    public static AirframePartId MovableSurfacePart(int index) => index switch
+    {
+        0 => AirframePartId.AileronL,
+        1 => AirframePartId.AileronR,
+        2 => AirframePartId.FlapL,
+        3 => AirframePartId.FlapR,
+        4 => AirframePartId.ElevatorL,
+        5 => AirframePartId.ElevatorR,
+        _ => AirframePartId.Rudder,
+    };
 
     public static bool IsWingPanel(AirframePartId part) => part is
         AirframePartId.WingInnerL or AirframePartId.WingOuterL or

@@ -54,7 +54,7 @@ cd "$ROOT" || exit 2
 
 ALL_CHECKS=(build unittest python licenses docs sizes takeoffs mission formation strike gunner destruction net alloc timing)
 QUICK_CHECKS=(build unittest python licenses docs sizes timing)
-PRIORITY_ORDER=(takeoffs net formation gunner unittest python mission strike destruction alloc licenses docs sizes)
+PRIORITY_ORDER=(takeoffs net formation gunner unittest python mission strike destruction licenses docs sizes)
 
 _nproc="$(nproc 2>/dev/null || echo 8)"
 _half=$(( _nproc / 2 ))
@@ -704,7 +704,11 @@ gate_gunner() {
   # mounts) is unchanged; after the scripted over-G WingInnerL+WingOuterL snap (tick 1920..2160),
   # damaged aero/mass rolls the one-winged Bf 109 G-6 laterally (~34 m E by tick 3360), changing
   # only the aft Cheyenne tail mount (200/0 -> 192/1).
-  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=668 hits=1([^0-9]|$)' "$log" \
+  # 668/1 -> 730/0 (spec 0157, 2026-12-30): intact approach (tick 0..1920, sep=(-2.890, 101.204,
+  # -165.102), chin=154, cheek_l=13, cheek_r=13, top=218, hits=0, playerHealth=1000.0) stays
+  # bit-identical; coupled half-wing bending-torsion snap at tick 1920..2160 (playerHealth=662.5)
+  # shifts only the post-snap aft departure (ball 78 -> 110, tail 192 -> 222, rounds=730 hits=0).
+  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=730 hits=0([^0-9]|$)' "$log" \
     && grep -q 'deterministic' "$log"; then
     finish PASS "${key:-ok} deterministic"
   else
@@ -832,10 +836,18 @@ if [ "${#CHILD_PIDS[@]}" -gt 0 ]; then
   CHILD_PIDS=()
 fi
 
+if in_list "$(IFS=,; echo "${SELECTED[*]}")" alloc; then  # alone: 3 s wall-clock warmup must not be starved by parallel jobs
+  run_check alloc &
+  CHILD_PIDS=($!)
+  wait
+  CHILD_PIDS=()
+fi
+
 if in_list "$(IFS=,; echo "${SELECTED[*]}")" timing; then  # last and alone: its limits are wall-clock time
   run_check timing &
   CHILD_PIDS=($!)
   wait
+  CHILD_PIDS=()
 fi
 
 print_summary_and_exit

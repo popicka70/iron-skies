@@ -524,6 +524,33 @@ public static class AirframeDamageVisualModel
             bounds.BoomX);
     }
 
+    /// <summary>
+    /// True when the airframe carries exterior visual damage (detached panels, fire/burning, or
+    /// battle damage on any of the 11 exterior shader panels). Returns false for internal-only
+    /// state such as wing crack fatigue, severed linkages, wounded pilot, or equipment faults so
+    /// undamaged aircraft avoid cloning exterior fracture ShaderMaterials (0 B/frame).
+    /// </summary>
+    public static bool HasExteriorVisualDamage(AirframeDamageState state)
+    {
+        if (state.DetachedMask != 0u || state.BurningMask != 0u
+            || state.ZoneFire(0) > 0.0 || state.ZoneFire(1) > 0.0 || state.ZoneFire(2) > 0.0)
+        {
+            return true;
+        }
+
+        return state.GetIntegrity(AirframePartId.WingInnerL) < 1.0
+            || state.GetIntegrity(AirframePartId.WingOuterL) < 1.0
+            || state.GetIntegrity(AirframePartId.WingInnerR) < 1.0
+            || state.GetIntegrity(AirframePartId.WingOuterR) < 1.0
+            || state.GetIntegrity(AirframePartId.FuselageRear) < 1.0
+            || state.GetIntegrity(AirframePartId.Fin) < 1.0
+            || state.GetIntegrity(AirframePartId.TailplaneL) < 1.0
+            || state.GetIntegrity(AirframePartId.TailplaneR) < 1.0
+            || state.GetIntegrity(AirframePartId.FuselageCenter) < 1.0
+            || state.GetIntegrity(AirframePartId.FuselageFront) < 1.0
+            || state.GetIntegrity(AirframePartId.Cockpit) < 1.0;
+    }
+
     public static DamageShaderUniforms ComputeShaderUniforms(AirframeDamageState state, in FractureBounds bounds)
     {
         Span<double> integrities = stackalloc double[AirframePartHierarchy.PartCount];

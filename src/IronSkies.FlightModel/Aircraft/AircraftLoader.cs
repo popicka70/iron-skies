@@ -177,6 +177,15 @@ public static class AircraftLoader
         }
 
         EngineDefinition[] engines = ParseEngines(dto);
+        DamageProfileData? damageProfile = string.IsNullOrWhiteSpace(damageJson)
+            ? null
+            : AirframeHitboxLayout.ParseProfile(damageJson);
+        StructuralArchetype structuralArchetype = damageProfile?.StructuralArchetype
+            ?? StructuralArchetypeCurves.ParseArchetype(dto.StructuralArchetype);
+        bool davisWingOverride = damageProfile?.DavisWingOverride ?? dto.DavisWingOverride;
+        int[]? cableRedundancy = damageProfile?.CableRedundancy ?? dto.CableRedundancy;
+        ControlLinkageKind controlLinkageType = damageProfile?.ControlLinkageType
+            ?? StructuralArchetypeCurves.ParseLinkageKind(dto.ControlLinkageType);
 
         var definition = new AircraftDefinition
         {
@@ -186,7 +195,11 @@ public static class AircraftLoader
             FuelMassKg = dto.FuelMassKg,
             FixedPayloadKg = dto.FixedPayloadKg,
             FuelTanks = ParseFuelTanks(dto.FuelTanks),
-            DamageVolumes = string.IsNullOrWhiteSpace(damageJson) ? null : AirframeHitboxLayout.ParseOverrides(damageJson),
+            DamageVolumes = damageProfile is { } dp ? dp.Volumes : null,
+            StructuralArchetype = structuralArchetype,
+            DavisWingOverride = davisWingOverride,
+            CableRedundancy = cableRedundancy,
+            ControlLinkageType = controlLinkageType,
             WingAreaM2 = dto.WingAreaM2,
             WingSpanM = dto.WingSpanM,
             MeanChordM = dto.MeanChordM,
@@ -683,6 +696,10 @@ internal sealed class AircraftDto
     public double? CmaWingBody { get; init; }
     public double? CnbFuselage { get; init; }
     public int FinCount { get; init; }
+    public string? StructuralArchetype { get; init; }
+    public bool DavisWingOverride { get; init; }
+    public int[]? CableRedundancy { get; init; }
+    public string? ControlLinkageType { get; init; }
     public double AileronStiffeningQPa { get; init; }
     public double ElevatorStiffeningQPa { get; init; }
     public double RudderStiffeningQPa { get; init; }

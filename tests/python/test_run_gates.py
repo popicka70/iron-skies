@@ -279,6 +279,16 @@ class RunGatesTests(unittest.TestCase):
             with self.subTest(trigger=trigger):
                 self.assertEqual(_classify([trigger]), full)
 
+    def test_alloc_and_timing_run_alone_after_parallel_pool(self) -> None:
+        body = RUN_GATES.read_text(encoding="utf-8")
+        priority_line = next(line for line in body.splitlines() if line.startswith("PRIORITY_ORDER="))
+        all_line = next(line for line in body.splitlines() if line.startswith("ALL_CHECKS="))
+        self.assertIn("alloc", all_line)
+        self.assertIn("timing", all_line)
+        self.assertNotIn("alloc", priority_line)
+        self.assertNotIn("timing", priority_line)
+        self.assertLess(body.index("run_check alloc &"), body.index("run_check timing &"))
+
 
 class RunPythonTestsRunnerTests(unittest.TestCase):
     def test_parallel_and_serial_runner_on_temp_suite(self) -> None:

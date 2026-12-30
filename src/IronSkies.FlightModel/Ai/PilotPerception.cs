@@ -133,7 +133,8 @@ public sealed class PilotPerception
     /// <param name="sunDirection">Unit vector toward the sun (ENU), or null for no glare.</param>
     /// <param name="lineOfSight">Cloud/terrain occlusion, or null for a clear sky.</param>
     public void Update(AircraftState self, double loadFactorG, Vec3 targetDisplacement,
-        Vec3 targetVelocity, double dt, Vec3? sunDirection = null, ILineOfSightQuery? lineOfSight = null)
+        Vec3 targetVelocity, double dt, Vec3? sunDirection = null, ILineOfSightQuery? lineOfSight = null,
+        bool pilotWounded = false)
     {
         if (!double.IsFinite(dt) || dt <= 0.0)
         {
@@ -141,7 +142,7 @@ public sealed class PilotPerception
         }
 
         _time += dt;
-        UpdateVision(loadFactorG, dt);
+        UpdateVision(loadFactorG, dt, pilotWounded);
         UpdateNoise(dt);
         double spotDraw = _random.NextDouble();
 
@@ -187,11 +188,11 @@ public sealed class PilotPerception
         Contact = Delayed();
     }
 
-    private void UpdateVision(double loadFactorG, double dt)
+    private void UpdateVision(double loadFactorG, double dt, bool pilotWounded)
     {
         double safeG = PilotGPhysiology.SanitizeG(
             PilotGPhysiology.SanitizeG(loadFactorG) - Profile.GToleranceOffsetG);
-        _physiology.Step(safeG, PilotGPhysiology.SanitizeStep(dt));
+        _physiology.Step(safeG, PilotGPhysiology.SanitizeStep(dt), pilotWounded);
 
         // Same cascade as the player's overlay (PilotGVisionModel).
         double deficit = _physiology.PositiveDeficit;

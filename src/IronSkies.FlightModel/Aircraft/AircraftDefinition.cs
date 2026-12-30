@@ -23,6 +23,18 @@ public sealed class AircraftDefinition
     /// <summary>Measured hit volumes from the optional <c>damage.json</c>; null keeps the generic layout.</summary>
     public DamageVolumeOverride[]? DamageVolumes { get; init; }
 
+    /// <summary>WW2 airframe structural archetype governing bending, torsion, and fatigue curves (Spec 0157).</summary>
+    public StructuralArchetype StructuralArchetype { get; init; } = StructuralArchetype.SingleSparMetal;
+
+    /// <summary>True on B-24J high-aspect-ratio Davis wing (<c>0.35 + 0.65 * I^1.15</c> residual bending override).</summary>
+    public bool DavisWingOverride { get; init; }
+
+    /// <summary>Optional per-axis cable redundancy [elevator, rudder, aileron] (default [1, 1, 1]; B-17G uses [2, 2, 1]).</summary>
+    public int[]? CableRedundancy { get; init; }
+
+    /// <summary>Primary control linkage construction (cable, pushrod, mixed; Spec 0157).</summary>
+    public ControlLinkageKind ControlLinkageType { get; init; } = ControlLinkageKind.Cable;
+
     public double WingAreaM2 { get; init; } = 22.5;
     public double WingSpanM { get; init; } = 11.2;
     public double MeanChordM { get; init; } = 2.0;
@@ -724,6 +736,13 @@ public sealed class AircraftDefinition
         {
             throw new InvalidOperationException(
                 $"{Id}: finCount must be 0 (auto), 1, or 2.");
+        }
+
+        if (CableRedundancy is { } cr
+            && (cr.Length != 3 || cr[0] < 1 || cr[0] > 4 || cr[1] < 1 || cr[1] > 4 || cr[2] < 1 || cr[2] > 4))
+        {
+            throw new InvalidOperationException(
+                $"{Id}: cableRedundancy must have 3 entries [elev, rud, ail] in [1, 4].");
         }
 
         if (!double.IsFinite(VneIasMs) || VneIasMs < 0.0 || VneIasMs > 600.0
