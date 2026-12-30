@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using Godot;
+using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.World;
@@ -60,6 +61,9 @@ public sealed partial class AlpineOutcropStreamer : Node3D
     private static readonly StringName ParamNightGain = "night_gain";
     private static readonly StringName ParamUseLithologyCustom = "use_lithology_custom";
     private static readonly StringName ParamOutcropFrameBasis = "outcrop_frame_basis";
+    private static readonly StringName ParamRockCliffDetailArr = "rock_cliff_detail_arr";
+    private static readonly StringName ParamRockCliffNormalArr = "rock_cliff_normal_arr";
+    private static readonly StringName ParamRockAtlasEnabled = "rock_atlas_enabled";
 
     private sealed class OutcropBuildJob(AlpineOutcropStreamer owner) : IThreadPoolWorkItem
     {
@@ -101,6 +105,8 @@ public sealed partial class AlpineOutcropStreamer : Node3D
     private CarvedTerrain? _carvedTerrain;
     private StructureStreamer? _structures;
     private ForestStreamer? _forests;
+    private MountainLithologyCatalog? _lithology;
+    private int _dayOfYear = CelestialEphemeris.DefaultSolsticeDayOfYear;
 
     private readonly MultiMesh?[] _multiMeshes = new MultiMesh?[AlpineOutcropModel.ArchetypeCount];
     private readonly MultiMeshInstance3D?[] _nodes = new MultiMeshInstance3D?[AlpineOutcropModel.ArchetypeCount];
@@ -162,7 +168,8 @@ public sealed partial class AlpineOutcropStreamer : Node3D
         ForestStreamer? forests,
         GlobeRender? globe,
         GraphicsQualityPreset quality,
-        bool enabled = true)
+        bool enabled = true,
+        int dayOfYear = CelestialEphemeris.DefaultSolsticeDayOfYear)
     {
         _map = map;
         _waterMask = waterMask;
@@ -171,6 +178,8 @@ public sealed partial class AlpineOutcropStreamer : Node3D
         _structures = structures;
         _forests = forests;
         _globe = globe;
+        _dayOfYear = dayOfYear;
+        _lithology = TerrainWorld.GetSharedMountainLithology();
         _buildJob = new OutcropBuildJob(this);
         _budget = AlpineOutcropModel.BudgetForQuality(quality);
         _featureEnabled = enabled && DisplayServer.GetName() != "headless";
@@ -190,6 +199,7 @@ public sealed partial class AlpineOutcropStreamer : Node3D
             return;
         }
 
+        bool hasRockAtlas = TerrainWorld.TryGetRockCliffAtlas(out Texture2DArray? detailArr, out Texture2DArray? normalArr);
         for (int a = 0; a < AlpineOutcropModel.ArchetypeCount; a++)
         {
             int cap = LayerCapacities[a];
@@ -199,6 +209,12 @@ public sealed partial class AlpineOutcropStreamer : Node3D
             mat.SetShaderParameter(ParamUseLithologyCustom, 1.0f);
             mat.SetShaderParameter(ParamAglFade, 1.0f);
             mat.SetShaderParameter(ParamNightGain, 1.0f);
+            if (hasRockAtlas)
+            {
+                mat.SetShaderParameter(ParamRockCliffDetailArr, detailArr!);
+                mat.SetShaderParameter(ParamRockCliffNormalArr, normalArr!);
+                mat.SetShaderParameter(ParamRockAtlasEnabled, 1.0f);
+            }
             WorldDrawOrder.Set(mat, WorldDrawOrder.AlpineOutcrop);
             _materials[a] = mat;
 
@@ -831,7 +847,7 @@ public sealed partial class AlpineOutcropStreamer : Node3D
                 tnLocal = (cellAxes * tnLocal).Normalized();
             }
 
-            float packedA = AlpineOutcropModel.PackCustomA(tnLocal.X, tnLocal.Z, item.StrataLevel, item.Seed01);
+            float packedA = AlpineOutcropModel.PackCustomA(tnLocal.X, tnLocal.Z, item.RockLayer, item.HasStrata != 0, item.Seed01);
             WriteInstance(buf, counts[archIdx], in tf, item.AlbedoR, item.AlbedoG, item.AlbedoB, packedA);
             counts[archIdx]++;
 
@@ -866,6 +882,11 @@ public sealed partial class AlpineOutcropStreamer : Node3D
         (double lonDeg, double latDeg) = geo.Resolve(cellCenterE, cellCenterN);
         AlpineTreelineProfile treeline = AlpineTreelineModel.ResolveProfile(lonDeg, latDeg);
         ref readonly AlpineLithologyPalette palette = ref AlpineOutcropModel.GetPalette(treeline.Range);
+        bool hasLith = _lithology is not null;
+        MountainLithologyCatalog.LithologyProfile lith = hasLith
+            ? _lithology!.SampleAtLocal(cellCenterE, cellCenterN)
+            : MountainLithologyCatalog.FallbackAlpineProfile;
+        double snowLineM = WorldSurfaceWeatherModel.ClimaticSnowLineMslM(_dayOfYear, latDeg);
 
         // Ultra-fast flat-lowland skip (5 coarse samples): 0 instances & near-zero CPU over London/Normandy.
         double h00 = _map.HeightAt(baseE, baseN);
@@ -932,8 +953,11 @@ public sealed partial class AlpineOutcropStreamer : Node3D
                 && _forests.CanopyHeightAt(east, north) > 0.5;
             double cluster = AlpineOutcropModel.ComputeClusterDensity(east, north);
 
-            AlpineOutcropCandidate cand = AlpineOutcropModel.EvaluateCandidate(
-                in treeline, in palette, hC, sinSlope, laplacianM, cellMaxSlopeSin, itemHash, cluster, inForest);
+            AlpineOutcropCandidate cand = hasLith
+                ? AlpineOutcropModel.EvaluateCandidate(
+                    in treeline, in palette, in lith, hC, sinSlope, laplacianM, cellMaxSlopeSin, itemHash, cluster, inForest, snowLineM)
+                : AlpineOutcropModel.EvaluateCandidate(
+                    in treeline, in palette, hC, sinSlope, laplacianM, cellMaxSlopeSin, itemHash, cluster, inForest, snowLineM);
             if (!cand.Valid)
             {
                 continue;
@@ -941,24 +965,16 @@ public sealed partial class AlpineOutcropStreamer : Node3D
 
             float offE = (float)(east - cellCenterE);
             float offN = (float)(north - cellCenterN);
-            float minSep = cand.Archetype == AlpineOutcropArchetype.TalusBoulder ? 4.5f : 22.0f;
+            float minSep = cand.Archetype == AlpineOutcropArchetype.TalusBoulder ? 4.5f : 26.0f;
             float minSepSq = minSep * minSep;
             bool tooClose = false;
             for (int prev = 0; prev < written; prev++)
             {
                 float dx = dest[prev].OffsetEastM - offE;
                 float dn = dest[prev].OffsetNorthM - offN;
-                if (dx * dx + dn * dn < minSepSq)
-                {
-                    tooClose = true;
-                    break;
-                }
+                if (dx * dx + dn * dn < minSepSq) { tooClose = true; break; }
             }
-
-            if (tooClose)
-            {
-                continue;
-            }
+            if (tooClose) continue;
 
             var primary = new CachedAlpineOutcropItem
             {
@@ -981,18 +997,17 @@ public sealed partial class AlpineOutcropStreamer : Node3D
                 AlbedoR = (float)cand.AlbedoLinearR,
                 AlbedoG = (float)cand.AlbedoLinearG,
                 AlbedoB = (float)cand.AlbedoLinearB,
-                StrataLevel = (byte)cand.StrataLevel,
+                RockLayer = (byte)cand.RockLayer,
+                HasStrata = cand.HasStrata ? (byte)1 : (byte)0,
                 Seed01 = (float)cand.Seed01,
             };
             dest[written++] = primary;
 
-            // Fuse 1–2 tightly overlapping shoulder crags with strong aspect & rotation variety
-            // so outcrops meld into organic fractured cliff massifs (never identical rows of spikes).
+            // Fuse 1 tightly interlocking shoulder crag (or 2 talus boulders) for organic fractured forms.
             if (written < AlpineOutcropCellCache.MaxItemsPerCell)
             {
-                int siblings = cand.Archetype == AlpineOutcropArchetype.RidgeTooth ? 1 : 2;
-                double strikeE = -outN;
-                double strikeN = outE;
+                int siblings = cand.Archetype == AlpineOutcropArchetype.TalusBoulder ? 2 : 1;
+                double strikeE = -outN, strikeN = outE;
                 for (int sIdx = 0; sIdx < siblings && written < AlpineOutcropCellCache.MaxItemsPerCell; sIdx++)
                 {
                     uint sHash = AlpineOutcropModel.HashCell(gx, gy, itemHash ^ (uint)(sIdx * 4099 + 733));
@@ -1001,42 +1016,35 @@ public sealed partial class AlpineOutcropStreamer : Node3D
                     double sideSign = (sIdx & 1) == 0 ? 1.0 : -1.0;
                     double stepAlong = cand.Archetype == AlpineOutcropArchetype.TalusBoulder
                         ? (2.4 + 3.8 * s0) * sideSign
-                        : cand.ScaleX * (0.20 + 0.14 * s0) * sideSign;
+                        : cand.ScaleX * (0.18 + 0.12 * s0) * sideSign;
                     double stepCross = cand.Archetype == AlpineOutcropArchetype.TalusBoulder
                         ? (s1 - 0.5) * 5.0
-                        : cand.ScaleZ * (s1 - 0.5) * 0.34;
+                        : cand.ScaleZ * (s1 - 0.5) * 0.28;
 
                     double se = east + strikeE * stepAlong + outE * stepCross;
                     double sn = north + strikeN * stepAlong + outN * stepCross;
                     if (afIndex.IsInAnyClearZone(se, sn, 60.0)
                         || (hasRoadside && _roadsideSnapshot.IsBlocked(se, sn))
                         || (precincts is not null && precincts.Contains(se, sn)))
-                    {
                         continue;
-                    }
 
                     double sh = _map.HeightAt(se, sn);
-                    if (IsWaterAt(se, sn, sh) || Math.Abs(sh - hC) > primary.ScaleY * 0.65)
-                    {
+                    if (IsWaterAt(se, sn, sh) || Math.Abs(sh - hC) > primary.ScaleY * 0.55)
                         continue;
-                    }
 
-                    float sxMul = 0.64f + 0.34f * (float)s1;
-                    float syMul = 0.58f + 0.34f * (float)s0;
-                    float szMul = 0.68f + 0.28f * (float)s1;
-                    float tint = 0.88f + 0.22f * (float)s0;
+                    float tint = 0.94f + 0.12f * (float)s0;
                     dest[written++] = primary with
                     {
                         OffsetEastM = (float)(se - cellCenterE),
                         OffsetNorthM = (float)(sn - cellCenterN),
                         GroundY = (float)sh,
-                        YawRad = primary.YawRad + ((float)s0 - 0.5f) * 1.15f,
-                        ScaleX = primary.ScaleX * sxMul,
-                        ScaleY = primary.ScaleY * syMul,
-                        ScaleZ = primary.ScaleZ * szMul,
-                        AlbedoR = Math.Clamp(primary.AlbedoR * tint, 0.025f, 0.55f),
-                        AlbedoG = Math.Clamp(primary.AlbedoG * tint, 0.025f, 0.55f),
-                        AlbedoB = Math.Clamp(primary.AlbedoB * tint, 0.025f, 0.55f),
+                        YawRad = primary.YawRad + ((float)s0 - 0.5f) * 1.10f,
+                        ScaleX = primary.ScaleX * (0.64f + 0.30f * (float)s1),
+                        ScaleY = primary.ScaleY * (0.58f + 0.30f * (float)s0),
+                        ScaleZ = primary.ScaleZ * (0.66f + 0.26f * (float)s1),
+                        AlbedoR = Math.Clamp(primary.AlbedoR * tint, 0.025f, 0.65f),
+                        AlbedoG = Math.Clamp(primary.AlbedoG * tint, 0.025f, 0.65f),
+                        AlbedoB = Math.Clamp(primary.AlbedoB * tint, 0.025f, 0.65f),
                     };
                 }
             }

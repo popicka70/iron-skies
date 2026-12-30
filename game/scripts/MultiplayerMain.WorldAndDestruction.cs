@@ -299,7 +299,8 @@ public sealed partial class MultiplayerMain : Node3D
             _map, _waterMask, _riverData.Waterways,
             _map as CarvedTerrain, _structures, forests: null, _renderOrigin.Globe,
             GameSettings.GraphicsQuality,
-            enabled: !HasFlag("--no-alpine-outcrops") && !HasFlag("--no-clutter"));
+            enabled: !HasFlag("--no-alpine-outcrops") && !HasFlag("--no-clutter"),
+            dayOfYear: _monthDay);
         _alpineOutcrops.SetLighting(_sunElevationDeg);
         _worldRoot.AddChild(_alpineOutcrops);
         if (!_globe)

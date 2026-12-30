@@ -49,9 +49,9 @@ internal static class AlpineOutcropMeshes
 
             Vector3 n = rawN / MathF.Sqrt(lenSq);
             int fid = _facetIndex++;
-            float facetVar = 0.28f + 0.68f * HashFacet(fid);
+            float facetVar = 0.42f + 0.36f * HashFacet(fid);
             float upLedge = Math.Clamp(SmoothStep(0.58f, 0.88f, n.Y) + ledgeBoost * SmoothStep(0.45f, 0.78f, n.Y), 0.0f, 1.0f);
-            float overhangShade = n.Y < -0.10f ? 0.74f : 1.0f;
+            float overhangShade = n.Y < -0.10f ? 0.82f : 1.0f;
 
             EmitVertex(v0, n, cavityBias, overhangShade, upLedge, facetVar);
             EmitVertex(v1, n, cavityBias, overhangShade, upLedge, facetVar);
@@ -160,8 +160,8 @@ internal static class AlpineOutcropMeshes
             float upLedge,
             float facetVar)
         {
-            float rootAo = 0.46f + 0.54f * SmoothStep(-0.62f, 0.22f, v.Y);
-            float ao = Math.Clamp(cavityBias * overhangShade * rootAo, 0.34f, 1.0f);
+            float rootAo = 0.64f + 0.36f * SmoothStep(-0.55f, 0.15f, v.Y);
+            float ao = Math.Clamp(cavityBias * overhangShade * rootAo, 0.52f, 1.0f);
             _verts.Add(v);
             _normals.Add(n);
             _colors.Add(new Color(ao, upLedge, facetVar, 1.0f));
@@ -302,37 +302,56 @@ internal static class AlpineOutcropMeshes
     }
 
     /// <summary>
-    /// Archetype 2: Blocky vertical-fluted Dolomite / calcareous cliff bastion with stepped
-    /// horizontal bedding shelves (~120 tris). Fuses a tall rectangular fractured pillar with
-    /// an asymmetric cantilevered lower bench — solid rock architecture, never thin flat discs.
+    /// Archetype 2: Organic tapered asymmetric fractured calcareous crag / spire spur (~106 tris).
+    /// Sharp vertical flutes, oblique fractured ridge crest, and deep flared buried root skirt so
+    /// limestone/Dolomite buttresses meld organically into steep walls (never flat concrete slabs).
     /// </summary>
     private static ArrayMesh BuildStratifiedLedge(Material material)
     {
         var b = new FacetBuilder();
 
-        // Primary vertical-fractured calcareous cliff pillar deeply anchored in -Z and -Y.
-        AddStratifiedSlab(
-            b,
-            center: new Vector3(-0.06f, -0.06f, -0.12f),
-            halfW: 0.48f, halfH: 0.56f, halfD: 0.62f,
-            topTiltX: 0.05f, topTiltZ: 0.04f,
-            cavity: 0.88f, seed: 211);
+        // Primary deeply-rooted asymmetric calcareous crag spur tapering to an oblique fractured knife crest.
+        float[] angles = { 0.04f, 0.84f, 1.68f, 2.52f, 3.36f, 4.30f, 5.32f };
+        float[] rx =     { 0.48f, 0.54f, 0.44f, 0.52f, 0.58f, 0.46f, 0.42f };
+        float[] rz =     { 0.62f, 0.48f, 0.42f, 0.66f, 0.72f, 0.56f, 0.46f };
 
-        // Stepped flanking limestone bench fused onto the right/lower shoulder (forms authentic cenge ledge).
-        AddStratifiedSlab(
-            b,
-            center: new Vector3(0.32f, -0.26f, -0.04f),
-            halfW: 0.42f, halfH: 0.42f, halfD: 0.56f,
-            topTiltX: -0.04f, topTiltZ: 0.03f,
-            cavity: 0.84f, seed: 229);
+        Vector3[][] primaryRings =
+        {
+            BuildRing(angles, rx, rz, scaleX: 1.32f, scaleZ: 1.34f, y: -0.76f, yJitter: 0.04f, offsetZ: -0.18f, seed: 211),
+            BuildRing(angles, rx, rz, scaleX: 1.06f, scaleZ: 1.04f, y: -0.24f, yJitter: 0.09f, offsetZ: -0.04f, seed: 223),
+            BuildRing(angles, rx, rz, scaleX: 0.78f, scaleZ: 0.72f, y:  0.16f, yJitter: 0.12f, offsetZ: -0.10f, seed: 239),
+            BuildRing(angles, rx, rz, scaleX: 0.44f, scaleZ: 0.34f, y:  0.48f, yJitter: 0.13f, offsetZ: -0.18f, seed: 251),
+        };
+        b.AddFacetedColumn(
+            primaryRings,
+            topApex: new Vector3(-0.06f, 0.58f, -0.22f),
+            hasTopApex: false,
+            bottomApex: new Vector3(0.0f, -0.84f, -0.20f),
+            centroid: new Vector3(0.0f, -0.10f, -0.12f),
+            sideCavity: 0.90f,
+            topCavity: 0.98f,
+            topLedgeBoost: 0.25f,
+            diagSeed: 1);
 
-        // Recessed upper corner turret crown offset back into the cliff wall.
-        AddStratifiedSlab(
-            b,
-            center: new Vector3(-0.18f, 0.36f, -0.24f),
-            halfW: 0.32f, halfH: 0.22f, halfD: 0.42f,
-            topTiltX: 0.03f, topTiltZ: -0.03f,
-            cavity: 0.94f, seed: 241);
+        // Interlocking lower diagonal calcareous rib fused on the -X shoulder (sloping cleanly into the wall).
+        float[] subAng = { 0.18f, 1.46f, 2.74f, 4.02f, 5.24f };
+        float[] subR =   { 0.40f, 0.34f, 0.42f, 0.32f, 0.36f };
+        Vector3[][] flankRings =
+        {
+            BuildRingOffset(subAng, subR, subR, 1.24f, 1.18f, -0.66f, 0.03f, new Vector3(-0.30f, 0.0f, -0.06f), 263),
+            BuildRingOffset(subAng, subR, subR, 0.90f, 0.84f, -0.14f, 0.08f, new Vector3(-0.28f, 0.0f, -0.04f), 277),
+            BuildRingOffset(subAng, subR, subR, 0.46f, 0.38f,  0.24f, 0.09f, new Vector3(-0.24f, 0.0f, -0.12f), 293),
+        };
+        b.AddFacetedColumn(
+            flankRings,
+            topApex: new Vector3(-0.22f, 0.32f, -0.14f),
+            hasTopApex: false,
+            bottomApex: new Vector3(-0.30f, -0.74f, -0.06f),
+            centroid: new Vector3(-0.27f, -0.18f, -0.07f),
+            sideCavity: 0.86f,
+            topCavity: 0.96f,
+            topLedgeBoost: 0.20f,
+            diagSeed: 3);
 
         return b.Commit(material);
     }
@@ -418,48 +437,6 @@ internal static class AlpineOutcropMeshes
             diagSeed: 2);
 
         return b.Commit(material);
-    }
-
-    private static void AddStratifiedSlab(
-        FacetBuilder b,
-        Vector3 center,
-        float halfW,
-        float halfH,
-        float halfD,
-        float topTiltX,
-        float topTiltZ,
-        float cavity,
-        int seed)
-    {
-        // 7-sided irregular blocky fractured slab with vertical sheared faces & flat bedding shelf.
-        float[] ang = { 0.06f, 0.88f, 1.78f, 2.66f, 3.48f, 4.38f, 5.26f };
-        int n = ang.Length;
-        var bot = new Vector3[n];
-        var mid = new Vector3[n];
-        var top = new Vector3[n];
-
-        for (int i = 0; i < n; i++)
-        {
-            float jitterR = 0.84f + 0.30f * Hash01(seed + i * 17);
-            float sx = MathF.Sin(ang[i]) * halfW * jitterR;
-            float sz = MathF.Cos(ang[i]) * halfD * jitterR;
-            // Undercut bottom slightly inward so bedding overhang casts natural shaded crease.
-            bot[i] = center + new Vector3(sx * 0.90f, -halfH, sz * 0.90f);
-            mid[i] = center + new Vector3(sx * 1.03f, -halfH * 0.08f + (Hash01(seed + i * 29) - 0.5f) * 0.04f, sz * 1.03f);
-            float shelfY = halfH + sx * topTiltX + sz * topTiltZ + (Hash01(seed + i * 43) - 0.5f) * 0.03f;
-            top[i] = center + new Vector3(sx * 0.96f, shelfY, sz * 0.96f);
-        }
-
-        b.AddFacetedColumn(
-            new[] { bot, mid, top },
-            topApex: center + new Vector3(0.0f, halfH, 0.0f),
-            hasTopApex: false,
-            bottomApex: center + new Vector3(0.0f, -halfH - 0.04f, 0.0f),
-            centroid: center,
-            sideCavity: cavity,
-            topCavity: Math.Min(1.0f, cavity + 0.08f),
-            topLedgeBoost: 0.95f,
-            diagSeed: seed);
     }
 
     private static Vector3[] BuildRing(

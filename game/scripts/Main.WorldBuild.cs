@@ -739,7 +739,8 @@ public partial class Main : Node3D
             _heightmap, waterMask, riverData.Waterways,
             _heightmap as CarvedTerrain, _structures, _forests, _renderOrigin.Globe,
             GameSettings.GraphicsQuality,
-            enabled: !HasUserFlag("--no-alpine-outcrops") && !HasUserFlag("--no-clutter"));
+            enabled: !HasUserFlag("--no-alpine-outcrops") && !HasUserFlag("--no-clutter"),
+            dayOfYear: _monthDay);
         _alpineOutcrops.SetLighting(_atmosphere.SunElevationDegrees);
         _worldRoot.AddChild(_alpineOutcrops);
 

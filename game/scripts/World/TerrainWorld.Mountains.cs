@@ -45,6 +45,8 @@ public sealed partial class TerrainWorld : Node3D
     private static Texture2DArray? _cachedRockScreeDetailArr;
     private static Texture2DArray? _cachedRockScreeNormalArr;
     private static bool _rockAtlasLoadAttempted;
+    private static MountainLithologyCatalog? _sharedMountainLithology;
+    private static bool _sharedMountainLithologyLoaded;
 
     private MountainLithologyCatalog? _mountainLithology;
     private bool _mountainLithologyLoaded;
@@ -76,25 +78,50 @@ public sealed partial class TerrainWorld : Node3D
     private static readonly StringName ParamMtnZoneEnv = new("mtn_zone_env");
     private static readonly StringName ParamRockPomEnabled = new("rock_pom_enabled");
 
+    internal static MountainLithologyCatalog? GetSharedMountainLithology()
+    {
+        if (!_sharedMountainLithologyLoaded)
+        {
+            _sharedMountainLithologyLoaded = true;
+            const string path = "res://assets/terrain/rock/mountain_lithology.json";
+            if (FileAccess.FileExists(path))
+            {
+                try
+                {
+                    _sharedMountainLithology = MountainLithologyCatalog.FromJson(FileAccess.GetFileAsString(path));
+                    GD.Print($"Terrain: loaded {_sharedMountainLithology.ZoneCount} regional mountain lithology zones");
+                }
+                catch (Exception error)
+                {
+                    GD.PushWarning($"Terrain: failed to load {path}: {error.Message}");
+                }
+            }
+        }
+
+        return _sharedMountainLithology;
+    }
+
+    internal static bool TryGetRockCliffAtlas(out Texture2DArray? detailArr, out Texture2DArray? normalArr)
+    {
+        if (DisplayServer.GetName() == "headless")
+        {
+            detailArr = null;
+            normalArr = null;
+            return false;
+        }
+
+        EnsureRockAtlasLoaded();
+        detailArr = _cachedRockCliffDetailArr;
+        normalArr = _cachedRockCliffNormalArr;
+        return detailArr is not null && normalArr is not null;
+    }
+
     private void EnsureMountainLithologyLoaded()
     {
         if (_mountainLithologyLoaded)
             return;
         _mountainLithologyLoaded = true;
-
-        const string path = "res://assets/terrain/rock/mountain_lithology.json";
-        if (!FileAccess.FileExists(path))
-            return;
-
-        try
-        {
-            _mountainLithology = MountainLithologyCatalog.FromJson(FileAccess.GetFileAsString(path));
-            GD.Print($"Terrain: loaded {_mountainLithology.ZoneCount} regional mountain lithology zones");
-        }
-        catch (Exception error)
-        {
-            GD.PushWarning($"Terrain: failed to load {path}: {error.Message}");
-        }
+        _mountainLithology = GetSharedMountainLithology();
     }
 
     private void ApplyMountainDefaultProfile(ShaderMaterial material)
@@ -196,19 +223,23 @@ public sealed partial class TerrainWorld : Node3D
         }
     }
 
+    private static void EnsureRockAtlasLoaded()
+    {
+        if (_rockAtlasLoadAttempted)
+            return;
+        _rockAtlasLoadAttempted = true;
+        _cachedRockCliffDetailArr = BuildCompressedTextureArray(RockCliffDetailPaths, "rock cliff detail");
+        _cachedRockCliffNormalArr = BuildCompressedTextureArray(RockCliffNormalPaths, "rock cliff normal");
+        _cachedRockScreeDetailArr = BuildCompressedTextureArray(RockScreeDetailPaths, "rock scree detail");
+        _cachedRockScreeNormalArr = BuildCompressedTextureArray(RockScreeNormalPaths, "rock scree normal");
+    }
+
     private static void ApplyMountainRockAtlas(ShaderMaterial material)
     {
         if (DisplayServer.GetName() == "headless")
             return;
 
-        if (!_rockAtlasLoadAttempted)
-        {
-            _rockAtlasLoadAttempted = true;
-            _cachedRockCliffDetailArr = BuildCompressedTextureArray(RockCliffDetailPaths, "rock cliff detail");
-            _cachedRockCliffNormalArr = BuildCompressedTextureArray(RockCliffNormalPaths, "rock cliff normal");
-            _cachedRockScreeDetailArr = BuildCompressedTextureArray(RockScreeDetailPaths, "rock scree detail");
-            _cachedRockScreeNormalArr = BuildCompressedTextureArray(RockScreeNormalPaths, "rock scree normal");
-        }
+        EnsureRockAtlasLoaded();
 
         if (_cachedRockCliffDetailArr is not null
             && _cachedRockCliffNormalArr is not null
