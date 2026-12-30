@@ -343,6 +343,17 @@ public partial class Main : Node3D
                 fov = 48.0f;
                 break;
             }
+            case "major-target-pullback":
+            case "fuel-train-destruction":
+            case "major-target-long-range":
+            {
+                if (!TryComputeMajorTargetsShowcaseCamera(
+                        t, subTickFraction, out desiredPos, out desiredLook, out lookUp, out fov))
+                {
+                    return false;
+                }
+                break;
+            }
             default:
                 return false;
         }
@@ -604,6 +615,11 @@ public partial class Main : Node3D
                 break;
             case "strategic-refinery":
                 StageShowcaseStrategicRefinery(catalogs, _lwShowcaseCenterE, _lwShowcaseCenterN);
+                break;
+            case "major-target-pullback":
+            case "fuel-train-destruction":
+            case "major-target-long-range":
+                StageMajorTargetsShowcase(catalogs, spawnE, spawnN);
                 break;
             default:
                 GD.PushWarning($"[living-world-showcase] unknown scenario '{_lwShowcaseScenario}'");
@@ -1096,6 +1112,9 @@ public partial class Main : Node3D
                 }
                 break;
             }
+            default:
+                TryStepMajorTargetsShowcase(_lwShowcaseElapsedSec);
+                break;
         }
     }
 }
