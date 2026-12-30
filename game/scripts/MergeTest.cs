@@ -37,6 +37,34 @@ public sealed partial class MergeTest : Node3D
     {
         bool ok = true;
 
+        bool propAll = false;
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == "--prop-all")
+            {
+                propAll = true;
+                break;
+            }
+        }
+
+        if (propAll)
+        {
+            AircraftVisual.MergeEnabled = true;
+            int checkedCount = 0;
+            foreach (string type in FleetExhaustAndPropModel.All26Aircraft)
+            {
+                var visual = new AircraftVisual();
+                visual.Build(type);
+                bool typeOk = CheckPropellersAcrossLods(visual, type);
+                visual.Free();
+                ok &= typeOk;
+                checkedCount++;
+            }
+            GD.Print($"[merge-test] prop-all checked={checkedCount} {(ok ? "PASS" : "FAIL")}");
+            GetTree().Quit(ok ? 0 : 1);
+            return;
+        }
+
         // With a window (without --headless) the merged meshes come from the in-flight preload instead of
         // from the build, so both ways to make them can be checked.
         foreach (string type in Types)
@@ -138,22 +166,7 @@ public sealed partial class MergeTest : Node3D
 
     private static bool CheckAnimated(AircraftVisual visual, string type)
     {
-        bool ok = true;
-
-        // Propeller: the rotation must advance with rpm (the contract node is
-        // excluded from the merge, so the runtime can still spin it).
-        Node3D? prop = visual.FindChild("Propeller", true, false) as Node3D
-            ?? visual.FindChild("PropellerL", true, false) as Node3D;
-        if (prop is not null)
-        {
-            Vector3 before = prop.Rotation;
-            visual.UpdateExternal(2500.0, 0.0, 1.0, 0.1);
-            if (prop.Rotation == before)
-            {
-                GD.Print($"[merge-test] {type} propeller did not rotate");
-                ok = false;
-            }
-        }
+        bool ok = CheckPropellersAcrossLods(visual, type);
 
         // Flaps: full travel about the type's own hinge line.
         Node3D? flap = visual.FindChild("FlapL", true, false) as Node3D;
@@ -188,6 +201,157 @@ public sealed partial class MergeTest : Node3D
         }
 
         return ok;
+    }
+
+    private static bool CheckPropellersAcrossLods(AircraftVisual visual, string type)
+    {
+        bool ok = true;
+
+        // Propeller: rotation, cruise blade hiding, and disc range must hold across ALL LODs
+        // (LOD0, LOD1, LOD2) so distant aircraft keep spinning blurred propellers past 160 m.
+        var propNodes = new List<Node3D>();
+        var propDiscs = new List<MeshInstance3D>();
+        CollectPropNodesAndDiscs(visual, propNodes, propDiscs);
+        var propProfile = FleetExhaustAndPropModel.ResolvePropBlurProfile(type);
+        int expectedProps = propProfile.ExpectedEngineCount * 3;
+        if (propNodes.Count < expectedProps)
+        {
+            GD.Print($"[merge-test] {type} expected >= {expectedProps} LOD propeller nodes, found {propNodes.Count}");
+            return false;
+        }
+
+        var beforeRot = new Vector3[propNodes.Count];
+        for (int i = 0; i < propNodes.Count; i++)
+        {
+            beforeRot[i] = propNodes[i].Rotation;
+        }
+        visual.UpdateExternal(2500.0, 0.0, 1.0, 0.1);
+        bool separateBlades = FleetExhaustAndPropModel.ShouldHidePropellerBladesSeparateFromHub(
+            type, FleetExhaustAndPropModel.IsDirectThrustAircraft(type));
+        for (int i = 0; i < propNodes.Count; i++)
+        {
+            Node3D p = propNodes[i];
+            if (p.Rotation == beforeRot[i])
+            {
+                GD.Print($"[merge-test] {type} propeller {p.Name} (#{i}) did not rotate across LODs");
+                ok = false;
+            }
+            if (propProfile.Enabled)
+            {
+                if (separateBlades)
+                {
+                    int bladeChildren = 0;
+                    foreach (Node child in p.GetChildren())
+                    {
+                        if (child is Node3D c3d && FleetExhaustAndPropModel.IsPropellerBladeNodeName(c3d.Name))
+                        {
+                            bladeChildren++;
+                            if (c3d.Visible)
+                            {
+                                GD.Print($"[merge-test] {type} blade {p.Name}/{c3d.Name} (#{i}) stayed visible at 2500 RPM");
+                                ok = false;
+                            }
+                        }
+                    }
+                    if (bladeChildren == 0)
+                    {
+                        GD.Print($"[merge-test] {type} propeller {p.Name} (#{i}) lost separate blade meshes during merge");
+                        ok = false;
+                    }
+                }
+                else if (p.Visible)
+                {
+                    GD.Print($"[merge-test] {type} propeller {p.Name} (#{i}) stayed visible at 2500 RPM");
+                    ok = false;
+                }
+            }
+        }
+        if (propProfile.Enabled)
+        {
+            if (propDiscs.Count != propProfile.ExpectedEngineCount)
+            {
+                GD.Print($"[merge-test] {type} expected {propProfile.ExpectedEngineCount} prop discs, found {propDiscs.Count}");
+                ok = false;
+            }
+            foreach (MeshInstance3D disc in propDiscs)
+            {
+                if (!disc.Visible)
+                {
+                    GD.Print($"[merge-test] {type} prop disc {disc.Name} hidden at 2500 RPM");
+                    ok = false;
+                }
+                if (disc.VisibilityRangeBegin > 0.0f
+                    || disc.VisibilityRangeEnd < FleetExhaustAndPropModel.Lod2VisibilityEndM)
+                {
+                    GD.Print($"[merge-test] {type} prop disc {disc.Name} range "
+                        + $"{disc.VisibilityRangeBegin}..{disc.VisibilityRangeEnd} does not span LOD2");
+                    ok = false;
+                }
+            }
+        }
+
+        // Stopped engine (0 RPM): solid blades visible again across all LODs, discs hidden.
+        visual.UpdateExternal(0.0, 0.0, 1.0, 0.0);
+        if (propProfile.Enabled)
+        {
+            foreach (MeshInstance3D disc in propDiscs)
+            {
+                if (disc.Visible)
+                {
+                    GD.Print($"[merge-test] {type} prop disc {disc.Name} stayed visible at 0 RPM");
+                    ok = false;
+                }
+            }
+            foreach (Node3D p in propNodes)
+            {
+                if (separateBlades)
+                {
+                    foreach (Node child in p.GetChildren())
+                    {
+                        if (child is Node3D c3d
+                            && FleetExhaustAndPropModel.IsPropellerBladeNodeName(c3d.Name)
+                            && !c3d.Visible)
+                        {
+                            GD.Print($"[merge-test] {type} blade {p.Name}/{c3d.Name} stayed hidden at 0 RPM");
+                            ok = false;
+                        }
+                    }
+                }
+                else if (!p.Visible)
+                {
+                    GD.Print($"[merge-test] {type} propeller {p.Name} stayed hidden at 0 RPM");
+                    ok = false;
+                }
+            }
+        }
+
+        return ok;
+    }
+
+    private static void CollectPropNodesAndDiscs(
+        Node node, List<Node3D> propNodes, List<MeshInstance3D> propDiscs)
+    {
+        if (node is Node3D n3d)
+        {
+            string name = n3d.Name.ToString();
+            foreach (string contract in FleetExhaustAndPropModel.PropellerContractNames)
+            {
+                if (name == contract)
+                {
+                    propNodes.Add(n3d);
+                    break;
+                }
+            }
+            if (n3d is MeshInstance3D mi && name.StartsWith("PropDisc_", StringComparison.Ordinal))
+            {
+                propDiscs.Add(mi);
+            }
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            CollectPropNodesAndDiscs(child, propNodes, propDiscs);
+        }
     }
 
     /// <summary>

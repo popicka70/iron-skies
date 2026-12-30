@@ -174,8 +174,11 @@ public sealed partial class AircraftVisual : Node3D
     private static readonly StringName SmokeTintLight = "smoke_tint_light";
     private static readonly StringName SmokeEngineAges = "engine_smoke_ages";
 
+    private readonly record struct LodPropellerRig(Node3D?[] Propellers, Node3D[][] BladeGroups);
+
     private readonly List<Node3D> _propellers = new();
-    private readonly List<Node3D[]> _propBladeGroups = new();
+    private readonly List<LodPropellerRig> _lodPropellerRigs = new(3);
+    private readonly float[] _propSpinAngles = new float[FleetExhaustAndPropModel.MaxEngines];
     private readonly HashSet<Node3D> _propBladeNodeSet = new();
     private readonly List<MeshInstance3D> _propDiscs = new();
     private static readonly StringName PropBlurRpmNorm = "rpm_norm";
