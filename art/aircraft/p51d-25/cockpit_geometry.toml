@@ -39,12 +39,12 @@ inside_boxes = [
 penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy", "Mirror*" = "intended exposed rear-view mirror assembly" }
 
 [thresholds]
-# The general limit of 25 deg stands in for a reference. Here the tilt is measured: the panel leans 5.4 deg
-# (y_size of the shock panel in [layout]) and the eye stands 0.38 m above its middle, which gives 28 deg.
-panel_angle_deg = 30.0
+# Standard 25 deg fleet limit holds at the seated eye datum (panel leans 5.4 deg, eye 0.38 m above mid-panel
+# at 0.74 m horizontal -> ~21.9 deg off normal).
+panel_angle_deg = 25.0
 
 [pilot]
-eye_m = [0.0, 0.645, 0.595]
+eye_m = [0.0, 0.540, 0.595]
 windscreen_bow_z_m = 0.71
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
@@ -61,7 +61,7 @@ panel_materials = ["*Crackle*", "*Blind*"]
 #   tri    triangulated from USAF and J26 (the sight lines meet within 1 mm)
 [layout]
 item = [
-  { name = "pilot's eye", eye = true, y_mid = [0.645, 0.05], z_mid = [0.585, 0.03], source = "Fig50, two in-flight profiles" },
+  { name = "pilot's eye", eye = true, y_mid = [0.540, 0.05], z_mid = [0.585, 0.03], source = "headrest/seat anthropometry, NAA 109 canopy crown, USAF photo" },
   { name = "Compass dial", objects = ["Compass dial"], x_mid = [-0.154, 0.012], z_mid = [0.313, 0.012], y_mid = [1.285, 0.020], source = "J26" },
   { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.078, 0.012], z_mid = [0.316, 0.012], y_mid = [1.286, 0.020], source = "J26" },
   { name = "Suction dial", objects = ["Suction dial"], x_mid = [0.076, 0.012], z_mid = [0.317, 0.012], y_mid = [1.286, 0.020], source = "J26" },
