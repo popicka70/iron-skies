@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-29
+updated: 2026-12-30
 covers:
   - "tools/workflow/**"
   - ".claude/**"
@@ -95,8 +95,7 @@ way is impossible). Text that did not help is not rewritten, it moves up.
 - **Headless Main test flags need `scenes/Main.tscn`.** Flags not in `LauncherCommandLine.MainSceneFlags` (e.g. `--crew-station-test`, `--crew-autopilot-test`, `--bombing-test`, `--destruction-test`, `--alloc-probe`) launch `Launcher.tscn` and hang silently until killed when `scenes/Main.tscn` is omitted (guarded by `headless-test-missing-scene`).
 - **A red gate is red.** The authority to merge covers `GATE PASSED` only: open the pull request, name the failed tests
   in it, report, and leave the merge to the owner. Do not try the merge "to see"; it is denied.
-- **Inline Python and user-site packages:** use `python3 - <<'PY' ... PY` heredocs instead of `python3 -c '...'` with `\"` inside
-  f-string `{...}` (`inline-python-quote-escape`), and never pass `python3 -I` or `-s` on this host (`system-python-missing-module`:
+- **Inline Python and user-site packages:** use `python3 - <<'PY' ... PY` heredocs and alternate quote styles inside f-string `{...}` expressions (never `\"` or `\'` in either `-c` or heredocs, guarded by `inline-python-quote-escape`), and never pass `python3 -I` or `-s` on this host (`system-python-missing-module`:
   `numpy`, `rasterio`, `shapely`, and `osmium` live in `~/.local`; use `-P` if you only want to omit cwd). `shellscan.py` recognizes
   `source ...godot_profile.sh` followed by `isolate_godot_profile <name>` as an isolated absolute `XDG_DATA_HOME`.
 - **GNU `tail -N` with multiple files & `git show` on Git LFS assets:** GNU `tail` rejects obsolete `-N` whenever more than one file,
@@ -109,13 +108,14 @@ way is impossible). Text that did not help is not rewritten, it moves up.
   that executed zero tests cannot count as green.
 - **Session handoff briefs are not owner messages:** `transcripts.py` skips `"Background (from the session..."` handoff preambles in
   `_owner_text()` so delegated continuations do not produce false `owner-asks-for-status` or `owner-finds-defect` hits.
-- **Blender-only scripts & cockpit JSON lists (`blender-script-under-python`, `cockpit-report-checks-list`):** Running
+- **Blender-only scripts, `--python-exit-code 1`, & JSON/CSV schemas (`blender-script-under-python`, `blender-missing-exit-code`, `cockpit-report-checks-list`, `pacing-trace-csv-header`):** Running
   Blender-only `tools/blender/*.py` scripts (except `*_skin.py`, `*_atlas.py`, `--gen-maps-dir`, `landmarks/`, `airfields/`, or
   `-m py_compile`) or misguessed paths (`tools/check_cockpit_geometry.py`, `tools/cockpit_geometry/check_cockpit_geometry.py`,
   `tools/audit_gear.py`, `tools/validate_aircraft.py`) under system `python3` fails with missing file or `No module named 'bpy*'`
-  — invoke them under locked `blender --background ... --python tools/blender/<script>.py -- <args>`.
+  — invoke them under locked `blender --background --threads 6 --python-exit-code 1 --python tools/blender/<script>.py -- <args>`.
+  Always place `--python-exit-code 1` *before* `--python` / `-P` / `--python-expr`: Blender parses flags left-to-right and exits 0 on Python exceptions by default, silently leaving stale GLBs behind.
   `build/cockpit_geometry/<id>.json` stores `checks` as a list of `{"name": ...}` dicts (index via `{c["name"]: c for c in d["checks"]}`,
-  not `d["checks"]["<name>"]`), and `tools/check_docs.py` checks concrete paths in `docs/*-playbook.md` File map tables.
+  not `d["checks"]["<name>"]`); `--pacing-trace` CSVs start with a `# {...}` JSON metadata line and use `t_ms` (use `tools/pacing_report.py` or strip `#` lines before `csv.DictReader`). `tools/check_docs.py` checks concrete paths in `docs/*-playbook.md` File map tables, and `tests/python/test_wiki_tools.py` captures `check_docs.main` stdout so synthetic `[duplicate-number]` test fixtures do not pollute retro error scans.
 
 ## Open Proposals
 

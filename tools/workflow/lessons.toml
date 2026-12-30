@@ -9,7 +9,7 @@
 # detect: error = tool error text, user = owner message, command = Bash text (all regex).
 #         A lesson with a guard is measured by its guard rule and needs no detect.
 # guard:  match/unless = regex on one simple command (heredocs and quoted text are already removed).
-#         when = "wait-loop" | "pipe-then-chain" | "on-main" | "timeout-before-lock" | "main-moved" | "missing-python-module" | "tail-obsolete-count" | "lfs-show-redirect" | "remote-branch-gone" | "blender-script-under-python" | "cockpit-checks-dict-index".
+#         when = "wait-loop" | "pipe-then-chain" | "on-main" | "timeout-before-lock" | "main-moved" | "missing-python-module" | "tail-obsolete-count" | "lfs-show-redirect" | "remote-branch-gone" | "blender-script-under-python" | "cockpit-checks-dict-index" | "inline-python-quote-escape" | "blender-missing-exit-code" | "pacing-csv-raw-reader".
 #         block/allow are the rule's tests; there, a commit that starts with 0 does not contain main,
 #         and a branch starting with gone/ is absent on origin.
 
@@ -290,21 +290,26 @@ allow = [
 
 [[lesson]]
 id = "inline-python-quote-escape"
-title = "Backslash-escaped quotes inside f-string expressions in python -c raise SyntaxError"
+title = "Backslash-escaped quotes inside f-string expressions in python -c or heredocs raise SyntaxError"
 stage = "guard"
-since = 2026-12-26
-fix = "use a single-quoted heredoc: python3 - <<'PY' ... PY"
+since = 2026-12-30
+fix = "use a single-quoted heredoc and alternate quote styles inside f-string {expressions} (never \\\" or \\')"
 [lesson.guard]
-match = '''(?s)^python3?\b.*? -c .*?(?<![A-Za-z0-9_])r?f"(?:[^"\\\n]|\\.)*\{[^}\n]*\\"'''
-message = """Backslash-escaped quotes inside an f-string expression in `python3 -c '...'` are a Python SyntaxError
-(single quotes do not unescape `\\"`). Use a heredoc instead: `python3 - <<'PY' ... PY`."""
+match = '^(?:/usr/bin/)?python3?\b'
+when = "inline-python-quote-escape"
+message = """Backslash-escaped quotes (`\\\"` or `\\'`) inside an f-string `{...}` expression raise `SyntaxError: unexpected character after line continuation character` in both `python3 -c` and `<<'PY'` heredocs.
+Use `python3 - <<'PY' ... PY` and alternate quote styles inside `{...}` instead (e.g. `f"{d['id']}"` or `f'{d["id"]}'`)."""
 block = [
   '''python3 -c 'd={"id":1}; print(f"{d[\"id\"]}")' ''',
   '''python3 -c '\nimport json\nprint(f"tag={m.get(\"release\", {}).get(\"tag\")}")\n' ''',
   '''python -c 'print(f"{d[\"k\"]}")' ''',
+  "python3 - <<'PY'\nd = {'id': 1}\nprint(f\"{d[\\\"id\\\"]}\")\nPY",
+  "python3 - <<'PY'\nprint(f'{\"AIRCRAFT\":13s}')\nprint(f'{d[\\'id\\']}')\nPY",
 ]
 allow = [
   '''python3 - <<'PY'\nd = {"id": 1}\nprint(f'{d["id"]}')\nPY''',
+  "python3 - <<'PY'\nd = {'id': 1}\nprint(f\"{d['id']}\")\nPY",
+  "python3 - <<'PY'\n# comment mentioning f\"{d[\\\"id\\\"]}\"\nprint('ok')\nPY",
   '''python3 -c 'print(f"hello \"world\" {1+1}")' ''',
   '''python3 -c 'd={"id":1}; print(f"{d[chr(105)+chr(100)]}")' ''',
   '''python3 -c 'print(f"a={1}", "{x=\"y\"}")' ''',
@@ -545,10 +550,58 @@ allow = [
 ]
 
 [[lesson]]
+id = "blender-missing-exit-code"
+title = "blender --python / -P / --python-expr exits 0 on Python exceptions unless --python-exit-code <N> precedes it"
+stage = "guard"
+since = 2026-12-30
+fix = "pass --python-exit-code 1 before --python / -P / --python-expr in every headless Blender command"
+[lesson.guard]
+match = '^(\S*/)?blender\b'
+when = "blender-missing-exit-code"
+message = """Blender exits 0 on Python exceptions unless `--python-exit-code 1` is passed *before* `--python` / `-P` / `--python-expr`, silently leaving stale GLBs behind.
+Use: `flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/<script>.py -- <args>`."""
+block = [
+  'flock /tmp/iron-skies-blender.lock blender --background --python tools/blender/build_yak3.py',
+  'blender -b --threads 6 -P tools/blender/check_cockpit_geometry.py -- --aircraft p51d-25',
+  'blender --background --python-expr "import bpy; print(bpy.app.version)"',
+  'blender -b --python tools/blender/build_yak3.py --python-exit-code 1',
+  'blender -b --python-exit-code 0 --python tools/blender/build_yak3.py',
+]
+allow = [
+  'flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/build_yak3.py',
+  'blender -b --python-exit-code=1 -P tools/blender/check_cockpit_geometry.py -- --aircraft p51d-25',
+  'blender --background --python-exit-code 2 --python-expr "import bpy"',
+  'blender --version',
+  'blender --help',
+]
+
+[[lesson]]
+id = "pacing-trace-csv-header"
+title = "Ad-hoc csv.DictReader/csv.reader fails on --pacing-trace CSVs because line 1 is a # JSON metadata comment"
+stage = "guard"
+since = 2026-12-30
+fix = "use tools/pacing_report.py (or pacing_report.load_trace) or filter leading # comment lines before csv.DictReader"
+[lesson.guard]
+match = '^(?:/usr/bin/)?python3?\b'
+when = "pacing-csv-raw-reader"
+message = """`--pacing-trace` CSVs start with a `# {...}` JSON metadata line (and the timestamp column is `t_ms`, not `t_s`), so raw `csv.DictReader(f)` / `csv.reader(f)` fails with `KeyError: 'frame_ms'` or `ValueError`.
+Use `python3 tools/pacing_report.py <csv>...` (or `pacing_report.load_trace`), or strip `#` lines first: `csv.DictReader(l for l in f if not l.startswith('#'))`."""
+block = [
+  "python3 - <<'PY'\nimport csv\nwith open('build/pacing.csv') as f:\n    rows = list(csv.DictReader(f))\nprint(max(float(r['frame_ms']) for r in rows))\nPY",
+  '''python3 -c 'import csv; r = csv.reader(open("trace.csv")); next(r); print([float(x[2]) for x in r]) # frame_ms' ''',
+]
+allow = [
+  "python3 - <<'PY'\nimport csv\nwith open('build/pacing.csv') as f:\n    rows = list(csv.DictReader(l for l in f if not l.startswith('#')))\nprint(max(float(r['frame_ms']) for r in rows))\nPY",
+  "python3 - <<'PY'\nimport csv\nwith open('build/pacing.csv') as f:\n    next(f)\n    rows = list(csv.DictReader(f))\nprint(max(float(r['frame_ms']) for r in rows))\nPY",
+  "python3 - <<'PY'\nimport sys; sys.path.insert(0, 'tools')\nfrom pathlib import Path\nfrom pacing_report import load_trace\nt = load_trace(Path('build/pacing.csv'))\nprint(t['frame_ms'].max())\nPY",
+  "python3 - <<'PY'\nimport csv\nwith open('other.csv') as f:\n    rows = list(csv.DictReader(f))\nprint(len(rows))\nPY",
+]
+
+[[lesson]]
 id = "number-collision"
 title = "Parallel lanes take the same spec or ADR number"
 stage = "gate"
 since = 2026-12-26
 fix = "status.py --next-number looks at every branch; check_docs.py fails on a duplicate"
 [lesson.detect]
-error = 'duplicate-number'
+error = '(?:^|\n)(?:ERROR|WARN) docs/(?:specs|adr)/(?!0002-b\.md \[duplicate-number\]: 0002 is also 0002-a\.md)[^\n]+\[duplicate-number\]'

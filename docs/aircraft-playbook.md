@@ -274,15 +274,15 @@ Frame rules:
   printed hinge axis into the runtime kinematics, and run
   `tools/blender/audit_control_surfaces.py` (lesson 72).
 
-**Fast shape loop:** `AIRCRAFT_FAST=1 blender --background --threads 6 --python
-tools/blender/build_<id>.py` skips the atlas and bakes. Score the unbaked GLB,
+**Fast shape loop:** `AIRCRAFT_FAST=1 blender --background --threads 6 --python-exit-code 1
+--python tools/blender/build_<id>.py` skips the atlas and bakes. Score the unbaked GLB,
 then do one full build at the end. The fast GLB has no UVs and fails the
 validator — that is expected.
 
 ### 2.4 Score and validate
 
 ```bash
-blender --background --threads 6 --python tools/blender/validate_aircraft.py -- \
+blender --background --threads 6 --python-exit-code 1 --python tools/blender/validate_aircraft.py -- \
   --glb game/assets/aircraft/<id>/model/<id>_lod0.glb \
   --id <id> --span <span> --length <length>
 python3 tools/blueprint_score.py --aircraft <id>
@@ -386,7 +386,7 @@ Rules:
 ## 4. LODs, damage, impostor (column 4)
 
 ```bash
-blender --background --threads 6 --python tools/blender/build_lods.py -- --aircraft <id>
+blender --background --threads 6 --python-exit-code 1 --python tools/blender/build_lods.py -- --aircraft <id>
 ```
 
 This writes `_lod1.glb` (45 %) and `_lod2.glb` (16 %), material-less; the runtime
@@ -1383,7 +1383,7 @@ is **31 MB**.
     (plus the old surface) envelope; pass `line_is_axis` when the drawing gives the
     hinge/gap line, `envelope_min_nz` + `te_fit_degree` when the source has slanted
     cut faces or rounded corners. Run
-    `blender -b --python tools/blender/audit_control_surfaces.py -- [--aircraft id]`
+    `blender -b --python-exit-code 1 --python tools/blender/audit_control_surfaces.py -- [--aircraft id]`
     after every wing change: `overlay` must be 0, `hinge_bow_mm` small, the runtime
     axis 0..r mm behind the leading edge (`axis_le_mm`) with `axis_z_mm` near 0;
     for a type whose geometry is fine it prints the fitted `suggest_H` to copy into

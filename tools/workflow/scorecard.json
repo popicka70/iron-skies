@@ -1564,6 +1564,227 @@
     }
    },
    "host": "debian"
+  },
+  {
+   "date": "2026-12-30",
+   "days": 14,
+   "sessions": 352,
+   "commands": 24126,
+   "errors": 3300,
+   "owner_messages": 283,
+   "lessons": {
+    "wait-by-process-name": {
+     "stage": "guard",
+     "before_per_1000": 2.85,
+     "after_per_1000": 0.0,
+     "stopped": 3,
+     "verdict": "working"
+    },
+    "unanchored-process-match": {
+     "stage": "guard",
+     "before_per_1000": 11.77,
+     "after_per_1000": 0.0,
+     "stopped": 3,
+     "verdict": "working"
+    },
+    "broad-git-add": {
+     "stage": "guard",
+     "before_per_1000": 2.45,
+     "after_per_1000": 0.0,
+     "stopped": 2,
+     "verdict": "working"
+    },
+    "commit-all": {
+     "stage": "guard",
+     "before_per_1000": 7.92,
+     "after_per_1000": 0.0,
+     "stopped": 1,
+     "verdict": "working"
+    },
+    "push-to-main": {
+     "stage": "guard",
+     "before_per_1000": 21.04,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "merge-behind-main": {
+     "stage": "guard",
+     "before_per_1000": 0.52,
+     "after_per_1000": 0.0,
+     "stopped": 6,
+     "verdict": "working"
+    },
+    "force-push": {
+     "stage": "guard",
+     "before_per_1000": 0.05,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "commit-on-main": {
+     "stage": "guard",
+     "before_per_1000": 0.0,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "quiet"
+    },
+    "gate-exit-code-lost": {
+     "stage": "guard",
+     "before_per_1000": 3.87,
+     "after_per_1000": 0.0,
+     "stopped": 3,
+     "verdict": "working"
+    },
+    "installed-terrain-delete": {
+     "stage": "guard",
+     "before_per_1000": 2.11,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "godot-owner-profile": {
+     "stage": "guard",
+     "before_per_1000": 8.99,
+     "after_per_1000": 0.0,
+     "stopped": 4,
+     "verdict": "working"
+    },
+    "headless-test-missing-scene": {
+     "stage": "guard",
+     "before_per_1000": 0.43,
+     "after_per_1000": 0.0,
+     "stopped": 4,
+     "verdict": "working"
+    },
+    "sudo-needs-owner": {
+     "stage": "guard",
+     "before_per_1000": 0.0,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "quiet"
+    },
+    "timeout-before-lock": {
+     "stage": "guard",
+     "before_per_1000": 0.78,
+     "after_per_1000": 0.0,
+     "stopped": 2,
+     "verdict": "working"
+    },
+    "inline-python-quote-escape": {
+     "stage": "guard",
+     "before_per_1000": 5.06,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "owner-asks-for-status": {
+     "stage": "gate",
+     "before_per_1000": 0.56,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "owner-finds-defect": {
+     "stage": "tool",
+     "before_per_1000": 0.43,
+     "after_per_1000": 0.11,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "stale-artifact": {
+     "stage": "gate",
+     "before_per_1000": 0.1,
+     "after_per_1000": 0.69,
+     "stopped": 0,
+     "verdict": "not working"
+    },
+    "result-read-too-early": {
+     "stage": "tool",
+     "before_per_1000": 0.92,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "system-python-missing-module": {
+     "stage": "guard",
+     "before_per_1000": 1.18,
+     "after_per_1000": 0.0,
+     "stopped": 1,
+     "verdict": "working"
+    },
+    "nvidia-tools-on-amd": {
+     "stage": "doc",
+     "before_per_1000": 0.1,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "permission-stall": {
+     "stage": "doc",
+     "before_per_1000": 0.09,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "tail-obsolete-count-multi-file": {
+     "stage": "guard",
+     "before_per_1000": 0.66,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "git-show-lfs-pointer": {
+     "stage": "guard",
+     "before_per_1000": 0.14,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "working"
+    },
+    "delete-merged-remote-branch": {
+     "stage": "guard",
+     "before_per_1000": 0.0,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "quiet"
+    },
+    "blender-script-under-python": {
+     "stage": "guard",
+     "before_per_1000": 1.88,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "cockpit-report-checks-list": {
+     "stage": "guard",
+     "before_per_1000": 0.2,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "blender-missing-exit-code": {
+     "stage": "guard",
+     "before_per_1000": 43.19,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "pacing-trace-csv-header": {
+     "stage": "guard",
+     "before_per_1000": 0.14,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "too early"
+    },
+    "number-collision": {
+     "stage": "gate",
+     "before_per_1000": 0.0,
+     "after_per_1000": 0.0,
+     "stopped": 0,
+     "verdict": "quiet"
+    }
+   },
+   "host": "fedora"
   }
  ]
 }

@@ -49,20 +49,21 @@ if ! grep -q "server listening" "$server_log"; then
   exit 1
 fi
 
-# Line-buffer stdout (stdbuf -oL) so weather-net flushes immediately, and keep Client 1 online for
-# 24 s so Client 2 still overlaps it even when parallel gate CPU load slows Godot/.NET startup.
+# Line-buffer stdout (stdbuf -oL) so weather-net/join lines flush immediately, and keep Client 1
+# online for 36 s so Client 2 still overlaps it even under heavy CPU contention during full gates.
 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
-  --connect 127.0.0.1 --port "$port" --net-test 24 --menu-test >"$client1_log" 2>&1 &
+  --connect 127.0.0.1 --port "$port" --net-test 36 --menu-test >"$client1_log" 2>&1 &
 client1_pid=$!
 
-# The second client joins two seconds later, so that the server's weather time is not zero (spec 0082).
+# The second client joins after Client 1 is connected so the server's weather time is non-zero (spec 0082).
 for _ in $(seq 1 60); do
-  if grep -q "weather-net" "$client1_log" || ! kill -0 "$client1_pid" 2>/dev/null; then
+  if grep -q "weather-net" "$client1_log" || grep -q "Player 1 joined" "$server_log" \
+    || ! kill -0 "$client1_pid" 2>/dev/null; then
     break
   fi
   sleep 0.5
 done
-sleep 2
+sleep 1
 
 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
   --connect 127.0.0.1 --port "$port" --net-test 12 \
