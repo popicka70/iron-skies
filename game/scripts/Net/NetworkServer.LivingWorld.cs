@@ -579,6 +579,11 @@ public sealed partial class NetworkServer
             for (int i = 0; i < fireCount; i++)
             {
                 AaaFireRecord rec = _lwAaaFireScratch[i];
+                // Legacy TypeAaaFireEvent (33) encodes only 2-bit fire kinds 0..3; ballistic launch/SD events use Type 58 (Spec 0164).
+                if ((byte)rec.Kind > 3)
+                {
+                    continue;
+                }
                 // rec.Position is theatre-local ENU metres, never ECEF even when IsGlobe is true.
                 var wireEvt = new AaaFireNetEvent(rec.SiteId, rec.UnitIndex, rec.Kind, IsEcef: false, rec.RadiusCode, rec.Seed, rec.Position);
                 int bytes = AaaNetProtocol.EncodeFireEvent(in wireEvt, _lwCh2Scratch);

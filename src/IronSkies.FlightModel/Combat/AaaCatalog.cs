@@ -61,6 +61,20 @@ public sealed class AaaEquipmentSpec
     public bool MountsOnMobile { get; init; }
     public bool HasReadyAmmo { get; init; }
 
+    // Spec 0161 / ADR-0069 Pillar 1: calibrated 3-DOF atmospheric ballistic & fuze fields.
+    public double CaliberMm { get; init; }
+    public double ShellMassKg { get; init; }
+    public double ExplosiveMassKg { get; init; }
+    public double G1FormFactor { get; init; }
+    public AaaFuzeKind FuzeKind { get; init; }
+    public double MinFuzeSec { get; init; }
+    public double MaxFuzeSec { get; init; }
+    public double FuzeScatterSec { get; init; }
+    public double SelfDestructSec { get; init; }
+    public double TracerBurnSec { get; init; }
+    public MissionDate VtAvailableFrom { get; init; } = MissionDate.MaxWW2;
+    public AaaVtZoneFlags VtAllowedZones { get; init; }
+
     public bool IsActiveOn(MissionDate date) => date >= ActiveFrom && date <= ActiveTo;
 }
 
@@ -90,6 +104,7 @@ public sealed class AaaSiteSpec
     public MissionDate ActiveTo { get; init; } = MissionDate.MaxWW2;
     public required string SectorId { get; init; }
     public uint PairedFacilityId { get; init; }
+    public AaaSiteZoneKind ZoneKind { get; init; } = AaaSiteZoneKind.Land;
     public required AaaSiteUnitPlacement[] Units { get; init; }
 
     public bool IsActiveOn(MissionDate date) => date >= ActiveFrom && date <= ActiveTo;
@@ -104,6 +119,7 @@ public sealed class AaaCatalog
     private readonly AaaEquipmentSpec[] _equipment;
     private readonly AaaSiteSpec[] _sites;
     private readonly Dictionary<string, AaaEquipmentSpec> _equipmentById;
+    private readonly Dictionary<string, AaaBallisticsTable?> _ballisticsById;
 
     public AaaCatalog(AaaEquipmentSpec[] equipment, AaaSiteSpec[] sites)
     {
@@ -112,6 +128,7 @@ public sealed class AaaCatalog
         _equipment = equipment;
         _sites = sites;
         _equipmentById = new Dictionary<string, AaaEquipmentSpec>(equipment.Length, StringComparer.Ordinal);
+        _ballisticsById = new Dictionary<string, AaaBallisticsTable?>(equipment.Length, StringComparer.Ordinal);
         for (int i = 0; i < equipment.Length; i++)
         {
             _equipmentById[equipment[i].Id] = equipment[i];
@@ -123,6 +140,27 @@ public sealed class AaaCatalog
 
     public bool TryGetEquipment(string id, out AaaEquipmentSpec? spec) =>
         _equipmentById.TryGetValue(id, out spec);
+
+    /// <summary>
+    /// Returns (and lazily caches once per catalog instance) the precomputed 3-DOF atmospheric
+    /// firing table for <paramref name="equipmentId"/>, or null for non-gun sensors.
+    /// </summary>
+    public AaaBallisticsTable? GetBallisticsTable(string equipmentId)
+    {
+        if (_ballisticsById.TryGetValue(equipmentId, out AaaBallisticsTable? cached))
+        {
+            return cached;
+        }
+
+        if (!_equipmentById.TryGetValue(equipmentId, out AaaEquipmentSpec? spec))
+        {
+            return null;
+        }
+
+        AaaBallisticsTable? built = AaaBallisticsTable.BuildFor(spec);
+        _ballisticsById[equipmentId] = built;
+        return built;
+    }
 
     /// <summary>Populates <paramref name="destination"/> with all sites active on <paramref name="date"/>.</summary>
     public int GetActiveSites(MissionDate date, List<AaaSiteSpec> destination)
@@ -180,11 +218,22 @@ public sealed class AaaCatalog
             double hy = row.HitboxHalfExtentsM is { Length: >= 2 } ? row.HitboxHalfExtentsM[1] : hx;
             double hz = row.HitboxHalfExtentsM is { Length: >= 3 } ? row.HitboxHalfExtentsM[2] : 1.8;
 
+            AaaEquipmentCategory category = ParseCategory(row.Category, row.Id);
+            bool isHeavy = category == AaaEquipmentCategory.HeavyGun;
+            bool isLight = category == AaaEquipmentCategory.LightGun;
+            double defaultCaliber = isHeavy ? 88.0 : (isLight ? 20.0 : 0.0);
+            double defaultMass = isHeavy ? 9.24 : (isLight ? 0.12 : 0.0);
+            double defaultExplosive = isHeavy ? 0.87 : (isLight ? 0.006 : 0.0);
+            double defaultForm = isHeavy ? 0.86 : (isLight ? 1.05 : 0.0);
+            AaaFuzeKind defaultFuze = isHeavy
+                ? AaaFuzeKind.MechanicalTime
+                : (isLight ? AaaFuzeKind.ImpactSelfDestruct : AaaFuzeKind.None);
+
             result[i] = new AaaEquipmentSpec
             {
                 Id = row.Id,
                 DisplayName = string.IsNullOrWhiteSpace(row.DisplayName) ? row.Id : row.DisplayName,
-                Category = ParseCategory(row.Category, row.Id),
+                Category = category,
                 Faction = ParseFaction(row.Faction, row.Id),
                 ActiveFrom = ParseDate(row.ActiveFrom, isUpper: false, MissionDate.MinWW2),
                 ActiveTo = ParseDate(row.ActiveTo, isUpper: true, MissionDate.MaxWW2),
@@ -212,6 +261,26 @@ public sealed class AaaCatalog
                 IsIlluminator = row.IsIlluminator,
                 MountsOnMobile = row.MountsOnMobile,
                 HasReadyAmmo = row.HasReadyAmmo,
+                CaliberMm = row.CaliberMm > 0.0 ? row.CaliberMm : defaultCaliber,
+                ShellMassKg = row.ShellMassKg > 0.0 ? row.ShellMassKg : defaultMass,
+                ExplosiveMassKg = row.ExplosiveMassKg is not null
+                    ? (row.ExplosiveMassKg.Value < 0.0 ? 0.0 : row.ExplosiveMassKg.Value)
+                    : defaultExplosive,
+                G1FormFactor = row.G1FormFactor > 0.0 ? row.G1FormFactor : defaultForm,
+                FuzeKind = ParseFuzeKind(row.FuzeKind, defaultFuze, row.Id),
+                MinFuzeSec = row.MinFuzeSec > 0.0 ? row.MinFuzeSec : (isHeavy ? 1.5 : (isLight ? 0.05 : 0.0)),
+                MaxFuzeSec = row.MaxFuzeSec > 0.0 ? row.MaxFuzeSec : (isHeavy ? 30.0 : (isLight ? 6.0 : 0.0)),
+                FuzeScatterSec = row.FuzeScatterSec is not null
+                    ? (row.FuzeScatterSec.Value < 0.0 ? 0.0 : row.FuzeScatterSec.Value)
+                    : (isHeavy ? 0.20 : 0.0),
+                SelfDestructSec = row.SelfDestructSec is not null
+                    ? (row.SelfDestructSec.Value < 0.0 ? 0.0 : row.SelfDestructSec.Value)
+                    : (isLight ? 5.2 : 0.0),
+                TracerBurnSec = row.TracerBurnSec is not null
+                    ? (row.TracerBurnSec.Value < 0.0 ? 0.0 : row.TracerBurnSec.Value)
+                    : (isLight ? 4.5 : 0.0),
+                VtAvailableFrom = ParseDate(row.VtAvailableFrom, isUpper: false, MissionDate.MaxWW2),
+                VtAllowedZones = ParseVtZones(row.VtAllowedZones, row.Id),
             };
         }
 
@@ -286,6 +355,7 @@ public sealed class AaaCatalog
                 ActiveTo = ParseDate(row.ActiveTo, isUpper: true, MissionDate.MaxWW2),
                 SectorId = row.SectorId ?? "",
                 PairedFacilityId = row.PairedFacilityId,
+                ZoneKind = ParseSiteZoneKind(row.ZoneKind, row.Slug),
                 Units = units,
             };
         }
@@ -317,6 +387,64 @@ public sealed class AaaCatalog
 
     private static MissionDate ParseDate(string? raw, bool isUpper, MissionDate fallback) =>
         MissionDate.TryParseRangeBound(raw, isUpper, out MissionDate parsed) ? parsed : fallback;
+
+    private static AaaFuzeKind ParseFuzeKind(string? raw, AaaFuzeKind fallback, string id)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return fallback;
+        }
+
+        return raw.Trim().ToLowerInvariant() switch
+        {
+            "none" => AaaFuzeKind.None,
+            "mechanical_time" => AaaFuzeKind.MechanicalTime,
+            "vt_proximity_eligible" => AaaFuzeKind.VtProximityEligible,
+            "impact" => AaaFuzeKind.Impact,
+            "impact_self_destruct" => AaaFuzeKind.ImpactSelfDestruct,
+            _ => throw new InvalidDataException($"equipment '{id}': unknown fuzeKind '{raw}'."),
+        };
+    }
+
+    private static AaaVtZoneFlags ParseVtZones(string[]? rawZones, string id)
+    {
+        if (rawZones is null || rawZones.Length == 0)
+        {
+            return AaaVtZoneFlags.None;
+        }
+
+        AaaVtZoneFlags flags = AaaVtZoneFlags.None;
+        for (int i = 0; i < rawZones.Length; i++)
+        {
+            string z = (rawZones[i] ?? "").Trim().ToLowerInvariant();
+            flags |= z switch
+            {
+                "naval" => AaaVtZoneFlags.Naval,
+                "coastal" => AaaVtZoneFlags.Coastal,
+                "land" => AaaVtZoneFlags.Land,
+                "all" => AaaVtZoneFlags.All,
+                _ => throw new InvalidDataException($"equipment '{id}': unknown vtAllowedZone '{rawZones[i]}'."),
+            };
+        }
+
+        return flags;
+    }
+
+    private static AaaSiteZoneKind ParseSiteZoneKind(string? raw, string slug)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return AaaSiteZoneKind.Land;
+        }
+
+        return raw.Trim().ToLowerInvariant() switch
+        {
+            "land" => AaaSiteZoneKind.Land,
+            "coastal" => AaaSiteZoneKind.Coastal,
+            "naval" => AaaSiteZoneKind.Naval,
+            _ => throw new InvalidDataException($"site '{slug}': unknown zoneKind '{raw}'."),
+        };
+    }
 
     private static double Clamp01(double v) =>
         !double.IsFinite(v) || v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v);
@@ -358,6 +486,18 @@ internal sealed class AaaEquipmentDto
     public bool IsIlluminator { get; init; }
     public bool MountsOnMobile { get; init; }
     public bool HasReadyAmmo { get; init; }
+    public double CaliberMm { get; init; }
+    public double ShellMassKg { get; init; }
+    public double? ExplosiveMassKg { get; init; }
+    public double G1FormFactor { get; init; }
+    public string? FuzeKind { get; init; }
+    public double MinFuzeSec { get; init; }
+    public double MaxFuzeSec { get; init; }
+    public double? FuzeScatterSec { get; init; }
+    public double? SelfDestructSec { get; init; }
+    public double? TracerBurnSec { get; init; }
+    public string? VtAvailableFrom { get; init; }
+    public string[]? VtAllowedZones { get; init; }
 }
 
 internal sealed class AaaSiteCatalogDto
@@ -381,6 +521,7 @@ internal sealed class AaaSiteDto
     public string? ActiveTo { get; init; }
     public string? SectorId { get; init; }
     public uint PairedFacilityId { get; init; }
+    public string? ZoneKind { get; init; }
     public AaaSiteUnitDto[]? Units { get; init; }
 }
 
