@@ -246,6 +246,7 @@ public partial class Main : Node3D
         _lastUhdHighActive = GraphicsQualityApplier.IsUhdBudgetViewport(
             GameSettings.GraphicsQuality, GetViewport());
         ApplyExplosionsAndDestructionQuality(GameSettings.GraphicsQuality);
+        _alpineOutcrops?.SetQualityPreset(GameSettings.GraphicsQuality);
         ApplyDiagnosticQualityOverrides();
     }
 
@@ -473,6 +474,7 @@ public partial class Main : Node3D
         _lastUhdHighActive = GraphicsQualityApplier.IsUhdBudgetViewport(
             GameSettings.GraphicsQuality, GetViewport());
         ApplyExplosionsAndDestructionQuality(GameSettings.GraphicsQuality);
+        _alpineOutcrops?.SetQualityPreset(GameSettings.GraphicsQuality);
         ApplyDiagnosticQualityOverrides();
     }
 
@@ -731,6 +733,15 @@ public partial class Main : Node3D
         _groundClutter.SetWindParams(_weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
         _groundClutter.SetLighting(_atmosphere.SunElevationDegrees);
         _worldRoot.AddChild(_groundClutter);
+
+        _alpineOutcrops = new AlpineOutcropStreamer { Name = "AlpineOutcrops" };
+        _alpineOutcrops.Build(
+            _heightmap, waterMask, riverData.Waterways,
+            _heightmap as CarvedTerrain, _structures, _forests, _renderOrigin.Globe,
+            GameSettings.GraphicsQuality,
+            enabled: !HasUserFlag("--no-alpine-outcrops") && !HasUserFlag("--no-clutter"));
+        _alpineOutcrops.SetLighting(_atmosphere.SunElevationDegrees);
+        _worldRoot.AddChild(_alpineOutcrops);
 
         timer.Stop();
         GD.Print($"Terrain: {_heightmap.Width}×{_heightmap.Height} @ {_heightmap.Spacing:0} m, " +

@@ -19,6 +19,7 @@ internal static class WorldDrawOrder
     internal const int Network = 22;
     internal const int BuildingBlock = 26;
     internal const int Airfield = 30;
+    internal const int AlpineOutcrop = Terrain - 2;
     internal const int Terrain = 34;
 
     /// <summary><c>--no-draw-order</c> measures the build without these priorities.</summary>

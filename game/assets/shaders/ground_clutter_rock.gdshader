@@ -1,5 +1,7 @@
-// Opaque low-altitude 3D stone & rock outcrop clutter shader (< 260 m AGL, Spec 0044).
-// Early-Z opaque (zero discard): shrinks cleanly into ground past fade_end.
+// Opaque 3D stone, alpine cliff buttress, ridge crag, stratified ledge & talus boulder shader
+// (Spec 0044 / ADR-0070 / Spec 0167).
+// Early-Z opaque (zero discard / zero ALPHA_SCISSOR): shrinks cleanly into rooted base past fade_end.
+// Protected project-original shader (ADR-0015).
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 #include "atmosphere.gdshaderinc"
@@ -10,10 +12,19 @@ uniform float agl_fade = 1.0;
 uniform float fade_start = 175.0;
 uniform float fade_end = 245.0;
 uniform float night_gain = 1.0;
+// 0.0 = legacy GroundClutterRing stones (INSTANCE_CUSTOM.x = seed),
+// 1.0 = AlpineOutcropStreamer (INSTANCE_CUSTOM.rgb = regional linear albedo, a = strata_int + seed01).
+uniform float use_lithology_custom = 0.0;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_nrm;
+varying vec3 v_albedo_custom;
+varying float v_cam_dist;
 varying float v_seed;
+varying float v_strata_w;
+varying float v_vtx_ao;
+varying float v_ledge_mask;
+varying float v_facet_var;
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -21,46 +32,149 @@ float hash12(vec2 p) {
 	return fract((p3.x + p3.y) * p3.z);
 }
 
+float vnoise2(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	float a = hash12(i);
+	float b = hash12(i + vec2(1.0, 0.0));
+	float c = hash12(i + vec2(0.0, 1.0));
+	float d = hash12(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Band-limited procedural triplanar rock grain & fracture micro-detail (no texture fetch).
+float triplanar_rock_grain(vec3 wp, vec3 wn, float seed, float cam_d) {
+	vec3 w = abs(wn);
+	w = w / max(w.x + w.y + w.z, 1e-4);
+	vec2 s_off = vec2(seed * 37.1, seed * 19.7);
+
+	// Broad fracture mottling (~4.5 m scale, readable out to ~3.5 km).
+	vec3 p_broad = wp * 0.22;
+	float b_xy = vnoise2(p_broad.xy + s_off);
+	float b_zy = vnoise2(p_broad.zy - s_off);
+	float b_xz = vnoise2(p_broad.xz + s_off.yx);
+	float broad = b_xy * w.z + b_zy * w.x + b_xz * w.y;
+
+	// Close mineral grain & crack veining (~0.95 m scale, smoothly band-limited by distance).
+	float fine_w = 1.0 - smoothstep(450.0, 1900.0, cam_d);
+	if (fine_w <= 0.01) {
+		return broad;
+	}
+	vec3 p_fine = wp * 1.05;
+	// Slight irrational rotation breaks axis alignment on vertical faces.
+	vec2 r_xy = vec2(p_fine.x * 0.80 - p_fine.y * 0.60, p_fine.x * 0.60 + p_fine.y * 0.80);
+	vec2 r_zy = vec2(p_fine.z * 0.80 - p_fine.y * 0.60, p_fine.z * 0.60 + p_fine.y * 0.80);
+	float f_xy = vnoise2(r_xy + s_off * 1.7);
+	float f_zy = vnoise2(r_zy - s_off * 1.3);
+	float f_xz = vnoise2(p_fine.xz + s_off * 0.9);
+	float fine = f_xy * w.z + f_zy * w.x + f_xz * w.y;
+	return mix(broad, broad * 0.58 + fine * 0.42, fine_w);
+}
+
 void vertex() {
-	v_seed = INSTANCE_CUSTOM.x;
 	vec3 wp_origin = MODEL_MATRIX[3].xyz;
 	float cam_d = length(wp_origin - CAMERA_POSITION_WORLD);
+	v_cam_dist = cam_d;
+
 	float dist_s = 1.0 - smoothstep(fade_start, fade_end, cam_d);
 	float s = clamp(agl_fade * dist_s, 0.0, 1.0);
-	VERTEX *= s;
 	if (s <= 0.01) {
 		VERTEX = vec3(0.0, -5.0, 0.0);
+	} else if (use_lithology_custom > 0.5) {
+		// Sink smoothly into the buried cliff/slope root instead of shrinking in mid-air.
+		VERTEX = mix(vec3(0.0, -0.32, 0.0), VERTEX, s);
+	} else {
+		VERTEX *= s;
 	}
+
+	if (use_lithology_custom > 0.5) {
+		v_albedo_custom = INSTANCE_CUSTOM.rgb;
+		v_strata_w = clamp(floor(INSTANCE_CUSTOM.a) * 0.25, 0.0, 1.0);
+		v_seed = fract(INSTANCE_CUSTOM.a);
+	} else {
+		v_albedo_custom = vec3(0.18, 0.175, 0.165);
+		v_strata_w = 0.0;
+		v_seed = INSTANCE_CUSTOM.x;
+	}
+
+	v_vtx_ao = COLOR.r;
+	v_ledge_mask = COLOR.g;
+	v_facet_var = COLOR.b;
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 void fragment() {
-	float m = hash12(floor(v_world_pos.xz * 2.5 + v_seed * 31.0));
-	vec3 stone_a = vec3(0.145, 0.140, 0.132);
-	vec3 stone_b = vec3(0.225, 0.215, 0.195);
-	vec3 col = mix(stone_a, stone_b, 0.35 + 0.65 * m) * night_gain;
-	float rough = mix(0.82, 0.94, m);
-	float spec = 0.18;
+	vec3 to_frag = mat3(INV_VIEW_MATRIX) * VERTEX;
+	vec3 frag_ws = CAMERA_POSITION_WORLD + to_frag;
 
-	vec4 on_ground = ground_weather(v_world_pos, 0.0);
-	float weather_wetness = on_ground.x, weather_snow = on_ground.z;
+	vec3 col;
+	float rough;
+	float spec = 0.20;
+	float ao_out = 1.0;
+
+	if (use_lithology_custom > 0.5) {
+		float grain = triplanar_rock_grain(frag_ws, v_world_nrm, v_seed, v_cam_dist);
+		float facet_mod = mix(0.76, 1.24, v_facet_var);
+		float cavity_mod = mix(0.42, 1.12, v_vtx_ao);
+		float grain_mod = mix(0.80, 1.20, grain);
+
+		// Crisp horizontal calcareous bedding seams on stratified ranges (Dolomites, Nordkette, Pyrenees, Karst).
+		float strata_mod = 1.0;
+		if (v_strata_w > 0.02) {
+			float warp = (vnoise2(frag_ws.xz * 0.035 + vec2(v_seed * 13.0)) - 0.5) * 4.5;
+			float band = sin((frag_ws.y + warp) * 1.15);
+			float seam = smoothstep(-0.82, 0.40, band);
+			strata_mod = mix(1.0, mix(0.66, 1.14, seam), v_strata_w * (1.0 - smoothstep(1800.0, 5200.0, v_cam_dist) * 0.50));
+		}
+
+		// Subtle warm/cool mineral contrast between shadowed crevices and sunlit angular facets.
+		vec3 crevice_tint = mix(vec3(0.84, 0.89, 0.98), vec3(1.04, 1.01, 0.97), v_vtx_ao);
+		col = v_albedo_custom * crevice_tint * (facet_mod * cavity_mod * grain_mod * strata_mod) * night_gain;
+		rough = mix(0.78, 0.92, clamp(1.0 - grain * 0.45 + (1.0 - v_vtx_ao) * 0.25, 0.0, 1.0));
+		spec = 0.22;
+		ao_out = mix(0.38, 1.0, v_vtx_ao);
+	} else {
+		float m = hash12(floor(v_world_pos.xz * 2.5 + v_seed * 31.0));
+		vec3 stone_a = vec3(0.145, 0.140, 0.132);
+		vec3 stone_b = vec3(0.225, 0.215, 0.195);
+		col = mix(stone_a, stone_b, 0.35 + 0.65 * m) * night_gain;
+		rough = mix(0.82, 0.94, m);
+		spec = 0.18;
+	}
+
+	float ragged_m = (vnoise2(frag_ws.xz * 0.0045) - 0.5) * 260.0;
+	vec4 on_ground = ground_weather(frag_ws, ragged_m);
+	float weather_wetness = on_ground.x;
+	float weather_snow = on_ground.z;
+
 	if (weather_wetness > 0.001) {
-		col *= mix(1.0, 0.62, weather_wetness);
-		rough = mix(rough, 0.28, weather_wetness * 0.72);
-		spec = mix(spec, 0.38, weather_wetness * 0.60);
+		// Impermeable bare alpine rock darkens and glistens cleanly in rain.
+		col *= mix(1.0, 0.56, weather_wetness);
+		rough = mix(rough, 0.26, weather_wetness * 0.78);
+		spec = mix(spec, 0.42, weather_wetness * 0.65);
 	}
+
 	if (weather_snow > 0.001) {
-		float top = smoothstep(0.35, 0.85, v_world_nrm.y);
-		float sn = clamp(weather_snow * top, 0.0, 0.92);
-		col = mix(col, vec3(0.74, 0.78, 0.85), sn);
-		rough = mix(rough, 0.68, sn);
+		// Snow accumulates strictly on upward shelves/ledges (COLOR.g + NORMAL.y > 0.65),
+		// keeping sheer cliff ribs & vertical facets crisp bare rock while blending high summits.
+		float ledge_gate = use_lithology_custom > 0.5
+			? smoothstep(0.64, 0.86, v_world_nrm.y) * mix(0.35, 1.0, v_ledge_mask)
+			: smoothstep(0.48, 0.86, v_world_nrm.y);
+		float sn = clamp(weather_snow * ledge_gate, 0.0, 0.92);
+		vec3 snow_albedo = vec3(0.74, 0.78, 0.85) * night_gain;
+		col = mix(col, snow_albedo, sn);
+		rough = mix(rough, 0.66, sn);
+		spec = mix(spec, 0.24, sn);
 	}
 
-
+	float sun_lit = cloud_sun_share(frag_ws);
 	ALBEDO = col;
 	ROUGHNESS = rough;
 	SPECULAR = spec;
-	FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
-	direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
+	AO = ao_out;
+	AO_LIGHT_AFFECT = 0.36;
+	FOG = atmo_fog_lit(to_frag, ALBEDO, sun_lit);
+	direct_sun = vec2(sun_lit * cloud_sun_light.x, SPECULAR);
 }

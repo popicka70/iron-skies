@@ -277,7 +277,7 @@ public partial class Main : Node3D
             _damHydrologyRenderer.Update(GetProcessDeltaTime(), sunDir, sunCol);
         }
         _airfields.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
-        if (_groundClutter is { Enabled: true } && _camera is not null)
+        if ((_groundClutter is { Enabled: true } || _alpineOutcrops is { Enabled: true }) && _camera is not null)
         {
             double ce, cn, calt;
             if (_renderOrigin.Globe is { } clutterGlobe)
@@ -294,7 +294,16 @@ public partial class Main : Node3D
                 cn = _renderOrigin.AbsoluteNorth(cp.Z);
                 calt = cp.Y;
             }
-            _groundClutter.UpdateFocus(ce, cn, calt);
+            _groundClutter?.UpdateFocus(ce, cn, calt);
+            if (_alpineOutcrops is { Enabled: true })
+            {
+                if (_sun is not null)
+                {
+                    float sunElev = MathF.Asin(Math.Clamp(_sun.GlobalTransform.Basis.Z.Y, -1.0f, 1.0f)) * (180.0f / MathF.PI);
+                    _alpineOutcrops.SetLighting(sunElev);
+                }
+                _alpineOutcrops.UpdateFocus(ce, cn, calt);
+            }
         }
         double osmMilliseconds =
             (Stopwatch.GetTimestamp() - osmStart) * 1000.0 / Stopwatch.Frequency;

@@ -79,6 +79,7 @@ public partial class Main : Node3D
     private OsmDetail _osm = null!;
     private ForestStreamer _forests = null!;
     private GroundClutterRing? _groundClutter;
+    private AlpineOutcropStreamer? _alpineOutcrops;
     private StructureStreamer _structures = null!;
     private StructureDamageFx? _structureDamageFx;
     private DetonationFxSystem? _detonationFx;
@@ -832,6 +833,7 @@ public partial class Main : Node3D
         _terrain?.SetVolumetricCloudBuffer(null, false);
         _damHydrologyRenderer?.SetVolumetricCloudBuffer(null, false);
         _aircraftVisibility?.SetVolumetricCloudBuffer(null, false);
+        _alpineOutcrops?.DisposeResources();
         DisposeExplosionsAndDestructionOnExit();
         _opticalFinish?.DisposeGpuResources();
         _opticalFinish = null;
