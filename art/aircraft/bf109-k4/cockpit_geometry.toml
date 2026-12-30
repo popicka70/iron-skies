@@ -91,8 +91,8 @@ item = [
   { name = "Galland-Panzer head armour", objects = ["RearArmourPane"], y_min = [-0.365, 0.035], y_max = [-0.305, 0.035], z_max = [0.822, 0.025], source = "HK4 (forward-leaning Galland-Panzer behind eye)" },
   { name = "headrest pad", objects = ["Headrest"], y_mid = [-0.350, 0.035], z_mid = [0.614, 0.030], source = "HK4 (27-30 cm behind pilot eye)" },
   { name = "throttle quadrant", objects = ["Throttle quadrant casing"], y_mid = [0.221, 0.045], z_mid = [0.285, 0.035], source = "K4M (item 16), G10" },
-  { name = "trim handwheel", objects = ["Trim handwheel knurled rim"], y_mid = [-0.026, 0.045], z_mid = [0.258, 0.035], source = "K4M (item 1), G10" },
-  { name = "flap handwheel", objects = ["Flap handwheel knurled rim"], y_mid = [0.008, 0.045], z_mid = [0.240, 0.035], source = "K4M (item 2), G10" },
+  { name = "trim handwheel", objects = ["Trim handwheel rim"], y_mid = [-0.040, 0.020], z_mid = [0.195, 0.020], y_size = [0.260, 0.012], z_size = [0.260, 0.012], source = "K4M (item 1), G10" },
+  { name = "flap handwheel", objects = ["Flap handwheel rim"], y_mid = [-0.040, 0.020], z_mid = [0.195, 0.020], y_size = [0.260, 0.012], z_size = [0.260, 0.012], source = "K4M (item 2), G10" },
   { name = "electrical breaker panel", objects = ["Breaker Bakelite face"], y_mid = [0.220, 0.045], z_mid = [0.276, 0.035], source = "K4M (item 60), G10" },
   { name = "oxygen regulator console", objects = ["Oxygen regulator console"], y_mid = [0.045, 0.045], z_mid = [0.285, 0.035], source = "K4M (items 62-66), G10" },
 ]
