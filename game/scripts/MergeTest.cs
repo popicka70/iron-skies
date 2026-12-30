@@ -161,7 +161,7 @@ public sealed partial class MergeTest : Node3D
         {
             float travel = type == "spitfire-mk9"
                 ? Mathf.DegToRad((float)SpitfireExteriorMotionModel.SplitFlapMaxDeg)
-                : 0.7f;
+                : Mathf.DegToRad(FleetExteriorKinematicsModel.ResolveProfile(type).FlapMaxDeg);
             visual.UpdateExternal(0.0, 0.0, 1.0, 0.0);
             Quaternion up = flap.Quaternion;
             visual.UpdateExternal(0.0, 1.0, 1.0, 0.0);

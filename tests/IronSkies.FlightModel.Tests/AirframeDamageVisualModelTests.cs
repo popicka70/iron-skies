@@ -267,6 +267,28 @@ public sealed class AirframeDamageVisualModelTests
             speedMs: 120.0, timeSec: 1.0);
         Assert.False(detached.Visible);
         Assert.Equal(0.0f, detached.DeflectionDeg);
+
+        // Damaged wing flaps (free-floating or jammed) clamp to [0, +maxDeg] so they never clip up into the wing.
+        foreach (AirframePartId flapPart in new[] { AirframePartId.FlapL, AirframePartId.FlapR })
+        {
+            uint flapBit = AirframePartHierarchy.Mask(flapPart);
+            for (int step = 0; step < 40; step++)
+            {
+                var freeFlap = AirframeDamageVisualModel.ComputeSurfaceState(
+                    flapPart, 0u, 0u, flapBit,
+                    commandedDeflection: 0.0, jammedDeflection: 0.0, maxDeflectionDeg: 50.0f,
+                    speedMs: 130.0, timeSec: step * 0.13, droopBiasDeg: 8.0f);
+                Assert.True(freeFlap.Visible);
+                Assert.InRange(freeFlap.DeflectionDeg, 0.0f, 50.0f);
+            }
+
+            var jammedNeg = AirframeDamageVisualModel.ComputeSurfaceState(
+                flapPart, 0u, flapBit, 0u,
+                commandedDeflection: 0.5, jammedDeflection: -0.75, maxDeflectionDeg: 50.0f,
+                speedMs: 110.0, timeSec: 1.0);
+            Assert.True(jammedNeg.Visible);
+            Assert.Equal(0.0f, jammedNeg.DeflectionDeg, 1e-4f);
+        }
     }
 
     [Theory]

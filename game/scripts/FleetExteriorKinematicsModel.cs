@@ -4,7 +4,7 @@ namespace IronSkies.Game;
 
 /// <summary>
 /// Engine-free, zero-allocation exterior control-surface, twin-rudder, radiator-flap,
-/// rolling-wheel, and sliding-canopy kinematics model for all 25 non-Spitfire-Mk-IX
+/// rolling-wheel, and sliding-canopy kinematics model for all 46 non-Spitfire-Mk-IX
 /// flyable aircraft.
 /// <para>
 /// <c>spitfire-mk9</c> continues to use <see cref="SpitfireExteriorMotionModel"/>
@@ -177,7 +177,7 @@ public static partial class FleetExteriorKinematicsModel
         float RudderDeg);
 
     /// <summary>
-    /// Returns <see langword="true"/> for all 25 flyable non-Spitfire-Mk-IX aircraft.
+    /// Returns <see langword="true"/> for all 46 flyable non-Spitfire-Mk-IX aircraft.
     /// <c>spitfire-mk9</c> returns <see langword="false"/> so its showcase exterior
     /// (<see cref="SpitfireExteriorMotionModel"/>) remains bit-identical.
     /// </summary>
@@ -201,8 +201,6 @@ public static partial class FleetExteriorKinematicsModel
         float ax = 1.0f, float ay = 0.0f, float az = 0.0f) =>
         new(new Vec3F(ax, ay, az).Normalized(), new Vec3F(cx, cy, cz), radiusM, true);
 
-    private const float DefaultFlapMaxDeg = 40.107f; // 0.7 rad legacy fleet flap throw
-
     private static KinematicsProfile BuildProfile(
         float aileronUpDeg,
         float aileronDownDeg,
@@ -217,8 +215,8 @@ public static partial class FleetExteriorKinematicsModel
         RadiatorSpec radiator,
         WheelSpec mainWheelLeft,
         WheelSpec thirdWheel,
-        HingeSpec? flapLeft = null,
-        float flapMaxDeg = DefaultFlapMaxDeg,
+        HingeSpec flapLeft,
+        float flapMaxDeg,
         DragRudderSpec? dragRudders = null,
         ElevonSpec? elevons = null)
     {
@@ -227,8 +225,7 @@ public static partial class FleetExteriorKinematicsModel
         HingeSpec rudderRight = hasTwinRudder
             ? rudderLeftOrSingle.MirrorLeftToRightRudder()
             : rudderLeftOrSingle;
-        HingeSpec resolvedFlapLeft = flapLeft ?? H(1.0f, 0.0f, 0.0f);
-        HingeSpec resolvedFlapRight = resolvedFlapLeft.MirrorLeftToRightX();
+        HingeSpec flapRight = flapLeft.MirrorLeftToRightX();
         WheelSpec mainWheelRight = mainWheelLeft.Enabled
             ? mainWheelLeft.MirrorLeftToRight()
             : WheelSpec.Disabled;
@@ -248,8 +245,8 @@ public static partial class FleetExteriorKinematicsModel
             ElevatorRight: elevatorRight,
             RudderLeftOrSingle: rudderLeftOrSingle,
             RudderRight: rudderRight,
-            FlapLeft: resolvedFlapLeft,
-            FlapRight: resolvedFlapRight,
+            FlapLeft: flapLeft,
+            FlapRight: flapRight,
             Radiator: radiator,
             DragRudders: dragRudders ?? DragRudderSpec.None,
             Elevons: elevons ?? ElevonSpec.None,
@@ -259,7 +256,7 @@ public static partial class FleetExteriorKinematicsModel
     }
 
     // -----------------------------------------------------------------------
-    // Authoritative per-aircraft kinematics profiles (all 25 non-Spitfire-Mk-IX)
+    // Authoritative per-aircraft kinematics profiles (all 46 non-Spitfire-Mk-IX)
     // -----------------------------------------------------------------------
 
     private static readonly KinematicsProfile DefaultProfile = BuildProfile(
@@ -273,9 +270,12 @@ public static partial class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: WheelSpec.Disabled,
-        thirdWheel: WheelSpec.Disabled);
+        thirdWheel: WheelSpec.Disabled,
+        flapLeft: H(1.0f, 0.0f, 0.0f),
+        flapMaxDeg: 40.0f);
 
-    // Douglas A-20G Havoc (twin-engine attack bomber, single rudder, tricycle gear)
+    // Douglas A-20G Havoc (twin-engine attack bomber, single rudder, tricycle gear;
+    // LE flap hinge prevents upper-wing poke-through on flat-cut wedge, AN 01-40AJ-1 45 deg).
     private static readonly KinematicsProfile ProfileA20g = BuildProfile(
         aileronUpDeg: 22.0f, aileronDownDeg: 17.0f,
         elevatorUpDeg: 25.0f, elevatorDownDeg: 18.0f,
@@ -287,9 +287,12 @@ public static partial class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.557f, -2.565f, -1.681f, 0.340f),
-        thirdWheel: W(0.327f, 0.0f, -1.910f, -3.620f));
+        thirdWheel: W(0.327f, 0.0f, -1.910f, -3.620f),
+        flapLeft: H(0.9812f, -0.0355f, 0.1896f, 0.0071f, 0.0532f, -0.0266f),
+        flapMaxDeg: 45.0f);
 
-    // Arado Ar 234 B-2 Blitz (twin-jet recon bomber, fixed glazed nose)
+    // Arado Ar 234 B-2 Blitz (twin-jet recon bomber, fixed glazed nose;
+    // rounded-nose flap rotates about nose center, Flugzeughandbuch landing 45 deg).
     private static readonly KinematicsProfile ProfileAr234 = BuildProfile(
         aileronUpDeg: 22.0f, aileronDownDeg: 17.0f,
         elevatorUpDeg: 24.0f, elevatorDownDeg: 18.0f,
@@ -301,9 +304,12 @@ public static partial class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 0.9998f, -0.0204f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.320f, -0.767f, -1.540f, 0.950f),
-        thirdWheel: W(0.240f, 0.0f, -1.620f, -3.150f));
+        thirdWheel: W(0.240f, 0.0f, -1.620f, -3.150f),
+        flapLeft: H(0.9995f, -0.0029f, 0.0304f, -0.0008f, 0.0321f, 0.0284f),
+        flapMaxDeg: 45.0f);
 
-    // Boeing B-17G Flying Fortress (4-engine heavy bomber, tall single rudder)
+    // Boeing B-17G Flying Fortress (4-engine heavy bomber, tall single rudder;
+    // LE flap hinge prevents +10 cm poke-through on 39 cm flat-cut wedge, AN 01-20EF-1 45 deg).
     private static readonly KinematicsProfile ProfileB17g = BuildProfile(
         aileronUpDeg: 20.0f, aileronDownDeg: 16.0f,
         elevatorUpDeg: 24.0f, elevatorDownDeg: 18.0f,
@@ -318,9 +324,12 @@ public static partial class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.07019f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.707f, -3.220f, -3.041f, -0.100f),
-        thirdWheel: W(0.327f, 0.0f, -1.720f, 14.803f));
+        thirdWheel: W(0.327f, 0.0f, -1.720f, 14.803f),
+        flapLeft: H(0.9964f, -0.0781f, 0.0340f, -0.0007f, -0.0008f, 0.0196f),
+        flapMaxDeg: 45.0f);
 
-    // Consolidated B-24J Liberator (4-engine heavy bomber, twin endplate rudders)
+    // Consolidated B-24J Liberator (4-engine heavy bomber, twin endplate rudders;
+    // LE flap hinge compensates root node origin X=-1.18 on flat-cut wedge, AN 01-5EE-1 40 deg).
     // RudderL/R meshes are in aircraft root coordinates under empty parent Rudder:
     // animate RudderL/R about their true fin posts (±3.960, 1.335, +10.760) and NEVER Rudder!
     private static readonly KinematicsProfile ProfileB24j = BuildProfile(
@@ -334,9 +343,12 @@ public static partial class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 0.9992f, 0.0393f, -3.960f, 1.335f, 10.760f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.550f, -3.905f, -1.993f, 0.700f),
-        thirdWheel: W(0.320f, 0.0f, -2.225f, -3.900f));
+        thirdWheel: W(0.320f, 0.0f, -2.225f, -3.900f),
+        flapLeft: H(0.9982f, -0.0119f, 0.0588f, -0.0031f, -0.1566f, 0.0207f),
+        flapMaxDeg: 40.0f);
 
-    // North American B-25J Mitchell (twin-engine medium bomber, twin rudders pivoted at ±3.3 m)
+    // North American B-25J Mitchell (twin-engine medium bomber, twin rudders pivoted at ±3.3 m;
+    // LE flap hinge prevents upper-wing poke-through on flat-cut wedge, AN 01-60GE-1 45 deg).
     private static readonly KinematicsProfile ProfileB25j = BuildProfile(
         aileronUpDeg: 22.0f, aileronDownDeg: 17.0f,
         elevatorUpDeg: 25.0f, elevatorDownDeg: 18.0f,
@@ -348,9 +360,12 @@ public static partial class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.595f, -2.850f, -1.610f, 0.510f),
-        thirdWheel: W(0.358f, 0.0f, -1.850f, -4.230f));
+        thirdWheel: W(0.358f, 0.0f, -1.850f, -4.230f),
+        flapLeft: H(0.9961f, -0.0236f, 0.0852f, 0.0000f, 0.0227f, 0.0057f),
+        flapMaxDeg: 45.0f);
 
-    // Martin B-26B Marauder (twin-engine medium bomber, single rudder)
+    // Martin B-26B Marauder (twin-engine medium bomber, single rudder;
+    // LE flap hinge prevents upper-wing poke-through on flat-cut wedge, AN 01-35EB-1 45 deg).
     private static readonly KinematicsProfile ProfileB26b = BuildProfile(
         aileronUpDeg: 21.0f, aileronDownDeg: 16.0f,
         elevatorUpDeg: 24.0f, elevatorDownDeg: 18.0f,
@@ -362,7 +377,9 @@ public static partial class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.655f, -3.550f, -2.180f, 0.450f),
-        thirdWheel: W(0.458f, 0.0f, -2.380f, -4.850f));
+        thirdWheel: W(0.458f, 0.0f, -2.380f, -4.850f),
+        flapLeft: H(0.9986f, -0.0248f, 0.0464f, 0.0021f, 0.0847f, -0.0007f),
+        flapMaxDeg: 45.0f);
 
     // Messerschmitt Bf 109 F-2 (1941 framed birdcage side-hinged canopy -> travel = 0;
     // reworked midspan hinge origins -> Pivot = Vec3F.Zero; F-series differential +22.7/-11.3 deg;
@@ -443,10 +460,11 @@ public static partial class FleetExteriorKinematicsModel
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.328f, -2.420f, -1.420f, -0.650f),
         thirdWheel: W(0.170f, 0.0f, -0.330f, 7.200f),
-        flapLeft: H(0.9916f, -0.0448f, 0.1212f, 0.0f, 0.010f, 0.078f),
+        flapLeft: H(0.9930f, -0.0443f, 0.1096f, 0.0006f, 0.0134f, 0.0000f),
         flapMaxDeg: 50.0f);
 
-    // Douglas C-47 Skytrain (twin-engine transport; fixed castoring GearTailWheel at local origin)
+    // Douglas C-47 Skytrain (twin-engine transport; fixed castoring GearTailWheel at local origin;
+    // LE flap hinge prevents +9.7 cm poke-through across dihedral break, AN 01-40NC-1 45 deg).
     private static readonly KinematicsProfile ProfileC47 = BuildProfile(
         aileronUpDeg: 20.0f, aileronDownDeg: 16.0f,
         elevatorUpDeg: 24.0f, elevatorDownDeg: 18.0f,
@@ -458,12 +476,14 @@ public static partial class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.570f, -2.820f, -2.612f, -1.110f),
-        thirdWheel: W(0.280f));
+        thirdWheel: W(0.280f),
+        flapLeft: H(0.9973f, -0.0643f, -0.0342f, 0.0046f, 0.0452f, 0.0490f),
+        flapMaxDeg: 45.0f);
 
     // Focke-Wulf Fw 190 A-8 (fast-rolling fighter; CanopyHoodFrame includes the fixed
     // windscreen arch z=[-0.84,-0.42] in the authored GLB, so SlidingCanopyTravelM = 0
     // to prevent detaching the windscreen framing from the fixed windscreen glass;
-    // calibrated Aileron/Elevator/58 deg electric split-flap hinges from fw190-a8_lod0.glb).
+    // LE zero-pivot 58 deg split-flap hinge eliminates +2.3 cm poke-through on flat-cut wedge).
     private static readonly KinematicsProfile ProfileFw190a8 = BuildProfile(
         aileronUpDeg: 25.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 28.0f, elevatorDownDeg: 22.0f,
@@ -476,11 +496,11 @@ public static partial class FleetExteriorKinematicsModel
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.342f),
         thirdWheel: W(0.175f),
-        flapLeft: H(0.9914f, -0.1109f, 0.0689f, 0.005f, -0.003f, 0.061f),
+        flapLeft: H(0.9923f, -0.1103f, 0.0571f),
         flapMaxDeg: 58.0f);
 
     // Focke-Wulf Fw 190 D-9 (CanopyHoodFrame also carries windscreen framing -> travel = 0;
-    // calibrated Elevator & 58 deg split-flap hinges matching fw190-d9_lod0.glb).
+    // LE zero-pivot 58 deg split-flap hinge eliminates +2.3 cm poke-through on flat-cut wedge).
     private static readonly KinematicsProfile ProfileFw190d9 = BuildProfile(
         aileronUpDeg: 25.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 28.0f, elevatorDownDeg: 22.0f,
@@ -493,10 +513,12 @@ public static partial class FleetExteriorKinematicsModel
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.339f),
         thirdWheel: W(0.149f),
-        flapLeft: H(0.9914f, -0.1109f, 0.0689f, 0.005f, -0.003f, 0.061f),
+        flapLeft: H(0.9922f, -0.1104f, 0.0572f),
         flapMaxDeg: 58.0f);
 
-    // Handley Page Halifax B Mk III (4-engine heavy bomber, twin endplate rudders)
+    // Handley Page Halifax B Mk III (4-engine heavy bomber, twin endplate rudders;
+    // LE flap hinge compensates root origin X=-0.84 and prevents +8 cm poke across dihedral break;
+    // A.P. 1719C approach/landing capped at 45 deg on 28 cm flat-cut wedge).
     private static readonly KinematicsProfile ProfileHalifax = BuildProfile(
         aileronUpDeg: 20.0f, aileronDownDeg: 16.0f,
         elevatorUpDeg: 24.0f, elevatorDownDeg: 18.0f,
@@ -508,9 +530,12 @@ public static partial class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f, -4.510f, 1.275f, 11.240f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.730f, -3.780f, -2.760f, -0.803f),
-        thirdWheel: W(0.260f, 0.0f, -1.520f, 11.660f));
+        thirdWheel: W(0.260f, 0.0f, -1.520f, 11.660f),
+        flapLeft: H(0.9964f, -0.0805f, 0.0281f, -0.0291f, -0.3308f, 0.0830f),
+        flapMaxDeg: 45.0f);
 
-    // Heinkel He 111 H-16 (twin-engine medium bomber)
+    // Heinkel He 111 H-16 (twin-engine medium bomber;
+    // LE flap hinge cuts elliptical-root poke from +18.8 cm to +2.7 cm; capped at 45 deg on 39 cm wedge).
     private static readonly KinematicsProfile ProfileHe111 = BuildProfile(
         aileronUpDeg: 20.0f, aileronDownDeg: 16.0f,
         elevatorUpDeg: 24.0f, elevatorDownDeg: 18.0f,
@@ -522,9 +547,11 @@ public static partial class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.550f, -2.800f, -2.330f, -0.905f),
-        thirdWheel: W(0.230f, 0.0f, -1.150f, 9.795f));
+        thirdWheel: W(0.230f, 0.0f, -1.150f, 9.795f),
+        flapLeft: H(0.9947f, -0.0796f, -0.0652f, -0.0013f, 0.0288f, -0.0550f),
+        flapMaxDeg: 45.0f);
 
-    // Junkers Ju 52/3m (trimotor transport, fixed gear)
+    // Junkers Ju 52/3m (trimotor transport, fixed gear; external Doppelfluegel 40 deg landing flaps).
     private static readonly KinematicsProfile ProfileJu52 = BuildProfile(
         aileronUpDeg: 20.0f, aileronDownDeg: 15.0f,
         elevatorUpDeg: 24.0f, elevatorDownDeg: 18.0f,
@@ -536,9 +563,12 @@ public static partial class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.378f, -2.000f, -2.275f, -0.550f),
-        thirdWheel: W(0.188f, 0.0f, 0.065f, 12.700f));
+        thirdWheel: W(0.188f, 0.0f, 0.065f, 12.700f),
+        flapLeft: H(0.9952f, -0.0911f, 0.0361f, -0.0094f, -0.0874f, 0.0371f),
+        flapMaxDeg: 40.0f);
 
-    // Junkers Ju 88 A-4 (twin-engine medium bomber)
+    // Junkers Ju 88 A-4 (twin-engine medium bomber;
+    // LE flap hinge prevents upper-wing poke-through on flat-cut wedge, D.(Luft)T. 2088 50 deg).
     private static readonly KinematicsProfile ProfileJu88 = BuildProfile(
         aileronUpDeg: 22.0f, aileronDownDeg: 17.0f,
         elevatorUpDeg: 25.0f, elevatorDownDeg: 19.0f,
@@ -550,9 +580,12 @@ public static partial class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.550f, -2.720f, -1.013f, -0.650f),
-        thirdWheel: W(0.220f, 0.0f, 0.116f, 8.051f));
+        thirdWheel: W(0.220f, 0.0f, 0.116f, 8.051f),
+        flapLeft: H(0.9995f, -0.0160f, 0.0280f, 0.0016f, 0.0658f, -0.0186f),
+        flapMaxDeg: 50.0f);
 
-    // Avro Lancaster B Mk I (4-engine heavy bomber, twin endplate rudders at x = ±5.030 m)
+    // Avro Lancaster B Mk I (4-engine heavy bomber, twin endplate rudders at x = ±5.030 m;
+    // LE flap hinge eliminates +8.7 cm poke across dihedral break; capped at 45 deg on 38 cm wedge).
     private static readonly KinematicsProfile ProfileLancaster = BuildProfile(
         aileronUpDeg: 20.0f, aileronDownDeg: 16.0f,
         elevatorUpDeg: 24.0f, elevatorDownDeg: 18.0f,
@@ -564,10 +597,12 @@ public static partial class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f, -5.030f, 1.650f, 11.368f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.720f, -3.500f, -1.823f, -0.439f),
-        thirdWheel: W(0.260f, 0.0f, -1.440f, 10.561f));
+        thirdWheel: W(0.260f, 0.0f, -1.440f, 10.561f),
+        flapLeft: H(0.9952f, -0.0941f, 0.0255f, 0.0040f, 0.0445f, 0.0080f),
+        flapMaxDeg: 45.0f);
 
     // Messerschmitt Me 262 A-1a (swept-wing twin jet; side-hinged canopy -> travel = 0;
-    // calibrated Aileron/Elevator/55 deg Flap hinges matching me262-a1a_lod0.glb).
+    // LE pivot cuts upper-wing poke beside Jumo nacelle from +6.6 cm to +3.1 cm on flat-cut flap).
     private static readonly KinematicsProfile ProfileMe262 = BuildProfile(
         aileronUpDeg: 22.0f, aileronDownDeg: 16.0f,
         elevatorUpDeg: 24.0f, elevatorDownDeg: 18.0f,
@@ -580,11 +615,12 @@ public static partial class FleetExteriorKinematicsModel
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.413f),
         thirdWheel: W(0.326f),
-        flapLeft: H(0.9960f, -0.0877f, 0.0192f, -0.002f, 0.0f, 0.011f),
+        flapLeft: H(0.9960f, -0.0889f, 0.0110f, 0.0004f, -0.0002f, -0.0339f),
         flapMaxDeg: 55.0f);
 
     // de Havilland Mosquito FB Mk VI (multi-crew framed canopy -> travel = 0;
-    // horn-balanced elevators pivot cleanly at z = +0.173 m).
+    // horn-balanced elevators pivot cleanly at z = +0.173 m; rebuilt circular-nose
+    // inboard+outboard flaps share one straight zero-pivot hinge line, A.P. 2019E&F 45 deg).
     private static readonly KinematicsProfile ProfileMosquito = BuildProfile(
         aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 26.0f, elevatorDownDeg: 20.0f,
@@ -596,10 +632,13 @@ public static partial class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 0.9950f, -0.0997f, 0.0f, 0.0f, 0.123f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.485f),
-        thirdWheel: W(0.214f));
+        thirdWheel: W(0.214f),
+        flapLeft: H(0.9535f, -0.0675f, 0.2938f),
+        flapMaxDeg: 45.0f);
 
     // Lockheed P-38J Lightning (twin-boom fighter, twin rudders pivoted at local z = +0.480 m;
-    // ElevatorL/R & FlapL/R rebuilt via hinged_surface.rebuild_trailing_surface with zero pivots)
+    // ElevatorL/R & FlapL/R rebuilt via hinged_surface.rebuild_trailing_surface with zero pivots;
+    // AN 01-75FF-1 Fowler flaps 40 deg).
     private static readonly KinematicsProfile ProfileP38j = BuildProfile(
         aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 26.0f, elevatorDownDeg: 20.0f,
@@ -612,10 +651,12 @@ public static partial class FleetExteriorKinematicsModel
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.457f, -2.430f, -1.844f, 0.950f),
         thirdWheel: W(0.343f, 0.0f, -1.958f, -1.750f),
-        flapLeft: H(0.9878f, -0.0938f, 0.1240f));
+        flapLeft: H(0.9878f, -0.0938f, 0.1240f),
+        flapMaxDeg: 40.0f);
 
     // Republic P-47B Thunderbolt (razorback, CoG-origin datum, hinged/fixed early canopy -> travel = 0;
-    // GearWheelL/R/Tail meshes are repivoted at local [0, 0, 0] under wheel-center empties).
+    // GearWheelL/R/Tail meshes are repivoted at local [0, 0, 0] under wheel-center empties;
+    // straight 10.2 deg swept flat-cut LE flap hinge, historical 40 deg max).
     private static readonly KinematicsProfile ProfileP47b = BuildProfile(
         aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 26.0f, elevatorDownDeg: 20.0f,
@@ -627,10 +668,13 @@ public static partial class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.425f),
-        thirdWheel: W(0.172f));
+        thirdWheel: W(0.172f),
+        flapLeft: H(0.9795f, -0.0974f, 0.1763f, -0.0053f, -0.0031f, 0.0276f),
+        flapMaxDeg: 40.0f);
 
     // Republic P-47D-25 Thunderbolt (verified rear-sliding bubble hood +0.50 m clearing cut-down
-    // aft turtledeck by +5.1 cm across LOD0/1/2; calibrated aileron hinge line from p47d-25_lod0.glb).
+    // aft turtledeck by +5.1 cm across LOD0/1/2; circular-nose FlapSurfL/R rebuilt via
+    // hinged_surface.py with zero-pivot nose center, AN 01-65BC-1A 40 deg max).
     private static readonly KinematicsProfile ProfileP47d = BuildProfile(
         aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 26.0f, elevatorDownDeg: 20.0f,
@@ -642,11 +686,13 @@ public static partial class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.429f, -2.750f, -2.375f, -0.552f),
-        thirdWheel: W(0.159f, 0.0f, -1.440f, 5.330f));
+        thirdWheel: W(0.159f, 0.0f, -1.440f, 5.330f),
+        flapLeft: H(0.9918f, -0.0949f, 0.0853f),
+        flapMaxDeg: 40.0f);
 
     // North American P-51D-25 Mustang (verified rear-sliding bubble hood: +0.56 m clears
-    // aft fuselage spine by 7.9 cm; main tyre mesh has ry/rz=0.843 flat-spot silhouette so
-    // main wheel spin is disabled to prevent vertical wobble, while circular tailwheel spins).
+    // aft fuselage spine by 7.9 cm; main tyre flat-spot disables main wheel spin;
+    // straight swept/dihedral LE flap hinge eliminates +15.7 cm poke-through, AN 01-60JE-1 50 deg).
     private static readonly KinematicsProfile ProfileP51d = BuildProfile(
         aileronUpDeg: 25.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 28.0f, elevatorDownDeg: 20.0f,
@@ -658,44 +704,13 @@ public static partial class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: WheelSpec.Disabled,
-        thirdWheel: W(0.176f));
-
-    // Hawker Hurricane Mk IIb (verified rear-sliding greenhouse hood +0.48 m,
-    // reworked midspan hinge origins -> Pivot = Vec3F.Zero, 80 deg hydraulic split flaps).
-    private static readonly KinematicsProfile ProfileHurricaneMk2b = BuildProfile(
-        aileronUpDeg: 24.0f, aileronDownDeg: 16.0f,
-        elevatorUpDeg: 28.0f, elevatorDownDeg: 20.0f,
-        rudderMaxDeg: 28.0f,
-        hasTwinRudder: false,
-        slidingCanopyTravelM: 0.48f,
-        aileronLeft: H(0.9873f, -0.0675f, 0.1440f),
-        elevatorLeft: H(1.0f, 0.0f, 0.0f),
-        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
-        radiator: RadiatorSpec.None,
-        mainWheelLeft: W(0.340f),
-        thirdWheel: W(0.142f),
-        flapLeft: H(0.9875f, -0.0577f, 0.1465f),
-        flapMaxDeg: 80.0f);
-
-    // Supermarine Spitfire Mk IIa (verified rear-sliding hood +0.52 m, reworked midspan
-    // hinge origins -> Pivot = Vec3F.Zero, 85 deg pneumatic split flaps, Frise +26/-18 deg).
-    private static readonly KinematicsProfile ProfileSpitfireMk2a = BuildProfile(
-        aileronUpDeg: 26.0f, aileronDownDeg: 18.0f,
-        elevatorUpDeg: 28.0f, elevatorDownDeg: 23.0f,
-        rudderMaxDeg: 28.0f,
-        hasTwinRudder: false,
-        slidingCanopyTravelM: 0.52f,
-        aileronLeft: H(0.9669f, -0.0896f, 0.2389f),
-        elevatorLeft: H(1.0f, 0.0f, 0.0f),
-        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
-        radiator: RadiatorSpec.None,
-        mainWheelLeft: W(0.302f),
-        thirdWheel: W(0.128f),
-        flapLeft: H(0.9895f, -0.1048f, 0.0998f),
-        flapMaxDeg: 85.0f);
+        thirdWheel: W(0.176f),
+        flapLeft: H(0.9852f, -0.0907f, 0.1454f, 0.0136f, 0.0139f, -0.0833f),
+        flapMaxDeg: 50.0f);
 
     // Supermarine Spitfire FR Mk XIVe (verified rear-sliding teardrop bubble hood +0.52 m,
-    // twin underwing RadiatorFlapL/R, Frise differential ailerons +26/-18 deg).
+    // twin underwing RadiatorFlapL/R, Frise differential ailerons +26/-18 deg,
+    // A.P. 2095D pneumatic split flaps 85 deg matching Mk IX / Mk IIa).
     private static readonly KinematicsProfile ProfileSpitfireMk14 = BuildProfile(
         aileronUpDeg: 26.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 28.0f, elevatorDownDeg: 23.0f,
@@ -711,9 +726,12 @@ public static partial class FleetExteriorKinematicsModel
             MaxDeg: 28.0f,
             Hinge: H(1.0f, 0.0f, 0.0f)),
         mainWheelLeft: W(0.314f),
-        thirdWheel: W(0.135f));
+        thirdWheel: W(0.135f),
+        flapLeft: H(0.9903f, -0.1214f, 0.0678f, -0.0003f, 0.0037f, 0.0110f),
+        flapMaxDeg: 85.0f);
 
-    // Hawker Tempest Mk V (verified rear-sliding bubble hood +0.50 m, slightly cambered wheels)
+    // Hawker Tempest Mk V (verified rear-sliding bubble hood +0.50 m, slightly cambered wheels;
+    // LE flap hinge compensates +16.6 cm forward node origin; capped at 50 deg on 20 cm flat-cut TE).
     private static readonly KinematicsProfile ProfileTempest = BuildProfile(
         aileronUpDeg: 25.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 28.0f, elevatorDownDeg: 22.0f,
@@ -725,9 +743,12 @@ public static partial class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 0.9909f, -0.1349f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.383f, 0.0f, 0.0f, 0.0f, 0.996f, -0.092f, 0.0f),
-        thirdWheel: W(0.159f));
+        thirdWheel: W(0.159f),
+        flapLeft: H(0.9911f, -0.0336f, 0.1288f, -0.0221f, -0.0351f, 0.1608f),
+        flapMaxDeg: 50.0f);
 
-    // Hawker Typhoon Mk IB (verified rear-sliding bubble hood +0.48 m, single chin RadiatorFlap)
+    // Hawker Typhoon Mk IB (verified rear-sliding bubble hood +0.48 m, single chin RadiatorFlap;
+    // LE flap hinge compensates +20.2 cm forward node origin; capped at 50 deg on 20 cm flat-cut TE).
     private static readonly KinematicsProfile ProfileTyphoon = BuildProfile(
         aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 27.0f, elevatorDownDeg: 22.0f,
@@ -743,7 +764,9 @@ public static partial class FleetExteriorKinematicsModel
             MaxDeg: 28.0f,
             Hinge: H(1.0f, 0.0f, 0.0f)),
         mainWheelLeft: W(0.363f, 0.0f, 0.0f, 0.0f, 0.996f, -0.094f, 0.0f),
-        thirdWheel: W(0.160f));
+        thirdWheel: W(0.160f),
+        flapLeft: H(0.9892f, -0.0471f, 0.1385f, -0.0295f, -0.0728f, 0.1857f),
+        flapMaxDeg: 50.0f);
 
     // Horten Ho 229 V3 (tailless swept flying wing twin jet; outer/inner swept elevons with
     // pitch+roll mixing, inboard 50 deg split flaps, inert center Rudder node, and wingtip

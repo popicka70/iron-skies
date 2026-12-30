@@ -324,13 +324,13 @@ public sealed partial class AircraftVisual : Node3D
             {
                 var st = EvalSurfaceVisual(AirframePartId.FlapL, flapPosition, 45.0f, 0.0f);
                 _flapLeft.Visible = st.Visible;
-                _flapLeft.Rotation = new Vector3(Mathf.DegToRad(-st.DeflectionDeg), 0.0f, 0.0f);
+                _flapLeft.Rotation = new Vector3(Mathf.DegToRad(st.DeflectionDeg), 0.0f, 0.0f);
             }
             if (_flapRight is not null && IsSurfaceDamaged(AirframePartId.FlapR))
             {
                 var st = EvalSurfaceVisual(AirframePartId.FlapR, flapPosition, 45.0f, 0.0f);
                 _flapRight.Visible = st.Visible;
-                _flapRight.Rotation = new Vector3(Mathf.DegToRad(-st.DeflectionDeg), 0.0f, 0.0f);
+                _flapRight.Rotation = new Vector3(Mathf.DegToRad(st.DeflectionDeg), 0.0f, 0.0f);
             }
         }
     }

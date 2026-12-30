@@ -432,13 +432,16 @@ public static class AirframeDamageVisualModel
         double speedMs, double timeSec, float droopBiasDeg = 0.0f)
     {
         float maxDeg = float.IsFinite(maxDeflectionDeg) ? MathF.Max(0.0f, maxDeflectionDeg) : 0.0f;
+        bool isFlap = part is AirframePartId.FlapL or AirframePartId.FlapR;
+        double minNorm = isFlap ? 0.0 : -1.0;
+        double minDeg = isFlap ? 0.0 : -maxDeg;
         if (IsPartBitSet(detachedMask, part) || IsParentStructureDetached(detachedMask, part))
         {
             return new SurfaceVisualState(Visible: false, DeflectionDeg: 0.0f);
         }
         if (IsPartBitSet(jammedMask, part))
         {
-            double jammed = double.IsFinite(jammedDeflection) ? DeterministicMath.Clamp(jammedDeflection, -1.0, 1.0) : 0.0;
+            double jammed = double.IsFinite(jammedDeflection) ? DeterministicMath.Clamp(jammedDeflection, minNorm, 1.0) : 0.0;
             return new SurfaceVisualState(Visible: true, DeflectionDeg: (float)jammed * maxDeg);
         }
         if (IsPartBitSet(freeMask, part))
@@ -452,9 +455,9 @@ public static class AirframeDamageVisualModel
             double flutter = amp * (
                 0.65 * DeterministicMath.Sin(t * (6.2 + (int)part * 0.41 + aeroScale * 9.5) + phase) +
                 0.35 * DeterministicMath.Sin(t * (13.7 + (int)part * 0.67 + aeroScale * 14.0) - phase * 0.6));
-            return new SurfaceVisualState(Visible: true, DeflectionDeg: (float)DeterministicMath.Clamp(droop + flutter, -maxDeg, maxDeg));
+            return new SurfaceVisualState(Visible: true, DeflectionDeg: (float)DeterministicMath.Clamp(droop + flutter, minDeg, maxDeg));
         }
-        double cmd = double.IsFinite(commandedDeflection) ? DeterministicMath.Clamp(commandedDeflection, -1.0, 1.0) : 0.0;
+        double cmd = double.IsFinite(commandedDeflection) ? DeterministicMath.Clamp(commandedDeflection, minNorm, 1.0) : 0.0;
         return new SurfaceVisualState(Visible: true, DeflectionDeg: (float)cmd * maxDeg);
     }
 

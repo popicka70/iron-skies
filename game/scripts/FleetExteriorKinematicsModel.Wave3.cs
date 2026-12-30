@@ -2,8 +2,42 @@ namespace IronSkies.Game;
 
 public static partial class FleetExteriorKinematicsModel
 {
+    // Hawker Hurricane Mk IIb (verified rear-sliding greenhouse hood +0.48 m,
+    // reworked midspan hinge origins -> Pivot = Vec3F.Zero, 80 deg hydraulic split flaps).
+    private static readonly KinematicsProfile ProfileHurricaneMk2b = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 16.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.48f,
+        aileronLeft: H(0.9873f, -0.0675f, 0.1440f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.340f),
+        thirdWheel: W(0.142f),
+        flapLeft: H(0.9875f, -0.0577f, 0.1465f),
+        flapMaxDeg: 80.0f);
+
+    // Supermarine Spitfire Mk IIa (verified rear-sliding hood +0.52 m, reworked midspan
+    // hinge origins -> Pivot = Vec3F.Zero, 85 deg pneumatic split flaps, Frise +26/-18 deg).
+    private static readonly KinematicsProfile ProfileSpitfireMk2a = BuildProfile(
+        aileronUpDeg: 26.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 23.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.52f,
+        aileronLeft: H(0.9669f, -0.0896f, 0.2389f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.302f),
+        thirdWheel: W(0.128f),
+        flapLeft: H(0.9895f, -0.1048f, 0.0998f),
+        flapMaxDeg: 85.0f);
+
     // Vickers Wellington B Mk X (twin-radial bomber, reworked midspan hinge origins -> Pivot = Vec3F.Zero,
-    // +4.17 deg raked tall rudder, 70 deg hydraulic split flaps, circular tailwheel 0.260 m).
+    // +4.17 deg raked tall rudder, exact circular-nose NC flap axis, 70 deg hydraulic split flaps).
     private static readonly KinematicsProfile ProfileWellingtonBx = BuildProfile(
         aileronUpDeg: 22.0f, aileronDownDeg: 15.0f,
         elevatorUpDeg: 24.0f, elevatorDownDeg: 18.0f,
@@ -16,7 +50,7 @@ public static partial class FleetExteriorKinematicsModel
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.650f),
         thirdWheel: W(0.260f),
-        flapLeft: H(0.9860f, -0.0638f, 0.1540f),
+        flapLeft: H(0.9858f, -0.0518f, 0.1596f),
         flapMaxDeg: 70.0f);
 
     // Lavochkin La-5FN (verified rear-sliding teardrop canopy +0.55 m, zero-pivot plane-bisected
@@ -180,6 +214,7 @@ public static partial class FleetExteriorKinematicsModel
         flapMaxDeg: 45.0f);
 
     // Junkers Ju 87 D-5 Stuka (inverted gull wing, Junkers double-wing flaps & ailerons,
+    // LE flap pivot minimizes inverted-gull hinge detachment from 12.5 cm to 9.5 cm,
     // fixed spatted main gear 0.395 m + fixed tailwheel 0.180 m, sliding pilot hood 0.62 m).
     private static readonly KinematicsProfile ProfileJu87d = BuildProfile(
         aileronUpDeg: 22.0f, aileronDownDeg: 14.0f,
@@ -193,7 +228,7 @@ public static partial class FleetExteriorKinematicsModel
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.395f),
         thirdWheel: W(0.180f),
-        flapLeft: H(0.9775f, -0.0663f, 0.2000f),
+        flapLeft: H(0.9735f, -0.0907f, 0.2098f, -0.0115f, -0.0890f, 0.0151f),
         flapMaxDeg: 40.0f);
 
     // Henschel Hs 129 B-2 ("Panzerknacker"): twin Gnome-Rhone 14M-4/5 counter-rotating radials,
