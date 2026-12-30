@@ -472,10 +472,14 @@ public sealed partial class AircraftSimulator
         AirframeDamage = new AirframeDamageState(_engineModels.Length);
         AirframeDamage.SetFuelCapacityKg(definition.FuelMassKg);
         AirframeDamage.ConfigureAircraftTopology(definition, HitboxLayout);
+        AirframeDamage.HasWeaponSystemBound = true;
         AirframeDamage.SyncFuelFromTotalKg(State.FuelKg);
+        AtmosphereSample initAtm = Isa.Sample(State.AltitudeMeters);
+        AirframeDamage.AmbientPressureKpa = initAtm.PressurePa * 0.001;
+        AirframeDamage.AmbientTempC = initAtm.TemperatureK - 273.15;
         if (State.AltitudeMeters >= 3500.0)
         {
-            AirframeDamage.FuelTemperatureC = Isa.Sample(State.AltitudeMeters).TemperatureK - 273.15;
+            AirframeDamage.FuelTemperatureC = initAtm.TemperatureK - 273.15;
         }
         _airframeMassProperties = new AirframeMassProperties(definition, HitboxLayout);
         InitializeDamageTopology(definition, HitboxLayout);
@@ -541,19 +545,12 @@ public sealed partial class AircraftSimulator
         AtmosphereSample preAtm = Isa.Sample(environment?.GeopotentialAltitude ?? State.AltitudeMeters);
         ApplyPreStepFuelControls(in c, dt, preAtm.TemperatureK - 273.15);
         ApplyDamageEquipmentControls(ref c, out bool hydraulicsFailed);
+        StepFireSystemsPreStep(in c, dt, in preAtm);
         if (!AirframeDamage.IsIntact)
         {
             if (AirframeDamage.IsPilotKilled)
             {
                 c = c with { Elevator = 0.0, Aileron = 0.0, Rudder = 0.0 };
-            }
-
-            AirframeDamage.TickSystems(dt, c.Extinguish, State.FuelKg);
-            double lostFuel = AirframeDamage.LastTickFuelLostKg;
-            if (lostFuel > 0.0 && State.FuelKg > 0.0)
-            {
-                State.FuelKg = DeterministicMath.Max(0.0, State.FuelKg - lostFuel);
-                State.MassKg = RecomputeTotalMassKg();
             }
 
             ProcessDetachmentChanges(State.Orientation, State.Position, State.VelocityEnu, combatFrame);

@@ -462,7 +462,8 @@ public sealed partial class AirframeDamageState
 
         double tempFactor = 0.25 + 0.75 * DeterministicMath.Clamp((exhaustTempC - hotThresholdC) / 250.0, 0.0, 1.0);
         double pressureFactor = DeterministicMath.Clamp(oilPressurePsi / 60.0, 0.25, 1.5);
-        _oilMistIgnitionAccum[engineIndex] += _engineOilLeak[engineIndex] * tempFactor * pressureFactor * dt;
+        double effectiveSpray = DeterministicMath.Min(_engineOilLeak[engineIndex], 0.08);
+        _oilMistIgnitionAccum[engineIndex] += effectiveSpray * tempFactor * pressureFactor * dt;
         if (_oilMistIgnitionAccum[engineIndex] >= 0.45)
         {
             _oilMistIgnitionAccum[engineIndex] = 0.0;
