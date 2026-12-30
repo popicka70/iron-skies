@@ -1,5 +1,5 @@
-base = "896e8855af2a53ef2b41cb9773e86fc2f5bfb9ffb6b1edd7f4241a610c28ce02"
-base_size = 15662321
+base = "a1c310ebb7bddc9280c4c994360e64c025cc87ce170f2c46eb154c89f709d4c1"
+base_size = 15692078
 
 [materials]
 dark = [0.05, 0.05, 0.05]

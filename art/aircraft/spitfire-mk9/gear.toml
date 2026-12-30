@@ -1,8 +1,8 @@
 # Spitfire LF Mk IX: one cantilever leg per side, outward and slightly aft; wheel on the outboard side; tail wheel fixed.
 # Places from photos of MK732 (side view) and PL983 (straight from below). The wing root of the model sits about 0.1 m
 # higher than the real one, so the trunnion does, too, and the leg has the real length.
-base = "f97143254fb9c2a99c165fa420eb225439680db5db61fc2da9a0adfb0d7e8dc1"
-base_size = 18610145
+base = "7077796666c60f9be78d73e40b0b6a45490b7e04b8aa8443a782451193df0124"
+base_size = 18627287
 
 [materials]
 wheel_well = [0.45, 0.50, 0.40]

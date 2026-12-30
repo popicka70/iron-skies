@@ -2,8 +2,8 @@
 # side. The tail wheel folds forward behind two small doors.
 # Places from photos of the same leg on MK732 (side view) and PL983 (straight from below); the wider radiators of the model
 # push the stowed wheel 0.1 m outboard.
-base = "2eed69cc83858e13414330cd51d9fc3363c6440d49f8c24bab8a0878a3e4c11c"
-base_size = 16497551
+base = "626c5ab84b0613249904c247802ef7dd74567f82856cf79c12a542fea2294e40"
+base_size = 16476899
 
 [materials]
 wheel_well = [0.45, 0.50, 0.40]
