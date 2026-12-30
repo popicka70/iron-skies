@@ -11,21 +11,9 @@
   "fuelMassKg": 460.0,
   "fixedPayloadKg": 630.0,
   "fuelTanks": [
-    {
-      "name": "Center Fuselage",
-      "arm": [-0.35, 0.0, 0.05],
-      "capacityKg": 150.0
-    },
-    {
-      "name": "Port Wing Root",
-      "arm": [-0.25, -1.10, 0.08],
-      "capacityKg": 155.0
-    },
-    {
-      "name": "Starboard Wing Root",
-      "arm": [-0.25, 1.10, 0.08],
-      "capacityKg": 155.0
-    }
+    {"name": "Center Fuselage", "arm": [-0.35, 0.0, 0.05], "capacityKg": 150.0, "drainGroup": 0, "zoneIndex": 0, "selfSealing": true},
+    {"name": "Port Wing Root", "arm": [-0.25, -1.1, 0.08], "capacityKg": 155.0, "drainGroup": 0, "zoneIndex": 1, "selfSealing": true},
+    {"name": "Starboard Wing Root", "arm": [-0.25, 1.1, 0.08], "capacityKg": 155.0, "drainGroup": 0, "zoneIndex": 2, "selfSealing": true}
   ],
   "wingAreaM2": 29.0,
   "wingSpanM": 14.20,
@@ -89,6 +77,12 @@
   "boostLimitSeconds": 300,
   "coolantMaxC": 140,
   "oilMaxC": 115,
+  "coolingType": "air",
+  "propGovernorType": "electric",
+  "coolantCapPressureKpa": 0.0,
+  "cylinderCount": 14,
+  "fuelType": "avgas100",
+  "tractorNoseEngineIndices": [],
   "mixtureLeaningEnabled": true,
   "autoMixtureControl": true,
   "takeoffPowerW": 521990.0,

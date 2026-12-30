@@ -5,6 +5,15 @@
   "aeroTable": "aero.csv",
   "emptyMassKg": 16738.0,
   "fuelMassKg": 12746.0,
+  "intactFuelMassShift": false,
+  "fuelTanks": [
+    {"name": "Port Wing Tank 1 (Inboard)", "arm": [0.0, -2.25, 0.0], "capacityKg": 3600.0, "drainGroup": 2, "zoneIndex": 1, "selfSealing": true},
+    {"name": "Starboard Wing Tank 1 (Inboard)", "arm": [0.0, 2.25, 0.0], "capacityKg": 3600.0, "drainGroup": 2, "zoneIndex": 2, "selfSealing": true},
+    {"name": "Port Wing Tank 2 (Mid)", "arm": [0.0, -5.15, 0.0], "capacityKg": 2073.0, "drainGroup": 1, "zoneIndex": 1, "selfSealing": true},
+    {"name": "Starboard Wing Tank 2 (Mid)", "arm": [0.0, 5.15, 0.0], "capacityKg": 2073.0, "drainGroup": 1, "zoneIndex": 2, "selfSealing": true},
+    {"name": "Port Wing Tank 3 (Outer)", "arm": [0.0, -6.65, 0.0], "capacityKg": 700.0, "drainGroup": 0, "zoneIndex": 1, "selfSealing": true},
+    {"name": "Starboard Wing Tank 3 (Outer)", "arm": [0.0, 6.65, 0.0], "capacityKg": 700.0, "drainGroup": 0, "zoneIndex": 2, "selfSealing": true}
+  ],
   "wingAreaM2": 120.5,
   "wingSpanM": 31.09,
   "meanChordM": 3.88,
@@ -82,6 +91,12 @@
   "boostLimitSeconds": 300,
   "coolantMaxC": 120,
   "oilMaxC": 95,
+  "coolingType": "liquid",
+  "propGovernorType": "hydromatic_double_acting",
+  "coolantCapPressureKpa": 175.0,
+  "cylinderCount": 12,
+  "fuelType": "avgas100",
+  "tractorNoseEngineIndices": [],
   "mixtureLeaningEnabled": true,
   "autoMixtureControl": true,
   "engines": [

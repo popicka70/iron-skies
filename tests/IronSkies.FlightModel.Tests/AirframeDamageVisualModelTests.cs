@@ -270,10 +270,10 @@ public sealed class AirframeDamageVisualModelTests
     }
 
     [Theory]
-    [InlineData("spitfire-mk9", 1)]
-    [InlineData("p38j", 2)]
-    [InlineData("b17g", 4)]
-    public void TankAndEngineAnchors_MapCorrectlyToGodotFrame(string aircraftId, int expectedEngines)
+    [InlineData("spitfire-mk9", 1, 1)]
+    [InlineData("p38j", 2, 3)]
+    [InlineData("b17g", 4, 3)]
+    public void TankAndEngineAnchors_MapCorrectlyToGodotFrame(string aircraftId, int expectedEngines, int expectedTanks)
     {
         AircraftDefinition def = Load(aircraftId);
         AirframeHitboxLayout layout = AirframeHitboxLayout.FromDefinition(def);
@@ -281,14 +281,29 @@ public sealed class AirframeDamageVisualModelTests
         Span<AirframeDamageVisualModel.AnchorSpec> engines = stackalloc AirframeDamageVisualModel.AnchorSpec[4];
 
         int tankCount = AirframeDamageVisualModel.FillTankAnchors(tanks, layout);
-        Assert.Equal(3, tankCount);
-        Assert.Equal(AirframePartId.FuelTankMain, tanks[0].PartId);
-        Assert.Equal(0, tanks[0].Index);
-        Assert.Equal(0.0f, tanks[0].PositionGodot.X, 1e-4f);
-        Assert.Equal(AirframePartId.FuelTankWingL, tanks[1].PartId);
-        Assert.True(tanks[1].PositionGodot.X < 0.0f);
-        Assert.Equal(AirframePartId.FuelTankWingR, tanks[2].PartId);
-        Assert.True(tanks[2].PositionGodot.X > 0.0f);
+        Assert.Equal(expectedTanks, tankCount);
+        for (int t = 0; t < tankCount; t++)
+        {
+            if (tanks[t].PartId == AirframePartId.FuelTankMain)
+            {
+                Assert.Equal(0, tanks[t].Index);
+                Assert.Equal(0.0f, tanks[t].PositionGodot.X, 1e-4f);
+            }
+            else if (tanks[t].PartId == AirframePartId.FuelTankWingL)
+            {
+                Assert.Equal(1, tanks[t].Index);
+                Assert.True(tanks[t].PositionGodot.X < 0.0f);
+            }
+            else
+            {
+                Assert.Equal(AirframePartId.FuelTankWingR, tanks[t].PartId);
+                Assert.Equal(2, tanks[t].Index);
+                Assert.True(tanks[t].PositionGodot.X > 0.0f);
+            }
+
+            // Zone fire anchors match populated tank anchors.
+            Assert.Equal(tanks[t].PositionGodot, AirframeDamageVisualModel.GetZoneFireAnchorGodot(tanks[t].Index, layout));
+        }
 
         int engCount = AirframeDamageVisualModel.FillEngineAnchors(engines, layout, def.EngineCount);
         Assert.Equal(expectedEngines, engCount);
@@ -298,12 +313,6 @@ public sealed class AirframeDamageVisualModelTests
             Assert.Equal(e, engines[e].Index);
             // Forward engines (+X body) sit at negative Z in Godot local coordinates.
             Assert.True(engines[e].PositionGodot.Z < 0.0f);
-        }
-
-        // Zone fire anchors match tank anchors.
-        for (int z = 0; z < 3; z++)
-        {
-            Assert.Equal(tanks[z].PositionGodot, AirframeDamageVisualModel.GetZoneFireAnchorGodot(z, layout));
         }
     }
 

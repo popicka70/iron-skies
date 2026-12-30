@@ -189,8 +189,13 @@ class Airframe:
         if self.id in TWIN_BOOM:
             return 0.0
         (x0, x1), (z0, z1) = limits(self.x[tail]), limits(self.z[tail])
-        side = self.s.skin & (self.x > x0) & (self.x < x1) & (self.y < .5 * self.y[tail].max()) & ~self.fins & ~self.tail
-        side &= (self.s.normal[:, 1] > .7) & (self.z > z0 - .5) & (self.z < z1 + .5)
+        base = self.s.skin & (self.x > x0) & (self.x < x1) & (self.y < .5 * self.y[tail].max()) & ~self.fins & ~self.tail
+        base &= self.s.normal[:, 1] > .7
+        # A fin-mounted tailplane (e.g. Ar 234) sits above the wider lower fuselage: do not let skin
+        # below the tailplane clip past the fin root when almost no fuselage side overlaps [z0, z1].
+        if (base & (self.z > z0) & (self.z < z1)).sum() <= 20:
+            return 0.0
+        side = base & (self.z > z0 - .5) & (self.z < z1 + .5)
         return float(np.quantile(self.y[side], .98)) if side.sum() > 20 else 0.0
 
     def _fins(self, own: np.ndarray) -> np.ndarray:
@@ -403,15 +408,27 @@ def body(f: Airframe, parts: dict[str, list[Box]]) -> None:
     lo[1], hi[1] = max(lo[1], -wide), min(hi[1], wide)
     parts["Cockpit"] = [(lo, hi)]
 
-    # The main tank keeps its generic size and station; where it would stick out of the body it moves up or down.
-    heavy = f.d["emptyMassKg"] >= 10_000
-    size = np.array([.70, .65 * (1.15 if heavy else .72 if len(f.engines) > 1 else .48), .35])
-    at = np.array([.30, 0., .05])
-    top, bottom = c_lo[2] + size[2] + .03, c_hi[2] - size[2] - .03
-    z = float(np.clip(at[2], top, bottom)) if top < bottom else (c_lo[2] + c_hi[2]) / 2
-    if abs(z - at[2]) > .02:
-        at[2] = z
-        parts["FuelTankMain"] = [(at - size, at + size)]
+    # Fuel tank zones driven strictly by aircraft.json fuelTanks[] (Spec 0158: no phantom wing tanks on fuselage-only fighters).
+    fuel_tanks = f.d.get("fuelTanks") or []
+    if fuel_tanks:
+        tank_zones = {
+            int(t["zoneIndex"]) if "zoneIndex" in t
+            else (1 if t["arm"][1] < -f.body_half else (2 if t["arm"][1] > f.body_half else 0))
+            for t in fuel_tanks
+        }
+    else:
+        tank_zones = {0, 1, 2}
+
+    if 0 in tank_zones:
+        # The main tank keeps its generic size and station; where it would stick out of the body it moves up or down.
+        heavy = f.d["emptyMassKg"] >= 10_000
+        size = np.array([.70, .65 * (1.15 if heavy else .72 if len(f.engines) > 1 else .48), .35])
+        at = np.array([.30, 0., .05])
+        top, bottom = c_lo[2] + size[2] + .03, c_hi[2] - size[2] - .03
+        z = float(np.clip(at[2], top, bottom)) if top < bottom else (c_lo[2] + c_hi[2]) / 2
+        if abs(z - at[2]) > .02:
+            at[2] = z
+            parts["FuelTankMain"] = [(at - size, at + size)]
 
     units = f.engines or [np.zeros(3)]
     for i, e in enumerate(units):
@@ -438,27 +455,152 @@ def body(f: Airframe, parts: dict[str, list[Box]]) -> None:
             box[0][0] = max(box[0][0], box[1][0] - (3.6 if jet else 1.7))
         parts[f"Engine{i}"] = [box]
 
-    panel = [b for b in parts["WingInnerR"]]
-    arm = next((t["arm"] for t in f.d.get("fuelTanks") or [] if t["arm"][1] > .3), None)
-    gy = arm[1] if arm else half_mid(f)
-    if not arm:
-        for e in f.wing_engines:  # between fuselage and nacelle or outboard of it, not in it
-            if e[1] > 0 and abs(gy - e[1]) < .9:
-                gy = e[1] + 1.4 if e[1] + 1.8 < f.half * JOINT else (f.body_half + e[1]) / 2
-    reach = .45 if arm else min(.143 * f.half, 1.4)
-    if not arm:
-        y0, y1 = max(gy - reach, f.body_half + .1), min(gy + reach, f.half * JOINT)
-        gy, reach = (y0 + y1) / 2, (y1 - y0) / 2
-    lo, hi = next((b for b in panel if b[0][1] <= gy <= b[1][1]), panel[0])
-    gx = lo[0] + .58 * (hi[0] - lo[0])  # between the spars
-    # The arm counts from the centre of gravity. Where the model is drawn with another origin (p51d-25,
-    # hurricane-mk2b, yak3: up to 1.5 m) it falls behind the spars, and the chord decides.
-    if arm and arm[0] > lo[0] + .40 * (hi[0] - lo[0]):
-        gx = arm[0]
-    gx = float(np.clip(gx, lo[0] + .60, hi[0] - .55)) if hi[0] - lo[0] > 1.2 else (lo[0] + hi[0]) / 2  # not behind the wing
-    near = f.wing & (f.z >= lo[2]) & (f.z <= hi[2]) & (np.abs(f.y - gy) < reach) & (np.abs(x - gx) < .45)
-    z0, z1 = s.box(near, .05)[0][2], s.box(near, .05)[1][2]
-    parts["FuelTankWingR"] = [(np.array([gx - .45, gy - reach, z0 + .02]), np.array([gx + .45, gy + reach, z1 - .02]))]
+    add_propeller_and_gear_boxes(f.id, f.d, parts)
+
+    if 1 in tank_zones or 2 in tank_zones:
+        panel = [b for b in parts["WingInnerR"]]
+        arm = next((t["arm"] for t in fuel_tanks if t["arm"][1] > .3), None)
+        gy = arm[1] if arm else half_mid(f)
+        if not arm:
+            for e in f.wing_engines:  # between fuselage and nacelle or outboard of it, not in it
+                if e[1] > 0 and abs(gy - e[1]) < .9:
+                    gy = e[1] + 1.4 if e[1] + 1.8 < f.half * JOINT else (f.body_half + e[1]) / 2
+        reach = .45 if arm else min(.143 * f.half, 1.4)
+        if not arm:
+            y0, y1 = max(gy - reach, f.body_half + .1), min(gy + reach, f.half * JOINT)
+            gy, reach = (y0 + y1) / 2, (y1 - y0) / 2
+        lo, hi = next((b for b in panel if b[0][1] <= gy <= b[1][1]), panel[0])
+        gx = lo[0] + .58 * (hi[0] - lo[0])  # between the spars
+        # The arm counts from the centre of gravity. Where the model is drawn with another origin (p51d-25,
+        # hurricane-mk2b, yak3: up to 1.5 m) it falls behind the spars, and the chord decides.
+        if arm and arm[0] > lo[0] + .40 * (hi[0] - lo[0]):
+            gx = arm[0]
+        gx = float(np.clip(gx, lo[0] + .60, hi[0] - .55)) if hi[0] - lo[0] > 1.2 else (lo[0] + hi[0]) / 2  # not behind the wing
+        near = f.wing & (f.z >= lo[2]) & (f.z <= hi[2]) & (np.abs(f.y - gy) < reach) & (np.abs(x - gx) < .45)
+        if near.sum() >= 4:
+            z0, z1 = s.box(near, .05)[0][2], s.box(near, .05)[1][2]
+        else:
+            z0, z1 = lo[2] + .02, hi[2] - .02
+        if z1 - z0 < .06:
+            zm = (z0 + z1) / 2
+            z0, z1 = zm - .04, zm + .04
+        parts["FuelTankWingR"] = [(np.array([gx - .45, gy - reach, z0 + .02]), np.array([gx + .45, gy + reach, z1 - .02]))]
+
+
+def add_propeller_and_gear_boxes(aircraft_id: str, d: dict, parts: dict[str, list[Box]]) -> None:
+    """Emit Propeller0..3 (hub/root-disc) and GearMainR/GearTailOrNose volumes (Spec 0158)."""
+    engines_cfg = d.get("engines") or [{}]
+    default_cooling = d.get("coolingType", "liquid")
+    f_lo, f_hi = parts["FuselageFront"][0]
+    w_lo, w_hi = parts["WingInnerR"][0]
+    r_lo, r_hi = parts["FuselageRear"][0]
+
+    for i, e_cfg in enumerate(engines_cfg):
+        e_type = (e_cfg.get("type") or "piston").lower()
+        cooling = (e_cfg.get("coolingType") or default_cooling).lower()
+        if e_type in ("jet", "rocket") or cooling in ("jet", "rocket"):
+            continue
+        eng_key = f"Engine{i}"
+        if eng_key not in parts:
+            continue
+        e_lo, e_hi = parts[eng_key][0]
+        prop_dia = float(e_cfg.get("propellerDiameterM") or d.get("propellerDiameterM") or 3.0)
+        if prop_dia <= 0.5:
+            prop_dia = 3.0
+        hub_r = float(np.clip(prop_dia * 0.14, 0.24, 0.42))
+        if len(engines_cfg) == 1 and aircraft_id in ENGINE_BEHIND_PILOT:
+            cx, cy, cz = float(f_hi[0]) + 0.14, 0.0, float((f_lo[2] + f_hi[2]) * 0.5)
+        else:
+            cx = float(e_hi[0]) + 0.14
+            cy = float((e_lo[1] + e_hi[1]) * 0.5)
+            cz = float((e_lo[2] + e_hi[2]) * 0.5)
+        parts[f"Propeller{i}"] = [(
+            np.array([cx - 0.14, cy - hub_r, cz - hub_r]),
+            np.array([cx + 0.14, cy + hub_r, cz + hub_r]),
+        )]
+
+    gear_list = d.get("gear") or []
+    main_r = next((g for g in gear_list if g["contact"][1] > 0.20), None)
+    if main_r is not None:
+        retract = main_r.get("retractable", True)
+        gx, gy, gz_contact = (float(v) for v in main_r["contact"])
+        if retract:
+            # Flush with lower wing wheel bay so retracted gear stays inside silhouette.
+            gz = float(w_hi[2]) - 0.08
+            hz = 0.14
+        else:
+            gz = gz_contact * 0.65
+            hz = 0.34
+        parts["GearMainR"] = [(
+            np.array([gx - 0.28, gy - 0.22, gz - hz]),
+            np.array([gx + 0.28, gy + 0.22, gz + hz]),
+        )]
+
+    center_leg = next((g for g in gear_list if abs(g["contact"][1]) <= 0.20), None)
+    if center_leg is not None:
+        retract = center_leg.get("retractable", True)
+        gx, _, gz_contact = (float(v) for v in center_leg["contact"])
+        if retract:
+            ref_hi_z = float(f_hi[2]) if gx > 0.0 else float(r_hi[2])
+            gz = ref_hi_z - 0.06
+        else:
+            gz = gz_contact * 0.65
+        parts["GearTailOrNose"] = [(
+            np.array([gx - 0.22, -0.14, gz - 0.16]),
+            np.array([gx + 0.22, 0.14, gz + 0.16]),
+        )]
+
+
+def build_subsystem_rows(d: dict, boxes: dict[str, list[Box]]) -> list[dict]:
+    """Build typed propulsion/fluid subsystem hit volumes (Radiator, CoolantHeader, OilCooler, OilTank)."""
+    engines_cfg = d.get("engines") or [{}]
+    default_cooling = (d.get("coolingType") or "liquid").lower()
+    rows: list[dict] = []
+
+    def add_row(part_id: str, sub: str, eng_idx: int, c: np.ndarray, h: np.ndarray, armor: float, hp: float) -> None:
+        rows.append({
+            "partId": part_id,
+            "subSystem": sub,
+            "engineIndex": eng_idx,
+            "center": [round(float(v), 3) + 0.0 for v in c],
+            "halfExtents": [max(0.05, round(float(v), 3)) for v in h],
+            "armorMmRha": armor,
+            "structuralHp": hp,
+        })
+
+    for i, e_cfg in enumerate(engines_cfg):
+        eng_key = f"Engine{i}"
+        if eng_key not in boxes:
+            continue
+        e_lo, e_hi = boxes[eng_key][0]
+        c = (e_lo + e_hi) * 0.5
+        h = (e_hi - e_lo) * 0.5
+        cooling = (e_cfg.get("coolingType") or default_cooling).lower()
+        if cooling == "liquid":
+            add_row(eng_key, "Radiator", i,
+                    np.array([c[0] - h[0] * 0.45, c[1], c[2] + h[2] * 0.85]),
+                    np.array([max(0.22, h[0] * 0.40), max(0.20, h[1] * 0.72), 0.14]), 1.2, 25.0)
+            add_row(eng_key, "CoolantHeader", i,
+                    np.array([c[0] + h[0] * 0.35, c[1], c[2] - h[2] * 0.50]),
+                    np.array([0.20, max(0.18, h[1] * 0.55), 0.14]), 2.0, 30.0)
+            add_row(eng_key, "OilCooler", i,
+                    np.array([c[0] + h[0] * 0.15, c[1], c[2] + h[2] * 0.60]),
+                    np.array([0.24, max(0.18, h[1] * 0.55), 0.12]), 1.5, 25.0)
+            add_row(eng_key, "OilTank", i,
+                    np.array([c[0] - h[0] * 0.65, c[1], c[2] + h[2] * 0.08]),
+                    np.array([0.22, max(0.20, h[1] * 0.62), max(0.18, h[2] * 0.55)]), 2.5, 35.0)
+        elif cooling == "air":
+            add_row(eng_key, "OilCooler", i,
+                    np.array([c[0] + h[0] * 0.45, c[1], c[2] + h[2] * 0.38]),
+                    np.array([0.22, max(0.22, h[1] * 0.65), 0.15]), 1.8, 28.0)
+            add_row(eng_key, "OilTank", i,
+                    np.array([c[0] - h[0] * 0.60, c[1], c[2] + h[2] * 0.08]),
+                    np.array([0.22, max(0.20, h[1] * 0.62), max(0.18, h[2] * 0.55)]), 2.5, 35.0)
+        elif cooling == "jet":
+            add_row(eng_key, "OilTank", i,
+                    np.array([c[0] + h[0] * 0.40, c[1], c[2]]),
+                    np.array([0.26, max(0.16, h[1] * 0.50), max(0.16, h[2] * 0.50)]), 1.8, 25.0)
+    return rows
 
 
 def half_mid(f: Airframe) -> float:
@@ -508,8 +650,9 @@ def format_damage_json(
     rows: list[dict],
     meta: dict | None,
     wires: list[dict] | None = None,
+    sub_systems: list[dict] | None = None,
 ) -> str:
-    """Format a damage.json document with Spec 0157 structural archetype & per-part armor/HP overrides."""
+    """Format a damage.json document with Spec 0157 structural archetype & Spec 0158 subsystem volumes."""
     overrides = (meta or {}).get("damageOverrides", {})
     seen_parts: set[str] = set()
     enriched: list[dict] = []
@@ -546,7 +689,11 @@ def format_damage_json(
         if "controlLinkageType" in meta:
             lines.append(f'  "controlLinkageType": {json.dumps(meta["controlLinkageType"])},')
     vol_text = ",\n    ".join(json.dumps(r) for r in enriched)
-    lines.append(f'  "volumes": [\n    {vol_text}\n  ]' + ("," if wires else ""))
+    has_trailing = bool(sub_systems or wires)
+    lines.append(f'  "volumes": [\n    {vol_text}\n  ]' + ("," if has_trailing else ""))
+    if sub_systems:
+        sub_text = ",\n    ".join(json.dumps(r) for r in sub_systems)
+        lines.append(f'  "subSystemVolumes": [\n    {sub_text}\n  ]' + ("," if wires else ""))
     if wires:
         wire_text = ",\n    ".join(json.dumps(w) for w in wires)
         lines.append(f'  "wires": [\n    {wire_text}\n  ]')
@@ -563,12 +710,15 @@ def read_boxes(path: Path) -> dict[str, list[Box]]:
     return boxes
 
 
-def write_boxes(path: Path, parts: dict[str, list[Box]], aircraft_id: str | None = None) -> None:
+def write_boxes(path: Path, parts: dict[str, list[Box]], aircraft_id: str | None = None, d: dict | None = None) -> None:
     rows = [{"partId": n, "center": [round(float(v), 3) + 0.0 for v in (lo + hi) / 2],
              "halfExtents": [max(.005, round(float(v), 3)) for v in (hi - lo) / 2]} for n, b in parts.items() for lo, hi in b]
-    meta = load_damage_metadata().get(aircraft_id or path.parent.name)
+    aid = aircraft_id or path.parent.name
+    meta = load_damage_metadata().get(aid)
+    ac_doc = d if d is not None else json.loads((AIRCRAFT / aid / "aircraft.json").read_text(encoding="utf-8"))
+    sub_rows = build_subsystem_rows(ac_doc, parts)
     source = "tools/build_hit_volumes.py, measured on LOD0; body axes, metres"
-    path.write_text(format_damage_json(source, rows, meta), encoding="utf-8")
+    path.write_text(format_damage_json(source, rows, meta, sub_systems=sub_rows), encoding="utf-8")
 
 
 def apply_metadata_in_place(aircraft_ids: list[str]) -> int:
@@ -582,13 +732,40 @@ def apply_metadata_in_place(aircraft_ids: list[str]) -> int:
         if not meta:
             raise ValueError(f"Missing damage metadata entry for '{aid}' in {METADATA_PATH}")
         doc = json.loads(path.read_text(encoding="utf-8"))
-        # Preserve measured boxes only (override-only rows are regenerated cleanly from metadata).
-        base_rows = [v for v in doc.get("volumes", []) if "center" in v and "halfExtents" in v]
+        ac_doc = json.loads((AIRCRAFT / aid / "aircraft.json").read_text(encoding="utf-8"))
+        # Preserve measured boxes only (override-only rows & generated prop/gear are refreshed cleanly).
+        base_rows = [
+            v for v in doc.get("volumes", [])
+            if "center" in v and "halfExtents" in v
+            and not v["partId"].startswith(("Propeller", "Gear"))
+        ]
+        boxes = {}
+        for v in base_rows:
+            c, h = v["center"], v["halfExtents"]
+            boxes.setdefault(v["partId"], []).append((np.subtract(c, h), np.add(c, h)))
+        extra_parts: dict[str, list[Box]] = {k: v for k, v in boxes.items() if k in ("FuselageFront", "WingInnerR", "FuselageRear") or k.startswith("Engine")}
+        add_propeller_and_gear_boxes(aid, ac_doc, extra_parts)
+        if "GearMainR" in extra_parts:
+            extra_parts["GearMainL"] = [
+                (np.array([lo[0], -hi[1], lo[2]]), np.array([hi[0], -lo[1], hi[2]]))
+                for lo, hi in extra_parts["GearMainR"]
+            ]
+        for k, blist in extra_parts.items():
+            if k.startswith(("Propeller", "Gear")):
+                for lo, hi in blist:
+                    base_rows.append({
+                        "partId": k,
+                        "center": [round(float(v), 3) + 0.0 for v in (lo + hi) / 2],
+                        "halfExtents": [max(.005, round(float(v), 3)) for v in (hi - lo) / 2],
+                    })
+                boxes[k] = blist
+        sub_rows = build_subsystem_rows(ac_doc, boxes)
         text = format_damage_json(
             doc.get("source", "tools/build_hit_volumes.py, measured on LOD0; body axes, metres"),
             base_rows,
             meta,
             doc.get("wires"),
+            sub_systems=sub_rows,
         )
         path.write_text(text, encoding="utf-8")
         updated += 1
@@ -660,7 +837,7 @@ def work(job: tuple[str, str, str]) -> str:
     d = json.loads((AIRCRAFT / aircraft / "aircraft.json").read_text())
     f, path = Airframe(aircraft, d, Skin(aircraft)), AIRCRAFT / aircraft / "damage.json"
     if write == "all":
-        write_boxes(path, measure(f), aircraft)
+        write_boxes(path, measure(f), aircraft, d)
     elif write == "wires":
         apply_metadata_in_place([aircraft])
     boxes = generic(d) | read_boxes(path)

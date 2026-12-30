@@ -5,6 +5,13 @@
   "aeroTable": "aero.csv",
   "emptyMassKg": 2984.0,
   "fuelMassKg": 716.0,
+  "intactFuelMassShift": false,
+  "fuelTanks": [
+    {"name": "Forward Fuselage Main", "arm": [0.25, 0.0, 0.0], "capacityKg": 360.0, "drainGroup": 0, "zoneIndex": 0, "selfSealing": true},
+    {"name": "Rear Fuselage Aux", "arm": [-0.65, 0.0, 0.0], "capacityKg": 196.0, "drainGroup": 0, "zoneIndex": 0, "selfSealing": true},
+    {"name": "Port Wing Leading-Edge", "arm": [0.23375, -1.45, 0.0], "capacityKg": 80.0, "drainGroup": 0, "zoneIndex": 1, "selfSealing": true},
+    {"name": "Starboard Wing Leading-Edge", "arm": [0.23375, 1.45, 0.0], "capacityKg": 80.0, "drainGroup": 0, "zoneIndex": 2, "selfSealing": true}
+  ],
   "wingAreaM2": 22.49,
   "wingSpanM": 11.23,
   "meanChordM": 2.0,
@@ -88,6 +95,12 @@
   "boostLimitSeconds": 300,
   "coolantMaxC": 135,
   "oilMaxC": 95,
+  "coolingType": "liquid",
+  "propGovernorType": "counterweight_hydraulic",
+  "coolantCapPressureKpa": 193.0,
+  "cylinderCount": 12,
+  "fuelType": "avgas100",
+  "tractorNoseEngineIndices": [0],
   "mixtureLeaningEnabled": true,
   "autoMixtureControl": true,
   "trim": {

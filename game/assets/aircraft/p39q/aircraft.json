@@ -7,26 +7,8 @@
   "fuelMassKg": 327.0,
   "fixedPayloadKg": 583.0,
   "fuelTanks": [
-    {
-      "name": "Port Wing Main",
-      "arm": [
-        0.05,
-        -1.55,
-        0.22
-      ],
-      "capacityKg": 163.5,
-      "drainGroup": 0
-    },
-    {
-      "name": "Starboard Wing Main",
-      "arm": [
-        0.05,
-        1.55,
-        0.22
-      ],
-      "capacityKg": 163.5,
-      "drainGroup": 0
-    }
+    {"name": "Port Wing Main", "arm": [0.05, -1.55, 0.22], "capacityKg": 163.5, "drainGroup": 0, "zoneIndex": 1, "selfSealing": true},
+    {"name": "Starboard Wing Main", "arm": [0.05, 1.55, 0.22], "capacityKg": 163.5, "drainGroup": 0, "zoneIndex": 2, "selfSealing": true}
   ],
   "wingAreaM2": 19.79,
   "wingSpanM": 10.36,
@@ -109,6 +91,12 @@
   "boostLimitSeconds": 300,
   "coolantMaxC": 125,
   "oilMaxC": 100,
+  "coolingType": "liquid",
+  "propGovernorType": "electric",
+  "coolantCapPressureKpa": 175.0,
+  "cylinderCount": 12,
+  "fuelType": "avgas100",
+  "tractorNoseEngineIndices": [],
   "mixtureLeaningEnabled": true,
   "autoMixtureControl": true,
   "trim": {

@@ -1,5 +1,7 @@
+using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Propulsion;
 
 namespace IronSkies.FlightModel.Aircraft;
 
@@ -10,6 +12,8 @@ public sealed partial class AircraftSimulator
     private uint _lastProcessedDetachedMask;
     private double _fuselageHalfWidthY;
     private double _wingOuterStartY;
+    private FuelSelectorMode _lastFuelSelector = FuelSelectorMode.All;
+    private bool _hasUsedCustomFuelSelector;
 
     private void InitializeDamageTopology(AircraftDefinition definition, AirframeHitboxLayout layout)
     {
@@ -75,24 +79,14 @@ public sealed partial class AircraftSimulator
 
     private void DropDetachedWingFuelZone(int zone)
     {
-        double zoneShare = AirframeDamage.TankCapacityShare(zone);
-        double zoneFrac = AirframeDamage.TankFuelFraction(zone);
-        if (zoneShare <= 0.0 || zoneFrac <= 0.0 || State.FuelKg <= 0.0)
+        double zoneKg = AirframeDamage.ZoneFuelKg(zone);
+        if (zoneKg <= 0.0 || State.FuelKg <= 0.0)
         {
             AirframeDamage.EmptyFuelZone(zone);
             return;
         }
 
-        double totalWeighted = 0.0;
-        for (int z = 0; z < AirframeDamageState.MaxFuelZones; z++)
-        {
-            totalWeighted += AirframeDamage.TankCapacityShare(z) * AirframeDamage.TankFuelFraction(z);
-        }
-
-        double fractionToDrop = totalWeighted > 1e-9
-            ? DeterministicMath.Clamp((zoneShare * zoneFrac) / totalWeighted, 0.0, 1.0)
-            : 0.0;
-        double droppedKg = State.FuelKg * fractionToDrop;
+        double droppedKg = DeterministicMath.Min(State.FuelKg, zoneKg);
         State.FuelKg = DeterministicMath.Max(0.0, State.FuelKg - droppedKg);
         AirframeDamage.EmptyFuelZone(zone);
     }
@@ -110,7 +104,10 @@ public sealed partial class AircraftSimulator
 
     private Vec3 ComputeCenterOfGravityBody()
     {
-        if (_fuelMassModel is null && AirframeDamage.IsIntact && AirframeDamage.DetachedMask == 0u)
+        bool hasCustomFuelDist = AirframeDamage.HasNonStandardFuelDistribution || _hasUsedCustomFuelSelector;
+        bool bypassIntactFuel = _fuelMassModel is null
+            || (!hasCustomFuelDist && !Definition.IntactFuelMassShift);
+        if (bypassIntactFuel && AirframeDamage.DetachedMask == 0u)
         {
             return Vec3.Zero;
         }
@@ -121,12 +118,26 @@ public sealed partial class AircraftSimulator
     private FuelMassProperties ComputeCurrentMassProperties(out bool useCustomInertia)
     {
         AircraftDefinition d = Definition;
-        FuelMassProperties massProperties = _fuelMassModel?.At(State.FuelKg) ?? default;
         bool hasDetachedMass = _airframeMassProperties.DetachedMassKg > 0.0;
-        bool hasAsymmetricFuel = !AirframeDamage.IsIntact && AirframeDamage.HasAsymmetricWingFuel();
+        bool hasAsymmetricFuel = AirframeDamage.HasAsymmetricWingFuel();
+        bool hasCustomFuelDist = AirframeDamage.HasNonStandardFuelDistribution || _hasUsedCustomFuelSelector;
+        bool usePerTank = _fuelMassModel is not null && AirframeDamage.IndividualTankCount > 0 && hasCustomFuelDist;
+        bool useScalarFuel = !usePerTank && _fuelMassModel is not null && d.IntactFuelMassShift;
+        bool useFuelMass = usePerTank || useScalarFuel;
+
+        if (!hasDetachedMass && !hasAsymmetricFuel && !hasCustomFuelDist)
+        {
+            useCustomInertia = useScalarFuel;
+            return useScalarFuel ? _fuelMassModel!.At(State.FuelKg) : default;
+        }
+
+        FuelMassProperties massProperties = usePerTank
+            ? _fuelMassModel!.AtPerTank(AirframeDamage.TankFuelKgSpan)
+            : (useScalarFuel ? _fuelMassModel!.At(State.FuelKg) : default);
+
         if (hasDetachedMass)
         {
-            FuelMassProperties baseProps = _fuelMassModel is not null
+            FuelMassProperties baseProps = useFuelMass
                 ? massProperties
                 : new FuelMassProperties(
                     Vec3.Zero,
@@ -134,15 +145,39 @@ public sealed partial class AircraftSimulator
             double baseMassKg = d.ZeroFuelMassKg + State.FuelKg + _stores.AttachedMassKg;
             massProperties = _airframeMassProperties.Combine(baseMassKg, baseProps, out _);
         }
-        else if (hasAsymmetricFuel && _fuelMassModel is null)
+        else if (hasAsymmetricFuel && !useFuelMass)
         {
             massProperties = new FuelMassProperties(
                 Vec3.Zero,
                 new InertiaTensor(new Vec3(d.IxxKgM2, d.IyyKgM2, d.IzzKgM2), Vec3.Zero));
         }
 
-        useCustomInertia = _fuelMassModel is not null || hasDetachedMass || hasAsymmetricFuel;
+        useCustomInertia = useFuelMass || hasDetachedMass || hasAsymmetricFuel;
         return massProperties;
+    }
+
+    private void ApplyPreStepFuelControls(in Controls c, double dt, double ambientTempC)
+    {
+        _lastFuelSelector = c.FuelSelector;
+        if (c.FuelSelector is FuelSelectorMode.Main or FuelSelectorMode.WingL or FuelSelectorMode.WingR)
+        {
+            _hasUsedCustomFuelSelector = true;
+        }
+        AirframeDamage.ApplyFuelControls(c.FuelSelector, c.BoostPumpMask);
+
+        // Keep per-tank state synchronized if State.FuelKg was externally adjusted (e.g. respawn/test setup).
+        if (AirframeDamage.IsIntact && !_hasUsedCustomFuelSelector
+            && DeterministicMath.Abs(State.FuelKg - AirframeDamage.TotalTrackedFuelKg) > 1e-3)
+        {
+            AirframeDamage.SyncFuelFromTotalKg(State.FuelKg);
+        }
+
+        // Slow bulk fuel thermal soak toward ambient air (tau = 1800 s).
+        if (double.IsFinite(ambientTempC))
+        {
+            double alpha = DeterministicMath.Clamp(dt / 1800.0, 0.0, 1.0);
+            AirframeDamage.FuelTemperatureC += (ambientTempC - AirframeDamage.FuelTemperatureC) * alpha;
+        }
     }
 
     /// <summary>
@@ -207,21 +242,48 @@ public sealed partial class AircraftSimulator
         State.VelocityEnu = landed ? Vec3.Zero : Vec3.UnitZ * -_wreckSinkMs;
     }
 
-    private double ComputeUsableFuelKgForEngine()
+    private double ComputeUsableFuelKgForEngine(int engineIndex, in Controls c)
     {
-        double totalFuel = State.FuelKg + _stores.DropTankFuelKg;
-        if (AirframeDamage.IsIntact || !AirframeDamage.IsEquipmentFailed(EquipmentFailureFlags.FuelTransfer))
-        {
-            return totalFuel;
-        }
-
-        // Damaged fuel pump / crossfeed isolates drop tanks and outboard wing fuel.
-        double outboardReserveKg = Definition.FuelMassKg * 0.30;
-        if (AirframeDamage.TankFuelFraction(0) <= 0.0 || State.FuelKg <= outboardReserveKg)
+        if ((uint)engineIndex < AirframeDamageState.MaxEngines
+            && (c.FuelShutoffMask & (1 << engineIndex)) != 0)
         {
             return 0.0;
         }
-        return State.FuelKg - outboardReserveKg;
+
+        bool transferFailed = !AirframeDamage.IsIntact
+            && AirframeDamage.IsEquipmentFailed(EquipmentFailureFlags.FuelTransfer);
+        bool dropTanksUsable = !transferFailed
+            && c.FuelSelector is FuelSelectorMode.All or FuelSelectorMode.Crossfeed;
+        double dropFuel = dropTanksUsable ? _stores.DropTankFuelKg : 0.0;
+
+        if (AirframeDamage.IsIntact && c.FuelSelector == FuelSelectorMode.All)
+        {
+            return State.FuelKg + dropFuel;
+        }
+
+        double internalAvail = AirframeDamage.AvailableInternalFuelKg(c.FuelSelector);
+        if (transferFailed)
+        {
+            bool hasMainZone = AirframeDamage.ZoneCapacityKg(0) > 1e-6;
+            bool hasWingZones = AirframeDamage.ZoneCapacityKg(1) > 1e-6
+                || AirframeDamage.ZoneCapacityKg(2) > 1e-6;
+            if (hasMainZone && hasWingZones)
+            {
+                // Wing tanks are already locked out by AvailableInternalFuelKg; full main tank remains usable.
+                return DeterministicMath.Min(State.FuelKg, internalAvail);
+            }
+
+            double unusableReserveKg = Definition.FuelMassKg * 0.30;
+            if ((hasMainZone && AirframeDamage.TankFuelFraction(0) <= 0.0)
+                || State.FuelKg <= unusableReserveKg)
+            {
+                return 0.0;
+            }
+            return DeterministicMath.Max(0.0, DeterministicMath.Min(State.FuelKg, internalAvail) - unusableReserveKg);
+        }
+
+        double clampedInternal = DeterministicMath.Min(State.FuelKg, internalAvail);
+        return clampedInternal + dropFuel;
     }
 
     private bool IsPropellerDetached(int engineIndex) =>
@@ -229,4 +291,120 @@ public sealed partial class AircraftSimulator
         && !_engineConfigs[engineIndex].IsDirectThrust
         && (uint)engineIndex < AirframeDamageState.MaxEngines
         && AirframeDamage.IsDetached((AirframePartId)((int)AirframePartId.Propeller0 + engineIndex));
+
+    /// <summary>Oil pressure (0..100 psi) of engine <paramref name="index"/> (Spec 0158).</summary>
+    public double EngineOilPressurePsiAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].OilPressurePsi;
+
+    /// <summary>Permanent internal thermal/bearing wear (0..1) of engine <paramref name="index"/> (Spec 0158).</summary>
+    public double EngineThermalWearAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].ThermalWear;
+
+    /// <summary>True when engine <paramref name="index"/> is currently fuel-starved (Spec 0158).</summary>
+    public bool EngineFuelStarvedAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].FuelStarved;
+
+    /// <summary>Count of knocked-out/dead cylinders on radial engine <paramref name="index"/> (Spec 0158).</summary>
+    public int EngineDeadCylindersAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].DeadCylinders;
+
+    /// <summary>Compressor/turbine ballistic blade damage (0..1) on axial jet engine <paramref name="index"/> (Spec 0158).</summary>
+    public double EngineBladeDamageAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].BladeDamage;
+
+    /// <summary>True when liquid coolant on engine <paramref name="index"/> is actively boiling / vapor-locking (Spec 0158).</summary>
+    public bool EngineCoolantBoilingAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].CoolantBoiling;
+
+    /// <summary>Current 70/30 water-glycol saturation boiling point (°C) of engine <paramref name="index"/> (Spec 0158).</summary>
+    public double EngineCoolantBoilPointAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].CoolantBoilPointC;
+
+    /// <summary>True while engine <paramref name="index"/> is in oil-loss hydromatic fine-pitch overspeed runaway (Spec 0158).</summary>
+    public bool EnginePropGovernorRunawayAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].PropGovernorRunaway;
+
+    /// <summary>Accumulated windscreen oil obscuration fraction (0..0.92) from nose-mounted tractor leaks (Spec 0158/0160).</summary>
+    public double WindscreenOilFraction => AirframeDamage.WindscreenOilFraction;
+
+    private bool CanFeatherEngine(int index)
+    {
+        int idx = ClampEngineIndex(index);
+        // Double-acting hydromatic propellers rely on an electric feathering pump (Spec 0158).
+        if (_engineConfigs[idx].PropGovernorType == PropGovernorType.HydromaticDoubleActing
+            && !AirframeDamage.IsIntact
+            && AirframeDamage.IsEquipmentFailed(EquipmentFailureFlags.Electrical))
+        {
+            return false;
+        }
+        return true;
+    }
+
+    private void SyncEnginesPreStep(double easMs, in AtmosphereSample atm)
+    {
+        bool intact = AirframeDamage.IsIntact;
+        bool electricalFailed = !intact && AirframeDamage.IsEquipmentFailed(EquipmentFailureFlags.Electrical);
+        double perEngineThrust = _engineModels.Length > 0
+            ? DeterministicMath.Max(0.0, _lastThrust / _engineModels.Length)
+            : 0.0;
+        double rho = DeterministicMath.Max(0.15, atm.DensityKgM3);
+
+        for (int i = 0; i < _engineModels.Length; i++)
+        {
+            IEngineModel model = _engineModels[i];
+            if (model is EngineModel piston)
+            {
+                double dia = _engineConfigs[i].PropellerDiameterM > 0.5 ? _engineConfigs[i].PropellerDiameterM : 3.0;
+                double discArea = DeterministicMath.Pi * dia * dia * 0.25;
+                double propwashMs = perEngineThrust > 0.0
+                    ? DeterministicMath.Sqrt(2.0 * perEngineThrust / (rho * discArea))
+                    : 0.0;
+                piston.SetFlightAndDamageContext(
+                    easMs,
+                    propwashMs,
+                    intact ? CoolantBreachType.None : AirframeDamage.EngineCoolantBreachAt(i),
+                    intact || AirframeDamage.IsEngineCoolantPressurized(i),
+                    intact ? 0 : AirframeDamage.EngineDeadCylindersAt(i),
+                    intact ? 1.0 : AirframeDamage.EngineBaffleIntegrityAt(i),
+                    electricalFailed);
+            }
+            else if (model is JetEngineModel jet)
+            {
+                jet.BladeDamage = intact ? 0.0 : AirframeDamage.EngineBladeDamageAt(i);
+            }
+            else if (model is RocketEngineModel rocket)
+            {
+                rocket.HypergolicCutoff = !intact && AirframeDamage.HypergolicDeflagrationTriggered;
+            }
+        }
+    }
+
+    private void SyncEnginesPostStep()
+    {
+        for (int i = 0; i < _engineModels.Length; i++)
+        {
+            IEngineModel model = _engineModels[i];
+            if (model is EngineModel piston)
+            {
+                AirframeDamageEventFlags ev = piston.ConsumePendingEvents();
+                if (ev != AirframeDamageEventFlags.None)
+                {
+                    AirframeDamage.RaiseEvent(ev);
+                }
+                double boilOff = piston.ConsumePendingCoolantBoilOff();
+                if (boilOff > 0.0)
+                {
+                    AirframeDamage.ApplyCoolantBoilOff(i, boilOff);
+                }
+            }
+            else if (model is JetEngineModel jet)
+            {
+                AirframeDamageEventFlags ev = jet.ConsumePendingEvents();
+                if (ev != AirframeDamageEventFlags.None)
+                {
+                    AirframeDamage.RaiseEvent(ev);
+                }
+            }
+        }
+    }
 }

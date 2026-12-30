@@ -176,7 +176,17 @@ public static class AircraftLoader
             weapons = Array.Empty<WeaponDefinition>();
         }
 
-        EngineDefinition[] engines = ParseEngines(dto);
+        CoolingType? aircraftCoolingType = string.IsNullOrWhiteSpace(dto.CoolingType)
+            ? null
+            : EngineDefinition.ParseCoolingType(dto.CoolingType, "coolingType");
+        PropGovernorType? aircraftPropGovernorType = string.IsNullOrWhiteSpace(dto.PropGovernorType)
+            ? null
+            : EngineDefinition.ParsePropGovernorType(dto.PropGovernorType, "propGovernorType");
+        FuelType? aircraftFuelType = string.IsNullOrWhiteSpace(dto.FuelType)
+            ? null
+            : EngineDefinition.ParseFuelType(dto.FuelType, "fuelType");
+        EngineDefinition[] engines = ParseEngines(
+            dto, aircraftCoolingType, aircraftPropGovernorType, aircraftFuelType);
         DamageProfileData? damageProfile = string.IsNullOrWhiteSpace(damageJson)
             ? null
             : AirframeHitboxLayout.ParseProfile(damageJson);
@@ -195,7 +205,9 @@ public static class AircraftLoader
             FuelMassKg = dto.FuelMassKg,
             FixedPayloadKg = dto.FixedPayloadKg,
             FuelTanks = ParseFuelTanks(dto.FuelTanks),
+            IntactFuelMassShift = dto.IntactFuelMassShift ?? true,
             DamageVolumes = damageProfile is { } dp ? dp.Volumes : null,
+            DamageSubSystemVolumes = damageProfile is { } dpSub ? dpSub.SubSystemVolumes : null,
             StructuralArchetype = structuralArchetype,
             DavisWingOverride = davisWingOverride,
             CableRedundancy = cableRedundancy,
@@ -308,6 +320,12 @@ public static class AircraftLoader
             BoostLimitSeconds = dto.BoostLimitSeconds,
             CoolantMaxC = dto.CoolantMaxC,
             OilMaxC = dto.OilMaxC,
+            CoolingType = aircraftCoolingType,
+            PropGovernorType = aircraftPropGovernorType,
+            CoolantCapPressureKpa = dto.CoolantCapPressureKpa ?? 0.0,
+            CylinderCount = dto.CylinderCount,
+            FuelType = aircraftFuelType,
+            TractorNoseEngineIndices = dto.TractorNoseEngineIndices,
             Takeoff = ParseTakeoffProfile(dto.Takeoff),
             TakeoffPowerW = dto.TakeoffPowerW ?? 0.0,
             TakeoffRpm = dto.TakeoffRpm ?? 0.0,
@@ -343,8 +361,20 @@ public static class AircraftLoader
             FuelTankDto? row = rows[i];
             if (row?.Arm is not { Length: 3 } arm)
                 throw new InvalidDataException($"fuelTanks[{i}].arm must be [x, y, z] in metres");
-            tanks[i] = new FuelTank(Require(row.Name, $"fuelTanks[{i}].name"),
-                new Vec3(arm[0], arm[1], arm[2]), row.CapacityKg, row.InitialKg ?? row.CapacityKg, row.DrainGroup);
+            int zoneIndex = row.ZoneIndex ?? -1;
+            if (zoneIndex < -1 || zoneIndex >= AirframeDamageState.MaxFuelZones)
+                throw new InvalidDataException($"fuelTanks[{i}].zoneIndex must be 0, 1, or 2");
+            bool unprotected = row.Unprotected ?? (row.SelfSealing == false);
+            bool selfSealing = row.SelfSealing ?? !unprotected;
+            tanks[i] = new FuelTank(
+                Require(row.Name, $"fuelTanks[{i}].name"),
+                new Vec3(arm[0], arm[1], arm[2]),
+                row.CapacityKg,
+                row.InitialKg ?? row.CapacityKg,
+                row.DrainGroup,
+                zoneIndex,
+                selfSealing,
+                unprotected);
         }
         return tanks;
     }
@@ -435,7 +465,11 @@ public static class AircraftLoader
         return new PropellerEfficiencySchedule(advanceRatio, efficiency);
     }
 
-    private static EngineDefinition[] ParseEngines(AircraftDto dto)
+    private static EngineDefinition[] ParseEngines(
+        AircraftDto dto,
+        CoolingType? aircraftCoolingType,
+        PropGovernorType? aircraftPropGovernorType,
+        FuelType? aircraftFuelType)
     {
         if (dto.Engines is null)
         {
@@ -475,11 +509,44 @@ public static class AircraftLoader
                 axis, dto.EngineSideCantDeg, dto.EngineDownThrustDeg);
 
             EngineRotation rotation = ParseRotation(engine.Rotation, $"engines[{i}].rotation");
+            string engineType = string.IsNullOrWhiteSpace(engine.Type) ? "piston" : engine.Type;
+            bool isJet = string.Equals(engineType, "jet", StringComparison.OrdinalIgnoreCase);
+            bool isRocket = string.Equals(engineType, "rocket", StringComparison.OrdinalIgnoreCase);
+            double coolantMaxC = engine.CoolantMaxC ?? dto.CoolantMaxC;
+            CoolingType coolingType = !string.IsNullOrWhiteSpace(engine.CoolingType)
+                ? EngineDefinition.ParseCoolingType(engine.CoolingType, $"engines[{i}].coolingType")
+                : aircraftCoolingType ?? (isJet
+                    ? CoolingType.AxialJet
+                    : isRocket
+                        ? CoolingType.Rocket
+                        : coolantMaxC >= 180.0 ? CoolingType.AirRadial : CoolingType.Liquid);
+            PropGovernorType propGovernorType = !string.IsNullOrWhiteSpace(engine.PropGovernorType)
+                ? EngineDefinition.ParsePropGovernorType(engine.PropGovernorType, $"engines[{i}].propGovernorType")
+                : aircraftPropGovernorType ?? (isJet || isRocket
+                    ? PropGovernorType.None
+                    : PropGovernorType.CounterweightHydraulic);
+            FuelType fuelType = !string.IsNullOrWhiteSpace(engine.FuelType)
+                ? EngineDefinition.ParseFuelType(engine.FuelType, $"engines[{i}].fuelType")
+                : aircraftFuelType ?? (isJet
+                    ? FuelType.J2Kerosene
+                    : isRocket
+                        ? FuelType.HypergolicRocket
+                        : FuelType.Avgas100);
+            bool tractorNose = engine.TractorNoseEngine
+                ?? (dto.TractorNoseEngineIndices is not null
+                    ? Array.IndexOf(dto.TractorNoseEngineIndices, i) >= 0
+                    : (!isJet && !isRocket && dto.Engines.Length == 1 && position[0] >= 0.0 && DeterministicMath.Abs(position[1]) < 0.35));
 
             engines[i] = new EngineDefinition
             {
                 Id = string.IsNullOrWhiteSpace(engine.Id) ? $"engine-{i + 1}" : engine.Id,
-                Type = string.IsNullOrWhiteSpace(engine.Type) ? "piston" : engine.Type,
+                Type = engineType,
+                CoolingType = coolingType,
+                PropGovernorType = propGovernorType,
+                CoolantCapPressureKpa = engine.CoolantCapPressureKpa ?? dto.CoolantCapPressureKpa ?? 0.0,
+                CylinderCount = engine.CylinderCount ?? dto.CylinderCount ?? (isJet || isRocket ? 0 : 12),
+                FuelType = fuelType,
+                TractorNoseEngine = tractorNose,
                 PositionBody = new Vec3(position[0], position[1], position[2]),
                 ThrustAxisBody = axis,
                 Rotation = rotation,
@@ -509,7 +576,7 @@ public static class AircraftLoader
                 MaxManifoldPressureInHg =
                     engine.MaxManifoldPressureInHg ?? dto.MaxManifoldPressureInHg,
                 BoostLimitSeconds = engine.BoostLimitSeconds ?? dto.BoostLimitSeconds,
-                CoolantMaxC = engine.CoolantMaxC ?? dto.CoolantMaxC,
+                CoolantMaxC = coolantMaxC,
                 OilMaxC = engine.OilMaxC ?? dto.OilMaxC,
                 EnginePower = engine.EnginePowerHp is null
                     ? ParsePowerTable(dto.EnginePowerHp, "enginePowerHp")
@@ -653,6 +720,7 @@ internal sealed class AircraftDto
     public double FuelMassKg { get; init; } = 400.0;
     public double FixedPayloadKg { get; init; }
     public FuelTankDto[]? FuelTanks { get; init; }
+    public bool? IntactFuelMassShift { get; init; }
     public double WingAreaM2 { get; init; } = 22.5;
     public double WingSpanM { get; init; } = 11.2;
     public double MeanChordM { get; init; } = 2.0;
@@ -767,6 +835,12 @@ internal sealed class AircraftDto
     public double BoostLimitSeconds { get; init; } = 300.0;
     public double CoolantMaxC { get; init; } = 135.0;
     public double OilMaxC { get; init; } = 95.0;
+    public string? CoolingType { get; init; }
+    public string? PropGovernorType { get; init; }
+    public double? CoolantCapPressureKpa { get; init; }
+    public int? CylinderCount { get; init; }
+    public string? FuelType { get; init; }
+    public int[]? TractorNoseEngineIndices { get; init; }
     public double? TakeoffPowerW { get; init; }
     public double? TakeoffRpm { get; init; }
     public double? TakeoffManifoldInHg { get; init; }
@@ -801,6 +875,9 @@ internal sealed class FuelTankDto
     public double CapacityKg { get; init; }
     public double? InitialKg { get; init; }
     public int DrainGroup { get; init; }
+    public int? ZoneIndex { get; init; }
+    public bool? SelfSealing { get; init; }
+    public bool? Unprotected { get; init; }
 }
 
 internal sealed class TakeoffDto
@@ -828,6 +905,12 @@ internal sealed class EngineDto
 {
     public string? Id { get; init; }
     public string? Type { get; init; }
+    public string? CoolingType { get; init; }
+    public string? PropGovernorType { get; init; }
+    public double? CoolantCapPressureKpa { get; init; }
+    public int? CylinderCount { get; init; }
+    public string? FuelType { get; init; }
+    public bool? TractorNoseEngine { get; init; }
     public double[]? PositionM { get; init; }
     public double[]? ThrustAxis { get; init; }
     public string? Rotation { get; init; }

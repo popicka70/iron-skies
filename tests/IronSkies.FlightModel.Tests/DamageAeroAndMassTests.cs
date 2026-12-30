@@ -126,21 +126,25 @@ public sealed class DamageAeroAndMassTests
     }
 
     [Fact]
-    public void All27AircraftWithoutFuelTanks_ExhibitNonzeroCogShiftMomentsOnDetachment()
+    public void All27AircraftWithDeferredIntactFuelShift_ExhibitNonzeroCogShiftMomentsOnDetachment()
     {
         string[] ids = AllAircraftIds();
         Assert.Equal(47, ids.Length);
 
-        int nonTankCount = 0;
+        // Spec 0158 populated fuelTanks[] on all 47 aircraft; the 27 newly-tanked aircraft carry
+        // intactFuelMassShift: false so intact flight keeps CoG at datum while detachment and
+        // asymmetric fuel engage full CoG-shift moments immediately.
+        int deferredShiftCount = 0;
         foreach (string id in ids)
         {
             AircraftDefinition d = Load(id);
-            if (d.FuelTanks is not null)
+            Assert.NotNull(d.FuelTanks);
+            if (d.IntactFuelMassShift)
             {
                 continue;
             }
 
-            nonTankCount++;
+            deferredShiftCount++;
             var simWing = new AircraftSimulator(d, AircraftState.CreateAirborne(d, 1500.0, 110.0));
             simWing.SetGearAndFlaps(0.0, 0.0);
             Assert.Equal(Vec3.Zero, simWing.CenterOfGravityBody);
@@ -164,7 +168,7 @@ public sealed class DamageAeroAndMassTests
             Assert.True(tailCg.X > 0.02, $"{id}: detaching tailplanes must shift CoG forward (+X), got {tailCg}");
         }
 
-        Assert.Equal(27, nonTankCount);
+        Assert.Equal(27, deferredShiftCount);
     }
 
     // ---- 3. Wing-detachment cascade (engines, props, stores, wing fuel) -----------------------
@@ -258,10 +262,19 @@ public sealed class DamageAeroAndMassTests
                 $"{id}: port wing drop-tank fuel must shed immediately");
         }
 
-        // Wing-tank fuel mass dropped immediately (~30% wing tank share)
+        // Wing-tank fuel mass dropped immediately on wing-tank aircraft; fuselage-only aircraft (ar234-b2)
+        // retain their fuselage main fuel when a wing detaches (Spec 0158).
         Assert.Equal(0.0, damaged.AirframeDamage.TankFuelFraction(1));
-        Assert.True(damaged.State.FuelKg < fuelBeforeDetach * 0.78,
-            $"{id}: port wing fuel must drop on WingInnerL detachment (before={fuelBeforeDetach:F1}, after={damaged.State.FuelKg:F1})");
+        if (damaged.AirframeDamage.ZoneCapacityKg(1) > 0.0)
+        {
+            Assert.True(damaged.State.FuelKg < fuelBeforeDetach * 0.78,
+                $"{id}: port wing fuel must drop on WingInnerL detachment (before={fuelBeforeDetach:F1}, after={damaged.State.FuelKg:F1})");
+        }
+        else
+        {
+            Assert.True(damaged.State.FuelKg > fuelBeforeDetach * 0.98,
+                $"{id}: fuselage-only fuel must stay intact on WingInnerL detachment (before={fuelBeforeDetach:F1}, after={damaged.State.FuelKg:F1})");
+        }
         Assert.True(damaged.State.FuelKg < initialFuelKg);
 
         // Dropped wing ordnance must NOT arm or detonate when hitting the ground

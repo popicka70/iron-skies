@@ -7,26 +7,8 @@
   "fuelMassKg": 277.6,
   "fixedPayloadKg": 534.4,
   "fuelTanks": [
-    {
-      "name": "Upper",
-      "arm": [
-        -0.2184,
-        0.0,
-        -0.25
-      ],
-      "capacityKg": 156.76,
-      "drainGroup": 0
-    },
-    {
-      "name": "Lower",
-      "arm": [
-        -0.2184,
-        0.0,
-        0.15
-      ],
-      "capacityKg": 120.84,
-      "drainGroup": 1
-    }
+    {"name": "Upper", "arm": [-0.2184, 0.0, -0.25], "capacityKg": 156.76, "drainGroup": 0, "zoneIndex": 0, "selfSealing": true},
+    {"name": "Lower", "arm": [-0.2184, 0.0, 0.15], "capacityKg": 120.84, "drainGroup": 1, "zoneIndex": 0, "selfSealing": true}
   ],
   "wingAreaM2": 22.49,
   "wingSpanM": 11.23,
@@ -111,6 +93,12 @@
   "boostLimitSeconds": 300,
   "coolantMaxC": 135,
   "oilMaxC": 95,
+  "coolingType": "liquid",
+  "propGovernorType": "counterweight_hydraulic",
+  "coolantCapPressureKpa": 193.0,
+  "cylinderCount": 12,
+  "fuelType": "avgas100",
+  "tractorNoseEngineIndices": [0],
   "mixtureLeaningEnabled": true,
   "autoMixtureControl": true,
   "trim": {

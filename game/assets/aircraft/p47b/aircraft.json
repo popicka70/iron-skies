@@ -7,36 +7,9 @@
   "fuelMassKg": 830.0,
   "fixedPayloadKg": 570.0,
   "fuelTanks": [
-    {
-      "name": "Main (take-off allowance)",
-      "arm": [
-        0.45,
-        0.0,
-        0.18
-      ],
-      "capacityKg": 68.0,
-      "drainGroup": 0
-    },
-    {
-      "name": "Auxiliary",
-      "arm": [
-        -2.5,
-        0.0,
-        0.32
-      ],
-      "capacityKg": 272.2,
-      "drainGroup": 1
-    },
-    {
-      "name": "Main (remainder)",
-      "arm": [
-        0.45,
-        0.0,
-        0.18
-      ],
-      "capacityKg": 489.8,
-      "drainGroup": 2
-    }
+    {"name": "Main (take-off allowance)", "arm": [0.45, 0.0, 0.18], "capacityKg": 68.0, "drainGroup": 0, "zoneIndex": 0, "selfSealing": true},
+    {"name": "Auxiliary", "arm": [-2.5, 0.0, 0.32], "capacityKg": 272.2, "drainGroup": 1, "zoneIndex": 0, "selfSealing": true},
+    {"name": "Main (remainder)", "arm": [0.45, 0.0, 0.18], "capacityKg": 489.8, "drainGroup": 2, "zoneIndex": 0, "selfSealing": true}
   ],
   "wingAreaM2": 27.87,
   "wingSpanM": 12.42,
@@ -106,6 +79,12 @@
   "boostLimitSeconds": 300,
   "coolantMaxC": 260,
   "oilMaxC": 95,
+  "coolingType": "air",
+  "propGovernorType": "electric",
+  "coolantCapPressureKpa": 0.0,
+  "cylinderCount": 18,
+  "fuelType": "avgas100",
+  "tractorNoseEngineIndices": [0],
   "mixtureLeaningEnabled": true,
   "autoMixtureControl": true,
   "trim": {

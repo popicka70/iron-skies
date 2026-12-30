@@ -9,6 +9,13 @@
   "aeroTable": "aero.csv",
   "emptyMassKg": 5800.0,
   "fuelMassKg": 2700.0,
+  "intactFuelMassShift": false,
+  "fuelTanks": [
+    {"name": "Port Inboard Wing", "arm": [0.0, -2.45, 0.0], "capacityKg": 900.0, "drainGroup": 1, "zoneIndex": 1, "selfSealing": false},
+    {"name": "Starboard Inboard Wing", "arm": [0.0, 2.45, 0.0], "capacityKg": 900.0, "drainGroup": 1, "zoneIndex": 2, "selfSealing": false},
+    {"name": "Port Outboard Wing", "arm": [0.0, -5.35, 0.0], "capacityKg": 450.0, "drainGroup": 0, "zoneIndex": 1, "selfSealing": false},
+    {"name": "Starboard Outboard Wing", "arm": [0.0, 5.35, 0.0], "capacityKg": 450.0, "drainGroup": 0, "zoneIndex": 2, "selfSealing": false}
+  ],
   "wingAreaM2": 110.5,
   "wingSpanM": 29.25,
   "meanChordM": 3.78,
@@ -72,6 +79,12 @@
   "boostLimitSeconds": 300,
   "coolantMaxC": 120,
   "oilMaxC": 95,
+  "coolingType": "air",
+  "propGovernorType": "fixed",
+  "coolantCapPressureKpa": 0.0,
+  "cylinderCount": 9,
+  "fuelType": "avgas100",
+  "tractorNoseEngineIndices": [0],
   "mixtureLeaningEnabled": true,
   "autoMixtureControl": false,
   "engines": [

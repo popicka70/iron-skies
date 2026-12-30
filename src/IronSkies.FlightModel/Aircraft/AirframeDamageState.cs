@@ -38,6 +38,7 @@ public sealed partial class AirframeDamageState
     private double _elevatorStickFreeFactor = 1.0;
     private double _rudderStickFreeFactor = 1.0;
     private double _totalFuelCapacityKg = 450.0;
+    private double _lastTickFuelLostKg;
     private uint _detachedMask;
     private uint _jammedMask;
     private uint _freeMask;
@@ -95,37 +96,7 @@ public sealed partial class AirframeDamageState
             rudRed,
             ailRed);
 
-        if (definition.FuelTanks is { Length: > 0 } tanks && definition.FuelMassKg > 0.0)
-        {
-            double fuseHalfY = AirframePartHierarchy.ResolveFuselageHalfWidthY(layout);
-            double centerKg = 0.0;
-            double leftKg = 0.0;
-            double rightKg = 0.0;
-            for (int i = 0; i < tanks.Length; i++)
-            {
-                double y = tanks[i].ArmBody.Y;
-                if (y < -fuseHalfY)
-                {
-                    leftKg += tanks[i].InitialKg;
-                }
-                else if (y > fuseHalfY)
-                {
-                    rightKg += tanks[i].InitialKg;
-                }
-                else
-                {
-                    centerKg += tanks[i].InitialKg;
-                }
-            }
-
-            double sum = centerKg + leftKg + rightKg;
-            if (sum > 1e-6)
-            {
-                _tankCapacityShare[0] = centerKg / sum;
-                _tankCapacityShare[1] = leftKg / sum;
-                _tankCapacityShare[2] = rightKg / sum;
-            }
-        }
+        ConfigurePropulsionAndFuelTopology(definition, layout);
     }
 
     /// <summary>Fractional share of total internal fuel carried in zone <paramref name="zone"/> (0=center, 1=port wing, 2=starboard wing).</summary>
@@ -145,10 +116,26 @@ public sealed partial class AirframeDamageState
             return;
         }
         bool changed = _tankFuelFraction[zone] > 0.0
+            || _zoneFuelKg[zone] > 0.0
             || _tankLeakAreaCm2[zone] > 0.0
             || _zoneFire[zone] > 0.0;
+        if (_tankFuelFraction[zone] > 0.0 || _zoneFuelKg[zone] > 0.0)
+        {
+            _hasFuelZoneLeakedOrEmptied = true;
+        }
         _tankFuelFraction[zone] = 0.0;
+        _zoneFuelKg[zone] = 0.0;
+        for (int i = 0; i < _individualTankCount; i++)
+        {
+            if (_tankZoneIndex[i] == zone)
+            {
+                _tankFuelKg[i] = 0.0;
+            }
+        }
         _tankLeakAreaCm2[zone] = 0.0;
+        _tankInitialHoleCm2[zone] = 0.0;
+        _tankBlastTear[zone] = false;
+        _tankPressurizedFeed[zone] = false;
         _zoneFire[zone] = 0.0;
         uint clearBits = (1u << zone) | (1u << (8 + zone));
         if ((_burningMask & clearBits) != 0u)
@@ -220,7 +207,8 @@ public sealed partial class AirframeDamageState
     public bool IsIntact => _revision == 0 && _flutterFatigue == 0.0 && _overstressFraction == 0.0
         && _equipmentFailures == EquipmentFailureFlags.None
         && _elevatorStickFreeFactor == 1.0 && _rudderStickFreeFactor == 1.0
-        && ControlsAndStructureAreIntact;
+        && ControlsAndStructureAreIntact
+        && FluidsAndPropulsionAreIntact;
 
     public bool IsEquipmentFailed(EquipmentFailureFlags flag) =>
         flag != EquipmentFailureFlags.None && (_equipmentFailures & flag) == flag;
@@ -238,6 +226,14 @@ public sealed partial class AirframeDamageState
     public void SetFuelCapacityKg(double totalFuelKg)
     {
         _totalFuelCapacityKg = DeterministicMath.Max(1.0, totalFuelKg);
+        if (_individualTankCount <= 0)
+        {
+            for (int z = 0; z < MaxFuelZones; z++)
+            {
+                _zoneInitialCapacityKg[z] = _totalFuelCapacityKg * _tankCapacityShare[z];
+                _zoneFuelKg[z] = _zoneInitialCapacityKg[z] * _tankFuelFraction[z];
+            }
+        }
     }
 
     public bool IsPilotKilled => _pilot == PilotCondition.Killed;
@@ -290,6 +286,7 @@ public sealed partial class AirframeDamageState
         _flutterFatigue = 0.0;
         _pilot = PilotCondition.Ok;
         ResetControlsAndStructure();
+        ResetFluidsAndPropulsion();
         _revision = 0;
     }
 
@@ -361,9 +358,9 @@ public sealed partial class AirframeDamageState
             {
                 continue;
             }
-            total += _tankLeakAreaCm2[z] * 0.12 + (_zoneFire[z] > 0.05 ? _zoneFire[z] * 2.5 : 0.0);
+            total += ZoneOrificeLeakKgPerSecond(z) + (_zoneFire[z] > 0.05 ? _zoneFire[z] * 2.5 : 0.0);
         }
-        return DeterministicMath.Clamp(total, 0.0, 8.0);
+        return DeterministicMath.Clamp(total, 0.0, 12.0);
     }
 
     public double TotalFuelLeakKgPerSecond() =>
@@ -552,22 +549,19 @@ public sealed partial class AirframeDamageState
         {
             return;
         }
-        if (coolantLeakRate > 0.0)
+        if (coolantLeakRate > 0.0 && _engineCoolingType[engineIndex] == CoolingType.Liquid)
         {
-            _engineCoolantLeak[engineIndex] = DeterministicMath.Clamp(
-                _engineCoolantLeak[engineIndex] + coolantLeakRate, 0.0, 0.35);
-            _revision++;
+            DamageEngineCoolantSite(engineIndex, CoolantBreachType.Radiator, coolantLeakRate);
         }
-        if (oilLeakRate > 0.0)
+        if (oilLeakRate > 0.0 && _engineCoolingType[engineIndex] != CoolingType.Rocket)
         {
-            _engineOilLeak[engineIndex] = DeterministicMath.Clamp(
-                _engineOilLeak[engineIndex] + oilLeakRate, 0.0, 0.35);
-            _revision++;
+            DamageEngineOilSite(engineIndex, pressurizedCooler: true, oilLeakRate);
         }
     }
 
     public void PunctureTank(
-        int zone, double holeAreaCm2, bool selfSealing, bool incendiary, ref DeterministicRandom rng)
+        int zone, double holeAreaCm2, bool selfSealing, bool incendiary, ref DeterministicRandom rng,
+        bool blastTear = false, bool pressurizedLine = false)
     {
         if ((uint)zone >= MaxFuelZones)
         {
@@ -575,6 +569,19 @@ public sealed partial class AirframeDamageState
         }
         _tankSelfSealing[zone] = selfSealing;
         _tankLeakAreaCm2[zone] = DeterministicMath.Clamp(_tankLeakAreaCm2[zone] + holeAreaCm2, 0.0, 35.0);
+        _tankInitialHoleCm2[zone] = DeterministicMath.Clamp(_tankInitialHoleCm2[zone] + holeAreaCm2, 0.0, 35.0);
+        if (holeAreaCm2 > 0.0)
+        {
+            _hasFuelZoneLeakedOrEmptied = true;
+        }
+        if (blastTear || holeAreaCm2 > 6.0)
+        {
+            _tankBlastTear[zone] = true;
+        }
+        if (pressurizedLine)
+        {
+            _tankPressurizedFeed[zone] = true;
+        }
         if (_tankLeakAreaCm2[zone] > 0.0 && _tankFuelFraction[zone] > 0.0)
         {
             _burningMask |= (1u << (8 + zone));
@@ -589,6 +596,7 @@ public sealed partial class AirframeDamageState
         {
             IgniteZone(zone, 0.35);
         }
+        CheckHypergolicReactivity();
         _revision++;
     }
 
@@ -633,8 +641,12 @@ public sealed partial class AirframeDamageState
         }
     }
 
+    /// <summary>Total fuel mass (kg) drained by tank leaks and fuel fires in the last <see cref="TickSystems"/> step.</summary>
+    public double LastTickFuelLostKg => _lastTickFuelLostKg;
+
     public void TickSystems(double dt, bool extinguish, double remainingFuelKg = double.PositiveInfinity)
     {
+        _lastTickFuelLostKg = 0.0;
         if (dt <= 0.0)
         {
             return;
@@ -701,27 +713,19 @@ public sealed partial class AirframeDamageState
 
         for (int z = 0; z < MaxFuelZones; z++)
         {
-            if (_tankLeakAreaCm2[z] > 0.0 && _tankSelfSealing[z] && _tankLeakAreaCm2[z] <= 6.0)
-            {
-                // Minor punctures seal exponentially over ~8-12 s.
-                _tankLeakAreaCm2[z] = DeterministicMath.Max(0.0, _tankLeakAreaCm2[z] * (1.0 - 0.12 * dt));
-                if (_tankLeakAreaCm2[z] < 0.05)
-                {
-                    _tankLeakAreaCm2[z] = 0.0;
-                }
-            }
+            StepTankSelfSealing(z, dt);
 
             bool tankHasFuel = hasTotalFuel && _tankFuelFraction[z] > 0.0;
             if (tankHasFuel)
             {
-                double zoneLossKgS = _tankLeakAreaCm2[z] * 0.12 + (_zoneFire[z] > 0.05 ? _zoneFire[z] * 2.5 : 0.0);
+                double zoneLossKgS = ZoneOrificeLeakKgPerSecond(z) + (_zoneFire[z] > 0.05 ? _zoneFire[z] * 2.5 : 0.0);
                 if (zoneLossKgS > 0.0)
                 {
-                    double tankCapKg = DeterministicMath.Max(1.0, _totalFuelCapacityKg * _tankCapacityShare[z]);
-                    _tankFuelFraction[z] = DeterministicMath.Max(0.0, _tankFuelFraction[z] - (zoneLossKgS * dt) / tankCapKg);
+                    _lastTickFuelLostKg += DrainZoneTanks(z, zoneLossKgS * dt);
+                    RecomputeZoneTotalsFromTanks();
                     tankHasFuel = _tankFuelFraction[z] > 0.0;
                 }
-                if (tankHasFuel && _tankLeakAreaCm2[z] > 0.0)
+                if (tankHasFuel && _tankLeakAreaCm2[z] > 0.0 && ZoneLeakPressurePa(z) > 0.0)
                 {
                     newBurning |= (1u << (8 + z));
                 }

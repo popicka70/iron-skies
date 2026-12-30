@@ -75,6 +75,8 @@ public sealed partial class StoreSystem
         public required StoreDefinition Store { get; init; }
         public int Remaining;
         public double FuelRemainingKg;
+        public double DropTankLeakAreaCm2;
+        public bool DropTankBurning;
         public Vec3 PositionBody;
         public bool Internal;
         public int OrdinalBase;
@@ -531,6 +533,7 @@ public sealed partial class StoreSystem
         _eventCount = 0;
         _impactFxCount = 0;
         _releaseEventCount = 0;
+        TickDropTankLeaks(dt);
         Vec3 windWorld = frame?.ToWorldVector(wind) ?? wind;
 
         bool startedTrainThisTick = false;

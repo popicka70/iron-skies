@@ -1254,7 +1254,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             if (other.Targets.TryGetValue(player.Id, out DamageTarget? target))
             {
                 target.Reset(); target.Position = Position(player);
-                target.AirframeDamage = newSim.AirframeDamage; target.HitboxLayout = newSim.HitboxLayout;
+                target.AirframeDamage = newSim.AirframeDamage; target.HitboxLayout = newSim.HitboxLayout; target.Stores = newSim.Stores;
             }
         }
 
@@ -1271,7 +1271,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             Health = victim.Definition.StructuralHealth,
             Static = false,
             AirframeDamage = victim.Sim.AirframeDamage,
-            HitboxLayout = victim.Sim.HitboxLayout,
+            HitboxLayout = victim.Sim.HitboxLayout, Stores = victim.Sim.Stores,
         };
         if (victim.Definition.EngineCount > 1)
         {
