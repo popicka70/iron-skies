@@ -356,6 +356,24 @@ def audit_all() -> dict:
                 if actual_style == "ConcentricHandwheel":
                     if not (abs(mn[1] + mx[1]) < 0.01 and abs(mn[2] + mx[2]) < 0.01 and mx[1] > 0.05):
                         errors.append(f"FlapLever mapped to ConcentricHandwheel but bounds are not concentric: {mn}..{mx}")
+                    if "ElevatorTrimWheel" not in c_nodes:
+                        errors.append(f"{cockpit_path.name} missing paired concentric ElevatorTrimWheel")
+                    else:
+                        nodes_list = c_gltf.get("nodes", [])
+                        flap_idx = next(i for i, n in enumerate(nodes_list) if n.get("name") == "FlapLever")
+                        trim_idx = next(i for i, n in enumerate(nodes_list) if n.get("name") == "ElevatorTrimWheel")
+                        flap_p = _node_world_matrix(c_gltf, flap_idx)[:3, 3]
+                        trim_p = _node_world_matrix(c_gltf, trim_idx)[:3, 3]
+                        axis_err = math.hypot(float(trim_p[1] - flap_p[1]), float(trim_p[2] - flap_p[2]))
+                        if axis_err > 0.002:
+                            errors.append(
+                                f"ElevatorTrimWheel and FlapLever are not concentric (axis offset {axis_err * 1000.0:.1f} mm > 2.0 mm)"
+                            )
+                        axial_sep = float(trim_p[0] - flap_p[0])
+                        if axial_sep < 0.025:
+                            errors.append(
+                                f"ElevatorTrimWheel must sit inboard of FlapLever by >= 25 mm (got {axial_sep * 1000.0:.1f} mm)"
+                            )
                 elif actual_style == "ForwardSidewallLever":
                     tip_up = _lever_tip_y_after_x_rot(mx[1], mn[2], up_deg)
                     tip_dn = _lever_tip_y_after_x_rot(mx[1], mn[2], down_deg)

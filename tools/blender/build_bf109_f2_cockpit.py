@@ -59,6 +59,7 @@ if not _GEN_MAPS_MODE:
     from gunsight_geometry import (  # noqa: E402
         corner_ear,
     )
+    from bf109_handwheels import build_bf109_concentric_handwheels  # noqa: E402
     from bf109_hood import bow_screws, corner_index, hood_ring_on  # noqa: E402
     from bf109_windscreen import (  # noqa: E402
         F_G as WINDSCREEN,
@@ -1998,42 +1999,14 @@ def build_panel(c: Bf109ShowcaseCockpit, ext: dict) -> None:
 def build_sidewalls(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     fuse_bvh = ext["fuselage_bvh"]
 
-    # Animated Port twin handwheels (ElevatorTrimWheel & FlapLever) clear aft of Throttle quadrant
-    for anim_name, x_off, r, y, z, label, stripe_mat in (
-        ("ElevatorTrimWheel", .098, .084, -.026, .258, "Trim", "red"),
-        ("FlapLever", .074, .100, .008, .240, "Flap", "alloy"),
-    ):
-        wx = -(fuselage_outer_x(y, z, fuse_bvh) - x_off)
-        points = [(wx, y + r * math.cos(math.tau * i / 64), z + r * math.sin(math.tau * i / 64)) for i in range(65)]
-        wheel_parts = [
-            knurled_handwheel(c, f"{label} handwheel", (wx, y, z), (1, 0, 0), r, .0088, "black",
-                              teeth=int(math.tau * r / .0052), spokes=0, hub_r=0.0),
-            c.tube("Handwheel index stripe", [(wx + .0075, a, b) for _, a, b in points[:16]], .0025, stripe_mat, 2),
-            c.rod("Handwheel hub", (wx - .030, y, z), (wx + .016, y, z), .024, "frame", 32),
-            c.disk("Handwheel hub cap", (wx + .017, y, z), .017, .004, "steel", 32, (1, 0, 0)),
-        ]
-        for i in range(5):
-            a = math.tau * i / 5
-            wheel_parts.append(
-                c.strip("Pressed handwheel spoke", (wx, y, z),
-                        (wx, y + r * .94 * math.cos(a), z + r * .94 * math.sin(a)), .016, .011, "steel")
-            )
-        c.animated_specs.append((anim_name, wheel_parts, (wx, y, z), None))
-
-    sx_sp = -(fuselage_outer_x(-.009, 0.248, fuse_bvh) - 0.064)
-    c.disk("Trim chain sprocket", (sx_sp, -.009, .248), .028, .012, "steel", 24, (1, 0, 0))
-    for k in range(12):
-        ang = k * math.tau / 12
-        c.box("Sprocket tooth", (sx_sp, -.009 + .029 * math.cos(ang), .248 + .029 * math.sin(ang)),
-              (.008, .005, .005), "steel", .001)
-    for dy_c in (-.024, .024):
-        c.tube("Trim chain run", [(sx_sp, -.009 + dy_c, .242), (sx_sp - .006, -.009 + dy_c, .052)],
-               .0042, "steel", 2)
-    c.box("Chain guard box", (sx_sp - .004, -.009, .036), (.024, .072, .056), "frame", .004)
-
-    c.placard_side("Trim", -(fuselage_outer_x(-.150, .345, fuse_bvh) - .024), -.150, .345, .090, .0237, normal_x=1.0)
-    px_fl = -(fuselage_outer_x(.020, .362, fuse_bvh) - .024)
-    c.placard_side("Flap", px_fl, .020, .362, .090, .0237, normal_x=1.0)
+    # Concentric Port twin handwheels (ElevatorTrimWheel inboard, FlapLever outboard) on one common shaft
+    build_bf109_concentric_handwheels(
+        c,
+        lambda y, z: fuselage_outer_x(y, z, fuse_bvh),
+        pedestal_mat="paint",
+        wheel_mat="frame",
+        red_rim_stripe=False,
+    )
 
     # Lower sill-height Port Throttle Quadrant + animated ThrottleLever + prop-pitch rocker + Radiator lever
     tx_q = -(fuselage_outer_x(.22, .30, fuse_bvh) - .066)
@@ -2065,12 +2038,12 @@ def build_sidewalls(c: Bf109ShowcaseCockpit, ext: dict) -> None:
 
     for i in range(2):
         cable_loom(c, "Port wiring loom", [
-            (-.282, .491, .250 + i * .026), (-.288, .308, .184 + i * .026),
-            (-.295, .030, .146 + i * .026), (-.282, -.43, .160 + i * .026),
+            (-.288, .491, .235 + i * .022), (-.312, .308, .125 + i * .022),
+            (-.334, .030, .052 + i * .020), (-.318, -.43, .062 + i * .020),
         ], strands=4, r=.0025, mat_key="rubber", up=(1.0, 0.0, 0.0))
-    mp_x = -(fuselage_outer_x(-.25, .20, fuse_bvh) - .036)
-    c.box("Port map case", (mp_x, -.255, .205), (.040, .145, .122), "paint", .006)
-    c.box("Port map case rim", (mp_x + .004, -.255, .268), (.044, .148, .010), "frame", .003)
+    mp_x = -(fuselage_outer_x(-.295, .295, fuse_bvh) - .036)
+    c.box("Port map case", (mp_x, -.295, .295), (.038, .145, .118), "paint", .006)
+    c.box("Port map case rim", (mp_x + .004, -.295, .356), (.042, .148, .010), "frame", .003)
 
     # Starboard recessed Bordnetz Electrical Breaker Panel (no protruding steel wire guard hoops!)
     bx_w = fuselage_outer_x(.220, .276, fuse_bvh) - .052
