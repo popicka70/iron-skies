@@ -10,6 +10,11 @@
   "aeroTable": "aero.csv",
   "emptyMassKg": 5200.0,
   "fuelMassKg": 1900.0,
+  "intactFuelMassShift": false,
+  "fuelTanks": [
+    {"name": "Forward Fuselage J2", "arm": [1.1, 0.0, 0.0], "capacityKg": 950.0, "drainGroup": 0, "zoneIndex": 0, "selfSealing": true},
+    {"name": "Rear Fuselage J2", "arm": [-1.1, 0.0, 0.0], "capacityKg": 950.0, "drainGroup": 0, "zoneIndex": 0, "selfSealing": true}
+  ],
   "wingAreaM2": 26.4,
   "wingSpanM": 14.41,
   "meanChordM": 1.832,

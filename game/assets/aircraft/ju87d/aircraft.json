@@ -7,24 +7,8 @@
   "fuelMassKg": 800.0,
   "fixedPayloadKg": 700.0,
   "fuelTanks": [
-    {
-      "name": "Port Wing",
-      "arm": [
-        -0.15,
-        -1.15,
-        0.25
-      ],
-      "capacityKg": 400.0
-    },
-    {
-      "name": "Starboard Wing",
-      "arm": [
-        -0.15,
-        1.15,
-        0.25
-      ],
-      "capacityKg": 400.0
-    }
+    {"name": "Port Wing", "arm": [-0.15, -1.15, 0.25], "capacityKg": 400.0, "drainGroup": 0, "zoneIndex": 1, "selfSealing": true},
+    {"name": "Starboard Wing", "arm": [-0.15, 1.15, 0.25], "capacityKg": 400.0, "drainGroup": 0, "zoneIndex": 2, "selfSealing": true}
   ],
   "wingAreaM2": 33.6,
   "wingSpanM": 15.0,

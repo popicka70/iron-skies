@@ -7,16 +7,8 @@
   "fuelMassKg": 305.0,
   "fixedPayloadKg": 260.0,
   "fuelTanks": [
-    {
-      "name": "InnerLeft",
-      "arm": [0.10, -1.10, 0.35],
-      "capacityKg": 152.5
-    },
-    {
-      "name": "InnerRight",
-      "arm": [0.10, 1.10, 0.35],
-      "capacityKg": 152.5
-    }
+    {"name": "InnerLeft", "arm": [0.1, -1.1, 0.35], "capacityKg": 152.5, "drainGroup": 0, "zoneIndex": 1, "selfSealing": true},
+    {"name": "InnerRight", "arm": [0.1, 1.1, 0.35], "capacityKg": 152.5, "drainGroup": 0, "zoneIndex": 2, "selfSealing": true}
   ],
   "wingAreaM2": 17.15,
   "wingSpanM": 10.00,

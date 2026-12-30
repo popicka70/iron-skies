@@ -5,6 +5,14 @@
   "aeroTable": "aero.csv",
   "emptyMassKg": 6500,
   "fuelMassKg": 1650,
+  "intactFuelMassShift": false,
+  "fuelTanks": [
+    {"name": "Center Fuselage", "arm": [0.0, 0.0, 0.0], "capacityKg": 450.0, "drainGroup": 1, "zoneIndex": 0, "selfSealing": true},
+    {"name": "Port Inner Wing", "arm": [0.0, -1.6, 0.0], "capacityKg": 400.0, "drainGroup": 2, "zoneIndex": 1, "selfSealing": true},
+    {"name": "Starboard Inner Wing", "arm": [0.0, 1.6, 0.0], "capacityKg": 400.0, "drainGroup": 2, "zoneIndex": 2, "selfSealing": true},
+    {"name": "Port Outer Wing", "arm": [0.0, -3.45, 0.0], "capacityKg": 200.0, "drainGroup": 0, "zoneIndex": 1, "selfSealing": true},
+    {"name": "Starboard Outer Wing", "arm": [0.0, 3.45, 0.0], "capacityKg": 200.0, "drainGroup": 0, "zoneIndex": 2, "selfSealing": true}
+  ],
   "wingAreaM2": 42.18,
   "wingSpanM": 16.51,
   "meanChordM": 2.76,

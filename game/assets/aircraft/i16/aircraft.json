@@ -7,16 +7,7 @@
   "fuelMassKg": 192.0,
   "fixedPayloadKg": 230.0,
   "fuelTanks": [
-    {
-      "name": "ForwardFuselage",
-      "arm": [
-        0.18,
-        0.0,
-        0.06
-      ],
-      "capacityKg": 192.0,
-      "drainGroup": 0
-    }
+    {"name": "ForwardFuselage", "arm": [0.18, 0.0, 0.06], "capacityKg": 192.0, "drainGroup": 0, "zoneIndex": 0, "selfSealing": false}
   ],
   "wingAreaM2": 14.54,
   "wingSpanM": 9.0,

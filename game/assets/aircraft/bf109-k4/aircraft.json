@@ -5,6 +5,11 @@
   "aeroTable": "aero.csv",
   "emptyMassKg": 2880.0,
   "fuelMassKg": 482.0,
+  "intactFuelMassShift": false,
+  "fuelTanks": [
+    {"name": "Main Fuselage", "arm": [0.15, 0.0, 0.0], "capacityKg": 362.0, "drainGroup": 0, "zoneIndex": 0, "selfSealing": true},
+    {"name": "Aft Fuselage Aux", "arm": [-0.4525, 0.0, 0.0], "capacityKg": 120.0, "drainGroup": 0, "zoneIndex": 0, "selfSealing": true}
+  ],
   "wingAreaM2": 16.08,
   "wingSpanM": 9.92,
   "meanChordM": 1.62,

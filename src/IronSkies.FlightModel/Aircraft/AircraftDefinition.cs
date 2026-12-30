@@ -30,6 +30,9 @@ public sealed class AircraftDefinition
     /// <summary>Measured hit volumes from the optional <c>damage.json</c>; null keeps the generic layout.</summary>
     public DamageVolumeOverride[]? DamageVolumes { get; init; }
 
+    /// <summary>Optional typed subsystem hit volumes (radiator, coolant header, oil cooler, oil tank) from <c>damage.json</c> (Spec 0158).</summary>
+    public DamageSubSystemVolumeOverride[]? DamageSubSystemVolumes { get; init; }
+
     /// <summary>WW2 airframe structural archetype governing bending, torsion, and fatigue curves (Spec 0157).</summary>
     public StructuralArchetype StructuralArchetype { get; init; } = StructuralArchetype.SingleSparMetal;
 

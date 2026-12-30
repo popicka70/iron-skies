@@ -7,11 +7,7 @@
   "fuelMassKg": 296.0,
   "fixedPayloadKg": 294.0,
   "fuelTanks": [
-    {
-      "name": "Main",
-      "arm": [-0.45, 0.0, 0.3],
-      "capacityKg": 296.0
-    }
+    {"name": "Main", "arm": [-0.45, 0.0, 0.3], "capacityKg": 296.0, "drainGroup": 0, "zoneIndex": 0, "selfSealing": true}
   ],
   "wingAreaM2": 16.05,
   "wingSpanM": 9.92,

@@ -8,6 +8,13 @@
   "aeroTable": "aero.csv",
   "emptyMassKg": 10900.0,
   "fuelMassKg": 2600.0,
+  "intactFuelMassShift": false,
+  "fuelTanks": [
+    {"name": "Port Inboard Mareng Cell", "arm": [0.0, -2.25, 0.0], "capacityKg": 800.0, "drainGroup": 1, "zoneIndex": 1, "selfSealing": true},
+    {"name": "Starboard Inboard Mareng Cell", "arm": [0.0, 2.25, 0.0], "capacityKg": 800.0, "drainGroup": 1, "zoneIndex": 2, "selfSealing": true},
+    {"name": "Port Outboard Mareng Cell", "arm": [0.0, -4.35, 0.0], "capacityKg": 500.0, "drainGroup": 0, "zoneIndex": 1, "selfSealing": true},
+    {"name": "Starboard Outboard Mareng Cell", "arm": [0.0, 4.35, 0.0], "capacityKg": 500.0, "drainGroup": 0, "zoneIndex": 2, "selfSealing": true}
+  ],
   "wingAreaM2": 61.1,
   "wingSpanM": 21.641,
   "meanChordM": 2.823,

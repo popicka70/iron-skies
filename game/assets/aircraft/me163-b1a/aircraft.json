@@ -12,6 +12,12 @@
   "emptyMassKg": 1905.0,
   "fuelMassKg": 2010.0,
   "fixedPayloadKg": 395.0,
+  "intactFuelMassShift": false,
+  "fuelTanks": [
+    {"name": "Fuselage T-Stoff", "arm": [0.046, 0.0, 0.0], "capacityKg": 1550.0, "drainGroup": 0, "zoneIndex": 0, "selfSealing": false},
+    {"name": "Port Wing C-Stoff", "arm": [-0.155, -1.3, 0.0], "capacityKg": 230.0, "drainGroup": 0, "zoneIndex": 1, "selfSealing": false},
+    {"name": "Starboard Wing C-Stoff", "arm": [-0.155, 1.3, 0.0], "capacityKg": 230.0, "drainGroup": 0, "zoneIndex": 2, "selfSealing": false}
+  ],
   "wingAreaM2": 19.60,
   "wingSpanM": 9.33,
   "meanChordM": 2.10,

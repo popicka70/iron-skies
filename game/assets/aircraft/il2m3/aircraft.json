@@ -7,36 +7,9 @@
   "fuelMassKg": 535.0,
   "fixedPayloadKg": 1100.0,
   "fuelTanks": [
-    {
-      "name": "ForwardArmour",
-      "arm": [
-        0.45,
-        0.0,
-        0.05
-      ],
-      "capacityKg": 200.0,
-      "drainGroup": 0
-    },
-    {
-      "name": "UnderPilot",
-      "arm": [
-        -0.55,
-        0.0,
-        0.2
-      ],
-      "capacityKg": 185.0,
-      "drainGroup": 0
-    },
-    {
-      "name": "AftFuselage",
-      "arm": [
-        -1.55,
-        0.0,
-        0.05
-      ],
-      "capacityKg": 150.0,
-      "drainGroup": 1
-    }
+    {"name": "ForwardArmour", "arm": [0.45, 0.0, 0.05], "capacityKg": 200.0, "drainGroup": 0, "zoneIndex": 0, "selfSealing": true},
+    {"name": "UnderPilot", "arm": [-0.55, 0.0, 0.2], "capacityKg": 185.0, "drainGroup": 0, "zoneIndex": 0, "selfSealing": true},
+    {"name": "AftFuselage", "arm": [-1.55, 0.0, 0.05], "capacityKg": 150.0, "drainGroup": 1, "zoneIndex": 0, "selfSealing": true}
   ],
   "wingAreaM2": 38.5,
   "wingSpanM": 14.6,

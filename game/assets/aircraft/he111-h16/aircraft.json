@@ -8,6 +8,14 @@
   "aeroTable": "aero.csv",
   "emptyMassKg": 8680.0,
   "fuelMassKg": 5320.0,
+  "intactFuelMassShift": false,
+  "fuelTanks": [
+    {"name": "Fuselage Bomb-Bay Aux", "arm": [0.0, 0.0, 0.0], "capacityKg": 2820.0, "drainGroup": 0, "zoneIndex": 0, "selfSealing": true},
+    {"name": "Port Inboard Wing Main", "arm": [0.0, -1.95, 0.0], "capacityKg": 850.0, "drainGroup": 2, "zoneIndex": 1, "selfSealing": true},
+    {"name": "Starboard Inboard Wing Main", "arm": [0.0, 1.95, 0.0], "capacityKg": 850.0, "drainGroup": 2, "zoneIndex": 2, "selfSealing": true},
+    {"name": "Port Outboard Wing Aux", "arm": [0.0, -3.95, 0.0], "capacityKg": 400.0, "drainGroup": 1, "zoneIndex": 1, "selfSealing": true},
+    {"name": "Starboard Outboard Wing Aux", "arm": [0.0, 3.95, 0.0], "capacityKg": 400.0, "drainGroup": 1, "zoneIndex": 2, "selfSealing": true}
+  ],
   "wingAreaM2": 87.6,
   "wingSpanM": 22.6,
   "meanChordM": 3.88,

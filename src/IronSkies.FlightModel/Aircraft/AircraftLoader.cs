@@ -207,6 +207,7 @@ public static class AircraftLoader
             FuelTanks = ParseFuelTanks(dto.FuelTanks),
             IntactFuelMassShift = dto.IntactFuelMassShift ?? true,
             DamageVolumes = damageProfile is { } dp ? dp.Volumes : null,
+            DamageSubSystemVolumes = damageProfile is { } dpSub ? dpSub.SubSystemVolumes : null,
             StructuralArchetype = structuralArchetype,
             DavisWingOverride = davisWingOverride,
             CableRedundancy = cableRedundancy,
