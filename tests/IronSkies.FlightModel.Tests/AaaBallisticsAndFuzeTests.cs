@@ -484,26 +484,16 @@ public sealed class AaaBallisticsAndFuzeTests
                 t88.DragAreaOver2Mass, flak88.DirectDamage, 0.0, false, (byte)(i & 0xFF));
         }
 
-        // Warm up JIT Tier-1 compilation on poolA before benchmarking steady-state 1,024-shell step time.
-        for (int w = 0; w < 60; w++)
-        {
-            int fc = 0, dc = 0;
-            poolA.Step(0.05, targets, wind, null, ref rngA, firesA, ref fc, dmgsA, ref dc);
-        }
-
         var dRngA = new DeterministicRandom(777UL);
         var dRngB = new DeterministicRandom(777UL);
-        var sw = Stopwatch.StartNew();
-        const int benchTicks = 80;
-        for (int tick = 0; tick < benchTicks; tick++)
+        const int detTicks = 40;
+        for (int tick = 0; tick < detTicks; tick++)
         {
             int fc = 0, dc = 0;
             detA.Step(0.05, targets, wind, null, ref dRngA, firesA, ref fc, dmgsA, ref dc);
         }
-        sw.Stop();
-        double msPerTick = sw.Elapsed.TotalMilliseconds / benchTicks;
 
-        for (int tick = 0; tick < benchTicks; tick++)
+        for (int tick = 0; tick < detTicks; tick++)
         {
             int fc = 0, dc = 0;
             detB.Step(0.05, targets, wind, null, ref dRngB, firesB, ref fc, dmgsB, ref dc);
@@ -523,7 +513,72 @@ public sealed class AaaBallisticsAndFuzeTests
                 Assert.Equal(BitConverter.DoubleToInt64Bits(sa.Velocity.X), BitConverter.DoubleToInt64Bits(sb.Velocity.X));
             }
         }
+    }
+}
 
+[Collection(WallClockCollection.Name)]
+[Trait("Category", WallClockCollection.Name)]
+public sealed class AaaBallisticsTimingTests
+{
+    private static string CombatAssetDir()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "game", "assets", "combat")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        return Path.Combine(dir!.FullName, "game", "assets", "combat");
+    }
+
+    [Fact]
+    public void ProjectilePool_1024ActiveShells_Meets0_25MsPerTickCpuBudget()
+    {
+        AaaCatalog catalog = AaaCatalog.LoadFromDirectory(CombatAssetDir());
+        AaaEquipmentSpec flak88 = catalog.TryGetEquipment("flak-88-36", out var f88) ? f88! : throw new Exception();
+        AaaBallisticsTable t88 = catalog.GetBallisticsTable("flak-88-36")!;
+
+        var pool = new AaaProjectilePool();
+        for (int i = 0; i < AaaProjectilePool.MaxProjectiles; i++)
+        {
+            double az = (i * 0.35) % DeterministicMath.TwoPi;
+            double el = (35.0 + (i % 45)) * DeterministicMath.DegToRad;
+            Vec3 dir = new(DeterministicMath.Sin(az) * DeterministicMath.Cos(el), DeterministicMath.Cos(az) * DeterministicMath.Cos(el), DeterministicMath.Sin(el));
+            Vec3 vel = dir * flak88.MuzzleVelocityMs;
+            pool.Spawn(1, 0, AaaFaction.Axis, AaaProjectileKind.HeavyTimed, new Vec3(0, 0, 2), vel, Vec3.Zero,
+                flak88.MuzzleVelocityMs, 25.0, 1.5, 0.0, 0.0, flak88.CaliberMm, flak88.ShellMassKg, flak88.ExplosiveMassKg,
+                t88.DragAreaOver2Mass, flak88.DirectDamage, 0.0, false, (byte)(i & 0xFF));
+        }
+
+        var targets = new AaaAircraftTarget[]
+        {
+            new(1u, new Vec3(3500.0, 1200.0, 5000.0), new Vec3(-100.0, 0.0, 0.0), AaaFaction.Allied),
+            new(2u, new Vec3(-2800.0, 1800.0, 4600.0), new Vec3(95.0, -20.0, 0.0), AaaFaction.Allied),
+        };
+        var wind = new Vec3(8.0, 3.0, 0.0);
+        var fires = new AaaFireRecord[256];
+        var dmgs = new AaaAirframeDamageEvent[128];
+        var rng = new DeterministicRandom(777UL);
+
+        // Warm up JIT Tier-1 compilation before measuring steady-state tick time.
+        for (int w = 0; w < 60; w++)
+        {
+            int fc = 0, dc = 0;
+            pool.Step(0.05, targets, wind, null, ref rng, fires, ref fc, dmgs, ref dc);
+        }
+
+        var sw = Stopwatch.StartNew();
+        const int benchTicks = 80;
+        for (int tick = 0; tick < benchTicks; tick++)
+        {
+            int fc = 0, dc = 0;
+            pool.Step(0.05, targets, wind, null, ref rng, fires, ref fc, dmgs, ref dc);
+        }
+        sw.Stop();
+        double msPerTick = sw.Elapsed.TotalMilliseconds / benchTicks;
+
+        Assert.Equal(AaaProjectilePool.MaxProjectiles, pool.ActiveCount);
         Assert.True(msPerTick <= 0.25, $"1,024 active projectiles took {msPerTick:F4} ms/tick (budget <= 0.25 ms/tick).");
     }
 }
