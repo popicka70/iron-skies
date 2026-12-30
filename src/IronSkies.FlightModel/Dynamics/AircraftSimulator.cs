@@ -103,7 +103,6 @@ public sealed partial class AircraftSimulator
     private bool _hasPrevAlpha;
 
     private double _appliedDetachedMassKg;
-    private double _overGAccumSeconds;
     private readonly AirframeMassProperties _airframeMassProperties;
 
     /// <summary>Multi-part OBB layout for terminal ballistics (ADR-0020).</summary>
@@ -1076,7 +1075,7 @@ public sealed partial class AircraftSimulator
         }
 
         double flutterIntensity = StructuralEnvelopeEnabled
-            ? EvaluateHighSpeedFlutter(d, easMs, mach, ref cm, ref rollCoef)
+            ? EvaluateHighSpeedFlutter(d, dt, easMs, mach, ref cm, ref rollCoef, ref yawCoef)
             : 0.0;
         if (flutterIntensity > buffetIntensity)
         {
@@ -1191,7 +1190,10 @@ public sealed partial class AircraftSimulator
             double stepLoadG = State.MassKg > 0.0 ? lift / (State.MassKg * gravityMagnitude) : 0.0;
             if (StructuralEnvelopeEnabled)
             {
-                StepStructuralLimits(d, dt, onGround, easMs, airspeed, mach, stepLoadG);
+                StepStructuralLimits(
+                    d, dt, onGround, easMs, airspeed, mach, stepLoadG,
+                    qbar, qbarWing, cl, elevatorAero, omega.X, gravityMagnitude,
+                    useAeroDamage, in damageAero);
             }
             CheckObstacles(previousPosition, q, State.Orientation);
             CheckForestCanopy(onGround, dt);
@@ -1403,167 +1405,6 @@ public sealed partial class AircraftSimulator
         _prevAlphaRad = 0.0;
         _alphaDotFiltered = 0.0;
         _hasPrevAlpha = false;
-    }
-
-    private double EvaluateHighSpeedFlutter(
-        AircraftDefinition d, double easMs, double mach, ref double cm, ref double rollCoef)
-    {
-        if (d.VneIasMs <= 0.0)
-        {
-            return 0.0;
-        }
-
-        double vneRatio = easMs / d.VneIasMs;
-        double machRatio = d.CriticalMachLimit > 0.0 ? mach / d.CriticalMachLimit : 0.0;
-        double stress = DeterministicMath.Max(vneRatio, machRatio);
-        if (stress <= 1.00)
-        {
-            return 0.0;
-        }
-
-        double excess = DeterministicMath.Clamp(stress - 1.00, 0.0, 0.35);
-        double intensity = DeterministicMath.Clamp(excess * 3.5, 0.05, 0.85);
-        double t = _simTime;
-        double oscPitch = 0.65 * DeterministicMath.Sin(t * 53.0)
-            + 0.35 * DeterministicMath.Sin(t * 89.0 + 0.9);
-        double oscRoll = 0.65 * DeterministicMath.Sin(t * 67.0 + 1.7)
-            + 0.35 * DeterministicMath.Sin(t * 101.0 + 2.3);
-        cm += intensity * 0.14 * oscPitch;
-        rollCoef += intensity * 0.09 * oscRoll;
-        if (machRatio > 1.00)
-        {
-            // Severe compressibility Mach tuck nose-down beyond critical Mach limit.
-            cm -= DeterministicMath.Clamp((machRatio - 1.00) * 0.45, 0.0, 0.15);
-        }
-        return intensity;
-    }
-
-    private void StepStructuralLimits(
-        AircraftDefinition d,
-        double dt,
-        bool onGround,
-        double easMs,
-        double airspeed,
-        double mach,
-        double loadG)
-    {
-        if (Crashed || airspeed < 20.0)
-        {
-            return;
-        }
-
-        // V_FE: Flap overspeed jams / tears extended flaps.
-        if (AllowIrreversibleStructuralFailure && d.VfeFlapsMs > 0.0 && _flapPosition > 0.15)
-        {
-            double vfeRatio = easMs / d.VfeFlapsMs;
-            if (vfeRatio > 1.12)
-            {
-                double rate = 0.65 * (vfeRatio - 1.10) * dt;
-                AirframeDamage.DamagePart(AirframePartId.FlapL, rate * 1.05);
-                AirframeDamage.DamagePart(AirframePartId.FlapR, rate);
-            }
-        }
-
-        // V_LE: Gear overspeed in flight tears/collapses extended landing gear.
-        if (AllowIrreversibleStructuralFailure && d.VleGearMs > 0.0
-            && _hasRetractableGear && _gearPosition > 0.25 && !onGround)
-        {
-            double vleRatio = easMs / d.VleGearMs;
-            if (vleRatio > 1.18)
-            {
-                double rate = 0.60 * (vleRatio - 1.15) * dt;
-                AirframeDamage.DamagePart(AirframePartId.GearMainL, rate * 1.05);
-                AirframeDamage.DamagePart(AirframePartId.GearMainR, rate);
-                AirframeDamage.DamagePart(AirframePartId.GearTailOrNose, rate * 0.85);
-                if (AirframeDamage.IsDetached(AirframePartId.GearMainL)
-                    || AirframeDamage.IsDetached(AirframePartId.GearMainR))
-                {
-                    for (int i = 0; i < _gearLegCollapsed.Length; i++)
-                    {
-                        if (!_gearLegCollapsed[i])
-                        {
-                            CollapseGearLeg(i);
-                        }
-                    }
-                }
-            }
-        }
-
-        // V_NE / M_crit_limit: 3-stage overspeed flutter fatigue -> control tear -> wing/tail failure.
-        if (d.VneIasMs > 0.0)
-        {
-            double vneRatio = easMs / d.VneIasMs;
-            double machRatio = d.CriticalMachLimit > 0.0 ? mach / d.CriticalMachLimit : 0.0;
-            double stress = DeterministicMath.Max(vneRatio, machRatio);
-            if (stress > 1.00)
-            {
-                AirframeDamage.SetOverstress(stress - 1.00);
-                AirframeDamage.AddFlutterFatigue((stress - 1.00) * dt * 0.45);
-            }
-            else
-            {
-                AirframeDamage.SetOverstress(0.0);
-                AirframeDamage.DecayFlutterFatigue(dt * 0.25);
-            }
-
-            if (AllowIrreversibleStructuralFailure && !onGround)
-            {
-                if (stress > 1.08)
-                {
-                    double wear = 0.35 * (stress - 1.06) * dt;
-                    AirframeDamage.DamagePart(AirframePartId.AileronL, wear * 1.05);
-                    AirframeDamage.DamagePart(AirframePartId.AileronR, wear);
-                    AirframeDamage.DamagePart(AirframePartId.ElevatorL, wear * 0.80);
-                    AirframeDamage.DamagePart(AirframePartId.ElevatorR, wear * 0.80);
-                }
-
-                if (stress > 1.18 || AirframeDamage.FlutterFatigue >= 1.0)
-                {
-                    if (!AirframeDamage.IsDetached(AirframePartId.WingOuterL))
-                    {
-                        AirframeDamage.DetachPart(AirframePartId.WingOuterL);
-                    }
-                    else if (stress > 1.28)
-                    {
-                        AirframeDamage.DetachPart(AirframePartId.TailplaneL);
-                    }
-                }
-            }
-        }
-
-        // Over-G structural overload, weakened linearly by inner-wing spar damage.
-        if (!onGround && d.LimitLoadPositiveG > 0.0 && airspeed > 35.0)
-        {
-            double sparL = AirframeDamage.GetIntegrity(AirframePartId.WingInnerL);
-            double sparR = AirframeDamage.GetIntegrity(AirframePartId.WingInnerR);
-            double minSpar = DeterministicMath.Min(sparL, sparR);
-            double sparScale = 0.45 + 1.05 * minSpar;
-            double ultPos = d.LimitLoadPositiveG * sparScale;
-            double ultNeg = d.LimitLoadNegativeG < 0.0
-                ? d.LimitLoadNegativeG * sparScale
-                : -100.0;
-
-            bool overG = loadG > ultPos || loadG < ultNeg;
-            if (overG)
-            {
-                _overGAccumSeconds += dt;
-                bool immediateSnap = loadG > ultPos * 1.25 || loadG < ultNeg * 1.25;
-                if (AllowIrreversibleStructuralFailure && (_overGAccumSeconds >= 0.10 || immediateSnap))
-                {
-                    bool snapLeft = sparL <= sparR;
-                    bool innerSnap = minSpar < 0.75 || loadG > ultPos * 1.18 || loadG < ultNeg * 1.18;
-                    AirframePartId failPart = innerSnap
-                        ? (snapLeft ? AirframePartId.WingInnerL : AirframePartId.WingInnerR)
-                        : (snapLeft ? AirframePartId.WingOuterL : AirframePartId.WingOuterR);
-                    AirframeDamage.DetachPart(failPart);
-                    _overGAccumSeconds = 0.0;
-                }
-            }
-            else
-            {
-                _overGAccumSeconds = DeterministicMath.Max(0.0, _overGAccumSeconds - dt * 2.0);
-            }
-        }
     }
 
     private static bool SlipstreamReachesTail(EngineDefinition engine) =>

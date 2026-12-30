@@ -16,6 +16,7 @@ public sealed partial class AircraftSimulator
         _fuselageHalfWidthY = AirframePartHierarchy.ResolveFuselageHalfWidthY(layout);
         _wingOuterStartY = AirframePartHierarchy.ResolveWingOuterStartY(definition, layout);
         InitializeDamageAeroGeometry(definition, layout);
+        InitializeStructuralLoadGeometry(definition, layout);
     }
 
     private void ProcessDetachmentChanges(Quat q, Vec3 position, Vec3 velocityEnu, ICombatFrame? combatFrame)
