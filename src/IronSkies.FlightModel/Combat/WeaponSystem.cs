@@ -514,7 +514,7 @@ public sealed class WeaponSystem
                     if (!BallisticHitResolver.ResolveProjectileHit(
                         previous, projectile.Position, projectile,
                         target.Position, target.Orientation, layout, airframe,
-                        ref _random, out Vec3 impactWorld))
+                        ref _random, out Vec3 impactWorld, target.Stores))
                     {
                         continue;
                     }
