@@ -206,7 +206,7 @@ public sealed partial class AircraftSimulator
                         1 => AirframePartId.WingInnerR,
                         _ => AirframePartId.FuselageFront,
                     };
-                    AirframeDamage.DamagePart(host, 0.06, holeAreaM2: 0.035, petalFactor: 2.0);
+                    AirframeDamage.DamagePart(host, 0.015, holeAreaM2: 0.018, petalFactor: 1.8);
                 }
             }
         }

@@ -1,6 +1,6 @@
 # 0159 — Multi-zone aircraft fire, burn-through & historical countermeasures
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-30
 **Area:** flight-model, combat, aircraft data
 
@@ -97,11 +97,11 @@ $$C_{\text{th},p}\frac{dT_p}{dt} = \dot{Q}_{\max,p}\,I_k\,\psi_{\text{slip}}(\be
 
 ## Plan
 
-1. [ ] Add fire-class enums, preallocated thermal/extinguisher/ammo state arrays, deterministic event flags (`FuelTankUllageExplosion`, `FireIgnited`, `FireExtinguishedByBlowout`, `FireExtinguishedByAgent`, `FirewallBreached`, `AmmoCookOff`), and the bidirectional `ProjectToLegacy` unlatch fix in `src/IronSkies.FlightModel/Aircraft/AirframeDamageState.cs` + new `AirframeFireModel.cs`.
-2. [ ] Implement Antoine vapor-pressure ullage explosion physics, hot-exhaust oil-mist ignition, Jumo 004 tailpipe fire ignition, and nacelle-to-wing-root spatial adjacency propagation (removing `Zone 0` teleport) across `BallisticHitResolver.cs` and `AirframeFireModel.cs`.
-3. [ ] Implement lumped-capacitance thermal ODEs (`_sparTempC`/`_sparMaxTempC`, `_firewallIntegrity`, `_cockpitTempC`, `_ammoTempC`), sideslip plume deflection $\psi_{\text{slip}}(\beta)$, altitude $\phi_{O_2}(h)$, material $k_T(T)$ curves wired into [Spec 0157](0157-control-linkages-structural-load-fatigue-and-flutter.md)'s $R_{b,s}/R_{t,s}$, firewall breach -> `CockpitSmoke` -> pilot `Wounded`/`Killed`, and staggered ammo cook-off.
-4. [ ] Replace infinite `Controls.Extinguish` with finite per-engine `CO2`/`MethylBromide` bottles (`aircraft.json` `extinguisherType`, `extinguisherCharges`, `hasUllageInerting`), fuel-shutoff/feather/cowl-flap starvation, and the anti-exploit Damköhler dive-blowout rule; expose per-engine bottle counts and active discharge timers for [Spec 0160](0160-damage-multiplayer-sync-blasts-visuals-audio-and-ai.md).
-5. [ ] Add comprehensive deterministic unit tests (`AircraftFireAndThermalTests.cs`) covering ullage flammability bands, non-teleporting wing-nacelle spread, thermal spar snap timelines (`1 g` vs `3 g` vs wood vs fabric), permanent aluminum overaging, firewall/pilot injury, anti-exploit dive blowout, finite bottle depletion, `ProjectToLegacy` unlatch, intact bit-identity, and `0 B/tick` allocation.
+1. [x] Add fire-class enums, preallocated thermal/extinguisher/ammo state arrays, deterministic event flags (`FuelTankUllageExplosion`, `FireIgnited`, `FireExtinguishedByBlowout`, `FireExtinguishedByAgent`, `FirewallBreached`, `AmmoCookOff`), and the bidirectional `ProjectToLegacy` unlatch fix in `src/IronSkies.FlightModel/Aircraft/AirframeDamageState.cs` + new `AirframeFireModel.cs` & `AirframeDamageState.Fire.cs`, plus populate all `47` `aircraft.json` files (`extinguisherType`, `extinguisherCharges`, `hasUllageInerting`, `ammoPropellantType`, `deltaDrevesina`).
+2. [x] Implement Antoine vapor-pressure ullage explosion physics, hot-exhaust oil-mist ignition, Jumo 004 tailpipe fire ignition, and nacelle-to-wing-root spatial adjacency propagation (removing `Zone 0` teleport) across `BallisticHitResolver.cs`, `AirframeDamageState.Fire.cs`, `AirframeDamageState.Fluids.cs`, and `AircraftSimulator.Damage.cs`.
+3. [x] Implement lumped-capacitance thermal ODEs (`_sparTempC`/`_sparMaxTempC`, `_firewallIntegrity`/`_firewallTempC`, `_cockpitTempC`, `_ammoTempC`, `_fabricBurnFraction`), sideslip plume deflection $\psi_{\text{slip}}(\beta)$, altitude $\phi_{O_2}(h)$, Stefan-Boltzmann radiation, material $k_T(T)$ curves wired into [Spec 0157](0157-control-linkages-structural-load-fatigue-and-flutter.md)'s $R_{b,s}/R_{t,s}$, `GeodeticFabric` burn-off drag/lift coupling, firewall breach -> `CockpitSmoke` -> pilot `Wounded`/`Killed`, and staggered `WeaponSystem` ammo cook-off.
+4. [x] Replace infinite `Controls.Extinguish` with finite per-engine `CO2`/`MethylBromide` bottles (`Controls.EngineExtinguishMask` + edge-triggered `Extinguish`), fuel-shutoff/feather/cowl-flap starvation, and the anti-exploit Damköhler dive-blowout rule; expose per-engine bottle counts, active discharge timers, fire classes, and thermal telemetry on `AircraftSimulator.Fire.cs` for [Spec 0160](0160-damage-multiplayer-sync-blasts-visuals-audio-and-ai.md).
+5. [x] Add comprehensive deterministic unit tests (`AircraftFireAndThermalTests.cs`) covering ullage flammability bands, non-teleporting wing-nacelle spread, thermal spar snap timelines (`1 g` vs `3 g` vs wood vs *delta-drevesina* vs fabric), permanent aluminum overaging, firewall/pilot injury, anti-exploit dive blowout, finite bottle depletion, `ProjectToLegacy` unlatch, intact bit-identity, and `0 B/tick` allocation.
 
 ## Acceptance and verification
 
@@ -127,9 +127,9 @@ Quantitative pass thresholds:
 
 ## Remaining work
 
-1. Implement Step 1–4 engine-free fire and thermal ODEs once [Spec 0157](0157-control-linkages-structural-load-fatigue-and-flutter.md) (`R_b`/`R_t` hook) and [Spec 0158](0158-fluid-leaks-engine-thermals-and-delayed-seizure.md) (per-tank fuel/shutoff state) interfaces land.
-2. Wire fire classes, continuous intensities, extinguisher discharge plumes, cockpit smoke, and unlatched audio/HUD cues in [Spec 0160](0160-damage-multiplayer-sync-blasts-visuals-audio-and-ai.md).
+1. Wire fire classes, continuous intensities, extinguisher discharge plumes, cockpit smoke, and unlatched audio/HUD cues across rendering, audio, MP sync, and AI in [Spec 0160](0160-damage-multiplayer-sync-blasts-visuals-audio-and-ai.md).
 
 ## Changelog
 
+- 2026-12-30 — Implemented all 5 plan steps (`AirframeFireModel.cs`, `AirframeDamageState.Fire.cs`, `AircraftSimulator.Fire.cs`, `WeaponSystem.cs`, `BallisticHitResolver.cs`, `47/47` `aircraft.json` fire/extinguisher/inerting/propellant metadata, and `AircraftFireAndThermalTests.cs`). Measured: `0 B/tick` allocation under simultaneous multi-zone fires + extinguisher + ammo cook-off; `48/48` bit-identical takeoff goldens; Spitfire Mk IX wing snap `21.35 s` (`3 g`) / `59.81 s` (`1 g`) and permanent overaged `k_T = 0.606 < 0.74`; Wellington fabric burn-off `16.96 s` vs geodetic lattice `57.76 s`; Mosquito vs La-5FN *delta-drevesina* `1.50×`; Zone 0 cockpit lethality `27.84 s`; cordite (`18.38 s`) vs nitrocellulose (`21.13 s`) staggered cook-off; `95%`-full `0/80` vs `40%`-cold-Avgas `71/80` vs `40%`-cold-J2 `0/80` vs Soviet inerted `yak3` `22/200` (`0.15×` prob); dive blowout on fuel-cut external vs `+74.1%` fanned pressurized line; Lancaster Graviner `2 -> 1` extinguish & `sim.Damage.Fire == 0.0` unlatch.
 - 2026-12-30 — Proposed as Pillar 4 of [ADR-0068](../adr/0068-damage-coupled-flight-dynamics-systems-and-fire.md).

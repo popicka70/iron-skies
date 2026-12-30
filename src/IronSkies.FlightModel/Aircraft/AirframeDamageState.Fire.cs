@@ -902,8 +902,8 @@ public sealed partial class AirframeDamageState
     {
         double rhoTerm = 0.90 + 0.10 * DeterministicMath.Sqrt(DeterministicMath.Max(0.20, ctx.AirDensityRatio));
         double speedTerm = 0.90 + 0.10 * DeterministicMath.Min(ctx.IasMs / 115.0, 2.0);
-        double hConv = 0.015 * rhoTerm * speedTerm;
-        double qBase = 22.8 * (0.96 + 0.04 * phiO2);
+        double hConv = 0.014 * rhoTerm * speedTerm;
+        double qBase = 20.5 * (0.96 + 0.04 * phiO2);
         double cTh = AirframeFireModel.SparThermalCapacitanceScale(_structuralArchetype, _deltaDrevesina);
         double rAmb = (_ambientTempC + 273.15) / 673.15;
         double rAmb2 = rAmb * rAmb;
@@ -950,7 +950,7 @@ public sealed partial class AirframeDamageState
             double rCur = (_sparTempC[s] + 273.15) / 673.15;
             double rCur2 = rCur * rCur;
             double rCur4 = rCur2 * rCur2;
-            double radLoss = 19.6 * (rCur4 - rAmb4);
+            double radLoss = 18.0 * (rCur4 - rAmb4);
 
             double dT = (qBase * fanMult * iEff * psiSlip - hConv * (_sparTempC[s] - _ambientTempC) - radLoss) / cTh;
             ApplySparTemperature(s, _sparTempC[s] + dT * dt);

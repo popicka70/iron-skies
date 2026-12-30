@@ -387,23 +387,33 @@ public static class AirframeFireModel
             return 1.0;
         }
 
-        const double tenDegRad = 10.0 * DeterministicMath.DegToRad;
+        const double deadbandRad = 2.5 * DeterministicMath.DegToRad;
+        const double fullSlipSpanRad = (10.0 - 2.5) * DeterministicMath.DegToRad;
         if (side == 0)
         {
-            double tCenter = DeterministicMath.Clamp(DeterministicMath.Abs(betaRad) / tenDegRad, 0.0, 1.0);
+            double absBeta = DeterministicMath.Abs(betaRad);
+            if (absBeta <= deadbandRad)
+            {
+                return 1.0;
+            }
+            double tCenter = DeterministicMath.Clamp((absBeta - deadbandRad) / fullSlipSpanRad, 0.0, 1.0);
             return 1.0 - 0.55 * tCenter;
         }
 
         // side == -1 (port): beta > 0 pushes flame outboard (-Y, away from fuselage) -> awayRad = +beta > 0.
         // side == +1 (starboard): beta < 0 pushes flame outboard (+Y, away from fuselage) -> awayRad = -beta > 0.
         double awayRad = -side * betaRad;
-        if (awayRad >= 0.0)
+        if (DeterministicMath.Abs(awayRad) <= deadbandRad)
         {
-            double t = DeterministicMath.Clamp(awayRad / tenDegRad, 0.0, 1.0);
+            return 1.0;
+        }
+        if (awayRad > 0.0)
+        {
+            double t = DeterministicMath.Clamp((awayRad - deadbandRad) / fullSlipSpanRad, 0.0, 1.0);
             return 1.0 - 0.70 * t;
         }
 
-        double tIn = DeterministicMath.Clamp((-awayRad) / tenDegRad, 0.0, 1.0);
+        double tIn = DeterministicMath.Clamp((-awayRad - deadbandRad) / fullSlipSpanRad, 0.0, 1.0);
         return 1.0 + 0.35 * tIn;
     }
 
@@ -470,8 +480,8 @@ public static class AirframeFireModel
         {
             StructuralArchetype.SingleSparMetal => 1.00,
             StructuralArchetype.MultiSparMetal => 1.30,
-            StructuralArchetype.HeavyTrussBomber => 2.55,
-            StructuralArchetype.GeodeticFabric => 2.25,
+            StructuralArchetype.HeavyTrussBomber => 2.35,
+            StructuralArchetype.GeodeticFabric => 1.95,
             StructuralArchetype.WoodMonocoque => 1.40,
             StructuralArchetype.LightAlloy => 0.80,
             StructuralArchetype.EarlyJet => 1.25,
