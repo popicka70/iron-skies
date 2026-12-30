@@ -1,6 +1,6 @@
 # ADR-0035: Destructible integrated air defence (AAA, radars, searchlights and fire-control equipment)
 
-- **Status:** Accepted
+- **Status:** Accepted (§1–§5 extended and refined by [ADR-0069](0069-realistic-ww2-aaa-fire-control-and-ballistics.md))
 - **Date:** 2026-12-20
 - **Area:** combat, ai, world, rendering, audio, net
 - **Related:** [ADR-0001](0001-engine-and-language.md) (engine-free core),
@@ -79,3 +79,7 @@ Authentic 1940–1945 air defence requires a degradable **sensor-to-shooter netw
 - Unifies fixed ground sites, flak trains/SPAA ([ADR-0033](0033-destructible-ground-vehicles-and-trains.md)), and naval AAA ([ADR-0034](0034-destructible-maritime-vessels-and-submarines.md)) under one ballistic and damage model.
 - Keeps strict CPU (`<= 0.4 ms/tick`), GPU (`<= 0.5 ms`), allocation (`0 B/tick`), and wire (`Channel 2` sparse state + `<= 18 B` fire events) budgets.
 - Cleanly defers electronic countermeasures (*Window*/chaff clouds, *Düppel*, airborne radar-homing receivers) to later specs reading `AaaBatteryModel` sensor state.
+
+## Note (2026-12-30): Extended and refined by ADR-0069
+
+[ADR-0069](0069-realistic-ww2-aaa-fire-control-and-ballistics.md) ([Specs 0161–0164](../specs/0161-aaa-atmospheric-ballistics-fuzes-and-obb-shrapnel.md)) preserves the destructible site/unit catalog, sensor-degradation tactical loop, crew suppression, `TypeAaaSiteState = 32`, and `--no-aaa` opt-out established here while replacing timer-only bursts and light-AAA hitscan rolls with physical 3-DOF ISA/G1 shell flight (`AaaProjectilePool`), mechanical/date-gated VT/*Zerleger* fuzes, Poisson $1/r^2$ OBB fragmentation, noisy-measurement director filters with `t_dead + t_flight` prediction and real turret slew/zenith limits, light-AAA human tracking/range-estimation error + mobile SPAA/train/naval mounts, synchronized `flak_burst.gdshader` visuals (retiring synthetic cosmetic flak), `TypeAaaBallisticEvent = 58`, Soviet PVO/USN catalog entries, procedural airfield rings, and aperiodic bomber flak-evasion AI.
