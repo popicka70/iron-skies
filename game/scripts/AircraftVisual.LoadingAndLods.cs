@@ -283,27 +283,19 @@ public sealed partial class AircraftVisual : Node3D
     private void ResolveNodes()
     {
         _propellers.Clear();
-        _propBladeGroups.Clear();
+        _lodPropellerRigs.Clear();
         _propBladeNodeSet.Clear();
-        foreach (string name in new[] { "Propeller", "PropellerL", "PropellerR", "PropellerL1", "PropellerR1", "PropellerL2", "PropellerR2" })
+        Array.Clear(_propSpinAngles);
+        if (_model is not null)
         {
-            if (FindChild(name, true, false) is Node3D propeller)
+            foreach (string name in FleetExhaustAndPropModel.PropellerContractNames)
             {
-                _propellers.Add(propeller);
-                var blades = new List<Node3D>();
-                if (!_isJet && _aircraftId != "spitfire-mk9")
+                if (_model.FindChild(name, true, false) is Node3D propeller)
                 {
-                    foreach (Node child in propeller.GetChildren())
-                    {
-                        if (child is Node3D child3D && FleetExhaustAndPropModel.IsPropellerBladeNodeName(child3D.Name))
-                        {
-                            blades.Add(child3D);
-                            _propBladeNodeSet.Add(child3D);
-                        }
-                    }
+                    _propellers.Add(propeller);
                 }
-                _propBladeGroups.Add(blades.ToArray());
             }
+            BindLodPropellers(_model);
         }
         _flapLeft = FindChild("FlapL", true, false) as Node3D;
         _flapRight = FindChild("FlapR", true, false) as Node3D;
@@ -751,6 +743,45 @@ public sealed partial class AircraftVisual : Node3D
         }
     }
 
+    private void BindLodPropellers(Node3D lodRoot)
+    {
+        int engineCount = _propellers.Count;
+        if (engineCount == 0)
+        {
+            return;
+        }
+
+        bool hideBladesSeparately = FleetExhaustAndPropModel.ShouldHidePropellerBladesSeparateFromHub(_aircraftId, _isJet);
+        var lodProps = new Node3D?[engineCount];
+        var lodBlades = new Node3D[engineCount][];
+        for (int i = 0; i < engineCount; i++)
+        {
+            Node3D? prop = ReferenceEquals(lodRoot, _model)
+                ? _propellers[i]
+                : lodRoot.FindChild(_propellers[i].Name, true, false) as Node3D;
+            lodProps[i] = prop;
+            if (prop is not null && hideBladesSeparately)
+            {
+                var blades = new List<Node3D>();
+                foreach (Node child in prop.GetChildren())
+                {
+                    if (child is Node3D child3D && FleetExhaustAndPropModel.IsPropellerBladeNodeName(child3D.Name))
+                    {
+                        blades.Add(child3D);
+                        _propBladeNodeSet.Add(child3D);
+                    }
+                }
+                lodBlades[i] = blades.Count > 0 ? blades.ToArray() : Array.Empty<Node3D>();
+            }
+            else
+            {
+                lodBlades[i] = Array.Empty<Node3D>();
+            }
+        }
+
+        _lodPropellerRigs.Add(new LodPropellerRig(lodProps, lodBlades));
+    }
+
     private void LoadLodLevel(int level)
     {
         string path = $"res://assets/aircraft/{_aircraftId}/model/{_aircraftId}_lod{level}.glb";
@@ -767,6 +798,7 @@ public sealed partial class AircraftVisual : Node3D
         AddChild(lod);
         _lods.Add(lod);
         DiscoverCrewStationExteriorNodes(lod, clearExisting: false);
+        BindLodPropellers(lod);
         BindGearRig(lod);
         BindLiberatorBallTurret(lod);
         if (_useShowcaseExterior)
@@ -779,8 +811,12 @@ public sealed partial class AircraftVisual : Node3D
             BindFleetControlRig(lod);
         }
 
-        float begin = level == 1 ? 140.0f : 500.0f;
-        float end = level == 1 ? 520.0f : 1700.0f;
+        float begin = level == 1
+            ? FleetExhaustAndPropModel.Lod1VisibilityBeginM
+            : FleetExhaustAndPropModel.Lod2VisibilityBeginM;
+        float end = level == 1
+            ? FleetExhaustAndPropModel.Lod1VisibilityEndM
+            : FleetExhaustAndPropModel.Lod2VisibilityEndM;
         foreach (Node node in lod.FindChildren("*", "MeshInstance3D", true, false))
         {
             if (node is not MeshInstance3D mesh)
@@ -853,7 +889,7 @@ public sealed partial class AircraftVisual : Node3D
     {
         instance.VisibilityRangeBegin = begin;
         instance.VisibilityRangeEnd = end;
-        instance.VisibilityRangeBeginMargin = 30.0f;
+        instance.VisibilityRangeBeginMargin = begin > 0.0f ? 30.0f : 0.0f;
         instance.VisibilityRangeEndMargin = 30.0f;
         instance.VisibilityRangeFadeMode =
             GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;
@@ -906,7 +942,8 @@ public sealed partial class AircraftVisual : Node3D
         {
             if (node is GeometryInstance3D instance)
             {
-                ApplyLodRange(instance, 0.0f, 160.0f);
+                float end = FleetExhaustAndPropModel.ResolveLod0MeshVisibilityEndM(node.Name);
+                ApplyLodRange(instance, 0.0f, end);
             }
         }
     }
