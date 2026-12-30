@@ -247,6 +247,32 @@ internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
         HeightAt(east, north, density, includeInset30: density == Fine);
 
     /// <summary>
+    /// Fast direct WGS84 (lat/lon degrees) elevation sample bypassing UTM30 projection,
+    /// used off-thread by the military navigation chart rasterizer across Europe &amp; North Africa.
+    /// </summary>
+    internal double HeightAtLatLon(double latDeg, double lonDeg, int density = Coarse)
+    {
+        if (!double.IsFinite(latDeg) || !double.IsFinite(lonDeg)
+            || lonDeg < _extent.West || lonDeg > _extent.East
+            || latDeg < _extent.South || latDeg > _extent.North)
+            return -10.0;
+
+        var key = new Key(
+            Math.Min((int)Math.Floor(lonDeg), _extent.East - 1),
+            Math.Min((int)Math.Floor(latDeg), _extent.North - 1));
+        short[] page = Level(density).Get(key, density);
+        double x = Math.Clamp((lonDeg - key.West) * density, 0.0, density - 1e-6);
+        double y = Math.Clamp((key.South + 1 - latDeg) * density, 0.0, density - 1e-6);
+        int i = Math.Min((int)x, density - 1);
+        int j = Math.Min((int)y, density - 1);
+        int k = j * (density + 1) + i;
+        double top = page[k] + (page[k + 1] - page[k]) * (x - i);
+        k += density + 1;
+        double bottom = page[k] + (page[k + 1] - page[k]) * (x - i);
+        return top + (bottom - top) * (y - j);
+    }
+
+    /// <summary>
     /// Returns a conservative MSL elevation upper bound (metres) covering the 3x3 1-degree
     /// neighborhood (&gt;= 70 km radius) around <paramref name="anchor"/> using only already-cached
     /// pages (zero disk I/O). Falls back to a safe continental Europe ceiling (5,800 m MSL) if any

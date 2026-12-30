@@ -8,6 +8,7 @@ using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.Online;
 using IronSkies.FlightModel.World;
+using IronSkies.Game.Map;
 using IronSkies.Game.World;
 
 namespace IronSkies.Game;
@@ -17,7 +18,7 @@ public sealed partial class MultiplayerMain : Node3D
     private AirfieldStreamer? _airfields;
     private ReadyRoomPanel? _readyRoomPanel;
     private OnlineDebriefOverlay? _onlineDebriefOverlay;
-    private KneeboardMapPanel? _mpKneeboardPanel;
+    private NavigationChartPanel? _mpKneeboardPanel;
     private bool _mpKneeboardOpen;
     private bool _prevMpKneeboardKey;
     private bool _prevMpKneeboardZoomOutKey;
@@ -43,8 +44,10 @@ public sealed partial class MultiplayerMain : Node3D
     {
         _playerVisualAircraftId = _definition.Id;
 
-        _mpKneeboardPanel = new KneeboardMapPanel();
+        _mpKneeboardPanel = new NavigationChartPanel();
         hudLayer.AddChild(_mpKneeboardPanel);
+        _mpKneeboardPanel.PointerInteractionStarted += OnMpNavMapPointerInteractionStarted;
+        _mpKneeboardPanel.LargeModeChanged += OnMpNavMapLargeModeChanged;
         RefreshOnlineKneeboardCatalog();
 
         _readyRoomPanel = new ReadyRoomPanel();
@@ -281,7 +284,8 @@ public sealed partial class MultiplayerMain : Node3D
 
         AirfieldCatalog catalog = ResolveCatalogForDate(briefing.MissionDate);
         _readyRoomPanel.UpdateBriefing(briefing, catalog);
-        _mpKneeboardPanel?.SetOnlineLogisticsOverlay(_client?.LatestLogistics, briefing.Airfields);
+        _mpKneeboardPanel?.SetOnlineBriefing(briefing, _client?.ActiveSortieCoalition);
+        _mpKneeboardPanel?.SetOnlineLogisticsOverlay(_client?.LatestLogistics);
         if (_weatherPreset is not null)
         {
             _readyRoomPanel.SetWeatherPreset(_weatherPreset);
@@ -356,6 +360,7 @@ public sealed partial class MultiplayerMain : Node3D
         _mpCrewConfiguredSim = null;
         _mpBombingConfiguredSim = null;
         _mpKneeboardOpen = false;
+        _mpKneeboardPanel?.SetDisplayMode(NavMapDisplayMode.Hidden);
         if (_headlessClient) return;
         if (_playerVisual is not null) _playerVisual.Visible = false;
         if (_audio is not null) _audio.StreamPaused = true;
@@ -400,10 +405,10 @@ public sealed partial class MultiplayerMain : Node3D
 
             _inGameMenu?.SetFinishSortieVisible(_client is { IsOnlineOpsSession: true });
             RefreshOnlineKneeboardCatalog();
+            _mpKneeboardPanel?.SetOnlineBriefing(_client?.LatestBriefing, _client?.ActiveSortieCoalition);
             _mpKneeboardPanel?.SetOnlineOperationOverlay(
                 _client?.LatestFrontline, _client?.LatestObjectives, _client?.ActiveSortieCoalition, _onlineGciAlerts);
-            _mpKneeboardPanel?.SetOnlineLogisticsOverlay(
-                _client?.LatestLogistics, _client?.LatestBriefing?.Airfields);
+            _mpKneeboardPanel?.SetOnlineLogisticsOverlay(_client?.LatestLogistics);
         }
     }
 
@@ -421,6 +426,7 @@ public sealed partial class MultiplayerMain : Node3D
         _mpCrewConfiguredSim = null;
         _mpBombingConfiguredSim = null;
         _mpKneeboardOpen = false;
+        _mpKneeboardPanel?.SetDisplayMode(NavMapDisplayMode.Hidden);
 
         if (_headlessClient)
         {
@@ -529,17 +535,41 @@ public sealed partial class MultiplayerMain : Node3D
         if (_mpKneeboardPanel is not null) _mpKneeboardPanel.Visible = false;
     }
 
+    private void OnMpNavMapPointerInteractionStarted()
+    {
+        _mpCrewControl.OnUiOverlayPointerPressed();
+    }
+
+    private void OnMpNavMapLargeModeChanged(bool largeOpen)
+    {
+        _mpKneeboardOpen = _mpKneeboardPanel?.IsAnyOpen ?? false;
+        if (!largeOpen)
+        {
+            _mpCrewControl.OnUiOverlayClosed(Input.IsMouseButtonPressed(MouseButton.Left));
+        }
+
+        SyncMpMouseModeForCrewStation();
+    }
+
     private void ReadMpKneeboardControls()
     {
         bool mapKey = Input.IsPhysicalKeyPressed(Key.M);
         if (mapKey && !_prevMpKneeboardKey && _mpKneeboardPanel is not null)
         {
-            _mpKneeboardOpen = !_mpKneeboardOpen;
+            if (Input.IsKeyPressed(Key.Shift))
+            {
+                _mpKneeboardPanel.ToggleLarge();
+            }
+            else
+            {
+                _mpKneeboardPanel.ToggleCompact();
+            }
+            _mpKneeboardOpen = _mpKneeboardPanel.IsAnyOpen;
         }
 
         _prevMpKneeboardKey = mapKey;
 
-        if (_mpKneeboardPanel is not null && _mpKneeboardOpen && _hudVisible)
+        if (_mpKneeboardPanel is { IsAnyOpen: true } && _hudVisible)
         {
             bool zoomOutKey = Input.IsPhysicalKeyPressed(Key.Minus) || Input.IsPhysicalKeyPressed(Key.KpSubtract);
             if (zoomOutKey && !_prevMpKneeboardZoomOutKey) _mpKneeboardPanel.ZoomOut();
@@ -578,19 +608,8 @@ public sealed partial class MultiplayerMain : Node3D
                 afSpec?.Tier ?? 1);
         }
 
-        IReadOnlyList<StartLocationEntry> starts = TheatreCatalog.StartLocations;
-        var cities = new List<KneeboardCityEntry>(32);
-        for (int i = 0; i < starts.Count; i++)
-        {
-            StartLocationEntry entry = starts[i];
-            if (entry.Kind != StartLocationKind.City) continue;
-            var (east, north) = entry.ToLocalMeters(origin.Easting, origin.Northing);
-            cities.Add(new KneeboardCityEntry(
-                entry.Label, east, north, entry.Latitude, entry.Longitude,
-                entry.Id.StartsWith("capital-", StringComparison.OrdinalIgnoreCase)));
-        }
-
-        _mpKneeboardPanel.Configure(_definition.DisplayName, airfields, cities.ToArray());
+        _mpKneeboardPanel.Configure(_definition.DisplayName, airfields, origin, _riverData);
+        _mpKneeboardPanel.SetTerrainSource(_map, _waterMask, _terrainDirectory, origin, structures: _structures);
         _mpKneeboardPanel.SetZoomScale(KneeboardZoomScale.Sector);
     }
 
@@ -601,6 +620,7 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
+        _mpKneeboardOpen = _mpKneeboardPanel.IsAnyOpen;
         bool show = _hudVisible && _mpKneeboardOpen && !(_inGameMenu is { IsOpen: true }) && !IsOnlineOpsUiOpen();
         _mpKneeboardPanel.Visible = show;
         if (!show)
@@ -638,7 +658,10 @@ public sealed partial class MultiplayerMain : Node3D
             eastM, northM, latDeg, lonDeg, useGlobe, headingDeg,
             _localSim.Telemetry.SpeedMs, _localSim.State.AltitudeMeters, agl,
             windDir, windSpd, _sunElevationDeg);
-        _mpKneeboardPanel.SyncFrom(in snapshot, GameSettings.HudScale, GetViewport().GetVisibleRect().Size, bottomReserve);
+        bool gunnerCaptured = _cameraMode == CameraMode.Gunner
+            && _mpCrewControl.IsOperatingGunnerWeapon(CrewStationRole.Gunner)
+            && Input.MouseMode == Input.MouseModeEnum.Captured;
+        _mpKneeboardPanel.SyncFrom(in snapshot, GameSettings.HudScale, GetViewport().GetVisibleRect().Size, bottomReserve, gunnerCaptured);
     }
 
     private AirfieldCatalog ResolveCatalogForDate(string missionDateIso)

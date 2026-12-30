@@ -178,9 +178,18 @@ public partial class Main : Node3D
         bool mapKey = Input.IsPhysicalKeyPressed(Key.M);
         if (mapKey && !_prevKneeboardKey)
         {
+            bool shiftHeld = Input.IsKeyPressed(Key.Shift);
             if (_kneeboardPanel is not null)
             {
-                _kneeboardOpen = !_kneeboardOpen;
+                if (shiftHeld)
+                {
+                    _kneeboardPanel.ToggleLarge();
+                }
+                else
+                {
+                    _kneeboardPanel.ToggleCompact();
+                }
+                _kneeboardOpen = _kneeboardPanel.IsAnyOpen;
             }
             else if (_navigationMap is not null)
             {
@@ -190,7 +199,7 @@ public partial class Main : Node3D
         _prevKneeboardKey = mapKey;
         _prevNavigationMapKey = mapKey;
 
-        if (_kneeboardPanel is not null && _kneeboardOpen && _hudVisible)
+        if (_kneeboardPanel is { IsAnyOpen: true } && _hudVisible)
         {
             bool zoomInKey = Input.IsPhysicalKeyPressed(Key.Equal) || Input.IsPhysicalKeyPressed(Key.KpAdd);
             if (zoomInKey && !_prevKneeboardZoomInKey)
@@ -808,6 +817,13 @@ public partial class Main : Node3D
 
         if (IsMenuOpenEvent(@event))
         {
+            if (_kneeboardPanel is { IsLargeOpen: true })
+            {
+                _kneeboardPanel.CloseLarge();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
             if (_sortieDebriefPanel is { IsOpen: true })
             {
                 _sortieDebriefPanel.Close();
@@ -821,6 +837,11 @@ public partial class Main : Node3D
             }
 
             GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (_kneeboardPanel is { IsLargeOpen: true })
+        {
             return;
         }
 

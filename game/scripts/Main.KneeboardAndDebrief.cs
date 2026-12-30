@@ -14,8 +14,11 @@ using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Input;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Mission;
+using IronSkies.FlightModel.Net;
+using IronSkies.FlightModel.Online;
 using IronSkies.FlightModel.Replay;
 using IronSkies.FlightModel.World;
+using IronSkies.Game.Map;
 using IronSkies.Game.World;
 
 namespace IronSkies.Game;
@@ -174,7 +177,23 @@ public partial class Main : Node3D
         }
     }
 
-    private void InitializeKneeboardCatalog(KneeboardMapPanel panel)
+    private void OnNavMapPointerInteractionStarted()
+    {
+        _crewControl.OnUiOverlayPointerPressed();
+    }
+
+    private void OnNavMapLargeModeChanged(bool largeOpen)
+    {
+        _kneeboardOpen = _kneeboardPanel?.IsAnyOpen ?? false;
+        if (!largeOpen)
+        {
+            _crewControl.OnUiOverlayClosed(Input.IsMouseButtonPressed(MouseButton.Left));
+        }
+
+        SyncMouseModeForActiveView();
+    }
+
+    private void InitializeKneeboardCatalog(NavigationChartPanel panel)
     {
         TerrainOrigin origin = _heightmap.Meta.Origin;
         AirfieldCatalog airfieldCatalog = Airfield.RegisteredCatalog;
@@ -197,45 +216,148 @@ public partial class Main : Node3D
                 afSpec?.Tier ?? 1);
         }
 
-        IReadOnlyList<StartLocationEntry> starts = TheatreCatalog.StartLocations;
-        int cityCount = 0;
-        for (int i = 0; i < starts.Count; i++)
+        panel.Configure(_definition.DisplayName, airfields, origin, _riverData);
+        panel.SetTerrainSource(_heightmap, _waterMask, _terrainDirectory, origin, _railGraph, _roadGraph, _structures);
+
+        if (_navMapInitialZoomKm > 0.0)
         {
-            if (starts[i].Kind == StartLocationKind.City)
-            {
-                cityCount++;
-            }
+            panel.SetZoomHalfExtent(_navMapInitialZoomKm * 1000.0, forLarge: _navMapInitialMode == NavMapDisplayMode.Large);
+        }
+        else
+        {
+            KneeboardZoomScale initialZoom = _kneeboardInitialZoom >= 0
+                ? (KneeboardZoomScale)_kneeboardInitialZoom
+                : (_hasScenarioOverride && _scenario.UseApproachGeometry
+                    ? KneeboardZoomScale.Approach
+                    : KneeboardZoomScale.Sector);
+            panel.SetZoomScale(initialZoom);
         }
 
-        var cities = new KneeboardCityEntry[cityCount];
-        int cIdx = 0;
-        for (int i = 0; i < starts.Count; i++)
+        if (!string.IsNullOrWhiteSpace(_navMapOnlineDemoOp))
         {
-            StartLocationEntry entry = starts[i];
-            if (entry.Kind != StartLocationKind.City)
-            {
-                continue;
-            }
-
-            var (east, north) = entry.ToLocalMeters(origin.Easting, origin.Northing);
-            bool isCapital = entry.Id.StartsWith("capital-", StringComparison.OrdinalIgnoreCase);
-            cities[cIdx++] = new KneeboardCityEntry(
-                entry.Label,
-                east,
-                north,
-                entry.Latitude,
-                entry.Longitude,
-                isCapital);
+            PopulateNavMapOnlineDemo(panel, _navMapOnlineDemoOp.Trim());
         }
 
-        panel.Configure(_definition.DisplayName, airfields, cities);
+        if (_navMapInitialMode != NavMapDisplayMode.Hidden)
+        {
+            panel.SetDisplayMode(_navMapInitialMode);
+            _kneeboardOpen = true;
+            if (_navMapInitialRadioTab)
+            {
+                panel.SetRightDrawerTab(NavRightDrawerTab.RadioAndOps);
+            }
+            else if (_navMapInitialLegend)
+            {
+                panel.SetLegendOpen(true);
+            }
+        }
+    }
 
-        KneeboardZoomScale initialZoom = _kneeboardInitialZoom >= 0
-            ? (KneeboardZoomScale)_kneeboardInitialZoom
-            : (_hasScenarioOverride && _scenario.UseApproachGeometry
-                ? KneeboardZoomScale.Approach
-                : KneeboardZoomScale.Sector);
-        panel.SetZoomScale(initialZoom);
+    private void PopulateNavMapOnlineDemo(NavigationChartPanel panel, string opSlug)
+    {
+        string opPath = $"res://assets/online_operations/{opSlug}.json";
+        if (!FileAccess.FileExists(opPath))
+        {
+            GD.PushWarning($"[navmap-demo] operation file not found: {opPath}");
+            return;
+        }
+
+        try
+        {
+            OperationDefinition op = OperationDefinition.Parse(FileAccess.GetFileAsString(opPath));
+            AirfieldCatalog catalog = Airfield.LoadCatalog().FilterForDate(op.MissionDate);
+            var director = new OnlineMissionDirector(op, catalog);
+            director.Tick(960.0);
+
+            OnlineBriefingPacket briefing = director.BuildBriefingPacket();
+            OnlineFrontlinePacket frontline = director.BuildFrontlinePacket();
+            OnlineObjectivePacket objectives = director.BuildObjectivePacket();
+            string coalition = op.Coalitions.Length > 0 ? op.Coalitions[0].Id : "allies";
+
+            panel.SetOnlineBriefing(briefing, coalition);
+
+            var alerts = new List<OnlineGciSectorAlert>();
+            if (frontline.Sectors.Count > 0)
+            {
+                OnlineFrontlineSector focusSec = frontline.Sectors[0];
+                for (int i = 0; i < frontline.Sectors.Count; i++)
+                {
+                    if (frontline.Sectors[i].Name.Contains("Prokhorovka", StringComparison.OrdinalIgnoreCase)
+                        || frontline.Sectors[i].Contested)
+                    {
+                        focusSec = frontline.Sectors[i];
+                        break;
+                    }
+                }
+
+                double playerLat = _globeFlight is { } gf ? gf.PositionMsl.Latitude / GlobeGeodesy.Degrees : focusSec.Lat + 0.32;
+                double playerLon = _globeFlight is { } gf2 ? gf2.PositionMsl.Longitude / GlobeGeodesy.Degrees : focusSec.Lon - 0.14;
+                double playerHdg = _globeFlight is { } gf3 ? gf3.TrueHeading / GlobeGeodesy.Degrees : 120.0;
+                double playerAlt = _sim?.State.AltitudeMeters ?? 2200.0;
+
+                NavigationChartViewportModel.ComputeLegBetween(
+                    0, 0, playerLat, playerLon, 0, 0, focusSec.Lat, focusSec.Lon, true, out double brg, out double distKm);
+                ushort brgU = (ushort)((int)Math.Round(brg) % 360);
+                ushort rngU = (ushort)Math.Clamp((int)Math.Round(distKm), 2, 400);
+                byte angels = 10;
+
+                alerts.Add(new OnlineGciSectorAlert(
+                    focusSec.Id,
+                    focusSec.Name,
+                    focusSec.Lat,
+                    focusSec.Lon,
+                    Math.Clamp(focusSec.RadiusKm, 14.0, 28.0),
+                    OnlineGciCalloutKind.BanditVector,
+                    brgU,
+                    rngU,
+                    angels,
+                    HeadingOctant: 6,
+                    ContactSize: 4,
+                    RemainingSeconds: 42.0,
+                    MaxDurationSeconds: 45.0,
+                    ReportedLat: focusSec.Lat + 0.03,
+                    ReportedLon: focusSec.Lon - 0.02,
+                    HasReportedPoint: true));
+
+                string steerToken = OnlineRadioGuidanceFormatter.FormatSteerToken(
+                    brgU, playerHdg, hasLivePilot: true, static (k, a) => LocalizationService.TrArgs(k, a));
+                string altToken = OnlineRadioGuidanceFormatter.FormatAltitudeToken(
+                    angels, playerAlt, hasLivePilot: true, static (k, a) => LocalizationService.TrArgs(k, a));
+                RadioCommsEntry sample1 = RadioCommsService.Emit(
+                    60.0, RadioMessageId.GciBanditVector,
+                    LocalizationService.Tr("online.gci.size.flight", 4),
+                    steerToken, rngU.ToString(CultureInfo.InvariantCulture), altToken,
+                    LocalizationService.Tr("online.gci.octant.w"), focusSec.Name);
+
+                panel.PushRadioLogEntry(new NavRadioLogEntry(
+                    60.0, LocalizationService.Tr("online.radio.tag_gci"), sample1.FormattedText,
+                    OnlineGciCalloutKind.BanditVector, focusSec.Id, focusSec.Name,
+                    focusSec.Lat, focusSec.Lon, true, brgU, rngU));
+
+                if (frontline.Sectors.Count > 1)
+                {
+                    OnlineFrontlineSector s2 = frontline.Sectors[frontline.Sectors.Count - 1];
+                    NavigationChartViewportModel.ComputeLegBetween(
+                        0, 0, playerLat, playerLon, 0, 0, s2.Lat, s2.Lon, true, out double brg2, out double dist2);
+                    ushort brg2U = (ushort)((int)Math.Round(brg2) % 360);
+                    ushort rng2U = (ushort)Math.Clamp((int)Math.Round(dist2), 2, 400);
+                    string steer2 = OnlineRadioGuidanceFormatter.FormatSteerToken(
+                        brg2U, playerHdg, hasLivePilot: true, static (k, a) => LocalizationService.TrArgs(k, a));
+                    RadioCommsEntry sample2 = RadioCommsService.Emit(
+                        45.0, RadioMessageId.GciStrikeVector, steer2, rng2U.ToString(CultureInfo.InvariantCulture), s2.Name);
+                    panel.PushRadioLogEntry(new NavRadioLogEntry(
+                        45.0, LocalizationService.Tr("online.radio.tag_ops"), sample2.FormattedText,
+                        OnlineGciCalloutKind.StrikeVector, s2.Id, s2.Name,
+                        s2.Lat, s2.Lon, true, brg2U, rng2U));
+                }
+            }
+
+            panel.SetOnlineOperationOverlay(frontline, objectives, coalition, alerts);
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[navmap-demo] failed to build demo overlay for {opSlug}: {ex.Message}");
+        }
     }
 
     private void SyncKneeboardPanel(double headingDeg, Vector2 hudViewport, bool paused)
@@ -245,12 +367,15 @@ public partial class Main : Node3D
             return;
         }
 
+        _kneeboardOpen = _kneeboardPanel.IsAnyOpen;
         bool show = _hudVisible && _kneeboardOpen && !paused;
         _kneeboardPanel.Visible = show;
         if (!show)
         {
             return;
         }
+
+        _kneeboardPanel.SetTrafficGraphs(_railGraph, _roadGraph, _structures);
 
         double eastM = _sim.State.Position.X;
         double northM = _sim.State.Position.Y;
@@ -414,7 +539,10 @@ public partial class Main : Node3D
             windSpeedMs,
             _atmosphere.SunElevationDegrees);
 
-        _kneeboardPanel.SyncFrom(in snapshot, GameSettings.HudScale, hudViewport, bottomReserve);
+        bool gunnerCaptured = _cameraMode == CameraMode.Gunner
+            && _crewControl.IsOperatingGunnerWeapon(CrewStationRole.Gunner)
+            && Input.MouseMode == Input.MouseModeEnum.Captured;
+        _kneeboardPanel.SyncFrom(in snapshot, GameSettings.HudScale, hudViewport, bottomReserve, gunnerCaptured);
     }
 
 }

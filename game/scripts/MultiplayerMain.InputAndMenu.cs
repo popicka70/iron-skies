@@ -209,6 +209,10 @@ public sealed partial class MultiplayerMain : Node3D
         {
             _radioFeedPanel.Visible = false;
         }
+        if (_mpKneeboardPanel is not null)
+        {
+            _mpKneeboardPanel.Visible = false;
+        }
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GD.Print($"[menu] multiplayer opened paused={GetTree().Paused} " +
                  "controlsHeld=True");
@@ -708,6 +712,13 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (IsInGameMenuEvent(@event))
         {
+            if (_mpKneeboardPanel is { IsLargeOpen: true })
+            {
+                _mpKneeboardPanel.CloseLarge();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
             if (!_inGameMenu.IsOpen)
             {
                 _inGameMenu.Open();
@@ -717,7 +728,7 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        if (IsOnlineOpsUiOpen())
+        if (IsOnlineOpsUiOpen() || _mpKneeboardPanel is { IsLargeOpen: true })
         {
             return;
         }

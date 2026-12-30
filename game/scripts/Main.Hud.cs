@@ -16,6 +16,7 @@ using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Mission;
 using IronSkies.FlightModel.Replay;
 using IronSkies.FlightModel.World;
+using IronSkies.Game.Map;
 using IronSkies.Game.World;
 
 namespace IronSkies.Game;
@@ -587,8 +588,10 @@ public partial class Main : Node3D
         }
         else
         {
-            _kneeboardPanel = new KneeboardMapPanel();
+            _kneeboardPanel = new NavigationChartPanel();
             layer.AddChild(_kneeboardPanel);
+            _kneeboardPanel.PointerInteractionStarted += OnNavMapPointerInteractionStarted;
+            _kneeboardPanel.LargeModeChanged += OnNavMapLargeModeChanged;
             InitializeKneeboardCatalog(_kneeboardPanel);
         }
 
