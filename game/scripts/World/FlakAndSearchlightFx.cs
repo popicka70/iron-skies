@@ -61,6 +61,17 @@ public sealed partial class FlakAndSearchlightFx : Node3D
         public bool Preferred;
     }
 
+    /// <summary>Live searchlight projector beam driven by <see cref="IronSkies.FlightModel.Combat.AaaBatteryModel"/> or MP replication (Spec 0164).</summary>
+    public readonly record struct ExternalSearchlightBeam(
+        double BaseEastM,
+        double BaseNorthM,
+        double BaseAltitudeM,
+        float DirEast,
+        float DirNorth,
+        float DirUp,
+        bool Locked,
+        uint Seed);
+
     private readonly FlakAndSearchlightModel.FlakAnchor[] _flakAnchors = new FlakAndSearchlightModel.FlakAnchor[MaxFlakAnchors];
     private readonly FlakAndSearchlightModel.FlakBurstSample[] _flakSamples =
         new FlakAndSearchlightModel.FlakBurstSample[FlakAndSearchlightModel.MaxActiveFlakPuffs];
@@ -69,6 +80,10 @@ public sealed partial class FlakAndSearchlightFx : Node3D
     private readonly SiteFrameCache[] _searchlightFrames =
         new SiteFrameCache[FlakAndSearchlightModel.MaxActiveSearchlights];
     private readonly SearchlightCandidate[] _candidateScratch = new SearchlightCandidate[25];
+    private readonly ExternalSearchlightBeam[] _externalBeams =
+        new ExternalSearchlightBeam[FlakAndSearchlightModel.MaxActiveSearchlights];
+    private int _externalBeamCount;
+    private bool _useExternalSearchlights;
 
     private int _flakAnchorCount;
     private int _searchlightAnchorCount;
@@ -142,6 +157,29 @@ public sealed partial class FlakAndSearchlightFx : Node3D
     public void ClearFlakAnchors()
     {
         _flakAnchorCount = 0;
+    }
+
+    /// <summary>
+    /// Slaves night volumetric searchlight beams exclusively to real surviving AAA searchlight units
+    /// (SP <see cref="IronSkies.FlightModel.Combat.AaaBatteryModel"/> or MP <c>TypeAaaBallisticEvent</c>; Spec 0164).
+    /// Passing an empty span keeps synthetic fallback lamps off so destroyed lamps stay extinguished.
+    /// </summary>
+    public void SetExternalSearchlightBeams(ReadOnlySpan<ExternalSearchlightBeam> beams)
+    {
+        _useExternalSearchlights = true;
+        int n = Math.Min(beams.Length, _externalBeams.Length);
+        for (int i = 0; i < n; i++)
+        {
+            _externalBeams[i] = beams[i];
+        }
+        _externalBeamCount = n;
+    }
+
+    /// <summary>Returns searchlight placement to the legacy synthetic grid (used only under <c>--no-aaa</c>).</summary>
+    public void ClearExternalSearchlightBeams()
+    {
+        _useExternalSearchlights = false;
+        _externalBeamCount = 0;
     }
 
     public void AddFlakAnchor(
@@ -254,19 +292,26 @@ public sealed partial class FlakAndSearchlightFx : Node3D
 
         if (runSearchlights)
         {
-            UpdateSearchlights(
-                focusEastM,
-                focusNorthM,
-                originE,
-                originN,
-                epoch,
-                globeAnchor,
-                sunElev,
-                searchlightFactor,
-                hasSearchlightTarget,
-                targetEastM,
-                targetNorthM,
-                targetAltitudeM);
+            if (_useExternalSearchlights)
+            {
+                UpdateExternalSearchlights(originE, originN, globeAnchor, searchlightFactor);
+            }
+            else
+            {
+                UpdateSearchlights(
+                    focusEastM,
+                    focusNorthM,
+                    originE,
+                    originN,
+                    epoch,
+                    globeAnchor,
+                    sunElev,
+                    searchlightFactor,
+                    hasSearchlightTarget,
+                    targetEastM,
+                    targetNorthM,
+                    targetAltitudeM);
+            }
         }
         else
         {
@@ -379,12 +424,93 @@ public sealed partial class FlakAndSearchlightFx : Node3D
             _flakMm.SetInstanceTransform(
                 i,
                 new Transform3D(Basis.FromScale(new Vector3(diameter, diameter, diameter)), pos));
-            _flakMm.SetInstanceColor(i, new Color(nearbyFlash, nightFactor, 1.0f, 1.0f));
+            _flakMm.SetInstanceColor(i, new Color(nearbyFlash, nightFactor, 0.0f, 1.0f));
             _flakMm.SetInstanceCustomData(i, new Color(s.AgeNorm, s.FlashIntensity, s.Seed, s.Opacity));
         }
 
         _flakMm.VisibleInstanceCount = count;
         _flakNode.Visible = true;
+    }
+
+    private void UpdateExternalSearchlights(
+        double originE,
+        double originN,
+        GlobeGeodesy.Frame? globeAnchor,
+        float searchlightFactor)
+    {
+        if (_beamMm is null || _beamNode is null || _beamMaterial is null
+            || _projectorMm is null || _projectorNode is null || _projectorMaterial is null)
+        {
+            return;
+        }
+
+        if (_externalBeamCount <= 0)
+        {
+            _beamNode.Visible = false;
+            _beamMm.VisibleInstanceCount = 0;
+            _projectorNode.Visible = false;
+            _projectorMm.VisibleInstanceCount = 0;
+            VisibleSearchlights = 0;
+            return;
+        }
+
+        float shaderTime = (float)(_elapsedTimeSec % 10_000.0);
+        _beamMaterial.SetShaderParameter(BeamTimeParam, shaderTime);
+        _beamMaterial.SetShaderParameter(NightFactorParam, searchlightFactor);
+        _projectorMaterial.SetShaderParameter(NightFactorParam, searchlightFactor);
+        _projectorMaterial.SetShaderParameter(FlareTimeParam, shaderTime);
+
+        int written = 0;
+        for (int i = 0; i < _externalBeamCount && written < FlakAndSearchlightModel.MaxActiveSearchlights; i++)
+        {
+            ref readonly ExternalSearchlightBeam ext = ref _externalBeams[i];
+            ComputeFrame(
+                ext.BaseEastM,
+                ext.BaseNorthM,
+                ext.BaseAltitudeM + FlakAndSearchlightModel.SearchlightProjectorLiftM,
+                originE,
+                originN,
+                globeAnchor,
+                out Vector3 basePos,
+                out Vector3 eastAxis,
+                out Vector3 northAxis,
+                out Vector3 upAxis);
+
+            Vector3 beamDir = (eastAxis * ext.DirEast + northAxis * ext.DirNorth + upAxis * ext.DirUp).Normalized();
+            if (beamDir.LengthSquared() < 0.25f)
+            {
+                beamDir = upAxis;
+            }
+
+            Vector3 refAxis = MathF.Abs(beamDir.Y) < 0.92f ? Vector3.Up : Vector3.Right;
+            Vector3 colX = refAxis.Cross(beamDir).Normalized();
+            Vector3 colZ = colX.Cross(beamDir).Normalized();
+
+            float phaseSeed = ((ext.Seed ^ (ext.Seed >> 16)) & 0xFFFFu) * (1.0f / 65536.0f);
+            float lengthM = ext.Locked ? 5_200.0f : 4_200.0f;
+            float tipRadiusM = lengthM * (ext.Locked ? 0.032f : 0.042f);
+            float intensity = searchlightFactor * (ext.Locked ? 1.15f : 0.85f);
+
+            var coneBasis = new Basis(colX * tipRadiusM, beamDir * lengthM, colZ * tipRadiusM);
+            Color tint = BeamTintCool.Lerp(BeamTintWarm, (phaseSeed * 3.7f) % 1.0f);
+
+            _beamMm.SetInstanceTransform(written, new Transform3D(coneBasis, basePos));
+            _beamMm.SetInstanceColor(written, tint);
+            _beamMm.SetInstanceCustomData(written, new Color(lengthM, intensity, phaseSeed, tipRadiusM));
+
+            _projectorMm.SetInstanceTransform(written, new Transform3D(Basis.Identity, basePos));
+            _projectorMm.SetInstanceColor(written, ProjectorLampColor);
+            _projectorMm.SetInstanceCustomData(
+                written,
+                new Color(FlakAndSearchlightModel.SearchlightProjectorDiameterM, 0.25f, phaseSeed, intensity * 1.45f));
+            written++;
+        }
+
+        VisibleSearchlights = written;
+        _beamMm.VisibleInstanceCount = written;
+        _beamNode.Visible = written > 0;
+        _projectorMm.VisibleInstanceCount = written;
+        _projectorNode.Visible = written > 0;
     }
 
     private void UpdateSearchlights(

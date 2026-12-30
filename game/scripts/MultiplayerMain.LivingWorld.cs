@@ -6,6 +6,8 @@ using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.Traffic;
 using IronSkies.FlightModel.World;
+using IronSkies.Game.Audio;
+using IronSkies.Game.Combat;
 using IronSkies.Game.World;
 
 namespace IronSkies.Game;
@@ -27,6 +29,87 @@ public sealed partial class MultiplayerMain : Node3D
     private ushort _mpLastHazardRev;
     private long _mpLivingWorldPacketsReceived;
     private long _mpLivingWorldBytesReceived;
+    private FlakBurstPoolFx? _mpFlakBurstPoolFx;
+    private AaaBallisticVisuals? _mpAaaBallisticVisuals;
+    private FlakAndSearchlightFx? _mpAaaSearchlightFx;
+    private AaaAudio? _mpAaaAudio;
+    private readonly FlakAndSearchlightFx.ExternalSearchlightBeam[] _mpSearchlightScratch =
+        new FlakAndSearchlightFx.ExternalSearchlightBeam[FlakAndSearchlightModel.MaxActiveSearchlights];
+
+    private void BuildClientAaaPresentation()
+    {
+        _mpFlakBurstPoolFx = new FlakBurstPoolFx
+        {
+            Name = "MpFlakBurstPoolFx",
+            Globe = _renderOrigin.Globe,
+        };
+        _worldRoot.AddChild(_mpFlakBurstPoolFx);
+        _mpFlakBurstPoolFx.SetRenderOrigin(_renderOrigin);
+
+        _mpAaaBallisticVisuals = new AaaBallisticVisuals
+        {
+            Name = "MpAaaBallisticVisuals",
+            Globe = _renderOrigin.Globe,
+        };
+        _worldRoot.AddChild(_mpAaaBallisticVisuals);
+        _mpAaaBallisticVisuals.SetRenderOrigin(_renderOrigin);
+
+        _mpAaaSearchlightFx = new FlakAndSearchlightFx
+        {
+            Name = "MpAaaSearchlightFx",
+            Globe = _renderOrigin.Globe,
+        };
+        _worldRoot.AddChild(_mpAaaSearchlightFx);
+        _mpAaaSearchlightFx.SetRenderOrigin(_renderOrigin);
+        _mpAaaSearchlightFx.SetMap(_map);
+
+        _mpAaaAudio = new AaaAudio
+        {
+            Name = "MpAaaAudio",
+            Globe = _renderOrigin.Globe,
+        };
+        AddChild(_mpAaaAudio);
+        _mpAaaAudio.SetRenderOrigin(_renderOrigin);
+        _mpAaaAudio.Build();
+
+        if (_weatherPreset is not null)
+        {
+            _mpFlakBurstPoolFx.SetWind(_weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
+        }
+    }
+
+    private void UpdateClientAaaPresentation(double delta)
+    {
+        if (_weatherVisual?.LatestSample is { } wx)
+        {
+            _mpFlakBurstPoolFx?.SetWind(wx.WindSpeedMs, wx.WindDirectionDeg);
+        }
+
+        _mpFlakBurstPoolFx?.UpdateFx(delta);
+        _mpAaaBallisticVisuals?.UpdateFx(delta, aaaModel: null);
+
+        if (_mpAaaSearchlightFx is not null && _mpAaaBallisticVisuals is not null)
+        {
+            int beams = _mpAaaBallisticVisuals.StepAndCopyRemoteSearchlights(delta, _mpSearchlightScratch);
+            _mpAaaSearchlightFx.SetExternalSearchlightBeams(_mpSearchlightScratch.AsSpan(0, beams));
+            _mpAaaSearchlightFx.StepFx(
+                _tick * PhysicsDt,
+                delta,
+                _renderOrigin.East,
+                _renderOrigin.North,
+                flakEnabled: false,
+                searchlightsEnabled: beams > 0,
+                hasSearchlightTarget: false,
+                0.0, 0.0, 0.0);
+        }
+
+        if (_mpAaaAudio is not null && _camera is not null)
+        {
+            bool cockpit = _cameraMode == CameraMode.Cockpit;
+            double openFrac = cockpit ? (_playerVisual?.CanopyOpenFraction ?? 0.0) : 1.0;
+            _mpAaaAudio.UpdateListener(_camera.GlobalPosition, _camera.GlobalTransform.Basis.X, cockpit, openFrac);
+        }
+    }
 
     private void WireClientLivingWorldEvents()
     {
@@ -38,6 +121,7 @@ public sealed partial class MultiplayerMain : Node3D
         _client.RailPacketReceived += OnClientRailPacket;
         _client.AaaSitePacketReceived += OnClientAaaSitePacket;
         _client.AaaFireEventReceived += OnClientAaaFireEvent;
+        _client.AaaBallisticEventReceived += OnClientAaaBallisticEvent;
         _client.EntityPacketReceived += OnClientEntityPacket;
         _client.HazardPacketReceived += OnClientHazardPacket;
     }
@@ -99,17 +183,68 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        if (evt.Kind == AaaFireEventKind.HeavyAirburst && _detonationFx is not null)
+        if (evt.Kind == AaaFireEventKind.HeavyAirburst)
         {
-            _detonationFx.EnqueueEvent(new DetonationEvent(
-                evt.Position,
-                24.0,
-                8.0,
-                WarheadClass.GeneralPurpose,
-                ExplosiveFillerKind.Tnt,
-                ImpactMediumKind.Air,
-                EventKind: DetonationEventKind.Explosive),
-                isEcef: evt.IsEcef);
+            // Spec 0164: render legacy flak airbursts via flak_burst.gdshader pool (never bomb _detonationFx).
+            byte calCode = evt.RadiusCode >= 3 ? (byte)3 : (byte)2;
+            _mpFlakBurstPoolFx?.SpawnAirburst(
+                evt.Position, AaaFaction.Axis, calCode, evt.RadiusCode, evt.Seed, isSelfDestruct: false);
+            _mpAaaAudio?.TriggerAirburstEnu(evt.Position, calCode, isSelfDestruct: false);
+        }
+    }
+
+    private void OnClientAaaBallisticEvent(byte[] packet)
+    {
+        _mpLivingWorldPacketsReceived++;
+        _mpLivingWorldBytesReceived += packet.Length;
+        if (!AaaNetProtocolBallistic.TryDecode(packet, out AaaBallisticNetEvent evt))
+        {
+            return;
+        }
+
+        switch (evt.SubKind)
+        {
+            case AaaBallisticEventSubKind.AirburstHeavy:
+                _mpFlakBurstPoolFx?.SpawnAirburst(
+                    evt.Position, evt.Faction, evt.CaliberCode,
+                    evt.AuxFlag ? (byte)3 : (byte)2, evt.Seed, isSelfDestruct: false);
+                _mpAaaAudio?.TriggerAirburstEnu(evt.Position, evt.CaliberCode, isSelfDestruct: false);
+                break;
+
+            case AaaBallisticEventSubKind.SelfDestructLight:
+                _mpFlakBurstPoolFx?.SpawnAirburst(
+                    evt.Position, evt.Faction, evt.CaliberCode, 1, evt.Seed, isSelfDestruct: true);
+                _mpAaaAudio?.TriggerAirburstEnu(evt.Position, evt.CaliberCode, isSelfDestruct: true);
+                break;
+
+            case AaaBallisticEventSubKind.MuzzleHeavy:
+                _mpAaaBallisticVisuals?.SpawnMuzzleFlash(evt.Position, evt.Vector, evt.CaliberCode, evt.Seed);
+                _mpFlakBurstPoolFx?.SpawnMuzzleDust(evt.Position, evt.Faction, evt.CaliberCode, evt.Seed);
+                _mpAaaAudio?.TriggerHeavyMuzzleEnu(evt.Position, evt.CaliberCode);
+                break;
+
+            case AaaBallisticEventSubKind.MuzzleLightTracer:
+                _mpAaaBallisticVisuals?.SpawnMuzzleFlash(evt.Position, evt.Vector, evt.CaliberCode, evt.Seed);
+                _mpAaaBallisticVisuals?.SpawnClientTracer(evt.Position, evt.Vector, evt.Faction, evt.CaliberCode, evt.Seed);
+                _mpAaaAudio?.TriggerLightFireEnu(evt.Position, evt.CaliberCode);
+                break;
+
+            case AaaBallisticEventSubKind.SearchlightBeam:
+                _mpAaaBallisticVisuals?.UpsertRemoteSearchlight(
+                    evt.SiteId, evt.UnitIndex, evt.Position, evt.Vector, evt.AuxFlag, evt.Seed);
+                break;
+
+            case AaaBallisticEventSubKind.CookOff:
+                _detonationFx?.EnqueueEvent(new DetonationEvent(
+                    evt.Position,
+                    18.0,
+                    28.0,
+                    WarheadClass.GeneralPurpose,
+                    ExplosiveFillerKind.Tnt,
+                    ImpactMediumKind.SoilGrass,
+                    EventKind: DetonationEventKind.Explosive),
+                    isEcef: evt.IsEcef);
+                break;
         }
     }
 

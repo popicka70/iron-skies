@@ -6,7 +6,7 @@ using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
 
-/// <summary>Render input record for one AAA site unit seated in ENU theatre metres (Spec 0065).</summary>
+/// <summary>Render input record for one AAA site unit seated in ENU theatre metres (Spec 0065 / Spec 0164).</summary>
 public readonly record struct AaaSiteUnitRenderItem(
     AaaEquipmentCategory Category,
     AaaUnitState State,
@@ -15,7 +15,8 @@ public readonly record struct AaaSiteUnitRenderItem(
     double AltitudeM,
     double HeadingRad,
     bool HasRevetment,
-    double Scale = 1.0);
+    double Scale = 1.0,
+    double ElevationRad = 0.35);
 
 /// <summary>
 /// Procedural <see cref="MultiMeshInstance3D"/> renderer for WW2 integrated air-defence units:
@@ -57,7 +58,9 @@ public sealed partial class AaaSiteRenderer : Node3D
 
     private readonly float[] _revetmentBuf = new float[MaxUnitsPerBatch * FloatsPerInstance];
     private readonly float[] _heavyGunBuf = new float[MaxUnitsPerBatch * FloatsPerInstance];
+    private readonly float[] _heavyBarrelBuf = new float[MaxUnitsPerBatch * FloatsPerInstance];
     private readonly float[] _lightGunBuf = new float[MaxUnitsPerBatch * FloatsPerInstance];
+    private readonly float[] _lightBarrelBuf = new float[MaxUnitsPerBatch * FloatsPerInstance];
     private readonly float[] _radarBuf = new float[MaxUnitsPerBatch * FloatsPerInstance];
     private readonly float[] _directorBuf = new float[MaxUnitsPerBatch * FloatsPerInstance];
     private readonly float[] _projectorBuf = new float[MaxUnitsPerBatch * FloatsPerInstance];
@@ -67,7 +70,9 @@ public sealed partial class AaaSiteRenderer : Node3D
     private ShaderMaterial? _propMaterial;
     private MultiMeshInstance3D? _revetmentNode;
     private MultiMeshInstance3D? _heavyGunNode;
+    private MultiMeshInstance3D? _heavyBarrelNode;
     private MultiMeshInstance3D? _lightGunNode;
+    private MultiMeshInstance3D? _lightBarrelNode;
     private MultiMeshInstance3D? _radarNode;
     private MultiMeshInstance3D? _directorNode;
     private MultiMeshInstance3D? _projectorNode;
@@ -130,7 +135,9 @@ public sealed partial class AaaSiteRenderer : Node3D
         VisibleUnitCount = 0;
         SetNodeCount(_revetmentNode, 0);
         SetNodeCount(_heavyGunNode, 0);
+        SetNodeCount(_heavyBarrelNode, 0);
         SetNodeCount(_lightGunNode, 0);
+        SetNodeCount(_lightBarrelNode, 0);
         SetNodeCount(_radarNode, 0);
         SetNodeCount(_directorNode, 0);
         SetNodeCount(_projectorNode, 0);
@@ -152,7 +159,7 @@ public sealed partial class AaaSiteRenderer : Node3D
         double originN = _origin?.North ?? 0.0;
         GlobeGeodesy.Frame? globeAnchor = Globe is { } g ? g.UnitAt(originE, originN).Basis : null;
 
-        int revN = 0, heavyN = 0, lightN = 0, radN = 0, dirN = 0, projN = 0, balN = 0, wreckN = 0;
+        int revN = 0, heavyN = 0, heavyBarrelN = 0, lightN = 0, lightBarrelN = 0, radN = 0, dirN = 0, projN = 0, balN = 0, wreckN = 0;
         float radarSpin = (float)(simTimeSec * 0.45 % (Math.PI * 2.0));
 
         double fallbackGroundAlt = double.NaN;
@@ -282,10 +289,27 @@ public sealed partial class AaaSiteRenderer : Node3D
                     {
                         Color heavyTint = _hasAuthoredHeavyGunMesh ? ResolveAuthoredHeavyGunTint(item.State) : tint;
                         WriteInstance(_heavyGunBuf, heavyN++, basis, pos, heavyTint, unitCustom);
+                        if (!_hasAuthoredHeavyGunMesh && heavyBarrelN < MaxUnitsPerBatch)
+                        {
+                            float el = (float)Math.Clamp(item.ElevationRad, -0.15, 1.48);
+                            Basis barrelBasis = BuildBarrelBasis(fwd, right, upAxis, el, scale);
+                            Vector3 trunnionPos = pos + upAxis * (1.65f * scale);
+                            WriteInstance(_heavyBarrelBuf, heavyBarrelN++, barrelBasis, trunnionPos, tint, unitCustom);
+                        }
                     }
                     break;
                 case AaaEquipmentCategory.LightGun:
-                    if (lightN < MaxUnitsPerBatch) WriteInstance(_lightGunBuf, lightN++, basis, pos, tint, unitCustom);
+                    if (lightN < MaxUnitsPerBatch)
+                    {
+                        WriteInstance(_lightGunBuf, lightN++, basis, pos, tint, unitCustom);
+                        if (lightBarrelN < MaxUnitsPerBatch)
+                        {
+                            float el = (float)Math.Clamp(item.ElevationRad, -0.20, 1.50);
+                            Basis barrelBasis = BuildBarrelBasis(fwd, right, upAxis, el, scale);
+                            Vector3 trunnionPos = pos + upAxis * (1.05f * scale);
+                            WriteInstance(_lightBarrelBuf, lightBarrelN++, barrelBasis, trunnionPos, tint, unitCustom);
+                        }
+                    }
                     break;
                 case AaaEquipmentCategory.EarlyWarningRadar:
                 case AaaEquipmentCategory.FireControlRadar:
@@ -307,7 +331,9 @@ public sealed partial class AaaSiteRenderer : Node3D
 
         UploadBatch(_revetmentNode, _revetmentBuf, revN);
         UploadBatch(_heavyGunNode, _heavyGunBuf, heavyN);
+        UploadBatch(_heavyBarrelNode, _heavyBarrelBuf, heavyBarrelN);
         UploadBatch(_lightGunNode, _lightGunBuf, lightN);
+        UploadBatch(_lightBarrelNode, _lightBarrelBuf, lightBarrelN);
         UploadBatch(_radarNode, _radarBuf, radN);
         UploadBatch(_directorNode, _directorBuf, dirN);
         UploadBatch(_projectorNode, _projectorBuf, projN);
@@ -331,7 +357,9 @@ public sealed partial class AaaSiteRenderer : Node3D
         var bounds = new Aabb(new Vector3(-30_000f, -2_000f, -30_000f), new Vector3(60_000f, 10_000f, 60_000f));
         _revetmentNode = CreateBatch("AaaRevetments", BuildRevetmentMesh(_propMaterial), bounds);
         _heavyGunNode = CreateBatch("AaaHeavyGuns", BuildHeavyGunMesh(_propMaterial), bounds);
-        _lightGunNode = CreateBatch("AaaLightGuns", BuildGunMesh(_propMaterial, heavy: false), bounds);
+        _heavyBarrelNode = CreateBatch("AaaHeavyBarrels", BuildBarrelMesh(_propMaterial, heavy: true), bounds);
+        _lightGunNode = CreateBatch("AaaLightGuns", BuildGunCarriageMesh(_propMaterial, heavy: false), bounds);
+        _lightBarrelNode = CreateBatch("AaaLightBarrels", BuildBarrelMesh(_propMaterial, heavy: false), bounds);
         _radarNode = CreateBatch("AaaRadars", BuildRadarMesh(_propMaterial), bounds);
         _directorNode = CreateBatch("AaaDirectors", BuildDirectorMesh(_propMaterial), bounds);
         _projectorNode = CreateBatch("AaaProjectors", BuildProjectorMesh(_propMaterial), bounds);
@@ -575,16 +603,43 @@ public sealed partial class AaaSiteRenderer : Node3D
     private static ArrayMesh BuildRevetmentMesh(Material mat) =>
         BuildRingMesh(outerR: 5.2f, innerR: 3.9f, height: 1.55f, segs: 12, new Color(0.55f, 0.50f, 0.39f, 0.90f), 4.0f, mat);
 
-    private static ArrayMesh BuildGunMesh(Material mat, bool heavy)
+    private static Basis BuildBarrelBasis(Vector3 fwd, Vector3 right, Vector3 upAxis, float elevationRad, float scale)
+    {
+        float ce = MathF.Cos(elevationRad);
+        float se = MathF.Sin(elevationRad);
+        Vector3 boreFwd = (fwd * ce + upAxis * se).Normalized();
+        Vector3 boreUp = right.Cross(boreFwd).Normalized();
+        return new Basis(right * scale, boreUp * scale, -boreFwd * scale);
+    }
+
+    private static ArrayMesh BuildGunMesh(Material mat, bool heavy) => BuildGunCarriageMesh(mat, heavy);
+
+    private static ArrayMesh BuildGunCarriageMesh(Material mat, bool heavy)
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        float baseW = heavy ? 1.8f : 0.95f;
-        float baseH = heavy ? 1.5f : 0.9f;
+        float baseW = heavy ? 1.9f : 1.05f;
+        float baseH = heavy ? 1.55f : 0.95f;
         AddBox(st, new Vector3(0, baseH * 0.5f, 0), new Vector3(baseW, baseH, baseW), new Color(0.32f, 0.34f, 0.29f, 0.9f), 0.72f, 0.35f, 0.0f);
-        float barrelLen = heavy ? 5.2f : 2.1f;
+        // Gun shield plate facing -Z (forward) so carriage azimuth rotation reads clearly.
+        float shieldW = heavy ? 1.65f : 1.25f;
+        float shieldH = heavy ? 1.15f : 0.85f;
+        AddBox(st, new Vector3(0, baseH + shieldH * 0.35f, -baseW * 0.38f), new Vector3(shieldW, shieldH, 0.14f), new Color(0.28f, 0.30f, 0.26f, 0.95f), 0.65f, 0.45f, 0.0f);
+        st.GenerateNormals();
+        ArrayMesh mesh = st.Commit();
+        mesh.SurfaceSetMaterial(0, mat);
+        return mesh;
+    }
+
+    private static ArrayMesh BuildBarrelMesh(Material mat, bool heavy)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        float barrelLen = heavy ? 5.2f : 2.35f;
         float barrelW = heavy ? 0.28f : 0.14f;
-        AddBox(st, new Vector3(0, baseH + 1.15f, -barrelLen * 0.35f), new Vector3(barrelW, barrelW, barrelLen), new Color(0.22f, 0.23f, 0.24f, 1.0f), 0.52f, 0.65f, 0.0f);
+        // Pivoted at trunnion (0,0,0), extending forward along -Z with recoil breech block aft.
+        AddBox(st, new Vector3(0, 0, -barrelLen * 0.38f), new Vector3(barrelW, barrelW, barrelLen), new Color(0.20f, 0.21f, 0.22f, 1.0f), 0.48f, 0.68f, 0.0f);
+        AddBox(st, new Vector3(0, 0, barrelLen * 0.16f), new Vector3(barrelW * 1.9f, barrelW * 1.8f, barrelLen * 0.26f), new Color(0.26f, 0.27f, 0.25f, 1.0f), 0.60f, 0.50f, 0.0f);
         st.GenerateNormals();
         ArrayMesh mesh = st.Commit();
         mesh.SurfaceSetMaterial(0, mat);

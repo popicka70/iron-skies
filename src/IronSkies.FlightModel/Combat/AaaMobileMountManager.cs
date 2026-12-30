@@ -491,8 +491,17 @@ public sealed class AaaMobileMountManager
         slot.HeavyCooldownSec = 60.0 / DeterministicMath.Max(1.0, slot.Spec.FireRateRpm);
         if (fireCount < fireOut.Length)
         {
+            byte calCode = AaaFireRecord.EncodeCaliberCode(slot.Spec.CaliberMm);
             fireOut[fireCount++] = new AaaFireRecord(
-                slot.EntityTag, slot.MountIndex, AaaFireEventKind.HeavyMuzzleFire, slot.Position, 2, seed);
+                slot.EntityTag,
+                slot.MountIndex,
+                AaaFireEventKind.HeavyMuzzleFire,
+                slot.Position,
+                RadiusCode: calCode >= 3 ? (byte)3 : (byte)2,
+                Seed: seed,
+                Velocity: launchVel,
+                Faction: slot.Faction,
+                CaliberCode: calCode);
         }
     }
 

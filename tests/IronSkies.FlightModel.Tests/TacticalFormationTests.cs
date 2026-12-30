@@ -1,5 +1,6 @@
 using IronSkies.FlightModel.Ai;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.World;
@@ -307,6 +308,121 @@ public sealed class TacticalFormationTests
             }
         });
         Assert.Equal(0, allocated);
+    }
+
+    [Fact]
+    public void Tactics_AperiodicFlakEvasion_Holds12To22SecSteps_SpreadsBox_AndCutsHeavyFlakHitsAtLeast4x()
+    {
+        FormationGeometry geometry = LoadCatalog().CreateGeometry("combat-box", 7, 31.6, 2026UL);
+        var tactics = new FormationTacticsController(geometry, 2026UL);
+        AircraftState[] states = CreateStates(geometry);
+        bool[] active = [true, true, true, true, true, true, true];
+        double[] margins = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
+
+        // 1. BombRun enforces strict 0.0 deg heading & 0.0 m altitude jink.
+        tactics.TriggerBombRun(openBays: true);
+        tactics.SetFlakThreat(true, headingAmpDeg: 26.0, altitudeAmpMeters: 220.0);
+        Assert.Equal(0.0, tactics.ComputeFlakHeadingJinkRad());
+        Assert.Equal(0.0, tactics.ComputeFlakAltitudeOffsetMeters());
+        Assert.False(tactics.IsFlakBarrageSpreadActive);
+        tactics.CompleteBombRun();
+
+        // 2. EvadingFlak widens box spacing by +35% and uses aperiodic 12-22 s steps.
+        tactics.SetFlakThreat(true, headingAmpDeg: 26.0, altitudeAmpMeters: 220.0);
+        Assert.True(tactics.IsFlakBarrageSpreadActive);
+        Assert.InRange(tactics.ActiveFlakHoldRemainingSeconds, 12.0, 22.0);
+        tactics.Tick(4.0, states, active, 0, margins);
+        FormationSlot baseSlot = geometry.Slots[1];
+        FormationSlot spreadSlot = tactics.ApplySlotModifier(1, baseSlot, out _, out _);
+        Assert.Equal(baseSlot.RightMeters * FormationTacticsController.FlakBarrageSpreadMultiplier, spreadSlot.RightMeters, 6);
+        Assert.True(DeterministicMath.Abs(tactics.ComputeFlakHeadingJinkRad()) >= 12.0 * DeterministicMath.DegToRad);
+
+        // 3. End-to-end 4-gun radar-directed 8.8 cm Flak 36 battery vs steady vs aperiodically evading B-17G.
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "game", "assets", "combat")))
+        {
+            dir = dir.Parent;
+        }
+        Assert.NotNull(dir);
+        AaaCatalog catalog = AaaCatalog.LoadFromDirectory(Path.Combine(dir!.FullName, "game", "assets", "combat"));
+        AaaSiteSpec battery = new()
+        {
+            Id = 1640,
+            Slug = "flak-evasion-proof",
+            Name = "4-Gun 8.8 cm Radar Battery",
+            Theatre = "normandy-1944",
+            Faction = AaaFaction.Axis,
+            ZoneKind = AaaSiteZoneKind.Land,
+            SectorId = "test",
+            Units =
+            [
+                new AaaSiteUnitPlacement { EquipmentId = "wurzburg-riese", OffsetEastM = -40, OffsetNorthM = 0 },
+                new AaaSiteUnitPlacement { EquipmentId = "kommandogeraet-40", OffsetEastM = 0, OffsetNorthM = 0 },
+                new AaaSiteUnitPlacement { EquipmentId = "flak-88-36", OffsetEastM = 30, OffsetNorthM = 20 },
+                new AaaSiteUnitPlacement { EquipmentId = "flak-88-36", OffsetEastM = 30, OffsetNorthM = -20 },
+                new AaaSiteUnitPlacement { EquipmentId = "flak-88-36", OffsetEastM = -30, OffsetNorthM = 20 },
+                new AaaSiteUnitPlacement { EquipmentId = "flak-88-36", OffsetEastM = -30, OffsetNorthM = -20 },
+            ],
+        };
+
+        int RunSorties(bool evade)
+        {
+            int hits = 0;
+            Span<AaaAirframeDamageEvent> dmgs = stackalloc AaaAirframeDamageEvent[AaaBatteryModel.MaxDamageEvents];
+            Span<AaaFireRecord> fires = stackalloc AaaFireRecord[AaaBatteryModel.MaxFireEvents];
+            for (int run = 0; run < 4; run++)
+            {
+                var model = new AaaBatteryModel([battery], [Vec3.Zero], catalog, seed: 9001UL + (ulong)run * 31UL);
+                var evCtrl = new FormationTacticsController(geometry, 4001UL + (ulong)run * 17UL);
+                if (evade)
+                {
+                    evCtrl.SetFlakThreat(true, headingAmpDeg: 28.0, altitudeAmpMeters: 240.0);
+                }
+
+                // Orbit/transit across the 4-gun battery envelope at 5,800 m altitude, 105 m/s.
+                Vec3 pos = new(-5500.0, 2200.0, 5800.0);
+                double baseHeading = DeterministicMath.HalfPi; // Eastbound
+                const double speed = 105.0;
+                const double stepDt = 0.25;
+
+                for (int s = 0; s < 480; s++) // 120 s per sortie
+                {
+                    if (evade)
+                    {
+                        evCtrl.Tick(stepDt, states, active, 0, margins);
+                    }
+
+                    double heading = baseHeading + (evade ? evCtrl.ComputeFlakHeadingJinkRad() : 0.0);
+                    double targetZ = 5800.0 + (evade ? evCtrl.ComputeFlakAltitudeOffsetMeters() : 0.0);
+                    double vz = DeterministicMath.Clamp((targetZ - pos.Z) * 0.6, -14.0, 14.0);
+                    double vh = DeterministicMath.Sqrt(DeterministicMath.Max(100.0, speed * speed - vz * vz));
+                    Vec3 vel = new(DeterministicMath.Sin(heading) * vh, DeterministicMath.Cos(heading) * vh, vz);
+                    pos += vel * stepDt;
+
+                    // Keep target inside battery engagement ring for fair 120 s exposure comparison.
+                    if (pos.X > 5500.0)
+                    {
+                        pos = new Vec3(-5500.0, 2200.0, pos.Z);
+                    }
+
+                    ReadOnlySpan<AaaAircraftTarget> tgt =
+                    [
+                        new(1u, pos, vel, AaaFaction.Allied, WingspanM: 31.6, IsMultiEngine: true),
+                    ];
+                    model.Step(stepDt, tgt, sunElevationDeg: 25.0, cloudSight: null, windVelocity: Vec3.Zero);
+                    _ = model.DrainFireEvents(fires);
+                    int nd = model.DrainDamageEvents(dmgs);
+                    hits += nd;
+                }
+            }
+            return hits;
+        }
+
+        int steadyHits = RunSorties(evade: false);
+        int evadingHits = RunSorties(evade: true);
+        Assert.True(steadyHits >= 4, $"Expected radar-directed 4-gun 88 mm battery to score >= 4 hits on steady B-17G, got {steadyHits}.");
+        Assert.True(steadyHits >= evadingHits * 4,
+            $"Expected aperiodic WW2 flak evasion to cut heavy-flak hit rate >= 4x vs steady flight (steady={steadyHits}, evading={evadingHits}).");
     }
 
     private static AircraftState[] CreateStates(FormationGeometry geometry)
