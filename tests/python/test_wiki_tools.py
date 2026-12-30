@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 from pathlib import Path
 import sys
 import tempfile
@@ -95,7 +97,10 @@ class CheckDocsTests(unittest.TestCase):
             root = Path(tmp)
             self._seed_minimal_repo(root)
             self.assertEqual(check_docs.check_docs(root), [])
-            self.assertEqual(check_docs.main(["--root", str(root)]), 0)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(check_docs.main(["--root", str(root)]), 0)
+            self.assertIn("DOCS OK", buf.getvalue())
 
     def test_duplicate_number_fails_even_as_warning(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -106,7 +111,10 @@ class CheckDocsTests(unittest.TestCase):
             index = root / "docs" / "specs" / "README.md"
             index.write_text(index.read_text() + "0002-a.md 0002-b.md\n", encoding="utf-8")
             self.assertEqual([i.kind for i in check_docs.check_docs(root)], ["duplicate-number"])
-            self.assertEqual(check_docs.main(["--root", str(root), "--warn-only"]), 1)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(check_docs.main(["--root", str(root), "--warn-only"]), 1)
+            self.assertIn("[duplicate-number]", buf.getvalue())
 
     def test_detects_broken_link_orphans_frontmatter_and_budget(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -131,8 +139,12 @@ class CheckDocsTests(unittest.TestCase):
             self.assertIn("line-budget", kinds)
             self.assertIn("frontmatter", kinds)
 
-            self.assertEqual(check_docs.main(["--root", str(root)]), 1)
-            self.assertEqual(check_docs.main(["--root", str(root), "--warn-only"]), 0)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(check_docs.main(["--root", str(root)]), 1)
+                self.assertEqual(check_docs.main(["--root", str(root), "--warn-only"]), 0)
+            self.assertIn("DOCS FAIL", buf.getvalue())
+            self.assertIn("DOCS WARN", buf.getvalue())
 
     def test_detects_missing_playbook_file_map_paths(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

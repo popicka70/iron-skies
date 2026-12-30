@@ -755,5 +755,39 @@ class TranscriptTests(unittest.TestCase):
                 retro.STATE_DIR = old_state
 
 
+    def test_number_collision_ignores_unit_test_fixture_warning(self) -> None:
+        lessons, _ = ledger.load()
+        synthetic = "..WARN docs/specs/0002-b.md [duplicate-number]: 0002 is also 0002-a.md\n"
+        real = "WARN docs/specs/0147-b.md [duplicate-number]: 0147 is also 0147-a.md\n"
+        self.assertNotIn("number-collision", retro.lesson_hits("error", synthetic, lessons))
+        self.assertIn("number-collision", retro.lesson_hits("error", real, lessons))
+
+    def test_new_retro_guards_match_nested_and_heredoc_cases(self) -> None:
+        known = {x.id: [x] for x in ledger.load()[0]}
+        nested_heredoc = (
+            "flock -w 1800 /tmp/iron-skies-blender.lock timeout 600 bash -e -c '\n"
+            "python3 - <<PY\n"
+            'print(f"x={d.get(\\"k\\")}")\n'
+            "PY\n'"
+        )
+        self.assertTrue(ledger.violations(nested_heredoc, known["inline-python-quote-escape"]))
+        self.assertTrue(ledger.violations(
+            "flock /tmp/l blender -b --python tools/blender/build_yak3.py --python-exit-code 1",
+            known["blender-missing-exit-code"],
+        ))
+        self.assertEqual(ledger.violations(
+            "flock /tmp/l blender -b --python-exit-code 1 --python tools/blender/build_yak3.py",
+            known["blender-missing-exit-code"],
+        ), [])
+        self.assertTrue(ledger.violations(
+            "python3 - <<'PY'\nimport csv\nrows = list(csv.DictReader(open('run.csv')))\nprint(rows[0]['frame_ms'])\nPY",
+            known["pacing-trace-csv-header"],
+        ))
+        self.assertEqual(ledger.violations(
+            "python3 - <<'PY'\nimport csv\nwith open('run.csv') as f:\n    rows = list(csv.DictReader(l for l in f if not l.startswith('#')))\nprint(rows[0]['frame_ms'])\nPY",
+            known["pacing-trace-csv-header"],
+        ), [])
+
+
 if __name__ == "__main__":
     unittest.main()

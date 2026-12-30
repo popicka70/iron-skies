@@ -26,6 +26,26 @@ CONDITIONS = (
     "remote-branch-gone",
     "blender-script-under-python",
     "cockpit-checks-dict-index",
+    "inline-python-quote-escape",
+    "blender-missing-exit-code",
+    "pacing-csv-raw-reader",
+)
+FSTRING_BSLASH_QUOTE_RE = re.compile(
+    r'(?<![A-Za-z0-9_])(?:[rR]?[fF]|[fF][rR])(?:"(?:[^"\\\n]|\\.)*\{[^}\n]*\\"|'
+    r"'(?:[^'\\\n]|\\.)*\{[^}\n]*\\')"
+)
+PACING_CSV_CONTEXT_RE = re.compile(
+    r"\b(?:frame_ms|shown_ms|shown_cam_ms|phys_sim_ms|st_terrain_ms|pacing[_-]?trace)\b|pacing[^\s'\"]*\.csv",
+    re.I,
+)
+PACING_CSV_READER_RE = re.compile(r"\bcsv\.(?:DictReader|reader)\s*\(")
+PACING_CSV_COMMENT_FILTER_RE = re.compile(
+    r"startswith\(\s*['\"]#['\"]\s*\)|lstrip\([^)]*\)\s*\.startswith\(\s*['\"]#['\"]\s*\)"
+    r"|\[\s*0\s*\]\s*[!=]=\s*['\"]#['\"]|\bload_trace\b"
+)
+PACING_CSV_DICT_SKIP_LINE1_RE = re.compile(
+    r"(?:\bnext\s*\([^)]+\)|\breadline\s*\(\s*\)|(?:splitlines|readlines)\s*\(\s*\)\s*\[\s*1\s*:).*?\bcsv\.DictReader\s*\(",
+    re.S,
 )
 MISGUESSED_BLENDER_PATH_RE = re.compile(
     r"(?:^|/)tools/(?:(?:check_cockpit_geometry|audit_gear|validate_aircraft)\.py|cockpit_geometry/(?:check_cockpit_geometry|check)\.py)$"
@@ -292,6 +312,48 @@ def _hits(guard: Guard, cmd: Command, branch_of: Callable[[str | None], str | No
         if re.search(r"""\[['"]checks['"]\]\s*=""", code):
             return False
         return bool(re.search(r"""(?:\[['"]checks['"]\]|\.get\(\s*['"]checks['"]\s*\))\s*\[['"][A-Za-z_][A-Za-z0-9_]*['"]\]""", code))
+    if guard.when == "inline-python-quote-escape":
+        _, code = _python_inline_code(cmd)
+        if not code or not FSTRING_BSLASH_QUOTE_RE.search(code):
+            return False
+        try:
+            compile(code, "<inline>", "exec")
+        except SyntaxError:
+            return True
+        return False
+    if guard.when == "blender-missing-exit-code":
+        args = cmd.argv[1:]
+        nonzero_exit_code = False
+        i = 0
+        while i < len(args):
+            a = args[i]
+            if a == "--":
+                break
+            if a == "--python-exit-code" and i + 1 < len(args):
+                val = args[i + 1]
+                nonzero_exit_code = bool(re.fullmatch(r"[1-9]\d*", val) and int(val) <= 255)
+                i += 2
+                continue
+            if a.startswith("--python-exit-code="):
+                val = a.split("=", 1)[1]
+                nonzero_exit_code = bool(re.fullmatch(r"[1-9]\d*", val) and int(val) <= 255)
+                i += 1
+                continue
+            if (a in ("-P", "--python", "--python-expr", "--python-text")
+                    or a.startswith(("-P", "--python=", "--python-expr=", "--python-text="))):
+                if not nonzero_exit_code:
+                    return True
+                i += 2 if a in ("-P", "--python", "--python-expr", "--python-text") else 1
+                continue
+            i += 1
+        return False
+    if guard.when == "pacing-csv-raw-reader":
+        _, code = _python_inline_code(cmd)
+        if not code or not PACING_CSV_READER_RE.search(code) or not PACING_CSV_CONTEXT_RE.search(code):
+            return False
+        if PACING_CSV_COMMENT_FILTER_RE.search(code) or PACING_CSV_DICT_SKIP_LINE1_RE.search(code):
+            return False
+        return True
     if guard.when == "tail-obsolete-count":
         args = cmd.argv[1:]
         i, has_obsolete, other_flags, files = 0, False, False, []
