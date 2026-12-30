@@ -305,6 +305,7 @@ public partial class Main : Node3D
             }
         }
         _aaaRenderScratch = new AaaSiteUnitRenderItem[System.Math.Min(totalUnits, AaaSiteRenderer.MaxUnitsPerBatch)];
+        catalogs.Aaa.PrewarmAllBallisticsTables();
         _aaaModel = new AaaBatteryModel(_aaaActiveSites, _aaaSiteOrigins, catalogs.Aaa, missionDate: date);
     }
 
@@ -755,7 +756,8 @@ public partial class Main : Node3D
 
         int n = 0;
         Vec3 pPos = _sim.State.Position;
-        _aaaTargetsScratch[n] = new AaaAircraftTarget((uint)n, pPos, _sim.State.VelocityEnu, AaaFaction.Allied);
+        _aaaTargetsScratch[n] = LivingWorldCatalogs.CreateAaaTarget(
+            (uint)n, _sim, pPos, AaaFaction.Allied, _ground.HeightAt(pPos.X, pPos.Y));
         _stratAircraftPosScratch[n] = pPos;
         n++;
 
@@ -763,7 +765,8 @@ public partial class Main : Node3D
         {
             if (_wingmen[i].Down || _wingmen[i].Sim.Destroyed) continue;
             Vec3 wp = _wingmen[i].Sim.State.Position;
-            _aaaTargetsScratch[n] = new AaaAircraftTarget((uint)n, wp, _wingmen[i].Sim.State.VelocityEnu, AaaFaction.Allied);
+            _aaaTargetsScratch[n] = LivingWorldCatalogs.CreateAaaTarget(
+                (uint)n, _wingmen[i].Sim, wp, AaaFaction.Allied, _ground.HeightAt(wp.X, wp.Y));
             _stratAircraftPosScratch[n] = wp;
             n++;
         }
@@ -772,7 +775,8 @@ public partial class Main : Node3D
         {
             if (_bombers[i].Down) continue;
             Vec3 bp = _bombers[i].Sim.State.Position;
-            _aaaTargetsScratch[n] = new AaaAircraftTarget((uint)n, bp, _bombers[i].Sim.State.VelocityEnu, AaaFaction.Axis);
+            _aaaTargetsScratch[n] = LivingWorldCatalogs.CreateAaaTarget(
+                (uint)n, _bombers[i].Sim, bp, AaaFaction.Axis, _ground.HeightAt(bp.X, bp.Y));
             _stratAircraftPosScratch[n] = bp;
             n++;
         }
@@ -781,7 +785,8 @@ public partial class Main : Node3D
         {
             if (_enemies[i].Down) continue;
             Vec3 ep = _enemies[i].Sim.State.Position;
-            _aaaTargetsScratch[n] = new AaaAircraftTarget((uint)n, ep, _enemies[i].Sim.State.VelocityEnu, AaaFaction.Axis);
+            _aaaTargetsScratch[n] = LivingWorldCatalogs.CreateAaaTarget(
+                (uint)n, _enemies[i].Sim, ep, AaaFaction.Axis, _ground.HeightAt(ep.X, ep.Y));
             _stratAircraftPosScratch[n] = ep;
             n++;
         }
@@ -794,8 +799,7 @@ public partial class Main : Node3D
         AircraftSimulator? targetSim = ResolveAircraftByTargetIndex((int)evt.AircraftId);
         if (targetSim is not null)
         {
-            LivingWorldCatalogs.ApplyAirframeHazard(
-                targetSim, evt.NormalizedDamage, evt.TurbulenceImpulseMs, evt.BlastPosition);
+            LivingWorldCatalogs.ApplyAaaDamageEvent(targetSim, in evt);
             if (evt.AircraftId == 0u && evt.NormalizedDamage > 0.0)
             {
                 _aaaAudio?.TriggerShrapnelHit(evt.NormalizedDamage, evt.BlastPosition);

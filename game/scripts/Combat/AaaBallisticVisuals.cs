@@ -75,6 +75,8 @@ public sealed partial class AaaBallisticVisuals : Node3D
     private readonly MuzzleFlashSlot[] _flashes = new MuzzleFlashSlot[MaxMuzzleFlashes];
     private readonly RemoteTracerSlot[] _remoteTracers = new RemoteTracerSlot[MaxActiveTracers];
     private readonly RemoteSearchlightSlot[] _remoteSearchlights = new RemoteSearchlightSlot[MaxRemoteSearchlights];
+    private readonly float[] _tracerBuf = new float[MaxActiveTracers * MultiMeshBulkUpload.StrideTransformColorCustom];
+    private readonly float[] _flashBuf = new float[MaxMuzzleFlashes * MultiMeshBulkUpload.StrideTransformCustom];
 
     private int _flashCursor;
     private int _activeFlashCount;
@@ -84,16 +86,32 @@ public sealed partial class AaaBallisticVisuals : Node3D
     private RenderOrigin? _origin;
     private ShaderMaterial? _tracerMat;
     private MultiMesh? _tracerMm;
+    private Rid _tracerMmRid;
     private MultiMeshInstance3D? _tracerNode;
+    private int _lastVisibleTracers;
 
     private ShaderMaterial? _flashMat;
     private MultiMesh? _flashMm;
+    private Rid _flashMmRid;
     private MultiMeshInstance3D? _flashNode;
+    private int _lastVisibleFlashes;
+    private float _lastFlashNightFactor = float.NaN;
+    private int _prewarmFramesLeft;
 
     internal GlobeRender? Globe { get; set; }
 
     public int VisibleTracerCount { get; private set; }
     public int VisibleMuzzleFlashCount { get; private set; }
+
+    public override void _Ready()
+    {
+        SetProcess(false);
+        EnsureResources();
+        if (!string.Equals(DisplayServer.GetName(), "headless", StringComparison.OrdinalIgnoreCase))
+        {
+            ArmPipelinePrewarm();
+        }
+    }
 
     public void SetRenderOrigin(RenderOrigin? origin)
     {
@@ -306,7 +324,17 @@ public sealed partial class AaaBallisticVisuals : Node3D
         bool hasLiveProj = aaaModel is not null && aaaModel.ActiveProjectileCount > 0;
         if (!hasLiveProj && _activeRemoteTracerCount <= 0 && _activeFlashCount <= 0)
         {
-            if (VisibleTracerCount != 0 || VisibleMuzzleFlashCount != 0)
+            if (_prewarmFramesLeft > 0)
+            {
+                _prewarmFramesLeft--;
+                if (_prewarmFramesLeft == 0)
+                {
+                    HideNodes();
+                }
+                return;
+            }
+            if (VisibleTracerCount != 0 || VisibleMuzzleFlashCount != 0
+                || _lastVisibleTracers != 0 || _lastVisibleFlashes != 0)
             {
                 VisibleTracerCount = 0;
                 VisibleMuzzleFlashCount = 0;
@@ -315,6 +343,7 @@ public sealed partial class AaaBallisticVisuals : Node3D
             return;
         }
 
+        _prewarmFramesLeft = 0;
         EnsureResources();
         if (_origin is not null && !TopLevel)
         {
@@ -348,13 +377,15 @@ public sealed partial class AaaBallisticVisuals : Node3D
         if (_activeFlashCount <= 0)
         {
             VisibleMuzzleFlashCount = 0;
-            _flashMm.VisibleInstanceCount = 0;
-            _flashNode.Visible = false;
+            MultiMeshBulkUpload.Commit(_flashMmRid, _flashNode, _flashBuf, 0, ref _lastVisibleFlashes);
             return;
         }
 
-        _flashMat.SetShaderParameter(NightFactorParam, nightFactor);
-        _flashMat.SetShaderParameter(SlipstreamShearParam, 0.0f);
+        if (float.IsNaN(_lastFlashNightFactor) || MathF.Abs(nightFactor - _lastFlashNightFactor) > 0.005f)
+        {
+            _lastFlashNightFactor = nightFactor;
+            _flashMat.SetShaderParameter(NightFactorParam, nightFactor);
+        }
 
         int written = 0;
         int alive = 0;
@@ -393,15 +424,14 @@ public sealed partial class AaaBallisticVisuals : Node3D
                 up * (f.WidthM * scalePulse),
                 -boreDir * (f.LengthM * scalePulse));
 
-            _flashMm.SetInstanceTransform(written, new Transform3D(basis, pos));
-            _flashMm.SetInstanceCustomData(written, new Color(intensity, f.CalNorm, f.Phase01, 0.0f));
-            written++;
+            var tf = new Transform3D(basis, pos);
+            MultiMeshBulkUpload.WriteTransformCustom(
+                _flashBuf, written++, in tf, new Color(intensity, f.CalNorm, f.Phase01, 0.0f));
         }
 
         _activeFlashCount = alive;
         VisibleMuzzleFlashCount = written;
-        _flashMm.VisibleInstanceCount = written;
-        _flashNode.Visible = written > 0;
+        MultiMeshBulkUpload.Commit(_flashMmRid, _flashNode, _flashBuf, written, ref _lastVisibleFlashes);
     }
 
     private void UpdateTracers(
@@ -451,18 +481,21 @@ public sealed partial class AaaBallisticVisuals : Node3D
                 Vec3 tailEnu = headEnu - dirEnu * streakLen;
 
                 float env = ComputeBurnEnvelope((float)snap.AgeSec, (float)snap.TracerBurnSec);
-                WriteTracerInstance(
-                    written++,
-                    headEnu,
-                    tailEnu,
-                    snap.Faction,
-                    (float)snap.CaliberMm,
-                    env,
-                    hdrMult,
-                    phase: ((s * 37) & 0xFF) * (1.0f / 255.0f),
-                    originE,
-                    originN,
-                    globeAnchor);
+                if (WriteTracerInstance(
+                        written,
+                        headEnu,
+                        tailEnu,
+                        snap.Faction,
+                        (float)snap.CaliberMm,
+                        env,
+                        hdrMult,
+                        phase: ((s * 37) & 0xFF) * (1.0f / 255.0f),
+                        originE,
+                        originN,
+                        globeAnchor))
+                {
+                    written++;
+                }
             }
         }
 
@@ -503,29 +536,31 @@ public sealed partial class AaaBallisticVisuals : Node3D
                     double streakLen = Math.Clamp(speed * streakTime, 8.0, 38.0);
                     Vec3 tailEnu = tr.Position - (tr.Velocity / Math.Max(speed, 1.0)) * streakLen;
                     float env = ComputeBurnEnvelope(tr.AgeSec, tr.BurnSec);
-                    WriteTracerInstance(
-                        written++,
-                        tr.Position,
-                        tailEnu,
-                        tr.Faction,
-                        tr.CaliberMm,
-                        env,
-                        hdrMult,
-                        tr.Phase01,
-                        originE,
-                        originN,
-                        globeAnchor);
+                    if (WriteTracerInstance(
+                            written,
+                            tr.Position,
+                            tailEnu,
+                            tr.Faction,
+                            tr.CaliberMm,
+                            env,
+                            hdrMult,
+                            tr.Phase01,
+                            originE,
+                            originN,
+                            globeAnchor))
+                    {
+                        written++;
+                    }
                 }
             }
             _activeRemoteTracerCount = alive;
         }
 
         VisibleTracerCount = written;
-        _tracerMm.VisibleInstanceCount = written;
-        _tracerNode.Visible = written > 0;
+        MultiMeshBulkUpload.Commit(_tracerMmRid, _tracerNode, _tracerBuf, written, ref _lastVisibleTracers);
     }
 
-    private void WriteTracerInstance(
+    private bool WriteTracerInstance(
         int slot,
         Vec3 headEnu,
         Vec3 tailEnu,
@@ -544,7 +579,7 @@ public sealed partial class AaaBallisticVisuals : Node3D
         float len = seg.Length();
         if (len < 0.05f)
         {
-            return;
+            return false;
         }
 
         Vector3 z = seg / len;
@@ -561,9 +596,10 @@ public sealed partial class AaaBallisticVisuals : Node3D
         col.A = envelope;
 
         var basis = new Basis(x * worldWidth, y * worldWidth, z * len);
-        _tracerMm!.SetInstanceTransform(slot, new Transform3D(basis, (head + tail) * 0.5f));
-        _tracerMm.SetInstanceColor(slot, col);
-        _tracerMm.SetInstanceCustomData(slot, new Color(pxMin, hdrMult, haloMult, phase));
+        var tf = new Transform3D(basis, (head + tail) * 0.5f);
+        MultiMeshBulkUpload.WriteTransformColorCustom(
+            _tracerBuf, slot, in tf, col, new Color(pxMin, hdrMult, haloMult, phase));
+        return true;
     }
 
     private static Color ResolveTracerColor(AaaFaction faction, float caliberMm, float phase)
@@ -636,10 +672,15 @@ public sealed partial class AaaBallisticVisuals : Node3D
 
     private void HideNodes()
     {
-        if (_tracerNode is not null) _tracerNode.Visible = false;
-        if (_tracerMm is not null) _tracerMm.VisibleInstanceCount = 0;
-        if (_flashNode is not null) _flashNode.Visible = false;
-        if (_flashMm is not null) _flashMm.VisibleInstanceCount = 0;
+        if (_prewarmFramesLeft > 0) return;
+        if (_tracerMm is not null)
+        {
+            MultiMeshBulkUpload.Commit(_tracerMmRid, _tracerNode, _tracerBuf, 0, ref _lastVisibleTracers);
+        }
+        if (_flashMm is not null)
+        {
+            MultiMeshBulkUpload.Commit(_flashMmRid, _flashNode, _flashBuf, 0, ref _lastVisibleFlashes);
+        }
     }
 
     private void EnsureResources()
@@ -667,6 +708,7 @@ public sealed partial class AaaBallisticVisuals : Node3D
             Mesh = BuildSingleRibbonTracerMesh(),
             CustomAabb = bounds,
         };
+        _tracerMmRid = _tracerMm.GetRid();
         _tracerNode = new MultiMeshInstance3D
         {
             Name = "AaaBallisticTracers",
@@ -685,6 +727,7 @@ public sealed partial class AaaBallisticVisuals : Node3D
             Shader = flashShader,
             RenderPriority = 3,
         };
+        _flashMat.SetShaderParameter(SlipstreamShearParam, 0.0f);
         _flashMm = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -694,6 +737,7 @@ public sealed partial class AaaBallisticVisuals : Node3D
             Mesh = SpitfireCombatFx.BuildMuzzleFlashUnitMesh(),
             CustomAabb = bounds,
         };
+        _flashMmRid = _flashMm.GetRid();
         _flashNode = new MultiMeshInstance3D
         {
             Name = "AaaMuzzleFlashes",
@@ -705,6 +749,20 @@ public sealed partial class AaaBallisticVisuals : Node3D
             Visible = false,
         };
         AddChild(_flashNode);
+    }
+
+    private void ArmPipelinePrewarm()
+    {
+        if (_tracerMm is null || _flashMm is null) return;
+        // Render 1 zero-alpha microscopic instance per shader for 2 startup frames so Vulkan
+        // compiles tracer_streak and spitfire_muzzle_flash PSOs during handoff, not mid-flight.
+        var tf = new Transform3D(Basis.FromScale(new Vector3(0.001f, 0.001f, 0.001f)), new Vector3(0f, -5000f, 0f));
+        MultiMeshBulkUpload.WriteTransformColorCustom(_tracerBuf, 0, in tf, new Color(1f, 1f, 1f, 0f), new Color(1f, 1f, 1f, 0f));
+        MultiMeshBulkUpload.Commit(_tracerMmRid, _tracerNode, _tracerBuf, 1, ref _lastVisibleTracers);
+
+        MultiMeshBulkUpload.WriteTransformCustom(_flashBuf, 0, in tf, new Color(0f, 0.5f, 0f, 0f));
+        MultiMeshBulkUpload.Commit(_flashMmRid, _flashNode, _flashBuf, 1, ref _lastVisibleFlashes);
+        _prewarmFramesLeft = 2;
     }
 
     private static ArrayMesh BuildSingleRibbonTracerMesh()

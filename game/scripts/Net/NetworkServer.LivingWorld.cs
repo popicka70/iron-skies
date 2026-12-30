@@ -178,6 +178,7 @@ public sealed partial class NetworkServer
                 {
                     _lwAaaSiteElevations[i] = _lwAaaOrigins[i].Z;
                 }
+                catalogs.Aaa.PrewarmAllBallisticsTables();
                 _lwAaa = new AaaBatteryModel(_lwAaaSites, _lwAaaOrigins, catalogs.Aaa, missionDate: date);
                 SyncOnlineAaaSiteFactions();
             }
@@ -524,11 +525,12 @@ public sealed partial class NetworkServer
                 _lwPlayerPeerIdsScratch[playerCount] = peerId;
                 _lwTrafficPosScratch[playerCount] = (localPos.X, localPos.Y);
                 _lwFocusScratch[playerCount] = new TrafficPlayerFocus(localPos.X, localPos.Y, localPos.Z);
+                double aglM = ComputePlayerAglMeters(player);
                 if (!OnlineSpawnProtection.IsGroundedForAaa(
-                        ComputePlayerAglMeters(player), player.Sim.State.VelocityEnu.Length))
+                        aglM, player.Sim.State.VelocityEnu.Length))
                 {
-                    _lwAaaTargetScratch[aaaTargetCount++] = new AaaAircraftTarget(
-                        (uint)playerCount, localPos, player.Sim.State.VelocityEnu, GetOnlineOpsAaaFaction(peerId));
+                    _lwAaaTargetScratch[aaaTargetCount++] = LivingWorldCatalogs.CreateAaaTarget(
+                        (uint)playerCount, player.Sim, localPos, GetOnlineOpsAaaFaction(peerId), localPos.Z - aglM);
                 }
                 _lwHazardPosScratch[playerCount] = localPos;
                 playerCount++;
@@ -620,8 +622,7 @@ public sealed partial class NetworkServer
                 int idx = (int)dmg.AircraftId;
                 if ((uint)idx < (uint)_lwPlayersScratch.Count)
                 {
-                    LivingWorldCatalogs.ApplyAirframeHazard(
-                        _lwPlayersScratch[idx].Sim, dmg.NormalizedDamage, dmg.TurbulenceImpulseMs, dmg.BlastPosition);
+                    LivingWorldCatalogs.ApplyAaaDamageEvent(_lwPlayersScratch[idx].Sim, in dmg);
                 }
             }
 

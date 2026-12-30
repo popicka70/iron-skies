@@ -569,10 +569,18 @@ public sealed class AaaProjectilePool
     private void PopulateScratchProjectile(in HotSlot p, in ColdSlot c, Vec3 endPos)
     {
         bool hasHe = c.ExplosiveMassKg > 0.0;
+        // Caliber-authentic direct-hit kinetic damage & HE blast radius calibrated to match
+        // aircraft weapon definitions (ammunition.json: 12.7 mm ~3.5 / 0 m, 20 mm ~9.5 / 0.85 m,
+        // 25 mm ~11.5 / 1.05 m, 37-40 mm ~17 / 2.0 m, heavy >= 75 mm ~48 / 8.0 m).
+        double baseCalDamage = c.CaliberMm >= 75.0 ? 48.0
+            : c.CaliberMm >= 35.0 ? 17.0
+            : c.CaliberMm >= 23.0 ? 11.5
+            : c.CaliberMm >= 18.0 ? 9.5
+            : 3.5;
         _scratchProjectile.Position = endPos;
         _scratchProjectile.Velocity = p.Velocity;
         _scratchProjectile.Age = p.AgeSec;
-        _scratchProjectile.Damage = DeterministicMath.Max(12.0, c.DirectDamage * 100.0);
+        _scratchProjectile.Damage = baseCalDamage;
         _scratchProjectile.SlotIndex = c.UnitIndex;
         _scratchProjectile.RoundIndex = c.Seed;
         _scratchProjectile.Alive = true;
@@ -584,9 +592,10 @@ public sealed class AaaProjectilePool
             : AmmunitionKind.ArmorPiercingIncendiary;
         _scratchProjectile.PenetrationMmRha = EstimatePenetrationMm(c.CaliberMm);
         _scratchProjectile.ExplosiveMassKg = c.ExplosiveMassKg;
-        _scratchProjectile.BlastRadiusM = c.CaliberMm >= 75.0 ? 12.0
-            : c.CaliberMm >= 35.0 ? 3.5
-            : hasHe ? 1.8 : 0.0;
+        _scratchProjectile.BlastRadiusM = c.CaliberMm >= 75.0 ? 8.0
+            : c.CaliberMm >= 35.0 ? (hasHe ? 2.0 : 0.0)
+            : c.CaliberMm >= 23.0 ? (hasHe ? 1.05 : 0.0)
+            : hasHe ? 0.85 : 0.0;
         _scratchProjectile.Incendiary = true;
         _scratchProjectile.TracerColor = c.TracerBurnSec > 0.0 ? TracerColorKind.YellowWhite : TracerColorKind.None;
         _scratchProjectile.TracerIgnitionDelaySeconds = 0.0;

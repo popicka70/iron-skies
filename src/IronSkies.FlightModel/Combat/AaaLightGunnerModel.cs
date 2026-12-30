@@ -62,10 +62,10 @@ public struct AaaLightGunnerState
 /// </summary>
 public static class AaaLightGunnerModel
 {
-    public const double WalkInFullSec = 4.0;
+    public const double WalkInFullSec = 4.2;
     public const double JinkAccelThresholdG = 1.5;
     public const double JinkHeadingShiftRad = 15.0 * DeterministicMath.DegToRad;
-    public const double ForeshorteningGain = 0.45;
+    public const double ForeshorteningGain = 0.55;
     public const double FireReleaseToleranceRad = 5.5 * DeterministicMath.DegToRad;
     public const double PostSuppressionSlowDurationSec = 2.0;
     public const double PostSuppressionSlewScale = 0.40;
@@ -258,7 +258,7 @@ public static class AaaLightGunnerModel
         {
             gunner.HasTrack = true;
             gunner.TrackedAircraftId = targetId;
-            gunner.AcquisitionRemainingSec = sectorAlert ? 0.75 : 1.45;
+            gunner.AcquisitionRemainingSec = sectorAlert ? 1.10 : 1.95;
             gunner.TrackedLosAzRad = trueAz;
             gunner.TrackedLosElRad = trueEl;
             gunner.EstAzRateRadSec = 0.0;
@@ -371,9 +371,18 @@ public static class AaaLightGunnerModel
         gunner.EstElRateRadSec = DeterministicMath.Lerp(gunner.EstElRateRadSec, instElRate, kRate);
 
         // 3. Visual / stadiametric slant-range estimation with lag tau_R and nose-on foreshortening.
+        // Manual visual sights never converge below a realistic human depth-judgment floor (~42-58% of
+        // initial bias); only LightDirector predictors refine range further.
         double walk01 = DeterministicMath.Clamp(gunner.WalkInSec / WalkInFullSec, 0.0, 1.0);
-        double effRangeBias = gunner.RangeBiasFrac * DeterministicMath.Lerp(1.0, 0.12, walk01);
-        double foreshorten = ForeshorteningGain * DeterministicMath.Max(0.0, cosAspect - 0.78);
+        double minRangeResid = sightTier switch
+        {
+            AaaLightSightTier.LightDirector => 0.22,
+            AaaLightSightTier.GyroSight => 0.36,
+            AaaLightSightTier.CourseSpeedSight => 0.42,
+            _ => 0.52,
+        };
+        double effRangeBias = gunner.RangeBiasFrac * DeterministicMath.Lerp(1.0, minRangeResid, walk01);
+        double foreshorten = ForeshorteningGain * DeterministicMath.Max(0.0, cosAspect - 0.72);
         double sunGlarePenalty = AaaSensorTracker.IsInSunGlare(rel, sunElevationDeg) ? 1.45 : 1.0;
         double rPerceived = trueRange * (1.0 + effRangeBias * sunGlarePenalty + foreshorten);
         double tauRange = sightTier switch
@@ -477,22 +486,32 @@ public static class AaaLightGunnerModel
         double cmdAz = AaaTurretKinematics.WrapAngleRad(gunner.TrackedLosAzRad + leadAzOff);
         double cmdEl = gunner.TrackedLosElRad + leadElOff;
 
-        // 5. Sight-tier human aim bias + OU handwheel tremor + sea-state pitch/roll disturbance.
+        // 5. Sight-tier human aim bias + OU handwheel tremor + range visual acuity + dive-stress + sea disturbance.
+        // Historical NDRC Div 7 manual tracking RMS (~10-18 mil manual sights, ~6 mil gyro, ~2.6 mil director)
+        // widens naturally at long slant range (> 750 m, where a 10 m fighter subtends < 13 mil) and during
+        // fast head-on diving approaches so aircraft can realistically ingress and engage ground targets
+        // while still facing serious danger if loitering straight inside ~800 m.
         double baseSightMil = sightTier switch
         {
-            AaaLightSightTier.LightDirector => 2.2,
-            AaaLightSightTier.GyroSight => 5.5,
-            AaaLightSightTier.CourseSpeedSight => 9.5,
-            _ => 16.0,
+            AaaLightSightTier.LightDirector => 2.6,
+            AaaLightSightTier.GyroSight => 6.0,
+            AaaLightSightTier.CourseSpeedSight => 10.5,
+            _ => 18.0,
         };
-        double walkErrorMult = DeterministicMath.Lerp(2.4, 0.70, walk01) * sunGlarePenalty;
-        double tremorSigmaRad = (baseSightMil * 0.00042) * walkErrorMult;
+        double rangeVisScale = sightTier == AaaLightSightTier.LightDirector
+            ? (1.0 + 0.25 * DeterministicMath.Max(0.0, (trueRange - 900.0) * 0.001))
+            : (1.0 + 0.85 * DeterministicMath.Max(0.0, (trueRange - 720.0) * 0.001));
+        double diveStressMult = 1.0
+            + 0.55 * DeterministicMath.Clamp((cosAspect - 0.65) / 0.35, 0.0, 1.0)
+            * DeterministicMath.Clamp((trueRange - 350.0) / 700.0, 0.0, 1.0);
+        double walkErrorMult = DeterministicMath.Lerp(2.35, 0.78, walk01) * sunGlarePenalty * rangeVisScale * diveStressMult;
+        double tremorSigmaRad = (baseSightMil * 0.00072) * walkErrorMult;
         double ouDecay = 0.8 / (0.8 + dt);
         double ouNoiseScale = DeterministicMath.Sqrt(DeterministicMath.Max(0.0, 1.0 - ouDecay * ouDecay));
         gunner.TremorAzRad = gunner.TremorAzRad * ouDecay + FastNormal(ref rng) * tremorSigmaRad * ouNoiseScale;
         gunner.TremorElRad = gunner.TremorElRad * ouDecay + FastNormal(ref rng) * tremorSigmaRad * ouNoiseScale;
 
-        double openingBiasRad = (baseSightMil * 0.0024) * (1.0 - walk01) * gunner.InitialLeadSign;
+        double openingBiasRad = (baseSightMil * 0.0036) * rangeVisScale * diveStressMult * (1.0 - walk01) * gunner.InitialLeadSign;
         double seaErrAz = seaDisturbanceRad > 0.0 ? FastNormal(ref rng) * (seaDisturbanceRad * 0.6) : 0.0;
         double seaErrEl = seaDisturbanceRad > 0.0 ? FastNormal(ref rng) * seaDisturbanceRad : 0.0;
 
@@ -536,12 +555,10 @@ public static class AaaLightGunnerModel
             return;
         }
 
-        // Advance tracer walk-in while tracking steady target past acquisition.
-        gunner.WalkInSec = DeterministicMath.Min(WalkInFullSec + 1.0, gunner.WalkInSec + dt);
-
         if (gunner.ReloadRemainingSec > 0.0 || gunner.OverheatCooldownSec > 0.0 || !turret.LaidToleranceMet)
         {
             gunner.BurstActive = false;
+            gunner.WalkInSec = DeterministicMath.Max(0.0, gunner.WalkInSec - dt * 0.25);
             return;
         }
 
@@ -566,8 +583,12 @@ public static class AaaLightGunnerModel
 
         if (!gunner.BurstActive || spec.FireRateRpm <= 0.0)
         {
+            gunner.WalkInSec = DeterministicMath.Max(0.0, gunner.WalkInSec - dt * 0.15);
             return;
         }
+
+        // Advance tracer walk-in strictly while actively observing live tracers fired on target.
+        gunner.WalkInSec = DeterministicMath.Min(WalkInFullSec + 1.0, gunner.WalkInSec + dt);
 
         double roundsThisTick = dt * (spec.FireRateRpm / 60.0);
         gunner.RoundAccum += roundsThisTick;
@@ -584,7 +605,10 @@ public static class AaaLightGunnerModel
 
         bool hasSelfDestruct = spec.FuzeKind == AaaFuzeKind.ImpactSelfDestruct && spec.SelfDestructSec > 0.0;
         AaaProjectileKind projKind = hasSelfDestruct ? AaaProjectileKind.LightSelfDestruct : AaaProjectileKind.LightImpact;
-        double barrelDispRad = (spec.GunDispersionMil > 0.0 ? spec.GunDispersionMil : 4.0) * 0.001;
+        // Combine single-shot barrel dispersion with realistic full-auto carriage/chassis recoil vibration.
+        double staticDispRad = (spec.GunDispersionMil > 0.0 ? spec.GunDispersionMil : 4.0) * 0.001;
+        double recoilVibRad = (spec.CaliberMm >= 35.0 ? 3.5 : (spec.BarrelCount >= 4 ? 7.2 : 4.8)) * 0.001;
+        double barrelDispRad = DeterministicMath.Sqrt(staticDispRad * staticDispRad + recoilVibRad * recoilVibRad);
         int tracerInterval = spec.TracerInterval > 0 ? spec.TracerInterval : 1;
         int firedCount = 0;
 
