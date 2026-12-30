@@ -291,6 +291,7 @@ public sealed partial class AlpineOutcropStreamer : Node3D
 
         if (_hasCell)
         {
+            CommitCompletedWorkerBuild();
             _hasPendingRequest = true;
             TryDispatchBuildWorker();
             SetProcess(true);
@@ -332,24 +333,15 @@ public sealed partial class AlpineOutcropStreamer : Node3D
         float fade = (float)AlpineOutcropModel.ComputeAglFade(agl);
         if (fade <= 0.005f)
         {
-            if (Visible)
-            {
-                HideAllNodes();
-                SetProcess(false);
-            }
-
+            if (Visible) { HideAllNodes(); SetProcess(false); }
             _lastAglFade = 0.0f;
             return;
         }
-
+        if (!Visible && _totalVisibleInstances > 0) RestoreVisibleNodes();
         if (MathF.Abs(fade - _lastAglFade) > 0.01f)
         {
             _lastAglFade = fade;
-            for (int a = 0; a < AlpineOutcropModel.ArchetypeCount; a++)
-            {
-                _materials[a]?.SetShaderParameter(ParamAglFade, fade);
-            }
-
+            for (int a = 0; a < AlpineOutcropModel.ArchetypeCount; a++) _materials[a]?.SetShaderParameter(ParamAglFade, fade);
             _nearShadowMaterial?.SetShaderParameter(ParamAglFade, fade);
         }
 
@@ -480,30 +472,25 @@ public sealed partial class AlpineOutcropStreamer : Node3D
     {
         Visible = false;
         for (int a = 0; a < AlpineOutcropModel.ArchetypeCount; a++)
-        {
-            if (_nodes[a] is { Visible: true } n)
-            {
-                n.Visible = false;
-            }
-        }
+            if (_nodes[a] is { Visible: true } n) n.Visible = false;
+        if (_nearShadowNode is { Visible: true }) _nearShadowNode.Visible = false;
+    }
 
-        if (_nearShadowNode is { Visible: true })
-        {
-            _nearShadowNode.Visible = false;
-        }
+    private void RestoreVisibleNodes()
+    {
+        Visible = true;
+        for (int a = 0; a < AlpineOutcropModel.ArchetypeCount; a++)
+            if (_nodes[a] is { } n) n.Visible = _visibleCounts[a] > 0;
+        if (_nearShadowNode is not null)
+            _nearShadowNode.Visible = _budget.CastNearButtressShadows && _nearShadowVisibleCount > 0;
     }
 
     private void TryDispatchBuildWorker()
     {
-        if (!_hasPendingRequest || !_budget.Enabled || Volatile.Read(ref _disposed))
-        {
+        if (!_hasPendingRequest || !_budget.Enabled || Volatile.Read(ref _disposed) || Volatile.Read(ref _completedReady) != 0)
             return;
-        }
-
         if (Interlocked.CompareExchange(ref _workerBusy, 1, 0) != 0)
-        {
             return;
-        }
 
         _hasPendingRequest = false;
         if (_structures is { IsEnabled: true } structures && _snapshotRoadsideRev != structures.RoadsideRevision)
@@ -938,7 +925,11 @@ public sealed partial class AlpineOutcropStreamer : Node3D
                 cellMaxSlopeSin = sinSlope;
             }
 
-            bool inForest = _forests is { Enabled: true } && _forests.CanopyHeightAt(east, north) > 0.5;
+            bool inForest = _forests is { Enabled: true }
+                && !treeline.OasisOnlyValleyForest
+                && hC <= treeline.TimberlineMeters
+                && sinSlope <= AlpineTreelineModel.HardCutoffSlopeSin
+                && _forests.CanopyHeightAt(east, north) > 0.5;
             double cluster = AlpineOutcropModel.ComputeClusterDensity(east, north);
 
             AlpineOutcropCandidate cand = AlpineOutcropModel.EvaluateCandidate(

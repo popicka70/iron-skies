@@ -112,7 +112,7 @@ void vertex() {
 	v_ledge_mask = COLOR.g;
 	v_facet_var = COLOR.b;
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	v_world_nrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
 void fragment() {
@@ -158,24 +158,10 @@ void fragment() {
 		spec = 0.18;
 	}
 
-	float frag_h = ground_height(frag_ws);
 	float ragged_m = (vnoise2(frag_ws.xz * 0.0045) - 0.5) * 260.0;
-	vec4 fresh_wx = vec4(0.0);
-	if (ground_weather_area.w > 0.0) {
-		vec2 wx_uv = (vec2(frag_ws.x, -frag_ws.z) - ground_weather_area.xy) * ground_weather_area.z + 0.5;
-		fresh_wx = textureLod(ground_weather_map, wx_uv, 0.0);
-		float cold = clamp((frag_h - ground_weather_levels.x) / GROUND_COLD_M, 0.0, 1.0);
-		fresh_wx = vec4(fresh_wx.xy * (1.0 - cold), fresh_wx.z * cold, fresh_wx.w * (1.0 - cold));
-	}
-	float weather_wetness = fresh_wx.x;
-	// Respect ground_weather_levels.w (winter share) & climatic snowline: in summer (.w ~ 0),
-	// never frost rock tops white below 2,900 m MSL; in winter (.w -> 1), follow ground_weather_levels.y.
-	float rock_snow_line = mix(
-		max(ground_weather_levels.y, 2900.0),
-		ground_weather_levels.y,
-		smoothstep(0.05, 0.35, ground_weather_levels.w));
-	float permanent_snow = 0.90 * smoothstep(-100.0, 380.0, frag_h + ragged_m - rock_snow_line);
-	float weather_snow = max(fresh_wx.z, permanent_snow);
+	vec4 on_ground = ground_weather(frag_ws, ragged_m);
+	float weather_wetness = on_ground.x;
+	float weather_snow = on_ground.z;
 
 	if (weather_wetness > 0.001) {
 		col *= mix(1.0, 0.56, weather_wetness);
