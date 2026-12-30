@@ -31,7 +31,7 @@ public sealed partial class HudRadioFeedPanel : Control
     private const float RowGapPx = 4.0f;
     private const float PadXPx = 10.0f;
     private const float PadYPx = 5.0f;
-    private const float MaxPanelWidthPx = 760.0f;
+    private const float MaxPanelWidthPx = 940.0f;
 
     private struct RadioEntry
     {

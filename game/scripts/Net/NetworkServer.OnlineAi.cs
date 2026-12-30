@@ -615,7 +615,7 @@ public sealed partial class NetworkServer
                 continue;
             }
 
-            if (personalizeAirborne && IsPeerAirborneForRelativeGci(peerId, out double pLat, out double pLon))
+            if (personalizeAirborne && IsPeerSpawnedForRelativeGci(peerId, out double pLat, out double pLon))
             {
                 OnlineGciBroadcast personal = broadcast.ForPlayerPosition(pLat, pLon, bearingStepDeg: 5, rangeStepKm: 1);
                 byte[] personalBytes = OnlineNetProtocol.EncodeGciVector(personal.ToPacket());
