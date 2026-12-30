@@ -42,6 +42,28 @@ internal readonly record struct InertiaTensor(Vec3 Diagonal, Vec3 Products)
             && Diagonal.X > 0.0 && y > 0.0 && z > 0.0;
     }
 
+    /// <summary>
+    /// True when all entries are finite and every LDL^T Cholesky pivot exceeds both
+    /// <c>1e-4</c> and <paramref name="minRelativeMargin"/> times the corresponding diagonal entry.
+    /// </summary>
+    public bool HasCholeskyMargin(double minRelativeMargin)
+    {
+        if (!double.IsFinite(Diagonal.X) || !double.IsFinite(Diagonal.Y) || !double.IsFinite(Diagonal.Z)
+            || !double.IsFinite(Products.X) || !double.IsFinite(Products.Y) || !double.IsFinite(Products.Z))
+        {
+            return false;
+        }
+        if (Diagonal.X <= 1e-4 || Diagonal.Y <= 1e-4 || Diagonal.Z <= 1e-4)
+        {
+            return false;
+        }
+
+        var (y, z, _, _, _) = Factor();
+        double minY = DeterministicMath.Max(1e-4, Diagonal.Y * minRelativeMargin);
+        double minZ = DeterministicMath.Max(1e-4, Diagonal.Z * minRelativeMargin);
+        return double.IsFinite(y) && double.IsFinite(z) && y > minY && z > minZ;
+    }
+
     public Vec3 Solve(Vec3 v)
     {
         var (dy, dz, l21, l31, l32) = Factor();

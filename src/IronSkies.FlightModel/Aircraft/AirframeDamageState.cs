@@ -14,6 +14,7 @@ public sealed class AirframeDamageState
 
     private readonly double[] _integrity = new double[AirframePartHierarchy.PartCount];
     private readonly double[] _jammedDeflection = new double[AirframePartHierarchy.PartCount];
+    private readonly uint[] _cascadeMasks = new uint[AirframePartHierarchy.PartCount];
     private readonly double[] _engineCoolant = new double[MaxEngines];
     private readonly double[] _engineOil = new double[MaxEngines];
     private readonly double[] _engineCoolantLeak = new double[MaxEngines];
@@ -42,7 +43,123 @@ public sealed class AirframeDamageState
     public AirframeDamageState(int engineCount = 1)
     {
         _engineCount = System.Math.Clamp(engineCount, 1, MaxEngines);
+        for (int i = 0; i < AirframePartHierarchy.PartCount; i++)
+        {
+            _cascadeMasks[i] = AirframePartHierarchy.DescendantMaskOf((AirframePartId)i);
+        }
         Reset();
+    }
+
+    /// <summary>
+    /// Binds per-aircraft wing-to-engine cascades and fuel-zone shares once at simulator
+    /// construction so detaching a wing immediately sheds wing engines, props, and wing fuel.
+    /// </summary>
+    public void ConfigureAircraftTopology(AircraftDefinition definition, AirframeHitboxLayout layout)
+    {
+        uint[] masks = AirframePartHierarchy.BuildAircraftCascadeMasks(definition, layout);
+        for (int i = 0; i < AirframePartHierarchy.PartCount; i++)
+        {
+            _cascadeMasks[i] = masks[i];
+        }
+
+        if (definition.FuelTanks is { Length: > 0 } tanks && definition.FuelMassKg > 0.0)
+        {
+            double fuseHalfY = AirframePartHierarchy.ResolveFuselageHalfWidthY(layout);
+            double centerKg = 0.0;
+            double leftKg = 0.0;
+            double rightKg = 0.0;
+            for (int i = 0; i < tanks.Length; i++)
+            {
+                double y = tanks[i].ArmBody.Y;
+                if (y < -fuseHalfY)
+                {
+                    leftKg += tanks[i].InitialKg;
+                }
+                else if (y > fuseHalfY)
+                {
+                    rightKg += tanks[i].InitialKg;
+                }
+                else
+                {
+                    centerKg += tanks[i].InitialKg;
+                }
+            }
+
+            double sum = centerKg + leftKg + rightKg;
+            if (sum > 1e-6)
+            {
+                _tankCapacityShare[0] = centerKg / sum;
+                _tankCapacityShare[1] = leftKg / sum;
+                _tankCapacityShare[2] = rightKg / sum;
+            }
+        }
+    }
+
+    /// <summary>Fractional share of total internal fuel carried in zone <paramref name="zone"/> (0=center, 1=port wing, 2=starboard wing).</summary>
+    public double TankCapacityShare(int zone) =>
+        (uint)zone < MaxFuelZones ? _tankCapacityShare[zone] : 0.0;
+
+    /// <summary>Returns true when port and starboard wing fuel fractions differ.</summary>
+    public bool HasAsymmetricWingFuel() =>
+        (_tankCapacityShare[1] > 0.0 || _tankCapacityShare[2] > 0.0)
+        && DeterministicMath.Abs(_tankFuelFraction[1] - _tankFuelFraction[2]) > 1e-6;
+
+    /// <summary>Immediately empties a detached fuel zone and extinguishes leaks/fire in that zone.</summary>
+    public void EmptyFuelZone(int zone)
+    {
+        if ((uint)zone >= MaxFuelZones)
+        {
+            return;
+        }
+        bool changed = _tankFuelFraction[zone] > 0.0
+            || _tankLeakAreaCm2[zone] > 0.0
+            || _zoneFire[zone] > 0.0;
+        _tankFuelFraction[zone] = 0.0;
+        _tankLeakAreaCm2[zone] = 0.0;
+        _zoneFire[zone] = 0.0;
+        uint clearBits = (1u << zone) | (1u << (8 + zone));
+        if ((_burningMask & clearBits) != 0u)
+        {
+            _burningMask &= ~clearBits;
+            changed = true;
+        }
+        if (changed)
+        {
+            _revision++;
+        }
+    }
+
+    /// <summary>Enforces configured parent-to-child detachment cascades (e.g. after remote wire sync).</summary>
+    public void EnforceConfiguredCascades()
+    {
+        if (_detachedMask == 0u)
+        {
+            return;
+        }
+        uint expanded = _detachedMask;
+        for (int i = 0; i < AirframePartHierarchy.PartCount; i++)
+        {
+            if ((_detachedMask & (1u << i)) != 0u)
+            {
+                expanded |= _cascadeMasks[i];
+            }
+        }
+        uint added = expanded & ~_detachedMask;
+        if (added == 0u)
+        {
+            return;
+        }
+        _detachedMask = expanded;
+        _jammedMask &= ~added;
+        _freeMask &= ~added;
+        for (int i = 0; i < AirframePartHierarchy.PartCount; i++)
+        {
+            if ((added & (1u << i)) != 0u)
+            {
+                _integrity[i] = 0.0;
+            }
+        }
+        _revision++;
     }
 
     public int EngineCount => _engineCount;
@@ -283,7 +400,7 @@ public sealed class AirframeDamageState
 
     public void DetachPart(AirframePartId part)
     {
-        uint cascade = AirframePartHierarchy.DescendantMaskOf(part);
+        uint cascade = _cascadeMasks[(int)part];
         uint added = cascade & ~_detachedMask;
         if (added == 0u)
         {

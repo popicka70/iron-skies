@@ -467,7 +467,9 @@ public sealed partial class AircraftSimulator
         HitboxLayout = AirframeHitboxLayout.FromDefinition(definition);
         AirframeDamage = new AirframeDamageState(_engineModels.Length);
         AirframeDamage.SetFuelCapacityKg(definition.FuelMassKg);
+        AirframeDamage.ConfigureAircraftTopology(definition, HitboxLayout);
         _airframeMassProperties = new AirframeMassProperties(definition, HitboxLayout);
+        InitializeDamageTopology(definition, HitboxLayout);
         _fuelMassModel = definition.FuelTanks is null ? null : new FuelMassModel(definition);
         _lastGearCompressionM = new double[definition.GearLegs.Length];
         _lastGearNormalLoadN = new double[definition.GearLegs.Length];
@@ -544,18 +546,11 @@ public sealed partial class AircraftSimulator
                 State.MassKg = RecomputeTotalMassKg();
             }
 
-            _airframeMassProperties.SyncMask(AirframeDamage.DetachedMask);
-            if (_airframeMassProperties.DetachedMassKg != _appliedDetachedMassKg)
-            {
-                _appliedDetachedMassKg = _airframeMassProperties.DetachedMassKg;
-                State.MassKg = RecomputeTotalMassKg();
-            }
+            ProcessDetachmentChanges(State.Orientation, State.Position, State.VelocityEnu, combatFrame);
         }
-        else if (_appliedDetachedMassKg > 0.0)
+        else if (_appliedDetachedMassKg > 0.0 || _lastProcessedDetachedMask != 0u)
         {
-            _airframeMassProperties.SyncMask(0u);
-            _appliedDetachedMassKg = 0.0;
-            State.MassKg = RecomputeTotalMassKg();
+            ProcessDetachmentChanges(State.Orientation, State.Position, State.VelocityEnu, combatFrame);
         }
 
         FuelMassProperties massProperties = ComputeCurrentMassProperties(out bool useCustomInertia);
@@ -675,6 +670,12 @@ public sealed partial class AircraftSimulator
         double usableFuelKg = ComputeUsableFuelKgForEngine();
         for (int i = 0; i < _engineModels.Length; i++)
         {
+            if (IsEngineDetached(i))
+            {
+                _engineModels[i].Step(0.0, 0.0, c.Radiator, atm, dt, 0.0);
+                continue;
+            }
+
             double throttle = engineControlsStuck ? c.Throttle
                 : _engineThrottleOverride[i] >= 0.0 ? _engineThrottleOverride[i] : c.Throttle;
             double mixture = engineControlsStuck ? c.Mixture
@@ -867,7 +868,7 @@ public sealed partial class AircraftSimulator
         {
             IEngineModel engine = _engineModels[i];
             EngineDefinition config = _engineConfigs[i];
-            bool propDetached = IsPropellerDetached(i);
+            bool propDetached = IsEngineDetached(i) || IsPropellerDetached(i);
             double engineThrust = propDetached ? 0.0 : engine.ThrustN(airspeed, atm);
             engineThrust = Ice.None ? engineThrust : engineThrust * (1.0 - _iceEffect.ThrustLoss);
             Vec3 engineForce = config.ThrustAxisBody * engineThrust;
@@ -1131,6 +1132,11 @@ public sealed partial class AircraftSimulator
             // ADR-0018: the former body-frame form `F/m − ω×v_body` rotated back with the
             // pre-step q added a spurious −R(q)(ω×v) acceleration (V·q ≈ 3 g at 100 m/s and
             // 0.3 rad/s), because the frame-rotation term that cancels it lives in q(t+dt).
+            if (!AirframeDamage.IsIntact)
+            {
+                if (!forceBody.IsFinite) forceBody = Vec3.Zero;
+                if (!momentBody.IsFinite) momentBody = Vec3.Zero;
+            }
             if (useCustomInertia)
                 vBody += Vec3.Cross(omega, center);
             vBody += forceBody * (dt / State.MassKg);
@@ -1145,12 +1151,16 @@ public sealed partial class AircraftSimulator
             angularMomentum += propAngularMomentum;
             Vec3 gyroscopic = Vec3.Cross(omega, angularMomentum);
             LastGyroRollMoment = -gyroscopic.X;
-            omega += !useCustomInertia
+            Vec3 deltaOmega = !useCustomInertia
                 ? new Vec3(
                     (momentBody.X - gyroscopic.X) / d.IxxKgM2 * dt,
                     (momentBody.Y - gyroscopic.Y) / d.IyyKgM2 * dt,
                     (momentBody.Z - gyroscopic.Z) / d.IzzKgM2 * dt)
                 : massProperties.Inertia.Solve(momentBody - gyroscopic) * dt;
+            if (deltaOmega.IsFinite)
+            {
+                omega += deltaOmega;
+            }
             State.AngularVelocityBody = omega;
             State.Orientation = Quat.Integrate(q, omega, dt);
             if (useCustomInertia)

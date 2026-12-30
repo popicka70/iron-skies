@@ -1,3 +1,4 @@
+using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Aircraft;
@@ -10,6 +11,98 @@ public sealed partial class AircraftSimulator
 
     private const double MaxWreckSinkMs = 50.0;
     private double _wreckSinkMs;
+    private uint _lastProcessedDetachedMask;
+    private double _fuselageHalfWidthY;
+    private double _wingOuterStartY;
+
+    private void InitializeDamageTopology(AircraftDefinition definition, AirframeHitboxLayout layout)
+    {
+        _fuselageHalfWidthY = AirframePartHierarchy.ResolveFuselageHalfWidthY(layout);
+        _wingOuterStartY = AirframePartHierarchy.ResolveWingOuterStartY(definition, layout);
+    }
+
+    private void ProcessDetachmentChanges(Quat q, Vec3 position, Vec3 velocityEnu, ICombatFrame? combatFrame)
+    {
+        AirframeDamage.EnforceConfiguredCascades();
+        uint currentMask = AirframeDamage.DetachedMask;
+        uint newlyDetached = currentMask & ~_lastProcessedDetachedMask;
+        if (newlyDetached != 0u)
+        {
+            if ((newlyDetached & AirframePartHierarchy.Mask(AirframePartId.WingInnerL)) != 0u)
+            {
+                _stores.DropStationsOnDetachedWing(
+                    AirframePartId.WingInnerL, _fuselageHalfWidthY, _wingOuterStartY, q, position, velocityEnu, combatFrame);
+            }
+            else if ((newlyDetached & AirframePartHierarchy.Mask(AirframePartId.WingOuterL)) != 0u)
+            {
+                _stores.DropStationsOnDetachedWing(
+                    AirframePartId.WingOuterL, _fuselageHalfWidthY, _wingOuterStartY, q, position, velocityEnu, combatFrame);
+            }
+
+            if ((newlyDetached & AirframePartHierarchy.Mask(AirframePartId.WingInnerR)) != 0u)
+            {
+                _stores.DropStationsOnDetachedWing(
+                    AirframePartId.WingInnerR, _fuselageHalfWidthY, _wingOuterStartY, q, position, velocityEnu, combatFrame);
+            }
+            else if ((newlyDetached & AirframePartHierarchy.Mask(AirframePartId.WingOuterR)) != 0u)
+            {
+                _stores.DropStationsOnDetachedWing(
+                    AirframePartId.WingOuterR, _fuselageHalfWidthY, _wingOuterStartY, q, position, velocityEnu, combatFrame);
+            }
+
+            if ((newlyDetached & AirframePartHierarchy.Mask(AirframePartId.FuelTankWingL)) != 0u)
+            {
+                DropDetachedWingFuelZone(1);
+            }
+            if ((newlyDetached & AirframePartHierarchy.Mask(AirframePartId.FuelTankWingR)) != 0u)
+            {
+                DropDetachedWingFuelZone(2);
+            }
+        }
+
+        _airframeMassProperties.SyncMask(currentMask);
+        if (_airframeMassProperties.DetachedMassKg != _appliedDetachedMassKg || newlyDetached != 0u)
+        {
+            _appliedDetachedMassKg = _airframeMassProperties.DetachedMassKg;
+            State.MassKg = RecomputeTotalMassKg();
+        }
+        else if (currentMask == 0u && _appliedDetachedMassKg > 0.0)
+        {
+            _appliedDetachedMassKg = 0.0;
+            State.MassKg = RecomputeTotalMassKg();
+        }
+
+        _lastProcessedDetachedMask = currentMask;
+    }
+
+    private void DropDetachedWingFuelZone(int zone)
+    {
+        double zoneShare = AirframeDamage.TankCapacityShare(zone);
+        double zoneFrac = AirframeDamage.TankFuelFraction(zone);
+        if (zoneShare <= 0.0 || zoneFrac <= 0.0 || State.FuelKg <= 0.0)
+        {
+            AirframeDamage.EmptyFuelZone(zone);
+            return;
+        }
+
+        double totalWeighted = 0.0;
+        for (int z = 0; z < AirframeDamageState.MaxFuelZones; z++)
+        {
+            totalWeighted += AirframeDamage.TankCapacityShare(z) * AirframeDamage.TankFuelFraction(z);
+        }
+
+        double fractionToDrop = totalWeighted > 1e-9
+            ? DeterministicMath.Clamp((zoneShare * zoneFrac) / totalWeighted, 0.0, 1.0)
+            : 0.0;
+        double droppedKg = State.FuelKg * fractionToDrop;
+        State.FuelKg = DeterministicMath.Max(0.0, State.FuelKg - droppedKg);
+        AirframeDamage.EmptyFuelZone(zone);
+    }
+
+    private bool IsEngineDetached(int engineIndex) =>
+        !AirframeDamage.IsIntact
+        && (uint)engineIndex < AirframeDamageState.MaxEngines
+        && AirframeDamage.IsDetached((AirframePartId)((int)AirframePartId.Engine0 + engineIndex));
 
     private double RecomputeTotalMassKg()
     {
@@ -32,8 +125,7 @@ public sealed partial class AircraftSimulator
         AircraftDefinition d = Definition;
         FuelMassProperties massProperties = _fuelMassModel?.At(State.FuelKg) ?? default;
         bool hasDetachedMass = _airframeMassProperties.DetachedMassKg > 0.0;
-        bool hasAsymmetricFuel = !AirframeDamage.IsIntact
-            && DeterministicMath.Abs(AirframeDamage.TankFuelFraction(1) - AirframeDamage.TankFuelFraction(2)) > 1e-6;
+        bool hasAsymmetricFuel = !AirframeDamage.IsIntact && AirframeDamage.HasAsymmetricWingFuel();
         if (hasDetachedMass)
         {
             FuelMassProperties baseProps = _fuelMassModel is not null

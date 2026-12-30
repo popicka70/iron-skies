@@ -1,3 +1,5 @@
+using IronSkies.FlightModel.Math;
+
 namespace IronSkies.FlightModel.Aircraft;
 
 /// <summary>
@@ -90,6 +92,100 @@ public static class AirframePartHierarchy
 
     /// <summary>Bitmask containing <paramref name="part"/> and all structural children.</summary>
     public static uint DescendantMaskOf(AirframePartId part) => DescendantMasks[(int)part];
+
+    /// <summary>Fuselage half-width along +Y (m) derived from <c>FuselageCenter</c> volumes.</summary>
+    public static double ResolveFuselageHalfWidthY(AirframeHitboxLayout layout)
+    {
+        double halfWidth = 0.0;
+        DamagePartVolume[] volumes = layout.Volumes;
+        for (int i = 0; i < volumes.Length; i++)
+        {
+            if (volumes[i].PartId == AirframePartId.FuselageCenter)
+            {
+                double hy = volumes[i].HalfExtentsBody.Y;
+                if (hy > halfWidth)
+                {
+                    halfWidth = hy;
+                }
+            }
+        }
+        return DeterministicMath.Max(0.45, halfWidth);
+    }
+
+    /// <summary>Innermost lateral Y offset (m, positive) of <c>WingOuterL/R</c> volumes.</summary>
+    public static double ResolveWingOuterStartY(AircraftDefinition definition, AirframeHitboxLayout layout)
+    {
+        double minEdge = double.PositiveInfinity;
+        DamagePartVolume[] volumes = layout.Volumes;
+        for (int i = 0; i < volumes.Length; i++)
+        {
+            AirframePartId id = volumes[i].PartId;
+            if (id is AirframePartId.WingOuterL or AirframePartId.WingOuterR)
+            {
+                double edge = DeterministicMath.Max(0.0,
+                    DeterministicMath.Abs(volumes[i].CenterBody.Y) - volumes[i].HalfExtentsBody.Y);
+                if (edge < minEdge)
+                {
+                    minEdge = edge;
+                }
+            }
+        }
+        return double.IsFinite(minEdge) && minEdge > 0.0
+            ? minEdge
+            : DeterministicMath.Max(0.5, definition.WingSpanM * 0.25);
+    }
+
+    /// <summary>
+    /// Returns the hosting wing panel (<c>WingInnerL</c> or <c>WingInnerR</c>) if an engine sits
+    /// outboard of the fuselage half-width, or <c>null</c> for centerline/buried engines (Spec 0156).
+    /// </summary>
+    public static AirframePartId? EngineHostWing(EngineDefinition engine, double fuselageHalfWidthY)
+    {
+        double y = engine.PositionBody.Y;
+        if (y < -fuselageHalfWidthY)
+        {
+            return AirframePartId.WingInnerL;
+        }
+        if (y > fuselageHalfWidthY)
+        {
+            return AirframePartId.WingInnerR;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Builds a per-aircraft detachment cascade table extending the static hierarchy so
+    /// wing-mounted <c>Engine0..3</c> and their <c>Propeller0..3</c> detach with their host wing.
+    /// </summary>
+    public static uint[] BuildAircraftCascadeMasks(AircraftDefinition definition, AirframeHitboxLayout layout)
+    {
+        var masks = new uint[PartCount];
+        for (int i = 0; i < PartCount; i++)
+        {
+            masks[i] = DescendantMasks[i];
+        }
+
+        double fuseHalfY = ResolveFuselageHalfWidthY(layout);
+        EngineDefinition[] engines = definition.EngineUnits;
+        int engineCount = engines.Length < AirframeDamageState.MaxEngines
+            ? engines.Length
+            : AirframeDamageState.MaxEngines;
+        for (int e = 0; e < engineCount; e++)
+        {
+            AirframePartId? hostWing = EngineHostWing(engines[e], fuseHalfY);
+            if (hostWing is not { } wing)
+            {
+                continue;
+            }
+
+            AirframePartId engPart = (AirframePartId)((int)AirframePartId.Engine0 + e);
+            uint engCascade = masks[(int)engPart];
+            masks[(int)wing] |= engCascade;
+            masks[(int)AirframePartId.FuselageCenter] |= engCascade;
+        }
+
+        return masks;
+    }
 
     public static AirframePartId? ParentOf(AirframePartId part) => part switch
     {
