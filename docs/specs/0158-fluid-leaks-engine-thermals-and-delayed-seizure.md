@@ -1,6 +1,6 @@
 # 0158 — Fluid leaks, engine thermals and delayed seizure
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-30
 **Area:** flight-model, propulsion, combat, aircraft data, tools
 
@@ -88,12 +88,12 @@ Full thermodynamic curves, orifice constants, and historical survival tables liv
 
 ## Plan
 
-1. [ ] Add `CoolingType`, `PropGovernorType`, `CoolantCapPressureKpa`, `CylinderCount`, and `FuelType` to `EngineDefinition.cs` / `AircraftLoader.cs`, replace `CoolantMaxC >= 180.0` in `EngineModel.cs:441`, and populate explicit values across all `47` `aircraft.json` files (plus ADR-0012 addendum note).
-2. [ ] Populate historically sourced `fuelTanks[]` across the missing `27/47` `aircraft.json` files, extend `AirframeHitboxLayout.cs` + `tools/build_hit_volumes.py` with `Propeller0..3`, `Gear*`, `Radiator`, `CoolantHeader`, `OilCooler`, `OilTank`, and active drop-tank volumes, remove phantom wing tanks on fuselage-only fighters, and regenerate `damage.json` across the fleet (`build_hit_volumes.py --write`).
-3. [ ] Implement orifice-law fuel leaks (gravity vs boost-pump head), caliber/temperature-gated self-sealing kinetics, per-tank `BurnFuel` depletion, `FuelMassModel.AtPerTank` asymmetric lateral CoG shift, and tank selector / shutoff / crossfeed controls.
-4. [ ] Upgrade `EngineModel.cs` with IAS/density/propwash-coupled cooling, pressurized 70/30 water–glycol depressurization boiling & flash-boil convective collapse, breach-site timelines (`Radiator`/`Header`/`Jacket`), viscous oil-film boundary-friction bearing wear (removing the `12 s` idle cliff), `PropGovernorType` oil-loss behavior, and `_windscreenOil` accumulation.
-5. [ ] Implement air-cooled radial dead cylinders + baffle/CHT model (`EngineModel.cs`), `Jumo 004B` axial-jet blade damage / surge margin / Tinidur creep / tailpipe-fire hook (`JetEngineModel.cs`), and `Me 163` hypergolic T-Stoff/C-Stoff reactivity (`RocketEngineModel.cs`).
-6. [ ] Expose `EngineOilPressurePsiAt`, `EngineThermalWearAt`, `EngineFuelStarvedAt`, and fluid/propulsion diagnostics on `AircraftSimulator`, add full unit tests, verify `0 B/tick` and `47` takeoff goldens, and run `tools/run_gates.sh`.
+1. [x] Add `CoolingType`, `PropGovernorType`, `CoolantCapPressureKpa`, `CylinderCount`, and `FuelType` to `EngineDefinition.cs` / `AircraftLoader.cs`, replace `CoolantMaxC >= 180.0` in `EngineModel.cs:441`, and populate explicit values across all `47` `aircraft.json` files (plus ADR-0012 addendum note).
+2. [x] Populate historically sourced `fuelTanks[]` across the missing `27/47` `aircraft.json` files, extend `AirframeHitboxLayout.cs` + `tools/build_hit_volumes.py` with `Propeller0..3`, `Gear*`, `Radiator`, `CoolantHeader`, `OilCooler`, `OilTank`, and active drop-tank volumes, remove phantom wing tanks on fuselage-only fighters, and regenerate `damage.json` across the fleet (`build_hit_volumes.py --write`).
+3. [x] Implement orifice-law fuel leaks (gravity vs boost-pump head), caliber/temperature-gated self-sealing kinetics, per-tank `BurnFuel` depletion, `FuelMassModel.AtPerTank` asymmetric lateral CoG shift, and tank selector / shutoff / crossfeed controls.
+4. [x] Upgrade `EngineModel.cs` with IAS/density/propwash-coupled cooling, pressurized 70/30 water–glycol depressurization boiling & flash-boil convective collapse, breach-site timelines (`Radiator`/`Header`/`Jacket`), viscous oil-film boundary-friction bearing wear (removing the `12 s` idle cliff), `PropGovernorType` oil-loss behavior, and `_windscreenOil` accumulation.
+5. [x] Implement air-cooled radial dead cylinders + baffle/CHT model (`EngineModel.cs`), `Jumo 004B` axial-jet blade damage / surge margin / Tinidur creep / tailpipe-fire hook (`JetEngineModel.cs`), and `Me 163` hypergolic T-Stoff/C-Stoff reactivity (`RocketEngineModel.cs`).
+6. [x] Expose `EngineOilPressurePsiAt`, `EngineThermalWearAt`, `EngineFuelStarvedAt`, and fluid/propulsion diagnostics on `AircraftSimulator`, add full unit tests, verify `0 B/tick` and `47` takeoff goldens, and run `tools/run_gates.sh`.
 
 ## Acceptance and verification
 
@@ -126,10 +126,11 @@ Quantitative pass thresholds (new unit tests in `FluidLeaksAndEngineThermalsTest
 
 ## Remaining work
 
-1. Execute Steps 1–2 schema and hitbox/tank data audit across all 47 aircraft.
-2. Execute Steps 3–6 fuel, thermal, governor, radial, jet, rocket, and telemetry upgrades.
-3. Hand off tailpipe/hypergolic/exhaust ignition events and fuel-shutoff/feather state to [Spec 0159](0159-multi-zone-aircraft-fire-burnthrough-and-countermeasures.md), and oil-pressure/wear/windscreen-oil getters to [Spec 0160](0160-damage-multiplayer-sync-blasts-visuals-audio-and-ai.md).
+- None within Spec 0158. Downstream handoffs:
+  - Tailpipe/hypergolic/exhaust ignition events (`TailpipeFireIgnite`, `HypergolicDeflagration`, `CylinderKnockedOut`) and fuel-shutoff/feather state -> [Spec 0159](0159-multi-zone-aircraft-fire-burnthrough-and-countermeasures.md).
+  - Oil-pressure/wear/windscreen-oil getters (`EngineOilPressurePsiAt`, `EngineThermalWearAt`, `EngineFuelStarvedAt`, `WindscreenOilFraction`) and `Controls` fuel-selector/shutoff wire packing -> [Spec 0160](0160-damage-multiplayer-sync-blasts-visuals-audio-and-ai.md).
 
 ## Changelog
 
+- 2026-12-30 — Implemented Steps 1–6: explicit `coolingType`/`propGovernorType`/`coolantCapPressureKpa`/`cylinderCount`/`fuelType`/`tractorNoseEngineIndices` & `fuelTanks[]` across all 47 aircraft (`intactFuelMassShift: false` preserving 48/48 takeoff goldens), `Propeller*`/`Gear*`/`subSystemVolumes` & active drop-tank hitboxes (zero phantom wing tanks on 14 fuselage-only fighters), orifice-law fuel leaks + caliber/temp self-sealing + `FuelMassModel.AtPerTank` asymmetric CoG + fuel selector/shutoff/boost-pump controls, IAS/density/propwash cooling + pressurized 70/30 glycol boiling + viscous oil-film seizure (12 s cliff retired) + `PropGovernorType` failure semantics + tractor windscreen oil, radial dead cylinders/baffles, Jumo 004B blade/surge/Tinidur creep/tailpipe hooks, Me 163 hypergolic deflagration, telemetry getters, and `FluidLeaksAndEngineThermalsTests.cs` (`0 B/tick`).
 - 2026-12-30 — Created as Pillar 3 of [ADR-0068](../adr/0068-damage-coupled-flight-dynamics-systems-and-fire.md).
