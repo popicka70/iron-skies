@@ -1,6 +1,6 @@
 # ADR-0020: in-flight structural failure, partial disintegration and detailed damage model
 
-- **Status:** Accepted (extends [ADR-0017 §2 Battle Damage](0017-airframe-damage-and-ground-contact.md))
+- **Status:** Accepted (extends [ADR-0017 §2 Battle Damage](0017-airframe-damage-and-ground-contact.md); §3–5 refined and extended by [ADR-0068](0068-damage-coupled-flight-dynamics-systems-and-fire.md))
 - **Date:** 2026-12-13
 - **Area:** flight-model, combat, net, aircraft data, art
 - **Related:** [ADR-0002](0002-flight-model.md), [ADR-0004](0004-networking.md),
@@ -75,3 +75,7 @@ This ADR specifies the deterministic, online-feasible engineering contract for A
   intersection test, and they still do not hold two fins).
 - **Consequence:** the file only says where a round hits. The mass of a lost part keeps its generic station
   (`MassParts`), so flight and its goldens do not depend on it.
+
+## Note (2026-12-30): §3–5 refined by ADR-0068
+
+[ADR-0068](0068-damage-coupled-flight-dynamics-systems-and-fire.md) (Specs [`0156`](../specs/0156-damage-coupled-aerodynamics-and-mass-properties.md)–[`0160`](../specs/0160-damage-multiplayer-sync-blasts-visuals-audio-and-ai.md)) keeps §1–2 (32-part hierarchy, `damage.json` OBB hitboxes, and the `<= 45 B` `TypeAirframeDamage = 29` base contract) intact while extending and refining §3–5 with hybrid strip-delta damaged aerodynamics and decomposed empennage stability, unified 47-aircraft CoG/SPD-inertia updates, archetype-typed bending-torsion-fatigue-flutter failure, coupled fluid/thermal/fire ODEs, and additive `TypeAirframeDamageExt = 56` / `TypeInputSystems = 57` off Channel 0 HoL.
