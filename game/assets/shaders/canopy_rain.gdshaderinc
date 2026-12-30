@@ -203,3 +203,5 @@ vec4 wx_eval_rain_3d(vec3 pos_loc, vec3 eye_ref, float t, float rain, float stre
 
 	return out_fx;
 }
+
+#include "res://assets/shaders/canopy_oil.gdshaderinc"

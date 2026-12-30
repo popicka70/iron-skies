@@ -31,8 +31,22 @@ public sealed partial class CockpitPanel : Control
     private double _frozenAltModFt;
     private double _frozenPitchDeg;
     private double _frozenRollDeg;
-    private int _cachedWarnMask = int.MinValue;
+    private ulong _cachedWarnMask = ulong.MaxValue;
     private string _cachedWarnText = "";
+    private readonly System.Text.StringBuilder _warnSb = new(128);
+    private int _cachedExtKey = int.MinValue;
+    private string _cachedExtText = "";
+    private int _cachedTankMask = -1;
+    private string _cachedTankText = "TANK ALL";
+
+    private static readonly string[] EngFaultTags = { "ENG 1 FLT", "ENG 2 FLT", "ENG 3 FLT", "ENG 4 FLT" };
+    private static readonly string[] EngFailTags = { "ENG 1 FAIL", "ENG 2 FAIL", "ENG 3 FAIL", "ENG 4 FAIL" };
+    private static readonly string[] EngFireTags = { "ENG 1 FIRE", "ENG 2 FIRE", "ENG 3 FIRE", "ENG 4 FIRE" };
+    private static readonly string[] TankIsolationLabels =
+    {
+        "TANK ALL", "TANK WINGS", "TANK M+R", "TANK R",
+        "TANK M+L", "TANK L", "TANK MAIN", "TANK OFF",
+    };
 
     public override void _Ready()
     {
@@ -46,8 +60,12 @@ public sealed partial class CockpitPanel : Control
     {
         _sim = sim;
         _hasValidSnapshot = false;
-        _cachedWarnMask = int.MinValue;
+        _cachedWarnMask = ulong.MaxValue;
         _cachedWarnText = "";
+        _cachedExtKey = int.MinValue;
+        _cachedExtText = "";
+        _cachedTankMask = -1;
+        _cachedTankText = "TANK ALL";
     }
 
     public void ApplyAccessibility(ColorVisionMode mode, bool highContrast)
@@ -163,6 +181,35 @@ public sealed partial class CockpitPanel : Control
         DrawString(_font, origin + new Vector2(width - 340, 98),
             $"FLAPS {_sim.FlapPosition * 100.0,3:0}%", HorizontalAlignment.Left, -1, 14, _textColor);
 
+        int tankMask = (af.IsTankIsolated(0) ? 1 : 0) | (af.IsTankIsolated(1) ? 2 : 0) | (af.IsTankIsolated(2) ? 4 : 0);
+        if (tankMask != _cachedTankMask)
+        {
+            _cachedTankMask = tankMask;
+            _cachedTankText = TankIsolationLabels[tankMask];
+        }
+        DrawString(_font, origin + new Vector2(width - 340, 116),
+            _cachedTankText, HorizontalAlignment.Left, -1, 12, tankMask != 0 ? _warnColor : _textColor);
+
+        int extTotal = 0, extRem = 0;
+        if (af.ExtinguisherType != ExtinguisherType.None && af.InitialExtinguisherCharges > 0)
+        {
+            int count = Math.Min(_sim.EngineCount, AirframeDamageState.MaxEngines);
+            extTotal = count * af.InitialExtinguisherCharges;
+            for (int e = 0; e < count; e++) extRem += af.EngineExtinguisherChargesAt(e);
+        }
+        bool extAct = af.EngineExtinguisherActiveMask != 0;
+        int extKey = (extTotal << 8) | (extRem << 1) | (extAct ? 1 : 0);
+        if (extKey != _cachedExtKey)
+        {
+            _cachedExtKey = extKey;
+            _cachedExtText = extAct ? "EXT ACT" : (extTotal > 0 ? $"EXT {extRem}/{extTotal}" : "");
+        }
+        if (_cachedExtText.Length > 0)
+        {
+            DrawString(_font, origin + new Vector2(width - 340, 134),
+                _cachedExtText, HorizontalAlignment.Left, -1, 12, extAct || extRem == 0 ? _warnColor : _textColor);
+        }
+
         double stallAlpha = _sim.Definition.AlphaStallRad;
         if (!_sim.Telemetry.OnGround && _sim.Telemetry.AlphaRad > stallAlpha)
         {
@@ -189,7 +236,7 @@ public sealed partial class CockpitPanel : Control
         DrawString(_font, origin + new Vector2(18, height - 12),
             $"{rangeAlive}/{rangeTotal} targets", HorizontalAlignment.Left, -1, 13, _textColor);
 
-        int warnMask = BuildWarnMask(_sim, af);
+        ulong warnMask = BuildWarnMask(_sim, af);
         if (warnMask != _cachedWarnMask)
         {
             _cachedWarnMask = warnMask;
@@ -204,44 +251,78 @@ public sealed partial class CockpitPanel : Control
         }
     }
 
-    private static int BuildWarnMask(AircraftSimulator sim, AirframeDamageState af)
+    private static ulong BuildWarnMask(AircraftSimulator sim, AirframeDamageState af)
     {
-        int m = 0;
-        if (af.IsEquipmentFailed(EquipmentFailureFlags.Instruments)) m |= 1 << 0;
-        if (af.IsEquipmentFailed(EquipmentFailureFlags.Electrical)) m |= 1 << 1;
-        if (af.IsEquipmentFailed(EquipmentFailureFlags.Hydraulics)) m |= 1 << 2;
-        if (af.IsEquipmentFailed(EquipmentFailureFlags.Radio)) m |= 1 << 3;
-        if ((af.EquipmentFailures & (EquipmentFailureFlags.GunsLeft | EquipmentFailureFlags.GunsRight | EquipmentFailureFlags.GunsNose)) != 0) m |= 1 << 4;
-        if (af.IsEquipmentFailed(EquipmentFailureFlags.ControlCables)) m |= 1 << 5;
-        if (af.IsEquipmentFailed(EquipmentFailureFlags.EngineControls)) m |= 1 << 6;
-        if (af.IsEquipmentFailed(EquipmentFailureFlags.FuelTransfer)) m |= 1 << 7;
-        for (int e = 0; e < sim.EngineCount; e++)
+        ulong m = 0UL;
+        EquipmentFailureFlags eq = af.EquipmentFailures;
+        if ((eq & EquipmentFailureFlags.Instruments) != 0) m |= 1UL << 0;
+        if ((eq & EquipmentFailureFlags.Electrical) != 0) m |= 1UL << 1;
+        if ((eq & EquipmentFailureFlags.Hydraulics) != 0) m |= 1UL << 2;
+        if ((eq & EquipmentFailureFlags.Radio) != 0) m |= 1UL << 3;
+        if ((eq & (EquipmentFailureFlags.GunsLeft | EquipmentFailureFlags.GunsRight | EquipmentFailureFlags.GunsNose)) != 0) m |= 1UL << 4;
+        if ((eq & EquipmentFailureFlags.ControlCables) != 0) m |= 1UL << 5;
+        if ((eq & EquipmentFailureFlags.EngineControls) != 0 || af.EngineControlsStuckMask != 0) m |= 1UL << 6;
+        if ((eq & EquipmentFailureFlags.FuelTransfer) != 0) m |= 1UL << 7;
+
+        int engCount = Math.Min(sim.EngineCount, AirframeDamageState.MaxEngines);
+        for (int e = 0; e < engCount; e++)
         {
-            if (af.EngineFireIntensity(e) > 0.05) m |= 1 << 8;
+            bool eFire = af.EngineFireIntensity(e) > 0.05;
+            bool eFail = sim.EngineFailedAt(e) || sim.EngineFlamedOutAt(e);
+            bool eFault = (af.EngineCoolingTypeAt(e) == CoolingType.Liquid && (af.EngineCoolantAt(e) < 0.85 || af.EngineCoolantLeakRateAt(e) > 1e-5))
+                || af.EngineOilAt(e) < 0.85 || af.EngineOilLeakRateAt(e) > 1e-5
+                || af.EngineIntegrityAt(e) < 0.80
+                || sim.EngineThermalWearAt(e) > 0.25
+                || (af.EngineControlsStuckMask & (1 << e)) != 0;
+            if (eFire) m |= 1UL << 8;
+            ulong engCode = eFire ? 3UL : eFail ? 2UL : eFault ? 1UL : 0UL;
+            m |= engCode << (20 + e * 2);
         }
-        if (sim.Damage.Fire > 0.15 || af.ZoneFire(0) > 0.05 || af.ZoneFire(1) > 0.05 || af.ZoneFire(2) > 0.05) m |= 1 << 9;
+
+        // Unlatched fire warning driven by MaxFireIntensity() / zone fires (never stuck on legacy Damage.Fire).
+        bool zoneFire = af.ZoneFire(0) > 0.05 || af.ZoneFire(1) > 0.05 || af.ZoneFire(2) > 0.05
+            || (af.IsIntact && sim.Damage.Fire > 0.15);
+        if (zoneFire) m |= 1UL << 9;
+
         double leak = af.IsIntact
             ? (sim.State.FuelKg > 0.0 ? sim.Damage.FuelLeakKgPerSecond : 0.0)
             : af.EffectiveFuelLeakKgPerSecond(sim.State.FuelKg);
-        if (leak > 0.0) m |= 1 << 10;
-        if (sim.State.FuelKg <= 0.001) m |= 1 << 11;
+        if (leak > 0.0) m |= 1UL << 10;
+        if (sim.State.FuelKg <= 0.001) m |= 1UL << 11;
+
+        if ((eq & EquipmentFailureFlags.CockpitSmoke) != 0 || af.CockpitTemperatureC >= 55.0) m |= 1UL << 12;
+        if (af.Pilot == PilotCondition.Wounded) m |= 1UL << 13;
+        else if (af.Pilot == PilotCondition.Killed) m |= 1UL << 14;
+        if (af.FlutterFatigue > 0.02 || af.HasEvent(AirframeDamageEventFlags.FlutterOnset)) m |= 1UL << 15;
+        if (af.OverstressFraction > 0.35 || af.WingFatigue(0) > 0.15 || af.WingFatigue(1) > 0.15
+            || af.HasEvent(AirframeDamageEventFlags.SparYieldCrack)) m |= 1UL << 16;
+        if (af.EngineExtinguisherActiveMask != 0) m |= 1UL << 17;
         return m;
     }
 
-    private static string FormatWarnLine(int mask)
+    private string FormatWarnLine(ulong mask)
     {
-        if (mask == 0) return "";
-        var parts = new System.Text.StringBuilder(96);
-        void AddLabel(string label) { if (parts.Length > 0) parts.Append("   "); parts.Append(label); }
-        void Add(int bit, string label) { if ((mask & (1 << bit)) != 0) AddLabel(label); }
-        int fire = (mask >> 8) & 3;
-        if (fire == 3) AddLabel("ENG/FUEL FIRE");
-        else if (fire == 1) AddLabel("ENG FIRE");
-        else if (fire == 2) AddLabel("FIRE");
+        if (mask == 0UL) return "";
+        _warnSb.Clear();
+        void AddLabel(string label) { if (_warnSb.Length > 0) _warnSb.Append("   "); _warnSb.Append(label); }
+        void Add(int bit, string label) { if ((mask & (1UL << bit)) != 0UL) AddLabel(label); }
+        ulong fire = (mask >> 8) & 3UL;
+        if (fire == 3UL) AddLabel("ENG/FUEL FIRE");
+        else if (fire == 1UL) AddLabel("ENG FIRE");
+        else if (fire == 2UL) AddLabel("FIRE");
+        Add(17, "EXT DISCH"); Add(12, "SMOKE"); Add(14, "PILOT KIA"); Add(13, "WOUNDED");
+        Add(15, "FLUTTER"); Add(16, "OVERSTRESS");
+        for (int e = 0; e < AirframeDamageState.MaxEngines; e++)
+        {
+            int code = (int)((mask >> (20 + e * 2)) & 3UL);
+            if (code == 3) AddLabel(EngFireTags[e]);
+            else if (code == 2) AddLabel(EngFailTags[e]);
+            else if (code == 1) AddLabel(EngFaultTags[e]);
+        }
         Add(10, "FUEL LEAK"); Add(11, "FUEL EMPTY");
         Add(0, "INST FAIL"); Add(1, "ELEC FAIL"); Add(2, "HYD FAIL"); Add(3, "RADIO OUT");
         Add(4, "GUNS JAM"); Add(5, "CABLE DMG"); Add(6, "ENG CONTROLS"); Add(7, "FUEL XFER");
-        return parts.ToString();
+        return _warnSb.ToString();
     }
 
     private void DrawDial(

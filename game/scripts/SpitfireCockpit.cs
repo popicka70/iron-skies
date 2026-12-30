@@ -7,7 +7,7 @@ using IronSkies.FlightModel.Atmosphere;
 namespace IronSkies.Game;
 
 /// <summary>Render-only sensors and material bindings for the LF IX instrument fit.</summary>
-internal sealed class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHostCockpit
+internal sealed partial class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHostCockpit
 {
     private const uint CockpitBounceLayer = 1u << 19;
     private static readonly StringName HorizonPitchParam = "pitch";
@@ -228,7 +228,8 @@ internal sealed class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHostCockpit
             new CanopyWeatherRig(
                 weatherGlassList.ToArray(),
                 new Vector3(eyeX, eyeY, eyeZ),
-                updatePassiveLightColor: false),
+                updatePassiveLightColor: false,
+                cockpitRoot: root),
             canopyGlassList.ToArray());
         if (mirrorPane is not null && mirrorViewport is not null)
         {
@@ -305,6 +306,7 @@ internal sealed class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHostCockpit
     public void SetActive(bool active)
     {
         _cockpitActive = active;
+        _weatherRig.SetCockpitActive(active);
         if (!active)
         {
             Root.Position = Vector3.Zero;
@@ -477,126 +479,6 @@ internal sealed class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHostCockpit
             if (_reflectorMesh is not null && _reflectorMesh.Visible)
             {
                 _reflectorMesh.Transparency = state.ReflectorTransparency;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Zero-allocation binder driving canopy raindrop, slipstream streak, and peripheral
-    /// cold-altitude/snowstorm frost uniforms across exterior-facing glazing panes
-    /// (<c>HoodPane</c>, <c>ArmourPane</c>, <c>QuarterPanes</c>). Strictly skips updates
-    /// when dry so clear/midday and Gallery views incur zero shader churn.
-    /// </summary>
-    internal sealed class CanopyWeatherRig
-    {
-        private static readonly StringName ParamWeatherRain = new("weather_rain");
-        private static readonly StringName ParamWeatherStretch = new("weather_stretch");
-        private static readonly StringName ParamWeatherFrost = new("weather_frost");
-        private static readonly StringName ParamWeatherCloudMist = new("weather_cloud_mist");
-        private static readonly StringName ParamWeatherFlash = new("weather_flash");
-        private static readonly StringName ParamWeatherTime = new("weather_time");
-        private static readonly StringName ParamWeatherFlow = new("weather_flow");
-        private static readonly StringName ParamWeatherEyeRef = new("weather_eye_ref");
-        private static readonly StringName ParamWeatherLightColor = new("weather_light_color");
-
-        private readonly ShaderMaterial[] _materials;
-        private readonly bool _updatePassiveLightColor;
-        private bool _wasDry = true;
-        private float _flowPhase;
-        private float _water = -1.0f;
-        private int _lastAtmoRevision = -1;
-
-        public CanopyWeatherRig(ShaderMaterial[] materials, Vector3 eyeRef, bool updatePassiveLightColor)
-        {
-            _materials = materials;
-            _updatePassiveLightColor = updatePassiveLightColor;
-            for (int i = 0; i < _materials.Length; i++)
-            {
-                _materials[i].SetShaderParameter(ParamWeatherEyeRef, eyeRef);
-            }
-        }
-
-        public void Update(AircraftSimulator sim)
-        {
-            if (_materials.Length == 0)
-            {
-                return;
-            }
-
-            World.PrecipitationController.PrecipitationSnapshot precip = World.PrecipitationController.Current;
-            double iasMs = Math.Sqrt(Math.Max(0.0, 2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3));
-            CanopyWeatherFxModel.CanopyWeatherSample sample = CanopyWeatherFxModel.Compute(
-                precip.RainIntensity,
-                precip.SnowIntensity,
-                precip.LightningFlash,
-                iasMs,
-                sim.State.AltitudeMeters,
-                precip.ElapsedTimeSec,
-                precip.CloudMistIntensity);
-
-            // Water outlasts the rain: the air flow drives it back, or it dries at a stand.
-            double dt = Engine.GetMainLoop() is SceneTree { Paused: false } tree ? tree.Root.GetProcessDeltaTime() : 0.0;
-            _water = _water < 0.0f
-                ? sample.RainStrength
-                : CanopyWeatherFxModel.AdvanceWater(_water, dt, sample.RainStrength, iasMs);
-            if (!sample.AnyActive && _water <= 0.0f)
-            {
-                if (_wasDry)
-                {
-                    return;
-                }
-
-                _wasDry = true;
-                ApplyUniforms(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, Vector2.Zero);
-                return;
-            }
-
-            _flowPhase = CanopyWeatherFxModel.AdvanceFlowPhase(_flowPhase, dt, iasMs, _water);
-
-            if (_updatePassiveLightColor)
-            {
-                int rev = World.SkyAtmosphereModel.CurrentRevision;
-                if (_lastAtmoRevision != rev)
-                {
-                    _lastAtmoRevision = rev;
-                    World.SkyAtmosphereState atm = World.SkyAtmosphereModel.Current;
-                    float nightDim = Mathf.Lerp(1.0f, 0.24f, atm.NightFactor);
-                    Color wxLight = new(
-                        Mathf.Clamp((atm.SkyHorizonColor.R * 0.72f + atm.SunDiscColor.R * 0.28f) * nightDim, 0.08f, 1.15f),
-                        Mathf.Clamp((atm.SkyHorizonColor.G * 0.72f + atm.SunDiscColor.G * 0.28f) * nightDim, 0.09f, 1.15f),
-                        Mathf.Clamp((atm.SkyHorizonColor.B * 0.72f + atm.SunDiscColor.B * 0.28f) * nightDim, 0.12f, 1.20f));
-                    for (int i = 0; i < _materials.Length; i++)
-                    {
-                        _materials[i].SetShaderParameter(ParamWeatherLightColor, wxLight);
-                    }
-                }
-            }
-
-            _wasDry = false;
-            ApplyUniforms(
-                _water,
-                CanopyWeatherFxModel.ComputeSlipstreamStretch(iasMs),
-                sample.FrostRimeStrength,
-                sample.CloudMistStrength,
-                sample.LightningGlint,
-                _flowPhase,
-                new Vector2(
-                    (float)Math.Clamp(sim.Telemetry.BetaRad, -0.5, 0.5),
-                    (float)Math.Clamp(sim.Telemetry.AlphaRad, -0.3, 0.5)));
-        }
-
-        private void ApplyUniforms(float rain, float stretch, float frost, float cloudMist, float flash, float time, Vector2 flow)
-        {
-            for (int i = 0; i < _materials.Length; i++)
-            {
-                ShaderMaterial mat = _materials[i];
-                mat.SetShaderParameter(ParamWeatherRain, rain);
-                mat.SetShaderParameter(ParamWeatherStretch, stretch);
-                mat.SetShaderParameter(ParamWeatherFrost, frost);
-                mat.SetShaderParameter(ParamWeatherCloudMist, cloudMist);
-                mat.SetShaderParameter(ParamWeatherFlash, flash);
-                mat.SetShaderParameter(ParamWeatherTime, time);
-                mat.SetShaderParameter(ParamWeatherFlow, flow);
             }
         }
     }
@@ -1243,39 +1125,44 @@ internal sealed class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHostCockpit
                 World.SkyAtmosphereApplier.ApplyToCanopyMaterial(_canopyGlassMaterials[i]);
             }
         }
-        // Use dynamic pressure rather than true airspeed; no pitot compressibility or instrument error.
-        SetAngle("NeedleAirspeed", AirspeedAngle(
-            Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3) * 2.23693629));
+        // Gate 3D gauge needles/gyro/cards on instrument integrity so INST FAIL freezes them cleanly (Spec 0160).
+        EquipmentFailureFlags eqFail = sim.AirframeDamage.EquipmentFailures;
+        if ((eqFail & EquipmentFailureFlags.Instruments) == 0)
+        {
+            // Use dynamic pressure rather than true airspeed; no pitot compressibility or instrument error.
+            SetAngle("NeedleAirspeed", AirspeedAngle(
+                Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3) * 2.23693629));
 
-        double feet = sim.State.AltitudeMeters * FeetPerMeter;
-        SetAngle("NeedleAltitude", (float)(feet % 1000 / 1000 * 360));
-        SetAngle("NeedleAltitudeThousands", (float)(feet % 10000 / 10000 * 360));
-        SetAngle("NeedleClimb", Linear(sim.State.VelocityEnu.Z * FeetPerMeter * 60, -3000, 3000));
+            double feet = sim.State.AltitudeMeters * FeetPerMeter;
+            SetAngle("NeedleAltitude", (float)(feet % 1000 / 1000 * 360));
+            SetAngle("NeedleAltitudeThousands", (float)(feet % 10000 / 10000 * 360));
+            SetAngle("NeedleClimb", Linear(sim.State.VelocityEnu.Z * FeetPerMeter * 60, -3000, 3000));
 
-        Basis basis = SimBridge.ToGodot(sim.State.Orientation);
-        float heading = (float?)trueHeadingDegrees ?? Mathf.RadToDeg(Mathf.Atan2(-basis.Z.X, basis.Z.Z));
-        SetAngle("DirectionCard", -heading);
-        SetAngle("CompassCard", -heading);
-        float pitch = Mathf.Asin(Mathf.Clamp(-basis.Z.Y, -1, 1));
-        float roll = Mathf.Atan2(-basis.X.Y, basis.Y.Y);
-        _horizon.SetShaderParameter(HorizonPitchParam, Mathf.Clamp(pitch * 1.35f, -0.8f, 0.8f));
-        _horizon.SetShaderParameter(HorizonRollParam, roll);
-        SetAngle("NeedleTurn", Linear(sim.State.AngularVelocityBody.Z, -0.10472, 0.10472, -45, 45));
+            Basis basis = SimBridge.ToGodot(sim.State.Orientation);
+            float heading = (float?)trueHeadingDegrees ?? Mathf.RadToDeg(Mathf.Atan2(-basis.Z.X, basis.Z.Z));
+            SetAngle("DirectionCard", -heading);
+            SetAngle("CompassCard", -heading);
+            float pitch = Mathf.Asin(Mathf.Clamp(-basis.Z.Y, -1, 1));
+            float roll = Mathf.Atan2(-basis.X.Y, basis.Y.Y);
+            _horizon.SetShaderParameter(HorizonPitchParam, Mathf.Clamp(pitch * 1.35f, -0.8f, 0.8f));
+            _horizon.SetShaderParameter(HorizonRollParam, roll);
+            SetAngle("NeedleTurn", Linear(sim.State.AngularVelocityBody.Z, -0.10472, 0.10472, -45, 45));
 
-        // Sideslip angle is only a proxy for a ball's lateral specific force.
-        float slip = (float)Math.Clamp(sim.Telemetry.BetaRad / 0.14, -1.0, 1.0);
-        _moving["SlipBall"].Position = _slipCenter + new Vector3(slip * 0.023f, slip * slip * 0.005f, 0);
+            // Sideslip angle is only a proxy for a ball's lateral specific force.
+            float slip = (float)Math.Clamp(sim.Telemetry.BetaRad / 0.14, -1.0, 1.0);
+            _moving["SlipBall"].Position = _slipCenter + new Vector3(slip * 0.023f, slip * slip * 0.005f, 0);
 
-        SetAngle("NeedleRpm", Linear(sim.EngineRpm, 0, 3500));
-        double boost = (sim.ManifoldPressureInHg - 29.92126) * 0.491154;
-        SetAngle("NeedleBoost", Linear(boost, -4, 20));
-        SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0, 150));
-        SetAngle("NeedleOilTemp", Linear(sim.OilC, 0, 120));
+            SetAngle("NeedleRpm", Linear(sim.EngineRpm, 0, 3500));
+            double boost = (sim.ManifoldPressureInHg - 29.92126) * 0.491154;
+            SetAngle("NeedleBoost", Linear(boost, -4, 20));
+            SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0, 150));
+            SetAngle("NeedleOilTemp", Linear(sim.OilC, 0, 120));
 
-        // The sim has one fuel store. Display the lower 37 gal of the nominal
-        // 85-gal installation, assuming gravity feed from the upper tank.
-        double fraction = sim.State.FuelKg / sim.Definition.FuelMassKg;
-        SetAngle("NeedleFuel", Linear(Math.Clamp(85 * fraction, 0, 37), 0, 40));
+            // The sim has one fuel store. Display the lower 37 gal of the nominal
+            // 85-gal installation, assuming gravity feed from the upper tank.
+            double fraction = sim.State.FuelKg / sim.Definition.FuelMassKg;
+            SetAngle("NeedleFuel", Linear(Math.Clamp(85 * fraction, 0, 37), 0, 40));
+        }
 
         // Live control column (floor-pivot pitch) and column-top hinged spade grip (roll).
         SpitfireCockpitMotionModel.StickAngles stick =

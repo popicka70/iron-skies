@@ -184,13 +184,15 @@ internal sealed class TempestCockpit : IShowcaseHeroCockpit
             new SpitfireCockpit.CanopyWeatherRig(
                 weatherGlassList.ToArray(),
                 eyePos,
-                updatePassiveLightColor: true),
+                updatePassiveLightColor: true,
+                cockpitRoot: root),
             canopyGlassList.ToArray());
     }
 
     public void SetActive(bool active)
     {
         Root.Visible = active;
+        _weatherRig.SetCockpitActive(active);
         if (!active)
         {
             Root.Position = Vector3.Zero;
@@ -234,51 +236,53 @@ internal sealed class TempestCockpit : IShowcaseHeroCockpit
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
         SyncCanopyGlassAtmosphere();
         _weatherRig.Update(sim);
-        // Use dynamic pressure rather than true airspeed; no pitot compressibility or instrument error.
-        SetAngle("NeedleAirspeed", AirspeedAngle(
-            Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3) * 2.23693629));
-
-        double feet = sim.State.AltitudeMeters * FeetPerMeter;
-        SetAngle("NeedleAltitude", (float)(feet % 1000 / 1000 * 360));
-        SetAngle("NeedleAltitudeThousands", (float)(feet % 10000 / 10000 * 360));
-        SetAngle("NeedleClimb", Linear(sim.State.VelocityEnu.Z * FeetPerMeter * 60, -3000, 3000));
-
-        Basis basis = SimBridge.ToGodot(sim.State.Orientation);
-        float heading = (float?)trueHeadingDegrees ?? Mathf.RadToDeg(Mathf.Atan2(-basis.Z.X, basis.Z.Z));
-        SetAngle("DirectionCard", -heading);
-        SetAngle("CompassCard", -heading);
-        float pitch = Mathf.Asin(Mathf.Clamp(-basis.Z.Y, -1, 1));
-        float roll = Mathf.Atan2(-basis.X.Y, basis.Y.Y);
-        _horizon.SetShaderParameter("pitch", Mathf.Clamp(pitch * 1.35f, -0.8f, 0.8f));
-        _horizon.SetShaderParameter("roll", roll);
-        SetAngle("NeedleTurn", Linear(sim.State.AngularVelocityBody.Z, -0.10472, 0.10472, -45, 45));
-
-        // Sideslip angle is only a proxy for a ball's lateral specific force.
-        float slip = (float)Math.Clamp(sim.Telemetry.BetaRad / 0.14, -1.0, 1.0);
-        _moving["SlipBall"].Position = _slipCenter + new Vector3(slip * 0.023f, slip * slip * 0.005f, 0);
-
-        SetAngle("NeedleRpm", Linear(sim.EngineRpm, 0, 3700));
-        double boost = (sim.ManifoldPressureInHg - 29.92126) * 0.491154;
-        SetAngle("NeedleBoost", Linear(boost, -4, 20));
-        SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0, 150));
-        SetAngle("NeedleOilTemp", Linear(sim.OilC, 0, 120));
-        if (_moving.TryGetValue("NeedleFlap", out Node3D? flapNeedle))
+        EquipmentFailureFlags eqFail = sim.AirframeDamage.EquipmentFailures;
+        if ((eqFail & EquipmentFailureFlags.Instruments) == 0)
         {
-            flapNeedle.Position = _flapRest + new Vector3(0.0f, -(float)Math.Clamp(sim.FlapPosition, 0.0, 1.0) * 0.042f, 0.0f);
-        }
+            // Use dynamic pressure rather than true airspeed; no pitot compressibility or instrument error.
+            SetAngle("NeedleAirspeed", AirspeedAngle(
+                Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3) * 2.23693629));
 
-        // The sim has one fuel store; project its fraction onto the main-tank scale.
-        double fraction = sim.State.FuelKg / sim.Definition.FuelMassKg;
-        SetAngle("NeedleFuel", Linear(76 * fraction, 0, 76));
-        // The sim exposes no fuel-pressure or generator-failure channel; proxy both warning
-        // lights with engine stopped/low rpm (AP 2458C Fig. 1 items 24-25).
-        if (_fuelPressureLamp is not null)
-        {
-            _fuelPressureLamp.EmissionEnabled = sim.EngineRpm < 300.0;
-        }
-        if (_powerFailureLamp is not null)
-        {
-            _powerFailureLamp.EmissionEnabled = sim.EngineRpm < 300.0;
+            double feet = sim.State.AltitudeMeters * FeetPerMeter;
+            SetAngle("NeedleAltitude", (float)(feet % 1000 / 1000 * 360));
+            SetAngle("NeedleAltitudeThousands", (float)(feet % 10000 / 10000 * 360));
+            SetAngle("NeedleClimb", Linear(sim.State.VelocityEnu.Z * FeetPerMeter * 60, -3000, 3000));
+
+            Basis basis = SimBridge.ToGodot(sim.State.Orientation);
+            float heading = (float?)trueHeadingDegrees ?? Mathf.RadToDeg(Mathf.Atan2(-basis.Z.X, basis.Z.Z));
+            SetAngle("DirectionCard", -heading);
+            SetAngle("CompassCard", -heading);
+            float pitch = Mathf.Asin(Mathf.Clamp(-basis.Z.Y, -1, 1));
+            float roll = Mathf.Atan2(-basis.X.Y, basis.Y.Y);
+            _horizon.SetShaderParameter("pitch", Mathf.Clamp(pitch * 1.35f, -0.8f, 0.8f));
+            _horizon.SetShaderParameter("roll", roll);
+            SetAngle("NeedleTurn", Linear(sim.State.AngularVelocityBody.Z, -0.10472, 0.10472, -45, 45));
+
+            // Sideslip angle is only a proxy for a ball's lateral specific force.
+            float slip = (float)Math.Clamp(sim.Telemetry.BetaRad / 0.14, -1.0, 1.0);
+            _moving["SlipBall"].Position = _slipCenter + new Vector3(slip * 0.023f, slip * slip * 0.005f, 0);
+
+            SetAngle("NeedleRpm", Linear(sim.EngineRpm, 0, 3700));
+            double boost = (sim.ManifoldPressureInHg - 29.92126) * 0.491154;
+            SetAngle("NeedleBoost", Linear(boost, -4, 20));
+            SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0, 150));
+            SetAngle("NeedleOilTemp", Linear(sim.OilC, 0, 120));
+            if (_moving.TryGetValue("NeedleFlap", out Node3D? flapNeedle))
+            {
+                flapNeedle.Position = _flapRest + new Vector3(0.0f, -(float)Math.Clamp(sim.FlapPosition, 0.0, 1.0) * 0.042f, 0.0f);
+            }
+
+            // The sim has one fuel store; project its fraction onto the main-tank scale.
+            double fraction = sim.State.FuelKg / sim.Definition.FuelMassKg;
+            SetAngle("NeedleFuel", Linear(76 * fraction, 0, 76));
+            if (_fuelPressureLamp is not null)
+            {
+                _fuelPressureLamp.EmissionEnabled = sim.EngineRpm < 300.0 || sim.EngineFuelStarvedAt(0);
+            }
+            if (_powerFailureLamp is not null)
+            {
+                _powerFailureLamp.EmissionEnabled = sim.EngineRpm < 300.0 || (eqFail & EquipmentFailureFlags.Electrical) != 0;
+            }
         }
         UpdateControls(controls, sim.EngineRpm, sim.Definition.IdleRpm, sim.Definition.MaxRpm, sim.FlapPosition, sim.GearPosition);
     }

@@ -78,6 +78,10 @@ public sealed partial class EngineAudio : AudioStreamPlayer
     private int _tailwheelLegIndex = -1;
     private double _prevGroundSpeedMs;
     private bool _hasPrevGroundSpeed;
+    private uint _prevAudioDetachedMask;
+    private double _prevAudioFlutterFatigue;
+    private double _flutterAudioHoldSec;
+    private bool _audioDamageTrackerInit;
 
     // Optional deterministic WAV recorder (for --record-audio showcase captures; never touches OS audio).
     private FileStream? _wavStream;
@@ -88,18 +92,9 @@ public sealed partial class EngineAudio : AudioStreamPlayer
     private string? _wavPath;
     private double _wavFrameRemainder;
 
-    private double _rpmTarget;
-    private double _rpmTarget2;
-    private bool _hasSecondEngine;
-    private bool _flamedOut;
-    private double _throttleTarget;
-    private double _speedTarget;
-    private double _rpm;
-    private double _rpm2;
-    private double _throttle;
-    private double _speed;
-    private double _phaseProp2;
-    private double _phaseFiring2;
+    private double _rpmTarget, _rpmTarget2, _throttleTarget, _speedTarget;
+    private bool _hasSecondEngine, _flamedOut;
+    private double _rpm, _rpm2, _throttle, _speed, _phaseProp2, _phaseFiring2;
 
     private uint _noiseState = 0x9E3779B9u;
 
@@ -236,6 +231,10 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         _tailwheelLegIndex = -1;
         _hasPrevGroundSpeed = false;
         _prevGroundSpeedMs = 0.0;
+        _prevAudioDetachedMask = 0u;
+        _prevAudioFlutterFatigue = 0.0;
+        _flutterAudioHoldSec = 0.0;
+        _audioDamageTrackerInit = false;
         lock (_synthLock)
         {
             _crewStationAudio.Reset();
@@ -533,6 +532,37 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         }
 
         FlightTelemetry tel = sim.Telemetry;
+        AirframeDamageState af = sim.AirframeDamage;
+        AirframeDamageEventFlags dmgEvents = af.ConsumeEvents();
+        uint detachedMask = af.DetachedMask;
+        bool newlyDetached = _audioDamageTrackerInit && (detachedMask & ~_prevAudioDetachedMask) != 0u;
+        _prevAudioDetachedMask = detachedMask;
+        if (newlyDetached || (dmgEvents & AirframeDamageEventFlags.SparYieldCrack) != 0)
+        {
+            lock (_synthLock) _soundscape.TriggerSparCrack(detached: newlyDetached);
+        }
+        if ((dmgEvents & AirframeDamageEventFlags.CableSnapped) != 0)
+        {
+            lock (_synthLock) _soundscape.TriggerCableSnap();
+        }
+        if ((dmgEvents & AirframeDamageEventFlags.FlutterOnset) != 0
+            || (_audioDamageTrackerInit && af.FlutterFatigue > _prevAudioFlutterFatigue + 1e-5))
+        {
+            _flutterAudioHoldSec = 0.45;
+        }
+        else if (_flutterAudioHoldSec > 0.0)
+        {
+            _flutterAudioHoldSec = Math.Max(0.0, _flutterAudioHoldSec - (1.0 / 60.0));
+        }
+        _prevAudioFlutterFatigue = af.FlutterFatigue;
+        _audioDamageTrackerInit = true;
+        double flutterIntensity = _flutterAudioHoldSec > 0.0
+            ? Math.Clamp(0.45 + af.FlutterFatigue * 0.55, 0.0, 1.0)
+            : (af.FlutterFatigue > 0.25 && tel.SpeedMs > 60.0 ? Math.Clamp((af.FlutterFatigue - 0.25) * 0.65, 0.0, 0.65) : 0.0);
+        // Unlatched active fire intensity driven by MaxFireIntensity() (stops cleanly upon extinguishment).
+        double activeFire = af.IsIntact ? sim.Damage.Fire : af.MaxFireIntensity();
+        bool extDischarging = af.EngineExtinguisherActiveMask != 0;
+
         if (_soundscape.Profile.IsSpitfireShowcase)
         {
             EngineDefinition engine = _engines[0];
@@ -558,11 +588,11 @@ public sealed partial class EngineAudio : AudioStreamPlayer
                 DynamicPressurePa: tel.DynamicPressurePa,
                 BuffetIntensity: tel.BuffetIntensity,
                 EngineDamage: sim.Damage.EngineDamageAt(0),
-                FireIntensity: sim.Damage.Fire,
+                FireIntensity: activeFire,
                 CoolantC: sim.CoolantC,
                 Burning: burning,
                 Feathered: sim.EngineFeatheredAt(0),
-                EngineSeized: sim.Damage.EngineSeized,
+                EngineSeized: sim.Damage.EngineSeized || sim.EngineFailedAt(0),
                 OnGround: tel.OnGround,
                 CockpitView: effectiveCockpit,
                 CanopyOpenFraction: effectiveCanopyOpen,
@@ -573,7 +603,12 @@ public sealed partial class EngineAudio : AudioStreamPlayer
                 AircraftVel: sim.State.VelocityEnu,
                 ListenerPos: listenerPosEnu,
                 ListenerVel: listenerVelEnu,
-                ListenerRight: listenerRightEnu);
+                ListenerRight: listenerRightEnu,
+                ThermalWear: sim.EngineThermalWearAt(0),
+                MinOilPressurePsi: burning ? sim.EngineOilPressurePsiAt(0) : 60.0,
+                DeadCylinders: sim.EngineDeadCylindersAt(0),
+                FlutterIntensity: flutterIntensity,
+                ExtinguisherDischarging: extDischarging);
             _haveSoundscapeEngines = false;
             _haveSoundscapeState = true;
             return;
@@ -585,6 +620,9 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         double mapSum = 0.0;
         double maxDamage = 0.0;
         double maxCoolant = 0.0;
+        double maxThermalWear = 0.0;
+        double minOilPsi = 60.0;
+        int maxDeadCylinders = 0;
         bool anyBurning = false;
         bool anySeized = sim.Damage.EngineSeized;
         bool allFeathered = true;
@@ -597,13 +635,16 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             double load = maxMap > 12 && _soundData[i] is { IsDirectThrust: false }
                 ? Math.Clamp((manifold - 12) / (maxMap - 12), 0, 1)
                 : throttle;
+            bool failed = sim.EngineFailedAt(i);
             bool burning = sim.EngineIgnitionEnabledAt(i) && !sim.EngineStartingAt(i)
-                && !sim.EngineFailedAt(i) && !sim.EngineFlamedOutAt(i)
+                && !failed && !sim.EngineFlamedOutAt(i)
                 && !sim.EngineWindmillingAt(i) && sim.State.FuelKg > 0;
             bool feathered = sim.EngineFeatheredAt(i);
-            double dmg = sim.Damage.EngineDamageAt(i);
+            double dmg = failed ? Math.Max(sim.Damage.EngineDamageAt(i), 1.0) : sim.Damage.EngineDamageAt(i);
             double rpm = sim.EngineRpmAt(i);
             double coolant = sim.EngineCoolantAt(i);
+            double wear = sim.EngineThermalWearAt(i);
+            int deadCyls = sim.EngineDeadCylindersAt(i);
 
             if (_inputs is not null && i < _inputs.Length)
             {
@@ -615,8 +656,18 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             mapSum += manifold;
             if (dmg > maxDamage) maxDamage = dmg;
             if (coolant > maxCoolant) maxCoolant = coolant;
-            if (burning) anyBurning = true;
-            if (sim.EngineFailedAt(i) || sim.Damage.EngineSeizedFor(i)) anySeized = true;
+            if (wear > maxThermalWear) maxThermalWear = wear;
+            if (deadCyls > maxDeadCylinders) maxDeadCylinders = deadCyls;
+            if (burning)
+            {
+                anyBurning = true;
+                if (!eng.IsJet && !eng.IsRocket)
+                {
+                    double oilPsi = sim.EngineOilPressurePsiAt(i);
+                    if (oilPsi < minOilPsi) minOilPsi = oilPsi;
+                }
+            }
+            if (failed || sim.Damage.EngineSeizedFor(i)) anySeized = true;
             if (!feathered) allFeathered = false;
         }
 
@@ -659,7 +710,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             DynamicPressurePa: tel.DynamicPressurePa,
             BuffetIntensity: tel.BuffetIntensity,
             EngineDamage: maxDamage,
-            FireIntensity: sim.Damage.Fire,
+            FireIntensity: activeFire,
             CoolantC: maxCoolant,
             Burning: anyBurning,
             Feathered: allFeathered,
@@ -678,7 +729,12 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             BrakeFraction: brakeFraction,
             TailwheelLoadFraction: tailwheelLoad,
             DiveSirenEnabled: sim.DiveBrakes.HasDiveSiren,
-            DiveBrakeFraction: sim.DiveBrakes.HasDiveSiren ? sim.DiveBrakes.DeployFraction : 0.0);
+            DiveBrakeFraction: sim.DiveBrakes.HasDiveSiren ? sim.DiveBrakes.DeployFraction : 0.0,
+            ThermalWear: maxThermalWear,
+            MinOilPressurePsi: minOilPsi,
+            DeadCylinders: maxDeadCylinders,
+            FlutterIntensity: flutterIntensity,
+            ExtinguisherDischarging: extDischarging);
         _haveSoundscapeEngines = _inputs is not null;
         _haveSoundscapeState = true;
     }

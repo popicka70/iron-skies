@@ -36,7 +36,15 @@ public readonly record struct SpitfireAudioFrameState(
     double BrakeFraction = 0.0,
     double TailwheelLoadFraction = 0.0,
     bool DiveSirenEnabled = false,
-    double DiveBrakeFraction = 0.0);
+    double DiveBrakeFraction = 0.0,
+    double ThermalWear = 0.0,
+    double MinOilPressurePsi = 60.0,
+    int DeadCylinders = 0,
+    double FlutterIntensity = 0.0,
+    bool ExtinguisherDischarging = false,
+    bool SparCrackTriggered = false,
+    bool CableSnapTriggered = false,
+    bool DetachmentTriggered = false);
 
 /// <summary>Snapshot of one nearby AI/remote aircraft for exterior flyby Doppler audio.</summary>
 public readonly record struct RemoteAircraftAudioState(
@@ -108,81 +116,37 @@ internal sealed partial class SpitfireSoundscapeSynth
     private struct GunVoice
     {
         public bool Active;
-        public int SamplesLeft;
-        public int AgeSamples;
-        public int CaseDelaySamples;
-        public double EndStep;
-        public double PitchSpanStep;
-        public double PitchEnv;
-        public double PitchDecay;
-        public double ThumpEnv;
-        public double ThumpDecay;
-        public double CrackEnv;
-        public double CrackDecay;
-        public double CrackCut;
-        public double CaseEnv;
-        public double CaseDecay;
-        public double CaseStep1;
-        public double CaseStep2;
-        public double PanL;
-        public double PanR;
-        public double ThumpPhase;
-        public double CrackLp;
-        public double CrackHp;
-        public double CasePhase1;
-        public double CasePhase2;
+        public int SamplesLeft, AgeSamples, CaseDelaySamples;
+        public double EndStep, PitchSpanStep, PitchEnv, PitchDecay;
+        public double ThumpEnv, ThumpDecay, CrackEnv, CrackDecay, CrackCut;
+        public double CaseEnv, CaseDecay, CaseStep1, CaseStep2;
+        public double PanL, PanR, ThumpPhase, CrackLp, CrackHp, CasePhase1, CasePhase2;
         public uint Rng;
     }
 
     private struct ImpactVoice
     {
         public bool Active;
-        public int SamplesLeft;
-        public int AgeSamples;
-        public double PanL;
-        public double PanR;
-        public double Strength;
-        public double P1, P2, P3, P4;
-        public double F1, F2, F3, F4;
-        public double E1, E2, E3, E4;
-        public double D1, D2, D3, D4;
+        public int SamplesLeft, AgeSamples;
+        public double PanL, PanR, Strength;
+        public double P1, P2, P3, P4, F1, F2, F3, F4, E1, E2, E3, E4, D1, D2, D3, D4;
         public uint Rng;
     }
 
     private struct MechImpulse
     {
         public bool Active;
-        public int DelaySamples;
-        public int SamplesLeft;
-        public double LowStep;
-        public double ClickStep;
-        public double LowEnv;
-        public double LowDecay;
-        public double ClickEnv;
-        public double ClickDecay;
-        public double Amplitude;
-        public double PanL;
-        public double PanR;
-        public double LowPhase;
-        public double ClickPhase;
+        public int DelaySamples, SamplesLeft;
+        public double LowStep, ClickStep, LowEnv, LowDecay, ClickEnv, ClickDecay;
+        public double Amplitude, PanL, PanR, LowPhase, ClickPhase;
         public uint Rng;
     }
 
     private struct RemoteVoice
     {
-        public bool Active;
-        public bool IsJet;
-        public double Gain;
-        public double TargetGain;
-        public double PanL;
-        public double PanR;
-        public double CycleStep;
-        public double PropStep;
-        public double AirLpAlpha;
-        public double CyclePhase;
-        public double PropPhase;
-        public double AirLpState;
-        public double RoarLpState;
+        public bool Active, IsJet;
+        public double Gain, TargetGain, PanL, PanR, CycleStep, PropStep;
+        public double AirLpAlpha, CyclePhase, PropPhase, AirLpState, RoarLpState;
         public uint Rng;
     }
 
@@ -236,119 +200,51 @@ internal sealed partial class SpitfireSoundscapeSynth
     private double _dopplerRatio = 1.0;
 
     // Engine startup / rough-running DSP states.
-    private double _starterMotorGain;
-    private double _starterMotorStep;
-    private double _starterPhase;
-    private double _boosterBuzzGain;
-    private double _boosterPhase;
-    private double _chugGain;
-    private double _chugPhase;
-    private double _chugStep;
-    private double _coughFactor;
-    private double _coastWhineGain;
-    private double _coastWhineStep;
-    private double _coastPhase;
-    private double _roughSeverity;
-    private double _misfireEnv = 1.0;
-    private double _knockEnv;
-    private double _seizureEnv;
-    private double _seizurePhase;
-    private double _panelRattleGain;
-    private double _panelPhase;
-    private double _panelLp;
-    private double _panelBp;
-    private double _recoilRattleEnv;
+    private double _starterMotorGain, _starterMotorStep, _starterPhase;
+    private double _boosterBuzzGain, _boosterPhase;
+    private double _chugGain, _chugPhase, _chugStep, _coughFactor;
+    private double _coastWhineGain, _coastWhineStep, _coastPhase;
+    private double _roughSeverity, _misfireEnv = 1.0, _knockEnv, _knockPhase;
+    private double _seizureEnv, _seizurePhase;
+    private double _panelRattleGain, _panelPhase, _panelLp, _panelBp, _recoilRattleEnv;
 
     // Engine cockpit & exterior filter states.
     private double _cabinLpL, _cabinLpR;
     private double _extAirLpL, _extAirLpR;
 
     // Airflow, buffet, g-stress, dive whistle DSP states.
-    private double _windClosedGain;
-    private double _windOpenGain;
-    private double _windRumbleGain;
-    private double _windLpAlpha;
-    private double _windClosedLp;
-    private double _windOpenLp;
-    private double _windOpenHp;
-    private double _windRumbleLp;
-    private double _windGustLfo = 0.8;
-    private double _windGustTarget = 0.8;
+    private double _windClosedGain, _windOpenGain, _windRumbleGain, _windLpAlpha;
+    private double _windClosedLp, _windOpenLp, _windOpenHp, _windRumbleLp;
+    private double _windGustLfo = 0.8, _windGustTarget = 0.8;
     private int _windGustCounter;
-
-    private double _buffetGain;
-    private double _buffetPhase;
-    private double _buffetStep;
-    private double _buffetLp;
-    private double _gStressGain;
-    private double _gGroanPhase;
-    private double _gGroanStep;
-    private double _gCreakEnv;
-    private double _gCreakPhase;
-    private double _diveGain;
-    private double _divePhase;
-    private double _diveStep;
-    private double _diveSvfLow;
-    private double _diveSvfBand;
-    private double _diveSvfF;
+    private double _buffetGain, _buffetPhase, _buffetStep, _buffetLp;
+    private double _gStressGain, _gGroanPhase, _gGroanStep, _gCreakEnv, _gCreakPhase;
+    private double _diveGain, _divePhase, _diveStep, _diveSvfLow, _diveSvfBand, _diveSvfF;
 
     // Fleet-only propulsion & ground DSP states (strictly bypassed when _profile.IsSpitfireShowcase == true).
-    private double _multiHarmonicGain;
-    private double _multiHarmonicStep;
-    private double _multiHarmonicPhase;
-    private double _multiBeatStep;
-    private double _multiBeatPhase;
-    private double _jetWhineGain;
-    private double _jetWhineStep;
-    private double _jetWhinePhase;
-    private double _jetShaftStep;
-    private double _jetShaftPhase;
-    private double _jetEffluxGain;
-    private double _jetEffluxLpAlpha;
-    private double _jetEffluxLp;
-    private double _jetEffluxHp;
-    private double _jetStallSeverity;
-    private double _jetStallEnv;
-    private double _groundRollGain;
-    private double _groundRollStep;
-    private double _groundRollPhase;
-    private double _groundRollLp;
-    private double _brakeSquealGain;
-    private double _brakeSquealStep;
-    private double _brakeSquealPhase;
-    private double _brakeSquealLp;
+    private double _multiHarmonicGain, _multiHarmonicStep, _multiHarmonicPhase, _multiBeatStep, _multiBeatPhase;
+    private double _jetWhineGain, _jetWhineStep, _jetWhinePhase, _jetShaftStep, _jetShaftPhase;
+    private double _jetEffluxGain, _jetEffluxLpAlpha, _jetEffluxLp, _jetEffluxHp, _jetStallSeverity, _jetStallEnv;
+    private double _groundRollGain, _groundRollStep, _groundRollPhase, _groundRollLp;
+    private double _brakeSquealGain, _brakeSquealStep, _brakeSquealPhase, _brakeSquealLp;
 
     // Mechanism continuous DSP states.
-    private double _gearPumpGain;
-    private double _gearPumpStep;
-    private double _gearPumpPhase;
-    private double _gearHissLp;
-    private double _flapHissGain;
-    private double _flapValveBurst;
-    private double _flapHissLp;
-    private double _flapHissHp;
-    private double _canopySlideGain;
-    private double _canopySlideLp;
-    private double _canopySlideHp;
-    private double _canopyRollerPhase;
+    private double _gearPumpGain, _gearPumpStep, _gearPumpPhase, _gearHissLp;
+    private double _flapHissGain, _flapValveBurst, _flapHissLp, _flapHissHp;
+    private double _canopySlideGain, _canopySlideLp, _canopySlideHp, _canopyRollerPhase;
 
-    // Damage continuous DSP states.
-    private double _glycolGain;
-    private double _glycolLp;
-    private double _glycolHp;
-    private double _glycolBubblePhase;
-    private double _fireGain;
-    private double _fireRoarLp;
-    private double _fireCrackleEnv;
+    // Damage continuous & transient DSP states (glycol, fire, flutter, extinguisher, spar/cable snaps).
+    private double _glycolGain, _glycolLp, _glycolHp, _glycolBubblePhase;
+    private double _fireGain, _fireRoarLp, _fireCrackleEnv;
+    private double _flutterGain, _flutterPhase, _flutterLp, _flutterHp;
+    private double _extHissGain, _extValveBurst, _extHissLp, _extHissHp;
+    private double _sparCrackEnv, _sparCrackPhase, _sparCrackStep, _sparCrackLp;
+    private double _cableSnapEnv, _cableSnapPhase, _cableSnapFreqHz;
+    private bool _prevExtDischarging, _prevSparCrack, _prevCableSnap, _prevDetached;
 
     // Cockpit subtle ambience DSP states.
-    private double _radioGain;
-    private double _radioLp;
-    private double _radioHp;
-    private double _oxygenGain;
-    private double _oxygenBreathPhase;
-    private double _oxygenLp;
-    private double _oxygenHp;
+    private double _radioGain, _radioLp, _radioHp;
+    private double _oxygenGain, _oxygenBreathPhase, _oxygenLp, _oxygenHp;
 
     // Gun cockpit muffling filter states.
     private double _gunMuffleL, _gunMuffleR;
@@ -783,10 +679,9 @@ internal sealed partial class SpitfireSoundscapeSynth
         double glycolTarget = SpitfireAudioMath.ComputeGlycolHissGain(s.EngineDamage, s.CoolantC)
             * (s.CockpitView ? (0.14 + 0.20 * _canopyOpen) : 0.28 * _extAttenuation);
         _glycolGain += (glycolTarget - _glycolGain) * smooth;
-        _roughSeverity = SpitfireAudioMath.ComputeRoughRunningSeverity(s.EngineDamage, burning);
-        double fireTarget = Math.Clamp(s.FireIntensity, 0.0, 1.0)
-            * (s.CockpitView ? (0.20 + 0.16 * _canopyOpen) : 0.30 * _extAttenuation);
-        _fireGain += (fireTarget - _fireGain) * smooth;
+        _roughSeverity = ComputeCombinedRoughness(
+            s.EngineDamage, s.ThermalWear, s.MinOilPressurePsi, s.DeadCylinders, burning);
+        UpdateDamageAudioCues(s, smooth);
 
         if (_mechInitialized)
         {
@@ -991,7 +886,8 @@ internal sealed partial class SpitfireSoundscapeSynth
             _jetShaftStep = Math.Clamp((avgRpm / 60.0) * _dopplerRatio, 5.0, 300.0) * InvRate;
             _jetEffluxGain += (jet.EffluxRoarGain - _jetEffluxGain) * smooth;
             _jetEffluxLpAlpha = SpitfireAudioMath.OnePoleAlpha(jet.EffluxCutoffHz);
-            _jetStallSeverity = jet.CompressorStallSeverity;
+            double wearSurge = s.ThermalWear > 0.20 ? Math.Clamp((s.ThermalWear - 0.20) / 0.70, 0.0, 0.85) : 0.0;
+            _jetStallSeverity = Math.Max(jet.CompressorStallSeverity, anyBurning ? wearSurge : 0.0);
             _multiHarmonicGain = 0.0;
             _roughSeverity = 0.0; // Piston cylinder misfire/knock suppressed on axial turbojets
         }
@@ -1000,7 +896,8 @@ internal sealed partial class SpitfireSoundscapeSynth
             _jetWhineGain = 0.0;
             _jetEffluxGain = 0.0;
             _jetStallSeverity = 0.0;
-            _roughSeverity = SpitfireAudioMath.ComputeRoughRunningSeverity(maxBurningDamage, anyBurning);
+            _roughSeverity = ComputeCombinedRoughness(
+                maxBurningDamage, s.ThermalWear, s.MinOilPressurePsi, s.DeadCylinders, anyBurning);
 
             if (_engineCount > 1 && runningCount >= 1 && _profile.MultiEngineHarmonicScale > 0.0)
             {
@@ -1063,9 +960,13 @@ internal sealed partial class SpitfireSoundscapeSynth
                 * (s.CockpitView ? (0.14 + 0.20 * _canopyOpen) : 0.28 * _extAttenuation)
             : 0.0;
         _glycolGain += (glycolTarget - _glycolGain) * smooth;
-        double fireTarget = Math.Clamp(s.FireIntensity, 0.0, 1.0)
-            * (s.CockpitView ? (0.20 + 0.16 * _canopyOpen) : 0.30 * _extAttenuation);
-        _fireGain += (fireTarget - _fireGain) * smooth;
+        UpdateDamageAudioCues(s, smooth);
+        if (_mechInitialized && !_prevSeized && s.EngineSeized && _seizureEnv < 0.5)
+        {
+            _seizureEnv = 1.0;
+            SpawnMechImpulse(0.0, 0.24, lowHz: _profile.IsJet ? 115.0 : 75.0,
+                clickHz: _profile.IsJet ? 1850.0 : 1150.0, amplitude: 0.45, pan: 0.0);
+        }
 
         _prevSeized = s.EngineSeized;
         _prevBurning = anyBurning;
@@ -1190,6 +1091,71 @@ internal sealed partial class SpitfireSoundscapeSynth
         _prevTailwheelLoad = s.TailwheelLoadFraction;
     }
 
+    /// <summary>Triggers a zero-alloc procedural structural spar crack or wing/tail detachment transient.</summary>
+    public void TriggerSparCrack(bool detached = false, double pan = 0.0)
+    {
+        _sparCrackEnv = Math.Max(_sparCrackEnv, detached ? 1.0 : 0.78);
+        _sparCrackStep = (detached ? 140.0 : 195.0) * InvRate;
+        SpawnMechImpulse(0.0, detached ? 0.32 : 0.20, lowHz: detached ? 82.0 : 128.0,
+            clickHz: detached ? 1950.0 : 2450.0, amplitude: detached ? 0.62 : 0.48, pan: pan);
+        if (detached)
+            SpawnMechImpulse(0.065, 0.24, lowHz: 64.0, clickHz: 1420.0, amplitude: 0.44, pan: -pan * 0.5);
+    }
+
+    /// <summary>Triggers a zero-alloc procedural taut control-cable whip/snap transient.</summary>
+    public void TriggerCableSnap(double pan = 0.0)
+    {
+        _cableSnapEnv = 0.95;
+        _cableSnapFreqHz = 1480.0;
+        SpawnMechImpulse(0.0, 0.09, lowHz: 310.0, clickHz: 2650.0, amplitude: 0.42, pan: pan);
+    }
+
+    private static double ComputeCombinedRoughness(
+        double baseEngineDamage, double thermalWear, double minOilPressurePsi, int deadCylinders, bool burning)
+    {
+        if (!burning) return 0.0;
+        double baseRough = SpitfireAudioMath.ComputeRoughRunningSeverity(baseEngineDamage, true);
+        double wearRough = double.IsFinite(thermalWear) && thermalWear > 0.12
+            ? Math.Clamp((thermalWear - 0.12) / 0.72, 0.0, 1.0)
+            : 0.0;
+        double lowOilRough = double.IsFinite(minOilPressurePsi) && minOilPressurePsi < 28.0
+            ? Math.Clamp((28.0 - Math.Max(0.0, minOilPressurePsi)) / 24.0, 0.0, 1.0) * 0.92
+            : 0.0;
+        double cylRough = deadCylinders > 0 ? Math.Clamp(deadCylinders * 0.28, 0.0, 0.95) : 0.0;
+        return Math.Clamp(Math.Max(Math.Max(baseRough, wearRough), Math.Max(lowOilRough, cylRough)), 0.0, 1.0);
+    }
+
+    private void UpdateDamageAudioCues(in SpitfireAudioFrameState s, double smooth)
+    {
+        double fireTarget = Math.Clamp(s.FireIntensity, 0.0, 1.0)
+            * (s.CockpitView ? (0.20 + 0.16 * _canopyOpen) : 0.30 * _extAttenuation);
+        _fireGain += (fireTarget - _fireGain) * smooth;
+        if (fireTarget <= 1e-5 && _fireGain < 1e-4) { _fireGain = 0.0; _fireCrackleEnv = 0.0; _fireRoarLp = 0.0; }
+
+        double flutterTarget = Math.Clamp(s.FlutterIntensity, 0.0, 1.0)
+            * (s.CockpitView ? 0.36 : 0.24 * _extAttenuation);
+        _flutterGain += (flutterTarget - _flutterGain) * smooth;
+        if (flutterTarget <= 1e-5 && _flutterGain < 1e-4) _flutterGain = 0.0;
+
+        double extTarget = (s.ExtinguisherDischarging ? 1.0 : 0.0)
+            * (s.CockpitView ? (0.26 + 0.16 * _canopyOpen) : 0.32 * _extAttenuation);
+        _extHissGain += (extTarget - _extHissGain) * smooth;
+        if (extTarget <= 1e-5 && _extHissGain < 1e-4) _extHissGain = 0.0;
+        if (!_prevExtDischarging && s.ExtinguisherDischarging)
+        {
+            _extValveBurst = 1.0;
+            SpawnMechImpulse(0.0, 0.05, lowHz: 220.0, clickHz: 2300.0, amplitude: 0.26, pan: 0.0);
+        }
+        _prevExtDischarging = s.ExtinguisherDischarging;
+
+        if (!_prevDetached && s.DetachmentTriggered) TriggerSparCrack(detached: true);
+        else if (!_prevSparCrack && s.SparCrackTriggered) TriggerSparCrack(detached: false);
+        if (!_prevCableSnap && s.CableSnapTriggered) TriggerCableSnap();
+        _prevDetached = s.DetachmentTriggered;
+        _prevSparCrack = s.SparCrackTriggered;
+        _prevCableSnap = s.CableSnapTriggered;
+    }
+
     private void SpawnMechImpulse(double delaySec, double durationSec, double lowHz, double clickHz, double amplitude, double pan)
     {
         ref MechImpulse m = ref _mechImpulses[_mechCursor];
@@ -1235,15 +1201,12 @@ internal sealed partial class SpitfireSoundscapeSynth
             }
             _misfireEnv += (1.0 - _misfireEnv) * 0.0022;
             _knockEnv *= 0.9965;
-            double knock = _knockEnv * 0.18 * Sin(_panelPhase * 3.7) * (0.5 + 0.5 * white);
+            _knockPhase = Wrap(_knockPhase + 285.0 * InvRate);
+            double knock = _knockEnv * 0.22 * (Sin(_knockPhase) * 0.65 + Sin(_knockPhase * 2.13) * 0.35) * (0.55 + 0.45 * white);
             engL = engL * _misfireEnv + knock;
             engR = engR * _misfireEnv + knock;
         }
-        else
-        {
-            _misfireEnv = 1.0;
-            _knockEnv = 0.0;
-        }
+        else { _misfireEnv = 1.0; _knockEnv = 0.0; }
 
         double startAux = 0.0;
         if (_boosterBuzzGain > 1e-4)
@@ -1369,15 +1332,8 @@ internal sealed partial class SpitfireSoundscapeSynth
         for (int i = 0; i < MaxGunVoices; i++)
         {
             ref GunVoice v = ref _guns[i];
-            if (!v.Active)
-            {
-                continue;
-            }
-            if (--v.SamplesLeft <= 0)
-            {
-                v.Active = false;
-                continue;
-            }
+            if (!v.Active) continue;
+            if (--v.SamplesLeft <= 0) { v.Active = false; continue; }
 
             double gWhite = NextNoise(ref v.Rng);
             v.ThumpPhase = Wrap(v.ThumpPhase + v.EndStep + v.PitchSpanStep * v.PitchEnv);
@@ -1540,20 +1496,9 @@ internal sealed partial class SpitfireSoundscapeSynth
         for (int i = 0; i < MaxMechImpulses; i++)
         {
             ref MechImpulse m = ref _mechImpulses[i];
-            if (!m.Active)
-            {
-                continue;
-            }
-            if (m.DelaySamples > 0)
-            {
-                m.DelaySamples--;
-                continue;
-            }
-            if (--m.SamplesLeft <= 0)
-            {
-                m.Active = false;
-                continue;
-            }
+            if (!m.Active) continue;
+            if (m.DelaySamples > 0) { m.DelaySamples--; continue; }
+            if (--m.SamplesLeft <= 0) { m.Active = false; continue; }
             m.LowPhase = Wrap(m.LowPhase + m.LowStep);
             m.ClickPhase = Wrap(m.ClickPhase + m.ClickStep);
             double mNoise = NextNoise(ref m.Rng);
@@ -1567,15 +1512,8 @@ internal sealed partial class SpitfireSoundscapeSynth
         for (int i = 0; i < MaxImpactVoices; i++)
         {
             ref ImpactVoice v = ref _impacts[i];
-            if (!v.Active)
-            {
-                continue;
-            }
-            if (--v.SamplesLeft <= 0)
-            {
-                v.Active = false;
-                continue;
-            }
+            if (!v.Active) continue;
+            if (--v.SamplesLeft <= 0) { v.Active = false; continue; }
             v.P1 = Wrap(v.P1 + v.F1);
             v.P2 = Wrap(v.P2 + v.F2);
             v.P3 = Wrap(v.P3 + v.F3);
@@ -1584,10 +1522,7 @@ internal sealed partial class SpitfireSoundscapeSynth
             int age = v.AgeSamples++;
             double puncture = age < 220 ? iNoise * (1.0 - age * (1.0 / 220.0)) * 0.65 : 0.0;
             double clang = Sin(v.P1) * v.E1 + Sin(v.P2) * v.E2 + Sin(v.P3) * v.E3 + Sin(v.P4) * v.E4;
-            v.E1 *= v.D1;
-            v.E2 *= v.D2;
-            v.E3 *= v.D3;
-            v.E4 *= v.D4;
+            v.E1 *= v.D1; v.E2 *= v.D2; v.E3 *= v.D3; v.E4 *= v.D4;
             double sig = (puncture + clang) * v.Strength;
             airL += sig * v.PanL;
             airR += sig * v.PanR;
@@ -1606,14 +1541,49 @@ internal sealed partial class SpitfireSoundscapeSynth
         if (_fireGain > 1e-4)
         {
             _fireRoarLp += 0.042 * (wNoise - _fireRoarLp);
-            if (wNoise > 0.9975)
-            {
-                _fireCrackleEnv = 1.0;
-            }
+            if (wNoise > 0.9975) _fireCrackleEnv = 1.0;
             _fireCrackleEnv *= 0.985;
             double fireSig = (_fireRoarLp * 0.75 + _fireCrackleEnv * wNoise * 0.35) * _fireGain;
             airL += fireSig;
             airR += fireSig;
+        }
+        if (_flutterGain > 1e-4)
+        {
+            _flutterPhase = Wrap(_flutterPhase + 41.0 * InvRate);
+            _flutterLp += 0.16 * (wNoise - _flutterLp);
+            _flutterHp += 0.028 * (_flutterLp - _flutterHp);
+            double buzz = (Sin(_flutterPhase) * 0.55 + Sin(_flutterPhase * 2.04) * 0.30 + (_flutterLp - _flutterHp) * 0.95)
+                * (0.65 + 0.35 * Sin(_flutterPhase * 0.31)) * _flutterGain;
+            airL += buzz * 0.92;
+            airR += buzz * 1.08;
+        }
+        if (_extHissGain > 1e-4 || _extValveBurst > 1e-4)
+        {
+            _extHissLp += 0.64 * (wNoise - _extHissLp);
+            _extHissHp += 0.28 * (_extHissLp - _extHissHp);
+            double extSig = (_extHissLp - _extHissHp) * (_extHissGain * 1.45 + _extValveBurst * 0.42);
+            _extValveBurst *= 0.9988;
+            airL += extSig * 1.05;
+            airR += extSig * 0.95;
+        }
+        if (_sparCrackEnv > 1e-4)
+        {
+            _sparCrackPhase = Wrap(_sparCrackPhase + _sparCrackStep);
+            _sparCrackLp += 0.35 * (wNoise - _sparCrackLp);
+            double tear = (_sparCrackLp * 0.65 + Sin(_sparCrackPhase) * 0.45 + Sin(_sparCrackPhase * 3.17) * 0.25)
+                * _sparCrackEnv * 0.42;
+            _sparCrackEnv *= 0.9991;
+            airL += tear * 1.08;
+            airR += tear * 0.92;
+        }
+        if (_cableSnapEnv > 1e-4)
+        {
+            _cableSnapFreqHz = Math.Max(280.0, _cableSnapFreqHz * 0.9992);
+            _cableSnapPhase = Wrap(_cableSnapPhase + _cableSnapFreqHz * InvRate);
+            double twang = (Sin(_cableSnapPhase) * 0.68 + Sin(_cableSnapPhase * 2.72) * 0.32) * _cableSnapEnv * 0.34;
+            _cableSnapEnv *= 0.9984;
+            airL += twang * 0.94;
+            airR += twang * 1.06;
         }
 
         // ===================================================================
