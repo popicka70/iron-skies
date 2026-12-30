@@ -290,6 +290,29 @@ public sealed partial class StructureStreamer : Node3D
             bridges = RentNetMesh(bridgeVerts);
             RoadRegionStyle roadRegion = RoadSurfaceModel.RegionFromKitId(PaletteOf(request).Kit.Id);
             BuildRoadsAndRails(roads, data, polish, originEast, originNorth, size, request.Kind == Kind.Block, roadRegion);
+            // Warm terrain height pages covering this cell/block on the worker thread so the main
+            // thread's AddInstance/AddBakedMesh never triggers a synchronous 100+ ms DEM page decode
+            // when a cell has few/no roads or straddles a 1-degree / 30 m tile boundary.
+            ITerrainSource warmMap = HeightSourceFor(request.Kind);
+            double halfSize = size * 0.5;
+            for (int sy = 0; sy <= 2; sy++)
+            {
+                double sn = originNorth + sy * halfSize;
+                for (int sx = 0; sx <= 2; sx++)
+                {
+                    warmMap.HeightAt(originEast + sx * halfSize, sn);
+                }
+            }
+            for (int i = 0; i < data.Lines.Length; i++)
+            {
+                StructureCell.Line line = data.Lines[i];
+                if (IsBridge(line) && line.Points.Length >= 4)
+                {
+                    warmMap.HeightAt(originEast + line.Points[0], originNorth + line.Points[1]);
+                    int last = line.Points.Length - 2;
+                    warmMap.HeightAt(originEast + line.Points[last], originNorth + line.Points[last + 1]);
+                }
+            }
             float[]? roadMinX = null, roadMaxX = null, roadMinZ = null, roadMaxZ = null;
             if (request.Kind == Kind.Block)
             {

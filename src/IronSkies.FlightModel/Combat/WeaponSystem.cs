@@ -322,6 +322,7 @@ public sealed class WeaponSystem
     }
 
     public void AddTarget(DamageTarget target) => _targets.Add(target);
+    public bool RemoveTarget(DamageTarget target) => _targets.Remove(target);
 
     public void Step(
         bool fire, Quat orientation, Vec3 position, Vec3 velocity,

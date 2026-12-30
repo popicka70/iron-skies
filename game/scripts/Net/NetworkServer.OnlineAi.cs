@@ -132,16 +132,22 @@ public sealed partial class NetworkServer
 
         int humans = EffectiveOnlineHumanCount;
         OnlineAiBudget initialBudget = _onlineAiScaler.Tick(
-            0.0, humans > 0 ? humans : 1, 0.0,
+            0.0, humans, 0.0,
             _onlineDirector.PlayMode, _onlineDirector.MissionProfile, op.EffectiveAiTuning);
-        DrainOnlineTaskQueues();
+        DrainOnlineTaskQueues(allowAirSpawns: humans > 0);
         if (humans > 0)
         {
             ReplenishOnlineAiCapFlights(in initialBudget);
         }
+        else
+        {
+            // Keep air tasks armed without spawning 6-DOF aircraft while idle (humans == 0);
+            // ground TrafficWorld convoys are already spawned above and never shed on idle.
+            _onlineTaskGenerator.RequeueActiveAirTaskSpawns();
+        }
 
         LogOnlineTaskBoardSummary("init");
-        LogOnlineAiBudgetIfChanged(humans > 0 ? humans : 1, in initialBudget);
+        LogOnlineAiBudgetIfChanged(humans, in initialBudget);
         _onlineTasksDirty = true;
     }
 
@@ -192,6 +198,16 @@ public sealed partial class NetworkServer
                 _onlineDirector.PlayMode, _onlineDirector.MissionProfile, _onlineDirector.Operation.EffectiveAiTuning);
             LogOnlineAiBudgetIfChanged(humans, in budget);
 
+            if (humans <= 0)
+            {
+                if (_onlineAiAircraft.Count > 0)
+                {
+                    ShedOnlineAiOverBudget(in budget, allowEngagedAndNonCap: true);
+                    _onlineTaskGenerator.RequeueActiveAirTaskSpawns();
+                }
+                return;
+            }
+
             OnlineTaskTickResult tickRes = _onlineTaskGenerator.Tick(stepDt);
             if ((tickRes.Events & (OnlineTaskTickEvents.TasksUpdated | OnlineTaskTickEvents.ReconTargetRevealed)) != 0)
             {
@@ -203,15 +219,11 @@ public sealed partial class NetworkServer
             bool hardOverload = _onlineAiEmaTickMs > OnlineAiScaler.HardOverloadTickMs;
             bool fastTimers = OnlineOpsConfig?.FastTestTimers ?? false;
             double capInterval = fastTimers ? 1.0 : OnlineAiCapReplenishIntervalSeconds;
-            if (humans <= 0 && _onlineAiAircraft.Count > 0)
+            if (hardOverload && _onlineAiAircraft.Count > budget.TotalCombatCap)
             {
                 ShedOnlineAiOverBudget(in budget, allowEngagedAndNonCap: true);
             }
-            else if (hardOverload && _onlineAiAircraft.Count > budget.TotalCombatCap)
-            {
-                ShedOnlineAiOverBudget(in budget, allowEngagedAndNonCap: true);
-            }
-            else if (humans > 0 && _onlineAiCapAccum >= capInterval)
+            else if (_onlineAiCapAccum >= capInterval)
             {
                 _onlineAiCapAccum = 0.0;
                 ReplenishOnlineAiCapFlights(in budget);
@@ -245,7 +257,7 @@ public sealed partial class NetworkServer
             : (_onlineAiEmaTickMs * 0.90 + tickMs * 0.10);
     }
 
-    private void DrainOnlineTaskQueues()
+    private void DrainOnlineTaskQueues(bool allowAirSpawns = true)
     {
         if (_onlineTaskGenerator is null || _onlineDirector is null) return;
 
@@ -254,7 +266,7 @@ public sealed partial class NetworkServer
         {
             for (int i = 0; i < drainedSpawns; i++)
             {
-                HandleOnlineTaskSpawnRequest(in _taskSpawnScratch[i]);
+                HandleOnlineTaskSpawnRequest(in _taskSpawnScratch[i], allowAirSpawns);
             }
         }
 
@@ -286,16 +298,16 @@ public sealed partial class NetworkServer
         }
     }
 
-    private void HandleOnlineTaskSpawnRequest(in OnlineTaskSpawnRequest req)
+    private void HandleOnlineTaskSpawnRequest(in OnlineTaskSpawnRequest req, bool allowAirSpawns = true)
     {
         switch (req.SpawnKind)
         {
             case OnlineTaskSpawnKind.BomberRaid:
-                SpawnOnlineAiBomberPackage(in req);
+                if (allowAirSpawns) SpawnOnlineAiBomberPackage(in req);
                 break;
 
             case OnlineTaskSpawnKind.ReconFlight:
-                SpawnOnlineAiReconFlight(in req);
+                if (allowAirSpawns) SpawnOnlineAiReconFlight(in req);
                 break;
 
             case OnlineTaskSpawnKind.LogisticsConvoy:

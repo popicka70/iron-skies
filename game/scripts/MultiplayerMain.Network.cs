@@ -501,13 +501,34 @@ public sealed partial class MultiplayerMain : Node3D
             {
                 if (snapshot.SelfId != _localId || _snapshotCount > 0 && snapshot.Tick <= _lastSnapshotTick)
                     return;
-                NetGlobeEntity[] entities = GlobeNetProtocol.ReadEntities(wire, packet.Length, snapshot.Anchor);
-                if (Array.Exists(entities, e => e.Owner != _localId && e.Kind == NetGlobeEntityKind.Round)
-                    || Array.Exists(snapshot.Players, p => p.PlayerId != _localId && p.WeaponsFiring))
+                GlobeNetProtocol.ReadEntitiesInto(wire, packet.Length, snapshot.Anchor, _netEntitiesScratch);
+                bool hasRemoteRound = false;
+                bool hasStore = false;
+                for (int i = 0; i < _netEntitiesScratch.Count; i++)
+                {
+                    NetGlobeEntity e = _netEntitiesScratch[i];
+                    if (e.Owner != _localId && e.Kind == NetGlobeEntityKind.Round)
+                        hasRemoteRound = true;
+                    if (e.Kind == NetGlobeEntityKind.Store)
+                        hasStore = true;
+                }
+                if (!hasRemoteRound)
+                {
+                    NetPlayerState[] players = snapshot.Players;
+                    for (int i = 0; i < players.Length; i++)
+                    {
+                        if (players[i].PlayerId != _localId && players[i].WeaponsFiring)
+                        {
+                            hasRemoteRound = true;
+                            break;
+                        }
+                    }
+                }
+                if (hasRemoteRound)
                     _combatSnapshots++;
-                if (Array.Exists(entities, e => e.Kind == NetGlobeEntityKind.Store))
+                if (hasStore)
                     _storeSnapshots++;
-                _combat?.SetNetEntities(entities, _localId);
+                _combat?.SetNetEntities(_netEntitiesScratch, _localId);
             }
             if (delta)
                 _deltaSnapshotCount++;
@@ -647,36 +668,105 @@ public sealed partial class MultiplayerMain : Node3D
     }
 
     /// <summary>
-    /// Builds the visual for any remote whose type is already warmed (from an earlier
-    /// frame), then moves the preload of the other types on by one small step, inside the
-    /// shared stream budget.
+    /// Advances remote aircraft visual construction across frames inside the shared stream budget:
+    /// reuses the completed <see cref="AircraftVisual"/> from <see cref="AircraftVisual.StepAsyncPreload"/>
+    /// directly for the first waiting peer of that type (instead of freeing and rebuilding it), and
+    /// spreads subsequent remote spawns one build stage per frame so joining formations never stall.
     /// </summary>
     private void ProcessWarmQueue()
     {
-        foreach (RemotePlayer remote in _remotes.Values)
-        {
-            if (remote.Visual is null && !remote.AwaitingRespawnPose
-                && AircraftVisual.IsWarmed(RemoteTypeName(remote.AircraftType)))
-            {
-                CreateRemoteVisual(remote, remote.AircraftType);
-                break; // one visual per frame (each is a cache-hit Build, ~10 ms)
-            }
-        }
-
         if (AircraftVisual.StepAsyncPreload(out string type, out AircraftVisual? built))
         {
             GD.Print($"[warmup] mp warmed type={type}");
-            built?.Free();
+            if (built is not null)
+            {
+                bool adopted = false;
+                foreach (RemotePlayer remote in _remotes.Values)
+                {
+                    if (remote.Visual is null && remote.PendingVisual is null && !remote.AwaitingRespawnPose
+                        && string.Equals(RemoteTypeName(remote.AircraftType), type, StringComparison.Ordinal))
+                    {
+                        AttachRemoteVisual(remote, built);
+                        adopted = true;
+                        break;
+                    }
+                }
+
+                if (!adopted)
+                {
+                    built.Free();
+                }
+            }
+            return;
+        }
+
+        // Continue any in-progress staged build first (one stage per frame).
+        foreach (RemotePlayer remote in _remotes.Values)
+        {
+            if (remote.PendingVisual is not { } pending)
+            {
+                continue;
+            }
+
+            if (remote.AwaitingRespawnPose)
+            {
+                pending.Free();
+                remote.PendingVisual = null;
+                remote.PendingBuildStage = 0;
+                continue;
+            }
+
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            int stageIndex = remote.PendingBuildStage;
+            bool done = pending.StepStagedBuild(remote.PendingBuildStage++);
+            double spent = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            // Stages 5-6 (MergeLod0 / MergeLods1And2) already report their merge time into
+            // StreamBudget and PerfTrace; avoid double-counting them here.
+            if (stageIndex < 5)
+            {
+                StreamBudget.Consume(spent);
+                PerfTrace.AddAircraftMerge(spent);
+            }
+            if (done)
+            {
+                remote.PendingVisual = null;
+                remote.PendingBuildStage = 0;
+                AttachRemoteVisual(remote, pending);
+            }
+            return;
+        }
+
+        // Start a staged build for the next waiting remote whose aircraft type is already warmed.
+        foreach (RemotePlayer remote in _remotes.Values)
+        {
+            if (remote.Visual is null && remote.PendingVisual is null && !remote.AwaitingRespawnPose
+                && AircraftVisual.IsWarmed(RemoteTypeName(remote.AircraftType)))
+            {
+                long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                var visual = new AircraftVisual();
+                Color tint = remote.AircraftType == 1
+                    ? new Color(0.42f, 0.44f, 0.42f)
+                    : new Color(0.20f, 0.27f, 0.17f);
+                bool needsStages = visual.BeginStagedBuild(RemoteTypeName(remote.AircraftType), tint);
+                double spent = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                StreamBudget.Consume(spent);
+                PerfTrace.AddAircraftMerge(spent);
+                if (needsStages)
+                {
+                    remote.PendingVisual = visual;
+                    remote.PendingBuildStage = 0;
+                }
+                else
+                {
+                    AttachRemoteVisual(remote, visual);
+                }
+                return;
+            }
         }
     }
 
-    private void CreateRemoteVisual(RemotePlayer remote, byte aircraftType)
+    private void AttachRemoteVisual(RemotePlayer remote, AircraftVisual visual)
     {
-        var visual = new AircraftVisual();
-        visual.Build(RemoteTypeName(aircraftType),
-            aircraftType == 1
-                ? new Color(0.42f, 0.44f, 0.42f)
-                : new Color(0.20f, 0.27f, 0.17f));
         AddChild(visual);
         var smoke = new DamageSmoke();
         visual.GetSmokeAnchor().AddChild(smoke);
@@ -704,6 +794,12 @@ public sealed partial class MultiplayerMain : Node3D
         {
             byte id = _staleRemoteIdsScratch[i];
             RemotePlayer remote = _remotes[id];
+            if (remote.PendingVisual is { } pendingVisual)
+            {
+                pendingVisual.Free();
+                remote.PendingVisual = null;
+                remote.PendingBuildStage = 0;
+            }
             if (remote.Visual is not null)
             {
                 RemoveChild(remote.Visual);
@@ -711,9 +807,10 @@ public sealed partial class MultiplayerMain : Node3D
             }
 
             _remotes.Remove(id);
-            if (_remoteTargets.TryGetValue(id, out DamageTarget? target))
+            if (_remoteTargets.Remove(id, out DamageTarget? target))
             {
                 target.Health = 0.0;
+                _localSim?.RemoveTarget(target);
             }
         }
     }
@@ -783,7 +880,8 @@ public sealed partial class MultiplayerMain : Node3D
                     delta,
                     _remoteRoundCallback ??= OnRemoteFixedGunRoundFired);
             }
-            if (remote.AirframeDamage is not null)
+            if (remote.AirframeDamage is not null
+                && (!remote.AirframeDamage.IsIntact || remote.LastDamageRevision > 0 || visual.HasFallingDebris))
             {
                 visual.SetDebrisWorld(_ground, _renderOrigin);
                 if (_renderOrigin.Globe is { } dmgGlobe)
@@ -843,6 +941,7 @@ public sealed partial class MultiplayerMain : Node3D
     private AircraftDefinition? _remoteCallbackDef;
     private Vector3 _remoteCallbackVelWorld;
     private Action<int, int, Vector3, Vector3>? _remoteRoundCallback;
+    private readonly List<NetGlobeEntity> _netEntitiesScratch = new(64);
 
     private void OnRemoteFixedGunRoundFired(
         int slotIndex, int roundIndex, Vector3 muzzleWorld, Vector3 forwardWorld)

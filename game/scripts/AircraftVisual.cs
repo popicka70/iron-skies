@@ -341,10 +341,34 @@ public sealed partial class AircraftVisual : Node3D
     }
 
     /// <summary>
+    /// Starts a staged build (outside the scene tree) so multiplayer remote spawns can spread
+    /// <see cref="BuildStageCount"/> stages across frames instead of stalling 10-28 ms in one frame.
+    /// Returns <see langword="true"/> when <see cref="StepStagedBuild"/> must be called for stages
+    /// <c>0..BuildStageCount-1</c>, or <see langword="false"/> if the primitive fallback completed.
+    /// </summary>
+    internal bool BeginStagedBuild(string aircraftId, Color? tint = null)
+    {
+        if (!BeginBuild(aircraftId))
+        {
+            BuildWithoutModel(tint);
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>Runs one stage of a build started with <see cref="BeginStagedBuild"/>; returns true when finished.</summary>
+    internal bool StepStagedBuild(int stage)
+    {
+        RunBuildStage(stage);
+        return stage + 1 >= BuildStageCount;
+    }
+
+    /// <summary>
     /// The build is cut into stages so that a preload can spread them over frames (spec 0109). The
     /// order matters: the merge must come last, because the stages before it look nodes up by name.
     /// </summary>
-    private const int BuildStageCount = 5;
+    private const int BuildStageCount = 7;
 
     private FleetCombatFxModel.AirframeFxBounds _buildFxBounds;
 
@@ -409,10 +433,19 @@ public sealed partial class AircraftVisual : Node3D
                 break;
             case 3:
                 CacheLodMaterials();
-                LoadLods();
+                LoadLodLevel(1);
+                break;
+            case 4:
+                LoadLodLevel(2);
                 LoadPilot();
                 BuildImposter();
                 ApplyLodRangeToModel();
+                break;
+            case 5:
+                if (MergeEnabled)
+                {
+                    MergeLod0();
+                }
                 break;
             default:
                 // Merge same-material sibling meshes (static parts) into one surface per
@@ -422,7 +455,7 @@ public sealed partial class AircraftVisual : Node3D
                 // are merged, so animation is preserved and the draw calls drop.
                 if (MergeEnabled)
                 {
-                    MergeStaticSurfaces();
+                    MergeLods1And2();
                 }
 
                 FinalizeExteriorPbrInstances();

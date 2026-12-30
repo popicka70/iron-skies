@@ -122,6 +122,22 @@ public static class GlobeNetProtocol
         return result;
     }
 
+    /// <summary>Zero-allocation variant of <see cref="ReadEntities"/> filling a reused list.</summary>
+    public static int ReadEntitiesInto(
+        byte[] data, int aircraftLength, Vec3 anchor, List<NetGlobeEntity> destination)
+    {
+        destination.Clear();
+        int offset = HeaderSize + aircraftLength;
+        int count = (data.Length - offset) / EntitySize;
+        for (int i = 0; i < count; i++, offset += EntitySize)
+        {
+            ReadOnlySpan<byte> row = data.AsSpan(offset, EntitySize);
+            destination.Add(new((NetGlobeEntityKind)row[0], row[1],
+                anchor + ReadVector(row[2..], 2), ReadVector(row[8..], 10)));
+        }
+        return count;
+    }
+
     private static void WriteVector(Span<byte> data, Vec3 p, double scale)
     {
         WriteAxis(data, p.X, scale);
