@@ -61,6 +61,26 @@ public static class AaaFragmentationModel
 
     /// <summary>
     /// Estimates an aircraft's mean projected presentation area ($m^2$) from its 32-part OBB layout
+    /// or target wingspan/class metadata (zero alloc), defaulting to <see cref="DefaultFighterProjectedAreaM2"/> (<c>15 m²</c>).
+    /// </summary>
+    public static double EstimateProjectedAreaM2(in AaaAircraftTarget target)
+    {
+        if (target.HitboxLayout is { Volumes.Length: > 0 })
+        {
+            return EstimateProjectedAreaM2(target.HitboxLayout);
+        }
+
+        if (target.WingspanM > 4.0 && double.IsFinite(target.WingspanM))
+        {
+            // Single-engine fighter (~10.5 m) -> ~15 m²; B-17G (31.6 m) -> ~80 m².
+            return DeterministicMath.Clamp(0.08 * target.WingspanM * target.WingspanM, 12.0, 95.0);
+        }
+
+        return target.IsMultiEngine ? 65.0 : DefaultFighterProjectedAreaM2;
+    }
+
+    /// <summary>
+    /// Estimates an aircraft's mean projected presentation area ($m^2$) from its 32-part OBB layout
     /// (zero alloc), defaulting to <see cref="DefaultFighterProjectedAreaM2"/> (<c>15 m²</c>).
     /// </summary>
     public static double EstimateProjectedAreaM2(AirframeHitboxLayout? layout)

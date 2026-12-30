@@ -147,7 +147,7 @@ public sealed class AaaBallisticsAndFuzeTests
         double t = 0.0;
         const double dt = 0.05;
 
-        for (int step = 0; step < 500; step++)
+        for (int step = 0; step < 900; step++)
         {
             t += dt;
             // Remove target after launch so only one shell fires.
@@ -311,7 +311,7 @@ public sealed class AaaBallisticsAndFuzeTests
         AaaProjectileKind SpawnedKindOn(MissionDate date)
         {
             var m = new AaaBatteryModel([landSite], [Vec3.Zero], catalog, seed: 11UL, missionDate: date);
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 40; i++)
             {
                 m.Step(0.5, axisTgt, 30.0, null, Vec3.Zero);
                 for (int s = 0; s < m.ProjectileSlotCount; s++)

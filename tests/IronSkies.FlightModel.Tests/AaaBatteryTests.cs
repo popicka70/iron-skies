@@ -140,10 +140,10 @@ public sealed class AaaBatteryTests
         AaaSensorState sCloudDay = model.EvaluateSensors(0, target, 30.0, overcast);
         Assert.Equal(AaaSensorTier.DegradedBarrage, sCloudDay.EffectiveTier);
 
-        // Clear night with searchlight intact tightens dispersion to FireControlRadar tier.
+        // Clear night with searchlight intact restores OpticalDirector tracking tier (Spec 0162, never FireControlRadar).
         AaaSensorState sNightLit = model.EvaluateSensors(0, target, -15.0, null);
         Assert.True(sNightLit.HasSearchlightLock);
-        Assert.Equal(AaaSensorTier.FireControlRadar, sNightLit.EffectiveTier);
+        Assert.Equal(AaaSensorTier.OpticalDirector, sNightLit.EffectiveTier);
 
         // Kill searchlight -> night falls back to DegradedBarrage.
         Assert.True(model.ApplyUnitDamage(500, 2, 500.0, 12.7, 10.0, isDirectHit: true, out AaaUnitState lampState));
@@ -329,7 +329,8 @@ public sealed class AaaBatteryTests
 
         Vec3 burstPos = Vec3.Zero;
         bool fired = false;
-        for (int i = 0; i < 6; i++)
+        // Allow historical acquisition + turret slew + fuze-setter dead time (~12–16 s) before first heavy shot.
+        for (int i = 0; i < 40; i++)
         {
             model.Step(0.5, initialTargets, 30.0, null, wind);
             int nf = model.DrainFireEvents(fires);
@@ -344,12 +345,23 @@ public sealed class AaaBatteryTests
 
             if (fired)
             {
+                AaaBallisticsTable? t88 = catalog.GetBallisticsTable("flak-88-36");
                 for (int slot = 0; slot < model.ProjectileSlotCount; slot++)
                 {
                     if (model.TryGetActiveProjectile(slot, out AaaProjectileSnapshot snap)
                         && snap.Kind == AaaProjectileKind.HeavyTimed)
                     {
-                        burstPos = snap.PlannedBurstPosition;
+                        // Forward-integrate the live shell to its actual sampled FuzeTimeSec (accounting for clockwork scatter).
+                        Vec3 p = snap.Position;
+                        Vec3 v = snap.Velocity;
+                        double rem = DeterministicMath.Max(0.0, snap.FuzeTimeSec - snap.AgeSec);
+                        while (rem > 1e-6)
+                        {
+                            double step = rem > AaaProjectilePool.MaxSubStepSec ? AaaProjectilePool.MaxSubStepSec : rem;
+                            AaaBallisticsTable.StepRk23D(ref p, ref v, wind, 0.0, t88!.DragAreaOver2Mass, step);
+                            rem -= step;
+                        }
+                        burstPos = p;
                         break;
                     }
                 }

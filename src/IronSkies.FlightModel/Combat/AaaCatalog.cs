@@ -75,6 +75,23 @@ public sealed class AaaEquipmentSpec
     public MissionDate VtAvailableFrom { get; init; } = MissionDate.MaxWW2;
     public AaaVtZoneFlags VtAllowedZones { get; init; }
 
+    // Spec 0162 / ADR-0069 Pillar 2: heavy/light turret kinematics, directors, and sensor limits.
+    public double MaxTraverseDegSec { get; init; }
+    public double MaxElevationDegSec { get; init; }
+    public double MinElevationDeg { get; init; }
+    public double MaxElevationDeg { get; init; }
+    public double ZenithDeadConeDeg { get; init; }
+    public double DeadTimeSec { get; init; }
+    public double GunDispersionMil { get; init; }
+    public double DirectorSmoothSec { get; init; }
+    public double AcquisitionSec { get; init; }
+    public double RadarMinElevDeg { get; init; }
+    public double RadarMinAglM { get; init; }
+    public double RadarRangeSigmaM { get; init; }
+    public double RadarAngleSigmaDeg { get; init; }
+    public double StereoBaseM { get; init; }
+    public double StereoMagnification { get; init; }
+
     public bool IsActiveOn(MissionDate date) => date >= ActiveFrom && date <= ActiveTo;
 }
 
@@ -221,6 +238,10 @@ public sealed class AaaCatalog
             AaaEquipmentCategory category = ParseCategory(row.Category, row.Id);
             bool isHeavy = category == AaaEquipmentCategory.HeavyGun;
             bool isLight = category == AaaEquipmentCategory.LightGun;
+            bool isFcRadar = category == AaaEquipmentCategory.FireControlRadar;
+            bool isEwRadar = category == AaaEquipmentCategory.EarlyWarningRadar;
+            bool isOptDir = category == AaaEquipmentCategory.OpticalDirector;
+            bool isLamp = category == AaaEquipmentCategory.Searchlight;
             double defaultCaliber = isHeavy ? 88.0 : (isLight ? 20.0 : 0.0);
             double defaultMass = isHeavy ? 9.24 : (isLight ? 0.12 : 0.0);
             double defaultExplosive = isHeavy ? 0.87 : (isLight ? 0.006 : 0.0);
@@ -228,6 +249,12 @@ public sealed class AaaCatalog
             AaaFuzeKind defaultFuze = isHeavy
                 ? AaaFuzeKind.MechanicalTime
                 : (isLight ? AaaFuzeKind.ImpactSelfDestruct : AaaFuzeKind.None);
+            double defaultMaxTrav = isHeavy ? 12.0 : (isLight ? 42.0 : (isLamp ? 10.0 : 18.0));
+            double defaultMaxElevRate = isHeavy ? 8.0 : (isLight ? 28.0 : (isLamp ? 8.0 : 12.0));
+            double defaultMinElev = isHeavy ? -3.0 : (isLight ? -10.0 : 0.0);
+            double defaultMaxElev = isHeavy ? 85.0 : (isLight ? 88.0 : 85.0);
+            double maxElev = row.MaxElevationDeg is not null ? row.MaxElevationDeg.Value : defaultMaxElev;
+            double defaultZenith = isHeavy ? System.Math.Max(5.0, 90.0 - maxElev) : 2.0;
 
             result[i] = new AaaEquipmentSpec
             {
@@ -281,6 +308,33 @@ public sealed class AaaCatalog
                     : (isLight ? 4.5 : 0.0),
                 VtAvailableFrom = ParseDate(row.VtAvailableFrom, isUpper: false, MissionDate.MaxWW2),
                 VtAllowedZones = ParseVtZones(row.VtAllowedZones, row.Id),
+                MaxTraverseDegSec = row.MaxTraverseDegSec > 0.0 ? row.MaxTraverseDegSec : defaultMaxTrav,
+                MaxElevationDegSec = row.MaxElevationDegSec > 0.0 ? row.MaxElevationDegSec : defaultMaxElevRate,
+                MinElevationDeg = row.MinElevationDeg ?? defaultMinElev,
+                MaxElevationDeg = maxElev,
+                ZenithDeadConeDeg = row.ZenithDeadConeDeg is not null
+                    ? (row.ZenithDeadConeDeg.Value < 0.0 ? 0.0 : row.ZenithDeadConeDeg.Value)
+                    : defaultZenith,
+                DeadTimeSec = row.DeadTimeSec is not null
+                    ? (row.DeadTimeSec.Value < 0.0 ? 0.0 : row.DeadTimeSec.Value)
+                    : (isHeavy ? 3.0 : (isLight ? 0.35 : 0.0)),
+                GunDispersionMil = row.GunDispersionMil > 0.0 ? row.GunDispersionMil : (isHeavy ? 2.0 : 4.0),
+                DirectorSmoothSec = row.DirectorSmoothSec > 0.0
+                    ? row.DirectorSmoothSec
+                    : (isFcRadar || isOptDir ? 8.0 : 0.0),
+                AcquisitionSec = row.AcquisitionSec > 0.0
+                    ? row.AcquisitionSec
+                    : (isFcRadar || isOptDir ? 7.5 : (isLamp ? 3.5 : 0.0)),
+                RadarMinElevDeg = row.RadarMinElevDeg is not null
+                    ? (row.RadarMinElevDeg.Value < 0.0 ? 0.0 : row.RadarMinElevDeg.Value)
+                    : (isFcRadar ? 6.0 : (isEwRadar ? 2.0 : 0.0)),
+                RadarMinAglM = row.RadarMinAglM is not null
+                    ? (row.RadarMinAglM.Value < 0.0 ? 0.0 : row.RadarMinAglM.Value)
+                    : (isFcRadar ? 350.0 : (isEwRadar ? 200.0 : 0.0)),
+                RadarRangeSigmaM = row.RadarRangeSigmaM > 0.0 ? row.RadarRangeSigmaM : (isFcRadar ? 35.0 : 0.0),
+                RadarAngleSigmaDeg = row.RadarAngleSigmaDeg > 0.0 ? row.RadarAngleSigmaDeg : (isFcRadar ? 0.25 : 0.0),
+                StereoBaseM = row.StereoBaseM > 0.0 ? row.StereoBaseM : (isOptDir ? 4.0 : 0.0),
+                StereoMagnification = row.StereoMagnification > 0.0 ? row.StereoMagnification : (isOptDir ? 24.0 : 0.0),
             };
         }
 
@@ -498,6 +552,21 @@ internal sealed class AaaEquipmentDto
     public double? TracerBurnSec { get; init; }
     public string? VtAvailableFrom { get; init; }
     public string[]? VtAllowedZones { get; init; }
+    public double MaxTraverseDegSec { get; init; }
+    public double MaxElevationDegSec { get; init; }
+    public double? MinElevationDeg { get; init; }
+    public double? MaxElevationDeg { get; init; }
+    public double? ZenithDeadConeDeg { get; init; }
+    public double? DeadTimeSec { get; init; }
+    public double GunDispersionMil { get; init; }
+    public double DirectorSmoothSec { get; init; }
+    public double AcquisitionSec { get; init; }
+    public double? RadarMinElevDeg { get; init; }
+    public double? RadarMinAglM { get; init; }
+    public double RadarRangeSigmaM { get; init; }
+    public double RadarAngleSigmaDeg { get; init; }
+    public double StereoBaseM { get; init; }
+    public double StereoMagnification { get; init; }
 }
 
 internal sealed class AaaSiteCatalogDto

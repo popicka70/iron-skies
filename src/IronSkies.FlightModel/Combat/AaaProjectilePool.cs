@@ -497,7 +497,7 @@ public sealed class AaaProjectilePool
         {
             ref readonly AaaAircraftTarget tgt = ref targets[t];
             Vec3 tgtPos = tgt.Position + tgt.Velocity * stepTimeOffset;
-            double projArea = AaaFragmentationModel.EstimateProjectedAreaM2(tgt.HitboxLayout);
+            double projArea = AaaFragmentationModel.EstimateProjectedAreaM2(in tgt);
 
             AaaFragmentationResult frag = AaaFragmentationModel.EvaluateBurst(
                 burstPos,

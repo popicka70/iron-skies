@@ -282,7 +282,7 @@ public sealed class BlastShrapnelDamageTests
         Vec3 burstPos = Vec3.Zero;
         bool fired = false;
         ReadOnlySpan<AaaAircraftTarget> acquireTarget = [new(1u, initPos, initVel, AaaFaction.Allied)];
-        for (int i = 0; i < 6 && !fired; i++)
+        for (int i = 0; i < 40 && !fired; i++)
         {
             model.Step(0.5, acquireTarget, 30.0, null, Vec3.Zero);
             int nf = model.DrainFireEvents(fires);
