@@ -5,7 +5,7 @@
 **Area:** flight-model, combat, aircraft data
 
 > **Related:** [ADR-0068](../adr/0068-damage-coupled-flight-dynamics-systems-and-fire.md) Pillar 2,
-> [Combat Damage, Flight & Fire Research](../research/combat-damage-flight-and-fire.md) §1.3 & §2,
+> [Combat Damage, Flight & Fire Research](../research/combat-damage-flight-and-fire.md) §1.3–§1.4 & §3.2–§3.3,
 > [ADR-0002](../adr/0002-flight-model.md), [ADR-0007](../adr/0007-csharp-runtime.md),
 > [ADR-0017](../adr/0017-airframe-damage-and-ground-contact.md),
 > [ADR-0020](../adr/0020-inflight-structural-failure-and-damage-model.md),
@@ -42,7 +42,7 @@ Forensic audit of `main` (`47` flyable aircraft) identifies major gaps and broke
 
 ## Design
 
-Full structural equations, material curves, and historical WW2 calibration live in [`../research/combat-damage-flight-and-fire.md`](../research/combat-damage-flight-and-fire.md) §1.3 & §2.
+Full structural equations, material curves, and historical WW2 calibration live in [`../research/combat-damage-flight-and-fire.md`](../research/combat-damage-flight-and-fire.md) §1.3–§1.4 & §3.2–§3.3.
 
 1. **Spatially routed linkages, ballistic jamming & per-engine controls:**
    - Track per-axis linkage states (`Intact`, `Restricted/Sloppy`, `Jammed`, `Severed`) for `ControlRunElevator`, `ControlRunAileronL`, `ControlRunAileronR`, and `ControlRunRudder`, plus `_cableRedundancy[3]` (elev/rud/ail count: `1` on fighters, `2` on dual-run heavy bombers such as `b17g` where the first hit degrades redundancy `2 -> 1` before loss). Route hits through `FuselageCenter`/`FuselageRear` (elevator/rudder), `WingInnerL/R` (aileron L/R rods/cables), and surface hinges.
@@ -61,9 +61,9 @@ Full structural equations, material curves, and historical WW2 calibration live 
 | `MultiSparMetal` | `p47*`, `fw190-*`, `p51d-25`, `tempest-v`, `typhoon-1b`, `ju88-a4`, `he111-h16`, `b25j`, `b26b` | $0.45 + 0.55 I^{0.85}$ | $0.45 + 0.55 I$ | `0.70×` | Fail-safe load sharing across 2–3 spars |
 | `HeavyTrussBomber` | `b17g`, `lancaster-b1`, `halifax-b3` (`b24j` Davis override: $0.35+0.65 I^{1.15}$) | $0.50 + 0.50 I^{0.80}$ | $0.50 + 0.50 I$ | `0.65×` | Truss redundancy + dual control cable runs (`b17g`) |
 | `GeodeticFabric` | `wellington-bx` (plus fabric-wing `hurricane-mk2b`, `po2`) | $0.60 + 0.40 I^{0.70}$ | $0.55 + 0.45 I$ | `0.55×` | Extreme blast load rerouting; fabric tear = drag/lift penalty, not spar loss |
-| `WoodMonocoque` | `mosquito-fb6`, `yak1`, `yak3`, `yak9`, `la5fn`, `la7`, `i16` | $0.38 + 0.62 I^{1.00}$ | $0.40 + 0.60 I$ | `0.35×` | Clean holes, high fatigue resistance, faster thermal pyrolysis (Spec 0159) |
+| `WoodMonocoque` | `mosquito-fb6`, `yak1`, `yak3`, `yak9`, `la5fn`, `la7`, `i16`, `ho229-v3`, `me163-b1a` | $0.38 + 0.62 I^{1.00}$ | $0.40 + 0.60 I$ | `0.35×` | Clean holes, high fatigue resistance, faster thermal pyrolysis (Spec 0159) |
 | `LightAlloy` | Thin-skin high-stress fighters (`a6m` class if added; light-gauge overrides) | $0.20 + 0.80 I^{1.40}$ | $0.30 + 0.70 I$ | `1.15×` | Sensitive to spar notch, aileron reversal, and flutter |
-| `EarlyJet` | `ar234-b2`, `me262-a1a`, `ho229-v3`, `me163-b1a` | $0.42 + 0.58 I^{0.95}$ | $0.45 + 0.55 I$ | `0.85×` | All-metal 2-spar / swept high-speed torsion envelope |
+| `EarlyJet` | `ar234-b2`, `me262-a1a` | $0.42 + 0.58 I^{0.95}$ | $0.45 + 0.55 I$ | `0.85×` | All-metal 2-spar / swept high-speed torsion envelope |
 
 4. **Coupled half-wing bending-relief + torsion, irreversible fatigue & reduced-$V_f$ flutter:**
    - For each half-wing $s \in \{L, R\}$, evaluate net root bending $M_{b,s} = L_s(y_{\text{cp},s} - y_0) - n_z g [m_{\text{ws},s}(y_{\text{ws}}-y_0) + m_{\text{wf},s}(y_{\text{wf}}-y_0) + m_{\text{ord},s}(y_{\text{ord}}-y_0)]$ (and outer-wing mid-span bending at $y_{\text{out}}$) plus torsion $M_{t,s} = \bar{q}\frac{S}{2}\bar{c}|C_{m,\text{ac}} + C_{m,\delta_a}\delta_{a,s} + \frac{x_{\text{cp}}-x_{\text{ea}}}{\bar{c}}C_{L,s}|$.

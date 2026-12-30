@@ -78,9 +78,9 @@ Forensic audit of `main` (`47` flyable aircraft) confirmed concrete gaps across 
 ### 4. Damage-aware AI & fleet-wide 47-aircraft data rollout
 
 - **Damage-aware AI (`PursuitPilot.cs`, `BomberPilot.cs`, `LearnedPilot.cs`, `TacticalIntentLayer.cs`, `PolicyObservationBuilder.cs`):** All AI pilots act strictly through `Controls` (Spec `0036` invariant). Add deterministic damage-response policies: throttle back (`0.35–0.55`) and open radiator/cowl flaps (`1.0`) when coolant/oil leaks or temps climb (fixing `TacticalIntentLayer.cs:188` fixed `0.85`/`0.5`), cut fuel + feather failed/burning nacelles on multi-engine aircraft, trigger finite extinguishers when fitted, cap commanded G and IAS below damaged `n_ult,eff` / `V_f`, monitor all engines `0..EngineCount-1` and active fires/jams for `RtbDamaged`, and bail out when unrecoverable or cockpit breached.
-- **47-aircraft archetype data rollout & automated CI gate (`tools/check_damage_data.py`):** Populate `aircraft.json` + `damage.json` across all `47` flyable aircraft (`game/assets/aircraft/*/`) from the 7 structural/propulsion archetypes in [research §5](../research/combat-damage-flight-and-fire.md) + historical overrides, and add `tools/check_damage_data.py` + `tests/python/test_damage_data.py` wired into `tools/run_gates.sh` enforcing:
+- **47-aircraft archetype data rollout & automated CI gate (`tools/check_damage_data.py`):** Populate `aircraft.json` + `damage.json` across all `47` flyable aircraft (`game/assets/aircraft/*/`) from the 7 structural/propulsion archetypes in [research §3.3 & §4](../research/combat-damage-flight-and-fire.md) + historical overrides, and add `tools/check_damage_data.py` + `tests/python/test_damage_data.py` wired into `tools/run_gates.sh` enforcing:
   1. `47/47` explicit `coolingType` with zero misclassified radials or Sabres and valid `propGovernorType`.
-  2. `47/47` `fuelTanks[]` summing to `1.0 ± 1e-4` with zero phantom wing-tank hitboxes on fuselage-only fighters.
+  2. `47/47` `fuelTanks[]` (`"arm"`, `"capacityKg"`, optional `"initialKg"`) with `sum(initialKg ?? capacityKg) == fuelMassKg ± 0.1 kg` and zero phantom wing-tank hitboxes on fuselage-only fighters.
   3. `47/47` `structuralArchetype`, armor/HP/self-sealing fields, and required `Propeller*`/`Gear*`/cooler hitbox presence.
   4. `47/47` historical `extinguisherType`/`extinguisherCharges` bounds (`0` on single-engine fighters without bottles; `1–2` on bombers/Mosquito/Ar 234) and `hasUllageInerting` flags.
   5. Finite non-negative aero decomposition ratios (`cmaWingBody`, `cnbFuselage`) and valid ADR-0015 shader registrations.
@@ -118,7 +118,7 @@ Quantitative pass thresholds:
 
 ## Risks and decisions
 
-- Architectural trade-offs and wire-protocol choices are recorded in [ADR-0068](../adr/0068-damage-coupled-flight-dynamics-systems-and-fire.md) and [research §1, §5–6](../research/combat-damage-flight-and-fire.md).
+- Architectural trade-offs and wire-protocol choices are recorded in [ADR-0068](../adr/0068-damage-coupled-flight-dynamics-systems-and-fire.md) and [research §1.7, §2.2–§2.3 & §5](../research/combat-damage-flight-and-fire.md).
 - **Channel migration safety:** Moving `TypeAirframeDamage = 29` from Channel 0 to Channel 2 reliable requires updating both `NetworkServer` send and `NetworkClient` receive/version checks together in one atomic PR; packet byte `56` (`TypeAirframeDamageExt`) and byte `57` (`TypeInputSystems`) avoid all existing IDs `1..55`.
 - **`LearnedPilot` observation compatibility:** Preserve the existing 40-dim `ISPN` v1 `.ispn` tensor layout (`fighter_*.ispn`) by handling engine-cooling/feather/extinguisher/G-cap mitigations in `TacticalIntentLayer` / `LearnedPilot` deterministic safety wrapper until a dedicated RL retrain bumps policy format.
 

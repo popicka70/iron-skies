@@ -5,7 +5,7 @@
 **Area:** flight-model, combat, aircraft data
 
 > **Related:** [ADR-0068](../adr/0068-damage-coupled-flight-dynamics-systems-and-fire.md) Pillar 1,
-> [Combat Damage, Flight & Fire Research](../research/combat-damage-flight-and-fire.md) §1–§2,
+> [Combat Damage, Flight & Fire Research](../research/combat-damage-flight-and-fire.md) §1.1–§1.2, §2 & §3.1,
 > [ADR-0002](../adr/0002-flight-model.md), [ADR-0007](../adr/0007-csharp-runtime.md),
 > [ADR-0017](../adr/0017-airframe-damage-and-ground-contact.md),
 > [ADR-0018](../adr/0018-inertial-translational-integration.md),
@@ -48,7 +48,7 @@ Forensic audit of `main` (`47` flyable aircraft) reveals critical mass/CoG bugs 
 
 ## Design
 
-Full derivations and historical wind-tunnel benchmarks (Irwin 1998, Render & Walton, NASA Shah AIAA-2008-6203) live in [`../research/combat-damage-flight-and-fire.md`](../research/combat-damage-flight-and-fire.md) §1–§2. Core implementation contracts:
+Full derivations and historical wind-tunnel benchmarks (Irwin 1998, Render & Walton, NASA Shah AIAA-2008-6203) live in [`../research/combat-damage-flight-and-fire.md`](../research/combat-damage-flight-and-fire.md) §1.1–§1.2, §2 & §3.1. Core implementation contracts:
 
 1. **Canonical mass, wing-detachment cascade & momentum-conserving SPD Steiner inertia:**
    - Replace `BurnFuel`'s raw mass assignment with a single helper `RecomputeTotalMassKg()` (`ZeroFuelMassKg - _appliedDetachedMassKg + State.FuelKg + _stores.AttachedMassKg`, clamped `>= 0.30 * EmptyMassKg`).

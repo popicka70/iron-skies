@@ -208,4 +208,4 @@ overrides in `engines[]`) with explicit damage- and systems-coupled metadata:
   input packets `1`, `12`, `14`, `15`, and `30` byte-identical).
 
 Absent keys default safely to backward-compatible intact behavior so single- and
-multi-engine intact trajectories and all 33 take-off goldens remain bit-identical.
+multi-engine intact trajectories and all 47 aircraft + `default` take-off goldens remain bit-identical.

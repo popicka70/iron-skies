@@ -29,7 +29,7 @@ Forensic audit of `main` (`47` flyable aircraft) shows functional Spec `0071` fi
 ## Requirements and constraints
 
 - **Determinism & zero allocation ([ADR-0002](../adr/0002-flight-model.md), [ADR-0007](../adr/0007-csharp-runtime.md)):** Fixed `1/240 s` step, `double` + `DeterministicMath` only (no `System.Math` transcendentals or `float`), `0 B` heap allocation in `AircraftSimulator.Step` (`AllocationProbe.MinAllocatedBytes`), fixed preallocated arrays (`MaxEngines = 4`, `MaxFuelZones = 3`, `MaxAmmoBanks = 3`).
-- **Intact fast path:** When `AirframeDamage.IsIntact == true`, all fire and thermal ODEs are bypassed; all 33 takeoff goldens remain bit-identical.
+- **Intact fast path:** When `AirframeDamage.IsIntact == true`, all fire and thermal ODEs are bypassed; all 47 aircraft + `default` takeoff goldens remain bit-identical.
 - **Anti-exploit balance:** High-IAS dive blowout must **only** extinguish external or fuel-cut/sealed fires; diving into an active pressurized fuel-line or open-cowl internal fire must fan combustion and accelerate structural heating.
 - **File size & licensing ([ADR-0015](../adr/0015-open-code-protected-assets.md)):** C# simulation code is MIT; new files `<= 1,200` lines and baselined files (`AircraftSimulator.cs <= 1,583`) stay within `tools/file_size_baseline.json` (place new thermal/fire ODE logic in a dedicated partial or engine-free helper class).
 
@@ -47,7 +47,7 @@ Track a preallocated `_fireClass[MaxEngines + MaxFuelZones]` (`EngineOilFuel`, `
 | **70/30 Water–Glycol** | `+111` (glycol) | `400` | Weak mist only | Dense white steam plume; weak mist ignition only on glowing exhaust |
 | **Ammo (Cordite / NC)** | — | `165` / `185` | Solid propellant | Staggered thermal cook-off (`>= 20 mm` HEI deals sympathetic wing/nose blast damage) |
 
-1. **Tank ullage flammability & explosion (Antoine vapor pressure):** Evaluate deterministic saturation pressure (`DeterministicMath.Pow`, calibrated to MIL-G-5572 `7.0 psi` RVP Avgas and `+45 °C` flashpoint J2 diesel/kerosene; exact derivations in [research §4.2](../research/combat-damage-flight-and-fire.md)):
+1. **Tank ullage flammability & explosion (Antoine vapor pressure):** Evaluate deterministic saturation pressure (`DeterministicMath.Pow`, calibrated to MIL-G-5572 `7.0 psi` RVP Avgas and `+45 °C` flashpoint J2 diesel/kerosene; exact derivations in [research §3.5](../research/combat-damage-flight-and-fire.md)):
    - $P_{\text{sat,avgas}}(T_C) = 10^{5.18 - 920/(T_C + 225)}$ kPa; $P_{\text{sat,J2}}(T_C) = 10^{6.20 - 1650/(T_C + 215)}$ kPa; vapor mole fraction $y_{\text{vap}} = P_{\text{sat}}(T_{\text{fuel}}) / P_{\text{amb}}(h)$.
    - **Explosion gate** on incendiary/HEI penetration into tank $z$: requires ullage fraction $u_z = 1 - f_{\text{fill},z} > 0.12$ (`> 90%` full liquid tanks suppress ullage blast and instead suffer external leak ignition) **and** $y_{\text{vap}} \in [0.85\,\text{LFL},\, 1.15\,\text{UFL}]$ (Avgas active in cold/high-altitude `-43 °C` to `-10 °C` air; warm sea-level Avgas is over-rich at `~20%` and ignites externally at the exit hole; J2 diesel stays too lean in cold tanks).
    - Explosion probability scales with projectile thermal factor (`0.04` ball/AP, `0.22` tracer, `0.55` API/I, `0.85` `20/30 mm` HEI), smooth ullage factor, Soviet exhaust-gas ullage inerting (`hasUllageInerting`: `-85%`), and small-caliber self-sealing (`-55%`). Triggering emits `FuelTankUllageExplosion` and immediately detaches the hosting wing panel or destroys `FuselageCenter`.
@@ -92,7 +92,7 @@ $$C_{\text{th},p}\frac{dT_p}{dt} = \dot{Q}_{\max,p}\,I_k\,\psi_{\text{slip}}(\be
 ### 5. Preallocated state, JSON schema & deterministic events (`0 B/tick`)
 
 - **Fixed-size arrays on `AirframeDamageState`:** `_fireClass[7]` (4 engines + 3 zones), `_sparTempC[2]`, `_sparMaxTempC[2]` (irreversible aluminum overaging floor), `_firewallIntegrity[4]`, `_cockpitTempC`, `_ammoTempC[3]`, `_extinguisherCharges[4]` (`byte`), `_extinguisherActiveSec[4]` (`double`).
-- **Additive `aircraft.json` fields (safe defaults when omitted):** `fuelType` (`"Avgas100"` default | `"J2Kerosene"`), `extinguisherType` (`"None"` default | `"CO2"` | `"MethylBromide"`), `extinguisherCharges` (`0` default per engine), `hasUllageInerting` (`false` default; `true` on late Soviet `yak9`, `yak3`, `la5fn`, `la7`), and `ammoPropellantType` (`"Cordite"` | `"Nitrocellulose"`).
+- **Additive `aircraft.json` fields (safe defaults when omitted; lowercase snake_case JSON tokens per [ADR-0012](../adr/0012-multi-engine-propulsion.md) / [ADR-0068](../adr/0068-damage-coupled-flight-dynamics-systems-and-fire.md)):** `fuelType` (`"avgas100"` default | `"j2_kerosene"` | `"hypergolic_rocket"`), `extinguisherType` (`"none"` default | `"co2"` | `"methyl_bromide"`), `extinguisherCharges` (`0` default per engine), `hasUllageInerting` (`false` default; `true` on late Soviet `yak9`, `yak3`, `la5fn`, `la7`, `il2m3`, `pe2`, `tu2`), and `ammoPropellantType` (`"cordite"` | `"nitrocellulose"`).
 - **Zero-alloc deterministic simulation event flags (consumed by VFX, HUD, audio, and [Spec 0160](0160-damage-multiplayer-sync-blasts-visuals-audio-and-ai.md)):** `FuelTankUllageExplosion`, `FireIgnited`, `FireExtinguishedByBlowout`, `FireExtinguishedByAgent`, `FirewallBreached`, `AmmoCookOff`.
 
 ## Plan
@@ -121,9 +121,9 @@ Quantitative pass thresholds:
 
 ## Risks and decisions
 
-- Architectural trade-offs and rejected alternatives (instant-death RNG fires, exploitable sideslip blowout on active fires, linear HP drain) are recorded in [ADR-0068](../adr/0068-damage-coupled-flight-dynamics-systems-and-fire.md) and [research §4](../research/combat-damage-flight-and-fire.md).
+- Architectural trade-offs and rejected alternatives (instant-death RNG fires, exploitable sideslip blowout on active fires, linear HP drain) are recorded in [ADR-0068](../adr/0068-damage-coupled-flight-dynamics-systems-and-fire.md) and [research §2.3 & §3.5](../research/combat-damage-flight-and-fire.md).
 - **Coupling order:** `k_T(T)` interfaces cleanly with [Spec 0157](0157-control-linkages-structural-load-fatigue-and-flutter.md) via a default `1.0` factor when fire is inactive, allowing parallel development and incremental integration.
-- **Fleet extinguisher rollout:** Default `extinguisherType = None` (`0` bottles) for omitted JSON prevents regressing fighters; full 47-aircraft extinguisher and inerting metadata ships under [Spec 0160](0160-damage-multiplayer-sync-blasts-visuals-audio-and-ai.md).
+- **Fleet extinguisher rollout:** Default `extinguisherType = "none"` (`0` bottles) for omitted JSON prevents regressing fighters; full 47-aircraft extinguisher and inerting metadata ships under [Spec 0160](0160-damage-multiplayer-sync-blasts-visuals-audio-and-ai.md).
 
 ## Remaining work
 

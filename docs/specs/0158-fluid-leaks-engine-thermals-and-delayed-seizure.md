@@ -5,7 +5,7 @@
 **Area:** flight-model, propulsion, combat, aircraft data, tools
 
 > **Related:** [ADR-0068](../adr/0068-damage-coupled-flight-dynamics-systems-and-fire.md) Pillar 3,
-> [Combat Damage, Flight & Fire Research](../research/combat-damage-flight-and-fire.md) §3,
+> [Combat Damage, Flight & Fire Research](../research/combat-damage-flight-and-fire.md) §1.5, §3.4 & §4,
 > [ADR-0007](../adr/0007-csharp-runtime.md), [ADR-0012](../adr/0012-multi-engine-propulsion.md) (addendum),
 > [ADR-0015](../adr/0015-open-code-protected-assets.md),
 > [ADR-0017](../adr/0017-airframe-damage-and-ground-contact.md),
@@ -45,12 +45,12 @@ Forensic audit of `main` (`47` flyable aircraft) uncovers critical propulsion, f
 
 ## Design
 
-Full thermodynamic curves, orifice constants, and historical survival tables live in [`../research/combat-damage-flight-and-fire.md`](../research/combat-damage-flight-and-fire.md) §3.
+Full thermodynamic curves, orifice constants, and historical survival tables live in [`../research/combat-damage-flight-and-fire.md`](../research/combat-damage-flight-and-fire.md) §1.5, §3.4 & §4.
 
 1. **Explicit propulsion/cooling schema & fleet hitboxes:**
-   - Add `CoolingType` (`Liquid`, `AirRadial`, `AxialJet`, `Rocket`), `PropGovernorType` (`CounterweightHydraulic`, `HydromaticDoubleActing`, `ElectricVdmOrCurtiss`, `FixedPitch`), `CoolantCapPressureKpa`, `CylinderCount`, and `FuelType` (`Avgas100`, `J2Kerosene`, `HypergolicRocket`) to `EngineDefinition.cs` and all `47` `aircraft.json` files (fixing all `10/47` misclassifications explicitly).
+   - Add `CoolingType` (JSON `coolingType`: `"liquid"` / `Liquid`, `"air"` / `AirRadial`, `"jet"` / `AxialJet`, `"rocket"` / `Rocket`), `PropGovernorType` (JSON `propGovernorType`: `"counterweight_hydraulic"` / `CounterweightHydraulic`, `"hydromatic_double_acting"` / `HydromaticDoubleActing`, `"electric"` / `ElectricVdmOrCurtiss`, `"fixed"` / `FixedPitch`, `"none"` / `None`), `CoolantCapPressureKpa`, `CylinderCount`, and `FuelType` (JSON `fuelType`: `"avgas100"` / `Avgas100`, `"j2_kerosene"` / `J2Kerosene`, `"hypergolic_rocket"` / `HypergolicRocket`) to `EngineDefinition.cs` and all `47` `aircraft.json` files (fixing all `10/47` misclassifications explicitly).
    - Extend `DamagePartVolume` / `AirframeHitboxLayout` / `tools/build_hit_volumes.py` to emit `Propeller0..3` (hub/disc), `GearMainL/R`, `GearTailOrNose`, and typed subsystem volumes (`Radiator`, `CoolantHeader`, `OilCooler`, `OilTank`, plus runtime-active external drop tanks queried from `StoreSystem`). Remove phantom `FuelTankWingL/R` boxes on fuselage-only fighters.
-   - Populate historically sourced `fuelTanks[]` (with `armBody`, `capacityKg`, `zoneIndex`, `selfSealing`, `unprotected` flags) across the missing `27/47` `aircraft.json` files, driving `_tankCapacityShare` and tank hitboxes from one source of truth.
+   - Populate historically sourced `fuelTanks[]` (with `arm`, `capacityKg`, optional `initialKg`, `zoneIndex`, `selfSealing`, `unprotected` flags) across the missing `27/47` `aircraft.json` files, driving `_tankCapacityShare` and tank hitboxes from one source of truth.
    - Expose `EngineOilPressurePsiAt(i)`, `EngineThermalWearAt(i)`, `EngineFuelStarvedAt(i)`, `EngineDeadCylindersAt(i)`, `EngineBladeDamageAt(i)`, `EngineCoolantBoilingAt(i)`, and `WindscreenOilFraction` on `AircraftSimulator`.
 2. **Orifice-law fuel leaks, self-sealing kinetics, per-tank CoG & fuel controls:**
    - Replace linear leak rates with $\dot{m}_{\text{leak},z} = C_d A_{\text{eff},z} \sqrt{2 \rho_{\text{fuel}} \Delta P_z}$ ($C_d = 0.62$, $\rho_{\text{avgas}} = 720$, $\rho_{\text{J2}} = 815\text{ kg/m}^3$), distinguishing gravity head ($\Delta P_{\text{grav}} = \rho g h f_{\text{fill},z} \max(0.15, n_z)$, `2–7 kPa`) from pressurized boost-pump feed (`35–105 kPa`). Turning off the boost pump or isolating the tank drops $\Delta P_z$ to gravity head (or `0` for an isolated feed line).
@@ -72,12 +72,13 @@ Full thermodynamic curves, orifice constants, and historical survival tables liv
    - Remove the `12.0 s` hard seizure cliff (`EngineModel.cs:526-533`). Drive oil leak rate by hit site (pressurized cooler/gallery `20–90 s` vs gravity tank `90–300 s`), film thickness $\phi_{\text{film}} = \text{clamp}(P_{\text{oil}}/25, 0, 1)\cdot\text{clamp}(1 - \max(0, T_{\text{oil}}-115)/65, 0.15, 1)$, boundary friction heat $\dot{Q}_{\text{fric}} = k_{\text{fric}}(1-\phi_{\text{film}})(\text{RPM}/\text{RPM}_{\max})^2$, and bearing wear $\frac{dW_{\text{brg}}}{dt} \propto (1-\phi_{\text{film}})^2(\text{RPM}/\text{RPM}_{\max})^2$ -> seizure in `1.5–3.5 min` at combat power vs `4–8 min` at low RPM/idle.
    - Apply `PropGovernorType` failure semantics cleanly across the fleet:
 
-| `PropGovernorType` | Fleet Examples | Oil Loss ($P_{\text{oil}} < 25\text{ psi}$) | Electrical Failure (`Electrical`) |
+| `PropGovernorType` (JSON `propGovernorType`) | Fleet Examples | Oil Loss ($P_{\text{oil}} < 25\text{ psi}$) | Electrical Failure (`Electrical`) |
 | --- | --- | --- | --- |
-| `CounterweightHydraulic` | Early Rotol, `b25j`, early counterweight Hamilton Standard | Blades drive to **full coarse** (safe RPM drop, moderate drag) | Unaffected |
-| `HydromaticDoubleActing` | `p51d-25`, `b17g`, `b24j`, late uncounterweighted Rotol | Blades drift **fine -> overspeed runaway** (`115–130% RPM`) until electric feather | Electric feather pump unavailable |
-| `ElectricVdmOrCurtiss` | `bf109-*`, `fw190-*`, `ju88-a4`, `he111-h16`, `p47*` | **Immune** — retains pitch control & feathering | Locks at last blade angle (fixed-pitch) |
-| `FixedPitch` | `po2`, `i16` (early) | Unaffected | Unaffected |
+| `CounterweightHydraulic` (`"counterweight_hydraulic"`) | Early Rotol, `b25j`, early counterweight Hamilton Standard | Blades drive to **full coarse** (safe RPM drop, moderate drag) | Unaffected |
+| `HydromaticDoubleActing` (`"hydromatic_double_acting"`) | `p51d-25`, `b17g`, `b24j`, late uncounterweighted Rotol | Blades drift **fine -> overspeed runaway** (`115–130% RPM`) until electric feather | Electric feather pump unavailable |
+| `ElectricVdmOrCurtiss` (`"electric"`) | `bf109-*`, `fw190-*`, `ju88-a4`, `he111-h16`, `p47*` | **Immune** — retains pitch control & feathering | Locks at last blade angle (fixed-pitch) |
+| `FixedPitch` (`"fixed"`) | `po2`, `ju52-3m` (and early `i16`) | Unaffected | Unaffected |
+| `None` (`"none"`) | `ar234-b2`, `me262-a1a`, `ho229-v3`, `me163-b1a` | N/A (non-propeller direct thrust) | N/A |
 
    - Integrate nose-mounted tractor oil-spray scalar `_windscreenOil` (`0..0.92`) for [Spec 0160](0160-damage-multiplayer-sync-blasts-visuals-audio-and-ai.md).
 5. **Air-cooled radials, `Jumo 004B` axial jets & `Me 163` hypergolic rocket:**
