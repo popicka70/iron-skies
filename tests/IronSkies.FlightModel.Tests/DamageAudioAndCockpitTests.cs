@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Net;
 using IronSkies.Game;
 
 namespace IronSkies.FlightModel.Tests;
@@ -135,6 +136,73 @@ public sealed class DamageAudioAndCockpitTests
         Assert.Equal(11.25f, states[5].DeflectionDeg, precision: 3); // ElevatorR jammed at +0.45 * 25
         Assert.True(states[6].Visible);
         Assert.Equal(-10.5f, states[6].DeflectionDeg, precision: 3); // Rudder jammed at -0.35 * 30
+    }
+
+    [Fact]
+    public void RemoteWireExtToVisualAndPlumes_FlowsJammedDeflectionsContinuousFireExtinguisherAndCoolingType()
+    {
+        AircraftDefinition b17 = AircraftLoader.LoadFromDirectory("aircraft/b17g");
+        AirframeHitboxLayout layout = AirframeHitboxLayout.FromDefinition(b17);
+        var serverState = AircraftState.CreateAirborne(b17, 2500.0, 95.0);
+        var serverSim = new AircraftSimulator(b17, serverState);
+        AirframeDamageState src = serverSim.AirframeDamage;
+
+        src.JamPart(AirframePartId.AileronL, -0.60);
+        src.JamPart(AirframePartId.ElevatorR, 0.40);
+        src.DamageEngineOilSite(0, pressurizedCooler: true, leakRatePerSec: 0.035);
+        src.IgniteEngine(0, 0.27, FireClass.EngineOilFuel);
+        Assert.True(src.TriggerEngineExtinguisher(0));
+
+        NetProtocol.NetAirframeDamage core = NetProtocol.NetAirframeDamage.PopulateFrom(4, src);
+        NetAirframeDamageExt ext = NetAirframeDamageExt.PopulateFrom(4, src, serverSim, DamageExtNetProtocol.AllSectionsMask);
+        Span<byte> wire = stackalloc byte[DamageExtNetProtocol.AirframeDamageExtMaxSize];
+        int len = DamageExtNetProtocol.EncodeAirframeDamageExt(in ext, wire);
+        Assert.True(DamageExtNetProtocol.TryDecodeAirframeDamageExt(wire[..len], out NetAirframeDamageExt decoded));
+
+        // Remote client constructs topology-configured AirframeDamageState (matching CreateRemoteAirframeDamage).
+        var remote = new AirframeDamageState(b17.EngineCount);
+        remote.ConfigureAircraftTopology(b17, layout);
+        ushort revBefore = remote.Revision;
+        core.ApplyTo(remote);
+        ushort revAfterCore = remote.Revision;
+        ushort extRevBefore = remote.ExtRevision;
+        decoded.ApplyTo(remote);
+
+        Assert.True(revAfterCore > revBefore);
+        Assert.Equal(revAfterCore, remote.Revision); // ApplyExtWireState leaves core Revision untouched
+        Assert.Equal((ushort)(extRevBefore + 1), remote.ExtRevision); // Visual shader tracks ExtRevision
+        Assert.Equal(CoolingType.AirRadial, remote.EngineCoolingTypeAt(0));
+        Assert.Equal(0.0, remote.EngineCoolantLeakRateAt(0));
+        Assert.True((remote.EngineExtinguisherActiveMask & 0x01) != 0);
+
+        // Remote plumes: 0 glycol steam on air-cooled radial, continuous ~0.27 fire (no 0.65 fallback),
+        // pressurized dark oil mist, and white CO2/Graviner extinguisher puffs.
+        var plume0 = AirframeDamageVisualModel.ComputeEnginePlumes(
+            remote.EngineCoolingTypeAt(0),
+            remote.EngineIntegrityAt(0),
+            remote.EngineCoolantLevel(0), remote.EngineCoolantLeakRateAt(0),
+            remote.EngineOilLevel(0), remote.EngineOilLeakRateAt(0),
+            75.0, seized: false, remote.EngineFireIntensity(0), peakZoneFireIntensity: 0.0,
+            extinguisherDischarging: (remote.EngineExtinguisherActiveMask & 1) != 0);
+        Assert.Equal(0.0f, plume0.GlycolSteamIntensity);
+        Assert.InRange(plume0.FireIntensity, 0.20f, 0.34f);
+        Assert.True(plume0.OilMistIntensity > 0.35f);
+        Assert.Equal(1.0f, plume0.ExtinguisherPuffIntensity);
+
+        // Remote movable surfaces: replicated jammed deflections flow into FillRemoteSurfaceStates.
+        Span<double> jammed = stackalloc double[AirframeDamageState.MovableSurfaceCount];
+        for (int i = 0; i < AirframeDamageState.MovableSurfaceCount; i++)
+        {
+            jammed[i] = remote.JammedDeflection(AirframePartHierarchy.MovableSurfacePart(i));
+        }
+        ReadOnlySpan<float> maxDeg = stackalloc float[] { 20f, 20f, 45f, 45f, 25f, 25f, 30f };
+        Span<AirframeDamageVisualModel.SurfaceVisualState> surf =
+            stackalloc AirframeDamageVisualModel.SurfaceVisualState[AirframeDamageState.MovableSurfaceCount];
+        AirframeDamageVisualModel.FillRemoteSurfaceStates(
+            surf, remote.DetachedMask, remote.JammedMask, remote.FreeFloatingMask,
+            jammed, maxDeg, speedMs: 95.0, timeSec: 1.0);
+        Assert.InRange(surf[0].DeflectionDeg, -13.4f, -10.6f); // AileronL ~ -0.60 * 20 deg
+        Assert.InRange(surf[5].DeflectionDeg, 8.3f, 11.7f);    // ElevatorR ~ +0.40 * 25 deg
     }
 
     [Fact]

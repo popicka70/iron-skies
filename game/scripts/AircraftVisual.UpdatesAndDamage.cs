@@ -175,6 +175,8 @@ public sealed partial class AircraftVisual : Node3D
         }
     }
 
+    public bool HasActiveDamagePlumes => _spitfireCombatFx is { HasActiveDamagePlumes: true };
+
     public void UpdateRemoteAirframeDamage(
         AirframeDamageState? damage,
         Vec3 positionEnu,
@@ -182,12 +184,47 @@ public sealed partial class AircraftVisual : Node3D
         Vec3 velocityEnu,
         double delta)
     {
-        if (damage is not null && (!damage.IsIntact || _hasUploadedDamage || _cachedDamageState is not null
+        if (damage is not null && (!damage.IsIntact || damage.EngineExtinguisherActiveMask != 0
+            || _hasUploadedDamage || _cachedDamageState is not null
             || _syncedDetachedMask != 0u || _debrisModel.ActiveCount > 0))
         {
             SyncAirframeDamage(damage, positionEnu, orientation, velocityEnu, delta, velocityEnu.Length, null);
             ApplyRemoteDetachedAndSurfaceOverrides(_lastExternalFlap, _lastExternalGear);
         }
+    }
+
+    /// <summary>
+    /// Drives cooling-correct remote battle-damage plumes (glycol steam gated on liquid cooling,
+    /// pressurized oil mist, fuel-leak mist ribbons, continuous unlatched fire tongues, and white
+    /// extinguisher discharge puffs) through <see cref="SpitfireCombatFx"/> (Spec 0160).
+    /// </summary>
+    public void UpdateRemoteDamagePlumes(
+        AircraftDefinition definition,
+        AirframeDamageState damage,
+        Vector3 velocityWorld,
+        double speedMs,
+        double delta,
+        AirframeHitboxLayout? hitboxLayout = null,
+        double legacyEngineDamage = 0.0,
+        double legacyStructuralFraction = 1.0,
+        double legacyFire = 0.0)
+    {
+        if (_spitfireCombatFx is null || delta <= 0.0 || !double.IsFinite(delta))
+        {
+            return;
+        }
+
+        _spitfireCombatFx.UpdateRemoteDamagePlumes(
+            definition,
+            damage,
+            GlobalTransform,
+            velocityWorld,
+            speedMs,
+            delta,
+            hitboxLayout,
+            legacyEngineDamage,
+            legacyStructuralFraction,
+            legacyFire);
     }
 
     /// <summary>
@@ -335,6 +372,7 @@ public sealed partial class AircraftVisual : Node3D
 
     public void UpdateExternal(double rpm, double flapPosition, double gearPosition, double delta)
     {
+        _lastExternalRpm = rpm;
         _lastExternalFlap = flapPosition;
         _lastExternalGear = gearPosition;
         UpdateEngines(rpm, rpm, rpm, rpm, flapPosition, gearPosition, delta);

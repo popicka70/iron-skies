@@ -622,6 +622,25 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         _prevDebugHudTextKey = debugHudTextKey;
+
+        bool featherKey = FlightInput.Pressed(FlightAction.Feather)
+            || HotasInput.Pressed(HotasButton.Feather);
+        if (featherKey && !_prevFeatherKey && _localSim is { EngineCount: > 1 })
+        {
+            _localSim.FeatherMostDamagedEngine();
+            byte featherMask = 0;
+            int engCount = Math.Min(_localSim.EngineCount, AirframeDamageState.MaxEngines);
+            for (int e = 0; e < engCount; e++)
+            {
+                if (_localSim.EngineFeatheredAt(e))
+                {
+                    featherMask |= (byte)(1 << e);
+                }
+            }
+            _client?.SendSystemsInputIfChanged(in _lastAppliedControls, featherMask, featherMaskValid: true);
+        }
+        _prevFeatherKey = featherKey;
+
         ReadMpKneeboardControls();
         ReadMpRadioVectorControls();
 

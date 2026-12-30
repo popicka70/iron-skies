@@ -616,7 +616,7 @@ public sealed partial class MultiplayerMain : Node3D
             {
                 AircraftType = state.AircraftType,
                 MaxHealth = remoteDef.StructuralHealth,
-                AirframeDamage = new AirframeDamageState(remoteDef.EngineCount),
+                AirframeDamage = CreateRemoteAirframeDamage(remoteDef),
             };
             _remotes[state.PlayerId] = remote;
             string typeName = RemoteTypeName(state.AircraftType);
@@ -816,6 +816,26 @@ public sealed partial class MultiplayerMain : Node3D
         }
     }
 
+    private static readonly Dictionary<string, AirframeHitboxLayout> s_remoteHitboxLayouts =
+        new(StringComparer.Ordinal);
+
+    private static AirframeHitboxLayout GetOrCreateRemoteHitboxLayout(AircraftDefinition def)
+    {
+        if (!s_remoteHitboxLayouts.TryGetValue(def.Id, out AirframeHitboxLayout? layout))
+        {
+            layout = AirframeHitboxLayout.FromDefinition(def);
+            s_remoteHitboxLayouts[def.Id] = layout;
+        }
+        return layout;
+    }
+
+    private static AirframeDamageState CreateRemoteAirframeDamage(AircraftDefinition def)
+    {
+        var damage = new AirframeDamageState(def.EngineCount);
+        damage.ConfigureAircraftTopology(def, GetOrCreateRemoteHitboxLayout(def));
+        return damage;
+    }
+
     private bool _clientDamageExtEventsWired;
 
     private void EnsureClientDamageExtEventsWired()
@@ -839,8 +859,8 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (_remotes.TryGetValue(frame.PlayerId, out RemotePlayer? remote))
         {
-            remote.AirframeDamage ??= new AirframeDamageState(
-                _definitions[Math.Clamp((int)remote.AircraftType, 0, _definitions.Length - 1)].EngineCount);
+            AircraftDefinition def = _definitions[Math.Clamp((int)remote.AircraftType, 0, _definitions.Length - 1)];
+            remote.AirframeDamage ??= CreateRemoteAirframeDamage(def);
             frame.ApplyTo(remote.AirframeDamage);
         }
     }
@@ -862,8 +882,8 @@ public sealed partial class MultiplayerMain : Node3D
             {
                 ReleaseRemoteWreck(remote);
             }
-            remote.AirframeDamage ??= new AirframeDamageState(
-                _definitions[Math.Clamp((int)remote.AircraftType, 0, _definitions.Length - 1)].EngineCount);
+            AircraftDefinition def = _definitions[Math.Clamp((int)remote.AircraftType, 0, _definitions.Length - 1)];
+            remote.AirframeDamage ??= CreateRemoteAirframeDamage(def);
             frame.ApplyTo(remote.AirframeDamage);
             remote.LastDamageRevision = frame.Revision;
         }
@@ -895,23 +915,27 @@ public sealed partial class MultiplayerMain : Node3D
             visual.GlobalTransform = _renderOrigin.Globe?.EcefTransform(orientation, position)
                 ?? SimBridge.ToGodot(orientation, position, _renderOrigin);
             visual.UpdateExternal(rpm, flap, gear, delta);
-            if (_definitions.Length > 0)
+            AircraftDefinition? remoteDef = _definitions.Length > 0
+                ? _definitions[Math.Clamp((int)remote.AircraftType, 0, _definitions.Length - 1)]
+                : null;
+            Vector3 remoteVelWorld = Vector3.Zero;
+            if (remoteDef is not null)
             {
-                AircraftDefinition fireDef = _definitions[Math.Clamp((int)remote.AircraftType, 0, _definitions.Length - 1)];
-                Vector3 remoteVelWorld = _renderOrigin.Globe is { } velGlobe
+                remoteVelWorld = _renderOrigin.Globe is { } velGlobe
                     ? velGlobe.EcefVector(remote.Motion.Velocity)
                     : SimBridge.ToGodot(remote.Motion.Velocity);
-                _remoteCallbackDef = fireDef;
+                _remoteCallbackDef = remoteDef;
                 _remoteCallbackVelWorld = remoteVelWorld;
                 visual.UpdateRemoteCombatFx(
-                    fireDef,
+                    remoteDef,
                     remote.Current.WeaponsFiring && remote.Current.Health > 0.0,
                     remoteVelWorld,
                     delta,
                     _remoteRoundCallback ??= OnRemoteFixedGunRoundFired);
             }
             if (remote.AirframeDamage is not null
-                && (!remote.AirframeDamage.IsIntact || remote.LastDamageRevision > 0 || visual.HasFallingDebris))
+                && (!remote.AirframeDamage.IsIntact || remote.AirframeDamage.EngineExtinguisherActiveMask != 0
+                    || remote.LastDamageRevision > 0 || visual.HasFallingDebris))
             {
                 visual.SetDebrisWorld(_ground, _renderOrigin);
                 if (_renderOrigin.Globe is { } dmgGlobe)
@@ -928,20 +952,18 @@ public sealed partial class MultiplayerMain : Node3D
                         remote.AirframeDamage, position, orientation, remote.Motion.Velocity, delta);
                 }
             }
-            if (_fleetContrails is not null && _definitions.Length > 0)
+            if (_fleetContrails is not null && remoteDef is not null)
             {
-                AircraftDefinition remoteDef = _definitions[Math.Clamp((int)remote.AircraftType, 0, _definitions.Length - 1)];
                 double speedMs = remote.Current.Velocity.Length;
                 _fleetContrails.UpdateRemoteAircraft(
                     remoteDef, position, orientation, speedMs, rpm, onGround: false, visual, _renderOrigin);
             }
-            if (_aircraftVisibility is not null && _definitions.Length > 0)
+            if (_aircraftVisibility is not null && remoteDef is not null)
             {
-                AircraftDefinition visDef = _definitions[Math.Clamp((int)remote.AircraftType, 0, _definitions.Length - 1)];
-                double remLen = visDef.FuselageLengthM > 1.0 ? visDef.FuselageLengthM : visDef.MeanChordM * 4.5;
+                double remLen = remoteDef.FuselageLengthM > 1.0 ? remoteDef.FuselageLengthM : remoteDef.MeanChordM * 4.5;
                 _aircraftVisibility.SubmitAircraft(
-                    visDef.Id,
-                    visDef.WingSpanM,
+                    remoteDef.Id,
+                    remoteDef.WingSpanM,
                     remLen,
                     visual.GlobalTransform,
                     position,
@@ -962,9 +984,32 @@ public sealed partial class MultiplayerMain : Node3D
             double engine = remote.Current.EngineDamage / 255.0;
             double structural = 1.0 - healthFraction;
             double fire = remote.Current.Fire / 255.0;
-            smoke.Update(
-                System.Math.Max(System.Math.Max(engine * 1.1, structural * 0.8), fire),
-                fire);
+            if (remoteDef is not null && AircraftVisual.UsesShowcaseCombatFx(remoteDef.Id))
+            {
+                if (remote.AirframeDamage is not null
+                    && (!remote.AirframeDamage.IsIntact || remote.AirframeDamage.EngineExtinguisherActiveMask != 0
+                        || remote.LastDamageRevision > 0 || engine > 0.01 || structural > 0.01
+                        || fire > 0.01 || visual.HasActiveDamagePlumes))
+                {
+                    visual.UpdateRemoteDamagePlumes(
+                        remoteDef,
+                        remote.AirframeDamage,
+                        remoteVelWorld,
+                        remote.Current.Velocity.Length,
+                        delta,
+                        GetOrCreateRemoteHitboxLayout(remoteDef),
+                        engine,
+                        healthFraction,
+                        fire);
+                }
+                smoke.Update(0.0, 0.0);
+            }
+            else
+            {
+                smoke.Update(
+                    System.Math.Max(System.Math.Max(engine * 1.1, structural * 0.8), fire),
+                    fire);
+            }
         }
     }
 

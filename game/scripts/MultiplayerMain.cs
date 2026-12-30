@@ -229,6 +229,7 @@ public sealed partial class MultiplayerMain : Node3D
     private bool _hudVisible = true;
     private bool _debugHudTextVisible;
     private bool _prevDebugHudTextKey;
+    private bool _prevFeatherKey;
     private bool _prevEnginePanelKey;
     private bool _enginePanelVisible = true;
     private bool _prevTelemetryGraphsKey;
@@ -947,7 +948,14 @@ public sealed partial class MultiplayerMain : Node3D
                 _localSim, _playerVisual.GlobalTransform, _renderOrigin, visualDelta,
                 _storeHud.StationRemaining);
             UpdateExplosionsAndDestructionVisuals(visualDelta, relHumidity);
-            _playerSmoke.Update(_localSim.Damage.Smoke, _localSim.Damage.Fire);
+            if (AircraftVisual.UsesShowcaseCombatFx(_definition.Id))
+            {
+                _playerSmoke.Update(0.0, 0.0);
+            }
+            else
+            {
+                _playerSmoke.Update(_localSim.Damage.Smoke, _localSim.Damage.Fire);
+            }
             bool interiorStation = IsInInteriorCrewStation();
             UpdateMpCrewAudioAndPresentation(visualDelta);
             _audio.UpdateFrom(_localSim, _throttle, interiorStation);

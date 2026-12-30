@@ -9,9 +9,13 @@ public sealed partial class AirframeDamageState
     private readonly byte[] _lastSyncedFluidByte = { 0xFF, 0xFF, 0xFF, 0xFF };
     private readonly double[] _engineThermalWear = new double[MaxEngines];
     private byte _extDirtySectionMask;
+    private ushort _extRevision;
 
     /// <summary>Dirty section bitmask (<see cref="DamageExtNetProtocol"/> bits 0..4) accumulated since last sync.</summary>
     public byte ExtDirtySectionMask => _extDirtySectionMask;
+
+    /// <summary>Monotonic client-side revision incremented on <see cref="ApplyExtWireState"/> so visual shaders track continuous fire/jam updates without altering <see cref="Revision"/>.</summary>
+    public ushort ExtRevision => _extRevision;
 
     /// <summary>Returns and clears <see cref="ExtDirtySectionMask"/> without allocating.</summary>
     public byte ConsumeExtDirtySectionMask()
@@ -48,6 +52,7 @@ public sealed partial class AirframeDamageState
             _engineThermalWear[e] = 0.0;
         }
         _extDirtySectionMask = 0;
+        _extRevision = 0;
     }
 
     private byte PackEngineFluidByte(int engineIndex)
@@ -234,6 +239,11 @@ public sealed partial class AirframeDamageState
                 _extinguisherCharges[e] = ext.GetExtinguisherCharges(e);
             }
         }
+
+        if (mask != 0)
+        {
+            _extRevision++;
+        }
     }
 
     /// <summary>Captures all mutable fields into a preallocated <see cref="AirframeDamageSnapshot"/> (0 B alloc).</summary>
@@ -276,6 +286,7 @@ public sealed partial class AirframeDamageState
         dst.Pilot = _pilot;
         dst.Revision = _revision;
         dst.ExtDirtySectionMask = _extDirtySectionMask;
+        dst.ExtRevision = _extRevision;
 
         // Controls & structure
         Array.Copy(_controlRunState, dst.ControlRunState, ControlRunCount);
@@ -386,6 +397,7 @@ public sealed partial class AirframeDamageState
         _pilot = src.Pilot;
         _revision = src.Revision;
         _extDirtySectionMask = src.ExtDirtySectionMask;
+        _extRevision = src.ExtRevision;
 
         Array.Copy(src.ControlRunState, _controlRunState, ControlRunCount);
         Array.Copy(src.ControlRunTravelCap, _controlRunTravelCap, ControlRunCount);
@@ -497,6 +509,7 @@ public sealed class AirframeDamageSnapshot
     internal PilotCondition Pilot;
     internal ushort Revision;
     internal byte ExtDirtySectionMask;
+    internal ushort ExtRevision;
 
     internal readonly ControlLinkageState[] ControlRunState = new ControlLinkageState[AirframeDamageState.ControlRunCount];
     internal readonly double[] ControlRunTravelCap = new double[AirframeDamageState.ControlRunCount];

@@ -36,9 +36,10 @@ public sealed partial class AircraftVisual : Node3D
     private readonly double[] _remoteJammedDeflections = new double[AirframeDamageState.MovableSurfaceCount];
     private bool _hasRemoteJammedOverrides;
     private ushort _uploadedDamageRevision = ushort.MaxValue;
+    private ushort _uploadedExtRevision = ushort.MaxValue;
     private bool _hasUploadedDamage;
     private double _damageTimeSec, _damageSpeedMs;
-    private double _lastExternalFlap, _lastExternalGear = 1.0;
+    private double _lastExternalRpm, _lastExternalFlap, _lastExternalGear = 1.0;
     private bool _electricalFailed, _instrumentsFailed;
     private ShaderMaterial? _reflectorSightMat;
     private Node3D? _reflectorLookupRoot;
@@ -150,6 +151,7 @@ public sealed partial class AircraftVisual : Node3D
         _hasRemoteJammedOverrides = false;
         Array.Clear(_remoteJammedDeflections);
         _uploadedDamageRevision = ushort.MaxValue;
+        _uploadedExtRevision = ushort.MaxValue;
         _hasUploadedDamage = false;
         UpdateEquipmentFailureFlags(null);
         _damageTimeSec = 0.0;
@@ -211,9 +213,11 @@ public sealed partial class AircraftVisual : Node3D
         EnsureFractureBounds(hitboxLayout);
         EnsureFractureMaterialsInstalled();
 
-        if (!_hasUploadedDamage || damage.Revision != _uploadedDamageRevision)
+        if (!_hasUploadedDamage || damage.Revision != _uploadedDamageRevision || damage.ExtRevision != _uploadedExtRevision)
         {
-            _uploadedDamageRevision = damage.Revision; _hasUploadedDamage = true;
+            _uploadedDamageRevision = damage.Revision;
+            _uploadedExtRevision = damage.ExtRevision;
+            _hasUploadedDamage = true;
             UploadDamageShaderUniforms(damage); SyncBreakStubs(damage.DetachedMask);
             SyncLostMeshes(damage.DetachedMask);
         }
@@ -306,13 +310,13 @@ public sealed partial class AircraftVisual : Node3D
         if (_useShowcaseExterior)
         {
             UpdateShowcaseExterior(0.0, 0.0, 0.0, flapPosition, gearPosition, 70.0, false,
-                _damageSpeedMs, 0.0, 0.0, false, 0.5, 0.0,
+                _damageSpeedMs, 0.0, _lastExternalRpm, false, 0.5, 0.0,
                 SpitfireExteriorMotionModel.StandingWheelLoadN, SpitfireExteriorMotionModel.StandingWheelLoadN, 0.0, 0.0);
         }
         else if (_useFleetLivingExterior)
         {
             UpdateFleetLivingExterior(0.0, 0.0, 0.0, flapPosition, gearPosition, 70.0, false,
-                _damageSpeedMs, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0);
+                _damageSpeedMs, 0.0, _lastExternalRpm, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0);
         }
         else
         {

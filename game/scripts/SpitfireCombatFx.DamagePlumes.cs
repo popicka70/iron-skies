@@ -32,7 +32,35 @@ public sealed partial class SpitfireCombatFx : Node3D
     private readonly float[] _oilMistAccum = new float[MaxEngines];
     private readonly float[] _extinguisherAccum = new float[MaxEngines];
     private bool _damageAnchorsInit;
+    private bool _hasRemotePrevOrigin;
+    private Vector3 _remotePrevOrigin;
     private Vector3 _lastFireCentroidLocal;
+
+    public bool HasActiveDamagePlumes
+    {
+        get
+        {
+            if (_anyPlumesActive || _glycolCount > 0 || _oilCount > 0)
+            {
+                return true;
+            }
+            for (int e = 0; e < _engineCount; e++)
+            {
+                if (_engineGlycol[e].Count > 0 || _engineOil[e].Count > 0)
+                {
+                    return true;
+                }
+            }
+            for (int z = 0; z < MaxFuelZones; z++)
+            {
+                if (_fuelLeaks[z].Count > 0)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
 
     private int InitDamagePoolsAndRibbonBudget()
     {
@@ -49,13 +77,15 @@ public sealed partial class SpitfireCombatFx : Node3D
         return (DamageRibbonSamples - 1) * totalRibbons + totalRibbons;
     }
 
-    private void InitDamageAnchors(AircraftSimulator sim)
+    private void InitDamageAnchors(AircraftSimulator sim) =>
+        InitDamageAnchorsFromLayout(sim.HitboxLayout);
+
+    private void InitDamageAnchorsFromLayout(AirframeHitboxLayout? layout)
     {
         _damageAnchorsInit = true;
-        AirframeHitboxLayout layout = sim.HitboxLayout;
 
         Span<AirframeDamageVisualModel.AnchorSpec> tanks = stackalloc AirframeDamageVisualModel.AnchorSpec[MaxFuelZones];
-        int tankCount = AirframeDamageVisualModel.FillTankAnchors(tanks, layout);
+        int tankCount = layout is not null ? AirframeDamageVisualModel.FillTankAnchors(tanks, layout) : 0;
         for (int z = 0; z < MaxFuelZones; z++)
         {
             _fuelTankAnchors[z] = z switch
@@ -72,7 +102,7 @@ public sealed partial class SpitfireCombatFx : Node3D
         }
 
         Span<AirframeDamageVisualModel.AnchorSpec> engines = stackalloc AirframeDamageVisualModel.AnchorSpec[MaxEngines];
-        int engCount = AirframeDamageVisualModel.FillEngineAnchors(engines, layout, _engineCount);
+        int engCount = layout is not null ? AirframeDamageVisualModel.FillEngineAnchors(engines, layout, _engineCount) : 0;
         for (int e = 0; e < _engineCount; e++)
         {
             if (_isSpitfireMk9 && e == 0)
@@ -125,7 +155,206 @@ public sealed partial class SpitfireCombatFx : Node3D
         Array.Clear(_fireSourceAccum);
         Array.Clear(_oilMistAccum);
         Array.Clear(_extinguisherAccum);
+        _hasRemotePrevOrigin = false;
         _lastFireCentroidLocal = 0.5f * (_engineFirePortOrigin + _engineFireStbdOrigin);
+    }
+
+    /// <summary>
+    /// Drives cooling-correct damage ribbons, pressurized oil mist, continuous unlatched fire tongues,
+    /// fuel-leak mist, and CO2/Graviner extinguisher discharge puffs for a remote multiplayer aircraft
+    /// from its replicated <see cref="AirframeDamageState"/> (0 B/frame, Spec 0160).
+    /// </summary>
+    public void UpdateRemoteDamagePlumes(
+        AircraftDefinition definition,
+        AirframeDamageState airDmg,
+        Transform3D aircraftXform,
+        Vector3 aircraftVelWorld,
+        double speedMsRaw,
+        double delta,
+        AirframeHitboxLayout? hitboxLayout = null,
+        double legacyEngineDamage = 0.0,
+        double legacyStructuralFraction = 1.0,
+        double legacyFire = 0.0)
+    {
+        if (delta <= 0.0 || !double.IsFinite(delta))
+        {
+            return;
+        }
+
+        byte extActiveMask = airDmg.EngineExtinguisherActiveMask;
+        bool anyActive = HasActiveDamagePlumes;
+        if (!anyActive && airDmg.IsIntact && extActiveMask == 0
+            && legacyEngineDamage <= 0.01 && legacyStructuralFraction >= 0.99 && legacyFire <= 0.01)
+        {
+            return;
+        }
+
+        if (!_damageAnchorsInit)
+        {
+            if (!_isSpitfireMk9 && !_boundsResolvedFromModel)
+            {
+                _bounds = FleetCombatFxModel.AirframeFxBounds.FromDimensions(
+                    definition.WingSpanM, definition.MeanChordM, definition.FuselageLengthM);
+                float meanChord = double.IsFinite(definition.MeanChordM) && definition.MeanChordM > 0.5
+                    ? (float)definition.MeanChordM
+                    : 2.4f;
+                ApplyAnchorsFromBounds(meanChord);
+            }
+            InitDamageAnchorsFromLayout(hitboxLayout);
+        }
+
+        float dt = (float)Math.Min(delta, 0.1);
+        _fxTimeSec += dt;
+        SyncRemoteFloatingOrigin(aircraftXform.Origin);
+        UpdateSunUniforms();
+
+        _lastEngineFireIntensity = 0.0f;
+        var legacy = SpitfireCombatFxModel.ComputeDamagePlumes(
+            legacyEngineDamage, legacyStructuralFraction, fuelDamage: 0.0,
+            smoke: 0.0, fire: legacyFire, coolantC: 75.0, engineSeized: false, remainingFuelKg: 100.0);
+
+        Basis airBasis = aircraftXform.Basis;
+        float speedMs = (float)Math.Max(double.IsFinite(speedMsRaw) ? speedMsRaw : aircraftVelWorld.Length(), 25.0);
+        bool useLegacyFireFallback = airDmg.IsIntact;
+        bool hasPerEngineState = !airDmg.IsIntact || extActiveMask != 0;
+
+        float peakFire = 0.0f, peakZoneFire = 0.0f, fireWeightSum = 0.0f;
+        Vector3 fireCentroidSum = Vector3.Zero;
+
+        for (int z = 0; z < MaxFuelZones; z++)
+        {
+            float zoneFire = AirframeDamageVisualModel.ComputeContinuousZoneFireIntensity(z, airDmg.ZoneFire(z));
+            if (zoneFire > peakZoneFire) peakZoneFire = zoneFire;
+            if (zoneFire > 0.02f)
+            {
+                AccumulateFireSource(_fuelTankAnchors[z], zoneFire, ref peakFire, ref fireWeightSum, ref fireCentroidSum);
+                EmitFireTongues(MaxEngines + z, aircraftXform, aircraftVelWorld, airBasis, dt, zoneFire, false, _fuelTankAnchors[z]);
+            }
+
+            float leakIntensity = 0.0f;
+            if (airDmg.TankLeakAreaCm2(z) > 0.0 && airDmg.TankFuelFraction(z) > 0.0)
+            {
+                leakIntensity = SpitfireCombatFxModel.ComputeFuelLeakMistIntensity(
+                    airDmg.TankLeakAreaCm2(z), airDmg.TankFuelFraction(z), 100.0) * 0.62f;
+            }
+            else if ((airDmg.BurningMask & (1u << (8 + z))) != 0u && airDmg.TankFuelFraction(z) > 0.0)
+            {
+                leakIntensity = 0.42f;
+            }
+            UpdateDamageRibbon(ref _fuelLeaks[z], aircraftXform * _fuelTankAnchors[z], leakIntensity, speedMs, dt, 0.022f, 1.25f, -0.35f, 0.22f);
+        }
+
+        EngineDefinition[] units = definition.EngineUnits;
+        if (_isSpitfireMk9)
+        {
+            CoolingType coolType0 = units.Length > 0 ? units[0].CoolingType : airDmg.EngineCoolingTypeAt(0);
+            bool seized0 = airDmg.EngineIntegrityAt(0) <= 0.05
+                || (coolType0 != CoolingType.Rocket && airDmg.EngineOilLevel(0) <= 0.01);
+            bool ext0 = (extActiveMask & 1) != 0;
+            var plume0 = AirframeDamageVisualModel.ComputeEnginePlumes(
+                coolType0, airDmg.EngineIntegrityAt(0),
+                airDmg.EngineCoolantLevel(0), airDmg.EngineCoolantLeakRateAt(0),
+                airDmg.EngineOilLevel(0), airDmg.EngineOilLeakRateAt(0),
+                75.0, seized0, airDmg.EngineFireIntensity(0), peakZoneFire, ext0,
+                !hasPerEngineState ? legacy.GlycolIntensity : 0.0f,
+                !hasPerEngineState ? legacy.OilSmokeIntensity : 0.0f,
+                legacy.EngineFireIntensity, useLegacyFireFallback);
+
+            var spitPlume = new SpitfireCombatFxModel.DamagePlumeState(
+                plume0.GlycolSteamIntensity, plume0.OilSmokeIntensity, plume0.FireIntensity, seized0);
+            UpdateLegacySingleEngineRibbons(aircraftXform, speedMs, dt, spitPlume);
+            if (plume0.OilMistIntensity > 0.02f)
+            {
+                EmitOilMistPuffs(0, aircraftXform, aircraftVelWorld, airBasis, dt, plume0.OilMistIntensity, _engineCowlSmokeOrigin);
+            }
+            if (plume0.ExtinguisherPuffIntensity > 0.02f)
+            {
+                EmitExtinguisherPuffs(0, aircraftXform, aircraftVelWorld, airBasis, dt, plume0.ExtinguisherPuffIntensity, _engineCowlSmokeOrigin);
+            }
+            if (plume0.FireIntensity > 0.02f)
+            {
+                AccumulateFireSource(0.5f * (_engineFirePortOrigin + _engineFireStbdOrigin), plume0.FireIntensity, ref peakFire, ref fireWeightSum, ref fireCentroidSum);
+                EmitFireTongues(0, aircraftXform, aircraftVelWorld, airBasis, dt, plume0.FireIntensity, true, Vector3.Zero);
+            }
+        }
+        else
+        {
+            for (int e = 0; e < _engineCount; e++)
+            {
+                CoolingType coolType = e < units.Length ? units[e].CoolingType : airDmg.EngineCoolingTypeAt(e);
+                bool seized = airDmg.EngineIntegrityAt(e) <= 0.05
+                    || (coolType != CoolingType.Rocket && airDmg.EngineOilLevel(e) <= 0.01);
+                bool extActive = (extActiveMask & (1 << e)) != 0;
+                bool applyLegacy = !hasPerEngineState && e == 0;
+                var plume = AirframeDamageVisualModel.ComputeEnginePlumes(
+                    coolType, airDmg.EngineIntegrityAt(e),
+                    airDmg.EngineCoolantLevel(e), airDmg.EngineCoolantLeakRateAt(e),
+                    airDmg.EngineOilLevel(e), airDmg.EngineOilLeakRateAt(e),
+                    75.0, seized, airDmg.EngineFireIntensity(e), e == 0 ? peakZoneFire : 0.0, extActive,
+                    applyLegacy ? legacy.GlycolIntensity : 0.0f,
+                    applyLegacy ? legacy.OilSmokeIntensity : 0.0f,
+                    e == 0 ? legacy.EngineFireIntensity : 0.0f,
+                    useLegacyFireFallback && e == 0);
+
+                UpdateDamageRibbon(ref _engineGlycol[e], aircraftXform * _engineGlycolAnchors[e], plume.GlycolSteamIntensity, speedMs, dt, 0.022f, 1.65f, 1.15f, 0.65f);
+                UpdateDamageRibbon(ref _engineOil[e], aircraftXform * _engineOilAnchors[e], plume.OilSmokeIntensity, speedMs, dt, 0.028f, 2.10f, 1.55f, 0.80f);
+                if (plume.OilMistIntensity > 0.02f)
+                {
+                    EmitOilMistPuffs(e, aircraftXform, aircraftVelWorld, airBasis, dt, plume.OilMistIntensity, _engineOilAnchors[e]);
+                }
+                if (plume.ExtinguisherPuffIntensity > 0.02f)
+                {
+                    EmitExtinguisherPuffs(e, aircraftXform, aircraftVelWorld, airBasis, dt, plume.ExtinguisherPuffIntensity, _engineOilAnchors[e]);
+                }
+                if (plume.FireIntensity > 0.02f)
+                {
+                    AccumulateFireSource(_engineFireAnchors[e], plume.FireIntensity, ref peakFire, ref fireWeightSum, ref fireCentroidSum);
+                    EmitFireTongues(e, aircraftXform, aircraftVelWorld, airBasis, dt, plume.FireIntensity, false, _engineFireAnchors[e]);
+                }
+            }
+        }
+
+        _lastEngineFireIntensity = peakFire;
+        if (fireWeightSum > 1e-4f) _lastFireCentroidLocal = fireCentroidSum / fireWeightSum;
+        UpdateCombatLight();
+        UploadRibbons(aircraftXform);
+        UploadPlumes(dt);
+    }
+
+    private void SyncRemoteFloatingOrigin(Vector3 currentOrigin)
+    {
+        if (!_hasRemotePrevOrigin)
+        {
+            _hasRemotePrevOrigin = true;
+            _remotePrevOrigin = currentOrigin;
+            return;
+        }
+
+        Vector3 delta = currentOrigin - _remotePrevOrigin;
+        _remotePrevOrigin = currentOrigin;
+        float distSq = delta.LengthSquared();
+        if (distSq <= 250_000.0f)
+        {
+            return;
+        }
+
+        if (distSq <= 40_000_000.0f)
+        {
+            ShiftDamagePlumeRings(delta);
+            if (_anyPlumesActive)
+            {
+                for (int i = 0; i < MaxPlumes; i++)
+                {
+                    if (_plumes[i].Active) _plumes[i].Pos += delta;
+                }
+            }
+        }
+        else
+        {
+            ResetDamagePlumeState();
+            Array.Clear(_plumes);
+            _anyPlumesActive = false;
+        }
     }
 
     private void ShiftDamagePlumeRings(Vector3 shift)
