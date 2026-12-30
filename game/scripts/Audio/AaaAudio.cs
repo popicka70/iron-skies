@@ -24,6 +24,8 @@ public sealed partial class AaaAudio : AudioStreamPlayer
     private Vector3 _listenerRight = Vector3.Right;
     private double _lastLightAudioTimeSec = -10.0;
     private double _simClockSec;
+    private double _idleTailRemainingSec;
+    private const double IdleTailSec = 2.5;
 
     internal GlobeRender? Globe { get; set; }
     private RenderOrigin? _origin;
@@ -127,11 +129,23 @@ public sealed partial class AaaAudio : AudioStreamPlayer
 
     public override void _Process(double delta)
     {
-        _simClockSec += Math.Clamp(delta, 0.0, 0.1);
+        double dt = Math.Clamp(delta, 0.0, 0.1);
+        _simClockSec += dt;
         if (_headlessSilent || _playback is null || _buffer is null) return;
 
         if (!_synth.IsActive)
         {
+            if (_idleTailRemainingSec > 0.0)
+            {
+                _idleTailRemainingSec -= dt;
+                int silenceAvail = Math.Min(_playback.GetFramesAvailable(), _buffer.Length);
+                if (silenceAvail > 0)
+                {
+                    Array.Clear(_buffer, 0, silenceAvail);
+                    _playback.PushBuffer(_buffer.AsSpan(0, silenceAvail));
+                }
+                return;
+            }
             if (Playing)
             {
                 Stop();
@@ -140,6 +154,7 @@ public sealed partial class AaaAudio : AudioStreamPlayer
             return;
         }
 
+        _idleTailRemainingSec = IdleTailSec;
         int avail = Math.Min(_playback.GetFramesAvailable(), _buffer.Length);
         if (avail <= 0) return;
 
@@ -160,7 +175,9 @@ public sealed partial class AaaAudio : AudioStreamPlayer
 
     private void EnsurePlaying(bool triggered)
     {
-        if (triggered && !Playing)
+        if (!triggered) return;
+        _idleTailRemainingSec = IdleTailSec;
+        if (!Playing)
         {
             Play();
             _playback = GetStreamPlayback() as AudioStreamGeneratorPlayback;

@@ -18,6 +18,8 @@ using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Mission;
 using IronSkies.FlightModel.Replay;
 using IronSkies.FlightModel.World;
+using IronSkies.Game.Audio;
+using IronSkies.Game.Combat;
 using IronSkies.Game.World;
 
 namespace IronSkies.Game;
@@ -70,6 +72,10 @@ public partial class Main : Node3D
         _weatherVisual?.ResetCameraVelocity();
         _fleetContrails?.ResetState();
         WarmDetonationAndDestructionJit();
+        if (AircraftVisual.CreateDamagePipelinePrewarmNode() is { } dmgPrewarm)
+        {
+            AddChild(dmgPrewarm);
+        }
     }
 
     private static bool s_detonationJitWarmed;
@@ -95,6 +101,16 @@ public partial class Main : Node3D
             typeof(IronSkies.FlightModel.Combat.WeaponSystem),
             typeof(IronSkies.FlightModel.Combat.GunnerSystem),
             typeof(IronSkies.FlightModel.Combat.BallisticHitResolver),
+            typeof(AaaBatteryModel),
+            typeof(AaaProjectilePool),
+            typeof(AaaBallisticsTable),
+            typeof(AaaLightGunnerModel),
+            typeof(AaaMobileMountManager),
+            typeof(AaaBatteryDirector),
+            typeof(AaaTurretKinematics),
+            typeof(AaaSensorTracker),
+            typeof(AaaFragmentationModel),
+            typeof(AaaFuzePolicy),
             typeof(IronSkies.FlightModel.Vehicles.GroundVehicleDamage),
             typeof(IronSkies.FlightModel.Vehicles.AnalyticTumbleSolver),
             typeof(IronSkies.FlightModel.Vehicles.DerailmentSolver),
@@ -111,6 +127,14 @@ public partial class Main : Node3D
             typeof(EntityDestructionFx),
             typeof(StructureDamageFx),
             typeof(DetonationAudio),
+            typeof(AaaBallisticVisuals),
+            typeof(FlakBurstPoolFx),
+            typeof(AaaSiteRenderer),
+            typeof(AaaAudio),
+            typeof(AaaAudioSynth),
+            typeof(LivingWorldCatalogs),
+            typeof(AirframeDamageState),
+            typeof(AirframeDamageVisualModel),
         ];
 
         const BindingFlags Flags = BindingFlags.DeclaredOnly

@@ -219,7 +219,8 @@ public partial class Main : Node3D
                 ? AaaFaction.Axis
                 : AaaFaction.Allied;
             Vec3 p = slot.Sim.State.Position;
-            _aaaTargetsScratch[n] = new AaaAircraftTarget((uint)n, p, slot.Sim.State.VelocityEnu, aaaFaction);
+            _aaaTargetsScratch[n] = LivingWorldCatalogs.CreateAaaTarget(
+                (uint)n, slot.Sim, p, aaaFaction, _ground.HeightAt(p.X, p.Y));
             _stratAircraftPosScratch[n] = p;
             n++;
         }
