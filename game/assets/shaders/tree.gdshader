@@ -257,7 +257,8 @@ void fragment() {
 
     float rough = mix(0.66, 0.86, 1.0 - is_leaf);
     float spec = mix(0.22, 0.12, 1.0 - is_leaf);
-    vec4 on_ground = ground_weather(v_world_pos, 0.0);
+    float canopy_ragged_m = (fract(sin(dot(floor(v_world_pos.xz * 0.0016), vec2(127.1, 311.7))) * 43758.5453) - 0.5) * 320.0;
+    vec4 on_ground = ground_weather_canopy(v_world_pos, canopy_ragged_m, winter_amount);
     float weather_wetness = on_ground.x, weather_snow = on_ground.z;
     if (weather_wetness > 0.001) {
         col *= mix(1.0, 0.84, weather_wetness);
