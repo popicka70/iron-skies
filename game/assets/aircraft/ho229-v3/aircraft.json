@@ -68,6 +68,12 @@
   "boostLimitSeconds": 300,
   "coolantMaxC": 150,
   "oilMaxC": 120,
+  "coolingType": "jet",
+  "propGovernorType": "none",
+  "coolantCapPressureKpa": 0.0,
+  "cylinderCount": 0,
+  "fuelType": "j2_kerosene",
+  "tractorNoseEngineIndices": [],
   "engines": [
     {
       "id": "left",

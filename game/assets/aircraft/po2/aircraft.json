@@ -90,6 +90,12 @@
   "boostLimitSeconds": 600,
   "coolantMaxC": 235,
   "oilMaxC": 95,
+  "coolingType": "air",
+  "propGovernorType": "fixed",
+  "coolantCapPressureKpa": 0.0,
+  "cylinderCount": 5,
+  "fuelType": "avgas100",
+  "tractorNoseEngineIndices": [0],
   "mixtureLeaningEnabled": true,
   "autoMixtureControl": false,
   "trim": {

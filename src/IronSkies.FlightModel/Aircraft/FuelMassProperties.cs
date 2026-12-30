@@ -3,8 +3,19 @@ using IronSkies.FlightModel.Math;
 namespace IronSkies.FlightModel.Aircraft;
 
 /// <summary>Internal fuel loading at the fixed airframe datum; equal drain groups feed proportionally.</summary>
-public readonly record struct FuelTank(string Name, Vec3 ArmBody, double CapacityKg,
-    double InitialKg, int DrainGroup);
+public readonly record struct FuelTank(
+    string Name,
+    Vec3 ArmBody,
+    double CapacityKg,
+    double InitialKg,
+    int DrainGroup,
+    int ZoneIndex = -1,
+    bool SelfSealing = true,
+    bool Unprotected = false)
+{
+    /// <summary>True when this tank carries self-sealing rubber lining (false for unprotected or drop tanks).</summary>
+    public bool EffectiveSelfSealing => SelfSealing && !Unprotected;
+}
 
 internal readonly record struct FuelMassProperties(Vec3 CenterBody, InertiaTensor Inertia);
 

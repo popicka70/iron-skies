@@ -126,6 +126,12 @@
   "boostLimitSeconds": 300,
   "coolantMaxC": 260,
   "oilMaxC": 95,
+  "coolingType": "liquid",
+  "propGovernorType": "hydromatic_double_acting",
+  "coolantCapPressureKpa": 195.0,
+  "cylinderCount": 24,
+  "fuelType": "avgas100",
+  "tractorNoseEngineIndices": [0],
   "mixtureLeaningEnabled": true,
   "autoMixtureControl": true,
   "trim": {

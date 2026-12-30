@@ -438,7 +438,7 @@ public sealed class EngineModel : IEngineModel
                 1.0 - (_coolantC - _config.CoolantMaxC) / 30.0, 0.25, 1.0);
         }
 
-        bool isAirCooled = _config.CoolantMaxC >= 180.0;
+        bool isAirCooled = _config.CoolingType == CoolingType.AirRadial;
         double cooling = 0.020 + 0.060 * radiatorInput;
         bool fluidLoss = CoolantLevel < 0.99 || OilLevel < 0.99;
         double coolantCooling = fluidLoss

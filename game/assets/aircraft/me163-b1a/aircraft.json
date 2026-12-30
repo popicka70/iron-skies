@@ -63,6 +63,12 @@
   "boostLimitSeconds": 450,
   "coolantMaxC": 150,
   "oilMaxC": 120,
+  "coolingType": "rocket",
+  "propGovernorType": "none",
+  "coolantCapPressureKpa": 0.0,
+  "cylinderCount": 0,
+  "fuelType": "hypergolic_rocket",
+  "tractorNoseEngineIndices": [],
   "engines": [
     {
       "id": "center",

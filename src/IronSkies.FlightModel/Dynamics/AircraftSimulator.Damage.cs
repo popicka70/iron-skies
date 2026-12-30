@@ -110,7 +110,9 @@ public sealed partial class AircraftSimulator
 
     private Vec3 ComputeCenterOfGravityBody()
     {
-        if (_fuelMassModel is null && AirframeDamage.IsIntact && AirframeDamage.DetachedMask == 0u)
+        bool bypassIntactFuel = _fuelMassModel is null
+            || (AirframeDamage.IsIntact && !AirframeDamage.HasAsymmetricWingFuel() && !Definition.IntactFuelMassShift);
+        if (bypassIntactFuel && AirframeDamage.DetachedMask == 0u)
         {
             return Vec3.Zero;
         }
@@ -121,12 +123,14 @@ public sealed partial class AircraftSimulator
     private FuelMassProperties ComputeCurrentMassProperties(out bool useCustomInertia)
     {
         AircraftDefinition d = Definition;
-        FuelMassProperties massProperties = _fuelMassModel?.At(State.FuelKg) ?? default;
         bool hasDetachedMass = _airframeMassProperties.DetachedMassKg > 0.0;
-        bool hasAsymmetricFuel = !AirframeDamage.IsIntact && AirframeDamage.HasAsymmetricWingFuel();
+        bool hasAsymmetricFuel = AirframeDamage.HasAsymmetricWingFuel();
+        bool useFuelMass = _fuelMassModel is not null
+            && (d.IntactFuelMassShift || !AirframeDamage.IsIntact || hasAsymmetricFuel || hasDetachedMass);
+        FuelMassProperties massProperties = useFuelMass ? _fuelMassModel!.At(State.FuelKg) : default;
         if (hasDetachedMass)
         {
-            FuelMassProperties baseProps = _fuelMassModel is not null
+            FuelMassProperties baseProps = useFuelMass
                 ? massProperties
                 : new FuelMassProperties(
                     Vec3.Zero,
@@ -134,14 +138,14 @@ public sealed partial class AircraftSimulator
             double baseMassKg = d.ZeroFuelMassKg + State.FuelKg + _stores.AttachedMassKg;
             massProperties = _airframeMassProperties.Combine(baseMassKg, baseProps, out _);
         }
-        else if (hasAsymmetricFuel && _fuelMassModel is null)
+        else if (hasAsymmetricFuel && !useFuelMass)
         {
             massProperties = new FuelMassProperties(
                 Vec3.Zero,
                 new InertiaTensor(new Vec3(d.IxxKgM2, d.IyyKgM2, d.IzzKgM2), Vec3.Zero));
         }
 
-        useCustomInertia = _fuelMassModel is not null || hasDetachedMass || hasAsymmetricFuel;
+        useCustomInertia = useFuelMass || hasDetachedMass || hasAsymmetricFuel;
         return massProperties;
     }
 
