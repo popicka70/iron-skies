@@ -181,6 +181,16 @@ public sealed partial class AirframeDamageState
                 _integrity[i] = 0.0;
             }
         }
+        if ((added & AirframePartHierarchy.Mask(AirframePartId.Fin)) != 0u)
+        {
+            _finHalfIntegrity[0] = 0.0;
+            _finHalfIntegrity[1] = 0.0;
+        }
+        if ((added & AirframePartHierarchy.Mask(AirframePartId.Rudder)) != 0u)
+        {
+            _rudderHalfIntegrity[0] = 0.0;
+            _rudderHalfIntegrity[1] = 0.0;
+        }
         _revision++;
     }
 
@@ -197,7 +207,8 @@ public sealed partial class AirframeDamageState
 
     /// <summary>Fast-path guard so intact aircraft stay bit-identical to pre-0020 flight.</summary>
     public bool IsIntact => _revision == 0 && _flutterFatigue == 0.0 && _overstressFraction == 0.0
-        && _equipmentFailures == EquipmentFailureFlags.None;
+        && _equipmentFailures == EquipmentFailureFlags.None
+        && _elevatorStickFreeFactor == 1.0 && _rudderStickFreeFactor == 1.0;
 
     public bool IsEquipmentFailed(EquipmentFailureFlags flag) =>
         flag != EquipmentFailureFlags.None && (_equipmentFailures & flag) == flag;

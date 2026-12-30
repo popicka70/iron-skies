@@ -64,14 +64,30 @@ public sealed partial class AirframeDamageState
     public double ElevatorStickFreeFactor
     {
         get => _elevatorStickFreeFactor;
-        set => _elevatorStickFreeFactor = DeterministicMath.Clamp(value, 0.50, 1.0);
+        set
+        {
+            double next = DeterministicMath.Clamp(value, 0.50, 1.0);
+            if (next != _elevatorStickFreeFactor)
+            {
+                _elevatorStickFreeFactor = next;
+                _revision++;
+            }
+        }
     }
 
     /// <summary>Stick-free directional stability factor <c>F_free,r</c> (defaults to 1.0; Spec 0157 hook).</summary>
     public double RudderStickFreeFactor
     {
         get => _rudderStickFreeFactor;
-        set => _rudderStickFreeFactor = DeterministicMath.Clamp(value, 0.50, 1.0);
+        set
+        {
+            double next = DeterministicMath.Clamp(value, 0.50, 1.0);
+            if (next != _rudderStickFreeFactor)
+            {
+                _rudderStickFreeFactor = next;
+                _revision++;
+            }
+        }
     }
 
     /// <summary>Sets vertical fin count (1 or 2) without resetting current damage state.</summary>
@@ -217,6 +233,11 @@ public sealed partial class AirframeDamageState
         {
             DetachPart(AirframePartId.Fin);
         }
+        else if (!IsDetached(AirframePartId.Rudder)
+            && _rudderHalfIntegrity[0] <= 0.12 && _rudderHalfIntegrity[1] <= 0.12)
+        {
+            DetachPart(AirframePartId.Rudder);
+        }
     }
 
     /// <summary>Detaches one vertical fin half on a twin-fin aircraft (or the sole fin on single-fin).</summary>
@@ -241,6 +262,11 @@ public sealed partial class AirframeDamageState
         if (_finHalfIntegrity[0] <= 0.05 && _finHalfIntegrity[1] <= 0.05)
         {
             DetachPart(AirframePartId.Fin);
+        }
+        else if (!IsDetached(AirframePartId.Rudder)
+            && _rudderHalfIntegrity[0] <= 0.12 && _rudderHalfIntegrity[1] <= 0.12)
+        {
+            DetachPart(AirframePartId.Rudder);
         }
     }
 

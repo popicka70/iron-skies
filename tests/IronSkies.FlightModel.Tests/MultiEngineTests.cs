@@ -44,7 +44,7 @@ public sealed class MultiEngineTests
     [InlineData("i16", 0x2424B94F5CB204B9UL)]
     [InlineData("il2m3", 0x4875EE5BBEBEF335UL)]
     [InlineData("ju87d", 0x5B2EB852FC6C74FAUL)]
-    [InlineData("po2", 0x317ACDFAFE8B67BBUL)]
+    [InlineData("po2", 0x72D93196718AC89BUL)]
     public void ShippedSingleEngineAircraft_KeepTheRecordedTrajectory(
         string id, ulong expectedHash)
     {

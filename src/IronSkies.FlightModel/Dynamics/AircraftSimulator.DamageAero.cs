@@ -430,7 +430,14 @@ public sealed partial class AircraftSimulator
 
         double baseDenom = DeterministicMath.Max(0.1, DeterministicMath.Pi * d.OswaldEfficiency * d.AspectRatio);
         double damagedDenom = DeterministicMath.Max(0.1, DeterministicMath.Pi * eEff * arEff);
-        double cdiDelta = DeterministicMath.Max(0.0, (clWing * clWing) / damagedDenom - (clWing * clWing) / baseDenom);
+        // Replace intact attached induced drag (already inside AeroModel.DragCoefficient at this alpha)
+        // with true post-damage wing induced drag clWing^2 / (pi * e_eff * AR_eff), smoothly blended out
+        // past intact stall so post-stall flat-plate table drag is never distorted.
+        double intactWingCl = (intactRefCl - elevLift) * iceLiftRatio;
+        double stallBlendW = DeterministicMath.Max(0.035, d.StallBlendRad);
+        double attachedFactor = DeterministicMath.Clamp(
+            1.0 - (DeterministicMath.Abs(alpha) - d.AlphaStallRad) / stallBlendW, 0.0, 1.0);
+        double cdiDelta = attachedFactor * ((clWing * clWing) / damagedDenom - (intactWingCl * intactWingCl) / baseDenom);
 
         // Jet-in-crossflow incidence-coupled drag and local early-stall separation drag.
         double cdJetL = s.LeftInnerDetached ? 0.0 : 0.5 * JetInCrossflowDragK * s.LeftSkinDamage * alphaEffL * alphaEffL;
@@ -439,9 +446,11 @@ public sealed partial class AircraftSimulator
         double cdStallR = 0.14 * stallExcessR * (s.RightSkinDamage + (s.RightOuterDetached ? 0.35 : 0.0));
 
         double totalBattleDrag = AirframeDamage.ParasiteDragIncrement(d.WingAreaM2) + s.HingeDragCd;
-        cd += cdiDelta + cdJetL + cdJetR + 0.5 * (cdStallL + cdStallR) + totalBattleDrag;
+        cd = DeterministicMath.Max(d.Cd0, cd + cdiDelta)
+            + cdJetL + cdJetR + 0.5 * (cdStallL + cdStallR) + totalBattleDrag;
 
-        // Per-wing drag breakdown for differential-drag yawing moment ΔCn_wing.
+        // Per-wing full-S drag breakdown for differential-drag yawing moment ΔCn_wing.
+        // Full-S terms (cdSkin, cdJet, cdStub) contribute directly; half-wing terms (cdStall, cdi) carry 0.5 (S/2).
         double sRef = DeterministicMath.Max(4.0, d.WingAreaM2);
         double cdSkinL = (!s.LeftInnerDetached ? AirframeDamage.PartBattleDragCd(AirframePartId.WingInnerL, sRef) : 0.0)
             + (!s.LeftOuterDetached ? AirframeDamage.PartBattleDragCd(AirframePartId.WingOuterL, sRef) : 0.0)
@@ -468,8 +477,8 @@ public sealed partial class AircraftSimulator
         s.RightDeltaAlphaRoll = deltaAlphaR;
         s.LeftStallExcess = stallExcessL;
         s.RightStallExcess = stallExcessR;
-        s.LeftWingDragCd = cdSkinL + 2.0 * cdJetL + cdStallL + cdiL;
-        s.RightWingDragCd = cdSkinR + 2.0 * cdJetR + cdStallR + cdiR;
+        s.LeftWingDragCd = cdSkinL + cdJetL + 0.5 * (cdStallL + cdiL);
+        s.RightWingDragCd = cdSkinR + cdJetR + 0.5 * (cdStallR + cdiR);
         s.LeftStubDragCd = cdStubL;
         s.RightStubDragCd = cdStubR;
         s.EffectiveAr = arEff;
@@ -653,7 +662,8 @@ public sealed partial class AircraftSimulator
             deltaClWing += 0.5 * (yNormL * nonlinL - yNormR * nonlinR);
         }
         rollCoef += deltaClWing;
-        rollCoef += (s.ElevLeft - s.ElevRight) * 0.025;
+        // Positive elevator (nose-up) produces downward (+Z) tail force: right tailplane (+Y) gives +Mx, left (-Y) gives -Mx.
+        rollCoef += (s.ElevRight - s.ElevLeft) * 0.025;
 
         // 3. Decomposed directional stability (no 0.15 floor; twin-fin 1-of-2 survival) + differential-drag yaw.
         double cnbFus = ResolveCnbFuselage(d);
@@ -685,8 +695,9 @@ public sealed partial class AircraftSimulator
 
         double stubArmNormL = (s.LeftInnerDetached ? _fuselageHalfWidthY : _damageAeroGeom.StubArmYL) / b;
         double stubArmNormR = (s.RightInnerDetached ? _fuselageHalfWidthY : _damageAeroGeom.StubArmYR) / b;
-        double deltaCnWing = 0.5 * (yNormR * s.RightWingDragCd - yNormL * s.LeftWingDragCd)
-            + 0.5 * (stubArmNormR * s.RightStubDragCd - stubArmNormL * s.LeftStubDragCd);
+        // LeftWingDragCd, RightWingDragCd, and Left/RightStubDragCd are all normalized by full wing area S.
+        double deltaCnWing = (yNormR * s.RightWingDragCd - yNormL * s.LeftWingDragCd)
+            + (stubArmNormR * s.RightStubDragCd - stubArmNormL * s.LeftStubDragCd);
         yawCoef += deltaCnWing;
         yawCoef += (s.FlapLeft - s.FlapRight) * -0.015;
 

@@ -540,14 +540,50 @@ public sealed class DamageAeroAndMassTests
         Assert.InRange(noFin.LastDamageAero.EffectiveCnR / spit.CnR, 0.16, 0.22); // ~-82%
         Assert.Equal(0.0, noFin.LastRudderDeflection);
 
-        // D. Stick-free hook (Spec 0157 readiness): F_free < 1 reduces stability margins smoothly
+        // D. Stick-free hook (Spec 0157 readiness): F_free < 1 works standalone on an intact airframe
         var freeHook = new AircraftSimulator(spit, AircraftState.CreateAirborne(spit, 1500.0, 120.0));
-        freeHook.AirframeDamage.DamagePart(AirframePartId.FuselageRear, 0.01); // enter damaged path
         freeHook.AirframeDamage.ElevatorStickFreeFactor = 0.78;
         freeHook.AirframeDamage.RudderStickFreeFactor = 0.78;
+        Assert.False(freeHook.AirframeDamage.IsIntact);
+        Assert.True(freeHook.AirframeDamage.HasAerodynamicOrControlDamage());
         freeHook.Step(new Controls(Throttle: 0.7, Mixture: 0.9, GearDown: 0.0), Dt);
         Assert.True(freeHook.LastDamageAero.EffectiveCmAlphaPerRad > spit.CmAlphaPerRad);
         Assert.True(freeHook.LastDamageAero.EffectiveCnBetaPerRad < spit.CnBetaPerRad);
+
+        // E. Asymmetric elevator roll sign: positive elevator (downward +Z tail force) on remaining port tailplane
+        // (TailplaneR detached, y < 0) creates negative (left) roll moment M_x = y * F_z < 0.
+        var asymElevL = new AircraftSimulator(spit, AircraftState.CreateAirborne(spit, 1500.0, 120.0));
+        var asymElevR = new AircraftSimulator(spit, AircraftState.CreateAirborne(spit, 1500.0, 120.0));
+        asymElevL.SetGearAndFlaps(0.0, 0.0);
+        asymElevR.SetGearAndFlaps(0.0, 0.0);
+        asymElevL.AirframeDamage.DetachPart(AirframePartId.TailplaneR); // only left elevator remains
+        asymElevR.AirframeDamage.DetachPart(AirframePartId.TailplaneL); // only right elevator remains
+        asymElevL.Step(new Controls(Elevator: 0.8, Throttle: 0.0, Mixture: 0.0, GearDown: 0.0), Dt);
+        asymElevR.Step(new Controls(Elevator: 0.8, Throttle: 0.0, Mixture: 0.0, GearDown: 0.0), Dt);
+        Assert.True(asymElevL.LastAeroRollMoment < asymElevR.LastAeroRollMoment - 100.0,
+            $"Port-only +elevator must roll left vs starboard-only: L={asymElevL.LastAeroRollMoment:F1}, R={asymElevR.LastAeroRollMoment:F1}");
+
+        // F. Twin-fin/rudder cascade sync: cross-side rudder + opposite fin destruction detaches Rudder,
+        // and EnforceConfiguredCascades zeroes FinHalfIntegrity/RudderHalfIntegrity when FuselageRear detaches.
+        AircraftDefinition b24 = Load("b24j");
+        var crossLoss = new AircraftSimulator(b24, AircraftState.CreateAirborne(b24, 2000.0, 100.0));
+        crossLoss.AirframeDamage.DamageRudderHalf(0, 1.0); // port rudder destroyed
+        crossLoss.AirframeDamage.DamageFinHalf(1, 1.0);    // starboard fin+rudder destroyed -> both rudders gone
+        Assert.False(crossLoss.AirframeDamage.IsDetached(AirframePartId.Fin));
+        Assert.True(crossLoss.AirframeDamage.IsDetached(AirframePartId.Rudder));
+
+        var rearCascade = new AirframeDamageState(b24.EngineCount);
+        rearCascade.ConfigureAircraftTopology(b24, AirframeHitboxLayout.FromDefinition(b24));
+        rearCascade.ApplyWireState(
+            AirframePartHierarchy.Mask(AirframePartId.FuselageRear), 0u, 0u, 0u,
+            PilotCondition.Ok, 0.0, new byte[16], new byte[4]);
+        rearCascade.EnforceConfiguredCascades();
+        Assert.True(rearCascade.IsDetached(AirframePartId.Fin));
+        Assert.True(rearCascade.IsDetached(AirframePartId.Rudder));
+        Assert.Equal(0.0, rearCascade.FinHalfIntegrity(0));
+        Assert.Equal(0.0, rearCascade.FinHalfIntegrity(1));
+        Assert.Equal(0.0, rearCascade.RudderHalfIntegrity(0));
+        Assert.Equal(0.0, rearCascade.RudderHalfIntegrity(1));
     }
 
     [Theory]
@@ -775,14 +811,16 @@ public sealed class DamageAeroAndMassTests
         double inducedDragMultiplier = intactDenom / damagedDenom;
         Assert.InRange(inducedDragMultiplier, 1.35, 1.75);
 
-        // 2. Perforated left wing creates negative differential-drag yawing moment (nose yaws left toward draggy wing)
+        // 2. Perforated left wing creates full-S differential-drag yawing moment (nose yaws left toward draggy wing);
+        // full-S skin drag yaw (-yNormL * cdSkinL, yNormL ~ 0.21) minus right-wing induced drag > 0.16 * cdSkinL.
         var leftDrag = new AircraftSimulator(spit, AircraftState.CreateAirborne(spit, 1500.0, 120.0));
         leftDrag.SetGearAndFlaps(0.0, 0.0);
         leftDrag.AirframeDamage.DamagePart(AirframePartId.WingInnerL, 0.45, holeAreaM2: 0.25, petalFactor: 2.2);
         leftDrag.AirframeDamage.DamagePart(AirframePartId.WingOuterL, 0.45, holeAreaM2: 0.20, petalFactor: 2.2);
         leftDrag.Step(new Controls(Throttle: 0.0, Mixture: 0.0, GearDown: 0.0), Dt);
-        Assert.True(leftDrag.LastDamageAero.DeltaCnWing < -0.001,
-            $"Expected left-pulling differential drag yaw, got DeltaCnWing={leftDrag.LastDamageAero.DeltaCnWing:F5}");
+        double expectedMinSkinYaw = 0.16 * leftDrag.AirframeDamage.ParasiteDragIncrement(spit.WingAreaM2);
+        Assert.True(leftDrag.LastDamageAero.DeltaCnWing < -expectedMinSkinYaw,
+            $"Expected full-S left-pulling differential drag yaw < {-expectedMinSkinYaw:F5}, got DeltaCnWing={leftDrag.LastDamageAero.DeltaCnWing:F5}");
 
         // 3. Losing both tailplanes preserves wing CmFlaps (not scaled to zero by TailEffectivenessFH == 0)
         AircraftDefinition withFlapCm = new()
