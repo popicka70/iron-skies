@@ -242,7 +242,17 @@ public sealed partial class AircraftSimulator
         elevR *= tailR;
         elevator = DeterministicMath.Clamp(0.5 * (elevL + elevR), -1.0, 1.0);
         aileron = DeterministicMath.Clamp(0.5 * (ailL + ailR), -1.0, 1.0);
-        rudder = DeterministicMath.Clamp(rudDef * finEff, -1.0, 1.0);
+        if (AirframeDamage.FinCount >= 2
+            && !AirframeDamage.IsDetached(AirframePartId.Rudder)
+            && !AirframeDamage.IsJammed(AirframePartId.Rudder)
+            && !AirframeDamage.IsFreeFloating(AirframePartId.Rudder))
+        {
+            rudder = DeterministicMath.Clamp(rudderRaw * AirframeDamage.EffectiveTwinRudderScale(), -1.0, 1.0);
+        }
+        else
+        {
+            rudder = DeterministicMath.Clamp(rudDef * finEff, -1.0, 1.0);
+        }
         effectiveFlapPos = DeterministicMath.Clamp(0.5 * (flapL + flapR), 0.0, 1.0);
 
         // Per-wing strip parameters reading geometric centroids and lift shares from HitboxLayout.
@@ -593,8 +603,13 @@ public sealed partial class AircraftSimulator
         // 2. Roll moment: y^2-weighted Cl_p, degraded Cl_beta & Cl_r, panel-centroid ΔCl_wing, and stall autorotation.
         double effectiveClP = d.ClP * s.RollDampingScale;
         double effectiveClBeta = d.ClBetaPerRad * s.ClBetaScale;
-        rollCoef = effectiveClBeta * beta
-            + 0.15 * (s.LeftAreaFraction - s.RightAreaFraction) * d.ClBetaPerRad * DeterministicMath.Abs(beta)
+        // Windward missing-wing asymmetry reduces dihedral roll when sideslip arrives from the damaged side.
+        bool windFromDamagedSide = (s.LeftAreaFraction < s.RightAreaFraction && beta < 0.0)
+            || (s.RightAreaFraction < s.LeftAreaFraction && beta > 0.0);
+        double asymBetaFactor = windFromDamagedSide
+            ? 1.0 - 0.30 * DeterministicMath.Abs(s.LeftAreaFraction - s.RightAreaFraction)
+            : 1.0;
+        rollCoef = effectiveClBeta * asymBetaFactor * beta
             + d.ClAileronPerRad * aileronRollAero
             + d.ClRudderPerRad * rudder
             + effectiveClP * phat;
@@ -614,6 +629,16 @@ public sealed partial class AircraftSimulator
         double b = DeterministicMath.Max(1.0, d.WingSpanM);
         double yNormL = s.LeftCentroidY / b;
         double yNormR = s.RightCentroidY / b;
+        // If an entire inner wing is severed, root vortex formation shifts the surviving isolated
+        // half-wing's spanwise center of pressure outboard toward mid-half-span (~0.30 b -> ΔCl0 ≈ 0.30 CL > 0.25 CL).
+        if (s.LeftInnerDetached && !s.RightInnerDetached)
+        {
+            yNormR = DeterministicMath.Max(yNormR, 0.30);
+        }
+        else if (s.RightInnerDetached && !s.LeftInnerDetached)
+        {
+            yNormL = DeterministicMath.Max(yNormL, 0.30);
+        }
 
         // Half-wing lift asymmetry (each half-wing carries area S/2 -> 0.5 factor).
         double deltaClWing = 0.5 * (yNormL * s.LeftWingClNoRoll - yNormR * s.RightWingClNoRoll);

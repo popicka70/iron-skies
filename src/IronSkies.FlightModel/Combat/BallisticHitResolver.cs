@@ -54,6 +54,7 @@ public static class BallisticHitResolver
         // Twin-fin aircraft (state.FinCount >= 2) track independent port/starboard fin halves.
         int struckPart = -1;
         int struckFinHalfMask = 0;
+        int struckRudderHalfMask = 0;
         for (int i = 0; i < layout.Volumes.Length; i++)
         {
             DamagePartVolume vol = layout.Volumes[i];
@@ -76,14 +77,25 @@ public static class BallisticHitResolver
             }
             anyHit = true;
             int finHalf = -1;
-            if (state.FinCount >= 2 && vol.PartId == AirframePartId.Fin)
+            if (state.FinCount >= 2 && (vol.PartId == AirframePartId.Fin || vol.PartId == AirframePartId.Rudder))
             {
                 finHalf = vol.CenterBody.Y < 0.0 ? 0 : 1;
-                if ((struckFinHalfMask & (1 << finHalf)) != 0)
+                if (vol.PartId == AirframePartId.Fin)
                 {
-                    continue;
+                    if ((struckFinHalfMask & (1 << finHalf)) != 0)
+                    {
+                        continue;
+                    }
+                    struckFinHalfMask |= 1 << finHalf;
                 }
-                struckFinHalfMask |= 1 << finHalf;
+                else
+                {
+                    if ((struckRudderHalfMask & (1 << finHalf)) != 0)
+                    {
+                        continue;
+                    }
+                    struckRudderHalfMask |= 1 << finHalf;
+                }
             }
             else
             {
@@ -104,9 +116,13 @@ public static class BallisticHitResolver
             if (cosTheta < RicochetCosThreshold && vol.ArmorMmRha >= 3.0)
             {
                 // Oblique ricochet imparts only minor skin grazing damage.
-                if (finHalf >= 0)
+                if (finHalf >= 0 && vol.PartId == AirframePartId.Fin)
                 {
                     state.DamageFinHalf(finHalf, 0.03, holeAreaM2: 0.0005, petalFactor: 1.0);
+                }
+                else if (finHalf >= 0 && vol.PartId == AirframePartId.Rudder)
+                {
+                    state.DamageRudderHalf(finHalf, 0.03, holeAreaM2: 0.0005, petalFactor: 1.0);
                 }
                 else
                 {
@@ -163,7 +179,8 @@ public static class BallisticHitResolver
                     continue;
                 }
 
-                bool independentFinHalf = state.FinCount >= 2 && vol.PartId == AirframePartId.Fin;
+                bool independentFinHalf = state.FinCount >= 2
+                    && (vol.PartId == AirframePartId.Fin || vol.PartId == AirframePartId.Rudder);
                 double dist = DistanceToAabb(bestLocalHit, vol.CenterBody, vol.HalfExtentsBody);
                 if (!independentFinHalf)
                 {
@@ -191,7 +208,8 @@ public static class BallisticHitResolver
             // SAPHE also leaves minor residual direct hit on entry volume.
             if (projectile.Kind == AmmunitionKind.SemiArmorPiercingIncendiary)
             {
-                int firstFinHalf = state.FinCount >= 2 && firstHitVol.PartId == AirframePartId.Fin
+                int firstFinHalf = state.FinCount >= 2
+                    && (firstHitVol.PartId == AirframePartId.Fin || firstHitVol.PartId == AirframePartId.Rudder)
                     ? (firstHitVol.CenterBody.Y < 0.0 ? 0 : 1)
                     : -1;
                 ApplyDirectVolumeDamage(
@@ -339,6 +357,10 @@ public static class BallisticHitResolver
         if (finHalf >= 0 && vol.PartId == AirframePartId.Fin)
         {
             state.DamageFinHalf(finHalf, normalizedLoss, holeAreaM2, petalFactor);
+        }
+        else if (finHalf >= 0 && vol.PartId == AirframePartId.Rudder)
+        {
+            state.DamageRudderHalf(finHalf, normalizedLoss, holeAreaM2, petalFactor);
         }
         else
         {

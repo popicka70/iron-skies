@@ -18,6 +18,7 @@ public sealed partial class AirframeDamageState
     private readonly double[] _partHoleAreaM2 = new double[AirframePartHierarchy.PartCount];
     private readonly double[] _partPetalFactor = new double[AirframePartHierarchy.PartCount];
     private readonly double[] _finHalfIntegrity = new double[2];
+    private readonly double[] _rudderHalfIntegrity = new double[2];
     private readonly double[] _engineCoolant = new double[MaxEngines];
     private readonly double[] _engineOil = new double[MaxEngines];
     private readonly double[] _engineCoolantLeak = new double[MaxEngines];
@@ -236,6 +237,8 @@ public sealed partial class AirframeDamageState
         }
         _finHalfIntegrity[0] = 1.0;
         _finHalfIntegrity[1] = 1.0;
+        _rudderHalfIntegrity[0] = 1.0;
+        _rudderHalfIntegrity[1] = 1.0;
         _elevatorStickFreeFactor = 1.0;
         _rudderStickFreeFactor = 1.0;
         for (int e = 0; e < MaxEngines; e++)
@@ -390,6 +393,12 @@ public sealed partial class AirframeDamageState
                 _finHalfIntegrity[0] = DeterministicMath.Clamp(_finHalfIntegrity[0] * ratio, 0.0, 1.0);
                 _finHalfIntegrity[1] = DeterministicMath.Clamp(_finHalfIntegrity[1] * ratio, 0.0, 1.0);
             }
+            else if (part == AirframePartId.Rudder && _finCount >= 2 && prev > 1e-6)
+            {
+                double ratio = next / prev;
+                _rudderHalfIntegrity[0] = DeterministicMath.Clamp(_rudderHalfIntegrity[0] * ratio, 0.0, 1.0);
+                _rudderHalfIntegrity[1] = DeterministicMath.Clamp(_rudderHalfIntegrity[1] * ratio, 0.0, 1.0);
+            }
             _revision++;
         }
 
@@ -439,6 +448,11 @@ public sealed partial class AirframeDamageState
         {
             _finHalfIntegrity[0] = 0.0;
             _finHalfIntegrity[1] = 0.0;
+        }
+        if ((added & AirframePartHierarchy.Mask(AirframePartId.Rudder)) != 0u)
+        {
+            _rudderHalfIntegrity[0] = 0.0;
+            _rudderHalfIntegrity[1] = 0.0;
         }
         _revision++;
     }
@@ -874,6 +888,8 @@ public sealed partial class AirframeDamageState
         }
         _finHalfIntegrity[0] = _integrity[(int)AirframePartId.Fin];
         _finHalfIntegrity[1] = _integrity[(int)AirframePartId.Fin];
+        _rudderHalfIntegrity[0] = _integrity[(int)AirframePartId.Rudder];
+        _rudderHalfIntegrity[1] = _integrity[(int)AirframePartId.Rudder];
 
         for (int e = 0; e < _engineCount && e < engineFluidBytes4.Length; e++)
         {

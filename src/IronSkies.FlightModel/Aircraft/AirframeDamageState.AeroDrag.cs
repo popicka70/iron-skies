@@ -4,6 +4,59 @@ namespace IronSkies.FlightModel.Aircraft;
 
 public sealed partial class AirframeDamageState
 {
+    private const uint AeroOrControlPartMask =
+        (1u << (int)AirframePartId.WingInnerL) | (1u << (int)AirframePartId.WingInnerR) |
+        (1u << (int)AirframePartId.WingOuterL) | (1u << (int)AirframePartId.WingOuterR) |
+        (1u << (int)AirframePartId.TailplaneL) | (1u << (int)AirframePartId.TailplaneR) |
+        (1u << (int)AirframePartId.Fin) |
+        (1u << (int)AirframePartId.FuselageFront) | (1u << (int)AirframePartId.FuselageCenter) |
+        (1u << (int)AirframePartId.FuselageRear) | (1u << (int)AirframePartId.Cockpit) |
+        (1u << (int)AirframePartId.AileronL) | (1u << (int)AirframePartId.AileronR) |
+        (1u << (int)AirframePartId.ElevatorL) | (1u << (int)AirframePartId.ElevatorR) |
+        (1u << (int)AirframePartId.Rudder) |
+        (1u << (int)AirframePartId.FlapL) | (1u << (int)AirframePartId.FlapR) |
+        (1u << (int)AirframePartId.Engine0) | (1u << (int)AirframePartId.Engine1) |
+        (1u << (int)AirframePartId.Engine2) | (1u << (int)AirframePartId.Engine3);
+
+    /// <summary>
+    /// Returns true if any lifting surface, control surface, fuselage/cockpit/nacelle battle-drag part,
+    /// twin-fin/rudder half, or stick-free stability factor has departed from its intact baseline.
+    /// Non-aerodynamic damage (e.g. gear struts, pilot, radio, fuel leak alone) keeps the calibrated
+    /// intact aerodynamic polar untouched (0 ULP).
+    /// </summary>
+    public bool HasAerodynamicOrControlDamage()
+    {
+        if (IsIntact)
+        {
+            return false;
+        }
+        if (((_detachedMask | _jammedMask | _freeMask) & AeroOrControlPartMask) != 0u)
+        {
+            return true;
+        }
+        if (_elevatorStickFreeFactor < 1.0 || _rudderStickFreeFactor < 1.0)
+        {
+            return true;
+        }
+        if (_finCount >= 2 && (_finHalfIntegrity[0] < 1.0 || _finHalfIntegrity[1] < 1.0
+            || _rudderHalfIntegrity[0] < 1.0 || _rudderHalfIntegrity[1] < 1.0))
+        {
+            return true;
+        }
+        for (int i = 0; i < AirframePartHierarchy.PartCount; i++)
+        {
+            if ((AeroOrControlPartMask & (1u << i)) == 0u)
+            {
+                continue;
+            }
+            if (_integrity[i] < 1.0 || _partHoleAreaM2[i] > 0.0)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /// <summary>Number of vertical fins (1 for single-fin, 2 for twin-fin aircraft; Spec 0156).</summary>
     public int FinCount => _finCount;
 
@@ -37,6 +90,60 @@ public sealed partial class AirframeDamageState
     /// <summary>Integrity (0..1) of fin half <paramref name="finIndex"/> (0 = port fin, 1 = starboard fin).</summary>
     public double FinHalfIntegrity(int finIndex) =>
         (uint)finIndex < 2u ? _finHalfIntegrity[finIndex] : _integrity[(int)AirframePartId.Fin];
+
+    /// <summary>Integrity (0..1) of rudder half <paramref name="finIndex"/> (0 = port, 1 = starboard).</summary>
+    public double RudderHalfIntegrity(int finIndex) =>
+        (uint)finIndex < 2u ? _rudderHalfIntegrity[finIndex] : _integrity[(int)AirframePartId.Rudder];
+
+    /// <summary>Combined twin-fin + twin-rudder effectiveness (0..1): each surviving fin drives its own rudder.</summary>
+    public double EffectiveTwinRudderScale()
+    {
+        if (IsDetached(AirframePartId.Fin) || IsDetached(AirframePartId.Rudder))
+        {
+            return 0.0;
+        }
+        if (_finCount < 2)
+        {
+            return _integrity[(int)AirframePartId.Fin] * _integrity[(int)AirframePartId.Rudder];
+        }
+        return 0.5 * (_finHalfIntegrity[0] * _rudderHalfIntegrity[0]
+            + _finHalfIntegrity[1] * _rudderHalfIntegrity[1]);
+    }
+
+    /// <summary>Damages one half (0 = port, 1 = starboard) of a twin-fin rudder independently.</summary>
+    public void DamageRudderHalf(int finIndex, double amount, double holeAreaM2 = -1.0, double petalFactor = 1.6)
+    {
+        if (_finCount < 2 || (uint)finIndex >= 2u)
+        {
+            DamagePart(AirframePartId.Rudder, amount, holeAreaM2, petalFactor);
+            return;
+        }
+        if (amount <= 0.0 || IsDetached(AirframePartId.Rudder) || _rudderHalfIntegrity[finIndex] <= 0.0)
+        {
+            return;
+        }
+
+        double next = DeterministicMath.Clamp(_rudderHalfIntegrity[finIndex] - amount, 0.0, 1.0);
+        if (next <= 0.12)
+        {
+            next = 0.0;
+        }
+        _rudderHalfIntegrity[finIndex] = next;
+
+        double hole = holeAreaM2 >= 0.0 ? holeAreaM2 : NominalPartAreaM2(AirframePartId.Rudder) * 0.5 * amount;
+        if (hole > 0.0)
+        {
+            RecordSkinPerforation(AirframePartId.Rudder, hole, petalFactor);
+        }
+
+        _integrity[(int)AirframePartId.Rudder] = 0.5 * (_rudderHalfIntegrity[0] + _rudderHalfIntegrity[1]);
+        _revision++;
+
+        if (_rudderHalfIntegrity[0] <= 0.12 && _rudderHalfIntegrity[1] <= 0.12)
+        {
+            DetachPart(AirframePartId.Rudder);
+        }
+    }
 
     /// <summary>Effective vertical fin integrity (0..1), supporting twin-fin partial survival.</summary>
     public double EffectiveFinIntegrity()
@@ -92,6 +199,8 @@ public sealed partial class AirframeDamageState
         if (next <= 0.05)
         {
             next = 0.0;
+            _rudderHalfIntegrity[finIndex] = 0.0;
+            _integrity[(int)AirframePartId.Rudder] = 0.5 * (_rudderHalfIntegrity[0] + _rudderHalfIntegrity[1]);
         }
         _finHalfIntegrity[finIndex] = next;
 
@@ -124,7 +233,9 @@ public sealed partial class AirframeDamageState
         }
 
         _finHalfIntegrity[finIndex] = 0.0;
+        _rudderHalfIntegrity[finIndex] = 0.0;
         _integrity[(int)AirframePartId.Fin] = 0.5 * (_finHalfIntegrity[0] + _finHalfIntegrity[1]);
+        _integrity[(int)AirframePartId.Rudder] = 0.5 * (_rudderHalfIntegrity[0] + _rudderHalfIntegrity[1]);
         _revision++;
 
         if (_finHalfIntegrity[0] <= 0.05 && _finHalfIntegrity[1] <= 0.05)
