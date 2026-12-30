@@ -240,7 +240,8 @@ internal sealed class SpitfireMk14Cockpit : IShowcaseHeroCockpit, IMirrorHostCoc
             new SpitfireCockpit.CanopyWeatherRig(
                 weatherGlassList.ToArray(),
                 new Vector3(eyeX, eyeY, eyeZ),
-                updatePassiveLightColor: true),
+                updatePassiveLightColor: true,
+                cockpitRoot: root),
             canopyGlassList.ToArray());
         if (mirrorPane is not null && mirrorViewport is not null)
         {
@@ -255,6 +256,7 @@ internal sealed class SpitfireMk14Cockpit : IShowcaseHeroCockpit, IMirrorHostCoc
     public void SetActive(bool active)
     {
         _cockpitActive = active;
+        _weatherRig.SetCockpitActive(active);
         if (!active)
         {
             Root.Position = Vector3.Zero;
@@ -414,43 +416,46 @@ internal sealed class SpitfireMk14Cockpit : IShowcaseHeroCockpit, IMirrorHostCoc
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
         SyncCanopyGlassAtmosphere();
         _weatherRig.Update(sim);
-        // Use dynamic pressure rather than true airspeed; no pitot compressibility or instrument error.
-        SetAngle("NeedleAirspeed", AirspeedAngle(
-            Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3) * 2.23693629));
-
-        double feet = sim.State.AltitudeMeters * FeetPerMeter;
-        SetAngle("NeedleAltitude", (float)(feet % 1000 / 1000 * 360));
-        SetAngle("NeedleAltitudeThousands", (float)(feet % 10000 / 10000 * 360));
-        SetAngle("NeedleClimb", Linear(sim.State.VelocityEnu.Z * FeetPerMeter * 60, -3000, 3000));
-
-        Basis basis = SimBridge.ToGodot(sim.State.Orientation);
-        float heading = (float?)trueHeadingDegrees ?? Mathf.RadToDeg(Mathf.Atan2(-basis.Z.X, basis.Z.Z));
-        SetAngle("DirectionCard", -heading);
-        SetAngle("CompassCard", -heading);
-        float pitch = Mathf.Asin(Mathf.Clamp(-basis.Z.Y, -1, 1));
-        float roll = Mathf.Atan2(-basis.X.Y, basis.Y.Y);
-        _horizon.SetShaderParameter(HorizonPitchParam, Mathf.Clamp(pitch * 1.35f, -0.8f, 0.8f));
-        _horizon.SetShaderParameter(HorizonRollParam, roll);
-        SetAngle("NeedleTurn", Linear(sim.State.AngularVelocityBody.Z, -0.10472, 0.10472, -45, 45));
-
-        // Sideslip angle is only a proxy for a ball's lateral specific force.
-        float slip = (float)Math.Clamp(sim.Telemetry.BetaRad / 0.14, -1.0, 1.0);
-        _moving["SlipBall"].Position = _slipCenter + new Vector3(slip * 0.023f, slip * slip * 0.005f, 0);
-
-        SetAngle("NeedleRpm", Linear(sim.EngineRpm, 0, 3500));
-        double boost = (sim.ManifoldPressureInHg - 29.92126) * 0.491154;
-        SetAngle("NeedleBoost", Linear(boost, -4, 24));
-        SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0, 150));
-        SetAngle("NeedleOilTemp", Linear(sim.OilC, 0, 120));
-
-        // The sim has one fuel store. Display the full 96 imp gal internal
-        // installation; the XIV's 30/90 gal slipper tanks are not modelled.
-        double fraction = sim.State.FuelKg / sim.Definition.FuelMassKg;
-        SetAngle("NeedleFuel", Linear(Math.Clamp(96 * fraction, 0, 96), 0, 96, -80, 80));
-        if (_fuelPressureLamp is not null)
+        if ((sim.AirframeDamage.EquipmentFailures & EquipmentFailureFlags.Instruments) == 0)
         {
-            // The sim exposes no fuel-pressure channel; proxy the AP 1565TW Fig. 1 warning lamp with engine stopped/low rpm.
-            _fuelPressureLamp.EmissionEnabled = sim.EngineRpm < 300.0;
+            // Use dynamic pressure rather than true airspeed; no pitot compressibility or instrument error.
+            SetAngle("NeedleAirspeed", AirspeedAngle(
+                Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3) * 2.23693629));
+
+            double feet = sim.State.AltitudeMeters * FeetPerMeter;
+            SetAngle("NeedleAltitude", (float)(feet % 1000 / 1000 * 360));
+            SetAngle("NeedleAltitudeThousands", (float)(feet % 10000 / 10000 * 360));
+            SetAngle("NeedleClimb", Linear(sim.State.VelocityEnu.Z * FeetPerMeter * 60, -3000, 3000));
+
+            Basis basis = SimBridge.ToGodot(sim.State.Orientation);
+            float heading = (float?)trueHeadingDegrees ?? Mathf.RadToDeg(Mathf.Atan2(-basis.Z.X, basis.Z.Z));
+            SetAngle("DirectionCard", -heading);
+            SetAngle("CompassCard", -heading);
+            float pitch = Mathf.Asin(Mathf.Clamp(-basis.Z.Y, -1, 1));
+            float roll = Mathf.Atan2(-basis.X.Y, basis.Y.Y);
+            _horizon.SetShaderParameter(HorizonPitchParam, Mathf.Clamp(pitch * 1.35f, -0.8f, 0.8f));
+            _horizon.SetShaderParameter(HorizonRollParam, roll);
+            SetAngle("NeedleTurn", Linear(sim.State.AngularVelocityBody.Z, -0.10472, 0.10472, -45, 45));
+
+            // Sideslip angle is only a proxy for a ball's lateral specific force.
+            float slip = (float)Math.Clamp(sim.Telemetry.BetaRad / 0.14, -1.0, 1.0);
+            _moving["SlipBall"].Position = _slipCenter + new Vector3(slip * 0.023f, slip * slip * 0.005f, 0);
+
+            SetAngle("NeedleRpm", Linear(sim.EngineRpm, 0, 3500));
+            double boost = (sim.ManifoldPressureInHg - 29.92126) * 0.491154;
+            SetAngle("NeedleBoost", Linear(boost, -4, 24));
+            SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0, 150));
+            SetAngle("NeedleOilTemp", Linear(sim.OilC, 0, 120));
+
+            // The sim has one fuel store. Display the full 96 imp gal internal
+            // installation; the XIV's 30/90 gal slipper tanks are not modelled.
+            double fraction = sim.State.FuelKg / sim.Definition.FuelMassKg;
+            SetAngle("NeedleFuel", Linear(Math.Clamp(96 * fraction, 0, 96), 0, 96, -80, 80));
+            if (_fuelPressureLamp is not null)
+            {
+                bool elecOk = (sim.AirframeDamage.EquipmentFailures & EquipmentFailureFlags.Electrical) == 0;
+                _fuelPressureLamp.EmissionEnabled = elecOk && (sim.EngineRpm < 300.0 || sim.EngineFuelStarvedAt(0));
+            }
         }
 
         SpitfireCockpitMotionModel.StickAngles stick =

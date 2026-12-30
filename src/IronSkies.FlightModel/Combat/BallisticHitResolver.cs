@@ -7,7 +7,7 @@ namespace IronSkies.FlightModel.Combat;
 /// Deterministic segment-vs-OBB terminal ballistics solver (ADR-0017 §2, ADR-0020).
 /// Zero allocations; uses <see cref="DeterministicMath"/> only.
 /// </summary>
-public static class BallisticHitResolver
+public static partial class BallisticHitResolver
 {
     private const double RicochetCosThreshold = 0.309; // cos(72 deg) ≈ 0.309
 

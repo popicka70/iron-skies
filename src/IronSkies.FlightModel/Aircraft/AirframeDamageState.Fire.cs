@@ -418,7 +418,7 @@ public sealed partial class AirframeDamageState
         }
 
         EnsureThermalsInitializedFromAmbient();
-        _events |= AirframeDamageEventFlags.FuelTankUllageExplosion;
+        RaiseEvent(AirframeDamageEventFlags.FuelTankUllageExplosion);
         IgniteZone(zone, 0.95, FireClass.FuelTank);
         DetachPart(hostPart);
         _revision++;
@@ -612,11 +612,11 @@ public sealed partial class AirframeDamageState
                     _fireClass[e] = FireClass.None;
                     if (agentRate > 0.0 && agentRate >= blowoutRate)
                     {
-                        _events |= AirframeDamageEventFlags.FireExtinguishedByAgent;
+                        RaiseEvent(AirframeDamageEventFlags.FireExtinguishedByAgent);
                     }
                     else if (blowoutRate > 0.0)
                     {
-                        _events |= AirframeDamageEventFlags.FireExtinguishedByBlowout;
+                        RaiseEvent(AirframeDamageEventFlags.FireExtinguishedByBlowout);
                     }
                     _revision++;
                 }
@@ -735,7 +735,7 @@ public sealed partial class AirframeDamageState
                     _fireClass[MaxEngines + z] = FireClass.None;
                     if (blowoutRate > 0.0)
                     {
-                        _events |= AirframeDamageEventFlags.FireExtinguishedByBlowout;
+                        RaiseEvent(AirframeDamageEventFlags.FireExtinguishedByBlowout);
                     }
                     _revision++;
                 }
@@ -767,6 +767,8 @@ public sealed partial class AirframeDamageState
             _burningMask = newBurning;
             _revision++;
         }
+
+        SyncFluidNibbleRevision();
     }
 
     private double ComputeEngineFireFuelFeed(
@@ -863,7 +865,7 @@ public sealed partial class AirframeDamageState
             _firewallIntegrity[e] = nextFw;
             if (nextFw <= 0.0)
             {
-                _events |= AirframeDamageEventFlags.FirewallBreached;
+                RaiseEvent(AirframeDamageEventFlags.FirewallBreached);
                 int adjZone = AdjacentFuelZoneForEngine(e);
                 if (host == AirframePartId.FuselageFront)
                 {
@@ -1072,7 +1074,7 @@ public sealed partial class AirframeDamageState
                     }
                     else
                     {
-                        _events |= AirframeDamageEventFlags.AmmoCookOff;
+                        RaiseEvent(AirframeDamageEventFlags.AmmoCookOff);
                         _revision++;
                     }
                 }

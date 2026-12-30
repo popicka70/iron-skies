@@ -112,7 +112,6 @@ public sealed partial class HudEnginePanel : Control
     private SuperchargerMode _qScMode = (SuperchargerMode)(-1);
     private int _qAlertCode = int.MinValue;
     private int _qBandCode = int.MinValue;
-    private int _qDamageTagMask = int.MinValue;
     private string _damageStripLine1 = "";
     private string _damageStripLine2 = "";
 
@@ -381,13 +380,19 @@ public sealed partial class HudEnginePanel : Control
             dirty = true;
         }
 
-        int alertCode = ComputeAlertCode(model);
+        bool hasActiveFire = HasUnlatchedActiveFire(sim);
+        int alertCode = ComputeAlertCode(model, hasActiveFire);
         string activeLanguage = LocalizationService.CurrentLanguage;
         if (alertCode != _qAlertCode || !string.Equals(activeLanguage, _cachedLanguage, StringComparison.Ordinal))
         {
             _qAlertCode = alertCode;
             _cachedLanguage = activeLanguage;
-            UpdateAlertBadge(model);
+            UpdateAlertBadge(model, hasActiveFire);
+            dirty = true;
+        }
+
+        if (SyncSystemsBadges(sim, in controls))
+        {
             dirty = true;
         }
 
@@ -408,22 +413,28 @@ public sealed partial class HudEnginePanel : Control
             dirty = true;
         }
 
-        int damageMask = ComputeDamageTagMask(sim, model);
-        if (damageMask != _qDamageTagMask)
+        ulong damageKey = ComputeDamageTagKey(sim, model);
+        if (damageKey != _qDamageTagKey)
         {
-            _qDamageTagMask = damageMask;
-            FormatDamageTagStrip(damageMask);
+            _qDamageTagKey = damageKey;
+            FormatDamageTagStrip(damageKey);
             dirty = true;
         }
 
         if (model.EngineCount > 1)
         {
+            AirframeDamageState af = sim.AirframeDamage;
+            byte extMask = af.EngineExtinguisherActiveMask;
             for (int i = 0; i < model.EngineCount && i < _engineRows.Length; i++)
             {
                 EngineGaugeState eng = model.GetEngine(i);
                 int eRpm = (int)Math.Round(eng.Rpm / 10.0) * 10;
-                bool abnormal = eng.Failed || eng.Feathered || eng.FlamedOut || eng.Windmilling;
-                string status = eng.FlamedOut ? "FLM"
+                bool engFire = af.EngineFireIntensity(i) > 0.05;
+                bool engExt = (extMask & (1 << i)) != 0;
+                bool abnormal = engFire || engExt || eng.Failed || eng.Feathered || eng.FlamedOut || eng.Windmilling;
+                string status = engFire ? "FIRE"
+                    : engExt ? "EXT"
+                    : eng.FlamedOut ? "FLM"
                     : eng.Feathered ? "FTHR"
                     : eng.Windmilling ? "WMIL"
                     : eng.Failed ? "FAIL"
@@ -490,7 +501,7 @@ public sealed partial class HudEnginePanel : Control
 
         if (_model is not null)
         {
-            UpdateAlertBadge(_model);
+            UpdateAlertBadge(_model, _qAlertCode == 11);
         }
 
         if (_hasSnapshot)
@@ -549,7 +560,15 @@ public sealed partial class HudEnginePanel : Control
             SuperchargerStage.Medium => _normalColor,
             _ => _dropTankColor,
         };
-        DrawBadge(rightCursor, 4.0f, _stageBadgeText, stageColor);
+        rightCursor -= DrawBadge(rightCursor, 4.0f, _stageBadgeText, stageColor) + 5.0f;
+        if (_extBadgeText.Length > 0)
+        {
+            rightCursor -= DrawBadge(rightCursor, 4.0f, _extBadgeText, _extBadgeColor) + 5.0f;
+        }
+        if (_fuelSelectorBadgeText.Length > 0)
+        {
+            DrawBadge(rightCursor, 4.0f, _fuelSelectorBadgeText, _cautionColor);
+        }
 
         DrawLine(new Vector2(8.0f, 22.0f), new Vector2(PanelWidth - 8.0f, 22.0f), _dividerColor, 1.0f);
 
@@ -886,9 +905,14 @@ public sealed partial class HudEnginePanel : Control
             Mathf.Max(MarginPx, viewportSize.Y - Size.Y * s - MarginPx));
     }
 
-    private void UpdateAlertBadge(HudEngineGaugeModel m)
+    private void UpdateAlertBadge(HudEngineGaugeModel m, bool hasActiveFire = false)
     {
-        if (m.FlamedOutEngineCount > 0)
+        if (hasActiveFire)
+        {
+            _alertBadgeText = "FIRE";
+            _alertBadgeColor = _dangerColor;
+        }
+        else if (m.FlamedOutEngineCount > 0)
         {
             _alertBadgeText = LocalizationService.Tr("hud.alert.flameout");
             _alertBadgeColor = _dangerColor;
@@ -942,8 +966,9 @@ public sealed partial class HudEnginePanel : Control
         }
     }
 
-    private static int ComputeAlertCode(HudEngineGaugeModel m) =>
-        m.FlamedOutEngineCount > 0 ? 1
+    private static int ComputeAlertCode(HudEngineGaugeModel m, bool hasActiveFire) =>
+        hasActiveFire ? 11
+        : m.FlamedOutEngineCount > 0 ? 1
         : m.FailedEngineCount > 0 ? 2
         : m.IsOverheating ? 3
         : m.IsLowFuel ? 4
@@ -991,82 +1016,15 @@ public sealed partial class HudEnginePanel : Control
         _qScMode = (SuperchargerMode)(-1);
         _qAlertCode = int.MinValue;
         _qBandCode = int.MinValue;
-        _qDamageTagMask = int.MinValue;
+        _qDamageTagKey = ulong.MaxValue;
+        _qFuelSelector = (FuelSelectorMode)byte.MaxValue;
+        _fuelSelectorBadgeText = "";
+        _qExtRem = int.MinValue;
+        _qExtTotal = int.MinValue;
+        _qExtActive = false;
+        _extBadgeText = "";
         _damageStripLine1 = "";
         _damageStripLine2 = "";
-    }
-
-    private const uint WingTailLossMask =
-        (1u << (int)AirframePartId.WingInnerL) | (1u << (int)AirframePartId.WingOuterL)
-        | (1u << (int)AirframePartId.WingInnerR) | (1u << (int)AirframePartId.WingOuterR)
-        | (1u << (int)AirframePartId.TailplaneL) | (1u << (int)AirframePartId.TailplaneR)
-        | (1u << (int)AirframePartId.Fin) | (1u << (int)AirframePartId.FuselageRear)
-        | (1u << (int)AirframePartId.AileronL) | (1u << (int)AirframePartId.AileronR)
-        | (1u << (int)AirframePartId.FlapL) | (1u << (int)AirframePartId.FlapR)
-        | (1u << (int)AirframePartId.ElevatorL) | (1u << (int)AirframePartId.ElevatorR)
-        | (1u << (int)AirframePartId.Rudder);
-
-    private static int ComputeDamageTagMask(AircraftSimulator sim, HudEngineGaugeModel model)
-    {
-        AirframeDamageState af = sim.AirframeDamage;
-        int mask = 0;
-        if (af.ZoneFire(0) > 0.05 || af.ZoneFire(1) > 0.05 || af.ZoneFire(2) > 0.05 || sim.Damage.Fire > 0.15) mask |= 1 << 0;
-        for (int e = 0; e < sim.EngineCount; e++)
-        {
-            if (af.EngineFireIntensity(e) > 0.05) mask |= 1 << 1;
-            if (af.EngineCoolantAt(e) < 0.85) mask |= 1 << 4;
-            if (af.EngineOilAt(e) < 0.85) mask |= 1 << 5;
-        }
-        double activeLeak = af.IsIntact
-            ? (sim.State.FuelKg > 0.0 ? sim.Damage.FuelLeakKgPerSecond : 0.0)
-            : af.EffectiveFuelLeakKgPerSecond(sim.State.FuelKg);
-        if (activeLeak > 0.0) mask |= 1 << 2;
-        if (sim.State.FuelKg <= 0.001) mask |= 1 << 3;
-        if (model.IsOverheating) mask |= 1 << 6;
-        EquipmentFailureFlags eq = af.EquipmentFailures;
-        if ((eq & EquipmentFailureFlags.Electrical) != 0) mask |= 1 << 7;
-        if ((eq & EquipmentFailureFlags.Hydraulics) != 0) mask |= 1 << 8;
-        if ((eq & EquipmentFailureFlags.Instruments) != 0) mask |= 1 << 9;
-        if ((eq & EquipmentFailureFlags.Radio) != 0) mask |= 1 << 10;
-        if ((eq & (EquipmentFailureFlags.GunsLeft | EquipmentFailureFlags.GunsRight | EquipmentFailureFlags.GunsNose)) != 0) mask |= 1 << 11;
-        if ((eq & EquipmentFailureFlags.ControlCables) != 0) mask |= 1 << 12;
-        if ((eq & EquipmentFailureFlags.EngineControls) != 0) mask |= 1 << 13;
-        if ((eq & EquipmentFailureFlags.FuelTransfer) != 0) mask |= 1 << 14;
-        if ((af.DetachedMask & WingTailLossMask) != 0u) mask |= 1 << 15;
-        return mask;
-    }
-
-    private void FormatDamageTagStrip(int mask)
-    {
-        if (mask == 0) { _damageStripLine1 = ""; _damageStripLine2 = ""; return; }
-        _sb.Clear();
-        _sb2.Clear();
-        float maxW = PanelWidth - 20.0f;
-        float sepW = _font is not null ? _font.GetStringSize("  ", HorizontalAlignment.Left, -1, 9).X : 6.0f;
-        float w1 = 0.0f;
-        bool onLine2 = false;
-        void AddLabel(string label)
-        {
-            float lw = _font is not null ? _font.GetStringSize(label, HorizontalAlignment.Left, -1, 9).X : label.Length * 5.6f;
-            if (!onLine2)
-            {
-                if (_sb.Length > 0 && w1 + sepW + lw > maxW) onLine2 = true;
-                else { if (_sb.Length > 0) { _sb.Append("  "); w1 += sepW; } _sb.Append(label); w1 += lw; return; }
-            }
-            if (_sb2.Length > 0) _sb2.Append("  ");
-            _sb2.Append(label);
-        }
-        void Add(int bit, string label) { if ((mask & (1 << bit)) != 0) AddLabel(label); }
-        int fire = mask & 3;
-        if (fire == 3) AddLabel("ENG/FUEL FIRE");
-        else if (fire == 2) AddLabel("ENG FIRE");
-        else if (fire == 1) AddLabel("FIRE");
-        Add(2, "FUEL LEAK"); Add(3, "FUEL EMPTY"); Add(5, "OIL LOSS"); Add(4, "COOLANT LOSS");
-        Add(6, "OVERHEAT"); Add(15, "WING/TAIL LOSS"); Add(7, "ELEC FAIL"); Add(8, "HYD FAIL");
-        Add(9, "INST FAIL"); Add(10, "RADIO OUT"); Add(11, "GUNS JAM"); Add(12, "CABLE DMG");
-        Add(13, "ENG CONTROLS"); Add(14, "FUEL XFER");
-        _damageStripLine1 = _sb.ToString();
-        _damageStripLine2 = _sb2.ToString();
     }
 
     private string LookupPercent(int pct) =>

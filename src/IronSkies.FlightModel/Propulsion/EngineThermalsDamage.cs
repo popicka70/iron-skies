@@ -410,4 +410,65 @@ public sealed partial class EngineModel
             }
         }
     }
+
+    public void CaptureThermalSnapshot(out EngineThermalSnapshot snapshot)
+    {
+        snapshot = new EngineThermalSnapshot
+        {
+            Rpm = _rpm,
+            StartupRemainingSec = _startupRemainingSec,
+            CoolantLevel = CoolantLevel,
+            OilLevel = OilLevel,
+            CoolantC = _coolantC,
+            OilC = _oilC,
+            BoostSeconds = _boostSeconds,
+            TakeoffSeconds = _takeoffSeconds,
+            ThermalWear = _thermalWear,
+            SputterPhase = _sputterPhase,
+            VaporQuality = _vaporQuality,
+            CoolantBoilPointC = _coolantBoilPointC,
+            PendingCoolantBoilOff = _pendingCoolantBoilOff,
+            GovernorRpmFactor = _governorRpmFactor,
+            GovernorEfficiencyScale = _governorEfficiencyScale,
+            LockedPitchFraction = _lockedPitchFraction,
+            ExternalSeized = _externalSeized,
+            SelfSeized = _selfSeized,
+            FuelStarved = _fuelStarved,
+            CoolantBoiling = _coolantBoiling,
+            WasCoolantPressurized = _wasCoolantPressurized,
+            PropGovernorRunaway = _propGovernorRunaway,
+            OilPressureCriticalRaised = _oilPressureCriticalRaised,
+            PropGovernorRunawayRaised = _propGovernorRunawayRaised,
+            PendingEvents = (uint)_pendingEvents,
+        };
+    }
+
+    public void RestoreThermalSnapshot(in EngineThermalSnapshot snapshot)
+    {
+        _rpm = snapshot.Rpm;
+        _startupRemainingSec = snapshot.StartupRemainingSec;
+        CoolantLevel = snapshot.CoolantLevel;
+        OilLevel = snapshot.OilLevel;
+        _coolantC = snapshot.CoolantC;
+        _oilC = snapshot.OilC;
+        _boostSeconds = snapshot.BoostSeconds;
+        _takeoffSeconds = snapshot.TakeoffSeconds;
+        _thermalWear = snapshot.ThermalWear;
+        _sputterPhase = snapshot.SputterPhase;
+        _vaporQuality = snapshot.VaporQuality;
+        _coolantBoilPointC = snapshot.CoolantBoilPointC;
+        _pendingCoolantBoilOff = snapshot.PendingCoolantBoilOff;
+        _governorRpmFactor = snapshot.GovernorRpmFactor;
+        _governorEfficiencyScale = snapshot.GovernorEfficiencyScale;
+        _lockedPitchFraction = snapshot.LockedPitchFraction;
+        _externalSeized = snapshot.ExternalSeized;
+        _selfSeized = snapshot.SelfSeized;
+        _fuelStarved = snapshot.FuelStarved;
+        _coolantBoiling = snapshot.CoolantBoiling;
+        _wasCoolantPressurized = snapshot.WasCoolantPressurized;
+        _propGovernorRunaway = snapshot.PropGovernorRunaway;
+        _oilPressureCriticalRaised = snapshot.OilPressureCriticalRaised;
+        _propGovernorRunawayRaised = snapshot.PropGovernorRunawayRaised;
+        _pendingEvents = (AirframeDamageEventFlags)snapshot.PendingEvents;
+    }
 }

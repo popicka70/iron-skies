@@ -56,7 +56,7 @@ public partial class MultiplayerMain
 
         // The respawned aircraft starts clean, somewhere else: no old damage, no glide from the wreck.
         remote.AwaitingRespawnPose = true;
-        remote.AirframeDamage = new AirframeDamageState(definition.EngineCount);
+        remote.AirframeDamage = CreateRemoteAirframeDamage(definition);
         remote.Interpolator.Reset();
         if (remote.Visual is not { } visual || remote.Smoke is not { } smoke)
         {
@@ -95,6 +95,9 @@ public partial class MultiplayerMain
         if (damage is not null)
         {
             NetProtocol.NetAirframeDamage.PopulateFrom(remote.Current.PlayerId, damage).ApplyTo(sim.AirframeDamage);
+            NetAirframeDamageExt.PopulateFrom(
+                remote.Current.PlayerId, damage, null, DamageExtNetProtocol.AllSectionsMask)
+                .ApplyTo(sim.AirframeDamage);
         }
         sim.Health = 0.0;
 

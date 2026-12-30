@@ -111,9 +111,15 @@ public static class FighterCockpitMotionModel
             LandingLit: f >= 0.85);
     }
 
+    /// <summary>Conversion factor from pounds per square inch (psi) to kgf/cm² (1 psi = 0.070307 kg/cm²).</summary>
+    public const double PsiToKgCm2 = 0.070307;
+
     /// <summary>
     /// Computes physically grounded DB 601/605 oil pressure, fuel supply pressure, and DB 605DC MW-50
-    /// injection feed pressure (all in kg/cm2) for Bf 109 F-2/G-6/K-4 cockpit needles. Zero allocations.
+    /// injection feed pressure (all in kg/cm2) for Bf 109 F-2/G-6/K-4 cockpit needles. When
+    /// <paramref name="oilPressurePsi"/> is finite (live simulator reading from
+    /// <c>EngineOilPressurePsiAt(0)</c>), oil pressure converts directly as <c>psi * 0.070307</c> so
+    /// oil exhaustion drops the needle to <c>0 kg/cm²</c>. Zero allocations.
     /// </summary>
     public static Bf109PressureReadings ComputeBf109Pressures(
         double engineRpm,
@@ -121,7 +127,8 @@ public static class FighterCockpitMotionModel
         double maxRpm,
         double oilC,
         double manifoldPressureInHg,
-        double fuelKg)
+        double fuelKg,
+        double oilPressurePsi = double.NaN)
     {
         double rpm = double.IsFinite(engineRpm) ? Math.Max(0.0, engineRpm) : 0.0;
         if (rpm < 50.0)
@@ -132,9 +139,17 @@ public static class FighterCockpitMotionModel
         double idle = double.IsFinite(idleRpm) && idleRpm > 0.0 ? idleRpm : 600.0;
         double max = double.IsFinite(maxRpm) && maxRpm > idle + 100.0 ? maxRpm : 2800.0;
         double rpmFrac = Math.Clamp((rpm - idle) / (max - idle), 0.0, 1.0);
-        double safeOilC = double.IsFinite(oilC) ? oilC : 70.0;
-        double viscosityFactor = 1.0 + Math.Clamp((65.0 - safeOilC) / 140.0, -0.15, 0.25);
-        float oilPressure = (float)Math.Clamp((3.2 + 5.0 * rpmFrac) * viscosityFactor, 0.0, 12.0);
+        float oilPressure;
+        if (double.IsFinite(oilPressurePsi))
+        {
+            oilPressure = (float)Math.Clamp(Math.Max(0.0, oilPressurePsi) * PsiToKgCm2, 0.0, 12.0);
+        }
+        else
+        {
+            double safeOilC = double.IsFinite(oilC) ? oilC : 70.0;
+            double viscosityFactor = 1.0 + Math.Clamp((65.0 - safeOilC) / 140.0, -0.15, 0.25);
+            oilPressure = (float)Math.Clamp((3.2 + 5.0 * rpmFrac) * viscosityFactor, 0.0, 12.0);
+        }
 
         bool hasFuel = double.IsFinite(fuelKg) && fuelKg > 0.1;
         float fuelPressure = hasFuel

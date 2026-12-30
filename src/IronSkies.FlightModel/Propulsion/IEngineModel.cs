@@ -138,4 +138,72 @@ public interface IEngineModel
     /// negative). Zero without a propeller, and zero once the engine drives it (spec 0070).
     /// </summary>
     double IdlingPropellerDragN(double axialSpeedMs, in AtmosphereSample atmosphere) => 0.0;
+
+    /// <summary>Captures cumulative thermal, fluid, wear, and seizure state without heap allocation (Spec 0160).</summary>
+    void CaptureThermalSnapshot(out EngineThermalSnapshot snapshot)
+    {
+        snapshot = new EngineThermalSnapshot
+        {
+            CoolantLevel = CoolantLevel,
+            OilLevel = OilLevel,
+            CoolantC = CoolantC,
+            OilC = OilC,
+            BoostSeconds = BoostSeconds,
+            ThermalWear = ThermalWear,
+            ExternalSeized = Seized,
+            SelfSeized = SelfSeized,
+            FlamedOut = FlamedOut,
+            FuelStarved = FuelStarved,
+        };
+    }
+
+    /// <summary>Restores cumulative thermal, fluid, wear, and seizure state without heap allocation (Spec 0160).</summary>
+    void RestoreThermalSnapshot(in EngineThermalSnapshot snapshot)
+    {
+        CoolantLevel = snapshot.CoolantLevel;
+        OilLevel = snapshot.OilLevel;
+        Seized = snapshot.ExternalSeized;
+    }
+}
+
+/// <summary>
+/// Pure value-type thermal/lubrication/wear snapshot for one <see cref="IEngineModel"/> used during
+/// client reconciliation replay so unacknowledged sub-steps never double-step wear or overheating (Spec 0160).
+/// </summary>
+public struct EngineThermalSnapshot
+{
+    public double Rpm;
+    public double FilteredThrottle;
+    public double StartupRemainingSec;
+    public double ChamberFraction;
+    public double CoolantLevel;
+    public double OilLevel;
+    public double CoolantC;
+    public double OilC;
+    public double BoostSeconds;
+    public double TakeoffSeconds;
+    public double ThermalWear;
+    public double SputterPhase;
+    public double VaporQuality;
+    public double CoolantBoilPointC;
+    public double PendingCoolantBoilOff;
+    public double GovernorRpmFactor;
+    public double GovernorEfficiencyScale;
+    public double LockedPitchFraction;
+    public double EgtC;
+    public double AbuseSeconds;
+    public double RelightTimer;
+    public double BladeDamage;
+    public bool Started;
+    public bool ExternalSeized;
+    public bool SelfSeized;
+    public bool FlamedOut;
+    public bool FuelStarved;
+    public bool CoolantBoiling;
+    public bool WasCoolantPressurized;
+    public bool PropGovernorRunaway;
+    public bool OilPressureCriticalRaised;
+    public bool PropGovernorRunawayRaised;
+    public bool HypergolicCutoff;
+    public uint PendingEvents;
 }

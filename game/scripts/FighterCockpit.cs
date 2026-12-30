@@ -403,7 +403,7 @@ internal sealed class FighterCockpit
         parent.AddChild(root);
         GD.Print($"[cockpit] {label} 3D panel active");
         var weatherRig = new SpitfireCockpit.CanopyWeatherRig(
-            weatherGlassList.ToArray(), eyePos, updatePassiveLightColor: true);
+            weatherGlassList.ToArray(), eyePos, updatePassiveLightColor: true, cockpitRoot: root);
         MeshInstance3D? BindOptionalControl(string name)
         {
             if (Mesh(name) is not { } node)
@@ -616,6 +616,11 @@ internal sealed class FighterCockpit
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
         SyncCanopyGlassAtmosphere();
         _weatherRig.Update(sim);
+        UpdateMovableControls(sim, controls);
+        if ((sim.AirframeDamage.EquipmentFailures & EquipmentFailureFlags.Instruments) != 0)
+        {
+            return;
+        }
 
         bool us = _fit is Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Airacobra or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator;
         bool typhoon = _fit == Fit.Typhoon;
@@ -677,7 +682,6 @@ internal sealed class FighterCockpit
         {
             _gearDown.EmissionEnabled = sim.GearPosition >= 0.995;
         }
-        UpdateMovableControls(sim, controls);
         if (_fit == Fit.Ar234)
         {
             // Jumo 004B tachometers: high range 3000-15000 rpm on the main scale (low range 400-2000 rpm).
@@ -858,7 +862,8 @@ internal sealed class FighterCockpit
                 FighterCockpitMotionModel.Bf109PressureReadings press =
                     FighterCockpitMotionModel.ComputeBf109Pressures(
                         sim.EngineRpm, sim.Definition.IdleRpm, sim.Definition.MaxRpm,
-                        sim.OilC, sim.ManifoldPressureInHg, sim.State.FuelKg);
+                        sim.OilC, sim.ManifoldPressureInHg, sim.State.FuelKg,
+                        sim.EngineOilPressurePsiAt(0));
                 if (_moving.ContainsKey("NeedlePressureOil"))
                 {
                     SetAngle("NeedlePressureOil", Linear(press.OilPressureKgCm2, 0.0, 12.0));

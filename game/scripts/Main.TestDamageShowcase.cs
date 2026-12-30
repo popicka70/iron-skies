@@ -509,9 +509,10 @@ public partial class Main : Node3D
                 break;
             }
         }
+        Vec3 worldCenter = sim.State.Position + sim.State.Orientation.Rotate(center);
         var proj = new Projectile
         {
-            Position = sim.State.Position + center,
+            Position = worldCenter,
             Velocity = new Vec3(0.0, 0.0, -fallbackMuzzleMs),
             MuzzleSpeedMs = fallbackMuzzleMs,
             Damage = fallbackDmg,
@@ -535,8 +536,8 @@ public partial class Main : Node3D
         }
         var rng = new DeterministicRandom(0x0071_BB99UL);
         BallisticHitResolver.ResolveProjectileHit(
-            sim.State.Position + center + new Vec3(0.0, 0.0, 3.0),
-            sim.State.Position + center + new Vec3(0.0, 0.0, -3.0),
+            worldCenter + new Vec3(0.0, 0.0, 3.0),
+            worldCenter + new Vec3(0.0, 0.0, -3.0),
             proj, sim.State.Position, sim.State.Orientation,
             sim.HitboxLayout, sim.AirframeDamage, ref rng, out _);
         return 1.0 - sim.AirframeDamage.GetIntegrity(AirframePartId.WingInnerL);

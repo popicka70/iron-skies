@@ -201,4 +201,59 @@ public sealed class DamageModel
         double fromEngine = engineDamage > 0.85 ? (engineDamage - 0.85) / 0.15 : 0.0;
         return DeterministicMath.Clamp(System.Math.Max(fromFuel, fromEngine), 0.0, 1.0);
     }
+
+    public void CaptureSnapshot(out DamageModelSnapshot snapshot)
+    {
+        snapshot = new DamageModelSnapshot
+        {
+            RawEngine = _engine,
+            RawControl = _control,
+            RawFuel = _fuel,
+            Fire = _fire,
+            StructuralFraction = StructuralFraction,
+            EngineDamage = EngineDamage,
+            ControlDamage = ControlDamage,
+            FuelDamage = FuelDamage,
+            EnginePowerScale = EnginePowerScale,
+            ControlScale = ControlScale,
+            FuelLeakKgPerSecond = FuelLeakKgPerSecond,
+            Smoke = Smoke,
+            RollBias = RollBias,
+        };
+    }
+
+    public void RestoreSnapshot(in DamageModelSnapshot snapshot)
+    {
+        _engine = snapshot.RawEngine;
+        _control = snapshot.RawControl;
+        _fuel = snapshot.RawFuel;
+        _fire = snapshot.Fire;
+        StructuralFraction = snapshot.StructuralFraction;
+        EngineDamage = snapshot.EngineDamage;
+        ControlDamage = snapshot.ControlDamage;
+        FuelDamage = snapshot.FuelDamage;
+        EnginePowerScale = snapshot.EnginePowerScale;
+        ControlScale = snapshot.ControlScale;
+        FuelLeakKgPerSecond = snapshot.FuelLeakKgPerSecond;
+        Smoke = snapshot.Smoke;
+        RollBias = snapshot.RollBias;
+    }
+}
+
+/// <summary>Zero-allocation snapshot of legacy <see cref="DamageModel"/> scalar damage &amp; fire state.</summary>
+public struct DamageModelSnapshot
+{
+    public double RawEngine;
+    public double RawControl;
+    public double RawFuel;
+    public double Fire;
+    public double StructuralFraction;
+    public double EngineDamage;
+    public double ControlDamage;
+    public double FuelDamage;
+    public double EnginePowerScale;
+    public double ControlScale;
+    public double FuelLeakKgPerSecond;
+    public double Smoke;
+    public double RollBias;
 }

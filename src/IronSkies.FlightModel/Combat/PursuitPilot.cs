@@ -31,6 +31,7 @@ public sealed class PursuitPilot
 
     private Mode _mode = Mode.Attack;
     private double _extendSeconds;
+    private AiDamageResponseState _damageState;
 
     /// <summary>Legacy all-seeing pilot.</summary>
     public PursuitPilot()
@@ -56,6 +57,93 @@ public sealed class PursuitPilot
 
     /// <summary>True while a perceiving pilot has no idea where the target is.</summary>
     public bool Searching { get; private set; }
+
+    /// <summary>Optional homeward ENU direction vector used when <see cref="RtbDamaged"/> latches (Spec 0160).</summary>
+    public Vec3? HomeDirectionEnu { get; set; }
+
+    /// <summary>True once severe engine, fluid, fire, structural, or control damage latches RTB (Spec 0160).</summary>
+    public bool RtbDamaged => _damageState.RtbLatched;
+
+    /// <summary>True when airframe/cockpit damage is unrecoverable and the pilot signals bailout (Spec 0160).</summary>
+    public bool BailoutRequested => _damageState.BailoutRequested;
+
+    /// <summary>Bitmask (bits 0..3) of multi-engine propellers commanded feathered by damage response (Spec 0160).</summary>
+    public byte DesiredFeatherMask => _damageState.LatchedFeatherMask;
+
+    /// <summary>
+    /// Simulator-aware overload enabling full damage-aware thermal/leak mitigation, fire countermeasures,
+    /// structural/flutter envelope protection, RTB latching, and bailout signaling strictly through
+    /// <see cref="Controls"/> (ADR-0068 Pillar 5, Spec 0160; zero heap allocations).
+    /// </summary>
+    public Controls Compute(
+        AircraftSimulator selfSim,
+        AircraftState target,
+        double dt,
+        Vec3? localDisplacement = null,
+        Vec3? sunDirection = null,
+        ILineOfSightQuery? lineOfSight = null)
+    {
+        AiDamageAssessment damage = AiDamageResponse.Assess(selfSim);
+        AiDamageResponse.UpdateStateAndActuateFeather(selfSim, in damage, ref _damageState);
+
+        if (!damage.HasAnyDamage && !_damageState.RtbLatched && !_damageState.BailoutRequested)
+        {
+            return Compute(
+                selfSim.State,
+                target,
+                dt,
+                localDisplacement,
+                selfSim.Telemetry.LoadFactorG,
+                sunDirection,
+                lineOfSight,
+                pilotWounded: false);
+        }
+
+        AircraftState selfState = selfSim.State;
+        Vec3 toTarget = localDisplacement ?? (target.Position - selfState.Position);
+        if (Perception is not null)
+        {
+            Perception.Update(
+                selfState,
+                selfSim.Telemetry.LoadFactorG,
+                toTarget,
+                target.VelocityEnu,
+                dt,
+                sunDirection,
+                lineOfSight,
+                damage.PilotWounded);
+            PerceivedContact contact = Perception.Contact;
+            Searching = !contact.Known;
+            DistanceMeters = contact.Known ? contact.RelativePosition.Length : double.PositiveInfinity;
+        }
+        else
+        {
+            Searching = false;
+            DistanceMeters = toTarget.Length;
+        }
+
+        if (_damageState.BailoutRequested || _damageState.RtbLatched || damage.AnyFire)
+        {
+            FireRequested = false;
+            _mode = Mode.Extend;
+            DesiredBankRad = 0.0;
+            Vec3 homeDir = HomeDirectionEnu ?? (toTarget.LengthSquared > 1.0 ? -toTarget : Vec3.UnitX);
+            return AiDamageResponse.ComputeDamagedFlightControls(selfSim, in damage, ref _damageState, homeDir);
+        }
+
+        Controls baseControls = Compute(
+            selfState,
+            target,
+            dt,
+            localDisplacement,
+            selfSim.Telemetry.LoadFactorG,
+            sunDirection,
+            lineOfSight,
+            damage.PilotWounded);
+        Controls guarded = AiDamageResponse.ApplySafetyAndCountermeasures(selfSim, baseControls, in damage, ref _damageState);
+        FireRequested = guarded.Fire;
+        return guarded;
+    }
 
     /// <param name="self">Own state.</param>
     /// <param name="target">True target state (perception decides what the pilot learns of it).</param>

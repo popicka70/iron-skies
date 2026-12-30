@@ -495,39 +495,6 @@ public sealed partial class NetworkServer
         return idx;
     }
 
-    private void BroadcastOnlineAiAirframeDamage(int humanCount)
-    {
-        for (int i = 0; i < _onlineAiAircraft.Count; i++)
-        {
-            OnlineAiAircraft ai = _onlineAiAircraft[i];
-            if (ai.Sim.AirframeDamage.Revision != ai.LastBroadcastDamageRev)
-            {
-                ai.LastBroadcastDamageRev = ai.Sim.AirframeDamage.Revision;
-                var frame = NetProtocol.NetAirframeDamage.PopulateFrom(ai.Id, ai.Sim.AirframeDamage);
-                byte[] pkt = NetProtocol.EncodeAirframeDamage(frame);
-                for (int r = 0; r < humanCount; r++)
-                {
-                    _multiplayer.SendBytes(pkt, (int)_broadcastPeerIds[r], MultiplayerPeer.TransferModeEnum.Reliable, 0);
-                    _bytesThisSecond += pkt.Length;
-                }
-            }
-            ai.PendingPriorityEvent = false;
-        }
-    }
-
-    private void SendActiveOnlineAiAirframeDamageToPeer(long peerId)
-    {
-        for (int i = 0; i < _onlineAiAircraft.Count; i++)
-        {
-            OnlineAiAircraft ai = _onlineAiAircraft[i];
-            if (ai.Sim.AirframeDamage.Revision == 0) continue;
-            var frame = NetProtocol.NetAirframeDamage.PopulateFrom(ai.Id, ai.Sim.AirframeDamage);
-            byte[] pkt = NetProtocol.EncodeAirframeDamage(frame);
-            _multiplayer.SendBytes(pkt, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
-            _bytesThisSecond += pkt.Length;
-        }
-    }
-
     private void AppendOnlineAiGlobeEntities(Vec3 anchor, List<NetGlobeEntity> entities)
     {
         double maxDistSq = RelevanceMeters * RelevanceMeters;
@@ -897,7 +864,7 @@ public sealed partial class NetworkServer
             if (ai.LearnedPilot is not null)
                 return ai.LearnedPilot.Compute(ai.Sim, enemyState, SimFixedStepSeconds, localDisp, _cachedAiSunDir, cloudSight);
             if (ai.PursuitPilot is not null)
-                return ai.PursuitPilot.Compute(ai.Sim.State, enemyState, SimFixedStepSeconds, localDisp, ai.Sim.Telemetry.LoadFactorG, _cachedAiSunDir, cloudSight, ai.Sim.AirframeDamage.Pilot == PilotCondition.Wounded);
+                return ai.PursuitPilot.Compute(ai.Sim, enemyState, SimFixedStepSeconds, localDisp, _cachedAiSunDir, cloudSight);
         }
 
         OnlineAiFlight? flight = FindAiFlight(ai.FlightId);
@@ -928,12 +895,12 @@ public sealed partial class NetworkServer
         if (ai.Globe is { } gf)
         {
             var geodetic = GlobeGeodesy.Geodetic.FromDegrees(wp.Lat, wp.Lon, wp.AltitudeM);
-            return ai.NavPilot.Compute(ai.Sim.State, GlobeNavigation.Encode(geodetic), SimFixedStepSeconds, gf.GridNavigationTo(geodetic));
+            return ai.NavPilot.Compute(ai.Sim, GlobeNavigation.Encode(geodetic), SimFixedStepSeconds, gf.GridNavigationTo(geodetic));
         }
 
         TerrainOrigin origin = GlobeOrigin ?? DefaultWeatherOrigin;
         GlobeGeodesy.Utm utm = GlobeGeodesy.Project(GlobeGeodesy.Geodetic.FromDegrees(wp.Lat, wp.Lon));
-        return ai.NavPilot.Compute(ai.Sim.State, new Vec3(utm.East - origin.Easting, utm.North - origin.Northing, wp.AltitudeM), SimFixedStepSeconds);
+        return ai.NavPilot.Compute(ai.Sim, new Vec3(utm.East - origin.Easting, utm.North - origin.Northing, wp.AltitudeM), SimFixedStepSeconds);
     }
 
     private bool TryResolveEnemyTarget(OnlineAiAircraft ai, out AircraftState? state, out Vec3 worldPos)

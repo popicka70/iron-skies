@@ -27,6 +27,7 @@ public sealed partial class AirframeDamageState
 
     private byte _engineControlsStuckMask;
     private AirframeDamageEventFlags _events;
+    private AirframeDamageEventFlags _pendingAudioEvents;
     private StructuralArchetype _structuralArchetype = StructuralArchetype.SingleSparMetal;
     private bool _davisWingOverride;
     private ControlLinkageKind _linkageKind = ControlLinkageKind.Cable;
@@ -56,7 +57,16 @@ public sealed partial class AirframeDamageState
         if (flags != AirframeDamageEventFlags.None)
         {
             _events |= flags;
+            _pendingAudioEvents |= flags;
         }
+    }
+
+    /// <summary>Returns and clears audio-only event cues without disturbing latched <see cref="Events"/> (Spec 0160).</summary>
+    public AirframeDamageEventFlags ConsumeAudioEvents()
+    {
+        AirframeDamageEventFlags current = _pendingAudioEvents;
+        _pendingAudioEvents = AirframeDamageEventFlags.None;
+        return current;
     }
 
     /// <summary>Returns all currently raised event flags and clears them (zero allocations).</summary>
@@ -64,11 +74,16 @@ public sealed partial class AirframeDamageState
     {
         AirframeDamageEventFlags current = _events;
         _events = AirframeDamageEventFlags.None;
+        _pendingAudioEvents = AirframeDamageEventFlags.None;
         return current;
     }
 
     /// <summary>Clears all latched simulation event flags.</summary>
-    public void ClearEvents() => _events = AirframeDamageEventFlags.None;
+    public void ClearEvents()
+    {
+        _events = AirframeDamageEventFlags.None;
+        _pendingAudioEvents = AirframeDamageEventFlags.None;
+    }
 
     private void ResetControlsAndStructure()
     {
@@ -99,6 +114,7 @@ public sealed partial class AirframeDamageState
         }
         _engineControlsStuckMask = 0;
         _events = AirframeDamageEventFlags.None;
+        _pendingAudioEvents = AirframeDamageEventFlags.None;
     }
 
     /// <summary>Configures structural archetype, Davis override, linkage kind, and initial cable redundancy.</summary>
@@ -244,7 +260,7 @@ public sealed partial class AirframeDamageState
             if (_runRedundancy[idx] > 1)
             {
                 _runRedundancy[idx]--;
-                _events |= AirframeDamageEventFlags.CableSnapped;
+                RaiseEvent(AirframeDamageEventFlags.CableSnapped);
                 _revision++;
                 return;
             }
@@ -252,7 +268,7 @@ public sealed partial class AirframeDamageState
             _runRedundancy[idx] = 0;
             _controlRunState[idx] = ControlLinkageState.Severed;
             _controlRunTravelCap[idx] = 0.0;
-            _events |= AirframeDamageEventFlags.CableSnapped;
+            RaiseEvent(AirframeDamageEventFlags.CableSnapped);
             ApplySeveredRunToSurfaces(axis);
             _equipmentFailures |= EquipmentFailureFlags.ControlCables;
             _revision++;

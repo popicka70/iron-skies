@@ -469,4 +469,47 @@ public sealed class JetEngineModel : IEngineModel
             _relightTimer = 0.0;
         }
     }
+
+    public void CaptureThermalSnapshot(out EngineThermalSnapshot snapshot)
+    {
+        snapshot = new EngineThermalSnapshot
+        {
+            Rpm = _rpm,
+            FilteredThrottle = _filteredThrottle,
+            StartupRemainingSec = _startupRemainingSec,
+            Started = _started,
+            CoolantLevel = CoolantLevel,
+            OilLevel = OilLevel,
+            EgtC = _egtC,
+            AbuseSeconds = _abuseSeconds,
+            ThermalWear = _thermalWear,
+            RelightTimer = _relightTimer,
+            BladeDamage = _bladeDamage,
+            ExternalSeized = _externalSeized,
+            SelfSeized = _selfSeized,
+            FlamedOut = _flamedOut,
+            FuelStarved = _fuelStarved,
+            PendingEvents = (uint)_pendingEvents,
+        };
+    }
+
+    public void RestoreThermalSnapshot(in EngineThermalSnapshot snapshot)
+    {
+        _rpm = snapshot.Rpm;
+        _filteredThrottle = snapshot.FilteredThrottle;
+        _startupRemainingSec = snapshot.StartupRemainingSec;
+        _started = snapshot.Started;
+        CoolantLevel = snapshot.CoolantLevel;
+        OilLevel = snapshot.OilLevel;
+        _egtC = snapshot.EgtC;
+        _abuseSeconds = snapshot.AbuseSeconds;
+        _thermalWear = snapshot.ThermalWear;
+        _relightTimer = snapshot.RelightTimer;
+        _bladeDamage = snapshot.BladeDamage;
+        _externalSeized = snapshot.ExternalSeized;
+        _selfSeized = snapshot.SelfSeized;
+        _flamedOut = snapshot.FlamedOut;
+        _fuelStarved = snapshot.FuelStarved;
+        _pendingEvents = (AirframeDamageEventFlags)snapshot.PendingEvents;
+    }
 }

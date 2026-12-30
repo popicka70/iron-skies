@@ -6,7 +6,7 @@ render_mode cull_disabled, shadows_disabled;
 #include "res://assets/shaders/atmosphere.gdshaderinc"
 
 // Shared fleet interior canopy, armoured windscreen, and instrument cover glass shader
-// (Spec 0080 / 0134). Replaces flat unshaded tint with true dielectric Schlick Fresnel
+// (Spec 0080 / 0134). Protected project-original shader (ADR-0015). Replaces flat unshaded tint with true dielectric Schlick Fresnel
 // sky/horizon/sun/moon reflections, sun-facing fine Perspex micro-scratches, chamfered
 // green-cyan laminated armour borders, glossy gauge cover optics, and full weather FX.
 
@@ -41,6 +41,7 @@ uniform float weather_rain = 0.0;
 uniform float weather_stretch = 0.0;
 uniform float weather_frost = 0.0;
 uniform float weather_cloud_mist = 0.0;
+uniform float weather_oil = 0.0;
 uniform float weather_flash = 0.0;
 uniform float weather_time = 0.0;
 uniform vec2 weather_flow = vec2(0.0);
@@ -211,7 +212,7 @@ void fragment() {
 		0.0,
 		glass_mode == 2 ? 0.24 : 0.42);
 
-	if (glass_mode != 2 && (weather_rain > 0.001 || weather_frost > 0.001 || weather_cloud_mist > 0.001)) {
+	if (glass_mode != 2 && (weather_rain > 0.001 || weather_frost > 0.001 || weather_cloud_mist > 0.001 || weather_oil > 0.001)) {
 		float night_dim = mix(1.0, 0.24, env_night);
 		vec3 wx_sky = mix(sky_horizon, weather_light_color * 1.10, 0.45) * night_dim;
 		vec3 wx_flash_col = vec3(0.86, 0.93, 1.00) * weather_flash;
@@ -283,6 +284,25 @@ void fragment() {
 				ROUGHNESS = mix(ROUGHNESS, 0.36, clamp(mist * 0.70, 0.0, 0.60));
 				final_alpha = clamp(final_alpha + mist * 0.16, 0.0, 0.28);
 				final_emission = mix(final_emission, mist_col * 0.28, clamp(mist * 0.40, 0.0, 0.35));
+			}
+		}
+
+		if (weather_oil > 0.001) {
+			vec4 oil_fx = wx_eval_oil_3d(
+				vertex_local, weather_eye_ref, weather_oil, weather_stretch, weather_flow, weather_time);
+			float oil_cov = clamp(oil_fx.x, 0.0, 1.0);
+			if (oil_cov > 0.004) {
+				float oil_core = clamp(oil_fx.y, 0.0, 1.0);
+				float oil_amber = clamp(oil_fx.z, 0.0, 1.0);
+				float oil_sheen = clamp(oil_fx.w, 0.0, 1.0);
+				vec3 oil_col = mix(vec3(0.15, 0.075, 0.018), vec3(0.022, 0.013, 0.006), oil_core);
+				ALBEDO = mix(ALBEDO, oil_col, clamp(oil_cov * 0.96, 0.0, 0.96));
+				ROUGHNESS = mix(ROUGHNESS, 0.14, oil_cov * 0.80);
+				final_emission *= (1.0 - oil_cov * 0.78);
+				final_emission += (wx_sky * 0.30 + env_sun_color * 0.14 * night_dim) * oil_sheen
+					+ vec3(0.12, 0.055, 0.012) * oil_amber * (0.28 + 0.50 * night_dim);
+				float oil_alpha = oil_cov * (0.58 + 0.34 * oil_core);
+				final_alpha = clamp(max(final_alpha, oil_alpha), 0.0, 0.94);
 			}
 		}
 	}

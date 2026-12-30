@@ -132,6 +132,7 @@ public sealed partial class StoreSystem
     private bool _lastFireRockets;
     private bool _trainActive;
     private double _trainCountdown;
+    private DeterministicRandom _blastRng = new(0x5708_B1A5_7160_0001UL);
 
     /// <summary>Number of stations still carrying at least one store.</summary>
     public int RemainingStations
@@ -1103,10 +1104,23 @@ public sealed partial class StoreSystem
 
             // Linear falloff: full damage at the centre, zero at the radius.
             double falloff = 1.0 - distance / radius;
-            target.Health -= maxDamage * falloff;
-            if (target.Health < 0.0)
+            if (target.HitboxLayout is { } layout && target.AirframeDamage is { } af)
             {
-                target.Health = 0.0;
+                Vec3 blastPosBody = target.Orientation.InverseRotate(store.Position - target.Position);
+                BallisticHitResolver.ApplyBlastShrapnel(
+                    layout, af, blastPosBody, store.Store.ExplosiveMassKg, distance, radius,
+                    ref _blastRng, target.Stores, incendiary: true);
+                double scalarHealth = DeterministicMath.Max(0.0, target.Health - maxDamage * falloff);
+                double derivedHealth = af.DerivedHealthFraction() * target.MaxHealth;
+                target.Health = DeterministicMath.Min(derivedHealth, scalarHealth);
+            }
+            else
+            {
+                target.Health -= maxDamage * falloff;
+                if (target.Health < 0.0)
+                {
+                    target.Health = 0.0;
+                }
             }
         }
 

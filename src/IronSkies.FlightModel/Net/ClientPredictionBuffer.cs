@@ -244,9 +244,9 @@ public static class LocalReconciliationPolicy
         return 2.0 * DeterministicMath.Acos(dot);
     }
 
-    /// <summary>Strips one-shot weapon/store triggers before replaying physics controls on a rewind.</summary>
+    /// <summary>Strips one-shot weapon/store/extinguisher triggers before replaying physics controls on a rewind.</summary>
     public static Controls StripCombatSideEffects(in Controls controls) =>
-        controls with { Fire = false, Release = false, Jettison = false };
+        controls with { Fire = false, Release = false, Jettison = false, Extinguish = false, EngineExtinguishMask = 0 };
 }
 
 /// <summary>

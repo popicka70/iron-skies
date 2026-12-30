@@ -254,4 +254,35 @@ public sealed partial class StoreSystem
         slot.EffectiveFuzeDelay = 0.0;
         slot.FuzeDelay = 0.0;
     }
+
+    public const int MaxDropTankSnapshotStations = 16;
+
+    /// <summary>Captures attached drop-tank fuel/leak/fire state for reconciliation replay (0 B alloc).</summary>
+    public int CaptureDropTankSnapshot(
+        Span<double> fuelKg, Span<double> leakCm2, Span<bool> burning)
+    {
+        int n = System.Math.Min(_stations.Count, System.Math.Min(fuelKg.Length, System.Math.Min(leakCm2.Length, burning.Length)));
+        for (int i = 0; i < n; i++)
+        {
+            Station s = _stations[i];
+            fuelKg[i] = s.FuelRemainingKg;
+            leakCm2[i] = s.DropTankLeakAreaCm2;
+            burning[i] = s.DropTankBurning;
+        }
+        return n;
+    }
+
+    /// <summary>Restores attached drop-tank fuel/leak/fire state after reconciliation replay (0 B alloc).</summary>
+    public void RestoreDropTankSnapshot(
+        int count, ReadOnlySpan<double> fuelKg, ReadOnlySpan<double> leakCm2, ReadOnlySpan<bool> burning)
+    {
+        int n = System.Math.Min(count, _stations.Count);
+        for (int i = 0; i < n; i++)
+        {
+            Station s = _stations[i];
+            s.FuelRemainingKg = fuelKg[i];
+            s.DropTankLeakAreaCm2 = leakCm2[i];
+            s.DropTankBurning = burning[i];
+        }
+    }
 }

@@ -33,10 +33,13 @@ public sealed partial class AircraftVisual : Node3D
     private readonly record struct SavedSurfaceMaterial(MeshInstance3D Mesh, int SurfaceIndex, Material? Original);
 
     private AirframeDamageState? _cachedDamageState;
+    private readonly double[] _remoteJammedDeflections = new double[AirframeDamageState.MovableSurfaceCount];
+    private bool _hasRemoteJammedOverrides;
     private ushort _uploadedDamageRevision = ushort.MaxValue;
+    private ushort _uploadedExtRevision = ushort.MaxValue;
     private bool _hasUploadedDamage;
     private double _damageTimeSec, _damageSpeedMs;
-    private double _lastExternalFlap, _lastExternalGear = 1.0;
+    private double _lastExternalRpm, _lastExternalFlap, _lastExternalGear = 1.0;
     private bool _electricalFailed, _instrumentsFailed;
     private ShaderMaterial? _reflectorSightMat;
     private Node3D? _reflectorLookupRoot;
@@ -76,9 +79,13 @@ public sealed partial class AircraftVisual : Node3D
         AirframePartId part, double commandedNormalized, float maxDeflectionDeg, float droopBiasDeg)
     {
         AirframeDamageState dmg = _cachedDamageState!;
+        int surfIdx = AirframePartHierarchy.MovableSurfaceIndex(part);
+        double jammedDefl = _hasRemoteJammedOverrides && (uint)surfIdx < (uint)_remoteJammedDeflections.Length
+            ? _remoteJammedDeflections[surfIdx]
+            : dmg.JammedDeflection(part);
         return AirframeDamageVisualModel.ComputeSurfaceState(
             part, dmg.DetachedMask, dmg.JammedMask, dmg.FreeFloatingMask,
-            commandedNormalized, dmg.JammedDeflection(part), maxDeflectionDeg,
+            commandedNormalized, jammedDefl, maxDeflectionDeg,
             _damageSpeedMs, _damageTimeSec, droopBiasDeg);
     }
 
@@ -141,7 +148,10 @@ public sealed partial class AircraftVisual : Node3D
     private void ClearDamageVisualState()
     {
         _cachedDamageState = null;
+        _hasRemoteJammedOverrides = false;
+        Array.Clear(_remoteJammedDeflections);
         _uploadedDamageRevision = ushort.MaxValue;
+        _uploadedExtRevision = ushort.MaxValue;
         _hasUploadedDamage = false;
         UpdateEquipmentFailureFlags(null);
         _damageTimeSec = 0.0;
@@ -203,9 +213,11 @@ public sealed partial class AircraftVisual : Node3D
         EnsureFractureBounds(hitboxLayout);
         EnsureFractureMaterialsInstalled();
 
-        if (!_hasUploadedDamage || damage.Revision != _uploadedDamageRevision)
+        if (!_hasUploadedDamage || damage.Revision != _uploadedDamageRevision || damage.ExtRevision != _uploadedExtRevision)
         {
-            _uploadedDamageRevision = damage.Revision; _hasUploadedDamage = true;
+            _uploadedDamageRevision = damage.Revision;
+            _uploadedExtRevision = damage.ExtRevision;
+            _hasUploadedDamage = true;
             UploadDamageShaderUniforms(damage); SyncBreakStubs(damage.DetachedMask);
             SyncLostMeshes(damage.DetachedMask);
         }
@@ -272,16 +284,54 @@ public sealed partial class AircraftVisual : Node3D
     private void ApplyRemoteDetachedAndSurfaceOverrides(double flapPosition, double gearPosition)
     {
         if (_cachedDamageState is null || _cachedDamageState.IsIntact) return;
+        Span<double> jammed = stackalloc double[AirframeDamageState.MovableSurfaceCount];
+        for (int i = 0; i < AirframeDamageState.MovableSurfaceCount; i++)
+        {
+            jammed[i] = _cachedDamageState.JammedDeflection(AirframePartHierarchy.MovableSurfacePart(i));
+        }
+        ApplyRemoteDetachedAndSurfaceOverrides(flapPosition, gearPosition, jammed);
+    }
+
+    public void ApplyRemoteDetachedAndSurfaceOverrides(
+        double flapPosition, double gearPosition, ReadOnlySpan<double> jammedDeflections)
+    {
+        if (_cachedDamageState is null || _cachedDamageState.IsIntact) return;
+        int copyCount = Math.Min(jammedDeflections.Length, _remoteJammedDeflections.Length);
+        for (int i = 0; i < copyCount; i++)
+        {
+            _remoteJammedDeflections[i] = jammedDeflections[i];
+        }
+        for (int i = copyCount; i < _remoteJammedDeflections.Length; i++)
+        {
+            _remoteJammedDeflections[i] = 0.0;
+        }
+        _hasRemoteJammedOverrides = copyCount > 0;
+
         if (_useShowcaseExterior)
         {
             UpdateShowcaseExterior(0.0, 0.0, 0.0, flapPosition, gearPosition, 70.0, false,
-                _damageSpeedMs, 0.0, 0.0, false, 0.5, 0.0,
+                _damageSpeedMs, 0.0, _lastExternalRpm, false, 0.5, 0.0,
                 SpitfireExteriorMotionModel.StandingWheelLoadN, SpitfireExteriorMotionModel.StandingWheelLoadN, 0.0, 0.0);
         }
         else if (_useFleetLivingExterior)
         {
             UpdateFleetLivingExterior(0.0, 0.0, 0.0, flapPosition, gearPosition, 70.0, false,
-                _damageSpeedMs, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0);
+                _damageSpeedMs, 0.0, _lastExternalRpm, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0);
+        }
+        else
+        {
+            if (_flapLeft is not null && IsSurfaceDamaged(AirframePartId.FlapL))
+            {
+                var st = EvalSurfaceVisual(AirframePartId.FlapL, flapPosition, 45.0f, 0.0f);
+                _flapLeft.Visible = st.Visible;
+                _flapLeft.Rotation = new Vector3(Mathf.DegToRad(-st.DeflectionDeg), 0.0f, 0.0f);
+            }
+            if (_flapRight is not null && IsSurfaceDamaged(AirframePartId.FlapR))
+            {
+                var st = EvalSurfaceVisual(AirframePartId.FlapR, flapPosition, 45.0f, 0.0f);
+                _flapRight.Visible = st.Visible;
+                _flapRight.Rotation = new Vector3(Mathf.DegToRad(-st.DeflectionDeg), 0.0f, 0.0f);
+            }
         }
     }
 

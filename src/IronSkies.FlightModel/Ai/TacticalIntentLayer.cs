@@ -33,6 +33,7 @@ public sealed class TacticalIntentLayer
     private int _ticksUntilUpdate;
     private double _extendSecondsRemaining;
     private bool _rtbLatched;
+    private AiDamageResponseState _damageState;
 
     public TacticalIntentLayer(
         int updateIntervalTicks = DefaultUpdateIntervalTicks,
@@ -45,6 +46,8 @@ public sealed class TacticalIntentLayer
     public int UpdateIntervalTicks { get; }
     public Vec3? HomeDirectionEnu { get; set; }
     public TacticalIntent CurrentIntent { get; private set; } = TacticalIntent.Search;
+    public bool BailoutRequested => _damageState.BailoutRequested;
+    public byte DesiredFeatherMask => _damageState.LatchedFeatherMask;
 
     /// <summary>Resets latched intent timers for a fresh sortie.</summary>
     public void Reset()
@@ -52,7 +55,70 @@ public sealed class TacticalIntentLayer
         _ticksUntilUpdate = 0;
         _extendSecondsRemaining = 0.0;
         _rtbLatched = false;
+        _damageState.Reset();
         CurrentIntent = TacticalIntent.Search;
+    }
+
+    /// <summary>
+    /// Simulator-aware update evaluating ALL engines <c>0..EngineCount-1</c>, coolant/oil leaks,
+    /// active fires, control jams/severs, structural/flutter limits, and cockpit breaches (Spec 0160).
+    /// Zero heap allocations.
+    /// </summary>
+    public bool Update(AircraftSimulator selfSim, in PerceivedContact contact, double dt)
+    {
+        AiDamageAssessment damage = AiDamageResponse.Assess(selfSim);
+        AiDamageResponse.UpdateStateAndActuateFeather(selfSim, in damage, ref _damageState);
+
+        if (_extendSecondsRemaining > 0.0)
+        {
+            _extendSecondsRemaining = DeterministicMath.Max(0.0, _extendSecondsRemaining - dt);
+        }
+
+        // Immediate reaction on active fire, unrecoverable breach, or newly triggered RTB damage.
+        bool urgentDamage = damage.AnyFire || damage.Unrecoverable || (damage.ShouldRtb && !_rtbLatched);
+        if (_ticksUntilUpdate <= 0 || urgentDamage)
+        {
+            AircraftState selfState = selfSim.State;
+            if (damage.ShouldRtb)
+            {
+                _rtbLatched = true;
+            }
+            else if (_rtbLatched
+                && damage.HealthNormalized >= RtbHealthReleaseThreshold
+                && damage.MinEngineIntegrity >= 0.70
+                && !damage.AnyFire
+                && !damage.AnyThermalOrLeakStress
+                && !damage.HasControlDamage)
+            {
+                _rtbLatched = false;
+            }
+
+            if (_rtbLatched)
+            {
+                CurrentIntent = TacticalIntent.RtbDamaged;
+            }
+            else
+            {
+                CurrentIntent = EvaluateIntent(
+                    in selfState,
+                    selfSim.Telemetry.SpeedMs,
+                    damage.HealthNormalized,
+                    damage.MinEngineIntegrity,
+                    damage.WingAsymmetry,
+                    selfSim.Weapons.TotalAmmo,
+                    in contact);
+            }
+
+            _ticksUntilUpdate = UpdateIntervalTicks - 1;
+        }
+        else
+        {
+            _ticksUntilUpdate--;
+        }
+
+        return CurrentIntent is TacticalIntent.Extend
+            or TacticalIntent.Disengage
+            or TacticalIntent.RtbDamaged;
     }
 
     /// <summary>
@@ -177,15 +243,17 @@ public sealed class TacticalIntentLayer
         double desiredBank = 0.0;
         double desiredPitch = 0.06;
         double throttle = 1.0;
+        double radiator = 0.5;
 
         if (CurrentIntent == TacticalIntent.RtbDamaged)
         {
             Vec3 home = HomeDirectionEnu ?? Vec3.UnitX;
             double homeHeading = DeterministicMath.Atan2(home.X, home.Y);
             double headingError = NormalizeAngle(homeHeading - heading);
-            desiredBank = DeterministicMath.Clamp(headingError * 1.2, -0.45, 0.45);
-            desiredPitch = self.Position.Z < 1200.0 ? 0.10 : 0.03;
-            throttle = 0.85;
+            desiredBank = DeterministicMath.Clamp(headingError * 1.2, -0.42, 0.42);
+            desiredPitch = self.Position.Z < 750.0 ? 0.05 : 0.0;
+            throttle = 0.48;
+            radiator = 1.0;
         }
         else if (CurrentIntent == TacticalIntent.Disengage && contact.Known)
         {
@@ -228,12 +296,35 @@ public sealed class TacticalIntentLayer
             Throttle: throttle,
             Flaps: 0.0,
             GearDown: 0.0,
-            Radiator: 0.5,
+            Radiator: radiator,
             TrimElevator: 0.0,
             TrimAileron: 0.0,
             TrimRudder: 0.0,
             Mixture: 0.9,
             Fire: false).Clamped();
+    }
+
+    /// <summary>
+    /// Simulator-aware tactical controls applying full Spec 0160 thermal/leak throttling,
+    /// radiator/cowl management, fire shutoff/extinguisher/feathering/blowout, G/flutter caps,
+    /// and bailout handling (zero heap allocations).
+    /// </summary>
+    public Controls ComputeTacticalControls(AircraftSimulator selfSim, in PerceivedContact contact)
+    {
+        AiDamageAssessment damage = AiDamageResponse.Assess(selfSim);
+        AiDamageResponse.UpdateStateAndActuateFeather(selfSim, in damage, ref _damageState);
+
+        if (CurrentIntent == TacticalIntent.RtbDamaged || _damageState.BailoutRequested || damage.AnyFire)
+        {
+            Vec3 homeDir = HomeDirectionEnu ?? (contact.Known && contact.RelativePosition.LengthSquared > 1.0
+                ? -contact.RelativePosition
+                : Vec3.UnitX);
+            return AiDamageResponse.ComputeDamagedFlightControls(selfSim, in damage, ref _damageState, homeDir);
+        }
+
+        AircraftState selfState = selfSim.State;
+        Controls tactical = ComputeTacticalControls(in selfState, in contact);
+        return AiDamageResponse.ApplySafetyAndCountermeasures(selfSim, tactical, in damage, ref _damageState);
     }
 
     private static double NormalizeAngle(double angle)

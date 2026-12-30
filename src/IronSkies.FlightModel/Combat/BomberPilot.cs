@@ -1,3 +1,4 @@
+using IronSkies.FlightModel.Ai;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Math;
 
@@ -9,6 +10,57 @@ namespace IronSkies.FlightModel.Combat;
 /// </summary>
 public sealed class BomberPilot
 {
+    private AiDamageResponseState _damageState;
+
+    /// <summary>Optional homeward ENU direction vector used when <see cref="RtbDamaged"/> latches (Spec 0160).</summary>
+    public Vec3? HomeDirectionEnu { get; set; }
+
+    /// <summary>True once severe engine, fluid, fire, structural, or control damage latches RTB (Spec 0160).</summary>
+    public bool RtbDamaged => _damageState.RtbLatched;
+
+    /// <summary>True when airframe/cockpit damage is unrecoverable and the crew signals bailout (Spec 0160).</summary>
+    public bool BailoutRequested => _damageState.BailoutRequested;
+
+    /// <summary>Bitmask (bits 0..3) of multi-engine propellers commanded feathered by damage response (Spec 0160).</summary>
+    public byte DesiredFeatherMask => _damageState.LatchedFeatherMask;
+
+    /// <summary>
+    /// Simulator-aware overload adding multi-engine damage awareness (throttling back &amp; opening cowl/radiators
+    /// on leaks/overheats, fuel shutoff + feathering + onboard extinguisher discharge on burning nacelles,
+    /// structural/flutter envelope limits, RTB, and bailout signaling; zero heap allocations).
+    /// </summary>
+    public Controls Compute(AircraftSimulator selfSim, Vec3 waypoint, double dt, Vec3? localDisplacement = null)
+    {
+        AiDamageAssessment damage = AiDamageResponse.Assess(selfSim);
+        AiDamageResponse.UpdateStateAndActuateFeather(selfSim, in damage, ref _damageState);
+
+        if (!damage.HasAnyDamage && !_damageState.RtbLatched && !_damageState.BailoutRequested)
+        {
+            return Compute(selfSim.State, waypoint, dt, localDisplacement);
+        }
+
+        if (_damageState.BailoutRequested)
+        {
+            Vec3 bailHeading = HomeDirectionEnu ?? (localDisplacement ?? (waypoint - selfSim.State.Position));
+            return AiDamageResponse.ComputeDamagedFlightControls(selfSim, in damage, ref _damageState, bailHeading);
+        }
+
+        Vec3 navWaypoint = waypoint;
+        Vec3? navLocalDisp = localDisplacement;
+        if (_damageState.RtbLatched && HomeDirectionEnu is { } home && home.LengthSquared > 1e-6)
+        {
+            Vec3 homeHoriz = new Vec3(home.X, home.Y, 0.0).NormalizedOrZero();
+            double safeAlt = DeterministicMath.Max(650.0, selfSim.State.Position.Z);
+            navWaypoint = new Vec3(
+                selfSim.State.Position.X + homeHoriz.X * 50_000.0,
+                selfSim.State.Position.Y + homeHoriz.Y * 50_000.0,
+                safeAlt);
+            navLocalDisp = null;
+        }
+
+        Controls baseControls = Compute(selfSim.State, navWaypoint, dt, navLocalDisp);
+        return AiDamageResponse.ApplySafetyAndCountermeasures(selfSim, baseControls, in damage, ref _damageState);
+    }
     public Controls Compute(AircraftState self, Vec3 waypoint, double dt, Vec3? localDisplacement = null)
     {
         Vec3 forward = self.Orientation.Rotate(Vec3.UnitX);

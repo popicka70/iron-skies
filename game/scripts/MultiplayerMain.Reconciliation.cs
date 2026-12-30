@@ -14,6 +14,7 @@ public sealed partial class MultiplayerMain
 {
     private readonly ClientPredictionBuffer _predictionBuffer = new();
     private readonly PredictedFrameEntry[] _replayScratch = new PredictedFrameEntry[ClientPredictionBuffer.Capacity];
+    private readonly AirframeAndPropulsionSnapshot _reconcileDamageSnapshot = new();
     private RenderPoseErrorSmoother _gridErrorSmoother;
     private RenderPoseErrorSmoother _ecefErrorSmoother;
     private int _subStepsSinceLastInputSend;
@@ -226,35 +227,45 @@ public sealed partial class MultiplayerMain
         int totalSteps = 0;
         const int maxSteps = LocalReconciliationPolicy.MaxReplaySubStepsPerSnapshot;
 
-        for (int i = 0; i < unackedCount && totalSteps < maxSteps; i++)
+        // Spec 0160 §1: Snapshot cumulative damage, engine thermal/wear, and fuel state before
+        // replaying unacknowledged ticks so reconciliation never double-steps leaks, fire, or wear (0 B alloc).
+        _reconcileDamageSnapshot.Capture(_localSim!);
+        try
         {
-            ref readonly PredictedFrameEntry frame = ref _replayScratch[i];
-            int steps = Math.Clamp(frame.SubSteps, 1, 16);
-            Controls frameControls = frame.Controls;
-            Controls replayControls = LocalReconciliationPolicy.StripCombatSideEffects(in frameControls);
-            ApplyLocalWeatherSimOnly();
-            for (int s = 0; s < steps && totalSteps < maxSteps; s++)
+            for (int i = 0; i < unackedCount && totalSteps < maxSteps; i++)
             {
-                StepLocal(replayControls);
-                totalSteps++;
+                ref readonly PredictedFrameEntry frame = ref _replayScratch[i];
+                int steps = Math.Clamp(frame.SubSteps, 1, 16);
+                Controls frameControls = frame.Controls;
+                Controls replayControls = LocalReconciliationPolicy.StripCombatSideEffects(in frameControls);
+                ApplyLocalWeatherSimOnly();
+                for (int s = 0; s < steps && totalSteps < maxSteps; s++)
+                {
+                    StepLocal(replayControls);
+                    totalSteps++;
+                }
+
+                Vec3 curPos = _localGlobe is { } g ? g.PositionEcef : _localSim!.State.Position;
+                Vec3 curVel = _localGlobe is { } gv ? gv.VelocityEcef : _localSim!.State.VelocityEnu;
+                Quat curOri = _localGlobe is { } go ? go.OrientationEcef : _localSim!.State.Orientation;
+                _predictionBuffer.TryUpdatePose(
+                    frame.Sequence, curPos, curVel, curOri, _localSim!.State.AngularVelocityBody);
             }
 
-            Vec3 curPos = _localGlobe is { } g ? g.PositionEcef : _localSim!.State.Position;
-            Vec3 curVel = _localGlobe is { } gv ? gv.VelocityEcef : _localSim!.State.VelocityEnu;
-            Quat curOri = _localGlobe is { } go ? go.OrientationEcef : _localSim!.State.Orientation;
-            _predictionBuffer.TryUpdatePose(
-                frame.Sequence, curPos, curVel, curOri, _localSim!.State.AngularVelocityBody);
+            int tailSteps = Math.Min(_subStepsSinceLastInputSend, maxSteps - totalSteps);
+            if (tailSteps > 0)
+            {
+                Controls tailControls = LocalReconciliationPolicy.StripCombatSideEffects(in _lastAppliedControls);
+                ApplyLocalWeatherSimOnly();
+                for (int s = 0; s < tailSteps; s++)
+                {
+                    StepLocal(tailControls);
+                }
+            }
         }
-
-        int tailSteps = Math.Min(_subStepsSinceLastInputSend, maxSteps - totalSteps);
-        if (tailSteps > 0)
+        finally
         {
-            Controls tailControls = LocalReconciliationPolicy.StripCombatSideEffects(in _lastAppliedControls);
-            ApplyLocalWeatherSimOnly();
-            for (int s = 0; s < tailSteps; s++)
-            {
-                StepLocal(tailControls);
-            }
+            _reconcileDamageSnapshot.Restore(_localSim!);
         }
 
         ResetRenderPoseTrackToCurrent();

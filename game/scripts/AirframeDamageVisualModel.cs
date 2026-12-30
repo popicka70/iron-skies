@@ -40,6 +40,12 @@ public static class AirframeDamageVisualModel
 
     public readonly record struct SurfaceVisualState(bool Visible, float DeflectionDeg);
     public readonly record struct AnchorSpec(AirframePartId PartId, int Index, Vec3F PositionGodot);
+    public readonly record struct EngineDamagePlumeOutput(
+        float GlycolSteamIntensity,
+        float OilSmokeIntensity,
+        float OilMistIntensity,
+        float FireIntensity,
+        float ExtinguisherPuffIntensity);
 
     public readonly record struct DamageShaderUniforms(
         uint DetachedMask, Vec4F WingCutX, Vec4F TailCutZY, Vec4F DamageScorch, Vec4F PanelDamage, Vec4F TailShape, float BoomX);
@@ -496,6 +502,182 @@ public static class AirframeDamageVisualModel
             return (float)DeterministicMath.Clamp(zoneFireLevel, 0.0, 1.0);
         }
         return (burningMask & (1u << zone)) != 0u ? RemoteBurningFallbackIntensity : 0.0f;
+    }
+
+    /// <summary>Continuous unlatched fuel-zone fire intensity (0..1) without binary 0.65 fallback (Spec 0160).</summary>
+    public static float ComputeContinuousZoneFireIntensity(int zone, double zoneFireLevel) =>
+        (uint)zone < AirframeDamageState.MaxFuelZones && double.IsFinite(zoneFireLevel) && zoneFireLevel > 0.0
+            ? (float)DeterministicMath.Clamp(zoneFireLevel, 0.0, 1.0)
+            : 0.0f;
+
+    /// <summary>Continuous unlatched engine fire intensity (0..1) without binary 0.65 fallback (Spec 0160).</summary>
+    public static float ComputeContinuousEngineFireIntensity(int engineIndex, double engineFireLevel) =>
+        (uint)engineIndex < AirframeDamageState.MaxEngines && double.IsFinite(engineFireLevel) && engineFireLevel > 0.0
+            ? (float)DeterministicMath.Clamp(engineFireLevel, 0.0, 1.0)
+            : 0.0f;
+
+    /// <summary>Extinguisher discharge plume intensity (1 when active on engine, else 0; Spec 0160).</summary>
+    public static float ComputeExtinguisherPuffIntensity(byte extinguisherActiveMask, int engineIndex) =>
+        (uint)engineIndex < AirframeDamageState.MaxEngines && (extinguisherActiveMask & (1 << engineIndex)) != 0
+            ? 1.0f
+            : 0.0f;
+
+    /// <summary>
+    /// Evaluates cooling-correct engine battle-damage plumes (Spec 0160): white glycol steam is
+    /// strictly gated on <see cref="CoolingType.Liquid"/> (air-cooled radials, axial jets, and
+    /// rockets emit strictly 0 white glycol steam), oil leaks emit pressurized dark oil mist +
+    /// oil smoke, fire intensity stays continuous without 0.65 binary clamping, and active
+    /// chemical extinguishers emit white CO2/Graviner discharge puffs. Zero heap allocations.
+    /// </summary>
+    public static EngineDamagePlumeOutput ComputeEnginePlumes(
+        CoolingType coolingType,
+        double engineIntegrity,
+        double coolantLevel,
+        double coolantLeakRate,
+        double oilLevel,
+        double oilLeakRate,
+        double coolantC,
+        bool seized,
+        double engineFireIntensity,
+        double peakZoneFireIntensity,
+        bool extinguisherDischarging,
+        float legacyGlycolIntensity = 0.0f,
+        float legacyOilIntensity = 0.0f,
+        float legacyFireIntensity = 0.0f,
+        bool useLegacyFireFallback = false)
+    {
+        double engInt = double.IsFinite(engineIntegrity) ? DeterministicMath.Clamp(engineIntegrity, 0.0, 1.0) : 1.0;
+        double engDmg = 1.0 - engInt;
+        double coolFrac = double.IsFinite(coolantLevel) ? DeterministicMath.Clamp(coolantLevel, 0.0, 1.0) : 1.0;
+        double coolLoss = 1.0 - coolFrac;
+        double coolLeak = double.IsFinite(coolantLeakRate) ? DeterministicMath.Max(0.0, coolantLeakRate) : 0.0;
+        double oilFrac = double.IsFinite(oilLevel) ? DeterministicMath.Clamp(oilLevel, 0.0, 1.0) : 1.0;
+        double oilLoss = 1.0 - oilFrac;
+        double oilLeak = double.IsFinite(oilLeakRate) ? DeterministicMath.Max(0.0, oilLeakRate) : 0.0;
+        double coolTemp = double.IsFinite(coolantC) ? coolantC : 75.0;
+
+        float glycol = 0.0f;
+        if (coolingType == CoolingType.Liquid)
+        {
+            if (float.IsFinite(legacyGlycolIntensity) && legacyGlycolIntensity > 0.0f)
+            {
+                glycol = Math.Clamp(legacyGlycolIntensity, 0.0f, 1.0f);
+            }
+            if (coolTemp >= 132.0 && coolFrac > 0.005)
+            {
+                glycol = MathF.Max(glycol, Math.Clamp((float)((coolTemp - 132.0) / 16.0), 0.0f, 1.0f));
+            }
+            if (engDmg >= 0.15 && coolFrac > 0.005)
+            {
+                glycol = MathF.Max(glycol, Math.Clamp((float)((engDmg - 0.15) / 0.40), 0.0f, 1.0f));
+            }
+            if ((coolLoss > 0.01 || coolLeak > 1e-5) && coolFrac > 0.005)
+            {
+                float leakBoost = (float)DeterministicMath.Min(coolLeak * 12.0, 0.35);
+                glycol = MathF.Max(glycol, Math.Clamp(0.45f + (float)coolLoss * 0.65f + leakBoost, 0.0f, 1.0f));
+            }
+        }
+
+        float fire = ComputeContinuousEngineFireIntensity(0, engineFireIntensity);
+        if (useLegacyFireFallback && float.IsFinite(legacyFireIntensity) && legacyFireIntensity > 0.0f)
+        {
+            fire = MathF.Max(fire, Math.Clamp(legacyFireIntensity, 0.0f, 1.0f));
+        }
+
+        float oilSmoke = float.IsFinite(legacyOilIntensity) && legacyOilIntensity > 0.0f
+            ? Math.Clamp(legacyOilIntensity, 0.0f, 1.0f)
+            : 0.0f;
+        if (engDmg > 0.12)
+        {
+            oilSmoke = MathF.Max(oilSmoke, Math.Clamp(((float)engDmg - 0.12f) * 1.45f + 0.35f, 0.0f, 1.0f));
+        }
+        if (seized)
+        {
+            oilSmoke = MathF.Max(oilSmoke, 0.85f);
+        }
+
+        float oilMist = 0.0f;
+        if ((oilLeak > 1e-5 || oilLoss > 0.01) && oilFrac > 0.005)
+        {
+            float leakScale = (float)DeterministicMath.Clamp(oilLeak * 28.0, 0.0, 0.55);
+            oilMist = Math.Clamp(0.38f + (float)oilLoss * 0.50f + leakScale, 0.0f, 1.0f);
+            oilSmoke = MathF.Max(oilSmoke, Math.Clamp(0.45f + (float)oilLoss * 0.70f + leakScale * 0.45f, 0.0f, 1.0f));
+        }
+        else if (oilLoss > 0.01)
+        {
+            oilSmoke = MathF.Max(oilSmoke, Math.Clamp(0.25f + (float)oilLoss * 0.45f, 0.0f, 0.80f));
+        }
+
+        float zoneFire = double.IsFinite(peakZoneFireIntensity)
+            ? (float)DeterministicMath.Clamp(peakZoneFireIntensity, 0.0, 1.0)
+            : 0.0f;
+        float smokeFire = MathF.Max(fire, zoneFire);
+        if (smokeFire > 0.02f)
+        {
+            oilSmoke = MathF.Max(oilSmoke, 0.70f + 0.30f * smokeFire);
+        }
+
+        return new EngineDamagePlumeOutput(
+            GlycolSteamIntensity: glycol,
+            OilSmokeIntensity: oilSmoke,
+            OilMistIntensity: oilMist,
+            FireIntensity: fire,
+            ExtinguisherPuffIntensity: extinguisherDischarging ? 1.0f : 0.0f);
+    }
+
+    /// <summary>
+    /// Computes interior cabin smoke haze intensity (0..1) strictly for cockpit view (0 in chase
+    /// view or when clear, Spec 0160).
+    /// </summary>
+    public static float ComputeCockpitSmokeIntensity(
+        EquipmentFailureFlags equipmentFailures, double cockpitTempC, bool inCockpitView)
+    {
+        if (!inCockpitView) return 0.0f;
+        bool smokeFlag = (equipmentFailures & EquipmentFailureFlags.CockpitSmoke) != 0;
+        double temp = double.IsFinite(cockpitTempC) ? cockpitTempC : AirframeDamageState.DefaultAmbientTempC;
+        float tempDrive = temp > 45.0 ? Math.Clamp((float)((temp - 45.0) / 85.0), 0.0f, 1.0f) : 0.0f;
+        if (!smokeFlag && tempDrive <= 0.001f) return 0.0f;
+        float smoke = smokeFlag ? MathF.Max(0.45f, tempDrive) : tempDrive * 0.65f;
+        return Math.Clamp(smoke, 0.0f, 1.0f);
+    }
+
+    /// <summary>
+    /// Computes peripheral cockpit heat/smoke eye-sting intensity (0..1) strictly in cockpit view.
+    /// </summary>
+    public static float ComputeCockpitHeatSting(double cockpitTempC, bool inCockpitView)
+    {
+        if (!inCockpitView || !double.IsFinite(cockpitTempC) || cockpitTempC <= 55.0) return 0.0f;
+        return Math.Clamp((float)((cockpitTempC - 55.0) / 95.0), 0.0f, 1.0f);
+    }
+
+    /// <summary>
+    /// Evaluates all 7 movable control surfaces for a remote aircraft using replicated
+    /// <paramref name="jammedDeflections7"/> (indexed by <see cref="AirframePartHierarchy.MovableSurfaceIndex"/>).
+    /// Zero heap allocations.
+    /// </summary>
+    public static void FillRemoteSurfaceStates(
+        Span<SurfaceVisualState> dest7,
+        uint detachedMask,
+        uint jammedMask,
+        uint freeMask,
+        ReadOnlySpan<double> jammedDeflections7,
+        ReadOnlySpan<float> maxDeflectionsDeg7,
+        double speedMs,
+        double timeSec,
+        double flapPosition = 0.0)
+    {
+        int count = Math.Min(dest7.Length, AirframeDamageState.MovableSurfaceCount);
+        for (int i = 0; i < count; i++)
+        {
+            AirframePartId part = AirframePartHierarchy.MovableSurfacePart(i);
+            double cmd = (i == 2 || i == 3) ? flapPosition : 0.0;
+            double jammed = i < jammedDeflections7.Length ? jammedDeflections7[i] : 0.0;
+            float maxDeg = i < maxDeflectionsDeg7.Length ? maxDeflectionsDeg7[i] : 22.0f;
+            float droop = (i == 4 || i == 5) ? 7.0f : (i == 0 || i == 1) ? 5.0f : 0.0f;
+            dest7[i] = ComputeSurfaceState(
+                part, detachedMask, jammedMask, freeMask,
+                cmd, jammed, maxDeg, speedMs, timeSec, droop);
+        }
     }
 
     public static DamageShaderUniforms ComputeShaderUniforms(
