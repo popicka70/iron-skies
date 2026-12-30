@@ -430,8 +430,9 @@ public sealed partial class CombatVisual
             int activeStores = 0;
             if (_netAge < 0.25)
             {
-                foreach (NetGlobeEntity entity in _netEntities)
+                for (int e = 0; e < _netEntities.Count; e++)
                 {
+                    NetGlobeEntity entity = _netEntities[e];
                     Vec3 position = entity.Position + entity.Velocity * System.Math.Min(_netAge, 1 / 30.0);
                     Vector3 head = globe.EcefPosition(position);
                     if (entity.Kind == NetGlobeEntityKind.Round)

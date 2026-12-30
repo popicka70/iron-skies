@@ -412,11 +412,8 @@ public sealed partial class AircraftSimulator
     /// <summary>Precomputed airframe contact points and gear overload limits for this aircraft.</summary>
     public AirframeContactModel ContactModel => _contactModel;
 
-    public void AddTarget(DamageTarget target)
-    {
-        _weapons.AddTarget(target);
-        _stores.AddTarget(target);
-    }
+    public void AddTarget(DamageTarget target) { _weapons.AddTarget(target); _stores.AddTarget(target); }
+    public void RemoveTarget(DamageTarget target) { _weapons.RemoveTarget(target); _stores.RemoveTarget(target); }
 
     public AircraftSimulator(
         AircraftDefinition definition,

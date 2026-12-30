@@ -30,6 +30,8 @@ public sealed partial class MultiplayerMain : Node3D
         // first-appearance hitch is not on the frame the peer is first shown.
         public AircraftVisual? Visual { get; set; }
         public DamageSmoke? Smoke { get; set; }
+        public AircraftVisual? PendingVisual;
+        public int PendingBuildStage;
         public AirframeDamageState? AirframeDamage;
         public ushort LastDamageRevision;
         public byte AircraftType;
@@ -722,19 +724,28 @@ public sealed partial class MultiplayerMain : Node3D
             int headlessSteps = 0;
             while (_accumulator >= PhysicsDt && headlessSteps < 8)
             {
-                ApplyLocalWeatherSimOnly();
+                if (_subStepsSinceLastInputSend == 0)
+                {
+                    ApplyLocalWeatherSimOnly();
+                }
                 StepLocal(effectiveAiControls);
                 _accumulator -= PhysicsDt;
                 headlessSteps++;
+                _subStepsSinceLastInputSend++;
                 if (_globe || _destructionNetTest)
                     _tick++;
-            }
-
-            _subStepsSinceLastInputSend += headlessSteps;
-            if (_client is not null
-                && _client.TrySendControls(effectiveAiControls, delta, _lastSnapshotTick, out uint sentHeadlessSeq))
-            {
-                RecordPredictedInputFrame(sentHeadlessSeq, effectiveAiControls, RemotePoseClockSeconds());
+                if (_subStepsSinceLastInputSend >= 8)
+                {
+                    if (_client is not null
+                        && _client.SendControlsNow(effectiveAiControls, _lastSnapshotTick, out uint sentHeadlessSeq))
+                    {
+                        RecordPredictedInputFrame(sentHeadlessSeq, effectiveAiControls, RemotePoseClockSeconds());
+                    }
+                    else
+                    {
+                        _subStepsSinceLastInputSend = 0;
+                    }
+                }
             }
             TickClientDestruction(delta);
             if (_globe)
@@ -760,10 +771,9 @@ public sealed partial class MultiplayerMain : Node3D
             : controls;
         _accumulator += delta;
         int steps = 0;
-        double targetEvalNow = _remoteTargets.Count > 0 ? RemotePoseClockSeconds() : 0.0;
-        BeginRenderPoseTick();
-        while (_accumulator >= PhysicsDt && steps < 8)
+        if (_accumulator >= PhysicsDt && _remoteTargets.Count > 0)
         {
+            double targetEvalNow = RemotePoseClockSeconds();
             foreach ((byte id, DamageTarget target) in _remoteTargets)
             {
                 if (_remotes.TryGetValue(id, out RemotePlayer? remote) && remote.HasState)
@@ -774,22 +784,35 @@ public sealed partial class MultiplayerMain : Node3D
                     target.Orientation = pose.Orientation;
                 }
             }
-
-            ApplyLocalWeatherSimOnly();
+        }
+        BeginRenderPoseTick();
+        while (_accumulator >= PhysicsDt && steps < 8)
+        {
+            if (_subStepsSinceLastInputSend == 0)
+            {
+                ApplyLocalWeatherSimOnly();
+            }
             appliedControls = ApplyMpFlightAssist(FilterMpCrewFlightControls(controls));
             StepLocal(appliedControls);
             StepMpCrewLocal();
             _accumulator -= PhysicsDt;
             _tick++;
             steps++;
+            _subStepsSinceLastInputSend++;
+            if (_subStepsSinceLastInputSend >= 8)
+            {
+                if (_client is not null
+                    && _client.SendControlsNow(appliedControls, _lastSnapshotTick, out uint sentSeq))
+                {
+                    RecordPredictedInputFrame(sentSeq, appliedControls, RemotePoseClockSeconds());
+                }
+                else
+                {
+                    _subStepsSinceLastInputSend = 0;
+                }
+            }
         }
 
-        _subStepsSinceLastInputSend += steps;
-        if (_client is not null
-            && _client.TrySendControls(appliedControls, delta, _lastSnapshotTick, out uint sentSeq))
-        {
-            RecordPredictedInputFrame(sentSeq, appliedControls, RemotePoseClockSeconds());
-        }
         _lastAppliedControls = appliedControls;
         SendMpBombingInputIfChanged();
         SendMpCrewInput(delta);
@@ -1037,6 +1060,14 @@ public sealed partial class MultiplayerMain : Node3D
     {
         _mpPacing?.FlushIfRecording();
         RestoreMpGcLatencyOnExit();
+        foreach (RemotePlayer remote in _remotes.Values)
+        {
+            if (remote.PendingVisual is { } pending && GodotObject.IsInstanceValid(pending))
+            {
+                pending.Free();
+                remote.PendingVisual = null;
+            }
+        }
         AircraftVisual.CancelAsyncPreloads();
         _headTrackingReceiver.Dispose();
         _terrain?.SetVolumetricCloudBuffer(null, false);

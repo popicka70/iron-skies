@@ -180,8 +180,9 @@ public sealed partial class StructureStreamer : Node3D
                 }
 
                 var bridgeSurface = new StructureNetwork.RoadSurfaceContext(bridgeRoadRegion, _bridgeUrbanGrid);
+                ITerrainSource bridgeHeightMap = HeightSourceFor(request.Kind);
                 StructureNetwork.AddLine(
-                    job.Roads, job.Bridges, line, frame, _map,
+                    job.Roads, job.Bridges, line, frame, bridgeHeightMap,
                     isBlock: isBlock,
                     cellX: cellX, cellY: cellY, segmentedDamage: _destructionState,
                     surface: bridgeSurface);

@@ -616,8 +616,18 @@ public sealed partial class NetworkServer
             int humanCol = _onlineDirector.Planeset.GetPeerCoalitionIndex(peerId);
             if (humanCol >= 0 && humanCol == ai.CoalitionIndex)
             {
-                if (ai.Targets.Remove(human.Id, out DamageTarget? staleAiTarget)) staleAiTarget.Health = 0.0;
-                if (human.Targets.Remove(ai.Id, out DamageTarget? staleHumanTarget)) staleHumanTarget.Health = 0.0;
+                if (ai.Targets.Remove(human.Id, out DamageTarget? staleAiTarget))
+                {
+                    staleAiTarget.Health = 0.0;
+                    ai.Sim.RemoveTarget(staleAiTarget);
+                    ai.Gunner?.RemoveTarget(staleAiTarget);
+                }
+                if (human.Targets.Remove(ai.Id, out DamageTarget? staleHumanTarget))
+                {
+                    staleHumanTarget.Health = 0.0;
+                    human.Sim.RemoveTarget(staleHumanTarget);
+                    human.Gunner?.RemoveTarget(staleHumanTarget);
+                }
                 if (ai.ActiveEnemyIsHuman && ai.ActiveEnemyId == human.Id)
                 {
                     ai.ActiveEnemyId = 0;
@@ -673,9 +683,24 @@ public sealed partial class NetworkServer
     private void CleanupAiFromHumanTargets(byte aiId)
     {
         foreach (ServerPlayer human in _players.Values)
-            if (human.Targets.Remove(aiId, out DamageTarget? t)) t.Health = 0.0;
+        {
+            if (human.Targets.Remove(aiId, out DamageTarget? t))
+            {
+                t.Health = 0.0;
+                human.Sim.RemoveTarget(t);
+                human.Gunner?.RemoveTarget(t);
+            }
+        }
         for (int i = 0; i < _onlineAiAircraft.Count; i++)
-            if (_onlineAiAircraft[i].Targets.Remove(aiId, out DamageTarget? t)) t.Health = 0.0;
+        {
+            OnlineAiAircraft other = _onlineAiAircraft[i];
+            if (other.Targets.Remove(aiId, out DamageTarget? t))
+            {
+                t.Health = 0.0;
+                other.Sim.RemoveTarget(t);
+                other.Gunner?.RemoveTarget(t);
+            }
+        }
     }
 
     private void CleanupHumanFromOnlineAiTargets(byte humanId)
@@ -683,7 +708,12 @@ public sealed partial class NetworkServer
         for (int i = 0; i < _onlineAiAircraft.Count; i++)
         {
             OnlineAiAircraft ai = _onlineAiAircraft[i];
-            if (ai.Targets.Remove(humanId, out DamageTarget? t)) t.Health = 0.0;
+            if (ai.Targets.Remove(humanId, out DamageTarget? t))
+            {
+                t.Health = 0.0;
+                ai.Sim.RemoveTarget(t);
+                ai.Gunner?.RemoveTarget(t);
+            }
             if (ai.ActiveEnemyIsHuman && ai.ActiveEnemyId == humanId)
             {
                 ai.ActiveEnemyId = 0;
@@ -970,17 +1000,13 @@ public sealed partial class NetworkServer
             Vec3 muzzle = basePos + baseOri.Rotate(gunner.MountBarrelMuzzleBody(m, barrelIdx));
             Vec3 direction = baseOri.Rotate(gunner.MountAimDirBody(m)).NormalizedOrZero();
             GunMountDefinition mountDef = gunner.MountDefinition(m);
-            byte[] data = NetProtocol.EncodeGunnerFire(new NetGunnerFire
+            var fire = new NetGunnerFire
             {
                 ShooterId = ai.Id, MountIndex = (byte)m, MuzzlePosition = muzzle, Direction = direction,
                 CaliberMm = MuzzleFlashVisualModel.InferCaliberMm(mountDef.Gun),
                 TracerColor = ResolveMountFiredTracerColor(mountDef.Gun, firedCount),
-            });
-            foreach (long peerId in _players.Keys)
-            {
-                _multiplayer.SendBytes(data, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
-                _bytesThisSecond += data.Length;
-            }
+            };
+            BroadcastGunnerFire(in fire, basePos, humanShooterId: 0);
         }
 
         for (int m = 0; m < gunner.MountCount; m++) ai.LastAmmo[m] = gunner.MountAmmo(m);

@@ -202,7 +202,7 @@ public sealed partial class AirfieldStreamer : Node3D
                 Index = idx,
                 Node = airfield,
                 Steps = airfield.BuildSteps(
-                    _terrain, spec, profile, OrthoFor(in spec), _weatherProvider, _enableProps, _globe),
+                    _terrain, spec, profile, OrthoFor(in spec), _weatherProvider, _enableProps, _globe, streaming: true),
                 WeatherProvider = _weatherProvider,
             });
             SetProcess(true);
@@ -247,6 +247,7 @@ public sealed partial class AirfieldStreamer : Node3D
             }
         }
         while (build.Steps.Current is not Task
+            && !ReferenceEquals(build.Steps.Current, Airfield.WaitNextFrame)
             && Stopwatch.GetElapsedTime(start).TotalMilliseconds < slice);
 
         StreamBudget.Consume(Stopwatch.GetElapsedTime(start).TotalMilliseconds);

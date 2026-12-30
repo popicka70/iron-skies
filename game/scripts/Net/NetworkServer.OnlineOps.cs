@@ -659,7 +659,7 @@ public sealed partial class NetworkServer
 
     private void RotateOnlineOperation() => RotateOnlineOperationFromPlaylist();
 
-    private AirfieldCatalog RefreshAirfieldsForMissionDate(MissionDate date)
+    private AirfieldCatalog RefreshAirfieldsForMissionDate(MissionDate date, bool warmCurrentAo = true)
     {
         TerrainOrigin origin = GlobeOrigin ?? DefaultWeatherOrigin;
         AirfieldCatalog dateFilteredCatalog = Airfield.LoadCatalog().FilterForDate(date);
@@ -667,7 +667,7 @@ public sealed partial class NetworkServer
         Airfield.RegisterCatalog(resolvedAirfields, dateFilteredCatalog);
         (_map as AirfieldSurface)?.ReplaceAirfields(resolvedAirfields);
         RefreshSharedGlobeAirfields(resolvedAirfields);
-        if (_onlineDirector is not null)
+        if (warmCurrentAo && _onlineDirector is not null)
         {
             WarmSharedGlobeAoMidPages(_onlineDirector.Operation);
         }

@@ -458,6 +458,7 @@ public sealed partial class StoreSystem
     }
 
     public void AddTarget(DamageTarget target) => _targets.Add(target);
+    public bool RemoveTarget(DamageTarget target) => _targets.Remove(target);
 
     /// <summary>
     /// Draws up to <paramref name="requestedKg"/> from the attached drop tanks first

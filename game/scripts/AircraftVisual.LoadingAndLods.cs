@@ -27,6 +27,34 @@ public sealed partial class AircraftVisual : Node3D
     /// VRAM xN -- and a mid-flight spawn must not re-merge on the main thread). The
     /// first-merge (cache miss) cost is routed through StreamBudget/PerfTrace.
     /// </summary>
+    private void MergeLod0()
+    {
+        if (_model is null)
+        {
+            return;
+        }
+
+        long start = Stopwatch.GetTimestamp();
+        MergeNode(_model, 0, "");
+        RecordMergeElapsed(start);
+    }
+
+    private void MergeLods1And2()
+    {
+        if (_lods.Count == 0)
+        {
+            return;
+        }
+
+        long start = Stopwatch.GetTimestamp();
+        for (int i = 0; i < _lods.Count; i++)
+        {
+            MergeNode(_lods[i], i + 1, "");
+        }
+
+        RecordMergeElapsed(start);
+    }
+
     private void MergeStaticSurfaces()
     {
         long start = Stopwatch.GetTimestamp();
@@ -40,6 +68,11 @@ public sealed partial class AircraftVisual : Node3D
             MergeNode(_lods[i], i + 1, "");
         }
 
+        RecordMergeElapsed(start);
+    }
+
+    private static void RecordMergeElapsed(long start)
+    {
         LastMergeMilliseconds =
             (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
         if (LastMergeMilliseconds > 0.0)
@@ -106,7 +139,13 @@ public sealed partial class AircraftVisual : Node3D
 
     private void MergeNode(Node3D node, int lodLevel, string path)
     {
-        for (int i = node.GetChildCount() - 1; i >= 0; i--)
+        int childCount = node.GetChildCount();
+        if (childCount == 0)
+        {
+            return;
+        }
+
+        for (int i = childCount - 1; i >= 0; i--)
         {
             if (node.GetChild(i) is Node3D child)
             {
@@ -114,14 +153,15 @@ public sealed partial class AircraftVisual : Node3D
             }
         }
 
-        // Collect the static (mesh, surface) pairs grouped by the surface's own
-        // material. A multi-surface mesh contributes one entry per surface, so a
-        // surface with a different material is never merged under surface 0's.
-        var groups = new Dictionary<Material, List<(MeshInstance3D Mesh, int Surface)>>();
-        var staticMeshes = new List<MeshInstance3D>();
-        foreach (Node child in node.GetChildren())
+        // Fast path: when this (aircraft, LOD, path) is already in MergedMeshCache, skip
+        // allocating material grouping dictionaries and querying per-surface active materials.
+        bool hasCached = MergedMeshCache.TryGetValue((_aircraftId, lodLevel, path), out Mesh? cachedMesh);
+        Dictionary<Material, List<(MeshInstance3D Mesh, int Surface)>>? groups = null;
+        List<MeshInstance3D>? staticMeshes = null;
+        int currentCount = node.GetChildCount();
+        for (int i = 0; i < currentCount; i++)
         {
-            if (child is not MeshInstance3D mesh
+            if (node.GetChild(i) is not MeshInstance3D mesh
                 || mesh.Mesh is not Mesh source
                 || source.GetSurfaceCount() == 0)
             {
@@ -147,57 +187,64 @@ public sealed partial class AircraftVisual : Node3D
                 continue;
             }
 
-            for (int surface = 0; surface < source.GetSurfaceCount(); surface++)
+            if (!hasCached)
             {
-                Material? material = mesh.GetActiveMaterial(surface) as Material
-                    ?? mesh.MaterialOverride;
-                if (material is null)
+                groups ??= new Dictionary<Material, List<(MeshInstance3D Mesh, int Surface)>>();
+                for (int surface = 0; surface < source.GetSurfaceCount(); surface++)
                 {
-                    continue;
-                }
+                    Material? material = mesh.GetActiveMaterial(surface) as Material
+                        ?? mesh.MaterialOverride;
+                    if (material is null)
+                    {
+                        continue;
+                    }
 
-                if (!groups.TryGetValue(material, out List<(MeshInstance3D, int)>? list))
-                {
-                    list = new List<(MeshInstance3D, int)>();
-                    groups[material] = list;
-                }
+                    if (!groups.TryGetValue(material, out List<(MeshInstance3D, int)>? list))
+                    {
+                        list = new List<(MeshInstance3D, int)>();
+                        groups[material] = list;
+                    }
 
-                list.Add((mesh, surface));
+                    list.Add((mesh, surface));
+                }
             }
 
-            staticMeshes.Add(mesh);
+            (staticMeshes ??= new List<MeshInstance3D>()).Add(mesh);
         }
 
-        if (staticMeshes.Count == 0)
-        {
-            return;
-        }
-
-        // Only merge when at least one material has 2+ surfaces (a real draw-call
-        // win); a set of single-surface materials is left untouched.
-        bool anyMerge = false;
-        foreach (List<(MeshInstance3D, int)> list in groups.Values)
-        {
-            if (list.Count >= 2)
-            {
-                anyMerge = true;
-                break;
-            }
-        }
-
-        if (!anyMerge)
+        if (staticMeshes is null || staticMeshes.Count == 0)
         {
             return;
         }
 
         Mesh mergedMesh;
-        if (MergedMeshCache.TryGetValue((_aircraftId, lodLevel, path), out Mesh? cached))
+        if (hasCached)
         {
-            mergedMesh = cached;
+            mergedMesh = cachedMesh!;
         }
         else
         {
-            var plan = new MergedMeshPlan(groups);
+            // Only merge when at least one material has 2+ surfaces (a real draw-call
+            // win); a set of single-surface materials is left untouched.
+            bool anyMerge = false;
+            if (groups is not null)
+            {
+                foreach (List<(MeshInstance3D, int)> list in groups.Values)
+                {
+                    if (list.Count >= 2)
+                    {
+                        anyMerge = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!anyMerge)
+            {
+                return;
+            }
+
+            var plan = new MergedMeshPlan(groups!);
             if (_deferredMerges is not null)
             {
                 // A preload computes the mesh on a worker and then runs the merge again.
@@ -704,57 +751,54 @@ public sealed partial class AircraftVisual : Node3D
         }
     }
 
-    private void LoadLods()
+    private void LoadLodLevel(int level)
     {
-        for (int level = 1; level <= 2; level++)
+        string path = $"res://assets/aircraft/{_aircraftId}/model/{_aircraftId}_lod{level}.glb";
+        if (!ResourceLoader.Exists(path)
+            || ResourceLoader.Load<PackedScene>(path) is not PackedScene scene)
         {
-            string path = $"res://assets/aircraft/{_aircraftId}/model/{_aircraftId}_lod{level}.glb";
-            if (!ResourceLoader.Exists(path)
-                || ResourceLoader.Load<PackedScene>(path) is not PackedScene scene)
+            return;
+        }
+        if (scene is null)
+        {
+            return;
+        }
+        Node3D lod = scene.Instantiate<Node3D>();
+        AddChild(lod);
+        _lods.Add(lod);
+        DiscoverCrewStationExteriorNodes(lod, clearExisting: false);
+        BindGearRig(lod);
+        BindLiberatorBallTurret(lod);
+        if (_useShowcaseExterior)
+        {
+            BindSpitfireExterior(lod);
+        }
+
+        if (_useFleetLivingExterior)
+        {
+            BindFleetControlRig(lod);
+        }
+
+        float begin = level == 1 ? 140.0f : 500.0f;
+        float end = level == 1 ? 520.0f : 1700.0f;
+        foreach (Node node in lod.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (node is not MeshInstance3D mesh)
             {
                 continue;
             }
-            if (scene is null)
+            Material? material = _lodMaterials.TryGetValue(mesh.Name, out Material? cached)
+                ? cached : _airframeMaterial;
+            if (material is not null)
             {
-                continue;
-            }
-            Node3D lod = scene.Instantiate<Node3D>();
-            AddChild(lod);
-            _lods.Add(lod);
-            DiscoverCrewStationExteriorNodes(lod, clearExisting: false);
-            BindGearRig(lod);
-            BindLiberatorBallTurret(lod);
-            if (_useShowcaseExterior)
-            {
-                BindSpitfireExterior(lod);
-            }
-
-            if (_useFleetLivingExterior)
-            {
-                BindFleetControlRig(lod);
-            }
-
-            float begin = level == 1 ? 140.0f : 500.0f;
-            float end = level == 1 ? 520.0f : 1700.0f;
-            foreach (Node node in lod.FindChildren("*", "MeshInstance3D", true, false))
-            {
-                if (node is not MeshInstance3D mesh)
+                mesh.MaterialOverride = LodMaterial(_aircraftId, material);
+                if (_exteriorCanopyMaterial is not null
+                    && ReferenceEquals(material, _exteriorCanopyMaterial))
                 {
-                    continue;
+                    mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 }
-                Material? material = _lodMaterials.TryGetValue(mesh.Name, out Material? cached)
-                    ? cached : _airframeMaterial;
-                if (material is not null)
-                {
-                    mesh.MaterialOverride = LodMaterial(_aircraftId, material);
-                    if (_exteriorCanopyMaterial is not null
-                        && ReferenceEquals(material, _exteriorCanopyMaterial))
-                    {
-                        mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-                    }
-                }
-                ApplyLodRange(mesh, begin, end);
             }
+            ApplyLodRange(mesh, begin, end);
         }
     }
 

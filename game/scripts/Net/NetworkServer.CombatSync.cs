@@ -1,17 +1,100 @@
+using System;
+using System.Collections.Generic;
 using Godot;
+using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
+using FileAccess = Godot.FileAccess;
 
 namespace IronSkies.Game.Net;
 
 public sealed partial class NetworkServer
 {
+    private const double GunnerFireTracerRelevanceMeters = 12_000.0;
+    private const double GunnerFireTracerRelevanceSq = GunnerFireTracerRelevanceMeters * GunnerFireTracerRelevanceMeters;
+    private const double GunnerFireMuzzleRelevanceMeters = 3_500.0;
+    private const double GunnerFireMuzzleRelevanceSq = GunnerFireMuzzleRelevanceMeters * GunnerFireMuzzleRelevanceMeters;
+
+    private static readonly Dictionary<string, GunMountDefinition[]?> s_gunnerMountCache = new(StringComparer.Ordinal);
+    private readonly byte[] _gunnerFireLegacyScratch = new byte[NetProtocol.GunnerFireLegacyByteLength];
+    private readonly byte[] _gunnerFireExtendedScratch = new byte[NetProtocol.GunnerFireExtendedByteLength];
+
+    private static GunMountDefinition[]? GetCachedGunnerMounts(AircraftDefinition definition)
+    {
+        if (s_gunnerMountCache.TryGetValue(definition.Id, out GunMountDefinition[]? cached))
+        {
+            return cached;
+        }
+
+        string path = $"res://assets/aircraft/{definition.Id}/gunners.json";
+        if (!FileAccess.FileExists(path))
+        {
+            s_gunnerMountCache[definition.Id] = null;
+            return null;
+        }
+
+        try
+        {
+            GunMountDefinition[] mounts = GunnerLoader.Parse(FileAccess.GetFileAsString(path));
+            GunMountDefinition[]? result = mounts.Length == 0 ? null : mounts;
+            s_gunnerMountCache[definition.Id] = result;
+            return result;
+        }
+        catch (Exception error)
+        {
+            GD.PushError($"Could not load {definition.Id} gunners: {error.Message}");
+            return null;
+        }
+    }
+
     private static void PopulateCombatSyncState(ServerPlayer player, NetPlayerState state)
     {
         state.WeaponsFiring = player.Controls.Fire
             && player.Sim.Health > 0.0
             && player.Sim.Weapons.TotalAmmo > 0;
+    }
+
+    /// <summary>
+    /// Broadcasts one cosmetic defensive-gun fire event (<see cref="NetProtocol.TypeGunnerFire"/>)
+    /// to nearby peers only, using Channel 1 unreliable delivery and reused scratch buffers (0 B
+    /// heap allocation per shot, zero Channel-0 head-of-line blocking under bomber swarms).
+    /// Authoritative damage remains server-side and is delivered reliably via airframe damage and snapshots.
+    /// </summary>
+    private void BroadcastGunnerFire(in NetGunnerFire fire, Vec3 shooterPosition, byte humanShooterId)
+    {
+        if (_players.Count == 0)
+        {
+            return;
+        }
+
+        double maxDistSq = fire.TracerColor != TracerColorKind.None
+            ? GunnerFireTracerRelevanceSq
+            : GunnerFireMuzzleRelevanceSq;
+
+        bool hasBallistics = fire.CaliberMm > 0.0f || fire.TracerColor != TracerColorKind.None;
+        byte[]? encoded = null;
+
+        foreach ((long peerId, ServerPlayer recipient) in _players)
+        {
+            if (recipient.Id != humanShooterId)
+            {
+                Vec3 delta = Position(recipient) - shooterPosition;
+                if (delta.LengthSquared > maxDistSq)
+                {
+                    continue;
+                }
+            }
+
+            if (encoded is null)
+            {
+                encoded = hasBallistics ? _gunnerFireExtendedScratch : _gunnerFireLegacyScratch;
+                NetProtocol.EncodeGunnerFireInto(in fire, encoded);
+            }
+
+            _multiplayer.SendBytes(encoded, (int)peerId, MultiplayerPeer.TransferModeEnum.Unreliable, 1);
+            _bytesThisSecond += encoded.Length;
+        }
     }
 
     /// <summary>
@@ -56,7 +139,7 @@ public sealed partial class NetworkServer
             float caliberMm = MuzzleFlashVisualModel.InferCaliberMm(mountDef.Gun);
             TracerColorKind tracerColor = ResolveMountFiredTracerColor(mountDef.Gun, firedCount);
 
-            byte[] data = NetProtocol.EncodeGunnerFire(new NetGunnerFire
+            var fire = new NetGunnerFire
             {
                 ShooterId = player.Id,
                 MountIndex = (byte)m,
@@ -64,12 +147,8 @@ public sealed partial class NetworkServer
                 Direction = direction,
                 CaliberMm = caliberMm,
                 TracerColor = tracerColor,
-            });
-            foreach (long peerId in _players.Keys)
-            {
-                _multiplayer.SendBytes(
-                    data, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
-            }
+            };
+            BroadcastGunnerFire(in fire, basePos, humanShooterId: player.Id);
         }
 
         for (int m = 0; m < gunner.MountCount; m++)

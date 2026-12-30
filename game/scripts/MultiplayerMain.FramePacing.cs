@@ -113,6 +113,7 @@ public sealed partial class MultiplayerMain
             GCSettings.LatencyMode = restoreMode;
         }
 
+        Main.WarmDetonationAndDestructionJit();
         GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
         GC.WaitForPendingFinalizers();
         if (!_mpGcLatencySet)

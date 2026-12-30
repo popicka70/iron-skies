@@ -13,7 +13,7 @@ namespace IronSkies.Game.World;
 /// outside active airfield strips it delegates to the terrain heightmap. Zero heap allocations
 /// per query so 240 Hz <c>AircraftSimulator.Step</c> stays pure.
 /// </summary>
-public sealed class AirfieldSurface : IGroundSurface, ISurfaceMaterialQuery, IGroundSurfaceBounds
+public sealed class AirfieldSurface : IGroundSurface, ISurfaceMaterialQuery, IGroundSurfaceBounds, IGeodeticHeightBounds
 {
     private static readonly AirfieldPlacementSpec[] DefaultOnly =
     {
@@ -82,6 +82,30 @@ public sealed class AirfieldSurface : IGroundSurface, ISurfaceMaterialQuery, IGr
             return double.IsFinite(upper) ? upper + 25.0 : double.PositiveInfinity;
         }
 
+        return double.PositiveInfinity;
+    }
+
+    public double ComputeNeighborhoodMslUpperBound(double latitudeRad, double longitudeRad)
+    {
+        if (_terrain is IGeodeticHeightBounds bounds)
+        {
+            double upper = bounds.ComputeNeighborhoodMslUpperBound(latitudeRad, longitudeRad);
+            return double.IsFinite(upper) ? upper + 25.0 : upper;
+        }
+
+        return double.PositiveInfinity;
+    }
+
+    public double ComputeLocalMslUpperBound(
+        double latitudeRad, double longitudeRad, out double safeRadiusMeters)
+    {
+        if (_terrain is IGeodeticHeightBounds bounds)
+        {
+            double upper = bounds.ComputeLocalMslUpperBound(latitudeRad, longitudeRad, out safeRadiusMeters);
+            return double.IsFinite(upper) ? upper + 25.0 : upper;
+        }
+
+        safeRadiusMeters = 0.0;
         return double.PositiveInfinity;
     }
 }

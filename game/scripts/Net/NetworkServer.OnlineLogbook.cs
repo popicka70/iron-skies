@@ -710,7 +710,7 @@ public sealed partial class NetworkServer
         }
 
         // Rebuild date-filtered airfield catalog, graded surfaces, obstacle cache, and swap director for the newly selected operation.
-        AirfieldCatalog dateFilteredCatalog = RefreshAirfieldsForMissionDate(nextOp.MissionDate);
+        AirfieldCatalog dateFilteredCatalog = RefreshAirfieldsForMissionDate(nextOp.MissionDate, warmCurrentAo: false);
 
         OnlineMissionDirector newDirector = CreateDirectorForCurrentPlaylist(dateFilteredCatalog);
         newDirector.CampaignMode = OnlineOpsConfig.CampaignMode;

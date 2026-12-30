@@ -154,6 +154,7 @@ public sealed partial class GunnerSystem
     private void StepProjectilesWithBallistics(
         IGroundSurface ground, double dt, ICombatFrame? frame, Vec3 windWorld)
     {
+        IGroundSurfaceBounds? groundBounds = frame is null ? ground as IGroundSurfaceBounds : null;
         for (int i = 0; i < MaxProjectiles; i++)
         {
             ProjectileSlot p = _pool[i];
@@ -197,7 +198,7 @@ public sealed partial class GunnerSystem
                 double speedRel = vRel.Length;
                 if (speedRel > 0.1)
                 {
-                    double rho = Isa.Sample(altM).DensityKgM3;
+                    double rho = Isa.Density(altM);
                     baseAccel -= vRel * (0.5 * rho * p.DragFactorM2PerKg * speedRel);
                 }
             }
@@ -207,14 +208,18 @@ public sealed partial class GunnerSystem
 
             if (frame is null)
             {
-                double groundZ = ground.HeightAt(p.Position.X, p.Position.Y);
-                if (p.Position.Z <= groundZ)
+                if (groundBounds is null
+                    || p.Position.Z <= groundBounds.UpperBoundHeightAt(p.Position.X, p.Position.Y))
                 {
-                    Vec3 surfacePos = InterpolateGroundImpact(previous, p.Position, groundZ);
-                    RecordImpact(surfacePos, p.Velocity, p, ProjectileImpactKind.Ground);
-                    p.Active = false;
-                    _activeCount--;
-                    continue;
+                    double groundZ = ground.HeightAt(p.Position.X, p.Position.Y);
+                    if (p.Position.Z <= groundZ)
+                    {
+                        Vec3 surfacePos = InterpolateGroundImpact(previous, p.Position, groundZ);
+                        RecordImpact(surfacePos, p.Velocity, p, ProjectileImpactKind.Ground);
+                        p.Active = false;
+                        _activeCount--;
+                        continue;
+                    }
                 }
             }
             else if (frame.TryGroundContact(p.Position, out Vec3 contact))

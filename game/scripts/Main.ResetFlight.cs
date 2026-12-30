@@ -74,7 +74,7 @@ public partial class Main : Node3D
 
     private static bool s_detonationJitWarmed;
 
-    private static void WarmDetonationAndDestructionJit()
+    internal static void WarmDetonationAndDestructionJit()
     {
         if (s_detonationJitWarmed)
         {
@@ -82,8 +82,8 @@ public partial class Main : Node3D
         }
 
         s_detonationJitWarmed = true;
-        // Pre-JIT cold detonation/destruction paths during loading so the first live bomb impact
-        // does not stall 30-35 ms compiling ~400 methods on the main thread.
+        // Pre-JIT cold combat, detonation, and destruction paths during loading so the first live
+        // gunfire/turret burst or bomb impact does not stall 20-35 ms compiling methods on the main thread.
         ReadOnlySpan<Type> types =
         [
             typeof(WorldDestructionState),
@@ -92,9 +92,16 @@ public partial class Main : Node3D
             typeof(StructureBlockDamageMask),
             typeof(StructureCellDamageIndex),
             typeof(RailNetworkState),
+            typeof(IronSkies.FlightModel.Combat.WeaponSystem),
+            typeof(IronSkies.FlightModel.Combat.GunnerSystem),
+            typeof(IronSkies.FlightModel.Combat.BallisticHitResolver),
             typeof(IronSkies.FlightModel.Vehicles.GroundVehicleDamage),
             typeof(IronSkies.FlightModel.Vehicles.AnalyticTumbleSolver),
             typeof(IronSkies.FlightModel.Vehicles.DerailmentSolver),
+            typeof(CombatVisual),
+            typeof(GunnerVisual),
+            typeof(DamageDecals),
+            typeof(DamageSmoke),
             typeof(DetonationFxSystem),
             typeof(DetonationSurfaceClassifier),
             typeof(ShockwaveRefractionCompositorEffect),
