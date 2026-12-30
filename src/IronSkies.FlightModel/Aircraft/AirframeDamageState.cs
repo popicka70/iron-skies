@@ -84,6 +84,17 @@ public sealed partial class AirframeDamageState
             ? (definition.FinCount >= 2 ? 2 : 1)
             : (finVolumes >= 2 ? 2 : 1);
 
+        int elevRed = definition.CableRedundancy is { Length: >= 1 } cr0 ? cr0[0] : 1;
+        int rudRed = definition.CableRedundancy is { Length: >= 2 } cr1 ? cr1[1] : _finCount;
+        int ailRed = definition.CableRedundancy is { Length: >= 3 } cr2 ? cr2[2] : 1;
+        ConfigureControlAndStructureProfile(
+            definition.StructuralArchetype,
+            definition.DavisWingOverride,
+            definition.ControlLinkageType,
+            elevRed,
+            rudRed,
+            ailRed);
+
         if (definition.FuelTanks is { Length: > 0 } tanks && definition.FuelMassKg > 0.0)
         {
             double fuseHalfY = AirframePartHierarchy.ResolveFuselageHalfWidthY(layout);
@@ -208,7 +219,8 @@ public sealed partial class AirframeDamageState
     /// <summary>Fast-path guard so intact aircraft stay bit-identical to pre-0020 flight.</summary>
     public bool IsIntact => _revision == 0 && _flutterFatigue == 0.0 && _overstressFraction == 0.0
         && _equipmentFailures == EquipmentFailureFlags.None
-        && _elevatorStickFreeFactor == 1.0 && _rudderStickFreeFactor == 1.0;
+        && _elevatorStickFreeFactor == 1.0 && _rudderStickFreeFactor == 1.0
+        && ControlsAndStructureAreIntact;
 
     public bool IsEquipmentFailed(EquipmentFailureFlags flag) =>
         flag != EquipmentFailureFlags.None && (_equipmentFailures & flag) == flag;
@@ -277,6 +289,7 @@ public sealed partial class AirframeDamageState
         _overstressFraction = 0.0;
         _flutterFatigue = 0.0;
         _pilot = PilotCondition.Ok;
+        ResetControlsAndStructure();
         _revision = 0;
     }
 
@@ -663,7 +676,7 @@ public sealed partial class AirframeDamageState
                     double exp = _engineFireExposure[e];
                     if (exp >= 3.0)
                     {
-                        FailEquipment(EquipmentFailureFlags.EngineControls);
+                        StickEngineControls(e);
                     }
                     if (exp >= 5.0)
                     {
@@ -770,7 +783,12 @@ public sealed partial class AirframeDamageState
             if (exposure >= 3.2) FailEquipment(EquipmentFailureFlags.Electrical | EquipmentFailureFlags.Radio);
             if (exposure >= 6.0) FailEquipment(EquipmentFailureFlags.Instruments);
             if (exposure >= 8.0) FailEquipment(EquipmentFailureFlags.Hydraulics);
-            if (exposure >= 12.0) FailEquipment(EquipmentFailureFlags.ControlCables);
+            if (exposure >= 12.0)
+            {
+                SeverControlRun(ControlRunAxis.Elevator, bypassRedundancy: true);
+                SeverControlRun(ControlRunAxis.Rudder, bypassRedundancy: true);
+                FailEquipment(EquipmentFailureFlags.ControlCables);
+            }
         }
         else if (zone == 1)
         {

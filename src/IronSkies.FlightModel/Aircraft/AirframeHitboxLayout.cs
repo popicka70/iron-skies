@@ -174,13 +174,37 @@ public sealed class AirframeHitboxLayout
     }
 
     /// <summary>Reads the text of a <c>damage.json</c>. Fails on an unknown part or a volume without size.</summary>
-    public static DamageVolumeOverride[] ParseOverrides(string json)
+    public static DamageVolumeOverride[] ParseOverrides(string json) => ParseProfile(json).Volumes;
+
+    /// <summary>
+    /// Reads a <c>damage.json</c> including structural archetype, Davis wing override, cable redundancy,
+    /// control linkage construction, and per-part volume/armor/HP overrides (Spec 0157).
+    /// </summary>
+    public static DamageProfileData ParseProfile(string json)
     {
         DamageOverrideDto dto = JsonSerializer.Deserialize(json, DamageJsonContext.Default.DamageOverrideDto)
             ?? throw new InvalidDataException("damage.json: empty document");
+
+        StructuralArchetype? archetype = string.IsNullOrWhiteSpace(dto.StructuralArchetype)
+            ? null
+            : StructuralArchetypeCurves.ParseArchetype(dto.StructuralArchetype);
+        ControlLinkageKind? linkageKind = string.IsNullOrWhiteSpace(dto.ControlLinkageType)
+            ? null
+            : StructuralArchetypeCurves.ParseLinkageKind(dto.ControlLinkageType);
+
+        int[]? redundancy = null;
+        if (dto.CableRedundancy is { } cr)
+        {
+            if (cr.Length != 3 || cr[0] < 1 || cr[0] > 4 || cr[1] < 1 || cr[1] > 4 || cr[2] < 1 || cr[2] > 4)
+            {
+                throw new InvalidDataException("damage.json: cableRedundancy must be [elev, rud, ail] in [1, 4]");
+            }
+            redundancy = [cr[0], cr[1], cr[2]];
+        }
+
         if (dto.Volumes is not { Length: > 0 })
         {
-            return [];
+            return new DamageProfileData([], archetype, dto.DavisWingOverride, redundancy, linkageKind);
         }
 
         var result = new DamageVolumeOverride[dto.Volumes.Length];
@@ -202,7 +226,7 @@ public sealed class AirframeHitboxLayout
                 part, ReadVector(v.Center, part, "center"), half, v.ArmorMmRha, v.StructuralHp, v.SelfSealing);
         }
 
-        return result;
+        return new DamageProfileData(result, archetype, dto.DavisWingOverride, redundancy, linkageKind);
     }
 
     private static Vec3? ReadVector(double[]? values, AirframePartId part, string field)
@@ -265,6 +289,14 @@ public sealed class AirframeHitboxLayout
     }
 }
 
+/// <summary>Parsed structural metadata and measured hit-volume overrides from <c>damage.json</c> (Spec 0157).</summary>
+public readonly record struct DamageProfileData(
+    DamageVolumeOverride[] Volumes,
+    StructuralArchetype? StructuralArchetype,
+    bool? DavisWingOverride,
+    int[]? CableRedundancy,
+    ControlLinkageKind? ControlLinkageType);
+
 /// <summary>One part of <c>damage.json</c>: only the given values replace the generic ones.</summary>
 public readonly record struct DamageVolumeOverride(
     AirframePartId PartId,
@@ -276,6 +308,10 @@ public readonly record struct DamageVolumeOverride(
 
 internal sealed class DamageOverrideDto
 {
+    public string? StructuralArchetype { get; init; }
+    public bool? DavisWingOverride { get; init; }
+    public int[]? CableRedundancy { get; init; }
+    public string? ControlLinkageType { get; init; }
     public DamageVolumeOverrideDto[]? Volumes { get; init; }
 }
 
