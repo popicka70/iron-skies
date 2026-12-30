@@ -98,26 +98,39 @@ public sealed class CrewStationControlModel
     }
 
     /// <summary>
-    /// Records a left mouse button press anywhere inside the crew schematic panel
-    /// (station dot, mode button, or panel backdrop), latching mouse weapon fire off
-    /// until the button is released.
+    /// Records a left mouse button press anywhere inside an interactive HUD/UI overlay
+    /// (crew schematic, navigation map, etc.), latching mouse weapon fire off until the
+    /// button is released.
     /// </summary>
-    public void OnSchematicPointerPressed()
+    public void OnUiOverlayPointerPressed()
     {
         _suppressMouseFireUntilLmbReleased = true;
     }
 
     /// <summary>
-    /// Latches mouse weapon fire when returning from pause/debrief/in-game menus if LMB
-    /// is still held from clicking a menu button.
+    /// Records a left mouse button press anywhere inside the crew schematic panel
+    /// (station dot, mode button, or panel backdrop), latching mouse weapon fire off
+    /// until the button is released.
     /// </summary>
-    public void OnMenuClosed(bool lmbCurrentlyDown)
+    public void OnSchematicPointerPressed() => OnUiOverlayPointerPressed();
+
+    /// <summary>
+    /// Latches mouse weapon fire when closing an interactive overlay (e.g. Large Navigation Map)
+    /// if LMB is still physically held from clicking a close button.
+    /// </summary>
+    public void OnUiOverlayClosed(bool lmbCurrentlyDown)
     {
         if (lmbCurrentlyDown)
         {
             _suppressMouseFireUntilLmbReleased = true;
         }
     }
+
+    /// <summary>
+    /// Latches mouse weapon fire when returning from pause/debrief/in-game menus if LMB
+    /// is still held from clicking a menu button.
+    /// </summary>
+    public void OnMenuClosed(bool lmbCurrentlyDown) => OnUiOverlayClosed(lmbCurrentlyDown);
 
     /// <summary>
     /// Updates control mode on station entry. Clicking a gunner node on the schematic keeps
@@ -344,19 +357,22 @@ public sealed class CrewStationControlModel
         && mouseCaptured;
 
     /// <summary>True when right-mouse ADS (Nestle to Sight) is permitted in the active station.</summary>
-    public bool CanAdsGunner(CrewStationRole role) =>
-        role == CrewStationRole.Gunner && _mode == CrewControlMode.WeaponControl;
+    public bool CanAdsGunner(CrewStationRole role, bool uiModalOpen = false) =>
+        !uiModalOpen && role == CrewStationRole.Gunner && _mode == CrewControlMode.WeaponControl;
 
     /// <summary>
     /// True when left-mouse polling is permitted to fire the active gunner weapon.
-    /// Blocked in <see cref="CrewControlMode.StationSelect"/>, whenever the mouse is uncaptured,
-    /// whenever hovering over the schematic, and while the LMB release latch is active.
+    /// Blocked in <see cref="CrewControlMode.StationSelect"/>, whenever a modal UI/Large Map
+    /// is open, whenever the mouse is uncaptured, whenever hovering over the schematic, and
+    /// while the LMB release latch is active.
     /// </summary>
     public bool CanFireGunnerMouseWeapons(
         CrewStationRole role,
         bool pointerOverSchematic,
-        bool mouseCaptured) =>
-        role == CrewStationRole.Gunner
+        bool mouseCaptured,
+        bool uiModalOpen = false) =>
+        !uiModalOpen
+        && role == CrewStationRole.Gunner
         && _mode == CrewControlMode.WeaponControl
         && mouseCaptured
         && !pointerOverSchematic
@@ -365,25 +381,21 @@ public sealed class CrewStationControlModel
     /// <summary>
     /// True when keyboard (<c>Space</c>) or HOTAS <c>Fire</c> is permitted to fire the
     /// active gunner weapon. Strictly blocked in <see cref="CrewControlMode.StationSelect"/>
-    /// so weapons stay genuinely safe while selecting positions.
+    /// or while a modal UI/Large Map is open so weapons stay genuinely safe.
     /// </summary>
-    public bool CanFireGunnerKeyboardWeapons(CrewStationRole role) =>
-        role == CrewStationRole.Gunner && _mode == CrewControlMode.WeaponControl;
+    public bool CanFireGunnerKeyboardWeapons(CrewStationRole role, bool uiModalOpen = false) =>
+        !uiModalOpen && role == CrewStationRole.Gunner && _mode == CrewControlMode.WeaponControl;
 
     /// <summary>
-    /// True when left-mouse polling is permitted to fire forward pilot weapons.
-    /// Blocked outside Pilot seat, during interactive bombsight UI, while schematic is pinned,
-    /// while hovering over an auto-flashing schematic, or while the LMB release latch is active.
+    /// Forward pilot weapons NEVER fire on left mouse click (ADR-0071 / Spec 0170):
+    /// outside defensive gunner positions the mouse pointer and LMB are strictly dedicated
+    /// to clickable in-flight UI (navigation map, crew schematic, bombsight dials), while
+    /// forward weapons fire via keyboard (<c>Space</c>, <c>Ctrl+1/2</c>) or HOTAS.
     /// </summary>
     public bool CanFirePilotMouseWeapons(
         CrewStationRole role,
         bool bombsightInteractive,
-        bool pointerOverSchematic) =>
-        role == CrewStationRole.Pilot
-        && !bombsightInteractive
-        && !_schematicPinned
-        && !pointerOverSchematic
-        && !_suppressMouseFireUntilLmbReleased;
+        bool pointerOverSchematic) => false;
 
     /// <summary>True when keyboard/HOTAS forward pilot weapons are permitted.</summary>
     public bool CanFirePilotKeyboardWeapons(CrewStationRole role) =>

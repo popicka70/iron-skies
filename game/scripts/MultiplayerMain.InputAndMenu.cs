@@ -722,8 +722,24 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        if (@event is InputEventMouseButton button && button.Pressed)
+        if (@event is InputEventMouseButton button)
         {
+            if (button.ButtonIndex == MouseButton.Right && _cameraMode != CameraMode.Gunner)
+            {
+                // Capture while holding RMB for unbounded cockpit look (1:1 parity with Main.InputAndMenu.cs);
+                // releasing RMB returns immediately to visible OS pointer for clickable UI (ADR-0071 / Spec 0170).
+                Input.MouseMode = button.Pressed
+                    ? Input.MouseModeEnum.Captured
+                    : Input.MouseModeEnum.Visible;
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
+            if (!button.Pressed)
+            {
+                return;
+            }
+
             if (_cameraMode == CameraMode.Chase)
             {
                 if (button.ButtonIndex == MouseButton.WheelUp)
