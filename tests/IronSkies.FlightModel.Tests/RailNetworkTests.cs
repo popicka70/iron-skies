@@ -293,4 +293,94 @@ public sealed class RailNetworkTests
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(shorter.AsSpan(8, 4), (uint)(shorter.Length - 12));
         Assert.Throws<System.IO.InvalidDataException>(() => RailNetworkCodec.Decode(shorter));
     }
+
+    [Fact]
+    public void RailNetworkState_ApplyBlast_SpatialEdgeGridMatchesBruteForceAndZeroAlloc()
+    {
+        // Build a multi-cell grid with edges inside single cells, crossing 4 km cell borders,
+        // and curving across 3 cells so both single-cell and multi-cell ApplyBlast paths execute.
+        var nodes = new RailNode[]
+        {
+            new(1, 3900.0, 3900.0, RailNodeKind.Endpoint, 1, 1435),
+            new(2, 4100.0, 4100.0, RailNodeKind.Endpoint, 1, 1435),
+            new(3, 100.0, 100.0, RailNodeKind.Endpoint, 1, 1435),
+            new(4, 8500.0, 4200.0, RailNodeKind.Endpoint, 1, 1435),
+            new(5, 12000.0, 12000.0, RailNodeKind.Endpoint, 1, 1435),
+            new(6, 12200.0, 12000.0, RailNodeKind.Endpoint, 1, 1435),
+        };
+        var vertexE = new double[]
+        {
+            3900.0, 4000.0, 4100.0,          // Edge 0: crosses (0,0)-(1,1) corner
+            100.0, 4010.0, 8500.0,           // Edge 1: long multi-cell curved edge
+            12000.0, 12100.0, 12200.0,       // Edge 2: isolated far cell (3,3)
+        };
+        var vertexN = new double[]
+        {
+            3900.0, 4000.0, 4100.0,
+            100.0, 3995.0, 4200.0,
+            12000.0, 12000.0, 12000.0,
+        };
+        var edges = new RailEdge[]
+        {
+            new(101, 0, 1, 0, 3, RailTrackClass.MainlineSingle, RailEdgeFlags.None, 1435, 0, 282.84, 50000.0),
+            new(102, 2, 3, 3, 3, RailTrackClass.MainlineSingle, RailEdgeFlags.None, 1435, 0, 10_000.0, 50000.0),
+            new(103, 4, 5, 6, 3, RailTrackClass.MainlineSingle, RailEdgeFlags.None, 1435, 0, 200.0, 50000.0),
+        };
+        var graph = new RailNetworkGraph(new RailNetworkData
+        {
+            SourcePinFingerprint = 0x1234UL,
+            Nodes = nodes,
+            Edges = edges,
+            VertexEastM = vertexE,
+            VertexNorthM = vertexN,
+            Yards = Array.Empty<RailYardRecord>(),
+            CsrOffsets = new uint[] { 0, 0, 0, 0, 0, 0, 0 },
+            CsrEdgeRefs = Array.Empty<RailCsrEdgeRef>(),
+        });
+
+        var probes = new (double E, double N, double R)[]
+        {
+            (4000.0, 4000.0, 30.0),   // 4-cell corner: hits edges 0 & 1
+            (12100.0, 12005.0, 10.0), // Single cell: hits edge 2
+            (6000.0, 6000.0, 25.0),   // Empty miss
+            (3950.0, 3950.0, 120.0),  // Multi-cell large blast
+        };
+
+        foreach ((double e, double n, double r) in probes)
+        {
+            var actual = new RailNetworkState();
+            int actualAdded = actual.ApplyBlast(graph, e, n, r, 10u);
+
+            var expected = new RailNetworkState();
+            double threshold = RailNetworkState.CraterCutFactor * r;
+            int expectedAdded = 0;
+            for (int i = 0; i < graph.EdgeCount; i++)
+            {
+                double dist = graph.DistanceToEdgeMeters(i, e, n, out double along);
+                if (dist <= threshold && expected.TryRecordCut(graph.GetEdge(i).EdgeId, along, r, 10u, out _))
+                {
+                    expectedAdded++;
+                }
+            }
+
+            Assert.Equal(expectedAdded, actualAdded);
+            Assert.Equal(expected.CutCount, actual.CutCount);
+            for (int i = 0; i < graph.EdgeCount; i++)
+            {
+                ulong id = graph.GetEdge(i).EdgeId;
+                Assert.Equal(expected.HasAnyCutOnEdge(id), actual.HasAnyCutOnEdge(id));
+            }
+        }
+
+        var allocState = new RailNetworkState();
+        long allocated = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () => allocState.Reset(),
+            body: () =>
+            {
+                allocState.ApplyBlast(graph, 4000.0, 4000.0, 30.0, 1u);
+                allocState.ApplyBlast(graph, 12100.0, 12005.0, 10.0, 2u);
+                allocState.ApplyBlast(graph, 6000.0, 6000.0, 25.0, 3u);
+            });
+        Assert.Equal(0L, allocated);
+    }
 }

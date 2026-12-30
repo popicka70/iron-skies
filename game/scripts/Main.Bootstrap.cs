@@ -594,6 +594,7 @@ public partial class Main : Node3D
                 if (_heightmap is CarvedTerrain carvedTerrain)
                 {
                     carvedTerrain.DynamicWaterSampler = _damHydrologyRenderer.TryGetWaterSurface;
+                    carvedTerrain.DynamicWaterUpperBound = _damHydrologyRenderer.UpperBoundWaterHeightAt;
                 }
 
                 if (_sessionDamageResolver is not null)

@@ -627,7 +627,8 @@ public sealed partial class StructureStreamer : Node3D
             batch.HasMaskApplied = true;
         }
 
-        // Hide any destroyed L2 church towers inside this 8 km block.
+        // Hide any destroyed L2 church towers inside this 8 km block (bulk upload, never SetInstanceTransform).
+        Span<bool> dirtyTowerRoofs = stackalloc bool[StructureCell.RoofCount];
         for (int i = 0; i < batch.Towers.Count; i++)
         {
             BlockTowerRef tower = batch.Towers[i];
@@ -644,8 +645,15 @@ public sealed partial class StructureStreamer : Node3D
                 TryTriggerL2TowerCollapse(batch, blockX, blockY, tower);
                 int o = tower.Slot * FloatsPerInstance;
                 Array.Clear(batch.RoofBuffers[tower.Roof], o, 12);
-                batch.RoofInstances[tower.Roof]?.Multimesh?.SetInstanceTransform(tower.Slot, ZeroTransform);
+                dirtyTowerRoofs[tower.Roof] = true;
                 tower.Hidden = true;
+            }
+        }
+        for (int r = 0; r < StructureCell.RoofCount; r++)
+        {
+            if (dirtyTowerRoofs[r] && batch.RoofInstances[r]?.Multimesh is { } mm)
+            {
+                RenderingServer.MultimeshSetBuffer(mm.GetRid(), batch.RoofBuffers[r]);
             }
         }
 

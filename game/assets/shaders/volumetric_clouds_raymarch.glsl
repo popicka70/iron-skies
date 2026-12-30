@@ -117,8 +117,9 @@ CloudMatter matter_at(vec2 pos_en, float alt, CloudWeatherSample wf, float detai
 // even at high noon with zero shadow-jitter shimmer; step 3 uses macro matter_at so thin deck seams
 // actually let sunlight penetrate instead of being blocked by flat vc_smooth_density.
 float depth_to_light(
-    vec3 start, vec3 light_dir, vec3 earth_center, float min_m, float max_m,
-    int steps, float jitter, float footprint_m, float sheet_footprint_m)
+    vec3 start, vec3 light_dir, vec3 earth_center, CloudWeatherSample wf_start,
+    float min_m, float max_m, int steps, float jitter,
+    float footprint_m, float sheet_footprint_m, bool deep_fast)
 {
     float depth = 0.0;
     float step_len = 20.0;
@@ -129,10 +130,12 @@ float depth_to_light(
     float light_sfoot1 = max(sheet_footprint_m * 1.35, 96.0);
     float light_foot2 = max(footprint_m * 1.95, 148.0);
     float light_sfoot2 = max(sheet_footprint_m * 1.95, 156.0);
-    float detail1 = 0.90 * (1.0 - smoothstep(115.0, 250.0, light_foot1));
-    float detail2 = 0.65 * (1.0 - smoothstep(155.0, 275.0, light_foot2));
-    for (int i = 0; i < steps && depth < 80.0; i++) {
-        bool det_step = (i == 0) || (i == 1 && detail1 > 0.01) || (i == 2 && detail2 > 0.01);
+    float detail0 = deep_fast ? 0.0 : (0.95 * (1.0 - smoothstep(100.0, 235.0, light_foot0)));
+    float detail1 = deep_fast ? 0.0 : (0.90 * (1.0 - smoothstep(115.0, 250.0, light_foot1)));
+    float detail2 = deep_fast ? 0.0 : (0.65 * (1.0 - smoothstep(155.0, 275.0, light_foot2)));
+    int eff_steps = deep_fast ? min(steps, 4) : steps;
+    for (int i = 0; i < eff_steps && depth < 80.0; i++) {
+        bool det_step = (i == 0 && detail0 > 0.01) || (i == 1 && detail1 > 0.01) || (i == 2 && detail2 > 0.01);
         float offset = det_step ? (step_len * 0.5) : (step_len * (0.25 + 0.5 * jitter));
         vec3 p = start + light_dir * (dist + offset);
         float alt = height_of(p, earth_center);
@@ -141,10 +144,14 @@ float depth_to_light(
         }
         if (alt >= min_m - 30.0) {
             vec2 pos_en = vec2(p.x, -p.z);
-            CloudWeatherSample wf = map_at(pos_en);
+            // Steps 0 and 1 are only 10 m and 42 m from start (well inside a single 250 m near weather texel);
+            // reusing wf_start saves 8-12 texture fetches per occupied step with imperceptible difference.
+            CloudWeatherSample wf = (i <= 1) ? wf_start : map_at(pos_en);
             float e;
-            if (i == 0) {
-                e = matter_at(pos_en, alt, wf, 0.95, light_foot0, light_sfoot0).ext;
+            if (deep_fast) {
+                e = (i == 0) ? matter_at(pos_en, alt, wf, 0.0, light_foot0, light_sfoot0).ext : vc_smooth_density(wf, alt);
+            } else if (i == 0) {
+                e = matter_at(pos_en, alt, wf, detail0, light_foot0, light_sfoot0).ext;
             } else if (i == 1) {
                 e = matter_at(pos_en, alt, wf, detail1, light_foot1, light_sfoot1).ext;
             } else if (i == 2) {
@@ -202,7 +209,7 @@ vec4 skylight_at(vec2 en) {
 // Light that a point in a cloud sends to the eye (per unit of extinction).
 vec3 light_at(vec3 p, float alt, vec3 earth_center, CloudWeatherSample wf, CloudMatter m,
     vec3 light_dir, vec4 phases, float min_m, float max_m, int steps, float jitter,
-    float footprint_m, float sheet_footprint_m)
+    float footprint_m, float sheet_footprint_m, float cur_transmittance)
 {
     vec3 light = u.light_and_flash.rgb;
     vec3 sky = u.sky_light_and_night.rgb;
@@ -210,6 +217,7 @@ vec3 light_at(vec3 p, float alt, vec3 earth_center, CloudWeatherSample wf, Cloud
     bool tower = wf.storm_weight > 0.4;
     bool in_low = tower || !vc_has_mid(wf) || alt < wf.mid_base_m;
     float deck_ext = in_low ? wf.low_ext : wf.mid_ext;
+    bool deep_fast = cur_transmittance < 0.14;
 
     // Through how much cloud the light from above and from below comes: this deck and the others.
     float local_density_ratio = clamp(m.ext / max(deck_ext, 1e-4), 0.0, 1.35);
@@ -221,11 +229,18 @@ vec3 light_at(vec3 p, float alt, vec3 earth_center, CloudWeatherSample wf, Cloud
     float below_deck = !in_low && vc_has_low(wf)
         ? vc_deck_depths(wf.low_rim, wf.low_base_m, wf.low_top_m, wf.low_ext, alt).y : 0.0;
     // One upward look resolves billow crevices and underside thickness pockets (band-limited medium detail).
-    vec3 p_up = p + vec3(0.0, 68.0, 0.0);
-    float up_foot = max(footprint_m * 1.25, 92.0);
-    float up_sfoot = max(sheet_footprint_m * 1.25, 98.0);
-    float up_detail = 0.92 * (1.0 - smoothstep(105.0, 245.0, up_foot));
-    float up_ext = matter_at(vec2(p_up.x, -p_up.z), alt + 68.0, wf, up_detail, up_foot, up_sfoot).ext;
+    // Deep inside an already-opaque cloud wall (cur_transmittance < 0.14), reuse local extinction instead of
+    // paying another full 3D noise evaluation.
+    float up_ext;
+    if (deep_fast) {
+        up_ext = m.ext;
+    } else {
+        vec3 p_up = p + vec3(0.0, 68.0, 0.0);
+        float up_foot = max(footprint_m * 1.25, 92.0);
+        float up_sfoot = max(sheet_footprint_m * 1.25, 98.0);
+        float up_detail = 0.92 * (1.0 - smoothstep(105.0, 245.0, up_foot));
+        up_ext = matter_at(vec2(p_up.x, -p_up.z), alt + 68.0, wf, up_detail, up_foot, up_sfoot).ext;
+    }
     around.x = max(around.x * mix(0.55, 0.78, m.sheet),
         mix(235.0, 185.0, m.sheet) * up_ext);
 
@@ -240,7 +255,7 @@ vec3 light_at(vec3 p, float alt, vec3 earth_center, CloudWeatherSample wf, Cloud
 
     // Decks far above are not reached by the few steps.
     float depth = depth_to_light(
-        p, light_dir, earth_center, min_m, max_m, steps, jitter, footprint_m, sheet_footprint_m)
+        p, light_dir, earth_center, wf, min_m, max_m, steps, jitter, footprint_m, sheet_footprint_m, deep_fast)
         + above_deck / max(light_sin, 0.15);
     // Physical local cavity occlusion: thick shaded pillows & billow troughs (high optical depth both
     // directly overhead and toward the sun) block oblique skylight/side-scatter while sunlit rims stay untouched.
@@ -611,7 +626,7 @@ void main() {
 
             float footprint_m = t * cone_angle;
             float sheet_footprint_m = footprint_m * sheet_inv_sin;
-            float detail_w = in_cloud ? (1.0 - smoothstep(28000.0, 95000.0, t) * 0.72) : -1.0;
+            float detail_w = in_cloud ? (1.0 - smoothstep(26000.0, 68000.0, t)) : -1.0;
             CloudMatter m = matter_at(pos_en, alt, wf, detail_w, footprint_m, sheet_footprint_m);
             if (inside_deck && t < STIR_FAR_M && m.ext > 1.0e-6) {
                 stir(m, vec3(pos_en + u.adv_low_mid.xy, alt), t, eye_in_cloud);
@@ -656,7 +671,7 @@ void main() {
             vec3 p_lit = p - rd * back_m;
             vec3 radiance = light_at(
                 p_lit, alt - rd.y * back_m, earth_center, wf, m, light_dir, phases,
-                shell_min_m, shell_max_m, light_steps, jitters.y, footprint_m, sheet_footprint_m);
+                shell_min_m, shell_max_m, light_steps, jitters.y, footprint_m, sheet_footprint_m, transmittance);
             radiance += vec3(0.10, 0.62, 0.40) * (u.glow_time_and_air.x * 0.12);
             radiance += flash_light(p_lit, alt - rd.y * back_m);
 

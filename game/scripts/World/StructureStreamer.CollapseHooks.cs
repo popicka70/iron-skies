@@ -205,7 +205,7 @@ public sealed partial class StructureStreamer : Node3D
         if (!TryFindRecentEpicenter(worldE, worldN, out double blastE, out double blastN, out double tntKg)) return;
 
         ulong handoverId = RegisterOverlayReveal(batch, isExtruded: false, itemIndex: recordIndex, scorchF);
-        if (handoverId != 0UL) WriteOverlayRevealCustom(batch, overlayKind, overlaySlot, scorchF, reveal01: 0.0f);
+        if (handoverId != 0UL) WriteOverlayRevealCustom(batch, overlayKind, overlaySlot, scorchF, reveal01: 0.0f, flushNow: false);
 
         ResolveLinearPaletteColors(batch.Palette, paletteColour, out Color wallLin, out Color roofLin);
         CollapseTargetKind kind = StructureIdentity.IsChurchTower(rec.CanonicalId)
@@ -233,7 +233,7 @@ public sealed partial class StructureStreamer : Node3D
         if (!TryFindRecentEpicenter(worldE, worldN, out double blastE, out double blastN, out double tntKg)) return;
 
         ulong handoverId = RegisterOverlayReveal(batch, isExtruded: true, itemIndex: extrudedIndex, scorchF);
-        if (handoverId != 0UL) WriteOverlayRevealCustom(batch, overlayKind, overlaySlot, scorchF, reveal01: 0.0f);
+        if (handoverId != 0UL) WriteOverlayRevealCustom(batch, overlayKind, overlaySlot, scorchF, reveal01: 0.0f, flushNow: false);
 
         ResolveLinearPaletteColors(batch.Palette, paletteColour, out Color wallLin, out Color roofLin);
         var spec = new BuildingCollapseSpec
@@ -295,7 +295,7 @@ public sealed partial class StructureStreamer : Node3D
         DamagedMeshKind kind; int slot;
         if (r.IsExtruded) idx.GetExtrudedState(r.ItemIndex, out _, out _, out kind, out slot);
         else idx.GetRecordState(r.ItemIndex, out _, out _, out kind, out slot);
-        if (kind != DamagedMeshKind.None && slot >= 0) WriteOverlayRevealCustom(r.Batch, kind, slot, r.Scorch, reveal01);
+        if (kind != DamagedMeshKind.None && slot >= 0) WriteOverlayRevealCustom(r.Batch, kind, slot, r.Scorch, reveal01, flushNow: true);
     }
 
     private static void FinalizeOverlayReveal(ref ActiveOverlayReveal r)
@@ -306,7 +306,7 @@ public sealed partial class StructureStreamer : Node3D
     }
 
     private static void WriteOverlayRevealCustom(
-        CellGeometryBatch batch, DamagedMeshKind kind, int slot, float scorch, float reveal01)
+        CellGeometryBatch batch, DamagedMeshKind kind, int slot, float scorch, float reveal01, bool flushNow)
     {
         DamageOverlayLayer? layer = batch.Overlays[(int)kind];
         if (layer is null || slot < 0 || slot >= layer.Count) return;
@@ -318,7 +318,15 @@ public sealed partial class StructureStreamer : Node3D
         layer.Buffer[oo + 17] = scorch;
         layer.Buffer[oo + 18] = z;
         layer.Buffer[oo + 19] = w;
-        layer.MultiMesh.SetInstanceCustomData(slot, new Color(0.0f, scorch, z, w));
+        if (flushNow)
+        {
+            RenderingServer.MultimeshSetBuffer(layer.MultiMeshRid, layer.Buffer);
+            layer.Dirty = false;
+        }
+        else
+        {
+            layer.Dirty = true;
+        }
     }
 
     private static void ResolveLinearPaletteColors(PaletteSet palette, Color encoded, out Color wallLin, out Color roofLin)

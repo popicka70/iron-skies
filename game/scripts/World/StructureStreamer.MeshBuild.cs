@@ -80,6 +80,7 @@ public sealed partial class StructureStreamer : Node3D
                 ? new MultiMeshInstance3D?[StructureCell.RoofCount]
                 : null,
             CellRoofInstances = isCell ? new MultiMeshInstance3D?[StructureCell.RoofCount] : null,
+            CellRoofAabbs = isCell ? new Aabb[StructureCell.RoofCount] : null,
             FurnitureBuffers = isCell ? decoded.FurnitureBuffers : null,
             FurnitureFilled = isCell && decoded.FurnitureBuffers is not null
                 ? new int[BuildingRoofFurniturePlanner.KindCount]
@@ -825,12 +826,14 @@ public sealed partial class StructureStreamer : Node3D
             job.CommitSteps.Add(() =>
             {
                 ArrayMesh chosenMesh = startNear && _nearKit.Length > r ? _nearKit[r] : _kit[r];
+                Aabb roofAabb = ComputeMultiMeshAabb(job.Buffers[r], count);
                 var multiMesh = new MultiMesh
                 {
                     TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
                     UseColors = true,
                     UseCustomData = true,
                     Mesh = chosenMesh,
+                    CustomAabb = roofAabb,
                 };
                 multiMesh.InstanceCount = count;
                 multiMesh.Buffer = job.Buffers[r];
@@ -840,6 +843,7 @@ public sealed partial class StructureStreamer : Node3D
                     Name = $"Roof{(StructureCell.Roof)r}",
                     Layers = block ? BlockLayer : VisualLayer,
                     Multimesh = multiMesh,
+                    CustomAabb = roofAabb,
                     MaterialOverride = startOpaque ? palette.InstancedMaterialOpaque : palette.InstancedMaterial,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                     GIMode = GeometryInstance3D.GIModeEnum.Disabled,
@@ -859,6 +863,7 @@ public sealed partial class StructureStreamer : Node3D
                 if (job.CellRoofInstances is not null)
                 {
                     job.CellRoofInstances[r] = instance;
+                    job.CellRoofAabbs![r] = roofAabb;
                 }
                 job.Instances += count;
                 job.GeometryInstances++;
@@ -900,6 +905,7 @@ public sealed partial class StructureStreamer : Node3D
                     }
                     layer.MultiMesh.Buffer = layer.Buffer;
                     layer.MultiMesh.VisibleInstanceCount = items.Count;
+                    layer.Dirty = false;
                     job.InitialOverlayLayers![(int)kind] = layer;
                     job.Instances += items.Count;
                     job.GeometryInstances++;

@@ -234,6 +234,12 @@ public sealed partial class TrainRenderer : Node3D
         for (int c = 0; c < sim.Count; c++)
         {
             TrainConsist consist = sim.GetConsist(c);
+            // In --globe mode, compute one local-tangent anchor frame per consist instead of calling
+            // Globe.SurfaceAt per railcar (curvature error over a 150 m consist on a 6,371 km Earth is < 0.0005 m).
+            bool hasConsistGlobeFrame = false;
+            double refE = 0.0, refN = 0.0, refZ = 0.0;
+            Vector3 refPos = default, refEast = Vector3.Right, refNorth = Vector3.Forward, refUp = Vector3.Up;
+
             for (int i = 0; i < consist.CarCount; i++)
             {
                 ref readonly RailCarInstance car = ref consist.Cars[i];
@@ -267,11 +273,36 @@ public sealed partial class TrainRenderer : Node3D
                 double dn = interpPos.Y - cameraNorthM;
                 double dist = Math.Sqrt(de * de + dn * dn);
 
-                MaritimeVesselRenderer.ComputeLocalFrame(
-                    Globe, interpPos.X, interpPos.Y,
-                    interpPos.Z + RailDamageVisual.RailheadHeightM,
-                    origin.East, origin.North, globeAnchor,
-                    out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
+                double carAlt = interpPos.Z + RailDamageVisual.RailheadHeightM;
+                Vector3 pos, eastAxis, northAxis, upAxis;
+                if (Globe is not null && globeAnchor is not null)
+                {
+                    if (!hasConsistGlobeFrame)
+                    {
+                        refE = interpPos.X;
+                        refN = interpPos.Y;
+                        refZ = carAlt;
+                        MaritimeVesselRenderer.ComputeLocalFrame(
+                            Globe, refE, refN, refZ,
+                            origin.East, origin.North, globeAnchor,
+                            out refPos, out refEast, out refNorth, out refUp);
+                        hasConsistGlobeFrame = true;
+                    }
+                    pos = refPos
+                        + refEast * (float)(interpPos.X - refE)
+                        + refNorth * (float)(interpPos.Y - refN)
+                        + refUp * (float)(carAlt - refZ);
+                    eastAxis = refEast;
+                    northAxis = refNorth;
+                    upAxis = refUp;
+                }
+                else
+                {
+                    MaritimeVesselRenderer.ComputeLocalFrame(
+                        null, interpPos.X, interpPos.Y, carAlt,
+                        origin.East, origin.North, null,
+                        out pos, out eastAxis, out northAxis, out upAxis);
+                }
                 Basis basis = RailDamageVisual.ComputeTangentBasis(
                     eastAxis, northAxis, upAxis, (float)interpYaw, (float)interpPitch, (float)interpRoll);
                 if (car.Derailed && Math.Abs(interpRoll) > 0.10)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using IronSkies.FlightModel.Aircraft;
 
 namespace IronSkies.Game.World;
 
@@ -8,7 +9,7 @@ namespace IronSkies.Game.World;
 /// centred anywhere in the base coordinate system; each layer's UTM origin is converted
 /// to a local offset. Height boundaries are feathered to avoid cliffs.
 /// </summary>
-public sealed class CompositeTerrain : ITerrainSource
+public sealed class CompositeTerrain : ITerrainSource, IGroundSurfaceBounds
 {
     private readonly ITerrainSource _base;
     private readonly TerrainLayer[] _layers;
@@ -63,6 +64,51 @@ public sealed class CompositeTerrain : ITerrainSource
 
     public double HeightAt(double eastMeters, double northMeters) =>
         HeightAtWithLayers(_base, _details, eastMeters, northMeters);
+
+    public double UpperBoundHeightAt(double eastMeters, double northMeters) =>
+        UpperBoundWithLayers(_base, _details, eastMeters, northMeters);
+
+    internal static double UpperBoundWithLayers(
+        ITerrainSource baseSource, IReadOnlyList<TerrainLayer> layers,
+        double eastMeters, double northMeters)
+    {
+        int fullIndex = -1;
+        for (int i = layers.Count - 1; i >= 0; i--)
+        {
+            if (LayerBlend(layers[i], eastMeters, northMeters) >= 1.0)
+            {
+                fullIndex = i;
+                break;
+            }
+        }
+
+        double upper;
+        if (fullIndex >= 0)
+        {
+            TerrainLayer full = layers[fullIndex];
+            upper = full.Map.HeightAt(eastMeters - full.OffsetEast, northMeters - full.OffsetNorth);
+        }
+        else if (baseSource is IGroundSurfaceBounds baseBounds)
+        {
+            upper = baseBounds.UpperBoundHeightAt(eastMeters, northMeters);
+        }
+        else
+        {
+            return double.PositiveInfinity;
+        }
+
+        for (int i = fullIndex + 1; i < layers.Count; i++)
+        {
+            TerrainLayer layer = layers[i];
+            if (LayerBlend(layer, eastMeters, northMeters) > 0.0)
+            {
+                double lh = layer.Map.HeightAt(eastMeters - layer.OffsetEast, northMeters - layer.OffsetNorth);
+                if (lh > upper) upper = lh;
+            }
+        }
+
+        return upper;
+    }
 
     internal static double HeightAtWithLayers(
         ITerrainSource baseSource, IReadOnlyList<TerrainLayer> layers,

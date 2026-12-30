@@ -60,6 +60,15 @@ public sealed class TrainConsist
     public int StepPeriodSubTicks;
     public readonly RailCarInstance[] Cars = new RailCarInstance[MaxCars];
 
+    internal IGroundSurface? PosesGroundRef;
+    internal double PosesLeadDistanceM = double.NaN;
+    public double BoundsMinX;
+    public double BoundsMaxX;
+    public double BoundsMinY;
+    public double BoundsMaxY;
+    public double BoundsMaxZ;
+    public bool BoundsValid;
+
     public bool IsIdlingAtStation => IsParked || DwellRemainingSec > 0.0;
 
     public ushort ComputeAliveCarMask()
@@ -496,25 +505,30 @@ public sealed class TrainConsistSim
         ISegmentedDamageReader? segmentedDamage = null)
     {
         _subTickCounter++;
-        bool runCombat = (_subTickCounter % CombatSubTicks) == 0;
-        bool runNominal = (_subTickCounter % NominalSubTicks) == 0;
-        if (!runCombat && !runNominal)
-        {
-            return;
-        }
-
         for (int i = 0; i < _consistCount; i++)
         {
             TrainConsist consist = _consists[i];
             bool inCombat = consist.ActiveCombatTimerS > 0.0 || consist.HasDerailed;
-            if (inCombat && runCombat)
+            // Stagger consists across sub-ticks (like GroundVehicleSim) so all trains never spike one tick.
+            // Consist 0 stays aligned to _subTickCounter % NominalSubTicks == 0.
+            if (inCombat)
             {
+                if ((_subTickCounter + i) % CombatSubTicks != 0)
+                {
+                    continue;
+                }
+
                 StepConsist(consist, CombatSubTicks * SimStepDt, ground, water, railState, segmentedDamage);
                 consist.LastStepSubTick = _subTickCounter;
                 consist.StepPeriodSubTicks = CombatSubTicks;
             }
-            else if (!inCombat && runNominal)
+            else
             {
+                if ((_subTickCounter + i) % NominalSubTicks != 0)
+                {
+                    continue;
+                }
+
                 StepConsist(consist, NominalSubTicks * SimStepDt, ground, water, railState, segmentedDamage);
                 consist.LastStepSubTick = _subTickCounter;
                 consist.StepPeriodSubTicks = NominalSubTicks;
@@ -657,7 +671,11 @@ public sealed class TrainConsistSim
             consist.SpeedMs = 0.0;
             consist.Throttle = 0.0;
             consist.AirBrakeApplication = 1.0;
-            UpdateAllCarPoses(consist, ground, water);
+            if (!ReferenceEquals(consist.PosesGroundRef, ground)
+                || consist.PosesLeadDistanceM != consist.LeadDistanceAlongRouteM)
+            {
+                UpdateAllCarPoses(consist, ground, water);
+            }
             consist.Seed = rng.NextUInt64();
             return;
         }
@@ -683,7 +701,8 @@ public sealed class TrainConsistSim
                 consist.AirBrakeApplication = 0.0;
                 consist.Throttle = consist.TargetSpeedMs > 0.1 ? 0.65 : 0.0;
             }
-            else
+            else if (!ReferenceEquals(consist.PosesGroundRef, ground)
+                || consist.PosesLeadDistanceM != consist.LeadDistanceAlongRouteM)
             {
                 UpdateAllCarPoses(consist, ground, water);
             }
@@ -829,6 +848,7 @@ public sealed class TrainConsistSim
             car.YawRad = car.DerailState.YawRad;
             car.PitchRad = car.DerailState.PitchRad;
             car.RollRad = car.DerailState.RollRad;
+            ExpandConsistBounds(consist, car.WorldPosition);
         }
 
         consist.Seed = rng.NextUInt64();
@@ -976,12 +996,35 @@ public sealed class TrainConsistSim
         return false;
     }
 
+    private static void ExpandConsistBounds(TrainConsist consist, Vec3 p)
+    {
+        if (!consist.BoundsValid)
+        {
+            consist.BoundsMinX = consist.BoundsMaxX = p.X;
+            consist.BoundsMinY = consist.BoundsMaxY = p.Y;
+            consist.BoundsMaxZ = p.Z;
+            consist.BoundsValid = true;
+            return;
+        }
+
+        if (p.X < consist.BoundsMinX) consist.BoundsMinX = p.X;
+        if (p.X > consist.BoundsMaxX) consist.BoundsMaxX = p.X;
+        if (p.Y < consist.BoundsMinY) consist.BoundsMinY = p.Y;
+        if (p.Y > consist.BoundsMaxY) consist.BoundsMaxY = p.Y;
+        if (p.Z > consist.BoundsMaxZ) consist.BoundsMaxZ = p.Z;
+    }
+
     private void UpdateAllCarPoses(TrainConsist consist, IGroundSurface ground, IWaterSurfaceProvider? water)
     {
+        consist.BoundsValid = false;
         for (int i = 0; i < consist.CarCount; i++)
         {
             ref RailCarInstance car = ref consist.Cars[i];
-            if (car.Derailed) continue;
+            if (car.Derailed)
+            {
+                ExpandConsistBounds(consist, car.WorldPosition);
+                continue;
+            }
             VehicleArchetype arch = _catalog.GetAt(car.ArchetypeIndex);
             double centerS = DeterministicMath.Clamp(
                 consist.LeadDistanceAlongRouteM - car.CenterOffsetBehindLeadM, 0.0, consist.TotalRouteLengthM);
@@ -1005,7 +1048,11 @@ public sealed class TrainConsistSim
             car.PitchRad = horiz > 1e-6 ? DeterministicMath.Atan2(fZ - rZ, horiz) : 0.0;
             car.RollRad = 0.0;
             car.InTunnel = fTunnel && rTunnel;
+            ExpandConsistBounds(consist, car.WorldPosition);
         }
+
+        consist.PosesGroundRef = ground;
+        consist.PosesLeadDistanceM = consist.LeadDistanceAlongRouteM;
     }
 
     private void SampleRoute(

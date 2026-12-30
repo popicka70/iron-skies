@@ -40,6 +40,7 @@ public partial class Main : Node3D
         public double LastCombatSimTimeSec = -1000.0;
         public double WreckElapsedSec;
         public bool MarkedDeadInDirector;
+        public bool WeatherInitialized;
         public double PreviousHealth;
     }
 
@@ -426,9 +427,10 @@ public partial class Main : Node3D
                 continue;
             }
 
-            if (_globe)
+            if (_globe && (!slot.WeatherInitialized || ((_tick + i) % 24) == 0))
             {
                 ApplyWeather(slot.Sim, slot.Globe);
+                slot.WeatherInitialized = true;
             }
 
             slot.Sim.Damage.SetComponents(
@@ -461,13 +463,9 @@ public partial class Main : Node3D
                     plan.Departure.AirfieldIndex, plan.Departure.RunwayIndex, slot.ActorId, nowSec)
                     || AirTrafficPlanner.IsPointInRunwaySafetyZone(in depRwy, playerLocal.X, playerLocal.Y, playerAgl);
 
-                Vec3? localOverride = null;
-                if (slot.Globe is not null
-                    && GlobeStructureImpactAdapter.TryEcefToTheatreLocal(
-                        slot.Globe.PositionEcef, _heightmap.Meta.Origin, GlobeRender.Datum, out Vec3 theatreLocal))
-                {
-                    localOverride = theatreLocal;
-                }
+                // GlobeFlight.Publish already stores theatre-local UTM+MSL in slot.Sim.State.Position,
+                // avoiding 240 Hz ECEF->geodetic->UTM projections per ambient aircraft.
+                Vec3? localOverride = slot.Globe is not null ? slot.Sim.State.Position : null;
 
                 aiControls = slot.Pilot.Compute(
                     slot.Sim.State,
@@ -725,6 +723,7 @@ public partial class Main : Node3D
         slot.Pose = default;
         slot.WreckElapsedSec = 0.0;
         slot.MarkedDeadInDirector = false;
+        slot.WeatherInitialized = false;
     }
 
     private static ushort ComputeDamageSummary(AircraftSimulator sim)

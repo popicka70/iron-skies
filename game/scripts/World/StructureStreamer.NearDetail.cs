@@ -338,6 +338,54 @@ public sealed partial class StructureStreamer : Node3D
         }
     }
 
+    private static Aabb ComputeMultiMeshAabb(float[] buffer, int count)
+    {
+        if (count <= 0 || buffer.Length < FloatsPerInstance)
+        {
+            return new Aabb(new Vector3(-1.0f, -1.0f, -1.0f), new Vector3(2.0f, 2.0f, 2.0f));
+        }
+
+        float minX = float.MaxValue, minY = float.MaxValue, minZ = float.MaxValue;
+        float maxX = float.MinValue, maxY = float.MinValue, maxZ = float.MinValue;
+        int limit = Math.Min(count, buffer.Length / FloatsPerInstance);
+        for (int i = 0; i < limit; i++)
+        {
+            int o = i * FloatsPerInstance;
+            float ox = buffer[o + 3];
+            float oy = buffer[o + 7];
+            float oz = buffer[o + 11];
+            float ex = MathF.Abs(buffer[o + 0]) + MathF.Abs(buffer[o + 1]) + MathF.Abs(buffer[o + 2]);
+            float ey = MathF.Abs(buffer[o + 4]) + MathF.Abs(buffer[o + 5]) + MathF.Abs(buffer[o + 6]);
+            float ez = MathF.Abs(buffer[o + 8]) + MathF.Abs(buffer[o + 9]) + MathF.Abs(buffer[o + 10]);
+            if (ex == 0.0f && ey == 0.0f && ez == 0.0f)
+            {
+                continue;
+            }
+            float x0 = ox - ex, x1 = ox + ex;
+            float y0 = oy - ey, y1 = oy + ey;
+            float z0 = oz - ez, z1 = oz + ez;
+            if (x0 < minX) minX = x0;
+            if (x1 > maxX) maxX = x1;
+            if (y0 < minY) minY = y0;
+            if (y1 > maxY) maxY = y1;
+            if (z0 < minZ) minZ = z0;
+            if (z1 > maxZ) maxZ = z1;
+        }
+
+        if (minX > maxX)
+        {
+            return new Aabb(new Vector3(-1.0f, -1.0f, -1.0f), new Vector3(2.0f, 2.0f, 2.0f));
+        }
+
+        // Pad generously so near/far kit mesh height differences (ridges/eaves) stay strictly inside CustomAabb,
+        // preventing Godot Forward+ multimesh_set_mesh from triggering _multimesh_re_create_aabb -> RD::buffer_get_data().
+        const float padXz = 8.0f;
+        const float padY = 16.0f;
+        return new Aabb(
+            new Vector3(minX - padXz, minY - padY, minZ - padXz),
+            new Vector3((maxX - minX) + padXz * 2.0f, (maxY - minY) + padY * 2.0f, (maxZ - minZ) + padXz * 2.0f));
+    }
+
     private MultiMeshInstance3D CreateFurnitureLayerInstance(
         Node3D parentNode,
         int kind,
@@ -347,12 +395,14 @@ public sealed partial class StructureStreamer : Node3D
         Vector4 furnFade,
         float furnRangeEnd)
     {
+        Aabb furnAabb = ComputeMultiMeshAabb(buffer, count);
         var multiMesh = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             UseColors = true,
             UseCustomData = true,
             Mesh = _furnitureKit[kind],
+            CustomAabb = furnAabb,
         };
         multiMesh.InstanceCount = count;
         multiMesh.Buffer = buffer;
@@ -361,6 +411,7 @@ public sealed partial class StructureStreamer : Node3D
             Name = FurnitureNodeNames[kind],
             Layers = VisualLayer,
             Multimesh = multiMesh,
+            CustomAabb = furnAabb,
             MaterialOverride = palette.FurnitureMaterial,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             GIMode = GeometryInstance3D.GIModeEnum.Disabled,
@@ -483,11 +534,28 @@ public sealed partial class StructureStreamer : Node3D
                     int triDelta = targetTris - otherTris;
                     for (int i = 0; i < list.Count; i++)
                     {
-                        MultiMeshInstance3D mmi = list[i];
+                        ResidentCellRoof entry = list[i];
+                        MultiMeshInstance3D mmi = entry.Instance;
                         if (GodotObject.IsInstanceValid(mmi) && mmi.Multimesh is { } mm && !ReferenceEquals(mm.Mesh, targetMesh))
                         {
-                            mm.Mesh = targetMesh;
-                            long d = (long)mm.InstanceCount * triDelta;
+                            // Never mutate mm.Mesh on a buffer-backed MultiMesh in Godot 4 Forward+:
+                            // MeshStorage::multimesh_set_mesh triggers RD::buffer_get_data() (a full
+                            // 1-GPU-frame synchronous pipeline stall) even when CustomAabb is set.
+                            // Rebuilding the MultiMesh from the retained CPU buffer is a one-way upload.
+                            var replacement = new MultiMesh
+                            {
+                                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                                UseColors = true,
+                                UseCustomData = true,
+                                Mesh = targetMesh,
+                                CustomAabb = entry.Bounds,
+                            };
+                            replacement.InstanceCount = entry.Count;
+                            replacement.Buffer = entry.Buffer;
+                            mmi.Multimesh = replacement;
+                            mm.Dispose();
+
+                            long d = (long)entry.Count * triDelta;
                             resident.TrianglesInstanced += d;
                             ResidentTrianglesInstanced += d;
                         }
@@ -564,7 +632,8 @@ public sealed partial class StructureStreamer : Node3D
     /// Always clears the CPU buffer even when the cell is currently outside 1.6 km so lazy
     /// re-materialization never resurrects chimneys/dormers on destroyed buildings.
     /// </summary>
-    private static void HideFurnitureForDestroyedRecord(CellGeometryBatch batch, int recordIndex)
+    private static void HideFurnitureForDestroyedRecord(
+        CellGeometryBatch batch, int recordIndex, Span<bool> furnitureDirty)
     {
         if (batch.FurnitureBuffers is null || batch.FurnitureParentRecords is null)
         {
@@ -606,16 +675,14 @@ public sealed partial class StructureStreamer : Node3D
                 continue;
             }
 
-            MultiMeshInstance3D? inst = batch.FurnitureInstances?[k];
-            MultiMesh? mm = inst is not null && GodotObject.IsInstanceValid(inst) ? inst.Multimesh : null;
             for (int slot = found; slot < parents.Length && parents[slot] == recordIndex; slot++)
             {
                 int o = slot * FloatsPerInstance;
                 if (o + 12 <= buf.Length)
                 {
                     Array.Clear(buf, o, 12);
+                    furnitureDirty[k] = true;
                 }
-                mm?.SetInstanceTransform(slot, ZeroTransform);
             }
         }
     }

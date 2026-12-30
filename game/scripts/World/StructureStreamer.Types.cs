@@ -492,6 +492,7 @@ public sealed partial class StructureStreamer : Node3D
         public List<ResidentExtrudedSlice>? ExtrudedSlices;
         public MultiMeshInstance3D?[]? RoofInstances;
         public MultiMeshInstance3D?[]? CellRoofInstances;
+        public Aabb[]? CellRoofAabbs;
         public float[]?[]? FurnitureBuffers;
         public int[]? FurnitureFilled;
         public int[]?[]? FurnitureParentRecords;
@@ -549,13 +550,19 @@ public sealed partial class StructureStreamer : Node3D
         public long Bytes;
         public bool Shadows;
         public bool NearDetailActive;
-        public List<MultiMeshInstance3D>?[]? CellRoofInstances;
+        public List<ResidentCellRoof>?[]? CellRoofInstances;
         public List<ResidentFurnitureBatch>? FurnitureBatches;
         public List<CellGeometryBatch>? Batches;
         public List<BlockGeometryBatch>? BlockBatches;
         public HashSet<ulong>? BridgeIds;
         public readonly List<TrackedGeometry> TrackedGeometries = new();
     }
+
+    private readonly record struct ResidentCellRoof(
+        MultiMeshInstance3D Instance,
+        float[] Buffer,
+        int Count,
+        Aabb Bounds);
 
     private sealed class ResidentFurnitureBatch
     {
@@ -597,11 +604,13 @@ public sealed partial class StructureStreamer : Node3D
     private sealed class DamageOverlayLayer
     {
         public required MultiMesh MultiMesh { get; init; }
+        public required Rid MultiMeshRid { get; init; }
         public required MultiMeshInstance3D Instance { get; init; }
         public float[] Buffer = Array.Empty<float>();
         public OverlayBackRef[] Refs = Array.Empty<OverlayBackRef>();
         public int Capacity;
         public int Count;
+        public bool Dirty;
     }
 
     private sealed class CellGeometryBatch

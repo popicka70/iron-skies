@@ -89,6 +89,7 @@ public partial class Main : Node3D
     private AirfieldStreamer _airfields = null!;
     private Cloudscape? _clouds;
     private VolumetricCloudsCompositorEffect? _volumetricClouds;
+    private OpticalFinishCompositorEffect? _opticalFinish;
     private PrecipitationController? _precipitation;
     private PrecipitationAudio? _precipAudio;
     private WeatherVisualController? _weatherVisual;
@@ -832,6 +833,8 @@ public partial class Main : Node3D
         _damHydrologyRenderer?.SetVolumetricCloudBuffer(null, false);
         _aircraftVisibility?.SetVolumetricCloudBuffer(null, false);
         DisposeExplosionsAndDestructionOnExit();
+        _opticalFinish?.DisposeGpuResources();
+        _opticalFinish = null;
         _volumetricClouds?.DisposeGpuResources();
         if (!_mapEditorShowcase)
         {

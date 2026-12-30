@@ -88,6 +88,20 @@ public sealed partial class GroundVehicleRenderer : Node3D
     private readonly float[] _smokeBuffer = new float[MaxSmokePuffs * MultiMeshBulkUpload.StrideTransformColor];
     private int _smokeLastVisible;
 
+    private struct GlobeFrameCacheEntry
+    {
+        public long Epoch;
+        public double East;
+        public double North;
+        public double Alt;
+        public Vector3 Pos;
+        public Vector3 EastAxis;
+        public Vector3 NorthAxis;
+        public Vector3 UpAxis;
+    }
+
+    private GlobeFrameCacheEntry[] _globeFrameCache = Array.Empty<GlobeFrameCacheEntry>();
+
     // 0 = SoftTruck/Car, 1 = HalfTrack/ArmoredCar, 2 = Tank/SPAA, 3 = BurntWreck
     private readonly PoolSlot[] _pools = new PoolSlot[4];
     private bool _initialized;
@@ -207,6 +221,15 @@ public sealed partial class GroundVehicleRenderer : Node3D
         }
 
         ReadOnlySpan<GroundVehicleInstance> vehicles = sim.Vehicles;
+        if (globe is not null && _globeFrameCache.Length < vehicles.Length)
+        {
+            _globeFrameCache = new GlobeFrameCacheEntry[vehicles.Length];
+            for (int c = 0; c < _globeFrameCache.Length; c++)
+            {
+                _globeFrameCache[c].Epoch = -1;
+            }
+        }
+        long originEpoch = origin.Epoch;
         int dustEmittedThisTick = 0;
         for (int i = 0; i < vehicles.Length; i++)
         {
@@ -268,10 +291,43 @@ public sealed partial class GroundVehicleRenderer : Node3D
                 continue;
             }
 
-            MaritimeVesselRenderer.ComputeLocalFrame(
-                globe, worldPos.X, worldPos.Y, worldPos.Z,
-                origin.East, origin.North, globeAnchor,
-                out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
+            Vector3 pos, eastAxis, northAxis, upAxis;
+            if (globe is not null)
+            {
+                ref GlobeFrameCacheEntry cache = ref _globeFrameCache[i];
+                if (cache.Epoch == originEpoch
+                    && cache.East == worldPos.X
+                    && cache.North == worldPos.Y
+                    && cache.Alt == worldPos.Z)
+                {
+                    pos = cache.Pos;
+                    eastAxis = cache.EastAxis;
+                    northAxis = cache.NorthAxis;
+                    upAxis = cache.UpAxis;
+                }
+                else
+                {
+                    MaritimeVesselRenderer.ComputeLocalFrame(
+                        globe, worldPos.X, worldPos.Y, worldPos.Z,
+                        origin.East, origin.North, globeAnchor,
+                        out pos, out eastAxis, out northAxis, out upAxis);
+                    cache.Epoch = originEpoch;
+                    cache.East = worldPos.X;
+                    cache.North = worldPos.Y;
+                    cache.Alt = worldPos.Z;
+                    cache.Pos = pos;
+                    cache.EastAxis = eastAxis;
+                    cache.NorthAxis = northAxis;
+                    cache.UpAxis = upAxis;
+                }
+            }
+            else
+            {
+                MaritimeVesselRenderer.ComputeLocalFrame(
+                    null, worldPos.X, worldPos.Y, worldPos.Z,
+                    origin.East, origin.North, null,
+                    out pos, out eastAxis, out northAxis, out upAxis);
+            }
             Basis basis = RailDamageVisual.ComputeTangentBasis(
                 eastAxis, northAxis, upAxis, (float)yawRad, (float)pitchRad, (float)rollRad);
 

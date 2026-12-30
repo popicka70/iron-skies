@@ -13,7 +13,7 @@ namespace IronSkies.Game.World;
 /// outside active airfield strips it delegates to the terrain heightmap. Zero heap allocations
 /// per query so 240 Hz <c>AircraftSimulator.Step</c> stays pure.
 /// </summary>
-public sealed class AirfieldSurface : IGroundSurface, ISurfaceMaterialQuery
+public sealed class AirfieldSurface : IGroundSurface, ISurfaceMaterialQuery, IGroundSurfaceBounds
 {
     private static readonly AirfieldPlacementSpec[] DefaultOnly =
     {
@@ -72,4 +72,16 @@ public sealed class AirfieldSurface : IGroundSurface, ISurfaceMaterialQuery
         _graded.GradeFor(airfieldIndex, runwayIndex);
 
     public double HeightAt(double eastMeters, double northMeters) => _graded.HeightAt(eastMeters, northMeters);
+
+    public double UpperBoundHeightAt(double eastMeters, double northMeters)
+    {
+        if (_terrain is IGroundSurfaceBounds bounds)
+        {
+            double upper = bounds.UpperBoundHeightAt(eastMeters, northMeters);
+            // Runway grading + Airfield.GroundOffset stays well within +25 m of local terrain.
+            return double.IsFinite(upper) ? upper + 25.0 : double.PositiveInfinity;
+        }
+
+        return double.PositiveInfinity;
+    }
 }
