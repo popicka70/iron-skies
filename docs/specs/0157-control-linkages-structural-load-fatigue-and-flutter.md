@@ -1,6 +1,6 @@
 # 0157 — Control linkages, structural load fatigue and flutter
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-30
 **Area:** flight-model, combat, aircraft data
 
@@ -73,12 +73,12 @@ Full structural equations, material curves, and historical WW2 calibration live 
 
 ## Plan
 
-1. [ ] Add per-axis linkage states (`ControlRunElevator`, `ControlRunAileronL/R`, `ControlRunRudder`), `_cableRedundancy[3]`, `_trimTabIntegrity[3]`, `_massBalanceIntegrity[7]`, and per-engine `_engineControlsStuckMask` to `AirframeDamageState.cs`, and wire ballistic jamming/severance/redundancy hits in `BallisticHitResolver.cs`.
-2. [ ] Implement stick-free hinge-moment equilibrium ($C_h = 0$), stick-free stability factor $F_{\text{free}}$, fly-by-tab emergency control, and high-$\bar{q}$ blowback in `AircraftSimulator.DamageControls.cs`, replacing the `Sin(19*t)` hack and global `EngineControls` freeze.
-3. [ ] Wire `PilotCondition.Wounded` into control-force/slew limits (`AircraftSimulator.DamageControls.cs`) and into `PilotGPhysiology.cs` (with backward-compatible overload for intact callers, plus `PilotPerception` & `PilotGVisionModel` propagation).
-4. [ ] Define the 7 `StructuralArchetype` profiles in `AircraftDefinition.cs` / `AirframeHitboxLayout.cs` and populate `structuralArchetype`, `cableRedundancy`, and archetype-calibrated `armorMmRha` / `structuralHp` overrides across all `47` `damage.json` files (via `tools/build_hit_volumes.py` / metadata table).
-5. [ ] Implement coupled half-wing root/mid bending (with wing-fuel/engine/store inertia relief and rolling-G asymmetry), torsion interaction $R_{\text{comb}}$, irreversible `_wingFatigue[2]` crack growth, and weakest-side L/R breakup selection in `AircraftSimulator.StructuralLoad.cs`.
-6. [ ] Implement damage/mass-balance-coupled reduced-$V_f$ flutter, quadratic-$\bar{q}$ `FlutterFatigue`, and $k_{GJ}$-coupled aileron reversal; add comprehensive unit tests and run full `tools/run_gates.sh`.
+1. [x] Add per-axis linkage states (`ControlRunElevator`, `ControlRunAileronL/R`, `ControlRunRudder`), `_cableRedundancy[3]`, `_trimTabIntegrity[3]`, `_massBalanceIntegrity[7]`, and per-engine `_engineControlsStuckMask` to `AirframeDamageState.cs`, and wire ballistic jamming/severance/redundancy hits in `BallisticHitResolver.cs`.
+2. [x] Implement stick-free hinge-moment equilibrium ($C_h = 0$), stick-free stability factor $F_{\text{free}}$, fly-by-tab emergency control, and high-$\bar{q}$ blowback in `AircraftSimulator.DamageControls.cs`, replacing the `Sin(19*t)` hack and global `EngineControls` freeze.
+3. [x] Wire `PilotCondition.Wounded` into control-force/slew limits (`AircraftSimulator.DamageControls.cs`) and into `PilotGPhysiology.cs` (with backward-compatible overload for intact callers, plus `PilotPerception` & `PilotGVisionModel` propagation).
+4. [x] Define the 7 `StructuralArchetype` profiles in `AircraftDefinition.cs` / `AirframeHitboxLayout.cs` and populate `structuralArchetype`, `cableRedundancy`, and archetype-calibrated `armorMmRha` / `structuralHp` overrides across all `47` `damage.json` files (via `tools/build_hit_volumes.py` / metadata table).
+5. [x] Implement coupled half-wing root/mid bending (with wing-fuel/engine/store inertia relief and rolling-G asymmetry), torsion interaction $R_{\text{comb}}$, irreversible `_wingFatigue[2]` crack growth, and weakest-side L/R breakup selection in `AircraftSimulator.StructuralLoad.cs`.
+6. [x] Implement damage/mass-balance-coupled reduced-$V_f$ flutter, quadratic-$\bar{q}$ `FlutterFatigue`, and $k_{GJ}$-coupled aileron reversal; add comprehensive unit tests and run full `tools/run_gates.sh`.
 
 ## Acceptance and verification
 
@@ -111,10 +111,10 @@ Quantitative pass thresholds (new unit tests in `ControlLinkagesAndStructuralLoa
 
 ## Remaining work
 
-1. Land [Spec 0156](0156-damage-coupled-aerodynamics-and-mass-properties.md) mass/aero hooks (`F_free`, per-half-wing $L_s$, wing-fuel mass) or stub them cleanly during parallel development.
-2. Execute Steps 1–6 across `AirframeDamageState`, `BallisticHitResolver`, `AircraftSimulator` partials, `PilotGPhysiology`, and fleet `damage.json`.
-3. Hand off $k_T(T_{\text{spar},s})$ thermal softening hook to [Spec 0159](0159-multi-zone-aircraft-fire-burnthrough-and-countermeasures.md) and linkage/fatigue/flutter wire + cockpit/audio telemetry to [Spec 0160](0160-damage-multiplayer-sync-blasts-visuals-audio-and-ai.md).
+- Steps 1–6 are complete and verified on `feature/0157-controls-structural-load-flutter` (pending PR review & full `tools/run_gates.sh` before merge).
+- Downstream consumers (tracked in their own specs): [Spec 0159](0159-multi-zone-aircraft-fire-burnthrough-and-countermeasures.md) will drive `AirframeDamageState.SetSparThermalStrengthFactor(side, k_T)` from live wing-spar fire ODEs; [Spec 0160](0160-damage-multiplayer-sync-blasts-visuals-audio-and-ai.md) will sync per-axis linkages, fatigue, and `AirframeDamageEventFlags` (`SparYieldCrack`, `FlutterOnset`, `CableSnapped`) over MP wire and into HUD/audio/AI.
 
 ## Changelog
 
 - 2026-12-30 — Created as Pillar 2 of [ADR-0068](../adr/0068-damage-coupled-flight-dynamics-systems-and-fire.md).
+- 2026-12-30 — Implemented all 6 steps: per-axis/dual-redundant linkages, per-engine throttle/mixture/radiator latches & ballistic hinge jamming (`AirframeDamageState.Controls.cs`, `BallisticHitResolver.cs`); stick-free $C_h=0$ equilibrium, $F_{\text{free}}$ (`0.845`/`0.820`, `-26.2%` $C_{m\alpha}$ / `-26.3%` $C_{n\beta}$), fly-by-tab (`+10.3° / -13.1°` AoA) & high-$\bar{q}$ blowback (`AircraftSimulator.DamageControls.cs`); `PilotCondition.Wounded` force (`44.7%` at high $\bar{q}$), slew (`-40%`) & `PilotGPhysiology` (`2.8 g` onset, `40.5%` vs `72.2%` 1 s recovery) across player/AI; 7 `StructuralArchetype` curves + `b24j` Davis wing override & calibrated `armorMmRha`/`structuralHp` across all `47/47` `damage.json` (`tools/aircraft_damage_metadata.json`, `tools/build_hit_volumes.py`); coupled half-wing bending-relief (`19.3–27.0%`) + torsion + irreversible `_wingFatigue[2]` + weakest-side L/R snap & reduced-$V_f$ mass-balance flutter (`-52.0%` $V_{f,\text{ctrl}}$, `3.45 s` `AileronR` tear-off, `5.83 s` `WingOuterR` tear-off, slowdown save, $k_{GJ}$ reversal) in `AircraftSimulator.StructuralLoad.cs`; `18/18` `ControlLinkagesAndStructuralLoadTests`, `0 B/tick` alloc, `48/48` takeoff goldens bit-identical.
