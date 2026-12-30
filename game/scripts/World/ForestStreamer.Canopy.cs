@@ -9,15 +9,16 @@ namespace IronSkies.Game.World;
 public sealed partial class ForestStreamer
 {
     // Keeps the closure out of StepCanopy, which would allocate one for every tile it looks at per frame.
-    private static Task<Image?> StartCanopyWorker(ForestTile tile, ForestCanopyScratch scratch, Image uploadImg) =>
+    private Task<Image?> StartCanopyWorker(ForestTile tile, ForestCanopyScratch scratch, Image uploadImg) =>
         Task.Run(() => BuildCanopyPage(tile, scratch, uploadImg));
 
-    private static Image? BuildCanopyPage(
+    private Image? BuildCanopyPage(
         ForestTile tile,
         ForestCanopyScratch scratch,
         Image uploadImg)
     {
         byte[] data = ForestTileCodec.RasterizeCanopy(tile, scratch);
+        ApplyAlpineCanopyMask(tile, data);
         uploadImg.SetData(CanopyPixels, CanopyPixels, false, Image.Format.Rg8, data);
         Error error = uploadImg.GenerateMipmaps();
         if (error != Error.Ok)

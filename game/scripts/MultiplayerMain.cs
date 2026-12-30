@@ -73,6 +73,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     private TerrainWorld _terrain = null!;
     private GroundClutterRing? _groundClutter;
+    private AlpineOutcropStreamer? _alpineOutcrops;
     private StructureStreamer? _structures;
     private StructureDamageFx? _structureDamageFx;
     private DetonationFxSystem? _detonationFx;
@@ -865,7 +866,7 @@ public sealed partial class MultiplayerMain : Node3D
             _localSim.State.Position.X, _localSim.State.Position.Y);
         _structureDamageFx?.SetFocus(
             _localSim.State.Position.X, _localSim.State.Position.Y);
-        if (_groundClutter is { Enabled: true } && _camera is not null)
+        if ((_groundClutter is { Enabled: true } || _alpineOutcrops is { Enabled: true }) && _camera is not null)
         {
             double ce, cn, calt;
             if (_renderOrigin.Globe is { } clutterGlobe)
@@ -882,7 +883,16 @@ public sealed partial class MultiplayerMain : Node3D
                 cn = _renderOrigin.AbsoluteNorth(cp.Z);
                 calt = cp.Y;
             }
-            _groundClutter.UpdateFocus(ce, cn, calt);
+            _groundClutter?.UpdateFocus(ce, cn, calt);
+            if (_alpineOutcrops is { Enabled: true })
+            {
+                if (_sun is not null)
+                {
+                    float sunElev = MathF.Asin(Math.Clamp(_sun.GlobalTransform.Basis.Z.Y, -1.0f, 1.0f)) * (180.0f / MathF.PI);
+                    _alpineOutcrops.SetLighting(sunElev);
+                }
+                _alpineOutcrops.UpdateFocus(ce, cn, calt);
+            }
         }
         _damHydrologyRenderer?.Update(GetProcessDeltaTime(), new Vector3(0.4f, 0.7f, -0.5f), Colors.White);
         double osmMilliseconds = (Time.GetTicksUsec() - osmStart) / 1000.0;
@@ -1081,6 +1091,7 @@ public sealed partial class MultiplayerMain : Node3D
         _terrain?.SetVolumetricCloudBuffer(null, false);
         _damHydrologyRenderer?.SetVolumetricCloudBuffer(null, false);
         _aircraftVisibility?.SetVolumetricCloudBuffer(null, false);
+        _alpineOutcrops?.DisposeResources();
         DisposeExplosionsAndDestructionOnExit();
         _opticalFinish?.DisposeGpuResources();
         _opticalFinish = null;

@@ -10,13 +10,18 @@ covers:
   - "game/scripts/World/PhysicalAtmosphere.cs"
   - "game/scripts/World/TargetDestructionAnimator*.cs"
   - "game/scripts/World/EntityDestructionFx.cs"
-  - "game/scripts/World/FarTerrainLod.cs"
+  - "game/scripts/World/FarTerrainLod*.cs"
   - "game/scripts/World/TerrainWorld*.cs"
+  - "game/scripts/World/AlpineOutcrop*.cs"
   - "game/scripts/World/WaterwayStreamer.cs"
   - "game/scripts/GraphicsQuality*.cs"
   - "game/scripts/Main*.cs"
+  - "src/IronSkies.FlightModel/World/AlpineOutcropModel.cs"
+  - "src/IronSkies.FlightModel/World/AlpineTreelineModel.cs"
   - "src/IronSkies.FlightModel/World/FieldBocageModel.cs"
   - "src/IronSkies.FlightModel/World/ForestSpeciesCatalog.cs"
+  - "src/IronSkies.FlightModel/World/MountainLithologyCatalog.cs"
+  - "src/IronSkies.FlightModel/World/TerrainHorizonShadowModel.cs"
   - "tools/photoreal_review*"
   - "data/photoreal/**"
 related_adrs:
@@ -33,6 +38,7 @@ related_adrs:
   - "0045"
   - "0066"
   - "0067"
+  - "0070"
 related_specs:
   - "0015"
   - "0029"
@@ -71,6 +77,9 @@ related_specs:
   - "0137"
   - "0154"
   - "0155"
+  - "0165"
+  - "0166"
+  - "0167"
 ---
 
 # Rendering, Frame Pacing & London High Budgets
@@ -152,6 +161,10 @@ Streaming, GPU Early-Z, shader material consolidation, and GC-elimination rules 
   - `BallisticImpactFxModel` + `ballistic_impact_fx.gdshader` (`CombatVisual.Impacts.cs`) route Spec 0092's `ProjectileImpactEvent` into 5 distinct pooled modes (AP sparks, Incendiary white-blue/amber flash + white tuft, 13/15/20 mm HE dark burst + flash core, 30 mm *Minengeschoss* 2.8–4.0 m dark blast cloud, and spherical *Zerleger* `AirburstPuff` — never vertical ground dirt in mid-air). `CombatVisual.cs` dropped to `<= 500` lines and was pruned from `file_size_baseline.json`.
 
 - **Photoreal finish integrated 4K budgets ([ADR-0067](../adr/0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md), PRs #206–#210, `c388a635d`):** With all four pillars active (Spec 0154 shadow-aware `atmo_fog_lit` + AgX `6.8/1.64` + `OpticalFinishCompositorEffect` + urban contact/eave AO, Spec 0155 sculpted clouds + skylight/reflection atlas, Spec 0079 two-tier 3D *bocage* + 11-species canopy, Spec 0080 unified aircraft/cockpit PBR), London cockpit sideways at `3616×2034` measures: clear `High` **`gpu50 = 4.90 ms`** (`180.7 fps`, ceiling `8.5 ms`), clear `Ultra` **`8.88 ms`** (`105.6 fps`, ceiling `16.0 ms`), storm `High` **`5.60 ms`** (`+0.70 ms` cloud delta vs `3.0 ms`), storm `Ultra` **`9.92 ms`** (`+1.04 ms` vs `4.0 ms`), `gc0/1/2 = 1/0/0`, `repeat` luma diff `0.0002 / 255`, and `8/8` `photoreal_review` visual wins (`normandy-bocage-200` `-0.54 ms` faster than baseline, `stratocumulus-broken` sky `grad 2.66×` & `-100%` foreground cyan veil).
+- **Photoreal rocky mountains, alpine treeline & 3D crags ([ADR-0070](../adr/0070-photoreal-rocky-mountains-and-alpine-cliffs.md), [Specs 0165](../specs/0165-mountain-lithology-and-procedural-rock-atlas.md)–[0167](../specs/0167-alpine-treeline-krummholz-and-3d-crag-outcrops.md), 2026-12-30):**
+  - **DEM, watertight LODs & shadows (Spec 0166):** Resident `30 m` GLO-30 tiles (`TiledDetailTerrain`) win over legacy `50 m` `MountainPatchManager` patches in flat `europe-1944` (`+39..75 m` peak recovery); near-chunk switch radii extend to `{4.0, 6.5, 8.5, 12.0} km` (`TerrainLodMath`) with disjoint morph bands (`0` cracks), elevation-crest quad diagonal flipping (`> 12 m`), and rocky `LOD 1/2` shadow cascades. `HasRockPotential` near `LOD 1–3` and `FarTerrainLod.Mountains.cs` encode vertex `COLOR` (`v_mountain_vtx`: `r`=sub-cell `sin_slope`, `g`=ridge convexity `0..1`, `b`=cirque `sky_ao`, `a=0.0` valid; lowlands default `a=1.0`), and `TerrainHorizonShadowModel` (`0 B`) updates an async `256×256` R8 `mountain_shadow_tex` (`±64 km`, `inset_weight(..., 0.06)`, shared outside `#ifdef TERRAIN_ROCK_SURFACE`).
+  - **Lithology, BC7/BC5 rock atlas & shader invariants (Spec 0165):** `MountainLithologyCatalog` (`mountain_lithology.json`, `TerrainWorld.Mountains.cs`) uploads up to 8 active zones + zero-decompress BC7/BC5 `Texture2DArray` rock (`4×1024²`) and scree (`2×1024²`) atlases; `WorldSurfaceWeatherModel.ClimaticSnowLineMslM` + `CanopyWinterSnowFactor` (`ground_weather_canopy`) separate seasonal permanent snowpack from instantaneous freezing level. **Critical shader pitfalls locked in `terrain_common.gdshaderinc` / `terrain_rock.gdshaderinc`:** always pass pre-curvature orthometric `varying float elev_m` (outside `#ifdef TERRAIN_ROCK_SURFACE`) into Dover `sea_elev_gate`, `gd_elev_m`, and `old_snow(...)` so flat-mode curvature drop past `18.5 km` never paints distant sea onto cliff tops or melts Alpine summits; never multiply unflipped ZY/XY triplanar/POM `t_u` or `t.x` by `sign_u` (inverts parallax, sun self-shadow, and normal relief on `-X`/`-Z` north/west walls); keep close rock normals `< 2.0 km` and POM `< 1.4 km` (off on `Low`, self-shadow in `direct_sun.x` only) for the `Ultra` pre-pass; keep `crown_noise` 2-octave rotated (`17 m` + `29 m @ 37°`) and `ground_detail` faded to `0` on steep slopes (`sin 0.45..0.70`).
+  - **Alpine treeline & Early-Z 3D outcrops (Spec 0167):** `AlpineTreelineModel` + `ForestStreamer.Alpine.cs` (net `0` lines in `ForestStreamer.cs`) apply hard `> 42°` cliff culling and 10-range/latitude timberline + *krummholz* transitions uniformly across Near/Mid/Roadside/Canopy rings. `AlpineOutcropStreamer` (cached-RID `MultimeshSetBuffer`, flat-lowland fast skip, `WorldDrawOrder.AlpineOutcrop = Terrain - 2`) shares `TerrainWorld`'s BC7/BC5 rock atlas and `MountainLithologyCatalog`, gates `inForest` strictly on surviving below-timberline non-sheer forest (`<= TimberlineMeters && sinSlope <= 0.67`), uses `MODEL_NORMAL_MATRIX` + triplanar BC5 normals + 23-bit packed terrain-normal wall self-shadowing (`PackCustomA`) in Early-Z `ground_clutter_rock.gdshader`, and restores visibility on AGL descent. Combined High Tatras 4K: `High 4.38 ms` (`<= 8.5`), `Ultra 9.22 ms` (`<= 16.0`), `--only alloc 213.0 B/f` (`0` GCs), `repeat 0.0001 / 255`, `14/14` verified views.
 - **Godot 4 Forward+ `MultiMesh` readback, gunfire/bombing physics & heavy-cloud profiling pass (2026-12-30):**
   - **Never mutate `mm.Mesh = ...` on a buffer-backed `MultiMesh`:** In Godot 4.7 Forward+, `MeshStorage::multimesh_set_mesh` triggers `RD::buffer_get_data()` (a full synchronous `1× gpu_ms` = `8–25 ms` pipeline stall) even when `CustomAabb` is set. `StructureStreamer.NearDetail.cs` now swaps L0a/L0b roof kits by creating a replacement `MultiMesh` from the retained CPU buffer (`ResidentCellRoof`) and calling `mm.Dispose()`, and all destruction overlay/roof/furniture writes use `RenderingServer.MultimeshSetBuffer` (zero `SetInstance*` readbacks). Eliminated periodic `200 m` refocus hitches across all flights (London Spitfire `Ultra` hitches `3 → 0`, `max 30.34 → 21.23 ms`; B-17G `High` `9 → 0`, `max 16.06 → 10.77 ms`; London `--globe` `2 → 0`, `max 28.61 → 21.60 ms`).
   - **Gunfire & bombing physics + JIT prewarm:** `IGroundSurfaceBounds.UpperBoundHeightAt` (including `DamReservoirAndFloodRenderer.UpperBoundWaterHeightAt` conservative dam-radius gating and fused `CarvedTerrain.DetailedGround.HeightAt`), `Isa.Density`, and `ForwardLivingWorldGunProjectiles` target-AABB early-outs lifted 12-gun Hurricane fire from `50.5 → 63.9 fps` (back to 100% GPU-bound parity with idle, `phys 12.36 → 4.27 ms`, `fr99 30.22 → 18.59 ms`). `RailNetworkGraph` 4 km spatial edge grid (`RailNetworkState.ApplyBlast` `0 B` alloc over 201k edges) + `WarmDetonationAndDestructionJit()` + bulk destruction uploads cut B-17G `20×250lb` bomb-bay `max 485.31 → 24.24 ms` (`hitches 23 → 2`, `fps 80.9 → 88.1`) and Lancaster `cookie+12×500lb` `max 67.69 → 34.37 ms` (`hitches 9 → 2`). `TrainConsistSim` staggers consists across 10 Hz sub-ticks and skips settled parked/dwelling car pose queries; `--globe` traffic caches `Globe.SurfaceAt` per consist / stationary vehicle and throttles ambient air `ApplyWeather` to 10 Hz.

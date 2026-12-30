@@ -144,6 +144,7 @@ public sealed partial class MultiplayerMain : Node3D
             moon: _moon,
             structures: _structures);
         ApplyExplosionsAndDestructionQuality(GameSettings.GraphicsQuality);
+        _alpineOutcrops?.SetQualityPreset(GameSettings.GraphicsQuality);
     }
 
     private void OnInGameSettingsChanged()

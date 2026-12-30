@@ -66,7 +66,7 @@ internal sealed partial class WeatherVisualController
         double groundM = sample.AltitudeMslM - sample.AltitudeAglM;
         _ground.Update(
             preset, sessionSeed, observer, origin.Easting + _renderOrigin.East, origin.Northing + _renderOrigin.North,
-            groundM, sample.FreezingLevelMslM, in region, timeSec);
+            groundM, sample.FreezingLevelMslM, in region, timeSec, _dayOfYear, sample.LatitudeDeg);
         return _ground.At(observer, groundM, in region);
     }
 

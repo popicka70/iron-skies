@@ -32,8 +32,11 @@ public readonly record struct PatchChange(MountainPatch Patch, bool Loaded);
 /// hysteresis margin. At most <see cref="MaxResidentPatches"/> patch heightmaps are
 /// resident, so flying across Europe never keeps all 17 ranges (~2.1 GB) in memory.
 ///
-/// Heights are combined exactly like <see cref="CompositeTerrain"/>: the base first,
-/// then resident patches from coarse to fine with the same 2 km edge feather.
+/// Heights combine like <see cref="CompositeTerrain"/>: when the streamed detail tiles are
+/// finer than the 50 m mountain patches (e.g. 30 m GLO-30), resident detail tiles win over
+/// the 50 m patches while the patches remain as a seamless fallback outside the 3×3 tile
+/// ring or where a detail tile is absent/unloaded; when detail tiles are coarser (90 m) or
+/// absent, resident 50 m patches win on top with the same 2 km edge feather.
 /// </summary>
 public sealed class MountainPatchManager : ITerrainSource, IGroundSurfaceBounds
 {
@@ -60,7 +63,31 @@ public sealed class MountainPatchManager : ITerrainSource, IGroundSurfaceBounds
         public double Distance { get; }
     }
 
+    private sealed class PatchBackedBase : ITerrainSource, IGroundSurfaceBounds
+    {
+        private readonly MountainPatchManager _owner;
+
+        public PatchBackedBase(MountainPatchManager owner) => _owner = owner;
+
+        public TerrainMeta Meta => _owner._rawBase.Meta;
+        public int Width => _owner._rawBase.Width;
+        public int Height => _owner._rawBase.Height;
+        public double Spacing => _owner._rawBase.Spacing;
+        public double HalfExtent => _owner._rawBase.HalfExtent;
+        public IReadOnlyList<TerrainLayer> Layers => _owner._rawBase.Layers;
+
+        public double HeightAt(double eastMeters, double northMeters) =>
+            CompositeTerrain.HeightAtWithLayers(
+                _owner._rawBase, _owner._patchLayersSnapshot, eastMeters, northMeters);
+
+        public double UpperBoundHeightAt(double eastMeters, double northMeters) =>
+            CompositeTerrain.UpperBoundWithLayers(
+                _owner._rawBase, _owner._patchLayersSnapshot, eastMeters, northMeters);
+    }
+
+    private readonly ITerrainSource _rawBase;
     private readonly ITerrainSource _base;
+    private readonly bool _detailOverPatches;
     internal ITerrainSource BaseSource => _base;
     private readonly TiledDetailTerrain? _detail;
     private readonly MountainPatch[] _catalog;
@@ -80,8 +107,38 @@ public sealed class MountainPatchManager : ITerrainSource, IGroundSurfaceBounds
 
     public MountainPatchManager(ITerrainSource baseTerrain, IEnumerable<MountainPatch> patches)
     {
+        _rawBase = baseTerrain;
         _base = baseTerrain;
         _detail = baseTerrain as TiledDetailTerrain;
+        _detailOverPatches = false;
+        _catalog = BuildCatalog(patches);
+        RebuildLayers();
+
+        GD.Print($"Terrain patches: {_catalog.Length} installed, max {MaxResidentPatches} resident, "
+                 + $"load within +{LoadRadiusMeters / 1000.0:0} km, "
+                 + $"unload beyond +{UnloadRadiusMeters / 1000.0:0} km");
+    }
+
+    private MountainPatchManager(
+        ITerrainSource rawBaseTerrain,
+        string detailDirectory,
+        IEnumerable<MountainPatch> patches)
+    {
+        _rawBase = rawBaseTerrain;
+        _detailOverPatches = true;
+        _catalog = BuildCatalog(patches);
+        _detail = new TiledDetailTerrain(new PatchBackedBase(this), detailDirectory);
+        _base = _detail;
+        RebuildLayers();
+
+        GD.Print($"Terrain patches: {_catalog.Length} installed, max {MaxResidentPatches} resident, "
+                 + $"{_detail.Catalog.Spacing:0} m detail tiles prioritized over 50 m patches, "
+                 + $"load within +{LoadRadiusMeters / 1000.0:0} km, "
+                 + $"unload beyond +{UnloadRadiusMeters / 1000.0:0} km");
+    }
+
+    private MountainPatch[] BuildCatalog(IEnumerable<MountainPatch> patches)
+    {
         var catalog = new List<MountainPatch>();
         foreach (MountainPatch patch in patches)
         {
@@ -95,19 +152,27 @@ public sealed class MountainPatchManager : ITerrainSource, IGroundSurfaceBounds
         }
 
         catalog.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
-        _catalog = catalog.ToArray();
-        RebuildLayers();
-
-        GD.Print($"Terrain patches: {_catalog.Length} installed, max {MaxResidentPatches} resident, "
-                 + $"load within +{LoadRadiusMeters / 1000.0:0} km, "
-                 + $"unload beyond +{UnloadRadiusMeters / 1000.0:0} km");
+        return catalog.ToArray();
     }
 
     /// <summary>
     /// Builds the manager for the Europe theatre, reading only patch metadata. Missing
     /// bundles are simply absent from the catalog; the launcher already hides them.
     /// </summary>
-    public static MountainPatchManager CreateForEurope(ITerrainSource baseTerrain)
+    public static MountainPatchManager CreateForEurope(ITerrainSource baseTerrain) =>
+        new(baseTerrain, LoadEuropePatchCatalog(baseTerrain.Meta.Origin));
+
+    /// <summary>
+    /// Builds the Europe manager with finer streamed height tiles (e.g. 30 m GLO-30)
+    /// layered <em>above</em> the 50 m mountain patches so 30 m sharpness wins wherever
+    /// tiles are resident while the 50 m patches serve as fallback and provide regional
+    /// mid-inset imagery.
+    /// </summary>
+    public static MountainPatchManager CreateForEuropeWithFinerDetail(
+        ITerrainSource rawBaseTerrain, string detailDirectory) =>
+        new(rawBaseTerrain, detailDirectory, LoadEuropePatchCatalog(rawBaseTerrain.Meta.Origin));
+
+    private static List<MountainPatch> LoadEuropePatchCatalog(TerrainOrigin baseOrigin)
     {
         var patches = new List<MountainPatch>();
         foreach (string id in TheatreCatalog.MountainPatchLayerIds)
@@ -121,14 +186,14 @@ public sealed class MountainPatchManager : ITerrainSource, IGroundSurfaceBounds
             patches.Add(new MountainPatch(
                 id,
                 TheatreCatalog.Directory(id).TrimEnd('/'),
-                meta.Origin.Easting - baseTerrain.Meta.Origin.Easting,
-                meta.Origin.Northing - baseTerrain.Meta.Origin.Northing,
+                meta.Origin.Easting - baseOrigin.Easting,
+                meta.Origin.Northing - baseOrigin.Northing,
                 meta.HalfExtentMeters,
                 meta.Width,
                 meta.Height));
         }
 
-        return new MountainPatchManager(baseTerrain, patches);
+        return patches;
     }
 
     public IReadOnlyList<MountainPatch> Catalog => _catalog;
@@ -179,10 +244,14 @@ public sealed class MountainPatchManager : ITerrainSource, IGroundSurfaceBounds
     public IReadOnlyList<TerrainLayer> Layers => _allLayers;
 
     public double HeightAt(double eastMeters, double northMeters) =>
-        CompositeTerrain.HeightAtWithLayers(_base, _patchLayersSnapshot, eastMeters, northMeters);
+        _detailOverPatches
+            ? _detail!.HeightAt(eastMeters, northMeters)
+            : CompositeTerrain.HeightAtWithLayers(_base, _patchLayersSnapshot, eastMeters, northMeters);
 
     public double UpperBoundHeightAt(double eastMeters, double northMeters) =>
-        CompositeTerrain.UpperBoundWithLayers(_base, _patchLayersSnapshot, eastMeters, northMeters);
+        _detailOverPatches
+            ? _detail!.UpperBoundHeightAt(eastMeters, northMeters)
+            : CompositeTerrain.UpperBoundWithLayers(_base, _patchLayersSnapshot, eastMeters, northMeters);
 
     /// <summary>
     /// Updates which patches should be resident. Returns true when the resident set

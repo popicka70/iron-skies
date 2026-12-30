@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
@@ -14,6 +15,34 @@ namespace IronSkies.Game.World;
 
 public sealed partial class TerrainWorld : Node3D
 {
+    private const int Lod0AttrCoarseSide = ChunkSizeMeters / 50 + 1; // 21 (stride-2 50 m sub-grid)
+    private readonly ConditionalWeakTable<ChunkBufferSet, Color[]> _chunkColorBuffers = new();
+
+    private sealed class MountainAttrThreadScratch
+    {
+        public readonly double[] CoarseSkyAo = new double[Lod0AttrCoarseSide * Lod0AttrCoarseSide];
+        public readonly double[] CoarseAvgMid = new double[Lod0AttrCoarseSide * Lod0AttrCoarseSide];
+        public readonly List<float> GlobeOrthoHeights = new(2048);
+        public readonly List<float> GlobeFlatNormalY = new(2048);
+    }
+
+    [ThreadStatic] private static MountainAttrThreadScratch? t_mountainAttrScratch;
+
+    private static MountainAttrThreadScratch GetMountainAttrScratch() =>
+        t_mountainAttrScratch ??= new MountainAttrThreadScratch();
+
+    private Color[] GetOrCreateChunkColors(ChunkBufferSet buffers)
+    {
+        if (_chunkColorBuffers.TryGetValue(buffers, out Color[]? colors)
+            && colors.Length == buffers.VertexCount)
+        {
+            return colors;
+        }
+
+        colors = new Color[buffers.VertexCount];
+        _chunkColorBuffers.AddOrUpdate(buffers, colors);
+        return colors;
+    }
     private readonly struct ParentLevelGrid
     {
         public readonly double MinEast;
@@ -51,7 +80,22 @@ public sealed partial class TerrainWorld : Node3D
             double tx = Math.Clamp(fx - ix, 0.0, 1.0);
             double ty = Math.Clamp(fy - iy, 0.0, 1.0);
             int a = iy * Cols + ix, b = a + 1, c = a + Cols, d = c + 1;
-            if (tx + ty <= 1.0)
+            if (TerrainLodMath.ShouldFlipQuadDiagonal(Heights[a], Heights[b], Heights[c], Heights[d]))
+            {
+                if (tx <= ty)
+                {
+                    double wD = tx, wC = ty - tx, wA = 1.0 - ty;
+                    height = Heights[a] * wA + Heights[c] * wC + Heights[d] * wD;
+                    normal = (Normals[a] * (float)wA + Normals[c] * (float)wC + Normals[d] * (float)wD).Normalized();
+                }
+                else
+                {
+                    double wD = ty, wB = tx - ty, wA = 1.0 - tx;
+                    height = Heights[a] * wA + Heights[d] * wD + Heights[b] * wB;
+                    normal = (Normals[a] * (float)wA + Normals[d] * (float)wD + Normals[b] * (float)wB).Normalized();
+                }
+            }
+            else if (tx + ty <= 1.0)
             {
                 double wB = tx, wC = ty, wA = 1.0 - wB - wC;
                 height = Heights[a] * wA + Heights[b] * wB + Heights[c] * wC;
@@ -76,7 +120,22 @@ public sealed partial class TerrainWorld : Node3D
             int a = iy * Cols + ix, b = a + 1, c = a + Cols, d = c + 1;
             var ps = GlobePositions!;
             var ns = GlobeNormals!;
-            if (tx + ty <= 1.0)
+            if (TerrainLodMath.ShouldFlipQuadDiagonal(Heights[a], Heights[b], Heights[c], Heights[d]))
+            {
+                if (tx <= ty)
+                {
+                    float wD = (float)tx, wC = (float)(ty - tx), wA = (float)(1.0 - ty);
+                    pos = ps[a] * wA + ps[c] * wC + ps[d] * wD;
+                    normal = (ns[a] * wA + ns[c] * wC + ns[d] * wD).Normalized();
+                }
+                else
+                {
+                    float wD = (float)ty, wB = (float)(tx - ty), wA = (float)(1.0 - tx);
+                    pos = ps[a] * wA + ps[d] * wD + ps[b] * wB;
+                    normal = (ns[a] * wA + ns[d] * wD + ns[b] * wB).Normalized();
+                }
+            }
+            else if (tx + ty <= 1.0)
             {
                 float wB = (float)tx, wC = (float)ty, wA = 1.0f - wB - wC;
                 pos = ps[a] * wA + ps[b] * wB + ps[c] * wC;
@@ -277,6 +336,13 @@ public sealed partial class TerrainWorld : Node3D
                     custom1[c4 + 3] = (float)mEnd;
                 }
             }
+
+            if (hasRockPotential)
+            {
+                PopulateFlatMountainColors(
+                    buffers, originEast, originNorth, side, stepMeters,
+                    vertices, normals, flatSamples, pSide);
+            }
         }
 
         int index = 0;
@@ -290,11 +356,9 @@ public sealed partial class TerrainWorld : Node3D
                 int d = c + 1;
 
                 // Godot front faces are clockwise when viewed from above; align coastal
-                // quads along the shoreline contour to eliminate cliff sawtooths.
+                // shorelines and steep mountain ridges (> 12 m relief) along their crest.
                 float ha = vertices[a].Y, hb = vertices[b].Y, hc = vertices[c].Y, hd = vertices[d].Y;
-                float minH = MathF.Min(MathF.Min(ha, hb), MathF.Min(hc, hd));
-                float maxH = MathF.Max(MathF.Max(ha, hb), MathF.Max(hc, hd));
-                if (minH <= -2.0f && maxH >= 0.5f && MathF.Abs(ha - hd) < MathF.Abs(hb - hc))
+                if (TerrainLodMath.ShouldFlipQuadDiagonal(ha, hb, hc, hd))
                 {
                     indices[index++] = a;
                     indices[index++] = c;
@@ -325,13 +389,136 @@ public sealed partial class TerrainWorld : Node3D
         };
     }
 
-    private static ArrayMesh CreateChunkMesh(BuiltChunkData data)
+    private void PopulateFlatMountainColors(
+        ChunkBufferSet buffers,
+        double originEast,
+        double originNorth,
+        int side,
+        int stepMeters,
+        Vector3[] vertices,
+        Vector3[] normals,
+        (double Height, double Raw)[]? flatSamples,
+        int pSide)
+    {
+        Color[] colors = GetOrCreateChunkColors(buffers);
+        Func<double, double, double> attrSampler = MountainAttrSampler();
+
+        if (stepMeters == 25 && flatSamples is not null)
+        {
+            MountainAttrThreadScratch attrScratch = GetMountainAttrScratch();
+            double[] coarseAo = attrScratch.CoarseSkyAo;
+            double[] coarseMid = attrScratch.CoarseAvgMid;
+
+            // Sample broad 8-direction sky-AO and 450 m mid-average on a 50 m (stride-2)
+            // lattice and bilinearly interpolate to odd 25 m vertices (4x fewer DEM probes).
+            for (int cj = 0; cj < Lod0AttrCoarseSide; cj++)
+            {
+                int j = cj * 2;
+                double north = originNorth + j * 25.0;
+                int cRow = cj * Lod0AttrCoarseSide;
+                for (int ci = 0; ci < Lod0AttrCoarseSide; ci++)
+                {
+                    int i = ci * 2;
+                    double east = originEast + i * 25.0;
+                    double h = vertices[j * side + i].Y;
+                    coarseAo[cRow + ci] = TerrainLodMath.SampleSkyAoAndMidAverage(
+                        attrSampler, east, north, h, out double avgMid);
+                    coarseMid[cRow + ci] = avgMid;
+                }
+            }
+
+            const double rNear = TerrainLodMath.MountainAttrNearRadiusMeters;
+            const double rMid = TerrainLodMath.MountainAttrMidRadiusMeters;
+
+            for (int j = 0; j < side; j++)
+            {
+                double north = originNorth + j * 25.0;
+                int row = j * side;
+                int cj0 = Math.Min(j >> 1, Lod0AttrCoarseSide - 2);
+                double ty = (j - (cj0 << 1)) * 0.5;
+                int cRow0 = cj0 * Lod0AttrCoarseSide;
+                int cRow1 = cRow0 + Lod0AttrCoarseSide;
+
+                for (int i = 0; i < side; i++)
+                {
+                    int vIdx = row + i;
+                    double fineH = vertices[vIdx].Y;
+                    if (fineH <= TerrainLodMath.WaterFloorMeters)
+                    {
+                        colors[vIdx] = new Color(0.0f, 0.5f, 1.0f, 0.0f);
+                        continue;
+                    }
+
+                    double east = originEast + i * 25.0;
+                    int sIdx = (j + 1) * pSide + (i + 1);
+                    double ph = flatSamples[sIdx].Height;
+                    double preservedSin = TerrainLodMath.ComputePreservedSinSlope(
+                        ph,
+                        flatSamples[sIdx - 1].Height,
+                        flatSamples[sIdx + 1].Height,
+                        flatSamples[sIdx - pSide].Height,
+                        flatSamples[sIdx + pSide].Height,
+                        25.0,
+                        normals[vIdx].Y);
+
+                    double hNearW = i >= 4 ? flatSamples[sIdx - 4].Height : attrSampler(east - rNear, north);
+                    double hNearE = i + 4 < side ? flatSamples[sIdx + 4].Height : attrSampler(east + rNear, north);
+                    double hNearS = j >= 4 ? flatSamples[sIdx - 4 * pSide].Height : attrSampler(east, north - rNear);
+                    double hNearN = j + 4 < side ? flatSamples[sIdx + 4 * pSide].Height : attrSampler(east, north + rNear);
+                    double avgNear = 0.25 * (hNearW + hNearE + hNearS + hNearN);
+
+                    int ci0 = Math.Min(i >> 1, Lod0AttrCoarseSide - 2);
+                    double tx = (i - (ci0 << 1)) * 0.5;
+                    double ao0 = coarseAo[cRow0 + ci0] + (coarseAo[cRow0 + ci0 + 1] - coarseAo[cRow0 + ci0]) * tx;
+                    double ao1 = coarseAo[cRow1 + ci0] + (coarseAo[cRow1 + ci0 + 1] - coarseAo[cRow1 + ci0]) * tx;
+                    double skyAo = ao0 + (ao1 - ao0) * ty;
+
+                    double mid0 = coarseMid[cRow0 + ci0] + (coarseMid[cRow0 + ci0 + 1] - coarseMid[cRow0 + ci0]) * tx;
+                    double mid1 = coarseMid[cRow1 + ci0] + (coarseMid[cRow1 + ci0 + 1] - coarseMid[cRow1 + ci0]) * tx;
+                    double avgMid = mid0 + (mid1 - mid0) * ty;
+
+                    double convexity01 = TerrainLodMath.ComputeRidgeConvexity01(ph, avgNear, rNear, avgMid, rMid);
+                    colors[vIdx] = new Color((float)preservedSin, (float)convexity01, (float)skyAo, 0.0f);
+                }
+            }
+
+            return;
+        }
+
+        for (int j = 0; j < side; j++)
+        {
+            double north = originNorth + j * (double)stepMeters;
+            int row = j * side;
+            for (int i = 0; i < side; i++)
+            {
+                int vIdx = row + i;
+                double east = originEast + i * (double)stepMeters;
+                double fineH = vertices[vIdx].Y;
+                TerrainLodMath.MountainVertexAttributes attr = TerrainLodMath.SampleMountainAttributes(
+                    attrSampler, east, north, fineH, normals[vIdx].Y,
+                    TerrainLodMath.TightSlopeProbeHalfMeters, east, north);
+                colors[vIdx] = new Color(
+                    (float)attr.PreservedSinSlope,
+                    (float)attr.RidgeConvexity01,
+                    (float)attr.SkyAo,
+                    0.0f);
+            }
+        }
+    }
+
+    private ArrayMesh CreateChunkMesh(BuiltChunkData data)
     {
         using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         MeshRelease.SetArray(arrays, Mesh.ArrayType.Vertex, data.Vertices);
         MeshRelease.SetArray(arrays, Mesh.ArrayType.Normal, data.Normals);
         MeshRelease.SetArray(arrays, Mesh.ArrayType.Index, data.Indices);
+        if (data.IsMorph && data.HasRockPotential
+            && _chunkColorBuffers.TryGetValue(data.Buffers, out Color[]? colors)
+            && colors.Length == data.Vertices.Length)
+        {
+            MeshRelease.SetArray(arrays, Mesh.ArrayType.Color, colors);
+        }
         if (data.Custom0 is not null && data.Custom1 is not null)
         {
             MeshRelease.SetArray(arrays, Mesh.ArrayType.Custom0, data.Custom0);
@@ -399,6 +586,9 @@ public sealed partial class TerrainWorld : Node3D
         List<Vector2> uv = scratch.Uv;
         List<Vector2>? geographicUv = GeographicTerrain is null ? null : scratch.GeographicUv;
         List<int> indices = scratch.Indices;
+        MountainAttrThreadScratch attrScratch = GetMountainAttrScratch();
+        List<float> orthoHeights = attrScratch.GlobeOrthoHeights;
+        List<float> flatNormalY = attrScratch.GlobeFlatNormalY;
         vertices.Clear();
         normals.Clear();
         custom0.Clear();
@@ -406,6 +596,8 @@ public sealed partial class TerrainWorld : Node3D
         uv.Clear();
         geographicUv?.Clear();
         indices.Clear();
+        orthoHeights.Clear();
+        flatNormalY.Clear();
 
         (double mStart, double mEnd) = TerrainLodMath.NearMorphBand(lod);
         // Keep ChunkLiftMeters (+0.35 m) on all near LODs so LOD 3 at m = 1 sits cleanly
@@ -489,6 +681,8 @@ public sealed partial class TerrainWorld : Node3D
             int index = vertices.Count;
             vertices.Add(finePos);
             normals.Add(fineNrm);
+            orthoHeights.Add((float)(height - ChunkLiftMeters));
+            flatNormalY.Add(normal.Y);
             custom0.Add(dPos.X); custom0.Add(dPos.Y); custom0.Add(dPos.Z); custom0.Add(vStart);
             custom1.Add(dNrm.X); custom1.Add(dNrm.Y); custom1.Add(dNrm.Z); custom1.Add(vEnd);
             uv.Add(new Vector2((float)(x - half), (float)(half - z)));
@@ -532,10 +726,8 @@ public sealed partial class TerrainWorld : Node3D
             int a = z * side + x, b = a + 1, c = a + side, d = c + 1;
             if (step == GlobeEdgeStep || (x > 0 && z > 0 && x < quads - 1 && z < quads - 1))
             {
-                float ha = vertices[a].Y, hb = vertices[b].Y, hc = vertices[c].Y, hd = vertices[d].Y;
-                float minH = MathF.Min(MathF.Min(ha, hb), MathF.Min(hc, hd));
-                float maxH = MathF.Max(MathF.Max(ha, hb), MathF.Max(hc, hd));
-                if (minH <= -2.0f && maxH >= 0.5f && MathF.Abs(ha - hd) < MathF.Abs(hb - hc))
+                float ha = orthoHeights[a], hb = orthoHeights[b], hc = orthoHeights[c], hd = orthoHeights[d];
+                if (TerrainLodMath.ShouldFlipQuadDiagonal(ha, hb, hc, hd))
                 {
                     Triangle(a, c, d);
                     Triangle(a, d, b);
@@ -568,6 +760,12 @@ public sealed partial class TerrainWorld : Node3D
         if (wantGeoUv)
             geographicUv!.CopyTo(buffers.GeographicUv!, 0);
 
+        if (size == ChunkSizeMeters && chunkRockPotential)
+        {
+            PopulateGlobeMountainColors(
+                buffers, east, north, half, step, side, uv, orthoHeights, flatNormalY, attrScratch);
+        }
+
         return new BuiltChunkData
         {
             Key = key,
@@ -576,6 +774,113 @@ public sealed partial class TerrainWorld : Node3D
             IsMorph = true,
             HasRockPotential = chunkRockPotential,
         };
+    }
+
+    private void PopulateGlobeMountainColors(
+        ChunkBufferSet buffers,
+        double originEast,
+        double originNorth,
+        double half,
+        int step,
+        int side,
+        List<Vector2> uv,
+        List<float> orthoHeights,
+        List<float> flatNormalY,
+        MountainAttrThreadScratch attrScratch)
+    {
+        Color[] colors = GetOrCreateChunkColors(buffers);
+        Func<double, double, double> attrSampler = MountainAttrSampler();
+        double centerE = originEast + half;
+        double centerN = originNorth + half;
+
+        if (step == GlobeEdgeStep && uv.Count == side * side)
+        {
+            double[] coarseAo = attrScratch.CoarseSkyAo;
+            double[] coarseMid = attrScratch.CoarseAvgMid;
+
+            for (int cj = 0; cj < Lod0AttrCoarseSide; cj++)
+            {
+                int j = cj * 2;
+                double n = originNorth + j * 25.0;
+                int cRow = cj * Lod0AttrCoarseSide;
+                for (int ci = 0; ci < Lod0AttrCoarseSide; ci++)
+                {
+                    int i = ci * 2;
+                    double e = originEast + i * 25.0;
+                    double h = orthoHeights[j * side + i];
+                    coarseAo[cRow + ci] = TerrainLodMath.SampleSkyAoAndMidAverage(
+                        attrSampler, e, n, h, out double avgMid);
+                    coarseMid[cRow + ci] = avgMid;
+                }
+            }
+
+            const double rNear = TerrainLodMath.MountainAttrNearRadiusMeters;
+            const double rMid = TerrainLodMath.MountainAttrMidRadiusMeters;
+            for (int j = 0; j < side; j++)
+            {
+                double n = originNorth + j * 25.0;
+                int row = j * side;
+                int cj0 = Math.Min(j >> 1, Lod0AttrCoarseSide - 2);
+                double ty = (j - (cj0 << 1)) * 0.5;
+                int cRow0 = cj0 * Lod0AttrCoarseSide;
+                int cRow1 = cRow0 + Lod0AttrCoarseSide;
+                for (int i = 0; i < side; i++)
+                {
+                    int vIdx = row + i;
+                    double h = orthoHeights[vIdx];
+                    if (h <= TerrainLodMath.WaterFloorMeters)
+                    {
+                        colors[vIdx] = new Color(0.0f, 0.5f, 1.0f, 0.0f);
+                        continue;
+                    }
+
+                    static double UnsinkWater(double v) => v <= TerrainLodMath.WaterFloorMeters ? 0.0 : v;
+
+                    double e = originEast + i * 25.0;
+                    double hw = i > 0 ? UnsinkWater(orthoHeights[vIdx - 1]) : UnsinkWater(attrSampler(e - 25.0, n));
+                    double he = i + 1 < side ? UnsinkWater(orthoHeights[vIdx + 1]) : UnsinkWater(attrSampler(e + 25.0, n));
+                    double hs = j > 0 ? UnsinkWater(orthoHeights[vIdx - side]) : UnsinkWater(attrSampler(e, n - 25.0));
+                    double hn = j + 1 < side ? UnsinkWater(orthoHeights[vIdx + side]) : UnsinkWater(attrSampler(e, n + 25.0));
+                    double preservedSin = TerrainLodMath.ComputePreservedSinSlope(
+                        h, hw, he, hs, hn, 25.0, flatNormalY[vIdx]);
+
+                    double hNearW = i >= 4 ? UnsinkWater(orthoHeights[vIdx - 4]) : UnsinkWater(attrSampler(e - rNear, n));
+                    double hNearE = i + 4 < side ? UnsinkWater(orthoHeights[vIdx + 4]) : UnsinkWater(attrSampler(e + rNear, n));
+                    double hNearS = j >= 4 ? UnsinkWater(orthoHeights[vIdx - 4 * side]) : UnsinkWater(attrSampler(e, n - rNear));
+                    double hNearN = j + 4 < side ? UnsinkWater(orthoHeights[vIdx + 4 * side]) : UnsinkWater(attrSampler(e, n + rNear));
+                    double avgNear = 0.25 * (hNearW + hNearE + hNearS + hNearN);
+
+                    int ci0 = Math.Min(i >> 1, Lod0AttrCoarseSide - 2);
+                    double tx = (i - (ci0 << 1)) * 0.5;
+                    double ao0 = coarseAo[cRow0 + ci0] + (coarseAo[cRow0 + ci0 + 1] - coarseAo[cRow0 + ci0]) * tx;
+                    double ao1 = coarseAo[cRow1 + ci0] + (coarseAo[cRow1 + ci0 + 1] - coarseAo[cRow1 + ci0]) * tx;
+                    double skyAo = ao0 + (ao1 - ao0) * ty;
+
+                    double mid0 = coarseMid[cRow0 + ci0] + (coarseMid[cRow0 + ci0 + 1] - coarseMid[cRow0 + ci0]) * tx;
+                    double mid1 = coarseMid[cRow1 + ci0] + (coarseMid[cRow1 + ci0 + 1] - coarseMid[cRow1 + ci0]) * tx;
+                    double avgMid = mid0 + (mid1 - mid0) * ty;
+
+                    double convexity01 = TerrainLodMath.ComputeRidgeConvexity01(h, avgNear, rNear, avgMid, rMid);
+                    colors[vIdx] = new Color((float)preservedSin, (float)convexity01, (float)skyAo, 0.0f);
+                }
+            }
+
+            return;
+        }
+
+        for (int vIdx = 0; vIdx < uv.Count; vIdx++)
+        {
+            double ve = centerE + uv[vIdx].X;
+            double vn = centerN - uv[vIdx].Y;
+            TerrainLodMath.MountainVertexAttributes attr = TerrainLodMath.SampleMountainAttributes(
+                attrSampler, ve, vn, orthoHeights[vIdx], flatNormalY[vIdx],
+                TerrainLodMath.TightSlopeProbeHalfMeters, ve, vn);
+            colors[vIdx] = new Color(
+                (float)attr.PreservedSinSlope,
+                (float)attr.RidgeConvexity01,
+                (float)attr.SkyAo,
+                0.0f);
+        }
     }
 
     internal bool ReportGlobeChunkPlacement()
@@ -708,17 +1013,23 @@ public sealed partial class TerrainWorld : Node3D
     {
         double x = Math.Floor(east / step), y = Math.Floor(north / step);
         double fx = east / step - x, fy = north / step - y;
+        double a = GridVertexHeight(x * step, y * step, step);
         double b = GridVertexHeight((x + 1) * step, y * step, step);
         double c = GridVertexHeight(x * step, (y + 1) * step, step);
+        double d = GridVertexHeight((x + 1) * step, (y + 1) * step, step);
         double height;
-        if (fx + fy <= 1.0)
+        if (TerrainLodMath.ShouldFlipQuadDiagonal(a, b, c, d))
         {
-            double a = GridVertexHeight(x * step, y * step, step);
+            height = fx <= fy
+                ? a * (1.0 - fy) + c * (fy - fx) + d * fx
+                : a * (1.0 - fx) + d * fy + b * (fx - fy);
+        }
+        else if (fx + fy <= 1.0)
+        {
             height = a + (b - a) * fx + (c - a) * fy;
         }
         else
         {
-            double d = GridVertexHeight((x + 1) * step, (y + 1) * step, step);
             height = d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fy);
         }
 

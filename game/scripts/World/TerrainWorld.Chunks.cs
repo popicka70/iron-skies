@@ -6,6 +6,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
+using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.World;
 using FileAccess = Godot.FileAccess;
@@ -313,6 +314,7 @@ public sealed partial class TerrainWorld : Node3D
         DrainPendingInsets();
         BakedLodCache.DrainCommits();
         UpdateWaterNightAndWeather();
+        SyncChunkShadowsForQuality();
         _updateTimer += delta;
         if (_updateTimer >= 0.75)
         {
@@ -520,9 +522,10 @@ public sealed partial class TerrainWorld : Node3D
 
         ShaderMaterial chunkMaterial = hasRockPotential ? _material : _lowlandMaterial;
         float chunkCurvature = !_legacyFar && Globe is null ? 1.0f : 0.0f;
-        GeometryInstance3D.ShadowCastingSetting castShadow = (hasRockPotential && lod == 0)
-            ? GeometryInstance3D.ShadowCastingSetting.On
-            : GeometryInstance3D.ShadowCastingSetting.Off;
+        GraphicsQualityPreset shadowQuality = GameSettings.GraphicsQuality;
+        _appliedChunkShadowQuality = shadowQuality;
+        GeometryInstance3D.ShadowCastingSetting castShadow =
+            ComputeChunkShadowSetting(hasRockPotential, lod, shadowQuality);
         if (_chunks.TryGetValue(key, out Chunk? chunk))
         {
             chunk.Node.Mesh = mesh;
@@ -568,6 +571,35 @@ public sealed partial class TerrainWorld : Node3D
         });
     }
 
+    private GraphicsQualityPreset _appliedChunkShadowQuality = (GraphicsQualityPreset)(-1);
+
+    private static GeometryInstance3D.ShadowCastingSetting ComputeChunkShadowSetting(
+        bool hasRockPotential, int lod, GraphicsQualityPreset preset)
+    {
+        if (!hasRockPotential)
+            return GeometryInstance3D.ShadowCastingSetting.Off;
+        if (lod == 0)
+            return GeometryInstance3D.ShadowCastingSetting.On;
+        if (lod == 1 && preset >= GraphicsQualityPreset.High)
+            return GeometryInstance3D.ShadowCastingSetting.On;
+        if (lod == 2 && preset >= GraphicsQualityPreset.Ultra)
+            return GeometryInstance3D.ShadowCastingSetting.On;
+        return GeometryInstance3D.ShadowCastingSetting.Off;
+    }
+
+    private void SyncChunkShadowsForQuality()
+    {
+        GraphicsQualityPreset preset = GameSettings.GraphicsQuality;
+        if (preset == _appliedChunkShadowQuality)
+            return;
+        _appliedChunkShadowQuality = preset;
+        foreach (Chunk chunk in _chunks.Values)
+        {
+            bool hasRockPotential = ReferenceEquals(chunk.Node.MaterialOverride, _material);
+            chunk.Node.CastShadow = ComputeChunkShadowSetting(hasRockPotential, chunk.Lod, preset);
+        }
+    }
+
     private void ComputeDesired()
     {
         _desired.Clear();
@@ -591,12 +623,7 @@ public sealed partial class TerrainWorld : Node3D
             {
                 double chunkEast = -_mapHalfMeters + (cx + 0.5) * ChunkSizeMeters;
                 double dBox = Math.Max(Math.Abs(chunkEast - _focus.X), dn);
-
-                int lod = dBox <= 2_500.0 ? 0
-                    : dBox <= 5_000.0 ? 1
-                    : dBox <= 8_000.0 ? 2
-                    : 3;
-                _desired[new Vector2I(cx, cy)] = lod;
+                _desired[new Vector2I(cx, cy)] = TerrainLodMath.NearLodForBoxDistance(dBox);
             }
         }
     }
@@ -618,15 +645,30 @@ public sealed partial class TerrainWorld : Node3D
     {
         if (_material is null)
             return;
-        float fx = (float)(_focus.X - (_renderOrigin?.East ?? 0.0));
-        float fz = (float)(_focus.Z + (_renderOrigin?.North ?? 0.0));
+        double originE = _renderOrigin?.East ?? 0.0;
+        double originN = _renderOrigin?.North ?? 0.0;
+        float fx = (float)(_focus.X - originE);
+        float fz = (float)(_focus.Z + originN);
         SetTerrainParameter(ParamTerrainFocus, new Vector2(fx, fz));
+        _farTerrain?.SetMountainShadowOrigin(originE, originN);
     }
 
     // SampleNearLevel runs for every vertex, so its samplers are made once. Two worker threads may
     // both make one; either is good. 200 m is the only chunk step (25 << lod) that uses the second.
     private Func<double, double, double>? _farMeshSampler;
     private Func<double, double, double>? _grid200Sampler;
+    private Func<double, double, double>? _mountainAttrSampler;
+
+    private Func<double, double, double> MountainAttrSampler() =>
+        _mountainAttrSampler ??= SampleMountainAttrHeight;
+
+    private double SampleMountainAttrHeight(double east, double north)
+    {
+        if (GeographicTerrain is { } geo)
+            return geo.HeightAt(east, north, GeodeticTerrain.Fine);
+        ITerrainSource src = _profiledTerrain?.UncarvedBase ?? _map;
+        return src.HeightAt(east, north);
+    }
 
     private Func<double, double, double> GridSampler(int stepMeters) =>
         stepMeters == 200

@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Godot;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
 
@@ -50,12 +51,14 @@ internal sealed class GroundWeather(Func<WeatherPreset, ulong, CloudFieldModel> 
 
 
     /// <summary>
-    /// Follows weather, observer (absolute grid metres) and simulation time. <paramref name="region"/> is
-    /// used for weather that rains without clouds.
+    /// Follows weather, observer (absolute grid metres), simulation time, calendar day-of-year,
+    /// and latitude. <paramref name="region"/> is used for weather that rains without clouds.
     /// </summary>
     public void Update(
         WeatherPreset preset, ulong seed, Vec3 observer, double renderEastM, double renderNorthM,
-        double groundM, double freezingLevelM, in WorldSurfaceWeatherState region, double timeSec)
+        double groundM, double freezingLevelM, in WorldSurfaceWeatherState region, double timeSec,
+        int dayOfYear = CelestialEphemeris.DefaultSolsticeDayOfYear,
+        double latitudeDeg = double.NaN)
     {
         bool lost = !_valid;
         if (!ReferenceEquals(preset, _preset) || seed != _seed)
@@ -83,8 +86,13 @@ internal sealed class GroundWeather(Func<WeatherPreset, ulong, CloudFieldModel> 
             ? timeSec % WorldSurfaceWeatherModel.FlowTimePeriodSec : 0.0;
         // Weather without clouds says itself whether it brings rain or snow.
         double coldM = clouds || region.SnowCover <= 0.0 ? freezingLevelM - GroundWater.SnowBelowFreezingM : -10_000.0;
+        double resolvedLat = double.IsFinite(latitudeDeg)
+            ? latitudeDeg
+            : AirfieldCatalog.LocalGridToGeodeticDegrees(observer.X, observer.Y, 0.0, 0.0).LatitudeDeg;
+        double snowLineM = WorldSurfaceWeatherModel.ClimaticSnowLineMslM(dayOfYear, resolvedLat, freezingLevelM);
+        double canopyWinter = WorldSurfaceWeatherModel.CanopyWinterSnowFactor(dayOfYear, resolvedLat);
         var levels = new Vector4(
-            (float)coldM, (float)WorldSurfaceWeatherModel.SnowLineMslM(freezingLevelM), (float)time, 0.0f);
+            (float)coldM, (float)snowLineM, (float)time, (float)canopyWinter);
         double cold = Math.Clamp((groundM - levels.X) / 300.0, 0.0, 1.0);
         double white = Math.Max(
             (clouds ? _shown.White : region.SnowCover) * cold, Math.Clamp((groundM - levels.Y + 100.0) / 500.0, 0.0, 0.95));

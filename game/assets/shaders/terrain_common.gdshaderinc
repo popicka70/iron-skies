@@ -146,14 +146,17 @@ uniform vec4 coastal_cliff_seg[16];
 uniform vec4 coastal_cliff_meta[16];
 uniform vec4 coastal_cliff_dir[16];
 #endif
+// Optional Spec 0166 async coarse-DEM far mountain horizon cast-shadow map (shared by rock & lowland terrain).
+uniform sampler2D mountain_shadow_tex : filter_linear, repeat_disable;
+uniform vec4 mountain_shadow_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform float mountain_shadow_enabled = 0.0;
 const float EARTH_RADIUS = 6371000.0;
 varying vec3 world_pos;
 varying vec2 source_pos;
 varying vec2 geographic_pos;
 varying vec3 world_normal;
-#ifdef TERRAIN_ROCK_SURFACE
+varying vec4 v_mountain_vtx;
 varying float elev_m;
-#endif
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -322,22 +325,22 @@ void sample_ground_detail_slice(
 
 #ifdef TERRAIN_ROCK_SURFACE
 // Combined world-space triplanar detail + Whiteout normal perturbation per scale
-// (shares axis UV/gradient registers and skips negligible axes < 0.08).
+// (used for coastal chalk cliffs; alpine rock uses Texture2DArray sampler in terrain_rock.gdshaderinc).
 void sample_triplanar_rock(
     sampler2D det_tex, sampler2D nrm_tex, vec3 pos, vec3 dpx, vec3 dpy, vec3 w,
     vec3 n_base, float scale, out vec4 det_out, out vec3 pert_out
 ) {
     det_out = vec4(0.0);
     pert_out = vec3(0.0);
-    if (w.x > 0.08) {
+    if (w.x > 0.025) {
         vec2 uvx = pos.zy * scale;
         vec2 dux = dpx.zy * scale;
         vec2 dvx = dpy.zy * scale;
         det_out += textureGrad(det_tex, uvx, dux, dvx) * w.x;
         vec2 t = textureGrad(nrm_tex, uvx, dux, dvx).rg * 2.0 - 1.0;
-        pert_out += vec3(0.0, t.y, t.x * (n_base.x >= 0.0 ? 1.0 : -1.0)) * w.x;
+        pert_out += vec3(0.0, t.y, t.x) * w.x;
     }
-    if (w.y > 0.08) {
+    if (w.y > 0.025) {
         vec2 uvy = pos.xz * scale;
         vec2 duy = dpx.xz * scale;
         vec2 dvy = dpy.xz * scale;
@@ -345,35 +348,17 @@ void sample_triplanar_rock(
         vec2 t = textureGrad(nrm_tex, uvy, duy, dvy).rg * 2.0 - 1.0;
         pert_out += vec3(t.x, 0.0, t.y) * w.y;
     }
-    if (w.z > 0.08) {
+    if (w.z > 0.025) {
         vec2 uvz = pos.xy * scale;
         vec2 duz = dpx.xy * scale;
         vec2 dvz = dpy.xy * scale;
         det_out += textureGrad(det_tex, uvz, duz, dvz) * w.z;
         vec2 t = textureGrad(nrm_tex, uvz, duz, dvz).rg * 2.0 - 1.0;
-        pert_out += vec3(t.x * (n_base.z >= 0.0 ? 1.0 : -1.0), t.y, 0.0) * w.z;
+        pert_out += vec3(t.x, t.y, 0.0) * w.z;
     }
 }
 
-vec3 sample_triplanar_normal_pert(
-    sampler2D tex, vec3 pos, vec3 dpx, vec3 dpy, vec3 w, vec3 n_base, float scale
-) {
-    vec3 pert = vec3(0.0);
-    if (w.x > 0.08) {
-        vec2 t = textureGrad(tex, pos.zy * scale, dpx.zy * scale, dpy.zy * scale).rg * 2.0 - 1.0;
-        pert += vec3(0.0, t.y, t.x * (n_base.x >= 0.0 ? 1.0 : -1.0)) * w.x;
-    }
-    if (w.y > 0.08) {
-        vec2 t = textureGrad(tex, pos.xz * scale, dpx.xz * scale, dpy.xz * scale).rg * 2.0 - 1.0;
-        pert += vec3(t.x, 0.0, t.y) * w.y;
-    }
-    if (w.z > 0.08) {
-        vec2 t = textureGrad(tex, pos.xy * scale, dpx.xy * scale, dpy.xy * scale).rg * 2.0 - 1.0;
-        pert += vec3(t.x * (n_base.z >= 0.0 ? 1.0 : -1.0), t.y, 0.0) * w.z;
-    }
-    return pert;
-}
-
+#include "terrain_rock.gdshaderinc"
 #endif
 void vertex() {
     vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -391,12 +376,11 @@ void vertex() {
         NORMAL = normalize(NORMAL + CUSTOM1.xyz * m);
         world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     }
-#ifdef TERRAIN_ROCK_SURFACE
-    // Orthometric elevation MSL before visual curvature drop (flat and --globe invariant).
+    // Orthometric elevation MSL before visual curvature drop (flat and --globe invariant,
+    // shared by both rock and lowland terrain for sea_elev_gate and distant old_snow).
     elev_m = globe_grid.z > 0.5
         ? world.y + dot(world, world) / (2.0 * EARTH_RADIUS)
         : world.y;
-#endif
     if (curvature > 0.0) {
         vec2 delta = world.xz - CAMERA_POSITION_WORLD.xz;
         float distance = length(delta);
@@ -408,6 +392,7 @@ void vertex() {
     world_pos = world;
     geographic_pos = UV2;
     world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+    v_mountain_vtx = COLOR;
     if (canopy_enabled > 0.5) {
         // Keep the shader-only vertex lift outside the range of CPU-grounded
         // 3D geometry: L1/L2 structures draw to 21 km (StructureStreamer
@@ -630,17 +615,23 @@ void fragment() {
                         detailed *= vec3(1.0 + stand_hue * 0.16, 1.0 + stand_hue * 0.06, 1.0 - stand_hue * 0.14)
                             * (1.0 + stand_hue * 0.24 * macro_weight);
                         if (crown_weight > 0.005) {
-                            vec3 crown = crown_noise(fp_world / 15.0);
-                            // Rounded individual tree-crown domes with dark inter-crown shadow crevices.
-                            float dome = sqrt(clamp(crown.x, 0.04, 1.0));
-                            float crevice = smoothstep(0.10, 0.44, crown.x);
-                            float relief_gain = mix(0.62, 1.20, dome) * mix(0.72, 1.06, crevice);
+                            // Two non-harmonic rotated octaves (17 m @ 0 deg + 29 m @ 37 deg)
+                            // eliminate Cartesian golf-ball dimples and Zermatt snow polka-dots.
+                            const mat2 CROWN_ROT = mat2(vec2(0.7986355, 0.6018150), vec2(-0.6018150, 0.7986355));
+                            const mat2 CROWN_ROT_T = mat2(vec2(0.7986355, -0.6018150), vec2(0.6018150, 0.7986355));
+                            vec3 crown_a = crown_noise(fp_world / 17.0);
+                            vec3 crown_b = crown_noise((CROWN_ROT * fp_world) / 29.0 + vec2(11.7, 23.4));
+                            float c_val = 0.58 * crown_a.x + 0.42 * crown_b.x;
+                            vec2 c_grad = crown_a.yz * 0.58 + (CROWN_ROT_T * crown_b.yz) * 0.42;
+                            float dome = sqrt(clamp(c_val, 0.08, 1.0));
+                            float crevice = smoothstep(0.14, 0.48, c_val);
+                            float relief_gain = mix(0.74, 1.16, dome) * mix(0.80, 1.05, crevice);
                             detailed *= mix(1.0, relief_gain, crown_weight);
-                            terrain_sun_occ *= mix(1.0, 0.42 + 0.58 * crevice, crown_weight * page_eff);
+                            terrain_sun_occ *= mix(1.0, 0.62 + 0.38 * crevice, crown_weight * page_eff);
                             // Keep normal perturbation inside ~6.5 km for Ultra pre-pass budget.
                             float nrm_fade = 1.0 - smoothstep(4200.0, 6800.0, canopy_cam_dist);
                             if (nrm_fade > 0.01) {
-                                crown_slope = (crown.yz * -0.92 + macro_c.yz * -0.42)
+                                crown_slope = (c_grad * -0.54 + macro_c.yz * -0.24)
                                     * (page_eff * crown_weight * nrm_fade);
                             }
                         }
@@ -762,6 +753,8 @@ void fragment() {
     }
 
     // Inland water and sea: cool tint, animated normal, low roughness.
+    // Physically gate ETOPO1 sea water by elevation and flatness so coarse sea masks
+    // can never climb steep coastal chalk cliffs (kills Dover waterline arch artifacts).
     float water = smoothstep(0.20, 0.75, landcover.r);
     if (inland_enabled) {
         vec2 uv_inland = (source_pos - inland_rect.xy) / inland_rect.zw;
@@ -769,8 +762,17 @@ void fragment() {
             mask_land = max(mask_land, texture(inland_tex, uv_inland).r);
         }
     }
-    water = max(water * (1.0 - mask_land), mask_water);
+    vec3 water_nw = normalize(world_normal);
+    vec3 water_up_w = globe_grid.z > 0.5
+        ? normalize(vec3(world_pos.x / EARTH_RADIUS, 1.0, world_pos.z / EARTH_RADIUS))
+        : vec3(0.0, 1.0, 0.0);
+    float sea_elev_gate = (1.0 - smoothstep(1.0, 3.5, elev_m))
+        * smoothstep(0.84, 0.96, dot(water_nw, water_up_w));
+    water = max(water * (1.0 - mask_land) * sea_elev_gate, mask_water * sea_elev_gate);
     albedo = mix(albedo, albedo * vec3(0.30, 0.55, 0.75), water * 0.75);
+    float steep_crown_damp = 1.0 - smoothstep(0.52, 0.68,
+        sqrt(max(0.0, 1.0 - clamp(dot(water_nw, water_up_w), 0.0, 1.0) * clamp(dot(water_nw, water_up_w), 0.0, 1.0))));
+    crown_slope *= steep_crown_damp;
     if (water <= 0.01 && dot(crown_slope, crown_slope) > 0.0) {
         vec3 slope = (VIEW_MATRIX * vec4(crown_slope.x, 0.0, crown_slope.y, 0.0)).xyz;
         NORMAL = normalize(NORMAL + slope);
@@ -899,9 +901,11 @@ void fragment() {
                     : vec3(0.0, 1.0, 0.0);
                 float gd_slope_cos = clamp(dot(gd_nw, gd_up), 0.0, 1.0);
                 float gd_sin_slope = sqrt(max(0.0, 1.0 - gd_slope_cos * gd_slope_cos));
-                float gd_elev_m = globe_grid.z > 0.5
-                    ? world_pos.y + dot(world_pos, world_pos) / (2.0 * EARTH_RADIUS)
-                    : world_pos.y;
+                // Fade planar-XZ ground micro-detail cleanly to 0 on steep cliff walls
+                // so horizontal textures never stretch vertically down sheer fjord/alpine faces.
+                float gd_slope_fade = 1.0 - smoothstep(0.45, 0.70, gd_sin_slope);
+                if (gd_slope_fade > 0.005) {
+                float gd_elev_m = elev_m;
                 // geographic_pos.y is -latitude in --globe mode (GlobeRender.cs); negate to get +latitude.
                 float gd_lat = geo_photo
                     ? -geographic_pos.y
@@ -999,6 +1003,7 @@ void fragment() {
                 local_scale = mix(local_scale, 1.0 - runway_guard * 0.75,
                     smoothstep(0.10, 0.50, urban_lot) * 0.65);
                 float env_scale = (1.0 - crown_grain)
+                    * gd_slope_fade
                     * (1.0 - smoothstep(0.05, 0.85, water))
                     * (1.0 - gd_snow * 0.72)
                     * mix(1.0, 0.55, canopy_winter_amount)
@@ -1227,6 +1232,7 @@ void fragment() {
                 }
 
                 gd_roughness = mix(gd_roughness, 0.94, field_edge * field_rough);
+                }
             }
         }
     }
@@ -1347,9 +1353,15 @@ void fragment() {
         }
     }
 
+    vec4 wx_fresh = ground_weather_fresh(world_pos);
+    float ragged_base_m = (value_noise(source_pos * 0.0016) - 0.5) * 420.0;
+    float snow_handled = 0.0;
+    float impermeable_rock = 0.0;
+    float wet_rock_streak = 0.0;
+
 #ifdef TERRAIN_ROCK_SURFACE
-    // Step 1 & 2: Per-pixel rock / scree / snow-ledge mask and layered triplanar rock material.
-    // Lowland chunks (rock_chunk_enable == 0) and flat low pixels early-out at ~0 cost.
+    // Dedicated regional mountain lithology, multi-archetype Voronoi rock, scree/talus,
+    // close-range steep-cliff POM + self-shadowing, alpine snow shedding & coastal cliffs (Spec 0165).
     float rock_mask = 0.0;
     float scree_mask = 0.0;
     float snow_mask = 0.0;
@@ -1362,421 +1374,61 @@ void fragment() {
         vec3 up_w = globe_grid.z > 0.5
             ? normalize(vec3(world_pos.x / EARTH_RADIUS, 1.0, world_pos.z / EARTH_RADIUS))
             : vec3(0.0, 1.0, 0.0);
-        float slope_cos = clamp(dot(n_w, up_w), 0.0, 1.0);
         // Compute screen-space curvature & 3D rock gradients in uniform chunk-level control flow.
         vec3 dndx = dFdx(n_w);
         vec3 dndy = dFdy(n_w);
         vec2 rock_xz = source_pos + rock_origin_wrap;
-        vec3 rock_pos = vec3(rock_xz.x, elev_m, rock_xz.y);
-        vec3 rpx = dFdx(rock_pos);
-        vec3 rpy = dFdy(rock_pos);
-        // Fast scalar early-out for gentle lowlands (< 12.8 deg slope and < 1,200 m MSL,
-        // relaxed inside coastal cliff corridors for far-ring Dover/Channel cliffs),
-        // dense forested non-cliff slopes, or water.
-        float cliff_cos_limit = coastal_cliff_count > 0 ? 0.994 : 0.975;
-        if (water < 0.5 && !(canopy_edge > 0.96 && slope_cos > 0.75) && (slope_cos < cliff_cos_limit || elev_m > 1200.0)) {
-            float sin_slope = sqrt(max(0.0, 1.0 - slope_cos * slope_cos));
-            float cam_dist = length(world_pos - CAMERA_POSITION_WORLD);
-
-            // Approximate perceptual sRGB from linear Sentinel-2 ortho for chroma/luma thresholds.
-            vec3 p_srgb = sqrt(max(photo, vec3(0.0)));
-            float p_luma = dot(p_srgb, vec3(0.299, 0.587, 0.114));
-            float p_max = max(p_srgb.r, max(p_srgb.g, p_srgb.b));
-            float p_min = min(p_srgb.r, min(p_srgb.g, p_srgb.b));
-            float p_sat = (p_max - p_min) / max(p_max, 0.001);
-
-            // True vegetation greenness: g - max(r, b) distinguishes green & olive alpine meadows
-            // from bare granite/limestone (where r >= g).
-            float true_green = p_srgb.g - max(p_srgb.r, p_srgb.b);
-            rock_veg_green = smoothstep(0.006, 0.032, true_green);
-
-            // Query OSM forest canopy if not already populated (e.g. below 450 m AGL).
-            if (canopy_enabled > 0.5 && rock_forest_mask < 0.7) {
-                if (forest_page_visible != 0) {
-                    vec2 fm = forest_detail
-                        ? forest_map
-                        : (source_pos + forest_page_origin) * vec2(1.0, -1.0) / 16000.0;
-                    vec2 pg = floor(fm);
-                    if (all(lessThanEqual(abs(pg - forest_page_center), vec2(1.0)))) {
-                        vec2 sl = mod(pg, vec2(3.0));
-                        int ly = int(sl.x + sl.y * 3.0);
-                        if ((forest_page_visible & (1 << ly)) != 0) {
-                            float f_cov = textureLod(forest_pages, vec3(fract(fm), float(ly)), 0.0).r;
-                            rock_forest_mask = max(rock_forest_mask, smoothstep(0.20, 0.75, f_cov));
-                        }
-                    }
-                }
-                if (rock_forest_mask < 0.25) {
-                    vec4 c_far = sample_canopy_lod(source_pos);
-                    rock_forest_mask = max(rock_forest_mask, smoothstep(0.08, 0.55, c_far.r));
-                }
-            }
-
-            // Snow/glacier detected from bright neutral Sentinel-2 ortho above alpine snowline;
-            // snow sits on gentle-to-moderate slopes (< 30 deg), breaks up on 30-48 deg ledges,
-            // and sheds off vertical cliff faces (> 48 deg) to expose dark fractured bedrock.
-            float snow_photo = smoothstep(0.62, 0.78, p_luma)
-                * (1.0 - smoothstep(0.14, 0.26, p_sat))
-                * smoothstep(1100.0, 1850.0, elev_m);
-            float snow_slope_keep = 1.0 - smoothstep(0.50, 0.74, sin_slope); // 30..48 deg
-            snow_mask = snow_photo * snow_slope_keep;
-            float snow_shed_rock = snow_photo * (1.0 - snow_slope_keep);
-
-            // Bare / grey-buff alpine ortho: non-green and low-to-moderate saturation.
-            // Below 950 m, tight saturation (< 0.32) keeps warm heather/soil intact;
-            // above 1,000 m (including northern summits like Ben Nevis 1,100-1,341 m),
-            // admits weathered brown-grey granite/rhyolite scree and rock.
-            float sat_cap = mix(0.32, 0.44, smoothstep(950.0, 2100.0, elev_m));
-            float ortho_bare = (1.0 - rock_veg_green)
-                * (1.0 - smoothstep(sat_cap - 0.14, sat_cap, p_sat))
-                * (1.0 - snow_photo * 0.95);
-            float alt_alpine = smoothstep(850.0, 2100.0, elev_m);
-
-            // Screen-space geometric mean curvature: +convex ridge, -concave gully/footslope.
-            // Fade out across 4.5..13 km so triangle-scale normal morphing does not jitter masks.
-            float curv_raw = dot(dndx, rpx) / max(dot(rpx, rpx), 1e-3)
-                + dot(dndy, rpy) / max(dot(rpy, rpy), 1e-3);
-            float curv = clamp(curv_raw * 80.0, -1.0, 1.0)
-                * (1.0 - smoothstep(4500.0, 13000.0, cam_dist));
-
-            // Bedrock / cliff mask:
-            float steep_rock = smoothstep(0.52, 0.72, sin_slope) * (0.08 + 0.92 * ortho_bare);
-            float sheer_cliff = smoothstep(0.66, 0.81, sin_slope);
-            float bare_rock = smoothstep(0.39, 0.58, sin_slope + max(curv, 0.0) * 0.06)
-                * ortho_bare * (0.35 + 0.65 * alt_alpine);
-            float high_ridge_rock = smoothstep(2100.0, 2900.0, elev_m) * ortho_bare
-                * smoothstep(0.24, 0.44, sin_slope + max(curv, 0.0) * 0.10);
-
-            float water_suppress = 1.0 - smoothstep(0.05, 0.35, water);
-            float forest_keep = mix(1.0 - rock_forest_mask * 0.94, 1.0, sheer_cliff);
-            float non_snow_rock = max(max(steep_rock, bare_rock), max(high_ridge_rock, sheer_cliff));
-            float raw_rock = max(non_snow_rock * (1.0 - snow_mask), snow_shed_rock);
-            rock_mask = clamp(raw_rock * forest_keep * water_suppress, 0.0, 1.0);
-
-            // Scree / talus & alpine boulder-field mask: slope feet below cliffs (13..33 deg),
-            // extending onto gentler bare non-green summit boulder fields above 1,050 m.
-            float scree_lo = mix(0.22, 0.12, smoothstep(1050.0, 1350.0, elev_m));
-            float scree_slope = smoothstep(scree_lo, scree_lo + 0.12, sin_slope)
-                * (1.0 - smoothstep(0.46, 0.60, sin_slope));
-            float scree_conc = 0.72 + 0.28 * smoothstep(0.35, -0.45, curv);
-            scree_mask = clamp(scree_slope * scree_conc * ortho_bare
-                * smoothstep(700.0, 1450.0, elev_m)
-                * (1.0 - rock_forest_mask) * (1.0 - snow_mask)
-                * (1.0 - rock_mask) * water_suppress, 0.0, 1.0);
-
-            // Step 2 & 3: Layered triplanar rock, dipping strata, gullies, weathering, scree,
-            // snow ledges, and multi-scale detail normals (preserving geomorphed normals).
-            float rock_fp = sqrt(max(dot(rpx, rpx), dot(rpy, rpy)));
-            float macro_fade = (1.0 - smoothstep(24.0, 130.0, rock_fp))
-                * (1.0 - smoothstep(28000.0, 62000.0, cam_dist));
-            // Mega-scale detail normal band (1,150 m tile) masks coarse 800..1,600 m far-ring
-            // triangle normals over 10..65 km without shifting on ring boundaries.
-            float mega_nrm_fade = smoothstep(7000.0, 16000.0, cam_dist)
-                * (1.0 - smoothstep(46000.0, 74000.0, cam_dist))
-                * (1.0 - smoothstep(75.0, 320.0, rock_fp));
-            float any_rock_mat = max(max(rock_mask, scree_mask), snow_photo * smoothstep(0.32, 0.55, sin_slope));
-
-            if (rock_textures_enabled > 0.5 && max(macro_fade, mega_nrm_fade) > 0.005 && any_rock_mat > 0.005) {
-                float near_fade = (1.0 - smoothstep(2.0, 13.0, rock_fp))
-                    * (1.0 - smoothstep(5000.0, 13000.0, cam_dist));
-                vec3 tri_w = pow(max(abs(n_w) - 0.18, vec3(0.0)), vec3(4.0));
-                tri_w /= max(tri_w.x + tri_w.y + tri_w.z, 0.0001);
-                tri_w *= step(vec3(0.08), tri_w);
-                tri_w /= max(tri_w.x + tri_w.y + tri_w.z, 0.0001);
-
-                // Dipping, folded geological strata (tilted ~15 deg + 130 m tectonic fold so beds
-                // cut organically across faces instead of horizontal contour stripes).
-                float v_fp = max(abs(rpx.y), abs(rpy.y));
-                float fold_a = value_noise(rock_xz * 0.0009);
-                float fold_b = value_noise(rock_xz * 0.0031 + vec2(17.3, 41.7));
-                float strata_warp = 0.26 * rock_xz.x - 0.18 * rock_xz.y
-                    + 130.0 * (fold_a - 0.5) + 42.0 * (fold_b - 0.5);
-                float sy = elev_m + strata_warp;
-                float strata_vis = (0.35 + 0.65 * fold_b) * (1.0 - smoothstep(14000.0, 34000.0, cam_dist));
-                float sb1 = sin(sy * (6.283185 / 88.0)) * (1.0 - smoothstep(12.0, 48.0, v_fp));
-                float sb2 = sin(sy * (6.283185 / 26.0) + 1.3) * (1.0 - smoothstep(3.0, 13.0, v_fp));
-                float sb3 = sin(sy * (6.283185 / 7.5) + 2.7) * (1.0 - smoothstep(0.9, 4.0, v_fp));
-                float strata_shelf = 0.5 + 0.5 * (0.60 * sb1 + 0.40 * sb2);
-                float strata_tone = 1.0 + (0.065 * sb1 + 0.05 * sb2 + 0.03 * sb3) * strata_vis;
-                vec3 strata_tint = mix(vec3(0.96, 0.98, 1.02), vec3(1.04, 1.01, 0.96),
-                    clamp(0.5 + 0.5 * sb1 * strata_vis, 0.0, 1.0));
-
-                // Triplanar bedrock detail + normal at two non-harmonic scales (280 m macro + 52 m near),
-                // fusing detail & normal taps per axis to minimize register pressure.
-                const float S_MACRO = 1.0 / 280.0;
-                const float S_NEAR = 1.0 / 52.0;
-                const float S_MEGA = 1.0 / 1150.0;
-                vec4 det;
-                vec3 n_pert_macro;
-                sample_triplanar_rock(rock_cliff_detail_tex, rock_cliff_normal_tex,
-                    rock_pos, rpx, rpy, tri_w, n_w, S_MACRO, det, n_pert_macro);
-                vec3 n_pert_near = vec3(0.0);
-                if (near_fade > 0.01) {
-                    vec4 det_n;
-                    sample_triplanar_rock(rock_cliff_detail_tex, rock_cliff_normal_tex,
-                        rock_pos + vec3(137.0, 29.0, 83.0), rpx, rpy, tri_w, n_w, S_NEAR,
-                        det_n, n_pert_near);
-                    det = mix(det, 0.46 * det + 0.54 * det_n, near_fade);
-                }
-                float macro_patch = 0.84 + 0.32 * value_noise(rock_xz * 0.0018 + vec2(elev_m * 0.0012, 5.1));
-
-                // Refine snow-rock boundary using fractured crag height + couloir pockets + subtle dipping
-                // ledges so snow catches in gullies & irregular shelves rather than horizontal rings.
-                // Keep gentle snowfields (< 28 deg) intact and temper snow-rock edge contrast across
-                // the 0.8..12 km LOD morph bands so geomorphing normals do not pop snowline boundaries.
-                float snow_morph_soft = smoothstep(600.0, 9500.0, cam_dist);
-                if (snow_photo > 0.01) {
-                    float couloir = value_noise(rock_xz * 0.0042 + vec2(3.7, 11.2)) - 0.5;
-                    float ledge_detail = 0.55 + 0.45 * near_fade;
-                    float ledge_raw = (det.g - 0.48) * 0.30 * ledge_detail + couloir * 0.22
-                        + (strata_shelf - 0.5) * 0.06 + clamp(-curv, -0.20, 0.30) * 0.06;
-                    float ledge_bonus = clamp(ledge_raw, -0.10, 0.28) * smoothstep(0.36, 0.54, sin_slope);
-                    float snow_lo = mix(0.45, 0.53, snow_morph_soft);
-                    float snow_hi = mix(0.80, 0.89, snow_morph_soft);
-                    float snow_ledge = 1.0 - smoothstep(snow_lo, snow_hi, sin_slope - ledge_bonus * macro_fade);
-                    snow_mask = snow_photo * snow_ledge;
-                    snow_shed_rock = snow_photo * (1.0 - snow_ledge);
-                    float raw_r2 = max(non_snow_rock * (1.0 - snow_mask), snow_shed_rock);
-                    rock_mask = clamp(raw_r2 * forest_keep * water_suppress, 0.0, 1.0);
-                    scree_mask = clamp(scree_mask * (1.0 - snow_mask) * (1.0 - rock_mask), 0.0, 1.0);
-                }
-
-                // Organic rock-edge breakup along heightfield so rock/meadow/scree borders look jagged.
-                float edge_jitter = (det.g - 0.5) * 0.24 * macro_fade;
-                float rock_w = smoothstep(0.02, 0.96, rock_mask + edge_jitter * smoothstep(0.0, 0.35, rock_mask));
-                float scree_w = smoothstep(0.06, 0.88, scree_mask - edge_jitter * 0.7 * smoothstep(0.0, 0.35, scree_mask));
-                scree_w *= (1.0 - rock_w);
-
-                vec3 rock_nrm_pert = vec3(0.0);
-
-                // 1) Bedrock / cliff colour & multi-scale triplanar detail normals.
-                if (rock_w > 0.005) {
-                    float p_lin_luma = dot(photo, vec3(0.299, 0.587, 0.114));
-                    vec3 rock_base = mix(photo, vec3(p_lin_luma), steep_rock * rock_veg_green * 0.55);
-                    vec3 alpine_cliff_tint = mix(vec3(0.090, 0.095, 0.105), vec3(0.145, 0.142, 0.136), fold_b);
-                    // Wherever exposed bedrock punches through a bright upscaled snow texel,
-                    // replace the white snow albedo consistently (using snow_photo, not partial shed).
-                    // Keep strong dark bedrock on close sheer cliffs while tempering transition edges
-                    // across LOD morph bands.
-                    float snow_bleed = snow_photo * smoothstep(0.18, 0.42, p_lin_luma);
-                    float cliff_bleed = mix(0.55, 0.92, max(sheer_cliff, smoothstep(0.45, 0.95, rock_w)));
-                    float bleed_strength = mix(cliff_bleed, 0.40, snow_morph_soft);
-                    rock_base = mix(rock_base, alpine_cliff_tint, snow_bleed * bleed_strength);
-
-                    float dist_soft = 1.0 - smoothstep(10000.0, 32000.0, cam_dist);
-                    float detail_str = macro_fade * (0.45 + 0.25 * dist_soft + 0.30 * near_fade);
-                    float ao_floor = mix(0.34, 0.52, snow_morph_soft * snow_photo);
-                    float alb_mod = mix(1.0, clamp(det.r * 1.92 * macro_patch, mix(0.22, 0.38, snow_morph_soft * snow_photo), 1.72), detail_str);
-                    float gully_ao = mix(1.0, ao_floor + (1.0 - ao_floor) * det.b, detail_str)
-                        * (1.0 - 0.22 * smoothstep(0.10, -0.55, curv) * macro_fade);
-                    vec3 gully_tint = mix(vec3(0.80, 0.88, 1.04), vec3(1.0), mix(1.0, det.b, detail_str));
-                    float weather = smoothstep(0.54, 0.90, det.g)
-                        * (0.50 + 0.50 * smoothstep(-0.15, 0.45, curv)) * detail_str;
-
-                    vec3 cliff_col = rock_base * alb_mod * strata_tone * strata_tint * gully_ao * gully_tint;
-                    cliff_col = mix(cliff_col, cliff_col * vec3(1.26, 1.23, 1.17) + vec3(0.011), weather * 0.52);
-
-                    albedo = mix(albedo, cliff_col, rock_w * macro_fade);
-                    rock_roughness = mix(rock_roughness, det.a, rock_w * macro_fade);
-                    rock_rough_w = max(rock_rough_w, rock_w * macro_fade);
-
-                    // Step 3: Multi-scale triplanar detail normals on bedrock/cliffs:
-                    //   - Macro (280 m): crags/buttresses at 0..45 km
-                    //   - Near (52 m): crisp fractured rock facets & joints at 0..12 km
-                    //   - Mega (1,150 m): masks coarse 800..1,600 m far-ring triangle normals at 10..65 km
-                    vec3 n_pert = n_pert_macro * (0.86 * macro_fade) + n_pert_near * (0.94 * near_fade);
-                    if (mega_nrm_fade > 0.01) {
-                        n_pert += sample_triplanar_normal_pert(
-                            rock_cliff_normal_tex, rock_pos + vec3(419.0, 173.0, 293.0),
-                            rpx, rpy, tri_w, n_w, S_MEGA) * (0.62 * mega_nrm_fade);
-                    }
-                    // Subtle dipping strata ledge normal bevel (vertical Y catch-light on ledges).
-                    float strata_bevel = (cos(sy * (6.283185 / 26.0) + 1.3) * (1.0 - smoothstep(3.0, 13.0, v_fp))
-                        + 0.55 * cos(sy * (6.283185 / 7.5) + 2.7) * (1.0 - smoothstep(0.9, 4.0, v_fp)))
-                        * (0.18 * strata_vis);
-                    n_pert.y += strata_bevel * sin_slope;
-                    rock_nrm_pert += n_pert * rock_w;
-                }
-
-                // 2) Scree / talus aprons on concave slope feet below cliffs (albedo + rubble normals).
-                if (scree_w > 0.005 && macro_fade > 0.01) {
-                    const float SC_MACRO = 1.0 / 165.0;
-                    const float SC_NEAR = 1.0 / 32.0;
-                    float sc_near_fade = (1.0 - smoothstep(1.2, 8.5, rock_fp))
-                        * (1.0 - smoothstep(3500.0, 9500.0, cam_dist));
-                    vec4 sc = textureGrad(rock_scree_detail_tex, rock_xz * SC_MACRO,
-                        rpx.xz * SC_MACRO, rpy.xz * SC_MACRO);
-                    vec2 sc_nrm = textureGrad(rock_scree_normal_tex, rock_xz * SC_MACRO,
-                        rpx.xz * SC_MACRO, rpy.xz * SC_MACRO).rg * 2.0 - 1.0;
-                    sc_nrm *= 0.55 * macro_fade;
-                    if (sc_near_fade > 0.01) {
-                        vec2 uv_scn = (rock_xz + vec2(71.0, 113.0)) * SC_NEAR;
-                        vec4 sc_n = textureGrad(rock_scree_detail_tex, uv_scn,
-                            rpx.xz * SC_NEAR, rpy.xz * SC_NEAR);
-                        sc = mix(sc, 0.50 * sc + 0.50 * sc_n, sc_near_fade);
-                        vec2 sc_nn = textureGrad(rock_scree_normal_tex, uv_scn,
-                            rpx.xz * SC_NEAR, rpy.xz * SC_NEAR).rg * 2.0 - 1.0;
-                        sc_nrm += sc_nn * (0.68 * sc_near_fade);
-                    }
-                    float sc_str = macro_fade * (0.62 + 0.38 * sc_near_fade);
-                    float p_lin_luma = dot(photo, vec3(0.299, 0.587, 0.114));
-                    vec3 sc_base = mix(photo, vec3(p_lin_luma) * vec3(1.03, 1.00, 0.95), 0.25);
-                    float sc_mod = mix(1.0, clamp(sc.r * 1.92, 0.32, 1.55), sc_str);
-                    float sc_ao = mix(1.0, 0.52 + 0.48 * sc.b, sc_str)
-                        * (1.0 - 0.18 * smoothstep(0.0, -0.50, curv) * macro_fade);
-                    vec3 scree_col = sc_base * sc_mod * sc_ao;
-
-                    albedo = mix(albedo, scree_col, scree_w * macro_fade);
-                    rock_roughness = mix(rock_roughness, sc.a, scree_w * macro_fade);
-                    rock_rough_w = max(rock_rough_w, scree_w * macro_fade);
-                    rock_nrm_pert += vec3(sc_nrm.x, 0.0, sc_nrm.y) * scree_w;
-                }
-
-                // 3) Subtle crisp snow texture & micro-relief on retained snow ledges/glaciers.
-                if (snow_mask > 0.05 && near_fade > 0.01) {
-                    float s_grain = (det.g - 0.5) * 0.08 * near_fade * snow_mask;
-                    albedo *= 1.0 + s_grain;
-                    rock_roughness = mix(rock_roughness, 0.62, snow_mask * near_fade * 0.7);
-                    rock_rough_w = max(rock_rough_w, snow_mask * near_fade * 0.7);
-                }
-
-                // Project perturbation strictly orthogonal to the geomorphed world normal n_w
-                // and apply in view space so geomorphed normals and crown_slope stay intact.
-                if (dot(rock_nrm_pert, rock_nrm_pert) > 0.00001) {
-                    rock_nrm_pert -= n_w * dot(rock_nrm_pert, n_w);
-                    vec3 view_pert = (VIEW_MATRIX * vec4(rock_nrm_pert, 0.0)).xyz;
-                    NORMAL = normalize(NORMAL + view_pert);
-                }
-            }
-
-            // Data-driven coastal cliff lithology (chalk, limestone, granite, warm sandstone):
-            // activates only when coastal_cliff_count > 0 and slopes face seaward.
-            if (coastal_cliff_count > 0 && elev_m > 0.15 && elev_m < 420.0 && cam_dist < 72000.0) {
-                float best_corridor_w = 0.0;
-                vec4 best_meta = vec4(750.0, 180.0, 0.18, 0.32);
-                vec4 best_dir = vec4(0.0, -1.0, 0.0, 0.0);
-                for (int ci = 0; ci < coastal_cliff_count && ci < 16; ci++) {
-                    vec4 seg = coastal_cliff_seg[ci];
-                    vec4 meta = coastal_cliff_meta[ci];
-                    vec2 ab = seg.zw - seg.xy;
-                    float len2 = max(dot(ab, ab), 1.0);
-                    float t_seg = clamp(dot(source_pos - seg.xy, ab) / len2, 0.0, 1.0);
-                    float d_seg = length(source_pos - (seg.xy + t_seg * ab));
-                    float cw = 1.0 - smoothstep(meta.x * 0.45, meta.x, d_seg);
-                    if (cw > best_corridor_w) {
-                        best_corridor_w = cw;
-                        best_meta = meta;
-                        best_dir = coastal_cliff_dir[ci];
-                    }
-                }
-                if (best_corridor_w > 0.005) {
-                    float sea_dot = dot(normalize(vec2(n_w.x, n_w.z) + vec2(1e-5)), best_dir.xy);
-                    float sea_aspect = smoothstep(-0.35, 0.25, sea_dot);
-                    float far_relax = mix(1.0, 0.48, smoothstep(5000.0, 18000.0, cam_dist));
-                    float edge_jit = (value_noise(rock_xz * 0.028) - 0.5) * 0.07;
-                    float cliff_slope = smoothstep(best_meta.z * far_relax, best_meta.w * far_relax, sin_slope + edge_jit);
-                    float elev_band = smoothstep(0.15, 2.2, elev_m)
-                        * (1.0 - smoothstep(best_meta.y * 0.85, best_meta.y * 1.15, elev_m));
-                    float dist_fade = 1.0 - smoothstep(38000.0, 72000.0, cam_dist);
-                    float chalk_w = clamp(best_corridor_w * sea_aspect * cliff_slope * elev_band
-                        * dist_fade * water_suppress * (1.0 - rock_forest_mask * 0.72), 0.0, 1.0);
-                    if (chalk_w > 0.005) {
-                        int cliff_mat = int(round(best_dir.z));
-                        vec3 cliff_base = vec3(0.71, 0.69, 0.61);
-                        vec3 cliff_talus = vec3(0.62, 0.60, 0.52);
-                        float strata_amp = 0.08;
-                        bool use_chalk_tex = true;
-                        if (cliff_mat == 1) {
-                            cliff_base = vec3(0.55, 0.51, 0.43);
-                            cliff_talus = vec3(0.46, 0.42, 0.35);
-                            strata_amp = 0.05;
-                        } else if (cliff_mat == 2) {
-                            cliff_base = vec3(0.11, 0.11, 0.12);
-                            cliff_talus = vec3(0.085, 0.085, 0.09);
-                            strata_amp = 0.0;
-                            use_chalk_tex = false;
-                        } else if (cliff_mat == 3) {
-                            cliff_base = vec3(0.27, 0.13, 0.075);
-                            cliff_talus = vec3(0.20, 0.095, 0.055);
-                            strata_amp = 0.07;
-                            use_chalk_tex = false;
-                        }
-                        float talus_w = 1.0 - smoothstep(4.0, 16.0, elev_m);
-                        vec3 cliff_col = mix(cliff_base, cliff_talus, talus_w);
-                        float cliff_rough = 0.90;
-                        float cliff_fp = sqrt(max(dot(rpx, rpx), dot(rpy, rpy)));
-                        float c_macro = 1.0 - smoothstep(22.0, 120.0, cliff_fp);
-                        float c_near = (1.0 - smoothstep(2.0, 12.0, cliff_fp)) * (1.0 - smoothstep(4500.0, 11000.0, cam_dist));
-                        bool has_cliff_tex = use_chalk_tex
-                            ? (coastal_cliff_textures_enabled > 0.5)
-                            : (rock_textures_enabled > 0.5);
-                        if (has_cliff_tex && c_macro > 0.005) {
-                            vec3 c_tri = pow(max(abs(n_w) - 0.18, vec3(0.0)), vec3(4.0));
-                            c_tri /= max(c_tri.x + c_tri.y + c_tri.z, 0.0001);
-                            c_tri *= step(vec3(0.08), c_tri);
-                            c_tri /= max(c_tri.x + c_tri.y + c_tri.z, 0.0001);
-                            vec4 cd;
-                            vec3 cn;
-                            if (use_chalk_tex) {
-                                sample_triplanar_rock(chalk_cliff_detail_tex, chalk_cliff_normal_tex,
-                                    rock_pos, rpx, rpy, c_tri, n_w, 1.0 / 92.0, cd, cn);
-                            } else {
-                                sample_triplanar_rock(rock_cliff_detail_tex, rock_cliff_normal_tex,
-                                    rock_pos, rpx, rpy, c_tri, n_w, 1.0 / 92.0, cd, cn);
-                            }
-                            if (c_near > 0.01) {
-                                vec4 cd_n;
-                                vec3 cn_n;
-                                if (use_chalk_tex) {
-                                    sample_triplanar_rock(chalk_cliff_detail_tex, chalk_cliff_normal_tex,
-                                        rock_pos + vec3(47.0, 19.0, 83.0), rpx, rpy, c_tri, n_w, 1.0 / 22.0, cd_n, cn_n);
-                                } else {
-                                    sample_triplanar_rock(rock_cliff_detail_tex, rock_cliff_normal_tex,
-                                        rock_pos + vec3(47.0, 19.0, 83.0), rpx, rpy, c_tri, n_w, 1.0 / 22.0, cd_n, cn_n);
-                                }
-                                cd = mix(cd, 0.45 * cd + 0.55 * cd_n, c_near);
-                                cn = mix(cn, cn * 0.45 + cn_n * 0.85, c_near);
-                            }
-                            float flint_strata = (1.0 - strata_amp) + strata_amp * sin((elev_m + 2.4 * value_noise(rock_xz * 0.004)) * (6.283185 / 6.5));
-                            float mod_c = mix(1.0, clamp(cd.r * 1.24, 0.62, 1.26) * flint_strata, c_macro * 0.78);
-                            cliff_col *= mod_c;
-                            cliff_rough = mix(0.90, cd.a, c_macro);
-                            vec3 c_nrm = cn * (0.72 * c_macro + 0.48 * c_near) * chalk_w;
-                            c_nrm -= n_w * dot(c_nrm, n_w);
-                            if (dot(c_nrm, c_nrm) > 0.00001) {
-                                NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(c_nrm, 0.0)).xyz);
-                            }
-                        }
-                        albedo = mix(albedo, cliff_col, chalk_w);
-                        rock_roughness = mix(rock_roughness, cliff_rough, chalk_w);
-                        rock_rough_w = max(rock_rough_w, chalk_w);
-                    }
-                }
-            }
-        }
+        vec3 rpx = dFdx(vec3(rock_xz.x, elev_m, rock_xz.y));
+        vec3 rpy = dFdy(vec3(rock_xz.x, elev_m, rock_xz.y));
+        float rock_ao = AO;
+        apply_terrain_rock_and_cliffs(
+            n_w, up_w, rock_xz, elev_m,
+            dndx, dndy, rpx, rpy,
+            source_pos, world_pos, CAMERA_POSITION_WORLD,
+            photo, water, canopy_edge,
+            v_mountain_vtx, VIEW_MATRIX,
+            wx_fresh, ragged_base_m,
+            albedo, NORMAL,
+            rock_roughness, rock_rough_w,
+            rock_ao, terrain_sun_occ,
+            rock_mask, scree_mask,
+            snow_mask, rock_veg_green,
+            rock_forest_mask, snow_handled,
+            impermeable_rock, wet_rock_streak);
+        AO = rock_ao;
     }
-
 #endif
     ROUGHNESS = mix(ROUGHNESS, gd_roughness, gd_rough_w);
 #ifdef TERRAIN_ROCK_SURFACE
     ROUGHNESS = mix(ROUGHNESS, rock_roughness, rock_rough_w);
 #endif
-    // The lower edge of the old snow is ragged.
-    vec4 on_ground = ground_weather(world_pos, (value_noise(source_pos * 0.0016) - 0.5) * 420.0);
-    float weather_wetness = on_ground.x, weather_puddles = on_ground.y, ground_snow = on_ground.z;
+    float weather_wetness = wx_fresh.x;
+    float weather_puddles = wx_fresh.y;
+    float ground_snow = snow_handled > 0.5
+        ? 0.0
+        : max(wx_fresh.z, old_snow(elev_m, ragged_base_m));
     if (weather_wetness > 0.001 || ground_snow > 0.001) {
         vec3 wx_nw = normalize(world_normal);
+        vec3 wx_up = globe_grid.z > 0.5
+            ? normalize(vec3(world_pos.x / EARTH_RADIUS, 1.0, world_pos.z / EARTH_RADIUS))
+            : vec3(0.0, 1.0, 0.0);
         float wx_dist = length(world_pos - CAMERA_POSITION_WORLD);
-        float land_mask = (1.0 - smoothstep(0.15, 0.85, water)) * (1.0 - smoothstep(0.35, 0.90, canopy_edge));
+        float land_mask = (1.0 - smoothstep(0.15, 0.85, water))
+            * (1.0 - smoothstep(0.35, 0.90, canopy_edge * (1.0 - impermeable_rock)));
         if (weather_wetness > 0.001 && land_mask > 0.005) {
+            // Bare mountain rock & cliffs are impermeable stone: darken & glisten (ROUGHNESS 0.25-0.42) in rain.
             float impermeable = clamp(
-                max(urban_lot * 0.85, max(road_verge * 0.50, landcover.b * 0.35)),
+                max(impermeable_rock, max(urban_lot * 0.85, max(road_verge * 0.50, landcover.b * 0.35))),
                 0.0, 1.0);
-            albedo *= mix(1.0, mix(0.80, 0.68, impermeable), weather_wetness * land_mask);
-            ROUGHNESS = mix(ROUGHNESS, mix(0.76, 0.30, impermeable),
-                weather_wetness * land_mask * mix(0.28, 0.65, impermeable));
+            float wet_dark = mix(0.80, 0.65, impermeable) - wet_rock_streak * 0.06;
+            albedo *= mix(1.0, max(wet_dark, 0.56), weather_wetness * land_mask);
+            float wet_rough_target = mix(0.76, mix(0.36, 0.25, wet_rock_streak), impermeable);
+            ROUGHNESS = mix(ROUGHNESS, wet_rough_target,
+                weather_wetness * land_mask * mix(0.28, 0.80, impermeable));
+            SPECULAR = mix(SPECULAR, mix(0.22, 0.44, impermeable),
+                weather_wetness * land_mask * impermeable * 0.70);
             if (weather_puddles > 0.005 && wx_dist < 3200.0) {
-                float flat_hold = smoothstep(0.982, 0.997, wx_nw.y);
+                float flat_hold = smoothstep(0.982, 0.997, dot(wx_nw, wx_up));
                 vec2 wp = source_pos + ground_detail_origin_wrap;
                 float p_macro = value_noise(wp * 0.0085);
                 float p_local = value_noise(wp * 0.055) * 0.60
@@ -1797,21 +1449,31 @@ void fragment() {
             }
         }
         if (ground_snow > 0.001 && water < 0.85) {
-            float s_n = value_noise((source_pos + ground_detail_origin_wrap) * 0.025) * 0.65
-                + value_noise((source_pos + ground_detail_origin_wrap) * 0.11) * 0.35;
-            float slope_hold = smoothstep(0.56, 0.90, wx_nw.y);
+            float wx_fp = sqrt(max(dot(dx, dx), dot(dy, dy)));
+            float sn_lo_w = 1.0 - smoothstep(8.0, 24.0, wx_fp);
+            float sn_hi_w = 1.0 - smoothstep(1.5, 4.8, wx_fp);
+            vec2 swp = source_pos + ground_detail_origin_wrap;
+            float s_n = 0.5
+                + (value_noise(swp * 0.025) - 0.5) * 0.65 * sn_lo_w
+                + (value_noise(swp * 0.11) - 0.5) * 0.35 * sn_hi_w;
+            float slope_hold = smoothstep(0.68, 0.88, dot(wx_nw, wx_up));
+            // Evergreen closed canopy masks/sheds ground snow instead of painting white over dark pits.
             float snow_w = clamp(
                 ground_snow * slope_hold * smoothstep(0.16, 0.72, s_n + ground_snow * 0.55)
                 * (1.0 - smoothstep(0.35, 0.85, water))
-                * (1.0 - smoothstep(0.45, 0.95, canopy_edge) * 0.55),
+                * (1.0 - smoothstep(0.35, 0.88, canopy_edge) * 0.82),
                 0.0, 1.0);
             albedo = mix(albedo, vec3(0.76, 0.80, 0.86) * (0.90 + 0.12 * s_n), snow_w);
             ROUGHNESS = mix(ROUGHNESS, 0.68, snow_w);
+            terrain_sun_occ = mix(terrain_sun_occ, 1.0, snow_w * 0.72);
+            if (snow_w > 0.01 && dot(crown_slope, crown_slope) > 0.0) {
+                NORMAL = normalize(mix(NORMAL, normalize((VIEW_MATRIX * vec4(wx_nw, 0.0)).xyz), snow_w * 0.78));
+            }
         }
     }
     ALBEDO = albedo;
     ROUGHNESS = mix(ROUGHNESS, 0.25, water);
-    ROUGHNESS = mix(ROUGHNESS, 0.96, canopy_edge);
+    ROUGHNESS = mix(ROUGHNESS, 0.96, canopy_edge * (1.0 - impermeable_rock));
     SPECULAR = mix(SPECULAR, 0.15, water);
     if (lod_debug != 0) {
         vec3 debug_color = lod_tint;
@@ -1844,8 +1506,18 @@ void fragment() {
         EMISSION = debug_color;
         SPECULAR = 0.0;
     }
+    // Spec 0166 async coarse-DEM far mountain cast shadows (applied on both rock & valley-floor lowland).
+    float mtn_cast_shadow = 1.0;
+    if (mountain_shadow_enabled > 0.5) {
+        vec2 ms_uv = (source_pos - mountain_shadow_rect.xy) / mountain_shadow_rect.zw;
+        if (all(greaterThan(ms_uv, vec2(0.0))) && all(lessThan(ms_uv, vec2(1.0)))) {
+            float ms_w = inset_weight(ms_uv, 0.06);
+            float ms_val = textureLod(mountain_shadow_tex, ms_uv, 0.0).r;
+            mtn_cast_shadow = mix(1.0, ms_val, ms_w);
+        }
+    }
     vec3 to_frag = mat3(INV_VIEW_MATRIX) * VERTEX;
     float frag_sun = cloud_sun_share(CAMERA_POSITION_WORLD + to_frag);
     FOG = atmo_fog_lit(to_frag, ALBEDO, frag_sun);
-    direct_sun = vec2(frag_sun * cloud_sun_light.x * terrain_sun_occ, SPECULAR);
+    direct_sun = vec2(frag_sun * cloud_sun_light.x * terrain_sun_occ * mtn_cast_shadow, SPECULAR);
 }

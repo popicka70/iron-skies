@@ -87,6 +87,8 @@ public sealed partial class TerrainWorld : Node3D
         SetBoth("map_rect", rect);
         ApplyRockOriginWrap(rockMaterial);
         ApplyRockTextures(rockMaterial);
+        ApplyMountainRockAtlas(rockMaterial);
+        ApplyMountainDefaultProfile(rockMaterial);
         ApplyGroundDetailOriginWrap(rockMaterial);
         ApplyGroundDetailOriginWrap(lowlandMaterial);
         if (EnableGroundDetail)
@@ -245,6 +247,7 @@ public sealed partial class TerrainWorld : Node3D
 
     private void ApplyCoastalCliffUniforms(bool force = false)
     {
+        ApplyMountainLithologyUniforms(force);
         if (_material is null || _coastalCliffs is null)
             return;
 
