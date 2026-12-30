@@ -1,6 +1,6 @@
 # 0172 — Unambiguous Player-Relative Online Radio Guidance & Gazetteer Parity
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-30
 **Area:** multiplayer, radio, online, navigation, localization, tests
 
@@ -26,9 +26,9 @@ Implement [ADR-0071](../adr/0071-mouse-ui-mode-military-navigation-map-and-radio
 
 ## Plan
 
-1. [ ] Fix raid sector resolution in `OnlineGciDirector.cs` and `OnlineActionRadioDirector.cs`, and personalize GCI vectors for all spawned peers in `NetworkServer.OnlineAi.cs` / `NetworkServer.OnlineActionRadio.cs`.
-2. [ ] Implement engine-free `OnlineRadioGuidanceFormatter.cs` (`0 B` math helpers + localized formatting), extend `OnlineGciSectorAlert` with optional static reported-zone coordinates, and wire `MultiplayerMain.OnlineGci.cs` + `HudRadioFeedPanel.cs` + `NavigationChartPanel`.
-3. [ ] Update GCI/controller radio strings across all 29 locales, add comprehensive xUnit tests (`OnlineRadioGuidanceFormatterTests`, updated `OnlineAiAndGciTests` / `OnlineActionRadioAndPaceTests`), and verify online MP E2E suites.
+1. [x] Fix raid sector resolution in `OnlineGciDirector.cs` and `OnlineActionRadioDirector.cs`, and personalize GCI vectors for all spawned peers in `NetworkServer.OnlineAi.cs` / `NetworkServer.OnlineActionRadio.cs`.
+2. [x] Implement engine-free `OnlineRadioGuidanceFormatter.cs` (`0 B` math helpers + localized formatting), extend `OnlineGciSectorAlert` with optional static reported-zone coordinates, and wire `MultiplayerMain.OnlineGci.cs` + `HudRadioFeedPanel.cs` + `NavigationChartPanel`.
+3. [x] Update GCI/controller radio strings across all 29 locales, add comprehensive xUnit tests (`OnlineRadioGuidanceFormatterTests`, updated `OnlineAiAndGciTests` / `OnlineActionRadioAndPaceTests`), and verify online MP E2E suites.
 
 ## Acceptance and verification
 
@@ -42,8 +42,9 @@ Implement [ADR-0071](../adr/0071-mouse-ui-mode-military-navigation-map-and-radio
 
 ## Remaining work
 
-- Implement steps 1–3 and verify under full gates.
+- None.
 
 ## Changelog
 
 - 2026-12-30 — created Spec 0172 under ADR-0071.
+- 2026-12-30 — fixed nearest-sector raid resolution in `OnlineGciDirector`/`OnlineActionRadioDirector`, enabled spawned-peer player-relative vectors, added `OnlineRadioGuidanceFormatter` (`FLY <hdg>° (<clock>)`, metric + relative altitude, static WW2 chart plots), wired `LocalizationService.TrArgs` & Large Map clickable `Radio & Ops` drawer, updated all 29 locales, and verified unit + GPU + online E2E tests.

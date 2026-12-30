@@ -1,6 +1,6 @@
 # 0171 — Dual-Size Military Navigation Map, Topographic Features & Pictogram Legend
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-30
 **Area:** UI, navigation, world, rendering, multiplayer, localization, tools
 
@@ -26,10 +26,10 @@ Implement [ADR-0071](../adr/0071-mouse-ui-mode-military-navigation-map-and-radio
 
 ## Plan
 
-1. [ ] Author `game/assets/starts/nav_gazetteer.json`, register in `tools/gen_export_presets.py` and `docs/assets-and-licensing.md`, and build engine-free core models (`NavigationChartCatalog.cs`, `NavigationChartTerrainRasterizer.cs`, `NavigationChartViewportModel.cs`, `NavigationChartLegendCatalog.cs`) with comprehensive xUnit & zero-alloc tests.
-2. [ ] Implement Godot runtime & Canvas2D rendering (`game/scripts/Map/NavigationChartTerrainBaker.cs`, `NavigationChartRenderer.cs`, `NavigationChartRenderer.Tactical.cs`, `NavigationChartLegendDrawer.cs`, `NavigationChartPanel.cs`, `NavigationChartPanel.Input.cs`).
-3. [ ] Wire `NavigationChartPanel` into Single-Player (`Main.cs`, `Main.Hud.cs`, `Main.KneeboardAndDebrief.cs`, `Main.InputAndMenu.cs`, `Main.CliOptions.cs`) and Multiplayer (`MultiplayerMain.OnlineOpsClient.cs`, `MultiplayerMain.OnlineGci.cs`, `MultiplayerMain.OnlineLogistics.cs`, `MultiplayerMain.InputAndMenu.cs`).
-4. [ ] Add 29-locale strings, CLI capture flags (`--nav-map-mode`, `--nav-map-legend`), capture & visually inspect real GPU renders across day/night/Kursk/Normandy/Alps.
+1. [x] Author `game/assets/starts/nav_gazetteer.json`, register in `tools/gen_export_presets.py` and `docs/assets-and-licensing.md`, and build engine-free core models (`NavigationChartCatalog.cs`, `NavigationChartTerrainRasterizer.cs`, `NavigationChartViewportModel.cs`, `NavigationChartLegendCatalog.cs`) with comprehensive xUnit & zero-alloc tests.
+2. [x] Implement Godot runtime & Canvas2D rendering (`game/scripts/Map/NavigationChartTerrainBaker.cs`, `NavigationChartRenderer.cs`, `NavigationChartRenderer.Tactical.cs`, `NavigationChartLegendDrawer.cs`, `NavigationChartPanel.cs`, `NavigationChartPanel.Input.cs`).
+3. [x] Wire `NavigationChartPanel` into Single-Player (`Main.cs`, `Main.Hud.cs`, `Main.KneeboardAndDebrief.cs`, `Main.InputAndMenu.cs`, `Main.CliOptions.cs`) and Multiplayer (`MultiplayerMain.OnlineOpsClient.cs`, `MultiplayerMain.OnlineGci.cs`, `MultiplayerMain.OnlineLogistics.cs`, `MultiplayerMain.InputAndMenu.cs`).
+4. [x] Add 29-locale strings, CLI capture flags (`--nav-map-mode`, `--nav-map-legend`), capture & visually inspect real GPU renders across day/night/Kursk/Normandy/Alps.
 
 ## Acceptance and verification
 
@@ -44,8 +44,9 @@ Implement [ADR-0071](../adr/0071-mouse-ui-mode-military-navigation-map-and-radio
 
 ## Remaining work
 
-- Implement steps 1–4 and verify under full gates.
+- None.
 
 ## Changelog
 
 - 2026-12-30 — created Spec 0171 under ADR-0071.
+- 2026-12-30 — implemented `nav_gazetteer.json` (309 WW2 towns/battlefields), engine-free `0 B` rasterizer/viewport/catalog/legend core, Godot `NavigationChartPanel` (Compact `M` + Large `Shift+M`, async DEM relief/contours/hillshade/forests/rivers/railways/roads, clickable legend `?`, hover tooltips, navigation ruler, dark-slate/crimson night palettes), SP/MP wiring, 29-locale parity (`1,358` keys, `0` missing glyphs), and GPU visual review across Kursk, Tyrolean Alps, Normandy, and night flight.

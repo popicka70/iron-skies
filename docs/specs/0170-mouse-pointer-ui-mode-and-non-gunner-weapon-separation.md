@@ -1,6 +1,6 @@
 # 0170 — Mouse-Pointer UI Input Policy & Non-Gunner Weapon Separation
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-30
 **Area:** input, UI, cameras, combat, multiplayer, docs
 
@@ -25,9 +25,9 @@ Enforce [ADR-0071](../adr/0071-mouse-ui-mode-military-navigation-map-and-radio-c
 
 ## Plan
 
-1. [ ] Update `CrewStationControlModel` (`CanFirePilotMouseWeapons => false`, `OnUiOverlayPointerPressed`, `ShouldCaptureMouse` modal-map handling) and xUnit tests in `CrewStationControlModelTests.cs`.
-2. [ ] Wire Single-Player (`Main.InputAndMenu.cs`, `Main.PlayerGunner.cs`, `Main.CrewStations.cs`) and Multiplayer (`MultiplayerMain.InputAndMenu.cs`, `MultiplayerMain.Crew.cs`, `MultiplayerMain.CrewInput.cs`) for pointer-first UI, SP/MP `RMB` look parity, wheel isolation, and `Esc` closing Large Map before pause/in-game menu.
-3. [ ] Update `Main.TestCrewStations.cs`, `docs/ui.md`, `docs/wiki/camera-and-hud.md`, and `docs/wiki/owner-preferences.md`.
+1. [x] Update `CrewStationControlModel` (`CanFirePilotMouseWeapons => false`, `OnUiOverlayPointerPressed`, `ShouldCaptureMouse` modal-map handling) and xUnit tests in `CrewStationControlModelTests.cs`.
+2. [x] Wire Single-Player (`Main.InputAndMenu.cs`, `Main.PlayerGunner.cs`, `Main.CrewStations.cs`) and Multiplayer (`MultiplayerMain.InputAndMenu.cs`, `MultiplayerMain.Crew.cs`, `MultiplayerMain.CrewInput.cs`) for pointer-first UI, SP/MP `RMB` look parity, wheel isolation, and `Esc` closing Large Map before pause/in-game menu.
+3. [x] Update `Main.TestCrewStations.cs`, `docs/ui.md`, `docs/wiki/camera-and-hud.md`, and `docs/wiki/owner-preferences.md`.
 
 ## Acceptance and verification
 
@@ -41,8 +41,9 @@ Enforce [ADR-0071](../adr/0071-mouse-ui-mode-military-navigation-map-and-radio-c
 
 ## Remaining work
 
-- Implement steps 1–3 and verify under full gates.
+- None.
 
 ## Changelog
 
 - 2026-12-30 — created Spec 0170 under ADR-0071.
+- 2026-12-30 — implemented unconditional non-gunner LMB weapon separation, SP/MP RMB camera look parity, modal map cursor & gunner LMB latch safety, unit tests (`CrewStationControlModelTests` 10/10), `--crew-station-test` verification, and docs/wiki updates.
