@@ -163,11 +163,13 @@ public class FleetExteriorKinematicsTests
 
             Dictionary<string, GlbNodeInfo> nodes = ParseGlbNodes(glbPath);
 
-            // Every flyable aircraft must have AileronL/R and ElevatorL/R.
+            // Every flyable aircraft must have AileronL/R, ElevatorL/R, and FlapL/R.
             Assert.True(nodes.ContainsKey("AileronL"), $"{id} missing AileronL");
             Assert.True(nodes.ContainsKey("AileronR"), $"{id} missing AileronR");
             Assert.True(nodes.ContainsKey("ElevatorL"), $"{id} missing ElevatorL");
             Assert.True(nodes.ContainsKey("ElevatorR"), $"{id} missing ElevatorR");
+            Assert.True(nodes.ContainsKey("FlapL"), $"{id} missing FlapL");
+            Assert.True(nodes.ContainsKey("FlapR"), $"{id} missing FlapR");
 
             bool glbHasTwinRudders = nodes.ContainsKey("RudderL") && nodes.ContainsKey("RudderR");
             if (expectedTwinTail.Contains(id))
@@ -214,8 +216,14 @@ public class FleetExteriorKinematicsTests
             {
                 Assert.InRange(profile.RudderMaxDeg, 20.0f, 32.0f);
             }
-            Assert.True(profile.FlapMaxDeg == 0.0f || (profile.FlapMaxDeg >= 30.0f && profile.FlapMaxDeg <= 90.0f),
-                $"{id}: unexpected FlapMaxDeg {profile.FlapMaxDeg}");
+            if (string.Equals(id, "po2", StringComparison.Ordinal))
+            {
+                Assert.Equal(0.0f, profile.FlapMaxDeg);
+            }
+            else
+            {
+                Assert.InRange(profile.FlapMaxDeg, 40.0f, 85.0f);
+            }
 
             AssertUnitAxis(profile.AileronLeft.Axis, $"{id}.AileronLeft.Axis");
             AssertUnitAxis(profile.AileronRight.Axis, $"{id}.AileronRight.Axis");
@@ -229,13 +237,21 @@ public class FleetExteriorKinematicsTests
             Assert.True(profile.AileronRight.Axis.X > 0.85f, $"{id} AileronRight axis must point +X");
             Assert.True(profile.ElevatorLeft.Axis.X > 0.85f, $"{id} ElevatorLeft axis must point +X");
             Assert.True(profile.ElevatorRight.Axis.X > 0.85f, $"{id} ElevatorRight axis must point +X");
-            Assert.True(profile.FlapLeft.Axis.X > 0.85f, $"{id} FlapLeft axis must point +X");
-            Assert.True(profile.FlapRight.Axis.X > 0.85f, $"{id} FlapRight axis must point +X");
+            Assert.True(profile.FlapLeft.Axis.X > 0.90f, $"{id} FlapLeft axis must point +X (> 0.90)");
+            Assert.True(profile.FlapRight.Axis.X > 0.90f, $"{id} FlapRight axis must point +X (> 0.90)");
+            Assert.Equal(profile.FlapLeft.Axis.X, profile.FlapRight.Axis.X, precision: 5);
+            Assert.Equal(-profile.FlapLeft.Axis.Y, profile.FlapRight.Axis.Y, precision: 5);
+            Assert.Equal(-profile.FlapLeft.Axis.Z, profile.FlapRight.Axis.Z, precision: 5);
+            Assert.Equal(-profile.FlapLeft.Pivot.X, profile.FlapRight.Pivot.X, precision: 5);
+            Assert.Equal(profile.FlapLeft.Pivot.Y, profile.FlapRight.Pivot.Y, precision: 5);
+            Assert.Equal(profile.FlapLeft.Pivot.Z, profile.FlapRight.Pivot.Z, precision: 5);
             Assert.True(profile.RudderLeftOrSingle.Axis.Y > 0.90f, $"{id} Rudder axis must point +Y");
             Assert.True(profile.RudderRight.Axis.Y > 0.90f, $"{id} RudderR axis must point +Y");
 
             AssertFiniteVec(profile.AileronLeft.Pivot, $"{id}.AileronLeft.Pivot");
             AssertFiniteVec(profile.ElevatorLeft.Pivot, $"{id}.ElevatorLeft.Pivot");
+            AssertFiniteVec(profile.FlapLeft.Pivot, $"{id}.FlapLeft.Pivot");
+            AssertFiniteVec(profile.FlapRight.Pivot, $"{id}.FlapRight.Pivot");
             AssertFiniteVec(profile.RudderLeftOrSingle.Pivot, $"{id}.RudderLeftOrSingle.Pivot");
             AssertFiniteVec(profile.RudderRight.Pivot, $"{id}.RudderRight.Pivot");
 
@@ -688,5 +704,44 @@ public class FleetExteriorKinematicsTests
             Assert.Equal(p.Radiator.Hinge.Axis.X, p.Radiator.RightHinge.Axis.X, precision: 5);
             Assert.Equal(-p.Radiator.Hinge.Axis.Y, p.Radiator.RightHinge.Axis.Y, precision: 5);
         }
+    }
+
+    [Fact]
+    public void All45FlappedFleetAircraftHaveCalibratedNonDefaultFlapAxesAndHistoricalMaxDeflections()
+    {
+        string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
+        AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
+        Assert.Equal(47, catalog.Length);
+
+        foreach (AircraftCatalogEntry entry in catalog)
+        {
+            string id = entry.Id;
+            if (string.Equals(id, "spitfire-mk9", StringComparison.Ordinal)
+                || string.Equals(id, "po2", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var p = FleetExteriorKinematicsModel.ResolveProfile(id);
+            // Every flapped fleet aircraft has non-trivial sweep or dihedral on its wing flap hinge.
+            Assert.True(MathF.Abs(p.FlapLeft.Axis.Y) > 0.002f || MathF.Abs(p.FlapLeft.Axis.Z) > 0.01f,
+                $"{id} FlapLeft axis {p.FlapLeft.Axis} looks like uncalibrated bare +X");
+            // Pivot compensation keeps FlapL/FlapR hinge points strictly invariant at full deflection.
+            float rad = p.FlapMaxDeg * (MathF.PI / 180.0f);
+            var compL = FleetExteriorKinematicsModel.ComputePivotCompensationLocal(p.FlapLeft.Pivot, p.FlapLeft.Axis, rad);
+            var rotL = FleetExteriorKinematicsModel.RotateVector(p.FlapLeft.Pivot, p.FlapLeft.Axis, rad);
+            Assert.Equal(p.FlapLeft.Pivot.X, rotL.X + compL.X, precision: 4);
+            Assert.Equal(p.FlapLeft.Pivot.Y, rotL.Y + compL.Y, precision: 4);
+            Assert.Equal(p.FlapLeft.Pivot.Z, rotL.Z + compL.Z, precision: 4);
+        }
+
+        // Key owner-cited & historical flap max deflection checks.
+        Assert.Equal(50.0f, FleetExteriorKinematicsModel.ResolveProfile("p51d-25").FlapMaxDeg, precision: 3);
+        Assert.Equal(40.0f, FleetExteriorKinematicsModel.ResolveProfile("p47d-25").FlapMaxDeg, precision: 3);
+        Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, FleetExteriorKinematicsModel.ResolveProfile("p47d-25").FlapLeft.Pivot);
+        Assert.Equal(40.0f, FleetExteriorKinematicsModel.ResolveProfile("p47b").FlapMaxDeg, precision: 3);
+        Assert.Equal(85.0f, FleetExteriorKinematicsModel.ResolveProfile("spitfire-mk14").FlapMaxDeg, precision: 3);
+        Assert.Equal(70.0f, FleetExteriorKinematicsModel.ResolveProfile("wellington-bx").FlapMaxDeg, precision: 3);
+        Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, FleetExteriorKinematicsModel.ResolveProfile("wellington-bx").FlapLeft.Pivot);
     }
 }
