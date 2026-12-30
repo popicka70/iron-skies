@@ -23,6 +23,14 @@ public static class TerrainLodMath
     /// <summary>Half-width (m) of the world-snapped square near-chunk footprint (24×24 chunks).</summary>
     public const double NearHalfMeters = 12_000.0;
 
+    /// <summary>Chebyshev box distance (m) thresholds switching near chunks across LOD 0..3.</summary>
+    public const double NearLod0MaxMeters = 4_000.0;
+    public const double NearLod1MaxMeters = 6_500.0;
+    public const double NearLod2MaxMeters = 8_500.0;
+
+    /// <summary>Minimum quad relief (m) required to activate ridge-aligned diagonal flipping.</summary>
+    public const float RidgeFlipMinReliefMeters = 12.0f;
+
     /// <summary>Snap stride (m) of the near-chunk square: LCM(1000 m chunk, 400 m Ring 0).</summary>
     public const double NearSnapMeters = 2_000.0;
 
@@ -89,19 +97,61 @@ public static class TerrainLodMath
         System.Math.Round(focusCoord / NearSnapMeters) * NearSnapMeters;
 
     /// <summary>
+    /// Selects the watertight near-chunk LOD index (<c>0..3</c>) from Chebyshev box distance
+    /// <paramref name="dBoxMeters"/> matching <see cref="NearMorphBand"/>.
+    /// </summary>
+    public static int NearLodForBoxDistance(double dBoxMeters) =>
+        dBoxMeters <= NearLod0MaxMeters ? 0
+        : dBoxMeters <= NearLod1MaxMeters ? 1
+        : dBoxMeters <= NearLod2MaxMeters ? 2
+        : 3;
+
+    /// <summary>
     /// Disjoint Chebyshev-box morph bands (metres from focus) for the four 1 km near-chunk LODs.
     /// Each band starts strictly past the previous LOD's farthest chunk edge and finishes
     /// strictly inside the next LOD's nearest chunk edge (and strictly inside Far Ring 0's
-    /// minimum inner distance of 7,400 m for LOD 3), guaranteeing zero T-junctions, zero
+    /// minimum inner distance of 9,800 m for LOD 3), guaranteeing zero T-junctions, zero
     /// far-over-near poke-through, and zero pop when chunks switch LOD or hand off at 10 km.
     /// </summary>
     public static (double StartMeters, double EndMeters) NearMorphBand(int lod) => lod switch
     {
-        0 => (1_000.0, 1_950.0), // 25 m -> 50 m (switches at d_box = 2,500 m, nearest edge 2,000 m)
-        1 => (3_050.0, 4_450.0), // 50 m -> 100 m (switches at d_box = 5,000 m, nearest edge 4,500 m)
-        2 => (5_550.0, 7_450.0), // 100 m -> 200 m (switches at d_box = 8,000 m, nearest edge 7,500 m)
-        _ => (8_550.0, 9_750.0), // 200 m -> 400 m (finishes before Far Ring 0 inner edge >= 9,800 m)
+        0 => (2_200.0, 3_450.0), // 25 m -> 50 m (switches at d_box = 4,000 m, nearest edge 3,500 m)
+        1 => (4_550.0, 5_950.0), // 50 m -> 100 m (switches at d_box = 6,500 m, nearest edge 6,000 m)
+        2 => (7_050.0, 7_950.0), // 100 m -> 200 m (switches at d_box = 8,500 m, nearest edge 8,000 m)
+        _ => (9_050.0, 9_750.0), // 200 m -> 400 m (finishes before Far Ring 0 inner edge >= 9,800 m)
     };
+
+    /// <summary>
+    /// True when a terrain quad should split along the SW-NE (<c>a-d</c>) diagonal instead of the
+    /// default SE-NW (<c>b-c</c>) diagonal. Aligns shorelines and steep mountain ridges/arêtes
+    /// (<c>maxH - minH &gt; 12 m</c>) along their crest/contour at zero extra triangles.
+    /// </summary>
+    public static bool ShouldFlipQuadDiagonal(float ha, float hb, float hc, float hd)
+    {
+        float minH = System.MathF.Min(System.MathF.Min(ha, hb), System.MathF.Min(hc, hd));
+        float maxH = System.MathF.Max(System.MathF.Max(ha, hb), System.MathF.Max(hc, hd));
+        if (minH <= -2.0f && maxH >= 0.5f)
+            return System.MathF.Abs(ha - hd) < System.MathF.Abs(hb - hc);
+
+        if (maxH - minH <= RidgeFlipMinReliefMeters)
+            return false;
+
+        if (System.MathF.Min(ha, hd) > System.MathF.Max(hb, hc))
+            return true;
+        if (System.MathF.Min(hb, hc) > System.MathF.Max(ha, hd))
+            return false;
+
+        float diffAd = System.MathF.Abs(ha - hd);
+        float diffBc = System.MathF.Abs(hb - hc);
+        if (diffAd < diffBc)
+            return true;
+        if (diffBc < diffAd)
+            return false;
+        return (ha + hd) > (hb + hc) + 0.5f;
+    }
+
+    public static bool ShouldFlipQuadDiagonal(double ha, double hb, double hc, double hd) =>
+        ShouldFlipQuadDiagonal((float)ha, (float)hb, (float)hc, (float)hd);
 
     /// <summary>
     /// Number of nested clipmap rings needed so the outermost ring reaches at least
@@ -209,13 +259,52 @@ public static class TerrainLodMath
     /// <para>The normal reuses the cardinal samples from the sub-grid (zero extra DEM calls on
     /// both flat and mountainous terrain).</para>
     /// </summary>
+    /// <summary>
+    /// Per-vertex mountain relief attributes packed into <c>Mesh.ArrayType.Color</c>
+    /// (<c>COLOR.a = 0.0</c> marks valid) for <c>terrain_rock.gdshaderinc</c> (Spec 0166).
+    /// </summary>
+    public readonly record struct MountainVertexAttributes(
+        double PreservedSinSlope,
+        double RidgeConvexity01,
+        double SkyAo);
+
+    /// <summary>Minimum hemispherical sky-view factor in deep alpine cirques/gullies.</summary>
+    public const double MinSkyAo = 0.35;
+
+    /// <summary>Fixed world-space tight slope probe half-span (30 m =&gt; 60 m baseline).</summary>
+    public const double TightSlopeProbeHalfMeters = 30.0;
+
+    /// <summary>World-space cardinal near radius for ridge convexity and near horizon sky-AO.</summary>
+    public const double MountainAttrNearRadiusMeters = 100.0;
+
+    /// <summary>World-space cardinal mid radius for broad convexity and cirque sky-AO.</summary>
+    public const double MountainAttrMidRadiusMeters = 450.0;
+
+    /// <summary>World-space diagonal radius for couloir/chute horizon sky-AO.</summary>
+    public const double MountainAttrDiagRadiusMeters = 260.0;
+
     public static double SampleCrestAndNormal(
         Func<double, double, double> heightAt,
         double east,
         double north,
         double stepMeters,
-        out Vec3 normalEnu)
+        out Vec3 normalEnu) =>
+        SampleCrestAndNormal(heightAt, east, north, stepMeters, out normalEnu, out _, out _, out _);
+
+    public static double SampleCrestAndNormal(
+        Func<double, double, double> heightAt,
+        double east,
+        double north,
+        double stepMeters,
+        out Vec3 normalEnu,
+        out double crestEast,
+        out double crestNorth,
+        out double fivePointRelief)
     {
+        crestEast = east;
+        crestNorth = north;
+        fivePointRelief = 0.0;
+
         double hc = heightAt(east, north);
         if (hc <= WaterFloorMeters)
         {
@@ -236,14 +325,16 @@ public static class TerrainLodMath
         double invLen = 1.0 / System.Math.Sqrt(gx * gx + gy * gy + 1.0);
         normalEnu = new Vec3(-gx * invLen, -gy * invLen, invLen);
 
+        double minFive = System.Math.Min(hc, System.Math.Min(System.Math.Min(hw, he), System.Math.Min(hs, hn)));
+        double maxFive = System.Math.Max(hc, System.Math.Max(System.Math.Max(hw, he), System.Math.Max(hs, hn)));
+        fivePointRelief = maxFive - minFive;
+
         if (stepMeters <= 100.0)
             return hc;
 
         double bestH = hc;
         double bestE = east;
         double bestN = north;
-        double minFive = hc;
-        double maxFive = hc;
 
         void Consider(double h, double e, double n)
         {
@@ -260,12 +351,9 @@ public static class TerrainLodMath
         Consider(hs, east, north - d);
         Consider(hn, east, north + d);
 
-        minFive = System.Math.Min(minFive, System.Math.Min(System.Math.Min(hw, he), System.Math.Min(hs, hn)));
-        maxFive = System.Math.Max(maxFive, System.Math.Max(System.Math.Max(hw, he), System.Math.Max(hs, hn)));
-
         // Fast early-out on flat lowlands / gentle rolling hills: 5 DEM calls total.
         double reliefThreshold = stepMeters <= 200.0 ? 8.0 : stepMeters <= 400.0 ? 12.0 : 16.0;
-        if (maxFive - minFive < reliefThreshold)
+        if (fivePointRelief < reliefThreshold)
             return hc;
 
         // Complete the strictly interior Voronoi sub-grid: 3x3 for <= 800 m (fast) and
@@ -319,8 +407,213 @@ public static class TerrainLodMath
         if (prom <= 0.0)
             return hc;
 
+        crestEast = bestE;
+        crestNorth = bestN;
         double w = System.Math.Min(1.0, (1.5 * prom) / diff);
         return hc + diff * w;
+    }
+
+    /// <summary>
+    /// Computes preserved <c>sin(slope)</c> from a tight cardinal stencil around
+    /// <paramref name="centerHeight"/>, matching exact slope on planar faces while preserving
+    /// flank steepness right up to knife-edge crests where central differences cancel to zero.
+    /// </summary>
+    public static double ComputePreservedSinSlope(
+        double centerHeight,
+        double westHeight,
+        double eastHeight,
+        double southHeight,
+        double northHeight,
+        double probeHalfMeters,
+        double baseNormalUp)
+    {
+        double baseSin = System.Math.Sqrt(System.Math.Max(0.0, 1.0 - baseNormalUp * baseNormalUp));
+        if (probeHalfMeters <= 0.0)
+            return System.Math.Clamp(baseSin, 0.0, 1.0);
+
+        double invD = 1.0 / probeHalfMeters;
+        double gx = System.Math.Max(
+            System.Math.Abs(eastHeight - centerHeight),
+            System.Math.Abs(centerHeight - westHeight)) * invD;
+        double gy = System.Math.Max(
+            System.Math.Abs(northHeight - centerHeight),
+            System.Math.Abs(centerHeight - southHeight)) * invD;
+        double g2 = gx * gx + gy * gy;
+        double tightSin = System.Math.Sqrt(g2 / (g2 + 1.0));
+        return System.Math.Clamp(System.Math.Max(baseSin, tightSin), 0.0, 1.0);
+    }
+
+    /// <summary>
+    /// Computes normalized ridge convexity in <c>[0..1]</c> (<c>&gt; 0.5</c> convex arête/crest,
+    /// <c>0.5</c> flat/planar slope, <c>&lt; 0.5</c> concave couloir/cirque) from near and mid
+    /// cardinal neighbour averages.
+    /// </summary>
+    public static double ComputeRidgeConvexity01(
+        double centerHeight,
+        double avgNearHeight,
+        double nearRadiusMeters,
+        double avgMidHeight,
+        double midRadiusMeters)
+    {
+        double lap = 0.65 * ((centerHeight - avgNearHeight) / nearRadiusMeters)
+            + 0.35 * ((centerHeight - avgMidHeight) / midRadiusMeters);
+        double norm = System.Math.Clamp(lap * 2.4, -1.0, 1.0);
+        return 0.5 + 0.5 * norm;
+    }
+
+    /// <summary>
+    /// Samples world-space mountain vertex attributes (<c>preserved_sin_slope</c>,
+    /// <c>ridge_convexity_01</c>, and 8-direction horizon <c>sky_ao</c>) at fixed world radii
+    /// so near LODs and far clipmap rings stay seamless across LOD handoffs.
+    /// </summary>
+    public static MountainVertexAttributes SampleMountainAttributes(
+        Func<double, double, double> heightAt,
+        double east,
+        double north,
+        double centerHeight,
+        double fineNormalUp,
+        double tightProbeHalfMeters,
+        double crestEast,
+        double crestNorth,
+        bool computeSkyAo = true)
+    {
+        if (centerHeight <= WaterFloorMeters)
+            return new MountainVertexAttributes(0.0, 0.5, 1.0);
+
+        static double UnsinkWater(double v) => v <= WaterFloorMeters ? 0.0 : v;
+
+        double baseSin = System.Math.Sqrt(System.Math.Max(0.0, 1.0 - fineNormalUp * fineNormalUp));
+        double preservedSin = baseSin;
+
+        if (tightProbeHalfMeters > 0.0)
+        {
+            double dt = tightProbeHalfMeters;
+            double tw = UnsinkWater(heightAt(east - dt, north));
+            double te = UnsinkWater(heightAt(east + dt, north));
+            double ts = UnsinkWater(heightAt(east, north - dt));
+            double tn = UnsinkWater(heightAt(east, north + dt));
+            preservedSin = ComputePreservedSinSlope(centerHeight, tw, te, ts, tn, dt, fineNormalUp);
+
+            if (crestEast != east || crestNorth != north)
+            {
+                double ch = heightAt(crestEast, crestNorth);
+                if (ch > WaterFloorMeters)
+                {
+                    double cw = UnsinkWater(heightAt(crestEast - dt, crestNorth));
+                    double ce = UnsinkWater(heightAt(crestEast + dt, crestNorth));
+                    double cs = UnsinkWater(heightAt(crestEast, crestNorth - dt));
+                    double cn = UnsinkWater(heightAt(crestEast, crestNorth + dt));
+                    double crestSin = ComputePreservedSinSlope(ch, cw, ce, cs, cn, dt, 1.0);
+                    if (crestSin > preservedSin)
+                        preservedSin = crestSin;
+                }
+            }
+        }
+
+        const double rNear = MountainAttrNearRadiusMeters;
+        const double rMid = MountainAttrMidRadiusMeters;
+        const double rDiag = MountainAttrDiagRadiusMeters;
+        const double dDiag = rDiag * 0.7071067811865475;
+
+        double hNearW = UnsinkWater(heightAt(east - rNear, north));
+        double hNearE = UnsinkWater(heightAt(east + rNear, north));
+        double hNearS = UnsinkWater(heightAt(east, north - rNear));
+        double hNearN = UnsinkWater(heightAt(east, north + rNear));
+
+        double hMidW = UnsinkWater(heightAt(east - rMid, north));
+        double hMidE = UnsinkWater(heightAt(east + rMid, north));
+        double hMidS = UnsinkWater(heightAt(east, north - rMid));
+        double hMidN = UnsinkWater(heightAt(east, north + rMid));
+
+        double avgNear = 0.25 * (hNearW + hNearE + hNearS + hNearN);
+        double avgMid = 0.25 * (hMidW + hMidE + hMidS + hMidN);
+        double convexity01 = ComputeRidgeConvexity01(centerHeight, avgNear, rNear, avgMid, rMid);
+
+        double skyAo = 1.0;
+        if (computeSkyAo)
+        {
+            double sW = System.Math.Max(0.0, System.Math.Max((hNearW - centerHeight) / rNear, (hMidW - centerHeight) / rMid));
+            double sE = System.Math.Max(0.0, System.Math.Max((hNearE - centerHeight) / rNear, (hMidE - centerHeight) / rMid));
+            double sS = System.Math.Max(0.0, System.Math.Max((hNearS - centerHeight) / rNear, (hMidS - centerHeight) / rMid));
+            double sN = System.Math.Max(0.0, System.Math.Max((hNearN - centerHeight) / rNear, (hMidN - centerHeight) / rMid));
+
+            double sNW = System.Math.Max(0.0, (UnsinkWater(heightAt(east - dDiag, north + dDiag)) - centerHeight) / rDiag);
+            double sNE = System.Math.Max(0.0, (UnsinkWater(heightAt(east + dDiag, north + dDiag)) - centerHeight) / rDiag);
+            double sSW = System.Math.Max(0.0, (UnsinkWater(heightAt(east - dDiag, north - dDiag)) - centerHeight) / rDiag);
+            double sSE = System.Math.Max(0.0, (UnsinkWater(heightAt(east + dDiag, north - dDiag)) - centerHeight) / rDiag);
+
+            double svf = 0.125 * (
+                1.0 / (1.0 + sW * sW) +
+                1.0 / (1.0 + sE * sE) +
+                1.0 / (1.0 + sS * sS) +
+                1.0 / (1.0 + sN * sN) +
+                1.0 / (1.0 + sNW * sNW) +
+                1.0 / (1.0 + sNE * sNE) +
+                1.0 / (1.0 + sSW * sSW) +
+                1.0 / (1.0 + sSE * sSE));
+            skyAo = System.Math.Clamp(svf, MinSkyAo, 1.0);
+        }
+
+        return new MountainVertexAttributes(preservedSin, convexity01, skyAo);
+    }
+
+    /// <summary>
+    /// Samples 8-direction horizon <c>sky_ao</c> and broad mid-radius average height at
+    /// (<paramref name="east"/>, <paramref name="north"/>) for stride-2 sub-grid reuse on
+    /// fine 25 m LOD 0 chunks.
+    /// </summary>
+    public static double SampleSkyAoAndMidAverage(
+        Func<double, double, double> heightAt,
+        double east,
+        double north,
+        double centerHeight,
+        out double avgMidHeight)
+    {
+        if (centerHeight <= WaterFloorMeters)
+        {
+            avgMidHeight = centerHeight;
+            return 1.0;
+        }
+
+        static double UnsinkWater(double v) => v <= WaterFloorMeters ? 0.0 : v;
+
+        const double rNear = MountainAttrNearRadiusMeters;
+        const double rMid = MountainAttrMidRadiusMeters;
+        const double rDiag = MountainAttrDiagRadiusMeters;
+        const double dDiag = rDiag * 0.7071067811865475;
+
+        double hNearW = UnsinkWater(heightAt(east - rNear, north));
+        double hNearE = UnsinkWater(heightAt(east + rNear, north));
+        double hNearS = UnsinkWater(heightAt(east, north - rNear));
+        double hNearN = UnsinkWater(heightAt(east, north + rNear));
+
+        double hMidW = UnsinkWater(heightAt(east - rMid, north));
+        double hMidE = UnsinkWater(heightAt(east + rMid, north));
+        double hMidS = UnsinkWater(heightAt(east, north - rMid));
+        double hMidN = UnsinkWater(heightAt(east, north + rMid));
+
+        avgMidHeight = 0.25 * (hMidW + hMidE + hMidS + hMidN);
+
+        double sW = System.Math.Max(0.0, System.Math.Max((hNearW - centerHeight) / rNear, (hMidW - centerHeight) / rMid));
+        double sE = System.Math.Max(0.0, System.Math.Max((hNearE - centerHeight) / rNear, (hMidE - centerHeight) / rMid));
+        double sS = System.Math.Max(0.0, System.Math.Max((hNearS - centerHeight) / rNear, (hMidS - centerHeight) / rMid));
+        double sN = System.Math.Max(0.0, System.Math.Max((hNearN - centerHeight) / rNear, (hMidN - centerHeight) / rMid));
+
+        double sNW = System.Math.Max(0.0, (UnsinkWater(heightAt(east - dDiag, north + dDiag)) - centerHeight) / rDiag);
+        double sNE = System.Math.Max(0.0, (UnsinkWater(heightAt(east + dDiag, north + dDiag)) - centerHeight) / rDiag);
+        double sSW = System.Math.Max(0.0, (UnsinkWater(heightAt(east - dDiag, north - dDiag)) - centerHeight) / rDiag);
+        double sSE = System.Math.Max(0.0, (UnsinkWater(heightAt(east + dDiag, north - dDiag)) - centerHeight) / rDiag);
+
+        double svf = 0.125 * (
+            1.0 / (1.0 + sW * sW) +
+            1.0 / (1.0 + sE * sE) +
+            1.0 / (1.0 + sS * sS) +
+            1.0 / (1.0 + sN * sN) +
+            1.0 / (1.0 + sNW * sNW) +
+            1.0 / (1.0 + sNE * sNE) +
+            1.0 / (1.0 + sSW * sSW) +
+            1.0 / (1.0 + sSE * sSE));
+        return System.Math.Clamp(svf, MinSkyAo, 1.0);
     }
 
     /// <summary>
