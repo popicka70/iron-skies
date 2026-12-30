@@ -9,15 +9,15 @@ Documentation is organized into four layers (`L0 -> L3`) by abstraction depth an
 | **L0 — Constitution** | [`../AGENTS.md`](../AGENTS.md) | Always read first: universal rules, git/test workflow, determinism, licensing, feedback triage (`<= 180` lines). |
 | **L1 — Wiki Index** | [`wiki/INDEX.md`](wiki/INDEX.md) | Table of contents for all curated L2 wiki pages plus `python3 tools/wiki_for_paths.py` usage (`<= 120` lines). |
 | **L2 — Curated Wiki** | [`wiki/owner-preferences.md`](wiki/owner-preferences.md), [`wiki/pitfalls-and-gotchas.md`](wiki/pitfalls-and-gotchas.md), [`wiki/INDEX.md`](wiki/INDEX.md) | Living, compact subsystem pages (`<= 250` lines each) holding distilled invariants, owner feedback, and verification commands. |
-| **L3 — Deep Records** | [`SPEC.md`](SPEC.md), [`adr/README.md`](adr/README.md), [`specs/README.md`](specs/README.md) | Product spec, numbered ADRs (`0001–0067`), execution specs (`0001–0155+`), playbooks, architecture, and research reports. |
+| **L3 — Deep Records** | [`SPEC.md`](SPEC.md), [`adr/README.md`](adr/README.md), [`specs/README.md`](specs/README.md) | Product spec, numbered ADRs (`0001–0069`), execution specs (`0001–0164+`), playbooks, architecture, and research reports. |
 
 ## Core strategy & active work
 
 | Document | Role |
 | --- | --- |
 | [`SPEC.md`](SPEC.md) | Product goal, scope, technology decisions, 1.0 acceptance. |
-| [`adr/README.md`](adr/README.md) | Full index of Architecture Decision Records (`0001–0067`). |
-| [`specs/README.md`](specs/README.md) | Spec convention, template, and complete index of specs (`0001–0155`). |
+| [`adr/README.md`](adr/README.md) | Full index of Architecture Decision Records (`0001–0069`). |
+| [`specs/README.md`](specs/README.md) | Spec convention, template, and complete index of specs (`0001–0164`). |
 | [`ROADMAP.md`](ROADMAP.md) | Milestone backlog (`M0–M5`) for future work. |
 | [`agent-orchestration.md`](agent-orchestration.md) | Parallel orchestration, model routing, briefs, evaluation, and wiki injection. |
 | [`aircraft-playbook.md`](aircraft-playbook.md) | L3 recipe book for aircraft lofting, paint, LODs, FDM, and cockpits. |

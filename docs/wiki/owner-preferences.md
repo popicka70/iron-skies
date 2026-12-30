@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-29
+updated: 2026-12-30
 covers:
   - "*"
 related_adrs:
@@ -18,6 +18,7 @@ related_adrs:
   - "0062"
   - "0063"
   - "0064"
+  - "0069"
 related_specs:
   - "0016"
   - "0024"
@@ -47,6 +48,10 @@ related_specs:
   - "0125"
   - "0126"
   - "0131"
+  - "0161"
+  - "0162"
+  - "0163"
+  - "0164"
 ---
 
 # Owner Preferences & Product Taste
@@ -102,6 +107,7 @@ Standing owner decisions collected from direct feedback. Update or replace bulle
 - **Maximize Google AI Ultra Colab GPU offload (owner, 2026-12-22):** Actively use the owner's Google AI Ultra Colab allocation (`colab` CLI + `tools/colab/` + [`colab-gpu-offload`](../../.opencode/skills/colab-gpu-offload/SKILL.md) skill) for OptiX 4K Cycles texture baking, permissively licensed generative 3D base meshes (vehicles/ships/AAA/landmarks/props — **never** blueprint-lofted hero aircraft exteriors or cockpits), seamless PBR/ortho upscaling, 29-language WW2 VHF radio voice packs, and background RL training. Keep Godot Vulkan rendering, C# builds/tests, `bmesh` geometry scripts, and continental DEM/OSM `.pck` baking local.
 - **Single Player mission settings persistence, forces & starting altitude ([Spec 0116](../specs/0116-single-player-mission-settings.md), owner 2026-12-25):** Every Single Player setup control — aircraft, loadout, theatre, month, weather (preset or generated situation code, seed, changing toggle, and map layer), time of day, scenario, bandits (`0–12`), allies (`0–12`), starting altitude (`0–12,000 m AGL`, `0 m` = runway at airfields / location default at cities), mission date, and start location — persists immediately in `user://settings.cfg` (`[single_player]` + `[game]`) and restores verbatim across restarts and in-session returns. Keep direct CLI/gate launches isolated via `LaunchConfig` (never read `[single_player]` overrides in `Main` when bypassing the Launcher), and restore start location/date before `RefreshWeatherPresets()` so climate-specific weather situations are not dropped.
 - **Realistic physical friendly fire & advanced airframe damage ([ADR-0038](../adr/0038-realistic-friendly-fire-and-advanced-damage.md), [Spec 0071](../specs/0071-advanced-damage-and-friendly-fire.md), owner 2026-12-22):** Physical friendly fire is always **ON** — bullets, turret rounds, flak, and bombs never discriminate friend or foe once fired, while AI pilots, gunners, and AAA still avoid aiming at or through friendlies. Terminal ballistics must separate calibers strongly (`7.62/7.7 mm << 12.7/13 mm << 15/20 mm << 30 mm`), coolant/oil leaks degrade engines gradually to seizure (throttling back slows wear), fuel leaks drain finite per-tank fuel and stop/starve fires when empty, persistent fires progressively fail onboard equipment, damaged airframes exhibit asymmetric handling/fracture seams/spar stubs/fuel-leak mist ribbons, and intact flight remains unchanged. Aircraft may disintegrate in the air, but every part must fall to the ground: nothing may hang or vanish in mid-air.
+- **Authentic procedural WW2 AAA — zero fake nearby bursts or hitscan ([ADR-0069](../adr/0069-realistic-ww2-aaa-fire-control-and-ballistics.md), [Specs 0161–0164](../specs/0161-aaa-atmospheric-ballistics-fuzes-and-obb-shrapnel.md), owner 2026-12-30):** Never teleport synthetic flak bursts next to aircraft or resolve light AAA as instant hitscan dice rolls. Simulate true WW2 fire-control procedures: physical 3-DOF shell flight with tens-of-seconds climbs to high altitude plus fuze-setter dead time (so maneuvering fighters at altitude are untrackable and bomber evasion tactics genuinely defeat predicted fire), mechanical heavy-gun traverse/elevation limits and zenith dead cones (so only smaller calibers can engage fast low-level aircraft), and human light-AAA tracking lag, visual slant-range estimation error under rapid distance change, and tracer walk-in.
 
 ## Key Entry Points
 
