@@ -83,6 +83,7 @@ public sealed partial class FarTerrainLod : Node3D
         public required bool[] VertActive { get; init; }
         public required float[] Heights { get; init; }
         public required Vector3[] Normals { get; init; }
+        public required Color[] MountainVtx { get; init; }
         public required bool[] ParentValid { get; init; }
         public required float[] ParentHeights { get; init; }
         public required Vector3[] ParentNormals { get; init; }
@@ -97,6 +98,7 @@ public sealed partial class FarTerrainLod : Node3D
         public int Side;
         public float[] Heights = Array.Empty<float>();
         public Vector3[] Normals = Array.Empty<Vector3>();
+        public Color[] MountainVtx = Array.Empty<Color>();
         public bool[] Valid = Array.Empty<bool>();
         public float[] ParentHeights = Array.Empty<float>();
         public Vector3[] ParentNormals = Array.Empty<Vector3>();
@@ -142,6 +144,7 @@ public sealed partial class FarTerrainLod : Node3D
         public required int IndexCount { get; init; }
         public required Vector3[] Vertices { get; init; }
         public required Vector3[] Normals { get; init; }
+        public required Color[] Colors { get; init; }
         public required float[] Custom0 { get; init; }
         public required float[] Custom1 { get; init; }
         public required int[] Indices { get; init; }
@@ -423,6 +426,7 @@ public sealed partial class FarTerrainLod : Node3D
         job.SampleMilliseconds = _lastSampleMilliseconds;
         Result result = BuildCpuResult(job, _prewarmScratch);
         ApplyResultImmediate(result);
+        PrewarmMountainShadowMap();
         double totalMs = ElapsedMilliseconds(prewarmStart);
         GD.Print($"[far] prewarm {_vertexCount} vertices, "
                  + $"{_triangleCount} triangles, {job.RingCount} rings, "
@@ -440,6 +444,7 @@ public sealed partial class FarTerrainLod : Node3D
         ProcessDeferredMeshClears();
 
         DrainResults(commitAll: false);
+        StepMountainShadowMap();
 
         if (!_workerBusy && !HasPendingRingCommits())
             MaybeStart();
@@ -608,6 +613,7 @@ public sealed partial class FarTerrainLod : Node3D
                 VertActive = vertActive,
                 Heights = ArrayPool<float>.Shared.Rent(vertLen),
                 Normals = ArrayPool<Vector3>.Shared.Rent(vertLen),
+                MountainVtx = ArrayPool<Color>.Shared.Rent(vertLen),
                 ParentValid = parentValid,
                 ParentHeights = ArrayPool<float>.Shared.Rent(vertLen),
                 ParentNormals = ArrayPool<Vector3>.Shared.Rent(vertLen),
@@ -697,6 +703,7 @@ public sealed partial class FarTerrainLod : Node3D
                     {
                         data.Heights[idx] = cache.Heights[cacheIdx];
                         data.Normals[idx] = cache.Normals[cacheIdx];
+                        data.MountainVtx[idx] = cache.MountainVtx[cacheIdx];
                         cacheHit = true;
                     }
                 }
@@ -704,10 +711,9 @@ public sealed partial class FarTerrainLod : Node3D
 
             if (!cacheHit)
             {
-                double h = TerrainLodMath.SampleCrestAndNormal(
-                    ringSampler, east, north, ring.StepMeters, out Vec3 nEnu);
-                data.Heights[idx] = (float)h;
-                data.Normals[idx] = new Vector3((float)nEnu.X, (float)nEnu.Z, (float)-nEnu.Y).Normalized();
+                SampleFarMountainVertex(
+                    ringIndex, ringSampler, east, north, ring.StepMeters,
+                    out data.Heights[idx], out data.Normals[idx], out data.MountainVtx[idx]);
                 newlySampled++;
             }
 
@@ -792,6 +798,7 @@ public sealed partial class FarTerrainLod : Node3D
             Side = data.Ring.VerticesPerSide,
             Heights = data.Heights,
             Normals = data.Normals,
+            MountainVtx = data.MountainVtx,
             Valid = data.VertActive,
             ParentHeights = data.ParentHeights,
             ParentNormals = data.ParentNormals,
@@ -815,6 +822,7 @@ public sealed partial class FarTerrainLod : Node3D
     {
         if (cache.Heights.Length > 0) ArrayPool<float>.Shared.Return(cache.Heights);
         if (cache.Normals.Length > 0) ArrayPool<Vector3>.Shared.Return(cache.Normals);
+        if (cache.MountainVtx.Length > 0) ArrayPool<Color>.Shared.Return(cache.MountainVtx);
         if (cache.Valid.Length > 0) ArrayPool<bool>.Shared.Return(cache.Valid);
         if (cache.ParentHeights.Length > 0) ArrayPool<float>.Shared.Return(cache.ParentHeights);
         if (cache.ParentNormals.Length > 0) ArrayPool<Vector3>.Shared.Return(cache.ParentNormals);
@@ -1040,6 +1048,8 @@ public sealed partial class FarTerrainLod : Node3D
             arrays.Resize((int)Mesh.ArrayType.Max);
             MeshRelease.SetArray(arrays, Mesh.ArrayType.Vertex, ringRes.Land.Vertices);
             MeshRelease.SetArray(arrays, Mesh.ArrayType.Normal, ringRes.Land.Normals);
+            if (ringRes.HasRockPotential)
+                MeshRelease.SetArray(arrays, Mesh.ArrayType.Color, ringRes.Land.Colors);
             MeshRelease.SetArray(arrays, Mesh.ArrayType.Custom0, ringRes.Land.Custom0);
             MeshRelease.SetArray(arrays, Mesh.ArrayType.Custom1, ringRes.Land.Custom1);
             MeshRelease.SetArray(arrays, Mesh.ArrayType.Index, ringRes.Land.Indices);
@@ -1354,6 +1364,7 @@ public sealed partial class FarTerrainLod : Node3D
             IndexCount = indexCount,
             Vertices = new Vector3[vertexCount],
             Normals = new Vector3[vertexCount],
+            Colors = new Color[vertexCount],
             Custom0 = new float[vertexCount * 4],
             Custom1 = new float[vertexCount * 4],
             Indices = new int[indexCount],
@@ -1417,6 +1428,7 @@ public sealed partial class FarTerrainLod : Node3D
         LandBufferSet landBuf = RentLandBuffers(ringIndex, vertexCount, indexCount, isGlobe, wantGeoUv);
         Vector3[] vertices = landBuf.Vertices;
         Vector3[] normals = landBuf.Normals;
+        Color[] colors = landBuf.Colors;
         float[] custom0 = landBuf.Custom0;
         float[] custom1 = landBuf.Custom1;
         int[] indices = landBuf.Indices;
@@ -1460,7 +1472,8 @@ public sealed partial class FarTerrainLod : Node3D
                     // Far Ring 0 needs zero downward bias (zero cliff at 10 km, zero poke-through).
                     float fh = data.Heights[gIdx];
                     Vector3 fn = data.Normals[gIdx];
-                    if (!hasRockPotential && (fh >= 350.0f || fn.Y <= 0.945f))
+                    Color mc = data.MountainVtx[gIdx];
+                    if (!hasRockPotential && (fh >= 350.0f || fn.Y <= 0.945f || mc.R >= 0.32f))
                         hasRockPotential = true;
                     float ch = fh;
                     Vector3 cn = fn;
@@ -1485,6 +1498,7 @@ public sealed partial class FarTerrainLod : Node3D
 
                     vertices[vIdx] = new Vector3((float)east, fh, (float)-north);
                     normals[vIdx] = fn;
+                    colors[vIdx] = mc;
                     int c4 = vIdx * 4;
                     custom0[c4] = 0.0f;
                     custom0[c4 + 1] = ch - fh;
@@ -1509,7 +1523,7 @@ public sealed partial class FarTerrainLod : Node3D
                     int c = map[(j + 1) * side + i];
                     int d = map[(j + 1) * side + i + 1];
 
-                    EmitRingQuad(indices, ref idxCursor, a, b, c, d, fineHeights);
+                    EmitMountainRingQuad(indices, ref idxCursor, a, b, c, d, fineHeights);
                 }
             }
 
@@ -1521,6 +1535,7 @@ public sealed partial class FarTerrainLod : Node3D
                 Vector3 v = vertices[src];
                 vertices[dst] = new Vector3(v.X, v.Y - (float)InnerSkirtMeters, v.Z);
                 normals[dst] = normals[src];
+                colors[dst] = colors[src];
                 int dst4 = dst * 4;
                 custom0[dst4] = 0.0f;
                 custom0[dst4 + 1] = 0.0f;
@@ -1760,75 +1775,6 @@ public sealed partial class FarTerrainLod : Node3D
         }
     }
 
-    private static void InterpolateParent(
-        RingSampleData data, int i, int j, int side, out float height, out Vector3 normal)
-    {
-        bool oddX = (i & 1) != 0;
-        bool oddY = (j & 1) != 0;
-        if (!oddX && !oddY)
-        {
-            int idx = j * side + i;
-            height = data.ParentHeights[idx];
-            normal = data.ParentNormals[idx];
-            return;
-        }
-
-        if (oddX && !oddY)
-        {
-            int l = j * side + (i - 1);
-            int r = j * side + (i + 1);
-            height = 0.5f * (data.ParentHeights[l] + data.ParentHeights[r]);
-            normal = (data.ParentNormals[l] + data.ParentNormals[r]).Normalized();
-            return;
-        }
-
-        if (!oddX && oddY)
-        {
-            int s = (j - 1) * side + i;
-            int n = (j + 1) * side + i;
-            height = 0.5f * (data.ParentHeights[s] + data.ParentHeights[n]);
-            normal = (data.ParentNormals[s] + data.ParentNormals[n]).Normalized();
-            return;
-        }
-
-        // Odd-odd center: parent quad diagonal b-c connects (i+1, j-1) and (i-1, j+1).
-        int b = (j - 1) * side + (i + 1);
-        int c = (j + 1) * side + (i - 1);
-        height = 0.5f * (data.ParentHeights[b] + data.ParentHeights[c]);
-        normal = (data.ParentNormals[b] + data.ParentNormals[c]).Normalized();
-    }
-
-    private static void CollectRing0InnerBoundaryEdges(
-        RingSampleData ring0, int[] map, List<(int A, int B)> edges)
-    {
-        int cells = ring0.Ring.CellsPerSide;
-        int side = ring0.Ring.VerticesPerSide;
-        bool[] emit = ring0.QuadEmit;
-
-        for (int j = 0; j < cells; j++)
-        {
-            for (int i = 0; i < cells; i++)
-            {
-                if (!emit[j * cells + i])
-                    continue;
-                int a = map[j * side + i];
-                int b = map[j * side + i + 1];
-                int c = map[(j + 1) * side + i];
-                int d = map[(j + 1) * side + i + 1];
-
-                // If an interior neighbor quad was skipped, add a skirt along the shared edge.
-                if (j > 0 && !emit[(j - 1) * cells + i])
-                    edges.Add((a, b));
-                if (j < cells - 1 && !emit[(j + 1) * cells + i])
-                    edges.Add((d, c));
-                if (i > 0 && !emit[j * cells + (i - 1)])
-                    edges.Add((c, a));
-                if (i < cells - 1 && !emit[j * cells + (i + 1)])
-                    edges.Add((b, d));
-            }
-        }
-    }
-
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void ProjectGlobeRingLand(
         GlobeGeodesy.Frame[] landFrames,
@@ -1908,10 +1854,8 @@ public sealed partial class FarTerrainLod : Node3D
                     }
                     else
                     {
-                        int b = map[(j - 1) * side + (i + 1)];
-                        int c = map[(j + 1) * side + (i - 1)];
-                        cp = 0.5f * (projectedCoarsePos[b] + projectedCoarsePos[c]);
-                        cn = (projectedCoarseNrm[b] + projectedCoarseNrm[c]).Normalized();
+                        InterpolateGlobeParentOddOdd(
+                            data, map, projectedCoarsePos, projectedCoarseNrm, i, j, side, out cp, out cn);
                     }
 
                     Vector3 dp = cp - land[vIdx];
@@ -1946,121 +1890,13 @@ public sealed partial class FarTerrainLod : Node3D
     private static double ElapsedMilliseconds(long startTimestamp) =>
         (Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / Stopwatch.Frequency;
 
-    /// <summary>
-    /// Samples the rendered clipmap mesh triangle at absolute ENU (east, north), applying the
-    /// exact GPU vertex-shader geomorph so probes measure the true rendered height and normal.
-    /// Used only by TerrainLodCapture.
-    /// </summary>
-    internal bool SampleRenderedSurface(
-        double east, double north, double focusEast, double focusNorth,
-        out double height, out Vector3 normal, out string ringLabel)
-    {
-        height = 0.0;
-        normal = Vector3.Up;
-        ringLabel = "far";
-        if (_builtRingCount <= 0)
-            return false;
-
-        for (int k = 0; k < _builtRingCount; k++)
-        {
-            if (_builtLayouts[k] is not { } layout
-                || _ringMeshes[k, _ringFrontSlot[k]] is not { } mesh
-                || mesh.GetSurfaceCount() == 0)
-                continue;
-
-            TerrainLodMath.ClipmapRing ring = layout.Ring;
-            if (east < ring.MinEast || east > ring.MaxEast || north < ring.MinNorth || north > ring.MaxNorth)
-                continue;
-
-            int cells = ring.CellsPerSide;
-            int side = ring.VerticesPerSide;
-            int i = Math.Clamp((int)Math.Floor((east - ring.MinEast) / ring.StepMeters), 0, cells - 1);
-            int j = Math.Clamp((int)Math.Floor((north - ring.MinNorth) / ring.StepMeters), 0, cells - 1);
-            if (!layout.QuadEmit[j * cells + i])
-                continue;
-
-            int a = layout.VertexIndexMap[j * side + i];
-            int b = layout.VertexIndexMap[j * side + i + 1];
-            int c = layout.VertexIndexMap[(j + 1) * side + i];
-            int d = layout.VertexIndexMap[(j + 1) * side + i + 1];
-
-            using var arrays = mesh.SurfaceGetArrays(0);
-            var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-            var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
-            var c0 = arrays[(int)Mesh.ArrayType.Custom0].AsFloat32Array();
-            var c1 = arrays[(int)Mesh.ArrayType.Custom1].AsFloat32Array();
-            Vector2[]? uvs = Globe is not null ? arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array() : null;
-
-            Vector3 MorphedPos(int idx)
-            {
-                double ve = uvs is not null ? layout.AnchorEast + uvs[idx].X : vertices[idx].X;
-                double vn = uvs is not null ? layout.AnchorNorth - uvs[idx].Y : -vertices[idx].Z;
-                int o = idx * 4;
-                float m = (float)TerrainLodMath.EvaluateMorph(ve - focusEast, vn - focusNorth, c0[o + 3], c1[o + 3]);
-                return vertices[idx] + new Vector3(c0[o], c0[o + 1], c0[o + 2]) * m;
-            }
-
-            Vector3 MorphedNrm(int idx)
-            {
-                double ve = uvs is not null ? layout.AnchorEast + uvs[idx].X : vertices[idx].X;
-                double vn = uvs is not null ? layout.AnchorNorth - uvs[idx].Y : -vertices[idx].Z;
-                int o = idx * 4;
-                float m = (float)TerrainLodMath.EvaluateMorph(ve - focusEast, vn - focusNorth, c0[o + 3], c1[o + 3]);
-                return (normals[idx] + new Vector3(c1[o], c1[o + 1], c1[o + 2]) * m).Normalized();
-            }
-
-            double tx = (east - (ring.MinEast + i * ring.StepMeters)) / ring.StepMeters;
-            double ty = (north - (ring.MinNorth + j * ring.StepMeters)) / ring.StepMeters;
-            Vector3 v;
-            Vector3 n;
-            if (tx + ty <= 1.0)
-            {
-                float wB = (float)tx, wC = (float)ty, wA = 1.0f - wB - wC;
-                v = MorphedPos(a) * wA + MorphedPos(b) * wB + MorphedPos(c) * wC;
-                n = (MorphedNrm(a) * wA + MorphedNrm(b) * wB + MorphedNrm(c) * wC).Normalized();
-            }
-            else
-            {
-                float wC = (float)(1.0 - tx), wB = (float)(1.0 - ty), wD = 1.0f - wB - wC;
-                v = MorphedPos(d) * wD + MorphedPos(c) * wC + MorphedPos(b) * wB;
-                n = (MorphedNrm(d) * wD + MorphedNrm(c) * wC + MorphedNrm(b) * wB).Normalized();
-            }
-
-            ringLabel = $"far_r{k}_{(int)ring.StepMeters}m";
-            return ExtractSample(layout, east, north, v, n, out height, out normal);
-        }
-
-        return false;
-    }
-
-    private bool ExtractSample(
-        BuiltRingLayout layout, double east, double north, Vector3 v, Vector3 n, out double height, out Vector3 normal)
-    {
-        if (Globe is { } globe)
-        {
-            GlobeGeodesy.Frame anchor = globe.UnitAt(layout.AnchorEast, layout.AnchorNorth).Basis;
-            GlobeGeodesy.Frame surface = globe.SurfaceAt(east, north);
-            Vec3 ecefPos = anchor.Origin + anchor.ToEcefVector(SimBridge.ToSim(v));
-            height = (ecefPos - surface.Origin).Dot(surface.Up);
-            Vec3 ecefN = anchor.ToEcefVector(SimBridge.ToSim(n));
-            normal = new Vector3(
-                (float)ecefN.Dot(surface.East),
-                (float)ecefN.Dot(surface.Up),
-                (float)-ecefN.Dot(surface.North)).Normalized();
-            return true;
-        }
-
-        height = v.Y;
-        normal = n.Normalized();
-        return true;
-    }
-
     public void Shutdown()
     {
         if (_stopping)
             return;
 
         _stopping = true;
+        ShutdownMountainShadowMap();
         try
         {
             _work.CompleteAdding();

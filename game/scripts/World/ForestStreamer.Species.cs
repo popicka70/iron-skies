@@ -109,14 +109,25 @@ public sealed partial class ForestStreamer
         bool wantLod0,
         bool wantImpostor)
     {
-        (double lonDeg, double latDeg) = ResolveApproxLonLat(job.Globe, east, north);
+        if (!TryEvaluateAlpineTree(
+                ref _nearAlpineGeo, job.Globe, job.East, job.North,
+                east, north, ground, speciesHash,
+                out double lonDeg, out double latDeg, out AlpineTreeEvaluation alpine))
+        {
+            return false;
+        }
+
         int species = ForestSpeciesCatalog.ResolveRegionalSpecies(
             baseTileSpecies, lonDeg, latDeg, ground, speciesHash, isSwamp);
+        species = AlpineTreelineModel.ResolveAlpineSpecies(
+            species, alpine.ConiferBias, alpine.KrummholzFactor, alpine.Range, speciesHash);
         int variant = ForestSpeciesCatalog.PickCrownVariant(speciesHash);
         float nomHeight = (float)ForestSpeciesCatalog.NominalHeightMeters(species);
+        float scaleW = scale * (float)alpine.WidthScale;
+        float scaleH = scale * (float)alpine.HeightScale;
 
         var basis = Basis.Identity.Rotated(Vector3.Up, yaw)
-            .Scaled(new Vector3(scale, scale, scale));
+            .Scaled(new Vector3(scaleW, scaleH, scaleW));
         var instance = new Instance
         {
             Transform = TreeTransform(job.Globe, job.Anchor, east, north, ground, basis),
@@ -138,10 +149,11 @@ public sealed partial class ForestStreamer
                 list0.Add(instance);
                 placedAny = true;
                 if (job.ShadowsEnabled
+                    && alpine.HeightScale >= 0.40
                     && distance <= ForestVisualParams.DefaultShadowCullDistanceMeters + NearRefocus)
                 {
-                    float sw = _spShadowWidth[species] * scale;
-                    float sh = _spShadowHeight[species] * scale;
+                    float sw = _spShadowWidth[species] * scaleW;
+                    float sh = _spShadowHeight[species] * scaleH;
                     var shadowBasis = Basis.Identity.Rotated(Vector3.Up, yaw)
                         .Scaled(new Vector3(sw, sh, sw));
                     var shadowInst = new Instance
@@ -203,9 +215,18 @@ public sealed partial class ForestStreamer
             return false;
         }
 
-        (double lonDeg, double latDeg) = ResolveApproxLonLat(job.Globe, east, north);
+        if (!TryEvaluateAlpineTree(
+                ref _midAlpineGeo, job.Globe, job.East, job.North,
+                east, north, ground, speciesHash,
+                out double lonDeg, out double latDeg, out AlpineTreeEvaluation alpine))
+        {
+            return false;
+        }
+
         int species = ForestSpeciesCatalog.ResolveRegionalSpecies(
             baseTileSpecies, lonDeg, latDeg, ground, speciesHash, isSwamp);
+        species = AlpineTreelineModel.ResolveAlpineSpecies(
+            species, alpine.ConiferBias, alpine.KrummholzFactor, alpine.Range, speciesHash);
         ForestLayer? layer = _spMidLayers[species];
         List<Instance>? list = _spMidLists[species];
         if (layer is null || list is null || list.Count >= layer.Capacity)
@@ -215,8 +236,10 @@ public sealed partial class ForestStreamer
 
         float farFill = distance > 3800.0 ? 1.16f : (distance > 2700.0 ? 1.07f : 1.0f);
         float nomHeight = (float)ForestSpeciesCatalog.NominalHeightMeters(species);
+        float scaleW = scale * farFill * (float)alpine.WidthScale;
+        float scaleH = scale * (float)alpine.HeightScale;
         var basis = Basis.Identity.Rotated(Vector3.Up, yaw)
-            .Scaled(new Vector3(scale * farFill, scale, scale * farFill));
+            .Scaled(new Vector3(scaleW, scaleH, scaleW));
         list.Add(new Instance
         {
             Transform = TreeTransform(job.Globe, job.Anchor, east, north, ground, basis),

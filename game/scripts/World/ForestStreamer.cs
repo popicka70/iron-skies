@@ -1998,7 +1998,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 }
 
                 double ground = _map.HeightAt(c.East, c.North);
-                if (IsWaterAt(c.East, c.North, ground))
+                if (IsWaterAt(c.East, c.North, ground) || ShouldSkipAlpineRoadside(job.Globe, job.East, job.North, c.East, c.North, ground))
                 {
                     continue;
                 }

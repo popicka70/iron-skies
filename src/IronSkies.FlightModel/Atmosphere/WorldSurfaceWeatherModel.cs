@@ -25,11 +25,77 @@ public static class WorldSurfaceWeatherModel
     public const double FlowTimePeriodSec = 4096.0;
 
     /// <summary>
-    /// Height above which old snow lies on the ground. Estimate: 800 m below the freezing level of the free
-    /// air, but never in the lowlands, where only falling snow makes the ground white.
+    /// Legacy freezing-level snowline helper retained for callers without calendar/latitude context.
     /// </summary>
     public static double SnowLineMslM(double freezingLevelMslM) =>
         double.IsFinite(freezingLevelMslM) ? DeterministicMath.Max(freezingLevelMslM - 800.0, 600.0) : 1e6;
+
+    /// <summary>
+    /// Seasonal and latitude-calibrated permanent snowpack elevation (MSL, metres) separated from
+    /// instantaneous precipitation freezing level (Spec 0165). In mid-June, Alpine/Tatras/Pyrenees
+    /// permanent snow lies around 2,850-3,150 m MSL and Norwegian Scandes around 1,550-1,800 m MSL,
+    /// descending in winter to 600-1,100 m MSL (lower in northern Scandinavia).
+    /// </summary>
+    public static double ClimaticSnowLineMslM(
+        int dayOfYear,
+        double latitudeDeg,
+        double freezingLevelMslM = double.NaN)
+    {
+        double lat = double.IsFinite(latitudeDeg) ? Clamp(latitudeDeg, 25.0, 72.0) : 48.0;
+        double doy = WrapDayOfYear(dayOfYear);
+
+        // Peak snowpack extent lags winter solstice by ~35 days (around day 25, late January);
+        // peak melt/retreat occurs around day 207 (late July).
+        double seasonCos = DeterministicMath.Cos((doy - 25.0) * (2.0 * DeterministicMath.Pi / 365.0));
+        double summerShare = SmoothStep(0.0, 1.0, 0.5 * (1.0 - seasonCos));
+
+        // Summer equilibrium snowline: ~3,700 m High Atlas (31.5N), ~3,180 m Pyrenees (42.7N),
+        // ~3,050 m Western Alps / Dolomites (46N), ~2,990 m Nordkette (47.3N), ~2,900 m High Tatras (49.2N),
+        // ~2,175 m Scotland (56.7N), ~1,610 m Trollveggen (62.5N), ~1,080 m Lofoten (68N).
+        double northExcess = DeterministicMath.Max(0.0, lat - 49.0);
+        double northKnee = northExcess * SmoothStep(48.0, 53.0, lat);
+        double summerSnowM = Clamp(3_050.0 - (lat - 46.0) * 45.0 - northKnee * 52.0, 950.0, 4_200.0);
+
+        // Winter snowpack floor: ~1,080 m Alps (46N), ~960 m Tatras (49.2N), ~620 m Scotland (56.7N),
+        // ~420 m Norway (62.5N), ~1,740 m High Atlas (31.5N).
+        double winterSnowM = Clamp(1_100.0 - (lat - 46.0) * 44.0, 380.0, 2_100.0);
+
+        double seasonalM = winterSnowM + (summerSnowM - winterSnowM) * summerShare;
+
+        // Allow strong synoptic airmass anomalies to nudge the seasonal snowline gently (+/-250 m),
+        // without conflating a brief summer cool airmass with permanent glacial snow cover.
+        if (double.IsFinite(freezingLevelMslM))
+        {
+            double expectedFlM = seasonalM + 200.0;
+            double anomalyM = Clamp((freezingLevelMslM - expectedFlM) * 0.12, -250.0, 250.0);
+            seasonalM += anomalyM;
+        }
+
+        return DeterministicMath.Max(seasonalM, 450.0);
+    }
+
+    /// <summary>
+    /// Weight in [0, 1] controlling whether seasonal <c>old_snow</c> may frost evergreen tree
+    /// canopies. Strictly 0.0 during late spring through early autumn so summer spruce forests
+    /// never carry white snow frosting unless snow is actively falling.
+    /// </summary>
+    public static double CanopyWinterSnowFactor(int dayOfYear, double latitudeDeg)
+    {
+        double lat = double.IsFinite(latitudeDeg) ? Clamp(latitudeDeg, 25.0, 72.0) : 48.0;
+        double doy = WrapDayOfYear(dayOfYear);
+        double seasonCos = DeterministicMath.Cos((doy - 25.0) * (2.0 * DeterministicMath.Pi / 365.0));
+        // Higher latitudes enter canopy winter slightly earlier (~0.32 threshold at 65N vs ~0.48 at 46N).
+        double latShift = Clamp((lat - 48.0) * 0.008, -0.06, 0.14);
+        return SmoothStep(0.46 - latShift, 0.82 - latShift, seasonCos);
+    }
+
+    private static double WrapDayOfYear(int dayOfYear)
+    {
+        int m = (dayOfYear - 1) % 365;
+        if (m < 0)
+            m += 365;
+        return m + 1;
+    }
 
     public static WorldSurfaceWeatherState Compute(
         double rainIntensity,

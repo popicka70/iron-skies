@@ -1,6 +1,6 @@
 # 0167 — Alpine treeline, krummholz transition & 3D faceted crag/boulder outcrops
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-30
 **Area:** vegetation, terrain, rendering, shaders, world
 
@@ -74,11 +74,11 @@ Generate five sharp, angular, non-blobby procedural rock meshes (`~60–140` tri
 
 ## Plan
 
-1. [ ] Implement engine-free `AlpineTreelineModel.cs`, `AlpineOutcropModel.cs`, and unit + zero-alloc tests (`AlpineTreelineModelTests.cs`, `AlpineOutcropModelTests.cs`).
-2. [ ] Implement `ForestStreamer.Alpine.cs` and wire minimal zero-net-growth slope/treeline/krummholz hooks into `ForestStreamer.cs` across all forest rings.
-3. [ ] Implement procedural faceted rock mesh generator (`AlpineOutcropMeshes.cs`) and cached-cell worker streamer (`AlpineOutcropStreamer.cs`) with flat/`--globe` support and airfield/road/rail/landmark/water exclusions.
-4. [ ] Upgrade `game/assets/shaders/ground_clutter_rock.gdshader` (opaque Early-Z, vertex shrink fade, lithology `INSTANCE_CUSTOM`, cavity AO, upward-ledge snow, `direct_sun`, `atmo_fog_lit`) and wire lifecycle hooks in `Main` and `MultiplayerMain` (and `WorldDrawOrder.cs` if needed).
-5. [ ] Run unit tests, build, license, and file-size checks, then reimport and visually inspect High Tatras, Dolomites, Lysefjord, Scotland Glencoe, and Tyrol Nordkette captures before/after.
+1. [x] Implement engine-free `AlpineTreelineModel.cs`, `AlpineOutcropModel.cs`, and unit + zero-alloc tests (`AlpineTreelineModelTests.cs`, `AlpineOutcropModelTests.cs`).
+2. [x] Implement `ForestStreamer.Alpine.cs` and wire minimal zero-net-growth slope/treeline/krummholz hooks into `ForestStreamer.cs` across all forest rings.
+3. [x] Implement procedural faceted rock mesh generator (`AlpineOutcropMeshes.cs`) and cached-cell worker streamer (`AlpineOutcropStreamer.cs`) with flat/`--globe` support and airfield/road/rail/landmark/water exclusions.
+4. [x] Upgrade `game/assets/shaders/ground_clutter_rock.gdshader` (opaque Early-Z, vertex shrink fade, shared BC7/BC5 rock atlas + view-space normals, `MODEL_NORMAL_MATRIX`, lithology `INSTANCE_CUSTOM`, terrain-normal wall self-shadowing, cavity AO, upward-ledge snow, `direct_sun`, `atmo_fog_lit`) and wire lifecycle hooks in `Main` and `MultiplayerMain` (`WorldDrawOrder.AlpineOutcrop = Terrain - 2`).
+5. [x] Run unit tests, build, license, and file-size checks, then reimport and visually inspect panoramic & close-range (`~800 m`) High Tatras, Dolomites, Lysefjord, Trollveggen, Scotland Glencoe, and Tyrol Nordkette captures before/after (`14/14` verified clean).
 
 ## Acceptance and verification
 
@@ -100,8 +100,9 @@ python3 tools/check_docs.py
 
 ## Remaining work
 
-- All steps `1–5` remain to be implemented.
+- None.
 
 ## Changelog
 
+- 2026-12-30 — done — Implemented engine-free `0 B` `AlpineTreelineModel` + `ForestStreamer.Alpine.cs` (hard `> 42°` cliff cull, 10-range/latitude timberline & *krummholz* belt across Near/Mid/Roadside/Canopy rings, `ForestStreamer.cs` net `0` lines), `AlpineOutcropModel` + `AlpineOutcropMeshes` (5 ADR-0015 faceted meshes, CW `cull_back`, deep roots) + `AlpineOutcropStreamer` (cached-RID `MultimeshSetBuffer`, shared `TerrainWorld` BC7/BC5 rock atlas & `MountainLithologyCatalog`, flat-lowland fast skip, strict airfield/road/precinct/water/surviving-forest exclusions, `WorldDrawOrder.AlpineOutcrop = Terrain - 2`, `Main`/`MultiplayerMain` hooks), and upgraded Early-Z `ground_clutter_rock.gdshader` (`MODEL_NORMAL_MATRIX`, triplanar BC5 normals, 23-bit packed terrain-normal wall self-shadowing, `ground_weather` snowline parity, `GroundClutterRing` backward compatibility). Verified `14/14` panoramic + close-range (`~800 m`) views, `0` crashes, 4K `High 4.38 ms` / `Ultra 9.22 ms`, `--only alloc 213.0 B/f` (`0` GCs), and `check_file_sizes.py` OK.
 - 2026-12-30 — initial draft — Spec 0167 created under accepted [ADR-0070](../adr/0070-photoreal-rocky-mountains-and-alpine-cliffs.md).
