@@ -172,16 +172,15 @@ public static class AirframePartHierarchy
             : AirframeDamageState.MaxEngines;
         for (int e = 0; e < engineCount; e++)
         {
-            AirframePartId? hostWing = EngineHostWing(engines[e], fuseHalfY);
-            if (hostWing is not { } wing)
-            {
-                continue;
-            }
-
             AirframePartId engPart = (AirframePartId)((int)AirframePartId.Engine0 + e);
             uint engCascade = masks[(int)engPart];
-            masks[(int)wing] |= engCascade;
             masks[(int)AirframePartId.FuselageCenter] |= engCascade;
+
+            AirframePartId? hostWing = EngineHostWing(engines[e], fuseHalfY);
+            if (hostWing is { } wing)
+            {
+                masks[(int)wing] |= engCascade;
+            }
         }
 
         return masks;

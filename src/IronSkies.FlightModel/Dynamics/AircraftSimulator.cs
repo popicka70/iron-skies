@@ -758,7 +758,7 @@ public sealed partial class AircraftSimulator
         DamageAeroState damageAero = default;
         if (usePerPartDamage)
         {
-            ApplyDamagedControlSurfaces(
+            BuildDamagedControlAndPanelState(
                 elevatorRaw, aileronRaw, rudderRaw,
                 out elevator, out aileron, out rudder, out effectiveFlapPos, out damageAero);
         }
@@ -833,10 +833,11 @@ public sealed partial class AircraftSimulator
             cy -= d.CyBetaPerRad * (d.FinOffsetDeg * DeterministicMath.DegToRad);
         }
 
-        double finYawScale = usePerPartDamage ? damageAero.FinYawScale : 1.0;
         if (usePerPartDamage)
         {
-            ApplyDamagedAeroForces(d, alpha, ref cl, ref cd, ref cy, in damageAero);
+            ApplyStripDeltaAeroForces(
+                d, alpha, beta, elevatorAero, rudder, phat, rhat, omega.X, airspeed, heightOverSpan, mach,
+                ref cl, ref cd, ref cy, ref damageAero);
         }
 
         double lift = qbarWing * d.WingAreaM2 * cl;
@@ -959,14 +960,15 @@ public sealed partial class AircraftSimulator
                     * shaftTorque / (2.0 * qSlip * discArea * propRadius);
                 swirlAngle = DeterministicMath.Clamp(swirlAngle, -0.35, 0.35);
                 double qFin = qbar + tailPropwashFactor * thrustPositive / discArea;
+                double finSwirlScale = usePerPartDamage ? damageAero.FinEffectivenessFV : 1.0;
                 forceBody += new Vec3(
                     0.0,
-                    qFin * d.WingAreaM2 * (-d.CyBetaPerRad * swirlAngle),
+                    qFin * d.WingAreaM2 * (-d.CyBetaPerRad * swirlAngle) * finSwirlScale,
                     0.0);
                 engineMomentBody += new Vec3(
                     0.0,
                     0.0,
-                    qFin * d.WingAreaM2 * d.WingSpanM * d.CnBetaPerRad * swirlAngle);
+                    qFin * d.WingAreaM2 * d.WingSpanM * d.CnBetaPerRad * swirlAngle * finSwirlScale);
             }
 
             double propDrag = PropellerDragN(engine, config, airVelocityBody.Dot(config.ThrustAxisBody), atm, propDetached);
@@ -988,41 +990,46 @@ public sealed partial class AircraftSimulator
             ? AeroModel.PitchMomentCoefficient(d, alpha, elevatorAero, qhat, mach)
             : AeroModel.PitchMomentCoefficient(
                 d, alpha, elevatorAero, qhat, mach, alphaDotHat, effectiveFlapPos, _gearPosition);
-        double rollDamping = usePerPartDamage ? d.ClP * damageAero.RollDampingScale : d.ClP;
-        double rollCoef = d.ClBetaPerRad * beta + d.ClAileronPerRad * aileronRollAero
-            + d.ClRudderPerRad * rudder + rollDamping * phat;
-        double clR = d.ClR + d.ClRPerCl * cl;
-        if (clR != 0.0)
-        {
-            rollCoef += clR * rhat;
-        }
-        if (d.WingWashInDiffDeg != 0.0)
-        {
-            rollCoef += 0.125 * d.ClAlphaPerRad
-                * (d.WingWashInDiffDeg * DeterministicMath.DegToRad);
-        }
-
-        double yawCoef = d.CnBetaPerRad * beta * finYawScale + d.CnRudderPerRad * rudder
-            + d.CnAileronPerRad * aileron + d.CnR * rhat * finYawScale;
-        double cnP = d.CnP + d.CnPPerCl * cl;
-        if (cnP != 0.0)
-        {
-            yawCoef += cnP * phat;
-        }
-        if (d.CnAlphaSpin != 0.0 && stallBlend > 0.0)
-        {
-            yawCoef += d.CnAlphaSpin * stallBlend * phat;
-        }
-        if (d.FinOffsetDeg != 0.0)
-        {
-            yawCoef += d.CnBetaPerRad * finYawScale * (d.FinOffsetDeg * DeterministicMath.DegToRad);
-        }
-
+        double rollCoef;
+        double yawCoef;
         double buffetIntensity = 0.0;
         if (usePerPartDamage)
         {
-            ApplyDamagedAeroMoments(
-                d, alpha, cl, qbar, ref cm, ref rollCoef, ref yawCoef, ref buffetIntensity, in damageAero);
+            ApplyStripDeltaAeroMoments(
+                d, alpha, beta, cl, qbar, qhat, phat, rhat, alphaDotHat,
+                aileronRollAero, aileron, rudder, mach, stallBlend,
+                ref cm, out rollCoef, out yawCoef, ref buffetIntensity, in damageAero);
+        }
+        else
+        {
+            rollCoef = d.ClBetaPerRad * beta + d.ClAileronPerRad * aileronRollAero
+                + d.ClRudderPerRad * rudder + d.ClP * phat;
+            double clR = d.ClR + d.ClRPerCl * cl;
+            if (clR != 0.0)
+            {
+                rollCoef += clR * rhat;
+            }
+            if (d.WingWashInDiffDeg != 0.0)
+            {
+                rollCoef += 0.125 * d.ClAlphaPerRad
+                    * (d.WingWashInDiffDeg * DeterministicMath.DegToRad);
+            }
+
+            yawCoef = d.CnBetaPerRad * beta + d.CnRudderPerRad * rudder
+                + d.CnAileronPerRad * aileron + d.CnR * rhat;
+            double cnP = d.CnP + d.CnPPerCl * cl;
+            if (cnP != 0.0)
+            {
+                yawCoef += cnP * phat;
+            }
+            if (d.CnAlphaSpin != 0.0 && stallBlend > 0.0)
+            {
+                yawCoef += d.CnAlphaSpin * stallBlend * phat;
+            }
+            if (d.FinOffsetDeg != 0.0)
+            {
+                yawCoef += d.CnBetaPerRad * (d.FinOffsetDeg * DeterministicMath.DegToRad);
+            }
         }
         if (d.BuffetStrength > 0.0)
         {
@@ -1048,7 +1055,10 @@ public sealed partial class AircraftSimulator
         if (d.WingDropStrength > 0.0 && stallBlend > 0.0)
         {
             double dropFactor = AeroModel.WingDropFactor(d, beta);
-            rollCoef -= d.WingDropStrength * stallBlend * dropFactor;
+            double wingDropScale = usePerPartDamage
+                ? 0.5 * (damageAero.LeftAreaFraction + damageAero.RightAreaFraction)
+                : 1.0;
+            rollCoef -= d.WingDropStrength * stallBlend * dropFactor * wingDropScale;
         }
 
         double easMs = qbar > 0.0 ? DeterministicMath.Sqrt(2.0 * qbar / Isa.SeaLevelDensityKgM3) : 0.0;

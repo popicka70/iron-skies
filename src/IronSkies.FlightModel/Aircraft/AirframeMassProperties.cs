@@ -42,7 +42,9 @@ internal sealed class AirframeMassProperties
 
         DamagePartVolume[] massParts = layout.MassParts;
         DamagePartVolume[] measuredVolumes = layout.Volumes;
-        var entries = new List<MassPartEntry>(massParts.Length);
+        var rawEntries = new List<MassPartEntry>(massParts.Length);
+        Vec3 totalMoment = Vec3.Zero;
+        double totalFraction = 0.0;
         for (int i = 0; i < massParts.Length; i++)
         {
             ref readonly DamagePartVolume mp = ref massParts[i];
@@ -52,10 +54,22 @@ internal sealed class AirframeMassProperties
             }
 
             Vec3 centroid = ResolveMeasuredCentroid(mp.PartId, mp.CenterBody, measuredVolumes);
-            entries.Add(new MassPartEntry(mp.PartId, mp.MassFraction, centroid));
+            rawEntries.Add(new MassPartEntry(mp.PartId, mp.MassFraction, centroid));
+            totalMoment += centroid * mp.MassFraction;
+            totalFraction += mp.MassFraction;
         }
 
-        _parts = entries.ToArray();
+        // Express measured centroids relative to the intact airframe's mass-weighted center
+        // so intact datum stays at Vec3.Zero and total breakup never creates a phantom CoG jump.
+        Vec3 meanCenter = totalFraction > 1e-6 ? totalMoment / totalFraction : Vec3.Zero;
+        var entries = new MassPartEntry[rawEntries.Count];
+        for (int i = 0; i < rawEntries.Count; i++)
+        {
+            MassPartEntry e = rawEntries[i];
+            entries[i] = e with { CenterBody = e.CenterBody - meanCenter };
+        }
+
+        _parts = entries;
     }
 
     public double DetachedMassKg => _detachedMassKg;
