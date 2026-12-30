@@ -450,8 +450,11 @@ void apply_terrain_rock_and_cliffs(
 	float above_treeline_w = smoothstep(lith.treeline_m - 30.0, lith.treeline_m + lith.krummholz_m + 60.0, p_elev_m);
 	float krumm_band = smoothstep(lith.treeline_m - 80.0, lith.treeline_m + 40.0, p_elev_m)
 		* (1.0 - smoothstep(lith.treeline_m + lith.krummholz_m * 0.65, lith.treeline_m + lith.krummholz_m + 100.0, p_elev_m));
-	if (p_canopy_edge > 0.02 && (above_treeline_w > 0.02 || effective_sin_slope > 0.52)) {
-		float undo_forest = clamp(max(above_treeline_w, smoothstep(0.52, 0.68, effective_sin_slope)) * p_canopy_edge, 0.0, 1.0);
+	float sub_tree_zone = 1.0 - smoothstep(lith.treeline_m - 60.0, lith.treeline_m + 90.0, p_elev_m);
+	float sub_tree_wooded = sub_tree_zone * clamp(max(out_veg_green, smoothstep(0.06, 0.38, raw_forest)), 0.0, 1.0);
+	float undo_slope_w = smoothstep(mix(0.52, 0.66, sub_tree_wooded), mix(0.68, 0.78, sub_tree_wooded), effective_sin_slope);
+	if (p_canopy_edge > 0.02 && (above_treeline_w > 0.02 || undo_slope_w > 0.02)) {
+		float undo_forest = clamp(max(above_treeline_w, undo_slope_w) * p_canopy_edge, 0.0, 1.0);
 		// Warm russet-olive alpine tundra / heather turf above krummholz (authentic Tatras/Scotland/Alps).
 		float photo_l = max(dot(p_photo, vec3(0.2126, 0.7152, 0.0722)), 0.015);
 		vec3 alpine_turf = mix(p_photo, vec3(photo_l) * vec3(1.12, 1.04, 0.70), 0.35);
@@ -473,42 +476,47 @@ void apply_terrain_rock_and_cliffs(
 		* (1.0 - snow_photo * 0.95);
 
 	// De-smeared & de-greened bedrock/cliff mask (#9 B.1):
-	// Steep mountain faces (> 30..42 deg) ALWAYS become bare lithology rock (bypassing nadir
-	// Sentinel-2 green/sat dropouts), while gentle-to-moderate alpine meadows (< 31 deg) respect
-	// genuine Sentinel-2 turf/pasture greenness so grey rock/scree never rings lush valley pastures.
+	// Steep bare mountain faces (> 30..42 deg) ALWAYS become bare lithology rock (bypassing nadir
+	// Sentinel-2 green/sat dropouts), while vegetated sub-treeline wooded foothills stay lush green
+	// up to ~41..53 deg so bare rock never leaks across lower forested spurs (leaving bare sub-treeline
+	// fjord & canyon walls like Trollveggen and Gavarnie 100% crisp exposed rock).
 	float water_suppress = 1.0 - smoothstep(0.05, 0.35, p_water);
 	float steep_relief_elev = smoothstep(max(240.0, lith.treeline_m - 750.0), max(520.0, lith.treeline_m - 120.0), p_elev_m);
-	float steep_bypass_veg = smoothstep(0.49, 0.64, effective_sin_slope); // 29..40 deg bypasses greenBlock
+	float steep_bypass_veg = smoothstep(0.50, 0.65, effective_sin_slope); // 30..41 deg bypasses greenBlock
 	float non_green_meadow = 1.0 - out_veg_green * (1.0 - steep_bypass_veg);
-	float steep_rock = smoothstep(0.49, 0.66, effective_sin_slope)
+	float steep_lo = mix(0.49, 0.66, sub_tree_wooded); // 29 deg bare/alpine -> 41 deg wooded foothill
+	float steep_hi = mix(0.66, 0.80, sub_tree_wooded); // 41 deg bare/alpine -> 53 deg wooded foothill
+	float steep_rock = smoothstep(steep_lo, steep_hi, effective_sin_slope)
 		* mix(0.35 + 0.65 * ortho_bare, 1.0, steep_relief_elev);
-	float sheer_cliff = smoothstep(0.61, 0.75, effective_sin_slope);
+	float sheer_cliff = smoothstep(mix(0.61, 0.71, sub_tree_wooded), mix(0.75, 0.82, sub_tree_wooded), effective_sin_slope);
 	float above_tree_rock = smoothstep(lith.treeline_m + lith.krummholz_m * 0.40, lith.treeline_m + lith.krummholz_m + 380.0, p_elev_m)
 		* smoothstep(0.34, 0.54, effective_sin_slope + max(ridge_convexity, 0.0) * 0.10)
 		* non_green_meadow;
-	float bare_outcrop = smoothstep(0.37, 0.55, effective_sin_slope + max(ridge_convexity, 0.0) * 0.08)
-		* ortho_bare * smoothstep(380.0, 1050.0, p_elev_m);
+	float bare_outcrop = smoothstep(mix(0.37, 0.56, sub_tree_wooded), mix(0.55, 0.70, sub_tree_wooded),
+		effective_sin_slope + max(ridge_convexity, 0.0) * 0.08)
+		* ortho_bare * smoothstep(380.0, 1050.0, p_elev_m) * (1.0 - sub_tree_wooded * 0.85);
 
-	// Keep closed sub-alpine forest intact below treeline on non-cliff slopes (< 34 deg).
+	// Keep closed sub-alpine forest intact below treeline on non-cliff slopes (< 44 deg).
 	float closed_subalpine_forest = raw_forest * (1.0 - smoothstep(lith.treeline_m - 60.0, lith.treeline_m + 140.0, p_elev_m));
 	float forest_keep = mix(1.0 - max(eff_forest_mask, closed_subalpine_forest) * 0.94, 1.0,
-		max(sheer_cliff, smoothstep(0.57, 0.70, effective_sin_slope)));
+		max(sheer_cliff, smoothstep(mix(0.60, 0.70, sub_tree_wooded), mix(0.73, 0.81, sub_tree_wooded), effective_sin_slope)));
 	float non_snow_rock = max(max(steep_rock, sheer_cliff), max(above_tree_rock, bare_outcrop));
 
 	// Prominent cliff-base scree / talus aprons (26-38 deg concave foot slopes below steep rock):
 	// respect green alpine pastures and sub-alpine forest below treeline so talus cones form
-	// cleanly below cliffs without painting grey halos inside grassy meadows or spruce woods.
-	float scree_elev_gate = smoothstep(max(300.0, lith.treeline_m - 260.0), max(560.0, lith.treeline_m + 220.0), p_elev_m);
-	float scree_slope = smoothstep(0.41, 0.50, effective_sin_slope)
+	// cleanly below cliffs without painting pale halos across wooded foreground ridges.
+	float scree_elev_gate = smoothstep(max(300.0, lith.treeline_m - 220.0), max(560.0, lith.treeline_m + 220.0), p_elev_m);
+	float scree_slope = smoothstep(0.42, 0.51, effective_sin_slope)
 		* (1.0 - smoothstep(0.59, 0.70, effective_sin_slope));
 	float high_basin_scree = smoothstep(0.31, 0.44, effective_sin_slope)
 		* (1.0 - smoothstep(0.57, 0.68, effective_sin_slope))
 		* smoothstep(lith.treeline_m + 220.0, lith.treeline_m + 580.0, p_elev_m) * 0.75;
-	float scree_veg_keep = 1.0 - out_veg_green * (1.0 - smoothstep(0.50, 0.62, effective_sin_slope)) * 0.90;
-	float scree_forest_keep = 1.0 - clamp(max(eff_forest_mask, closed_subalpine_forest) * 1.05, 0.0, 1.0);
+	float scree_veg_keep = 1.0 - out_veg_green * (1.0 - smoothstep(0.52, 0.64, effective_sin_slope)) * 0.92;
+	float scree_forest_keep = 1.0 - clamp(max(eff_forest_mask, closed_subalpine_forest) * 1.10, 0.0, 1.0);
+	float scree_sub_tree_keep = 1.0 - sub_tree_wooded * 0.94 * (1.0 - smoothstep(0.58, 0.70, effective_sin_slope));
 	float scree_conc = 0.66 + 0.54 * smoothstep(0.24, -0.45, ridge_convexity);
 	float scree_raw = max(scree_slope, high_basin_scree) * scree_conc * lith.scree_boost * scree_elev_gate
-		* scree_veg_keep * scree_forest_keep * water_suppress;
+		* scree_veg_keep * scree_forest_keep * scree_sub_tree_keep * water_suppress;
 
 	// Unified seasonal + fresh snow evaluation (distance-invariant steep-face shedding,
 	// N-vs-S aspect +/-250 m offset, concave couloir & ledge retention, zero Nyquist sparkle).
@@ -536,9 +544,15 @@ void apply_terrain_rock_and_cliffs(
 		if (lith.arch_weights.y > best_a) { arch0 = 1; best_a = lith.arch_weights.y; }
 		if (lith.arch_weights.z > best_a) { arch0 = 2; best_a = lith.arch_weights.z; }
 		if (lith.arch_weights.w > best_a) { arch0 = 3; best_a = lith.arch_weights.w; }
+		bool is_granite = arch0 == 0;
 		float layer0 = float(arch0);
+		// On crystalline granite (High Tatras / Western Alps), drive the macro 240 m skeleton from
+		// steep dihedral vertical buttress ribs (layer 2) so mid-distance walls read as sharp vertical
+		// granite spires & deep couloir clefts rather than uniform isotropic mottling, while keeping
+		// angular diagonal granite cleavage (layer 0) at near/close scales.
+		float layer_macro = is_granite ? 2.0 : layer0;
 		// For stratified limestone (arch 1), use granite angular fracture layer (0) for the
-		// 37-deg rotated 48 m near octave so horizontal macro bedding stays authentic without brickwork.
+		// 37-deg rotated near octave so horizontal macro bedding stays authentic without brickwork.
 		float layer_near = arch0 == 1 ? 0.0 : layer0;
 		float scree_slice = (lith.arch_weights.y > 0.45 || lith.strata_strength > 0.45) ? 1.0 : 0.0;
 
@@ -554,8 +568,8 @@ void apply_terrain_rock_and_cliffs(
 			warp_b * 36.0 - warp_a * 14.0);
 
 		// 4-scale triplanar fades:
-		//   12 m close (< 1.8 km, POM < 1.4 km), 48 m near rotated 37 deg (normals gated < 2.0 km!),
-		//   220 m macro, 880 m mega (8..75 km).
+		//   12 m close (< 1.8 km, POM < 1.4 km), 48-60 m near rotated 37 deg (normals gated < 2.0 km!),
+		//   220-250 m macro, 880 m mega (8..75 km).
 		float near_fade = (1.0 - smoothstep(2.0, 12.0, rock_fp))
 			* (1.0 - smoothstep(4800.0, 11500.0, cam_dist));
 		float near_nrm_fade = near_fade * (1.0 - smoothstep(1300.0, 2000.0, cam_dist));
@@ -564,13 +578,13 @@ void apply_terrain_rock_and_cliffs(
 		float pom_fade = (1.0 - smoothstep(820.0, 1400.0, cam_dist))
 			* smoothstep(0.42, 0.68, effective_sin_slope);
 
-		const float S_MACRO = 1.0 / 220.0;
-		const float S_NEAR = 1.0 / 48.0;
+		float s_macro = is_granite ? (1.0 / 260.0) : (1.0 / 220.0);
+		float s_near = is_granite ? (1.0 / 62.0) : (1.0 / 48.0);
 		const float S_MEGA = 1.0 / 880.0;
 
 		vec4 det;
 		vec3 n_pert_macro;
-		sample_triplanar_rock_arr(layer0, rock_pos_w, rpx, rpy, tri_w, n_w, S_MACRO,
+		sample_triplanar_rock_arr(layer_macro, rock_pos_w, rpx, rpy, tri_w, n_w, s_macro,
 			true, false, det, n_pert_macro);
 
 		vec3 n_pert_near = vec3(0.0);
@@ -578,10 +592,13 @@ void apply_terrain_rock_and_cliffs(
 			vec4 det_n;
 			bool do_near_nrm = near_nrm_fade > 0.01;
 			sample_triplanar_rock_arr(layer_near, rock_pos_w + vec3(137.0, 29.0, 83.0),
-				rpx, rpy, tri_w, n_w, S_NEAR, do_near_nrm, true, det_n, n_pert_near);
-			// Preserve vertical water streaks from unrotated macro layer while blending faceted detail.
+				rpx, rpy, tri_w, n_w, s_near, do_near_nrm, true, det_n, n_pert_near);
+			// On granite, keep the bold macro vertical buttress/dihedral structure dominant at
+			// panoramic distances (softening isotropic mid-scale pebbliness) while blending
+			// full angular cleavage detail up close.
+			float near_alb_w = is_granite ? mix(0.22, 0.45, close_fade) : 0.48;
 			det = vec4(
-				mix(det.rgb, 0.52 * det.rgb + 0.48 * det_n.rgb, near_fade),
+				mix(det.rgb, mix(det.rgb, det_n.rgb, near_alb_w), near_fade),
 				mix(det.a, max(det.a, det_n.a * 0.55), near_fade * 0.35));
 		}
 
@@ -633,6 +650,30 @@ void apply_terrain_rock_and_cliffs(
 		float wx_snow_kept = clamp(raw_wx_snow * snow_slope_keep * wx_snow_edge
 			* water_suppress * (1.0 - eff_forest_mask * 0.82), 0.0, 1.0);
 
+		// Authentic lingering early-summer snow tongues tucked strictly inside deep shaded concave
+		// BARE-ROCK high-alpine couloirs on crystalline granite ranges (e.g. June High Tatras
+		// >= treeline + 500 m, > 2,050 m; Western Alps >= 2,480 m), broken up along rock ribs and
+		// NEVER frosting sunlit peaks, convex ridges, or green alpine meadows!
+		if (is_granite && p_elev_m > max(2020.0, lith.treeline_m + 480.0)) {
+			float c_elev = smoothstep(500.0, 720.0, p_elev_m - lith.treeline_m)
+				* smoothstep(2050.0, 2240.0, p_elev_m);
+			float c_season = 1.0 - smoothstep(860.0, 1220.0, ground_weather_levels.y - p_elev_m);
+			float c_concave = smoothstep(-0.18, -0.40, ridge_convexity);
+			float c_shelter = max(
+				smoothstep(0.92, 0.72, mountain_sky_ao),
+				smoothstep(-0.18, 0.28, -n_w.z) * 0.75);
+			float c_slope = smoothstep(0.20, 0.34, effective_sin_slope)
+				* (1.0 - smoothstep(0.65, 0.75, effective_sin_slope));
+			float c_rock_only = (1.0 - out_veg_green) * (1.0 - eff_forest_mask)
+				* smoothstep(0.22, 0.52, non_snow_rock);
+			float c_pot = c_elev * c_season * c_concave * (0.35 + 0.65 * c_shelter) * c_slope * c_rock_only;
+			// Break snowfields cleanly around protruding granite ribs & ledges for narrow organic ribbons.
+			float c_edge = (sn_n - 0.5) * 0.30 + (0.45 - det.g) * 0.48 + (0.50 - det.b) * 0.22;
+			float couloir_ribbon = smoothstep(0.36, 0.54, c_pot + c_edge * smoothstep(0.06, 0.26, c_pot))
+				* water_suppress * 0.90;
+			wx_snow_kept = max(wx_snow_kept, couloir_ribbon);
+		}
+
 		float combined_snow = max(photo_snow_kept, wx_snow_kept);
 		out_snow_mask = combined_snow;
 		out_snow_handled = 1.0;
@@ -681,23 +722,28 @@ void apply_terrain_rock_and_cliffs(
 
 			float dist_soft = 1.0 - smoothstep(14000.0, 42000.0, cam_dist);
 			float detail_str = macro_fade * (0.58 + 0.22 * dist_soft + 0.20 * near_fade);
-			float alb_mod = mix(1.0, clamp(det.r * 2.04, 0.28, 1.66), detail_str);
+			float alb_mod = mix(1.0, clamp(det.r * (is_granite ? 2.12 : 2.04),
+				is_granite ? 0.24 : 0.28, is_granite ? 1.74 : 1.66), detail_str);
 
 			// Deep crevices & concave couloirs blend cleanly into regional crevice/shadow bedrock color.
+			// On crystalline granite, carve bolder ridge-vs-couloir architectural contrast using
+			// Spec 0166 ridge_convexity and mountain_sky_ao.
 			float cavity_factor = mix(1.0, det.b, detail_str);
-			float conc_darken = smoothstep(0.08, -0.52, ridge_convexity) * 0.36;
-			float crev_blend = clamp((1.0 - cavity_factor) * 0.86 + conc_darken, 0.0, 0.92);
+			float conc_darken = smoothstep(0.10, -0.45, ridge_convexity) * (is_granite ? 0.56 : 0.36);
+			float crev_blend = clamp((1.0 - cavity_factor) * (is_granite ? 0.96 : 0.86) + conc_darken, 0.0, 0.95);
 			vec3 cliff_col = mix(rock_base * alb_mod, lith.crevice_albedo * (0.72 + 0.52 * det.r), crev_blend);
 
 			// Apply lithology-driven strata variation (exact 1.0 on granite/gneiss!).
 			cliff_col *= strata_tone * strata_tint;
 
 			// Sharp weathered ridge/facet catch-light on convex arêtes and sunlit rock ribs.
-			float ridge_hi = smoothstep(-0.02, 0.65, ridge_convexity);
-			float weather_hi = smoothstep(0.58, 0.92, det.g) * (0.42 + 0.58 * ridge_hi) * detail_str;
-			cliff_col = mix(cliff_col, cliff_col * vec3(1.24, 1.22, 1.19) + vec3(0.008), weather_hi * 0.38);
+			float ridge_hi = smoothstep(-0.02, 0.58, ridge_convexity);
+			float weather_hi = smoothstep(0.56, 0.90, det.g) * (0.42 + 0.58 * ridge_hi) * detail_str;
+			float rib_edge = is_granite ? (ridge_hi * 0.20 * macro_fade) : 0.0;
+			cliff_col = mix(cliff_col, cliff_col * vec3(1.25, 1.23, 1.21) + vec3(0.010),
+				clamp(weather_hi * (is_granite ? 0.46 : 0.38) + rib_edge, 0.0, 0.65));
 
-			// Vertical dark water/algae runoff streaks (strong in Norway, Scotland, Dolomites!).
+			// Vertical dark water/algae runoff streaks (strong in Norway, Scotland, Dolomites, Tatras clefts!).
 			float streak_macro = 0.50 + 0.50 * value_noise(rock_xz * 0.0055 + vec2(13.7, 3.3));
 			float streak_w = clamp(det.a * lith.water_streak * streak_macro * 1.65
 				* smoothstep(0.45, 0.72, effective_sin_slope) * macro_fade, 0.0, 0.86);
@@ -705,9 +751,9 @@ void apply_terrain_rock_and_cliffs(
 			out_wet_streak = max(out_wet_streak, streak_w);
 
 			// Cirque / gully sky-AO contrast from Spec 0166 vertex channel (or neutral 1.0).
-			float sky_ao_eff = mix(0.62, 1.0, mountain_sky_ao);
-			cliff_col *= mix(1.0, sky_ao_eff, 0.38);
-			io_ao = min(io_ao, mix(0.52, 1.0, mountain_sky_ao * (0.45 + 0.55 * cavity_factor)));
+			float sky_ao_eff = mix(is_granite ? 0.48 : 0.62, 1.0, mountain_sky_ao);
+			cliff_col *= mix(1.0, sky_ao_eff, is_granite ? 0.52 : 0.38);
+			io_ao = min(io_ao, mix(is_granite ? 0.44 : 0.52, 1.0, mountain_sky_ao * (0.45 + 0.55 * cavity_factor)));
 
 			io_albedo = mix(io_albedo, cliff_col, rock_w * macro_fade);
 			float dry_rock_rough = clamp(mix(0.95, 0.80, det.b * 0.65 + det.g * 0.25) - streak_w * 0.08, 0.74, 0.97);
@@ -716,11 +762,11 @@ void apply_terrain_rock_and_cliffs(
 			out_impermeable_rock = max(out_impermeable_rock, rock_w * 0.92);
 
 			// 4-scale triplanar normals (near/close gated < 2.0 km for Ultra pre-pass budget).
-			vec3 n_pert = n_pert_macro * (1.02 * macro_fade)
+			vec3 n_pert = n_pert_macro * ((is_granite ? 1.32 : 1.02) * macro_fade)
 				+ n_pert_near * (0.90 * near_nrm_fade)
 				+ n_pert_close * (0.76 * close_fade);
 			if (mega_nrm_fade > 0.01) {
-				n_pert += sample_triplanar_mega_normal(layer0,
+				n_pert += sample_triplanar_mega_normal(layer_macro,
 					rock_pos_w + vec3(419.0, 173.0, 293.0), rpx, rpy, tri_w, n_w, S_MEGA)
 					* (0.72 * mega_nrm_fade);
 			}
