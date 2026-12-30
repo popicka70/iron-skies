@@ -18,8 +18,8 @@ public sealed class MultiEngineTests
     // --- absent engines = today -------------------------------------------------
 
     // Hashes re-recorded for Spec 0133 (flapped induced-drag & Oswald fix; flapless po2 unchanged).
-    // Spec 0156: all 23 aero-intact trajectories stay bit-identical; po2 (130 m/s = 2.02*V_ne)
-    // snaps WingOuterL + TailplaneL on tick 1 and exercises damaged aero & CoG shift.
+    // Spec 0156 & Spec 0157: all 23 aero-intact trajectories stay bit-identical; po2 (130 m/s = 2.02*V_ne)
+    // triggers overspeed flutter & structural breakup and exercises Spec 0156/0157 damaged aero, controls & CoG shift.
     [Theory]
     [InlineData("hurricane-mk2b", 0x4B28F0BE7EA802E5UL)]
     [InlineData("yak9", 0x2FA4BC229F1D62B2UL)]
@@ -44,7 +44,7 @@ public sealed class MultiEngineTests
     [InlineData("i16", 0x2424B94F5CB204B9UL)]
     [InlineData("il2m3", 0x4875EE5BBEBEF335UL)]
     [InlineData("ju87d", 0x5B2EB852FC6C74FAUL)]
-    [InlineData("po2", 0x72D93196718AC89BUL)]
+    [InlineData("po2", 0xBE08F088FCD6DD05UL)]
     public void ShippedSingleEngineAircraft_KeepTheRecordedTrajectory(
         string id, ulong expectedHash)
     {
