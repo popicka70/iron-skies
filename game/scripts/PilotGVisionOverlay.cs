@@ -67,9 +67,9 @@ public sealed partial class PilotGVisionOverlay : CanvasLayer
     /// Advances pilot G-vision physiology from the aircraft normal load factor and applies
     /// shader uniforms with zero per-frame managed allocations.
     /// </summary>
-    public void Step(double normalG, double deltaSeconds, bool inCockpit)
+    public void Step(double normalG, double deltaSeconds, bool inCockpit, bool pilotWounded = false)
     {
-        PilotGVisionModel.PilotGVisionSample sample = _model.Step(normalG, deltaSeconds, inCockpit);
+        PilotGVisionModel.PilotGVisionSample sample = _model.Step(normalG, deltaSeconds, inCockpit, pilotWounded);
         _lastSample = sample;
 
         if (!sample.Active || _material is null)

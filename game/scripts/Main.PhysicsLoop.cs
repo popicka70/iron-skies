@@ -936,7 +936,8 @@ public partial class Main : Node3D
                     enemy.Globe?.GridDirectionTo(_playerTarget.Position),
                     enemy.Sim.Telemetry.LoadFactorG,
                     sunDir,
-                    AiCloudSight());
+                    AiCloudSight(),
+                    enemy.Sim.AirframeDamage.Pilot == PilotCondition.Wounded);
             }
             else
             {

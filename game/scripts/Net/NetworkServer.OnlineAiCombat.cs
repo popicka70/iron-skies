@@ -896,7 +896,7 @@ public sealed partial class NetworkServer
             if (ai.LearnedPilot is not null)
                 return ai.LearnedPilot.Compute(ai.Sim, enemyState, SimFixedStepSeconds, localDisp, _cachedAiSunDir, cloudSight);
             if (ai.PursuitPilot is not null)
-                return ai.PursuitPilot.Compute(ai.Sim.State, enemyState, SimFixedStepSeconds, localDisp, ai.Sim.Telemetry.LoadFactorG, _cachedAiSunDir, cloudSight);
+                return ai.PursuitPilot.Compute(ai.Sim.State, enemyState, SimFixedStepSeconds, localDisp, ai.Sim.Telemetry.LoadFactorG, _cachedAiSunDir, cloudSight, ai.Sim.AirframeDamage.Pilot == PilotCondition.Wounded);
         }
 
         OnlineAiFlight? flight = FindAiFlight(ai.FlightId);

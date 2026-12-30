@@ -38,6 +38,10 @@ public sealed partial class AirframeDamageState
         {
             return true;
         }
+        if (HasControlLinkageOrTrimDamage())
+        {
+            return true;
+        }
         if (_finCount >= 2 && (_finHalfIntegrity[0] < 1.0 || _finHalfIntegrity[1] < 1.0
             || _rudderHalfIntegrity[0] < 1.0 || _rudderHalfIntegrity[1] < 1.0))
         {

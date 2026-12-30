@@ -430,4 +430,65 @@ public sealed class AirframeDamageVisualModelTests
 
         Assert.Equal(gone, count > 0);
     }
+
+    [Fact]
+    public void HasExteriorVisualDamage_IgnoresInternalFatigueLinkageAndEquipment_DetectsExteriorAndFire()
+    {
+        var internalOnly = new AirframeDamageState(engineCount: 1);
+        Assert.False(AirframeDamageVisualModel.HasExteriorVisualDamage(internalOnly));
+
+        // Internal-only state (wing crack fatigue, severed linkages, wounded pilot, stuck throttle, equipment faults)
+        // flips IsIntact -> false but must NOT trigger exterior fracture material cloning.
+        internalOnly.AddWingFatigue(0, 0.12);
+        internalOnly.AddWingFatigue(1, 0.08);
+        internalOnly.SeverControlRun(ControlRunAxis.Elevator, bypassRedundancy: true);
+        internalOnly.DamageTrimTab(0, 0.5);
+        internalOnly.DamageMassBalance(AirframePartId.AileronR, 0.5);
+        internalOnly.StickEngineControls(0);
+        internalOnly.DamagePilot(severe: false);
+        internalOnly.FailEquipment(EquipmentFailureFlags.Electrical | EquipmentFailureFlags.Hydraulics);
+        Assert.False(internalOnly.IsIntact);
+        Assert.False(AirframeDamageVisualModel.HasExteriorVisualDamage(internalOnly));
+
+        // Zero allocations on hot frame check.
+        long alloc = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            for (int i = 0; i < 1000; i++)
+            {
+                _ = AirframeDamageVisualModel.HasExteriorVisualDamage(internalOnly);
+            }
+        });
+        Assert.Equal(0L, alloc);
+
+        // Any of the 11 exterior shader panels dropping below 1.0 integrity triggers exterior visuals.
+        AirframePartId[] exteriorPanels =
+        [
+            AirframePartId.WingInnerL, AirframePartId.WingOuterL,
+            AirframePartId.WingInnerR, AirframePartId.WingOuterR,
+            AirframePartId.FuselageRear, AirframePartId.Fin,
+            AirframePartId.TailplaneL, AirframePartId.TailplaneR,
+            AirframePartId.FuselageCenter, AirframePartId.FuselageFront,
+            AirframePartId.Cockpit,
+        ];
+        foreach (AirframePartId panel in exteriorPanels)
+        {
+            var panelState = new AirframeDamageState(engineCount: 1);
+            panelState.DamagePart(panel, 0.10);
+            Assert.True(AirframeDamageVisualModel.HasExteriorVisualDamage(panelState),
+                $"Exterior panel {panel} integrity < 1.0 must return true.");
+        }
+
+        // Detached part (even non-panel like Propeller0), BurningMask, and ZoneFire all return true.
+        var detached = new AirframeDamageState(engineCount: 1);
+        detached.DetachPart(AirframePartId.Propeller0);
+        Assert.True(AirframeDamageVisualModel.HasExteriorVisualDamage(detached));
+
+        var burning = new AirframeDamageState(engineCount: 1);
+        burning.IgniteEngine(0, 0.5);
+        Assert.True(AirframeDamageVisualModel.HasExteriorVisualDamage(burning));
+
+        var zoneFire = new AirframeDamageState(engineCount: 1);
+        zoneFire.IgniteZone(1, 0.4);
+        Assert.True(AirframeDamageVisualModel.HasExteriorVisualDamage(zoneFire));
+    }
 }

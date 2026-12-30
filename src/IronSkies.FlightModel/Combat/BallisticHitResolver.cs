@@ -55,6 +55,7 @@ public static class BallisticHitResolver
         int struckPart = -1;
         int struckFinHalfMask = 0;
         int struckRudderHalfMask = 0;
+        int struckControlRunMask = 0;
         for (int i = 0; i < layout.Volumes.Length; i++)
         {
             DamagePartVolume vol = layout.Volumes[i];
@@ -146,7 +147,8 @@ public static class BallisticHitResolver
             bool directIncendiary = projectile.Incendiary || projectile.Kind == AmmunitionKind.Incendiary;
             ApplyDirectVolumeDamage(
                 vol, kineticDamage, caliberMm, isExplosiveHit: false,
-                effectScale: 1.0, directIncendiary, state, ref rng, finHalf);
+                effectScale: 1.0, directIncendiary, state, ref rng,
+                ref struckControlRunMask, bestLocalHit, finHalf);
             if (penBudgetMm <= 0.1)
             {
                 break;
@@ -202,7 +204,8 @@ public static class BallisticHitResolver
                 ApplyDirectVolumeDamage(
                     vol, partLoss, caliberMm, isExplosiveHit: true,
                     effectScale: DeterministicMath.Clamp(falloff, 0.25, 1.0),
-                    blastIncendiary, state, ref rng, blastFinHalf);
+                    blastIncendiary, state, ref rng,
+                    ref struckControlRunMask, bestLocalHit, blastFinHalf);
             }
 
             // SAPHE also leaves minor residual direct hit on entry volume.
@@ -214,7 +217,8 @@ public static class BallisticHitResolver
                     : -1;
                 ApplyDirectVolumeDamage(
                     firstHitVol, 0.12, caliberMm, isExplosiveHit: true,
-                    effectScale: 1.0, incendiary: true, state, ref rng, firstFinHalf);
+                    effectScale: 1.0, incendiary: true, state, ref rng,
+                    ref struckControlRunMask, bestLocalHit, firstFinHalf);
             }
         }
 
@@ -345,6 +349,8 @@ public static class BallisticHitResolver
         bool incendiary,
         AirframeDamageState state,
         ref DeterministicRandom rng,
+        ref int struckControlRunMask,
+        Vec3 localHit,
         int finHalf = -1)
     {
         if (normalizedLoss <= 0.0)
@@ -367,6 +373,12 @@ public static class BallisticHitResolver
             state.DamagePart(vol.PartId, normalizedLoss, holeAreaM2, petalFactor);
         }
 
+        if (AirframePartHierarchy.IsControlSurface(vol.PartId))
+        {
+            ResolveControlSurfaceHingeHit(vol, normalizedLoss, isExplosiveHit, state, ref rng, finHalf);
+            return;
+        }
+
         switch (vol.PartId)
         {
             case AirframePartId.Engine0:
@@ -383,7 +395,7 @@ public static class BallisticHitResolver
                 }
                 if (normalizedLoss > 0.45 || (isExplosiveHit && normalizedLoss > 0.28))
                 {
-                    state.FailEquipment(EquipmentFailureFlags.EngineControls);
+                    state.StickEngineControls(engIdx);
                 }
                 break;
             }
@@ -421,9 +433,17 @@ public static class BallisticHitResolver
                 {
                     state.FailEquipment(EquipmentFailureFlags.Electrical | EquipmentFailureFlags.Hydraulics);
                 }
-                if (normalizedLoss > 0.55)
+                if (normalizedLoss > 0.32 || (isExplosiveHit && normalizedLoss > 0.18))
                 {
-                    state.FailEquipment(EquipmentFailureFlags.ControlCables);
+                    ResolveFuselageControlRunHit(
+                        vol, normalizedLoss, isExplosiveHit, localHit, state, ref rng, ref struckControlRunMask);
+                }
+                break;
+            case AirframePartId.FuselageRear:
+                if (normalizedLoss > 0.28 || (isExplosiveHit && normalizedLoss > 0.16))
+                {
+                    ResolveFuselageControlRunHit(
+                        vol, normalizedLoss, isExplosiveHit, localHit, state, ref rng, ref struckControlRunMask);
                 }
                 break;
             case AirframePartId.FuselageFront:
@@ -437,6 +457,12 @@ public static class BallisticHitResolver
                 {
                     state.DamagePart(AirframePartId.FlapL, normalizedLoss * 0.35);
                 }
+                if (normalizedLoss > 0.32 || (isExplosiveHit && normalizedLoss > 0.18))
+                {
+                    ResolveWingControlRunHit(
+                        ControlRunAxis.AileronL, AirframePartId.AileronL, normalizedLoss, isExplosiveHit,
+                        state, ref rng, ref struckControlRunMask);
+                }
                 if (normalizedLoss > 0.45)
                 {
                     state.FailEquipment(EquipmentFailureFlags.GunsLeft);
@@ -446,6 +472,12 @@ public static class BallisticHitResolver
                 if (normalizedLoss > 0.15)
                 {
                     state.DamagePart(AirframePartId.FlapR, normalizedLoss * 0.35);
+                }
+                if (normalizedLoss > 0.32 || (isExplosiveHit && normalizedLoss > 0.18))
+                {
+                    ResolveWingControlRunHit(
+                        ControlRunAxis.AileronR, AirframePartId.AileronR, normalizedLoss, isExplosiveHit,
+                        state, ref rng, ref struckControlRunMask);
                 }
                 if (normalizedLoss > 0.45)
                 {
@@ -465,6 +497,167 @@ public static class BallisticHitResolver
                 }
                 break;
         }
+    }
+
+    private static void ResolveControlSurfaceHingeHit(
+        in DamagePartVolume vol,
+        double normalizedLoss,
+        bool isExplosiveHit,
+        AirframeDamageState state,
+        ref DeterministicRandom rng,
+        int finHalf)
+    {
+        AirframePartId part = vol.PartId;
+        if (state.IsDetached(part))
+        {
+            return;
+        }
+
+        // On twin-fin aircraft, a hinge hit on one rudder does not jam or free-float the independent opposite rudder.
+        if (part == AirframePartId.Rudder && state.FinCount >= 2 && finHalf >= 0)
+        {
+            int otherHalf = 1 - finHalf;
+            if (state.RudderHalfIntegrity(otherHalf) > 0.45)
+            {
+                if (normalizedLoss >= 0.12 && rng.NextDouble() < (isExplosiveHit ? 0.50 : 0.30))
+                {
+                    state.DamageMassBalance(part, DeterministicMath.Clamp(normalizedLoss * 0.65, 0.10, 0.50));
+                }
+                return;
+            }
+        }
+
+        // Mass-balance horn/weight damage lowers aeroelastic flutter onset speed (Spec 0157).
+        double mbRoll = rng.NextDouble();
+        double mbThreshold = isExplosiveHit ? 0.65 : 0.42;
+        if (normalizedLoss >= 0.12 && mbRoll < mbThreshold)
+        {
+            double mbLoss = DeterministicMath.Clamp(normalizedLoss * (isExplosiveHit ? 1.85 : 1.35), 0.15, 1.0);
+            state.DamageMassBalance(part, mbLoss);
+        }
+
+        // Independent trim-tab hit (separate from primary cables/bellcrank).
+        int trimAxis = part switch
+        {
+            AirframePartId.ElevatorL or AirframePartId.ElevatorR => 0,
+            AirframePartId.AileronL or AirframePartId.AileronR => 1,
+            AirframePartId.Rudder => 2,
+            _ => -1,
+        };
+        if (trimAxis >= 0 && normalizedLoss >= 0.18 && rng.NextDouble() < 0.28)
+        {
+            state.DamageTrimTab(trimAxis, DeterministicMath.Clamp(normalizedLoss * 1.4, 0.25, 1.0));
+        }
+
+        // Medium/heavy hinge/bellcrank hit deterministically selects Restricted, Jammed (at impact deflection), or FreeFloat.
+        if (normalizedLoss < 0.14 && !isExplosiveHit)
+        {
+            return;
+        }
+        if (state.IsJammed(part))
+        {
+            return;
+        }
+
+        double hingeRoll = rng.NextDouble();
+        bool isFlap = part is AirframePartId.FlapL or AirframePartId.FlapR;
+        bool isPushrod = state.LinkageKind == ControlLinkageKind.Pushrod;
+        double jamProb = isFlap ? 0.62 : (isPushrod ? 0.56 : 0.48);
+        double restrictEnd = isFlap ? 0.88 : 0.78;
+        double impactDeflection = state.CurrentSurfaceDeflection(part);
+
+        if (hingeRoll < jamProb)
+        {
+            state.JamPart(part, impactDeflection);
+        }
+        else if (hingeRoll < restrictEnd && !state.IsFreeFloating(part))
+        {
+            double cap = DeterministicMath.Clamp(0.72 - normalizedLoss * 0.60, 0.28, 0.70);
+            state.RestrictPart(part, cap);
+        }
+        else
+        {
+            state.SetFreeFloating(part);
+        }
+    }
+
+    private static void ResolveFuselageControlRunHit(
+        in DamagePartVolume vol,
+        double normalizedLoss,
+        bool isExplosiveHit,
+        Vec3 localHit,
+        AirframeDamageState state,
+        ref DeterministicRandom rng,
+        ref int struckControlRunMask)
+    {
+        // Route spatially: dorsal/upper fuselage hits bias rudder cables; mid/lower bias elevator runs.
+        double relZ = localHit.Z - vol.CenterBody.Z;
+        ControlRunAxis axis = relZ < -0.15 * vol.HalfExtentsBody.Z
+            ? ControlRunAxis.Rudder
+            : (relZ > 0.15 * vol.HalfExtentsBody.Z
+                ? ControlRunAxis.Elevator
+                : (rng.NextDouble() < 0.55 ? ControlRunAxis.Elevator : ControlRunAxis.Rudder));
+
+        int bit = 1 << (int)axis;
+        if ((struckControlRunMask & bit) != 0)
+        {
+            return;
+        }
+        struckControlRunMask |= bit;
+
+        double severity = normalizedLoss + (isExplosiveHit ? 0.18 : 0.0);
+        AirframePartId refPart = axis == ControlRunAxis.Elevator ? AirframePartId.ElevatorL : AirframePartId.Rudder;
+        double currentDefl = state.CurrentSurfaceDeflection(refPart);
+        ControlLinkageState effect = SelectLinkageHitEffect(severity, state.LinkageKind, ref rng);
+        double cap = DeterministicMath.Clamp(0.75 - severity * 0.50, 0.30, 0.70);
+        state.HitControlRun(axis, effect, currentDefl, cap);
+    }
+
+    private static void ResolveWingControlRunHit(
+        ControlRunAxis axis,
+        AirframePartId surfacePart,
+        double normalizedLoss,
+        bool isExplosiveHit,
+        AirframeDamageState state,
+        ref DeterministicRandom rng,
+        ref int struckControlRunMask)
+    {
+        int bit = 1 << (int)axis;
+        if ((struckControlRunMask & bit) != 0)
+        {
+            return;
+        }
+        struckControlRunMask |= bit;
+
+        double severity = normalizedLoss + (isExplosiveHit ? 0.15 : 0.0);
+        double currentDefl = state.CurrentSurfaceDeflection(surfacePart);
+        ControlLinkageState effect = SelectLinkageHitEffect(severity, state.LinkageKind, ref rng);
+        double cap = DeterministicMath.Clamp(0.75 - severity * 0.50, 0.30, 0.70);
+        state.HitControlRun(axis, effect, currentDefl, cap);
+    }
+
+    private static ControlLinkageState SelectLinkageHitEffect(
+        double severity, ControlLinkageKind linkageKind, ref DeterministicRandom rng)
+    {
+        double roll = rng.NextDouble();
+        if (severity >= 0.48)
+        {
+            // Heavy hit: pushrods can jam on bend, cables cleanly sever.
+            return linkageKind == ControlLinkageKind.Pushrod && roll < 0.35
+                ? ControlLinkageState.Jammed
+                : ControlLinkageState.Severed;
+        }
+        if (severity >= 0.30)
+        {
+            double severCut = linkageKind == ControlLinkageKind.Cable ? 0.55 : 0.38;
+            double jamCut = linkageKind == ControlLinkageKind.Pushrod ? 0.78 : 0.70;
+            if (roll < severCut)
+            {
+                return ControlLinkageState.Severed;
+            }
+            return roll < jamCut ? ControlLinkageState.Jammed : ControlLinkageState.Restricted;
+        }
+        return ControlLinkageState.Restricted;
     }
 
     private static bool IntersectSegmentAabb(
