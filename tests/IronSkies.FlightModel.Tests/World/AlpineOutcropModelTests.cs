@@ -33,15 +33,20 @@ public sealed class AlpineOutcropModelTests
             in tatras, in tatrasPal, elevMeters: 2350.0, sinSlope: 0.42, laplacianMeters: 6.5, cellMaxSlopeSin: 0.65, hash: 0x101u);
         Assert.True(tooth.Valid);
         Assert.Equal(AlpineOutcropArchetype.RidgeTooth, tooth.Archetype);
-        Assert.InRange(tooth.ScaleY, 5.0, 11.0);
+        Assert.InRange(tooth.ScaleY, 9.0, 20.0);
 
-        // 2. Sheer cliff in High Tatras (granodiorite, StrataPreference=0) -> CliffButtress (8–18 m)
+        // 2. Sheer cliff in High Tatras (granodiorite, StrataPreference=0) -> CliffButtress
         AlpineOutcropCandidate buttress = AlpineOutcropModel.EvaluateCandidate(
             in tatras, in tatrasPal, elevMeters: 2050.0, sinSlope: 0.72, laplacianMeters: 0.2, cellMaxSlopeSin: 0.75, hash: 0x202u);
         Assert.True(buttress.Valid);
         Assert.Equal(AlpineOutcropArchetype.CliffButtress, buttress.Archetype);
-        Assert.InRange(buttress.ScaleY, 8.0, 18.0);
-        Assert.True(buttress.EmbedInwardMeters > 2.0);
+        Assert.InRange(buttress.ScaleY, 12.0, 26.0);
+        Assert.True(buttress.EmbedInwardMeters > 1.0);
+
+        // Sub-treeline forested slope rejects outcrops (no white rocks inside green valley forest).
+        AlpineOutcropCandidate forestedSlope = AlpineOutcropModel.EvaluateCandidate(
+            in tatras, in tatrasPal, elevMeters: 1300.0, sinSlope: 0.56, laplacianMeters: 0.0, cellMaxSlopeSin: 0.58, hash: 0x202u, clusterDensity: 0.85, inForest: true);
+        Assert.False(forestedSlope.Valid);
 
         // 3. Sheer calcareous cliff in Dolomites (StrataPreference=0.88) -> heavily favors StratifiedLedge
         AlpineTreelineProfile dolomites = AlpineTreelineModel.ResolveProfile(11.765, 46.555);
@@ -62,21 +67,21 @@ public sealed class AlpineOutcropModelTests
             in tatras, in tatrasPal, elevMeters: 1750.0, sinSlope: 0.44, laplacianMeters: -2.4, cellMaxSlopeSin: 0.62, hash: 0x303u);
         Assert.True(boulder.Valid);
         Assert.Equal(AlpineOutcropArchetype.TalusBoulder, boulder.Archetype);
-        Assert.InRange(boulder.ScaleX, 1.2, 6.0);
+        Assert.InRange(boulder.ScaleX, 1.2, 6.2);
         Assert.True(boulder.AlbedoLinearR > tatrasPal.PrimaryLinearR * 1.2); // paler scree vs dark rock!
 
-        // 5. Scottish Highlands rocky flank -> MoorCrag (3–7 m dark volcanic rock)
+        // 5. Scottish Highlands rocky flank -> MoorCrag (broad low-slung dark volcanic outcrop)
         AlpineTreelineProfile scotland = AlpineTreelineModel.ResolveProfile(-5.070, 56.670);
         ref readonly AlpineLithologyPalette scotPal = ref AlpineOutcropModel.GetPalette(scotland.Range);
         int moorCount = 0;
         for (uint h = 0; h < 100; h++)
         {
             AlpineOutcropCandidate c = AlpineOutcropModel.EvaluateCandidate(
-                in scotland, in scotPal, elevMeters: 620.0, sinSlope: 0.42, laplacianMeters: 0.4, cellMaxSlopeSin: 0.44, hash: h * 1103515245u + 9u);
+                in scotland, in scotPal, elevMeters: 620.0, sinSlope: 0.45, laplacianMeters: 0.4, cellMaxSlopeSin: 0.48, hash: h * 1103515245u + 9u);
             if (c.Valid && c.Archetype == AlpineOutcropArchetype.MoorCrag) moorCount++;
         }
-        Assert.True(moorCount >= 35);
-        Assert.True(scotPal.PrimaryLinearR < 0.06); // dark charcoal volcanic rock
+        Assert.True(moorCount >= 40);
+        Assert.True(scotPal.PrimaryLinearR < 0.08); // dark charcoal volcanic rock
     }
 
     [Fact]

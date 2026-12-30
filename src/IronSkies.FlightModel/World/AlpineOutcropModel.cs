@@ -121,24 +121,27 @@ public struct CachedAlpineOutcropCell
 public static class AlpineOutcropModel
 {
     public const int ArchetypeCount = 5;
-    public const double CellSizeMeters = 144.0;
-    public const int GridRadiusCells = 31; // 63 x 63 window (~4,464 m radius), fits 64 x 64 cache cleanly
-    public const double MaxRingRadiusMeters = 4464.0;
+    public const double CellSizeMeters = 192.0;
+    public const int GridRadiusCells = 31; // 63 x 63 window (~5,952 m radius), fits 64 x 64 cache cleanly
+    public const double MaxRingRadiusMeters = 5952.0;
     public const double MaxNearShadowRadiusMeters = 1200.0;
     public const int MaxNearShadowInstances = 256;
 
-    /// <summary>Minimum slope (<c>sin(31.3°) ≈ 0.52</c>) for cliff buttresses and stratified ledges.</summary>
+    /// <summary>Minimum slope (<c>sin(31.3°) ≈ 0.52</c>) for bare alpine cliff buttresses and stratified ledges.</summary>
     public const double CliffMinSlopeSin = 0.52;
+
+    /// <summary>Stricter cliff slope (<c>sin(41.3°) ≈ 0.66</c>) required to break through below timberline.</summary>
+    public const double SubTreelineCliffMinSlopeSin = 0.66;
 
     /// <summary>Talus boulder slope band (<c>18°..36°</c>, <c>sin 0.309..0.588</c>).</summary>
     public const double TalusMinSlopeSin = 0.309;
     public const double TalusMaxSlopeSin = 0.588;
 
     /// <summary>Minimum Laplacian convexity (m over 28 m 5-tap stencil) for summit/arête ridge teeth.</summary>
-    public const double RidgeMinConvexityMeters = 3.2;
+    public const double RidgeMinConvexityMeters = 1.8;
 
-    /// <summary>Minimum slope (<c>sin(20°) ≈ 0.34</c>) for moorland / sub-alpine rock crags.</summary>
-    public const double MoorCragMinSlopeSin = 0.34;
+    /// <summary>Minimum slope (<c>sin(24.8°) ≈ 0.42</c>) for moorland / sub-alpine rock crags.</summary>
+    public const double MoorCragMinSlopeSin = 0.42;
 
     /// <summary>High-altitude camera ceiling where outcrops begin fading out above surrounding mountain relief.</summary>
     public const double FadeStartAglMeters = 3800.0;
@@ -162,9 +165,9 @@ public static class AlpineOutcropModel
         // CarpathiansFagaras: weathered olive/charcoal schist & cool grey granite, pale-grey scree
         new(AlpineRangeId.CarpathiansFagaras,     0.119, 0.125, 0.119, 0.235, 0.244, 0.235, 0.35, 1400.0, true),
         // NorwegianFjordsScandes: very dark charcoal-slate gneiss & gabbro, pale cool-grey scree
-        new(AlpineRangeId.NorwegianFjordsScandes, 0.055, 0.059, 0.073, 0.214, 0.235, 0.254, 0.08,  120.0, true),
+        new(AlpineRangeId.NorwegianFjordsScandes, 0.068, 0.068, 0.066, 0.214, 0.235, 0.254, 0.08,  120.0, true),
         // ScottishHighlands: dark weathered charcoal-slate / volcanic rhyolite, dark-grey scree
-        new(AlpineRangeId.ScottishHighlands,      0.047, 0.043, 0.051, 0.107, 0.100, 0.107, 0.20,  220.0, true),
+        new(AlpineRangeId.ScottishHighlands,      0.062, 0.058, 0.056, 0.107, 0.100, 0.107, 0.20,  260.0, true),
         // DinaricBalkanKarst: bright sun-bleached chalky karst limestone & pale silver scree
         new(AlpineRangeId.DinaricBalkanKarst,     0.418, 0.405, 0.368, 0.462, 0.462, 0.433, 0.75,  700.0, false),
         // HighAtlas: deep chocolate-maroon volcanic & terracotta-ochre rilled sedimentary rock
@@ -206,12 +209,12 @@ public static class AlpineOutcropModel
             MaxStratifiedLedges: 400,
             MaxMoorCrags: 250,
             MaxBoulders: 1600,
-            ButtressFadeStartM: 2100.0,
-            ButtressFadeEndM: 2900.0,
-            CragFadeStartM: 1800.0,
-            CragFadeEndM: 2550.0,
-            BoulderFadeStartM: 1000.0,
-            BoulderFadeEndM: 1450.0,
+            ButtressFadeStartM: 2600.0,
+            ButtressFadeEndM: 3500.0,
+            CragFadeStartM: 2300.0,
+            CragFadeEndM: 3200.0,
+            BoulderFadeStartM: 950.0,
+            BoulderFadeEndM: 1400.0,
             CastNearButtressShadows: false),
 
         GraphicsQualityPreset.High => new AlpineOutcropQualityBudget(
@@ -221,12 +224,12 @@ public static class AlpineOutcropModel
             MaxStratifiedLedges: 700,
             MaxMoorCrags: 450,
             MaxBoulders: 3000,
-            ButtressFadeStartM: 2800.0,
-            ButtressFadeEndM: 3700.0,
-            CragFadeStartM: 2400.0,
-            CragFadeEndM: 3300.0,
-            BoulderFadeStartM: 1300.0,
-            BoulderFadeEndM: 1850.0,
+            ButtressFadeStartM: 3800.0,
+            ButtressFadeEndM: 5000.0,
+            CragFadeStartM: 3400.0,
+            CragFadeEndM: 4600.0,
+            BoulderFadeStartM: 1250.0,
+            BoulderFadeEndM: 1750.0,
             CastNearButtressShadows: false),
 
         _ => new AlpineOutcropQualityBudget(
@@ -236,12 +239,12 @@ public static class AlpineOutcropModel
             MaxStratifiedLedges: 800,
             MaxMoorCrags: 500,
             MaxBoulders: 4000,
-            ButtressFadeStartM: 3300.0,
-            ButtressFadeEndM: 4350.0,
-            CragFadeStartM: 2800.0,
-            CragFadeEndM: 3900.0,
-            BoulderFadeStartM: 1400.0,
-            BoulderFadeEndM: 1950.0,
+            ButtressFadeStartM: 4800.0,
+            ButtressFadeEndM: 6100.0,
+            CragFadeStartM: 4400.0,
+            CragFadeEndM: 5800.0,
+            BoulderFadeStartM: 1350.0,
+            BoulderFadeEndM: 1900.0,
             CastNearButtressShadows: true),
     };
 
@@ -359,8 +362,23 @@ public static class AlpineOutcropModel
     }
 
     /// <summary>
+    /// Coherent 2-octave geological cluster density (<c>[0..1]</c>) at world metres
+    /// (<paramref name="eastM"/>, <paramref name="northM"/>), grouping cliff buttresses,
+    /// moor crags, and scree fans into realistic rocky rib bands instead of uniform speckles (0 B).
+    /// </summary>
+    public static double ComputeClusterDensity(double eastM, double northM)
+    {
+        double macro = SmoothValueNoise(eastM * (1.0 / 190.0), northM * (1.0 / 190.0), 0x1A2Bu);
+        // Rotated 2nd octave (~37 deg) breaks axis alignment into natural diagonal rock ribs.
+        double rx = eastM * 0.80 - northM * 0.60;
+        double rn = eastM * 0.60 + northM * 0.80;
+        double detail = SmoothValueNoise(rx * (1.0 / 68.0), rn * (1.0 / 68.0), 0x6C4Fu);
+        return DeterministicMath.Clamp(macro * 0.68 + detail * 0.32, 0.0, 1.0);
+    }
+
+    /// <summary>
     /// Classifies a terrain sample into one of the 5 angular rock outcrop archetypes (or rejects it),
-    /// computing realistic dimensions, cliff-embedding depth, orientation, and regional linear albedo.
+    /// enforcing strict above-treeline / sheer-cliff gating and geological cluster coherence.
     /// </summary>
     public static AlpineOutcropCandidate EvaluateCandidate(
         in AlpineTreelineProfile treeline,
@@ -369,7 +387,9 @@ public static class AlpineOutcropModel
         double sinSlope,
         double laplacianMeters,
         double cellMaxSlopeSin,
-        uint hash)
+        uint hash,
+        double clusterDensity = 0.72,
+        bool inForest = false)
     {
         if (!double.IsFinite(elevMeters) || !double.IsFinite(sinSlope) || !double.IsFinite(laplacianMeters))
         {
@@ -377,38 +397,52 @@ public static class AlpineOutcropModel
         }
 
         double safeSlope = DeterministicMath.Clamp(sinSlope, 0.0, 1.0);
+        double cluster = DeterministicMath.Clamp(clusterDensity, 0.0, 1.0);
         double r0 = Hash01(hash);
         double r1 = Hash01(Mix(hash, 0x1F3Du));
         double r2 = Hash01(Mix(hash, 0x4A7Bu));
         double r3 = Hash01(Mix(hash, 0x7E21u));
         double r4 = Hash01(Mix(hash, 0x9C53u));
 
-        bool bareOrAlpine = elevMeters >= treeline.TimberlineMeters - 120.0
+        bool isTreelessUpland = palette.Range is AlpineRangeId.ScottishHighlands or AlpineRangeId.NorwegianFjordsScandes;
+        bool aboveTreeline = elevMeters >= treeline.TimberlineMeters - 30.0
             || treeline.OasisOnlyValleyForest
-            || palette.Range is AlpineRangeId.ScottishHighlands or AlpineRangeId.NorwegianFjordsScandes;
+            || (isTreelessUpland && elevMeters >= palette.CragElevationFloorMeters);
 
-        // 1. Sharp bare summit crests & rocky arêtes -> RidgeTooth (5–11 m jagged spire/tooth).
-        if (laplacianMeters >= RidgeMinConvexityMeters
-            && elevMeters >= palette.CragElevationFloorMeters
-            && (safeSlope >= 0.26 || laplacianMeters >= 5.5)
-            && bareOrAlpine)
+        // Below timberline on forested alpine slopes, NEVER scatter outcrops unless truly sheer bare cliff (>41°).
+        if (!aboveTreeline)
         {
-            if (r0 > 0.78)
+            if (inForest || safeSlope < SubTreelineCliffMinSlopeSin || elevMeters < palette.CragElevationFloorMeters * 0.78)
+            {
+                return default;
+            }
+        }
+
+        // 1. Sharp bare alpine summit crests & rocky arêtes -> RidgeTooth (9–18 m jagged skyline spire).
+        if (aboveTreeline
+            && !inForest
+            && laplacianMeters >= RidgeMinConvexityMeters
+            && elevMeters >= palette.CragElevationFloorMeters
+            && (safeSlope >= 0.25 || laplacianMeters >= 3.0)
+            && cluster >= 0.40)
+        {
+            if (r0 > 0.85)
             {
                 return default;
             }
 
-            double h = 5.0 + 6.0 * r1;
-            double w = h * (0.72 + 0.38 * r2);
-            double d = h * (0.62 + 0.34 * r3);
+            double crestBoost = DeterministicMath.Clamp((laplacianMeters - RidgeMinConvexityMeters) / 5.0, 0.0, 1.0);
+            double h = 9.0 + 7.5 * r1 + 3.0 * crestBoost;
+            double w = h * (1.15 + 0.45 * r2);
+            double d = h * (0.95 + 0.38 * r3);
             double yaw = r4 * DeterministicMath.TwoPi;
             return BuildCandidate(
                 AlpineOutcropArchetype.RidgeTooth,
                 in palette,
                 useTalusTint: false,
                 scaleX: w, scaleY: h, scaleZ: d,
-                embedInwardM: w * 0.08,
-                embedDownM: h * 0.24,
+                embedInwardM: d * 0.04,
+                embedDownM: h * 0.16,
                 yawRad: yaw,
                 normalTiltWeight: 0.10,
                 strataLevel: palette.StrataPreference >= 0.60 ? 2 : 0,
@@ -416,113 +450,141 @@ public static class AlpineOutcropModel
                 toneJitter: (r3 - 0.5) * 0.22);
         }
 
-        // 2. Steep bare cliff walls (sin_slope > 0.52) -> StratifiedLedge or CliffButtress.
-        if (safeSlope >= CliffMinSlopeSin && elevMeters >= palette.CragElevationFloorMeters * 0.85)
+        // 2. Steep bare cliff walls (sin_slope >= 0.52 above treeline, >= 0.66 below) -> StratifiedLedge or CliffButtress.
+        double requiredCliffSlope = aboveTreeline ? CliffMinSlopeSin : SubTreelineCliffMinSlopeSin;
+        double minCliffCluster = safeSlope >= 0.68 ? 0.46 : 0.56;
+        if (safeSlope >= requiredCliffSlope
+            && !inForest
+            && cluster >= minCliffCluster
+            && elevMeters >= palette.CragElevationFloorMeters * 0.85)
         {
             bool chooseStratified = palette.StrataPreference > 0.05 && r0 < palette.StrataPreference;
+            double steepBoost = DeterministicMath.Clamp((safeSlope - CliffMinSlopeSin) / 0.30, 0.0, 1.0);
             if (chooseStratified)
             {
-                // StratifiedLedge (7–15 m horizontally stepped calcareous slab/buttress).
-                double w = 7.5 + 7.5 * r1;
-                double h = 6.5 + 6.5 * r2;
-                double d = 5.5 + 5.0 * r3;
-                double yawJitter = (r4 - 0.5) * 0.55; // keep ledges facing outward with slight dihedral angle
+                // Broad monumental 3-tier calcareous bastion (16–32 m wide × 10–19 m tall) merging into wall.
+                double w = 16.0 + 14.0 * r1 + 4.0 * steepBoost;
+                double h = 10.0 + 8.5 * r2 + 2.5 * steepBoost;
+                double d = 10.0 + 7.5 * r3;
+                double yawJitter = (r4 - 0.5) * 0.42;
                 return BuildCandidate(
                     AlpineOutcropArchetype.StratifiedLedge,
                     in palette,
                     useTalusTint: false,
                     scaleX: w, scaleY: h, scaleZ: d,
-                    embedInwardM: d * 0.44,
-                    embedDownM: h * 0.22,
+                    embedInwardM: d * 0.14,
+                    embedDownM: h * 0.16,
                     yawRad: yawJitter,
-                    normalTiltWeight: 0.14,
+                    normalTiltWeight: 0.28,
                     strataLevel: 4,
                     seed01: r0,
                     toneJitter: (r2 - 0.5) * 0.20);
             }
             else
             {
-                // CliffButtress (8–18 m angular vertical/diagonal jagged cliff rib, embedded 45%).
-                double h = 8.0 + 10.0 * r1;
-                double w = 5.5 + 6.5 * r2;
-                double d = 5.0 + 5.5 * r3;
-                double yawJitter = (r4 - 0.5) * 0.72;
+                // Broad angular cliff-rib bastion (15–28 m wide × 12–22 m tall, tilted 36% flush into cliff!).
+                double w = 15.0 + 13.0 * r2 + 3.0 * steepBoost;
+                double h = 12.0 + 9.5 * r1 + 3.0 * steepBoost;
+                double d = 10.0 + 7.5 * r3;
+                double yawJitter = (r4 - 0.5) * 0.55;
                 int strata = palette.StrataPreference >= 0.55 ? 3 : (palette.StrataPreference >= 0.25 ? 1 : 0);
                 return BuildCandidate(
                     AlpineOutcropArchetype.CliffButtress,
                     in palette,
                     useTalusTint: false,
                     scaleX: w, scaleY: h, scaleZ: d,
-                    embedInwardM: d * 0.45,
-                    embedDownM: h * 0.20,
+                    embedInwardM: d * 0.14,
+                    embedDownM: h * 0.16,
                     yawRad: yawJitter,
-                    normalTiltWeight: 0.18,
+                    normalTiltWeight: 0.36,
                     strataLevel: strata,
                     seed01: r0,
-                    toneJitter: (r2 - 0.5) * 0.24);
+                    toneJitter: (r2 - 0.5) * 0.22);
             }
         }
 
-        // 3. Concave / foot-of-cliff talus aprons (18–36°) -> TalusBoulder (1.5–4.5 m angular blocks).
-        bool nearSteepCliff = cellMaxSlopeSin >= 0.46 || laplacianMeters <= -1.2;
-        if (safeSlope >= TalusMinSlopeSin && safeSlope <= TalusMaxSlopeSin
-            && laplacianMeters <= 1.2
+        // 3. Concave / cliff-base scree aprons (18–36°) strictly above treeline -> TalusBoulder (1.5–4.5 m).
+        bool nearSteepCliff = cellMaxSlopeSin >= 0.52 || laplacianMeters <= -0.8;
+        if (aboveTreeline
+            && !inForest
+            && safeSlope >= TalusMinSlopeSin && safeSlope <= TalusMaxSlopeSin
+            && laplacianMeters <= 0.8
             && nearSteepCliff
-            && elevMeters >= palette.CragElevationFloorMeters * 0.75
-            && bareOrAlpine)
+            && cluster >= 0.52
+            && elevMeters >= palette.CragElevationFloorMeters * 0.85)
         {
-            // Keep rocky moorland slopes from becoming 100% boulders; let MoorCrag claim a share.
-            bool allowMoorHere = palette.EnableMoorCrags && safeSlope >= MoorCragMinSlopeSin && r0 < 0.36;
+            bool allowMoorHere = palette.EnableMoorCrags && safeSlope >= MoorCragMinSlopeSin && r0 < 0.55;
             if (!allowMoorHere)
             {
-                double size = 1.5 + 3.0 * (r1 * r1 * 0.65 + r1 * 0.35);
-                double sx = size * (0.85 + 0.45 * r2);
-                double sy = size * (0.62 + 0.36 * r3);
-                double sz = size * (0.80 + 0.40 * r4);
+                double size = 1.6 + 2.9 * (r1 * r1 * 0.60 + r1 * 0.40);
+                double sx = size * (0.95 + 0.45 * r2);
+                double sy = size * (0.60 + 0.34 * r3);
+                double sz = size * (0.85 + 0.40 * r4);
                 return BuildCandidate(
                     AlpineOutcropArchetype.TalusBoulder,
                     in palette,
                     useTalusTint: true,
                     scaleX: sx, scaleY: sy, scaleZ: sz,
                     embedInwardM: 0.0,
-                    embedDownM: sy * 0.30,
+                    embedDownM: sy * 0.25,
                     yawRad: r4 * DeterministicMath.TwoPi,
                     normalTiltWeight: 0.55,
                     strataLevel: palette.StrataPreference >= 0.60 ? 1 : 0,
                     seed01: r0,
-                    toneJitter: (r2 - 0.5) * 0.26);
+                    toneJitter: (r2 - 0.5) * 0.24);
             }
         }
 
-        // 4. Steep rocky Scottish / Norwegian / sub-alpine flanks -> MoorCrag (3–7 m angular dark outcrops).
-        if (safeSlope >= MoorCragMinSlopeSin
-            && elevMeters >= palette.CragElevationFloorMeters * 0.90
-            && (palette.EnableMoorCrags || elevMeters >= treeline.TimberlineMeters - 80.0))
+        // 4. Steep rocky Scottish / Norwegian / sub-alpine crag bands -> low-slung broad MoorCrag slabs.
+        if (aboveTreeline
+            && !inForest
+            && safeSlope >= MoorCragMinSlopeSin
+            && cluster >= 0.60
+            && elevMeters >= palette.CragElevationFloorMeters
+            && (palette.EnableMoorCrags || elevMeters >= treeline.TimberlineMeters + 20.0))
         {
-            if (r0 > (palette.EnableMoorCrags ? 0.62 : 0.34))
+            if (r0 > (palette.EnableMoorCrags ? 0.78 : 0.42))
             {
                 return default;
             }
 
-            double h = 3.0 + 4.0 * r1;
-            double w = h * (1.05 + 0.45 * r2);
-            double d = h * (0.85 + 0.40 * r3);
-            double yawJitter = (r4 - 0.5) * 1.15;
+            double h = 4.2 + 4.3 * r1;
+            double w = h * (2.10 + 0.75 * r2); // broad low-slung bedrock crag band, never a narrow peg!
+            double d = h * (1.65 + 0.55 * r3);
+            double yawJitter = (r4 - 0.5) * 0.85;
             return BuildCandidate(
                 AlpineOutcropArchetype.MoorCrag,
                 in palette,
                 useTalusTint: false,
                 scaleX: w, scaleY: h, scaleZ: d,
-                embedInwardM: d * 0.30,
-                embedDownM: h * 0.28,
+                embedInwardM: d * 0.14,
+                embedDownM: h * 0.22,
                 yawRad: yawJitter,
-                normalTiltWeight: 0.32,
+                normalTiltWeight: 0.48,
                 strataLevel: palette.StrataPreference >= 0.55 ? 2 : 0,
                 seed01: r0,
-                toneJitter: (r3 - 0.5) * 0.22);
+                toneJitter: (r3 - 0.5) * 0.20);
         }
 
         return default;
+    }
+
+    private static double SmoothValueNoise(double x, double y, uint salt)
+    {
+        int ix = (int)DeterministicMath.Floor(x);
+        int iy = (int)DeterministicMath.Floor(y);
+        double fx = x - ix;
+        double fy = y - iy;
+        double ux = fx * fx * (3.0 - 2.0 * fx);
+        double uy = fy * fy * (3.0 - 2.0 * fy);
+
+        double a = Hash01(HashCell(ix, iy, salt));
+        double b = Hash01(HashCell(ix + 1, iy, salt));
+        double c = Hash01(HashCell(ix, iy + 1, salt));
+        double d = Hash01(HashCell(ix + 1, iy + 1, salt));
+        double top = a + (b - a) * ux;
+        double bot = c + (d - c) * ux;
+        return top + (bot - top) * uy;
     }
 
     private static AlpineOutcropCandidate BuildCandidate(
@@ -588,7 +650,7 @@ public sealed class AlpineOutcropCellCache
     public const int GridSide = 64; // strictly > 63 (2 * GridRadiusCells + 1), zero ring collisions
     public const int GridMask = GridSide - 1;
     public const int TotalSlots = GridSide * GridSide;
-    public const int MaxItemsPerCell = 8;
+    public const int MaxItemsPerCell = 14;
 
     private readonly CachedAlpineOutcropCell[] _cells = new CachedAlpineOutcropCell[TotalSlots];
     private readonly CachedAlpineOutcropItem[] _items = new CachedAlpineOutcropItem[TotalSlots * MaxItemsPerCell];
