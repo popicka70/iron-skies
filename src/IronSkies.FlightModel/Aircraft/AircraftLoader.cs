@@ -224,6 +224,9 @@ public static class AircraftLoader
             CnP = dto.CnP,
             CnPPerCl = dto.CnPPerCl,
             CnAileronPerRad = dto.CnAileronPerRad,
+            CmaWingBody = dto.CmaWingBody,
+            CnbFuselage = dto.CnbFuselage,
+            FinCount = dto.FinCount,
             AileronStiffeningQPa = dto.AileronStiffeningQPa,
             ElevatorStiffeningQPa = dto.ElevatorStiffeningQPa,
             RudderStiffeningQPa = dto.RudderStiffeningQPa,
@@ -677,6 +680,9 @@ internal sealed class AircraftDto
     public double CnP { get; init; }
     public double CnPPerCl { get; init; }
     public double CnAileronPerRad { get; init; }
+    public double? CmaWingBody { get; init; }
+    public double? CnbFuselage { get; init; }
+    public int FinCount { get; init; }
     public double AileronStiffeningQPa { get; init; }
     public double ElevatorStiffeningQPa { get; init; }
     public double RudderStiffeningQPa { get; init; }

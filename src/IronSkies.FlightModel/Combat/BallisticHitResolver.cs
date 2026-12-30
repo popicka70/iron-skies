@@ -51,7 +51,10 @@ public static class BallisticHitResolver
 
         // First pass: locate earliest skin entry and apply kinetic trace in array order.
         // Several volumes of one part stand next to each other; a round spends armour on the part and damages it once.
+        // Twin-fin aircraft (state.FinCount >= 2) track independent port/starboard fin halves.
         int struckPart = -1;
+        int struckFinHalfMask = 0;
+        int struckRudderHalfMask = 0;
         for (int i = 0; i < layout.Volumes.Length; i++)
         {
             DamagePartVolume vol = layout.Volumes[i];
@@ -73,11 +76,35 @@ public static class BallisticHitResolver
                 firstHitVol = vol;
             }
             anyHit = true;
-            if ((int)vol.PartId == struckPart)
+            int finHalf = -1;
+            if (state.FinCount >= 2 && (vol.PartId == AirframePartId.Fin || vol.PartId == AirframePartId.Rudder))
             {
-                continue;
+                finHalf = vol.CenterBody.Y < 0.0 ? 0 : 1;
+                if (vol.PartId == AirframePartId.Fin)
+                {
+                    if ((struckFinHalfMask & (1 << finHalf)) != 0)
+                    {
+                        continue;
+                    }
+                    struckFinHalfMask |= 1 << finHalf;
+                }
+                else
+                {
+                    if ((struckRudderHalfMask & (1 << finHalf)) != 0)
+                    {
+                        continue;
+                    }
+                    struckRudderHalfMask |= 1 << finHalf;
+                }
             }
-            struckPart = (int)vol.PartId;
+            else
+            {
+                if ((int)vol.PartId == struckPart)
+                {
+                    continue;
+                }
+                struckPart = (int)vol.PartId;
+            }
 
             if (isExplosive && projectile.Kind != AmmunitionKind.SemiArmorPiercingIncendiary)
             {
@@ -89,7 +116,18 @@ public static class BallisticHitResolver
             if (cosTheta < RicochetCosThreshold && vol.ArmorMmRha >= 3.0)
             {
                 // Oblique ricochet imparts only minor skin grazing damage.
-                state.DamagePart(vol.PartId, 0.03);
+                if (finHalf >= 0 && vol.PartId == AirframePartId.Fin)
+                {
+                    state.DamageFinHalf(finHalf, 0.03, holeAreaM2: 0.0005, petalFactor: 1.0);
+                }
+                else if (finHalf >= 0 && vol.PartId == AirframePartId.Rudder)
+                {
+                    state.DamageRudderHalf(finHalf, 0.03, holeAreaM2: 0.0005, petalFactor: 1.0);
+                }
+                else
+                {
+                    state.DamagePart(vol.PartId, 0.03, holeAreaM2: 0.0005, petalFactor: 1.0);
+                }
                 penBudgetMm *= 0.25;
                 continue;
             }
@@ -108,7 +146,7 @@ public static class BallisticHitResolver
             bool directIncendiary = projectile.Incendiary || projectile.Kind == AmmunitionKind.Incendiary;
             ApplyDirectVolumeDamage(
                 vol, kineticDamage, caliberMm, isExplosiveHit: false,
-                effectScale: 1.0, directIncendiary, state, ref rng);
+                effectScale: 1.0, directIncendiary, state, ref rng, finHalf);
             if (penBudgetMm <= 0.1)
             {
                 break;
@@ -141,12 +179,17 @@ public static class BallisticHitResolver
                     continue;
                 }
 
+                bool independentFinHalf = state.FinCount >= 2
+                    && (vol.PartId == AirframePartId.Fin || vol.PartId == AirframePartId.Rudder);
                 double dist = DistanceToAabb(bestLocalHit, vol.CenterBody, vol.HalfExtentsBody);
-                while (i + 1 < layout.Volumes.Length && layout.Volumes[i + 1].PartId == vol.PartId)
+                if (!independentFinHalf)
                 {
-                    i++;
-                    dist = DeterministicMath.Min(dist, DistanceToAabb(
-                        bestLocalHit, layout.Volumes[i].CenterBody, layout.Volumes[i].HalfExtentsBody));
+                    while (i + 1 < layout.Volumes.Length && layout.Volumes[i + 1].PartId == vol.PartId)
+                    {
+                        i++;
+                        dist = DeterministicMath.Min(dist, DistanceToAabb(
+                            bestLocalHit, layout.Volumes[i].CenterBody, layout.Volumes[i].HalfExtentsBody));
+                    }
                 }
                 if (dist > blastRadius)
                 {
@@ -155,18 +198,23 @@ public static class BallisticHitResolver
 
                 double falloff = 1.0 - dist / blastRadius;
                 double partLoss = (blastStrength * falloff) / DeterministicMath.Max(20.0, vol.StructuralHp);
+                int blastFinHalf = independentFinHalf ? (vol.CenterBody.Y < 0.0 ? 0 : 1) : -1;
                 ApplyDirectVolumeDamage(
                     vol, partLoss, caliberMm, isExplosiveHit: true,
                     effectScale: DeterministicMath.Clamp(falloff, 0.25, 1.0),
-                    blastIncendiary, state, ref rng);
+                    blastIncendiary, state, ref rng, blastFinHalf);
             }
 
             // SAPHE also leaves minor residual direct hit on entry volume.
             if (projectile.Kind == AmmunitionKind.SemiArmorPiercingIncendiary)
             {
+                int firstFinHalf = state.FinCount >= 2
+                    && (firstHitVol.PartId == AirframePartId.Fin || firstHitVol.PartId == AirframePartId.Rudder)
+                    ? (firstHitVol.CenterBody.Y < 0.0 ? 0 : 1)
+                    : -1;
                 ApplyDirectVolumeDamage(
                     firstHitVol, 0.12, caliberMm, isExplosiveHit: true,
-                    effectScale: 1.0, incendiary: true, state, ref rng);
+                    effectScale: 1.0, incendiary: true, state, ref rng, firstFinHalf);
             }
         }
 
@@ -259,6 +307,35 @@ public static class BallisticHitResolver
         return isExplosiveHit ? 0.24 : 0.19; // ~4-5 s rapid failure
     }
 
+    private static void ComputeSkinPerforation(
+        double caliberMm, bool isExplosiveHit, double effectScale, double normalizedLoss,
+        out double holeAreaM2, out double petalFactor)
+    {
+        if (!isExplosiveHit)
+        {
+            double radiusM = 0.00075 * caliberMm;
+            holeAreaM2 = DeterministicMath.Pi * radiusM * radiusM * (2.5 + 4.0 * normalizedLoss) * effectScale;
+            petalFactor = caliberMm >= 14.0 ? 1.25 : 1.0;
+            return;
+        }
+
+        if (caliberMm <= 14.0)
+        {
+            holeAreaM2 = 0.015 * effectScale;
+            petalFactor = 1.65;
+        }
+        else if (caliberMm <= 22.0)
+        {
+            holeAreaM2 = (0.055 + 0.08 * normalizedLoss) * effectScale;
+            petalFactor = 2.0;
+        }
+        else
+        {
+            holeAreaM2 = (0.12 + 0.16 * normalizedLoss) * effectScale;
+            petalFactor = 2.35;
+        }
+    }
+
     private static void ApplyDirectVolumeDamage(
         in DamagePartVolume vol,
         double normalizedLoss,
@@ -267,14 +344,28 @@ public static class BallisticHitResolver
         double effectScale,
         bool incendiary,
         AirframeDamageState state,
-        ref DeterministicRandom rng)
+        ref DeterministicRandom rng,
+        int finHalf = -1)
     {
         if (normalizedLoss <= 0.0)
         {
             return;
         }
 
-        state.DamagePart(vol.PartId, normalizedLoss);
+        ComputeSkinPerforation(caliberMm, isExplosiveHit, effectScale, normalizedLoss,
+            out double holeAreaM2, out double petalFactor);
+        if (finHalf >= 0 && vol.PartId == AirframePartId.Fin)
+        {
+            state.DamageFinHalf(finHalf, normalizedLoss, holeAreaM2, petalFactor);
+        }
+        else if (finHalf >= 0 && vol.PartId == AirframePartId.Rudder)
+        {
+            state.DamageRudderHalf(finHalf, normalizedLoss, holeAreaM2, petalFactor);
+        }
+        else
+        {
+            state.DamagePart(vol.PartId, normalizedLoss, holeAreaM2, petalFactor);
+        }
 
         switch (vol.PartId)
         {

@@ -329,6 +329,30 @@ public sealed class AircraftDefinition
     /// <summary>Lift-dependent yawing moment due to roll rate: C_n_p = CnP + CnPPerCl * C_L. Default 0 (off).</summary>
     public double CnPPerCl { get; init; }
 
+    public const double DefaultCmaWingBody = 0.38;
+    public const double DefaultCnbFuselage = -0.055;
+
+    /// <summary>
+    /// Optional wing-body pitch stability derivative <c>C_mα,wb</c> (rad⁻¹) without horizontal tail
+    /// (Spec 0156). Null defaults to <c>+0.38</c>; tailless aircraft set <see cref="CmAlphaPerRad"/>.
+    /// </summary>
+    public double? CmaWingBody { get; init; }
+
+    /// <summary>
+    /// Optional fuselage directional stability derivative <c>C_nβ,fus</c> (rad⁻¹) without vertical fin
+    /// (Spec 0156). Null defaults to <c>-0.055</c>; finless flying wings set <see cref="CnBetaPerRad"/>.
+    /// </summary>
+    public double? CnbFuselage { get; init; }
+
+    /// <summary>
+    /// Optional vertical fin count override (Spec 0156): <c>0</c> = auto-detect from <c>damage.json</c>
+    /// (fallback 1); <c>1</c> = single fin; <c>2</c> = twin fin.
+    /// </summary>
+    public int FinCount { get; init; }
+
+    public double EffectiveCmaWingBody => CmaWingBody ?? DefaultCmaWingBody;
+    public double EffectiveCnbFuselage => CnbFuselage ?? DefaultCnbFuselage;
+
     /// <summary>Yawing moment from aileron (adverse yaw), per rad. Default 0.</summary>
     public double CnAileronPerRad { get; init; } = 0.0;
 
@@ -682,6 +706,24 @@ public sealed class AircraftDefinition
         {
             throw new InvalidOperationException(
                 $"{Id}: cnAlphaSpin must be finite and in [-2, 2].");
+        }
+
+        if (CmaWingBody is { } cmaWb && (!double.IsFinite(cmaWb) || cmaWb < -3.0 || cmaWb > 2.0))
+        {
+            throw new InvalidOperationException(
+                $"{Id}: cmaWingBody must be finite and in [-3, 2].");
+        }
+
+        if (CnbFuselage is { } cnbFus && (!double.IsFinite(cnbFus) || cnbFus < -1.0 || cnbFus > 1.0))
+        {
+            throw new InvalidOperationException(
+                $"{Id}: cnbFuselage must be finite and in [-1, 1].");
+        }
+
+        if (FinCount < 0 || FinCount > 2)
+        {
+            throw new InvalidOperationException(
+                $"{Id}: finCount must be 0 (auto), 1, or 2.");
         }
 
         if (!double.IsFinite(VneIasMs) || VneIasMs < 0.0 || VneIasMs > 600.0

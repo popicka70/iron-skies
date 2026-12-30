@@ -29,6 +29,7 @@
   "cyBetaPerRad": 0.36,
   "cm0": 0.015,
   "cmAlphaPerRad": -0.78,
+  "cmaWingBody": -0.78,
   "cmElevatorPerRad": 0.42,
   "cmQ": -15.0,
   "clBetaPerRad": -0.06,

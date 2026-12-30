@@ -1,3 +1,4 @@
+using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Aircraft;
@@ -10,49 +11,141 @@ public sealed partial class AircraftSimulator
 
     private const double MaxWreckSinkMs = 50.0;
     private double _wreckSinkMs;
+    private uint _lastProcessedDetachedMask;
+    private double _fuselageHalfWidthY;
+    private double _wingOuterStartY;
 
-    private readonly struct DamageAeroState
+    private void InitializeDamageTopology(AircraftDefinition definition, AirframeHitboxLayout layout)
     {
-        public readonly double LeftWingLift;
-        public readonly double RightWingLift;
-        public readonly double TailPitchScale;
-        public readonly double FinYawScale;
-        public readonly double RollDampingScale;
-        public readonly double HingeDragCd;
-        public readonly double FlapLeft;
-        public readonly double FlapRight;
-        public readonly double ElevLeft;
-        public readonly double ElevRight;
-        public readonly double WingDamageFraction;
-        public readonly double SurfaceDamageFraction;
+        _fuselageHalfWidthY = AirframePartHierarchy.ResolveFuselageHalfWidthY(layout);
+        _wingOuterStartY = AirframePartHierarchy.ResolveWingOuterStartY(definition, layout);
+        InitializeDamageAeroGeometry(definition, layout);
+    }
 
-        public DamageAeroState(
-            double leftWingLift,
-            double rightWingLift,
-            double tailPitchScale,
-            double finYawScale,
-            double rollDampingScale,
-            double hingeDragCd,
-            double flapLeft,
-            double flapRight,
-            double elevLeft,
-            double elevRight,
-            double wingDamageFraction,
-            double surfaceDamageFraction)
+    private void ProcessDetachmentChanges(Quat q, Vec3 position, Vec3 velocityEnu, ICombatFrame? combatFrame)
+    {
+        AirframeDamage.EnforceConfiguredCascades();
+        uint currentMask = AirframeDamage.DetachedMask;
+        uint newlyDetached = currentMask & ~_lastProcessedDetachedMask;
+        if (newlyDetached != 0u)
         {
-            LeftWingLift = leftWingLift;
-            RightWingLift = rightWingLift;
-            TailPitchScale = tailPitchScale;
-            FinYawScale = finYawScale;
-            RollDampingScale = rollDampingScale;
-            HingeDragCd = hingeDragCd;
-            FlapLeft = flapLeft;
-            FlapRight = flapRight;
-            ElevLeft = elevLeft;
-            ElevRight = elevRight;
-            WingDamageFraction = wingDamageFraction;
-            SurfaceDamageFraction = surfaceDamageFraction;
+            if ((newlyDetached & AirframePartHierarchy.Mask(AirframePartId.WingInnerL)) != 0u)
+            {
+                _stores.DropStationsOnDetachedWing(
+                    AirframePartId.WingInnerL, _fuselageHalfWidthY, _wingOuterStartY, q, position, velocityEnu, combatFrame);
+            }
+            else if ((newlyDetached & AirframePartHierarchy.Mask(AirframePartId.WingOuterL)) != 0u)
+            {
+                _stores.DropStationsOnDetachedWing(
+                    AirframePartId.WingOuterL, _fuselageHalfWidthY, _wingOuterStartY, q, position, velocityEnu, combatFrame);
+            }
+
+            if ((newlyDetached & AirframePartHierarchy.Mask(AirframePartId.WingInnerR)) != 0u)
+            {
+                _stores.DropStationsOnDetachedWing(
+                    AirframePartId.WingInnerR, _fuselageHalfWidthY, _wingOuterStartY, q, position, velocityEnu, combatFrame);
+            }
+            else if ((newlyDetached & AirframePartHierarchy.Mask(AirframePartId.WingOuterR)) != 0u)
+            {
+                _stores.DropStationsOnDetachedWing(
+                    AirframePartId.WingOuterR, _fuselageHalfWidthY, _wingOuterStartY, q, position, velocityEnu, combatFrame);
+            }
+
+            if ((newlyDetached & AirframePartHierarchy.Mask(AirframePartId.FuelTankWingL)) != 0u)
+            {
+                DropDetachedWingFuelZone(1);
+            }
+            if ((newlyDetached & AirframePartHierarchy.Mask(AirframePartId.FuelTankWingR)) != 0u)
+            {
+                DropDetachedWingFuelZone(2);
+            }
         }
+
+        _airframeMassProperties.SyncMask(currentMask);
+        if (_airframeMassProperties.DetachedMassKg != _appliedDetachedMassKg || newlyDetached != 0u)
+        {
+            _appliedDetachedMassKg = _airframeMassProperties.DetachedMassKg;
+            State.MassKg = RecomputeTotalMassKg();
+        }
+        else if (currentMask == 0u && _appliedDetachedMassKg > 0.0)
+        {
+            _appliedDetachedMassKg = 0.0;
+            State.MassKg = RecomputeTotalMassKg();
+        }
+
+        _lastProcessedDetachedMask = currentMask;
+    }
+
+    private void DropDetachedWingFuelZone(int zone)
+    {
+        double zoneShare = AirframeDamage.TankCapacityShare(zone);
+        double zoneFrac = AirframeDamage.TankFuelFraction(zone);
+        if (zoneShare <= 0.0 || zoneFrac <= 0.0 || State.FuelKg <= 0.0)
+        {
+            AirframeDamage.EmptyFuelZone(zone);
+            return;
+        }
+
+        double totalWeighted = 0.0;
+        for (int z = 0; z < AirframeDamageState.MaxFuelZones; z++)
+        {
+            totalWeighted += AirframeDamage.TankCapacityShare(z) * AirframeDamage.TankFuelFraction(z);
+        }
+
+        double fractionToDrop = totalWeighted > 1e-9
+            ? DeterministicMath.Clamp((zoneShare * zoneFrac) / totalWeighted, 0.0, 1.0)
+            : 0.0;
+        double droppedKg = State.FuelKg * fractionToDrop;
+        State.FuelKg = DeterministicMath.Max(0.0, State.FuelKg - droppedKg);
+        AirframeDamage.EmptyFuelZone(zone);
+    }
+
+    private bool IsEngineDetached(int engineIndex) =>
+        !AirframeDamage.IsIntact
+        && (uint)engineIndex < AirframeDamageState.MaxEngines
+        && AirframeDamage.IsDetached((AirframePartId)((int)AirframePartId.Engine0 + engineIndex));
+
+    private double RecomputeTotalMassKg()
+    {
+        double raw = Definition.ZeroFuelMassKg - _appliedDetachedMassKg + State.FuelKg + _stores.AttachedMassKg;
+        return DeterministicMath.Max(Definition.EmptyMassKg * 0.30, raw);
+    }
+
+    private Vec3 ComputeCenterOfGravityBody()
+    {
+        if (_fuelMassModel is null && AirframeDamage.IsIntact && AirframeDamage.DetachedMask == 0u)
+        {
+            return Vec3.Zero;
+        }
+        _airframeMassProperties.SyncMask(AirframeDamage.DetachedMask);
+        return ComputeCurrentMassProperties(out _).CenterBody;
+    }
+
+    private FuelMassProperties ComputeCurrentMassProperties(out bool useCustomInertia)
+    {
+        AircraftDefinition d = Definition;
+        FuelMassProperties massProperties = _fuelMassModel?.At(State.FuelKg) ?? default;
+        bool hasDetachedMass = _airframeMassProperties.DetachedMassKg > 0.0;
+        bool hasAsymmetricFuel = !AirframeDamage.IsIntact && AirframeDamage.HasAsymmetricWingFuel();
+        if (hasDetachedMass)
+        {
+            FuelMassProperties baseProps = _fuelMassModel is not null
+                ? massProperties
+                : new FuelMassProperties(
+                    Vec3.Zero,
+                    new InertiaTensor(new Vec3(d.IxxKgM2, d.IyyKgM2, d.IzzKgM2), Vec3.Zero));
+            double baseMassKg = d.ZeroFuelMassKg + State.FuelKg + _stores.AttachedMassKg;
+            massProperties = _airframeMassProperties.Combine(baseMassKg, baseProps, out _);
+        }
+        else if (hasAsymmetricFuel && _fuelMassModel is null)
+        {
+            massProperties = new FuelMassProperties(
+                Vec3.Zero,
+                new InertiaTensor(new Vec3(d.IxxKgM2, d.IyyKgM2, d.IzzKgM2), Vec3.Zero));
+        }
+
+        useCustomInertia = _fuelMassModel is not null || hasDetachedMass || hasAsymmetricFuel;
+        return massProperties;
     }
 
     /// <summary>
@@ -221,166 +314,5 @@ public sealed partial class AircraftSimulator
             deflection = command * AirframeDamage.GetIntegrity(part);
             extraDragCd = 0.0;
         }
-    }
-
-    private void ApplyDamagedControlSurfaces(
-        double elevatorRaw,
-        double aileronRaw,
-        double rudderRaw,
-        out double elevator,
-        out double aileron,
-        out double rudder,
-        out double effectiveFlapPos,
-        out DamageAeroState aeroState)
-    {
-        double drag = 0.0;
-        EvaluateControlSurface(AirframePartId.AileronL, aileronRaw, out double ailL, out double d);
-        drag += d;
-        EvaluateControlSurface(AirframePartId.AileronR, aileronRaw, out double ailR, out d);
-        drag += d;
-        EvaluateControlSurface(AirframePartId.ElevatorL, elevatorRaw, out double elevL, out d);
-        drag += d;
-        EvaluateControlSurface(AirframePartId.ElevatorR, elevatorRaw, out double elevR, out d);
-        drag += d;
-        EvaluateControlSurface(AirframePartId.Rudder, rudderRaw, out double rudDef, out d);
-        drag += d;
-        EvaluateControlSurface(AirframePartId.FlapL, _flapPosition, out double flapL, out d);
-        drag += d;
-        EvaluateControlSurface(AirframePartId.FlapR, _flapPosition, out double flapR, out d);
-        drag += d;
-
-        double tailL = AirframeDamage.SurfaceEffectiveness(AirframePartId.TailplaneL);
-        double tailR = AirframeDamage.SurfaceEffectiveness(AirframePartId.TailplaneR);
-        double finEff = AirframeDamage.SurfaceEffectiveness(AirframePartId.Fin);
-        elevL *= tailL;
-        elevR *= tailR;
-
-        elevator = DeterministicMath.Clamp(0.5 * (elevL + elevR), -1.0, 1.0);
-        aileron = DeterministicMath.Clamp(0.5 * (ailL + ailR), -1.0, 1.0);
-        rudder = DeterministicMath.Clamp(rudDef * finEff, -1.0, 1.0);
-        effectiveFlapPos = DeterministicMath.Clamp(0.5 * (flapL + flapR), 0.0, 1.0);
-
-        double leftWingLift = WingPanelLiftFactor(AirframePartId.WingInnerL, AirframePartId.WingOuterL);
-        double rightWingLift = WingPanelLiftFactor(AirframePartId.WingInnerR, AirframePartId.WingOuterR);
-        double wingAvg = 0.5 * (leftWingLift + rightWingLift);
-        double wingDamage = 1.0 - wingAvg;
-        double tailAvg = 0.5 * (tailL + tailR);
-        double ctrlLoss = (drag > 0.0 ? DeterministicMath.Clamp(drag * 40.0, 0.0, 0.35) : 0.0);
-        double surfaceDamage = DeterministicMath.Clamp(
-            wingDamage + 0.5 * (1.0 - tailAvg) + 0.35 * (1.0 - finEff) + ctrlLoss, 0.0, 1.0);
-
-        aeroState = new DamageAeroState(
-            leftWingLift: leftWingLift,
-            rightWingLift: rightWingLift,
-            tailPitchScale: 0.15 + 0.85 * tailAvg,
-            finYawScale: 0.15 + 0.85 * finEff,
-            rollDampingScale: 0.25 + 0.75 * wingAvg,
-            hingeDragCd: drag,
-            flapLeft: flapL,
-            flapRight: flapR,
-            elevLeft: elevL,
-            elevRight: elevR,
-            wingDamageFraction: wingDamage,
-            surfaceDamageFraction: surfaceDamage);
-    }
-
-    private void ApplyDamagedAeroForces(
-        AircraftDefinition d,
-        double alpha,
-        ref double cl,
-        ref double cd,
-        ref double cy,
-        in DamageAeroState s)
-    {
-        double wingAvg = 0.5 * (s.LeftWingLift + s.RightWingLift);
-        cl *= wingAvg;
-
-        // Damaged wing panels stall earlier and suffer increased induced drag (lower effective AR/e).
-        if (s.WingDamageFraction > 0.001)
-        {
-            double effectiveStallRad = d.AlphaStallRad * (0.60 + 0.40 * wingAvg);
-            double absAlpha = DeterministicMath.Abs(alpha);
-            if (absAlpha > effectiveStallRad)
-            {
-                double excess = DeterministicMath.Clamp(
-                    (absAlpha - effectiveStallRad) / DeterministicMath.Max(0.04, d.StallBlendRad), 0.0, 1.0);
-                cl *= 1.0 - 0.35 * excess;
-                cd += 0.10 * excess * s.WingDamageFraction;
-            }
-
-            double baseDenom = DeterministicMath.Max(0.1, DeterministicMath.Pi * d.OswaldEfficiency * d.AspectRatio);
-            double effectiveAr = d.AspectRatio * (0.45 + 0.55 * wingAvg);
-            double effectiveE = d.OswaldEfficiency * (0.55 + 0.45 * wingAvg);
-            double damagedDenom = DeterministicMath.Max(0.1, DeterministicMath.Pi * effectiveE * effectiveAr);
-            cd += DeterministicMath.Max(0.0, (cl * cl) / damagedDenom - (cl * cl) / baseDenom);
-        }
-
-        cd += AirframeDamage.ParasiteDragIncrement() + s.HingeDragCd;
-        cy *= s.FinYawScale;
-    }
-
-    private void ApplyDamagedAeroMoments(
-        AircraftDefinition d,
-        double alpha,
-        double cl,
-        double qbar,
-        ref double cm,
-        ref double rollCoef,
-        ref double yawCoef,
-        ref double buffetIntensity,
-        in DamageAeroState s)
-    {
-        // Tailplane damage removes longitudinal static stability / pitch damping.
-        cm *= s.TailPitchScale;
-
-        // Asymmetric flap & elevator deflection couplings.
-        rollCoef += (s.FlapLeft - s.FlapRight) * 0.045;
-        yawCoef += (s.FlapLeft - s.FlapRight) * -0.015;
-        rollCoef += (s.ElevLeft - s.ElevRight) * 0.025;
-
-        // Wing lift asymmetry and earlier stall wing drop toward the damaged wing.
-        double wingAsym = s.LeftWingLift - s.RightWingLift;
-        rollCoef += wingAsym * (0.28 * DeterministicMath.Max(0.25, DeterministicMath.Abs(cl)));
-        yawCoef += (s.RightWingLift - s.LeftWingLift) * 0.045;
-        if (s.WingDamageFraction > 0.001)
-        {
-            double wingAvg = 0.5 * (s.LeftWingLift + s.RightWingLift);
-            double effectiveStallRad = d.AlphaStallRad * (0.60 + 0.40 * wingAvg);
-            double absAlpha = DeterministicMath.Abs(alpha);
-            if (absAlpha > effectiveStallRad)
-            {
-                double excess = DeterministicMath.Clamp(
-                    (absAlpha - effectiveStallRad) / DeterministicMath.Max(0.04, d.StallBlendRad), 0.0, 1.0);
-                rollCoef += wingAsym * (0.35 * excess);
-            }
-        }
-
-        // Airframe shudder proportional to dynamic pressure * surface damage.
-        if (s.SurfaceDamageFraction > 0.01 && qbar > 100.0)
-        {
-            double qScale = DeterministicMath.Clamp(qbar / 15000.0, 0.0, 1.0);
-            double shudder = s.SurfaceDamageFraction * qScale * 0.025;
-            double oscPitch = 0.6 * DeterministicMath.Sin(_simTime * 41.0 + 0.4)
-                + 0.4 * DeterministicMath.Sin(_simTime * 67.0 + 1.9);
-            double oscRoll = 0.6 * DeterministicMath.Sin(_simTime * 47.0 + 1.1)
-                + 0.4 * DeterministicMath.Sin(_simTime * 73.0 + 2.5);
-            cm += shudder * oscPitch;
-            rollCoef += shudder * oscRoll;
-            double shudderBuffet = DeterministicMath.Clamp(s.SurfaceDamageFraction * qScale * 0.45, 0.0, 1.0);
-            if (shudderBuffet > buffetIntensity)
-            {
-                buffetIntensity = shudderBuffet;
-            }
-        }
-    }
-
-    private double WingPanelLiftFactor(AirframePartId inner, AirframePartId outer)
-    {
-        if (AirframeDamage.IsDetached(inner))
-        {
-            return 0.0;
-        }
-        return 0.60 * AirframeDamage.SurfaceEffectiveness(inner)
-            + 0.40 * AirframeDamage.SurfaceEffectiveness(outer);
     }
 }

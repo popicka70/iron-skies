@@ -700,7 +700,11 @@ gate_gunner() {
   # of, its own nose frame; every other mount fires as before.
   # 674 -> 676 (spec 0138, 2026-12-27): raising the Cheyenne tail turret +26 cm inline with the
   # rear fuselage adds 2 rounds (one twin-barrel tick, tail 198 -> 200); all other 8 mounts are unchanged.
-  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=676 hits=0([^0-9]|$)' "$log" \
+  # 676/0 -> 668/1 (spec 0156, 2026-12-30): intact approach (tick 0..1920, all 5 forward/overhead
+  # mounts) is unchanged; after the scripted over-G WingInnerL+WingOuterL snap (tick 1920..2160),
+  # damaged aero/mass rolls the one-winged Bf 109 G-6 laterally (~34 m E by tick 3360), changing
+  # only the aft Cheyenne tail mount (200/0 -> 192/1).
+  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=668 hits=1([^0-9]|$)' "$log" \
     && grep -q 'deterministic' "$log"; then
     finish PASS "${key:-ok} deterministic"
   else

@@ -87,6 +87,7 @@ public sealed partial class AircraftSimulator
         Quat q,
         Vec3 omega,
         Vec3 center,
+        bool useCustomInertia,
         double airspeed,
         double throttle,
         bool isTakeoffRoll,
@@ -111,7 +112,7 @@ public sealed partial class AircraftSimulator
         }
 
         Vec3 omegaWorld = q.Rotate(omega);
-        Vec3 centerWorld = _fuelMassModel is null ? Vec3.Zero : q.Rotate(center);
+        Vec3 centerWorld = !useCustomInertia ? Vec3.Zero : q.Rotate(center);
         Vec3 bodyForward = q.Rotate(Vec3.UnitX);
         double groundSpeedSq = State.VelocityEnu.LengthSquared;
         double groundSpeed = groundSpeedSq > 1e-12 ? DeterministicMath.Sqrt(groundSpeedSq) : 0.0;
@@ -254,7 +255,7 @@ public sealed partial class AircraftSimulator
 
             // Friction acts at the compressed contact, not at the buried reference point.
             rWorld += up * penetration;
-            Vec3 momentArm = _fuelMassModel is null ? rWorld : rWorld - centerWorld;
+            Vec3 momentArm = !useCustomInertia ? rWorld : rWorld - centerWorld;
             Vec3 velocityPoint = State.VelocityEnu + Vec3.Cross(omegaWorld, rWorld);
             Vec3 normal = up * normalLoad;
 
@@ -521,7 +522,7 @@ public sealed partial class AircraftSimulator
     /// bounding radius. Zero allocations in <see cref="Step"/> (spec 0027 phases 2 and 4).
     /// </summary>
     private bool ApplyAirframeContacts(
-        ref Vec3 forceBody, ref Vec3 momentBody, Quat q, Vec3 omega, Vec3 center, double dt, bool gearOnGround)
+        ref Vec3 forceBody, ref Vec3 momentBody, Quat q, Vec3 omega, Vec3 center, bool useCustomInertia, double dt, bool gearOnGround)
     {
         if (Crashed)
         {
@@ -539,7 +540,7 @@ public sealed partial class AircraftSimulator
             : _ground.HeightAt(State.Position.X, State.Position.Y);
 
         Vec3 omegaWorld = q.Rotate(omega);
-        Vec3 centerWorld = _fuelMassModel is null ? Vec3.Zero : q.Rotate(center);
+        Vec3 centerWorld = !useCustomInertia ? Vec3.Zero : q.Rotate(center);
         Vec3 bodyForward = q.Rotate(Vec3.UnitX);
         Vec3 bodyUp = -q.Rotate(Vec3.UnitZ);
         double speedSq = State.VelocityEnu.LengthSquared;
@@ -699,7 +700,7 @@ public sealed partial class AircraftSimulator
             }
 
             Vec3 rContact = rWorld + up * penetration;
-            Vec3 momentArm = _fuelMassModel is null ? rContact : rContact - centerWorld;
+            Vec3 momentArm = !useCustomInertia ? rContact : rContact - centerWorld;
             Vec3 vTang = velocityPoint - up * velocityPoint.Dot(up);
             double vTangSpeed = vTang.Length;
             double frictionScale = DeterministicMath.Min(vTangSpeed / 0.5, 1.0);
