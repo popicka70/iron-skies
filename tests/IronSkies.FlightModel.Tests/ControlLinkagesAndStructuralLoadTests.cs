@@ -607,7 +607,20 @@ public sealed class ControlLinkagesAndStructuralLoadTests(ITestOutputHelper outp
         Assert.True(simRoll.LastStructuralLoad.RightRootBendingNm > simRoll.LastStructuralLoad.LeftRootBendingNm * 1.05,
             $"Rolling right must load downgoing right wing higher: L={simRoll.LastStructuralLoad.LeftRootBendingNm:F0}, R={simRoll.LastStructuralLoad.RightRootBendingNm:F0}");
 
-        // 2. Weakened WingOuterR snaps WingOuterR without snapping intact WingInnerR or left wing.
+        // 2. Right roll (+aileron -> left aileron TE down, right aileron TE up) adds nose-down torsion
+        //    (reinforcing negative CmAc) on the LEFT wing; left roll (-aileron) mirrors onto the RIGHT wing.
+        var simTorsionR = new AircraftSimulator(spit, AircraftState.CreateAirborne(spit, 2000.0, 150.0));
+        var simTorsionL = new AircraftSimulator(spit, AircraftState.CreateAirborne(spit, 2000.0, 150.0));
+        simTorsionR.SetGearAndFlaps(0.0, 0.0);
+        simTorsionL.SetGearAndFlaps(0.0, 0.0);
+        simTorsionR.Step(new Controls(Elevator: 0.0, Aileron: 1.0, Throttle: 0.75, Mixture: 0.9, GearDown: 0.0), Dt);
+        simTorsionL.Step(new Controls(Elevator: 0.0, Aileron: -1.0, Throttle: 0.75, Mixture: 0.9, GearDown: 0.0), Dt);
+        Assert.True(simTorsionR.LastStructuralLoad.LeftTorsionNm > simTorsionR.LastStructuralLoad.RightTorsionNm * 1.08,
+            $"Positive roll (+aileron = L TE down) must load LEFT wing torsion higher: L={simTorsionR.LastStructuralLoad.LeftTorsionNm:F0}, R={simTorsionR.LastStructuralLoad.RightTorsionNm:F0}");
+        Assert.True(simTorsionL.LastStructuralLoad.RightTorsionNm > simTorsionL.LastStructuralLoad.LeftTorsionNm * 1.08,
+            $"Negative roll (-aileron = R TE down) must load RIGHT wing torsion higher: L={simTorsionL.LastStructuralLoad.LeftTorsionNm:F0}, R={simTorsionL.LastStructuralLoad.RightTorsionNm:F0}");
+
+        // 3. Weakened WingOuterR snaps WingOuterR without snapping intact WingInnerR or left wing.
         var simOuter = new AircraftSimulator(spit, AircraftState.CreateAirborne(spit, 2000.0, 165.0));
         simOuter.SetGearAndFlaps(0.0, 0.0);
         simOuter.AirframeDamage.DamagePart(AirframePartId.WingOuterR, 0.72); // integrity 0.28 on outer right only
@@ -722,6 +735,31 @@ public sealed class ControlLinkagesAndStructuralLoadTests(ITestOutputHelper outp
         simRev.Step(new Controls(Aileron: 1.0, Throttle: 0.7, Mixture: 0.9, GearDown: 0.0), Dt);
         Assert.True(simRev.LastAileronLeftDeflection > 0.25, $"Intact left aileron stays positive: {simRev.LastAileronLeftDeflection:F3}");
         Assert.True(simRev.LastAileronRightDeflection < 0.0, $"Torsionally weakened right wing must experience aileron reversal: {simRev.LastAileronRightDeflection:F3}");
+
+        // 6. Damaged tailplane below V_ne triggers flutter warning oscillation & buffet before snapping.
+        var simTailFlut = new AircraftSimulator(spit, AircraftState.CreateAirborne(spit, 2000.0, 175.0));
+        simTailFlut.SetGearAndFlaps(0.0, 0.0);
+        simTailFlut.AirframeDamage.DamagePart(AirframePartId.TailplaneR, 0.75); // k_GJ(0.25) -> V_f_tail_R < V_ne
+        double vfTailR = simTailFlut.ComputeTailplaneFlutterSpeedMs(1);
+        Assert.True(vfTailR < cleanVf, $"Damaged TailplaneR flutter speed ({vfTailR:F1}) must drop below V_ne ({cleanVf:F1}).");
+        double rho2k = Isa.Sample(2000.0).DensityKgM3;
+        double tasTail108 = 1.08 * vfTailR * DeterministicMath.Sqrt(Isa.SeaLevelDensityKgM3 / rho2k);
+        simTailFlut.State.VelocityEnu = simTailFlut.State.Orientation.Rotate(Vec3.UnitX) * tasTail108;
+        simTailFlut.Step(level, Dt);
+        Assert.True(simTailFlut.AirframeDamage.HasEvent(AirframeDamageEventFlags.FlutterOnset));
+        Assert.True(simTailFlut.Telemetry.BuffetIntensity > 0.01,
+            $"Damaged tailplane above V_f_tail_R must emit flutter oscillation/buffet warning, got {simTailFlut.Telemetry.BuffetIntensity:F4}");
+
+        // 7. Twin-fin aircraft (b24j) with 1 lost fin + Restricted rudder run is NOT double-penalized (cap * 0.5, not cap * 0.25).
+        AircraftDefinition b24 = Load("b24j");
+        var simTwin = new AircraftSimulator(b24, AircraftState.CreateAirborne(b24, 2500.0, 95.0));
+        simTwin.SetGearAndFlaps(0.0, 0.0);
+        simTwin.AirframeDamage.DamageFinHalf(0, 1.0);
+        simTwin.AirframeDamage.DamageRudderHalf(0, 1.0);
+        simTwin.AirframeDamage.HitControlRun(ControlRunAxis.Rudder, ControlLinkageState.Restricted, restrictedCap: 0.60);
+        simTwin.Step(new Controls(Rudder: 1.0, Throttle: 0.75, Mixture: 0.9, GearDown: 0.0), Dt);
+        Assert.InRange(simTwin.LastRudderDeflection, 0.26, 0.34); // ~0.60 * 0.50 = 0.30 (not 0.15 double-penalty)
+
         output.WriteLine($"Flutter: AileronR V_f drop={dropFrac:P1} ({vfCtrlR:F1}/{cleanVf:F1} m/s), tear={tearTimeS:F2}s, saveFat={fatigueBeforeSlowdown:F3}; WingOuterR tear={wingTearS:F2}s (V_f_R={vfWingR:F1} vs V_f_L={vfWingL:F1}); reversal L={simRev.LastAileronLeftDeflection:F3}, R={simRev.LastAileronRightDeflection:F3}");
     }
 

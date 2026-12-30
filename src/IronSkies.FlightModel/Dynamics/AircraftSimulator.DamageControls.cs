@@ -377,7 +377,7 @@ public sealed partial class AircraftSimulator
             }
             case AirframePartId.Rudder:
             {
-                // Positive beta (wind from right) pushes rudder TE left -> nose-right (+rudder in sim).
+                // Positive beta (wind from right) pushes rudder TE left -> nose-left (-rudder in sim).
                 double betaLocal = -beta;
                 double deltaTabRad = trimTabCommand * DeltaTabMaxRudderRad;
                 double deltaAeroFull = DeterministicMath.Clamp(

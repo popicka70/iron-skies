@@ -386,6 +386,30 @@ public sealed partial class AircraftSimulator
             }
         }
 
+        // Damaged tailplane flutter ratios (L and R) when !AirframeDamage.IsIntact
+        // (intact path stays 0-ULP unchanged since intact tailplane V_f = 1.04 * V_ne).
+        if (!AirframeDamage.IsIntact)
+        {
+            for (int s = 0; s < 2; s++)
+            {
+                AirframePartId tail = s == 0 ? AirframePartId.TailplaneL : AirframePartId.TailplaneR;
+                if (AirframeDamage.IsDetached(tail))
+                {
+                    continue;
+                }
+                double vfTail = ComputeTailplaneFlutterSpeedMs(s);
+                double ratio = vfTail > 1.0 ? easMs / vfTail : 0.0;
+                if (ratio > 1.0)
+                {
+                    pitchW = DeterministicMath.Max(pitchW, ratio - 1.0);
+                    if (ratio > maxRatio)
+                    {
+                        maxRatio = ratio;
+                    }
+                }
+            }
+        }
+
         // Control-surface mass-balance & free-float flutter ratios (0..6).
         if (!AirframeDamage.IsIntact)
         {
@@ -608,12 +632,10 @@ public sealed partial class AircraftSimulator
         }
 
         // 3b. Half-wing flutter fatigue and weakest outer-wing tear-off (L or R — never hardcoded left).
-        double worstWingRatioL = 0.0;
-        double worstWingRatioR = 0.0;
+        // Accumulate both L and R fatigue for the current tick first so tie-break compares updated fL(t) vs fR(t).
         for (int s = 0; s < 2; s++)
         {
             AirframePartId inner = s == 0 ? AirframePartId.WingInnerL : AirframePartId.WingInnerR;
-            AirframePartId outer = s == 0 ? AirframePartId.WingOuterL : AirframePartId.WingOuterR;
             if (AirframeDamage.IsDetached(inner))
             {
                 continue;
@@ -626,15 +648,6 @@ public sealed partial class AircraftSimulator
             }
 
             double vRatio = DeterministicMath.Max(vfWing > 1.0 ? easMs / vfWing : 0.0, machRatio);
-            if (s == 0)
-            {
-                worstWingRatioL = vRatio;
-            }
-            else
-            {
-                worstWingRatioR = vRatio;
-            }
-
             if (vRatio > 1.0)
             {
                 double qExcess = vRatio * vRatio - 1.0;
@@ -644,24 +657,29 @@ public sealed partial class AircraftSimulator
                 AirframeDamage.RaiseEvent(AirframeDamageEventFlags.FlutterOnset);
                 AirframeDamage.AddOverstress(0.15 * qExcess * dt);
             }
+        }
 
-            if (AllowIrreversibleStructuralFailure && !AirframeDamage.IsDetached(outer))
+        if (AllowIrreversibleStructuralFailure)
+        {
+            bool failL = !AirframeDamage.IsDetached(AirframePartId.WingInnerL)
+                && !AirframeDamage.IsDetached(AirframePartId.WingOuterL)
+                && AirframeDamage.WingFlutterFatigue(0) >= 1.0;
+            bool failR = !AirframeDamage.IsDetached(AirframePartId.WingInnerR)
+                && !AirframeDamage.IsDetached(AirframePartId.WingOuterR)
+                && AirframeDamage.WingFlutterFatigue(1) >= 1.0;
+            if (failL && failR)
             {
-                bool failed = AirframeDamage.WingFlutterFatigue(s) >= 1.0;
-                if (failed)
-                {
-                    // If both sides crossed 1.0 on the exact same tick, snap strictly weaker/more fatigued side first (tie -> L).
-                    double fL = AirframeDamage.WingFlutterFatigue(0);
-                    double fR = AirframeDamage.WingFlutterFatigue(1);
-                    if (s == 0 && !AirframeDamage.IsDetached(AirframePartId.WingOuterR) && fR > fL + 1e-12)
-                    {
-                        AirframeDamage.DetachPart(AirframePartId.WingOuterR);
-                    }
-                    else
-                    {
-                        AirframeDamage.DetachPart(outer);
-                    }
-                }
+                double fL = AirframeDamage.WingFlutterFatigue(0);
+                double fR = AirframeDamage.WingFlutterFatigue(1);
+                AirframeDamage.DetachPart(fR > fL + 1e-12 ? AirframePartId.WingOuterR : AirframePartId.WingOuterL);
+            }
+            else if (failR)
+            {
+                AirframeDamage.DetachPart(AirframePartId.WingOuterR);
+            }
+            else if (failL)
+            {
+                AirframeDamage.DetachPart(AirframePartId.WingOuterL);
             }
         }
 
@@ -682,15 +700,30 @@ public sealed partial class AircraftSimulator
                 double dFat = TailFlutterFatigueRate * rateScale * qExcess * qExcess * dt;
                 AirframeDamage.AddTailFlutterFatigue(s, dFat);
                 AirframeDamage.RaiseEvent(AirframeDamageEventFlags.FlutterOnset);
-                if (AllowIrreversibleStructuralFailure && AirframeDamage.TailFlutterFatigue(s) >= 1.0)
-                {
-                    AirframeDamage.DetachPart(tail);
-                }
             }
         }
 
-        _ = worstWingRatioL;
-        _ = worstWingRatioR;
+        if (AllowIrreversibleStructuralFailure)
+        {
+            bool tailFailL = !AirframeDamage.IsDetached(AirframePartId.TailplaneL)
+                && AirframeDamage.TailFlutterFatigue(0) >= 1.0;
+            bool tailFailR = !AirframeDamage.IsDetached(AirframePartId.TailplaneR)
+                && AirframeDamage.TailFlutterFatigue(1) >= 1.0;
+            if (tailFailL && tailFailR)
+            {
+                double tfL = AirframeDamage.TailFlutterFatigue(0);
+                double tfR = AirframeDamage.TailFlutterFatigue(1);
+                AirframeDamage.DetachPart(tfR > tfL + 1e-12 ? AirframePartId.TailplaneR : AirframePartId.TailplaneL);
+            }
+            else if (tailFailR)
+            {
+                AirframeDamage.DetachPart(AirframePartId.TailplaneR);
+            }
+            else if (tailFailL)
+            {
+                AirframeDamage.DetachPart(AirframePartId.TailplaneL);
+            }
+        }
     }
 
     private void StepCoupledWingBendingTorsionAndFatigue(
@@ -790,11 +823,12 @@ public sealed partial class AircraftSimulator
         double mbOutR = outDetR ? 0.0 : outLiftR * (yOutR - g.YOuter) - reliefOutR;
 
         // 3. Dynamic-pressure torsion M_t,s = qbar * (S/2) * c_bar * |C_m,ac + C_m,delta_a * delta_a,s + (x_cp-x_ea)/c * C_L,s|.
+        // +aileron = roll right = LEFT aileron TE down (+delta_a -> nose-down torsion reinforcing CmAc), RIGHT aileron TE up (-delta_a).
         double halfSC = qbar * (0.5 * d.WingAreaM2) * d.MeanChordM;
         double mtL = inDetL ? 0.0 : halfSC * DeterministicMath.Abs(
-            WingTorsionCmAc + WingTorsionCmDeltaA * (-_lastAileronLeftDeflection) + WingTorsionCpEaChordFrac * clWingL);
+            WingTorsionCmAc + WingTorsionCmDeltaA * _lastAileronLeftDeflection + WingTorsionCpEaChordFrac * clWingL);
         double mtR = inDetR ? 0.0 : halfSC * DeterministicMath.Abs(
-            WingTorsionCmAc + WingTorsionCmDeltaA * _lastAileronRightDeflection + WingTorsionCpEaChordFrac * clWingR);
+            WingTorsionCmAc + WingTorsionCmDeltaA * (-_lastAileronRightDeflection) + WingTorsionCpEaChordFrac * clWingR);
 
         // 4. Interaction ratios R_comb,s scaled by k_arch(I) * k_T(T_spar,s) * (1 - D_fat,s).
         StructuralArchetype arch = AirframeDamage.StructuralArchetype;

@@ -284,13 +284,16 @@ public sealed partial class AircraftSimulator
         elevator = DeterministicMath.Clamp(0.5 * (elevL + elevR), -1.0, 1.0);
         physicalElevator = DeterministicMath.Clamp(0.5 * (physElevL * tailL + physElevR * tailR), -1.0, 1.0);
         aileron = DeterministicMath.Clamp(0.5 * (ailL + ailR), -1.0, 1.0);
+        ControlLinkageState rudRunState = AirframeDamage.GetControlRunState(ControlRunAxis.Rudder);
         if (AirframeDamage.FinCount >= 2
             && !AirframeDamage.IsDetached(AirframePartId.Rudder)
             && !AirframeDamage.IsJammed(AirframePartId.Rudder)
             && !AirframeDamage.IsFreeFloating(AirframePartId.Rudder)
-            && AirframeDamage.GetControlRunState(ControlRunAxis.Rudder) == ControlLinkageState.Intact)
+            && (rudRunState == ControlLinkageState.Intact || rudRunState == ControlLinkageState.Restricted))
         {
-            double twinCap = AirframeDamage.GetSurfaceRestrictedCap(AirframePartId.Rudder);
+            double twinCap = DeterministicMath.Min(
+                AirframeDamage.GetSurfaceRestrictedCap(AirframePartId.Rudder),
+                AirframeDamage.GetControlRunTravelCap(ControlRunAxis.Rudder));
             double clampedRud = DeterministicMath.Clamp(rudderRaw, -twinCap, twinCap);
             rudder = DeterministicMath.Clamp(clampedRud * AirframeDamage.EffectiveTwinRudderScale(), -1.0, 1.0);
             physicalRudder = rudder;
