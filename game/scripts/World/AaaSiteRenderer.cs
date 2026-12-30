@@ -68,16 +68,23 @@ public sealed partial class AaaSiteRenderer : Node3D
     private readonly float[] _wreckBuf = new float[MaxUnitsPerBatch * FloatsPerInstance];
 
     private ShaderMaterial? _propMaterial;
-    private MultiMeshInstance3D? _revetmentNode;
-    private MultiMeshInstance3D? _heavyGunNode;
-    private MultiMeshInstance3D? _heavyBarrelNode;
-    private MultiMeshInstance3D? _lightGunNode;
-    private MultiMeshInstance3D? _lightBarrelNode;
-    private MultiMeshInstance3D? _radarNode;
-    private MultiMeshInstance3D? _directorNode;
-    private MultiMeshInstance3D? _projectorNode;
-    private MultiMeshInstance3D? _balloonNode;
-    private MultiMeshInstance3D? _wreckNode;
+    private sealed class BatchSlot
+    {
+        public required MultiMeshInstance3D Node;
+        public required Rid MmRid;
+        public int LastVisibleCount;
+    }
+
+    private BatchSlot? _revetmentBatch;
+    private BatchSlot? _heavyGunBatch;
+    private BatchSlot? _heavyBarrelBatch;
+    private BatchSlot? _lightGunBatch;
+    private BatchSlot? _lightBarrelBatch;
+    private BatchSlot? _radarBatch;
+    private BatchSlot? _directorBatch;
+    private BatchSlot? _projectorBatch;
+    private BatchSlot? _balloonBatch;
+    private BatchSlot? _wreckBatch;
     private struct TracerStreak
     {
         public bool Active;
@@ -90,9 +97,12 @@ public sealed partial class AaaSiteRenderer : Node3D
 
     private const int MaxTracers = 64;
     private readonly TracerStreak[] _tracers = new TracerStreak[MaxTracers];
+    private readonly float[] _tracerBuf = new float[MaxTracers * MultiMeshBulkUpload.StrideTransformColor];
     private int _tracerCursor;
     private MultiMesh? _tracerMm;
+    private Rid _tracerMmRid;
     private MultiMeshInstance3D? _tracerNode;
+    private int _lastVisibleTracers;
 
     private RenderOrigin? _origin;
     internal GlobeRender? Globe { get; set; }
@@ -133,16 +143,16 @@ public sealed partial class AaaSiteRenderer : Node3D
     public void HideAll()
     {
         VisibleUnitCount = 0;
-        SetNodeCount(_revetmentNode, 0);
-        SetNodeCount(_heavyGunNode, 0);
-        SetNodeCount(_heavyBarrelNode, 0);
-        SetNodeCount(_lightGunNode, 0);
-        SetNodeCount(_lightBarrelNode, 0);
-        SetNodeCount(_radarNode, 0);
-        SetNodeCount(_directorNode, 0);
-        SetNodeCount(_projectorNode, 0);
-        SetNodeCount(_balloonNode, 0);
-        SetNodeCount(_wreckNode, 0);
+        HideBatch(_revetmentBatch);
+        HideBatch(_heavyGunBatch);
+        HideBatch(_heavyBarrelBatch);
+        HideBatch(_lightGunBatch);
+        HideBatch(_lightBarrelBatch);
+        HideBatch(_radarBatch);
+        HideBatch(_directorBatch);
+        HideBatch(_projectorBatch);
+        HideBatch(_balloonBatch);
+        HideBatch(_wreckBatch);
     }
 
     /// <summary>Updates all batched AAA unit transforms with zero managed heap allocations.</summary>
@@ -329,16 +339,16 @@ public sealed partial class AaaSiteRenderer : Node3D
 
         _hasSyncedUnits = true;
 
-        UploadBatch(_revetmentNode, _revetmentBuf, revN);
-        UploadBatch(_heavyGunNode, _heavyGunBuf, heavyN);
-        UploadBatch(_heavyBarrelNode, _heavyBarrelBuf, heavyBarrelN);
-        UploadBatch(_lightGunNode, _lightGunBuf, lightN);
-        UploadBatch(_lightBarrelNode, _lightBarrelBuf, lightBarrelN);
-        UploadBatch(_radarNode, _radarBuf, radN);
-        UploadBatch(_directorNode, _directorBuf, dirN);
-        UploadBatch(_projectorNode, _projectorBuf, projN);
-        UploadBatch(_balloonNode, _balloonBuf, balN);
-        UploadBatch(_wreckNode, _wreckBuf, wreckN);
+        UploadBatch(_revetmentBatch, _revetmentBuf, revN);
+        UploadBatch(_heavyGunBatch, _heavyGunBuf, heavyN);
+        UploadBatch(_heavyBarrelBatch, _heavyBarrelBuf, heavyBarrelN);
+        UploadBatch(_lightGunBatch, _lightGunBuf, lightN);
+        UploadBatch(_lightBarrelBatch, _lightBarrelBuf, lightBarrelN);
+        UploadBatch(_radarBatch, _radarBuf, radN);
+        UploadBatch(_directorBatch, _directorBuf, dirN);
+        UploadBatch(_projectorBatch, _projectorBuf, projN);
+        UploadBatch(_balloonBatch, _balloonBuf, balN);
+        UploadBatch(_wreckBatch, _wreckBuf, wreckN);
         VisibleUnitCount = heavyN + lightN + radN + dirN + projN + balN + wreckN;
     }
 
@@ -355,16 +365,16 @@ public sealed partial class AaaSiteRenderer : Node3D
         };
 
         var bounds = new Aabb(new Vector3(-30_000f, -2_000f, -30_000f), new Vector3(60_000f, 10_000f, 60_000f));
-        _revetmentNode = CreateBatch("AaaRevetments", BuildRevetmentMesh(_propMaterial), bounds);
-        _heavyGunNode = CreateBatch("AaaHeavyGuns", BuildHeavyGunMesh(_propMaterial), bounds);
-        _heavyBarrelNode = CreateBatch("AaaHeavyBarrels", BuildBarrelMesh(_propMaterial, heavy: true), bounds);
-        _lightGunNode = CreateBatch("AaaLightGuns", BuildGunCarriageMesh(_propMaterial, heavy: false), bounds);
-        _lightBarrelNode = CreateBatch("AaaLightBarrels", BuildBarrelMesh(_propMaterial, heavy: false), bounds);
-        _radarNode = CreateBatch("AaaRadars", BuildRadarMesh(_propMaterial), bounds);
-        _directorNode = CreateBatch("AaaDirectors", BuildDirectorMesh(_propMaterial), bounds);
-        _projectorNode = CreateBatch("AaaProjectors", BuildProjectorMesh(_propMaterial), bounds);
-        _balloonNode = CreateBatch("AaaBalloons", BuildBalloonMesh(_propMaterial), bounds);
-        _wreckNode = CreateBatch("AaaWrecks", BuildWreckMesh(_propMaterial), bounds);
+        _revetmentBatch = CreateBatch("AaaRevetments", BuildRevetmentMesh(_propMaterial), bounds);
+        _heavyGunBatch = CreateBatch("AaaHeavyGuns", BuildHeavyGunMesh(_propMaterial), bounds);
+        _heavyBarrelBatch = CreateBatch("AaaHeavyBarrels", BuildBarrelMesh(_propMaterial, heavy: true), bounds);
+        _lightGunBatch = CreateBatch("AaaLightGuns", BuildGunCarriageMesh(_propMaterial, heavy: false), bounds);
+        _lightBarrelBatch = CreateBatch("AaaLightBarrels", BuildBarrelMesh(_propMaterial, heavy: false), bounds);
+        _radarBatch = CreateBatch("AaaRadars", BuildRadarMesh(_propMaterial), bounds);
+        _directorBatch = CreateBatch("AaaDirectors", BuildDirectorMesh(_propMaterial), bounds);
+        _projectorBatch = CreateBatch("AaaProjectors", BuildProjectorMesh(_propMaterial), bounds);
+        _balloonBatch = CreateBatch("AaaBalloons", BuildBalloonMesh(_propMaterial), bounds);
+        _wreckBatch = CreateBatch("AaaWrecks", BuildWreckMesh(_propMaterial), bounds);
 
         var tracerMat = new StandardMaterial3D
         {
@@ -383,6 +393,7 @@ public sealed partial class AaaSiteRenderer : Node3D
             Mesh = new BoxMesh { Size = new Vector3(0.45f, 0.45f, 1.0f), Material = tracerMat },
             CustomAabb = bounds,
         };
+        _tracerMmRid = _tracerMm.GetRid();
         _tracerNode = new MultiMeshInstance3D
         {
             Name = "AaaLightTracers",
@@ -447,15 +458,13 @@ public sealed partial class AaaSiteRenderer : Node3D
             Vector3 right = dir.Cross(up).Normalized();
             up = right.Cross(dir).Normalized();
             var basis = new Basis(right, up, -dir).ScaledLocal(new Vector3(1.0f, 1.0f, streakLen));
-            _tracerMm.SetInstanceTransform(visible, new Transform3D(basis, mid));
-            _tracerMm.SetInstanceColor(visible, t.Color);
-            visible++;
+            var tf = new Transform3D(basis, mid);
+            MultiMeshBulkUpload.WriteTransformColor(_tracerBuf, visible++, in tf, t.Color);
         }
-        _tracerMm.VisibleInstanceCount = visible;
-        _tracerNode.Visible = visible > 0;
+        MultiMeshBulkUpload.Commit(_tracerMmRid, _tracerNode, _tracerBuf, visible, ref _lastVisibleTracers);
     }
 
-    private MultiMeshInstance3D CreateBatch(string name, ArrayMesh mesh, Aabb bounds)
+    private BatchSlot CreateBatch(string name, ArrayMesh mesh, Aabb bounds)
     {
         var mm = new MultiMesh
         {
@@ -477,35 +486,27 @@ public sealed partial class AaaSiteRenderer : Node3D
             Visible = false,
         };
         AddChild(node);
-        return node;
+        return new BatchSlot { Node = node, MmRid = mm.GetRid() };
     }
 
-    private static void UploadBatch(MultiMeshInstance3D? node, float[] buffer, int count)
+    private static void UploadBatch(BatchSlot? batch, float[] buffer, int count)
     {
-        if (node?.Multimesh is not { } mm)
+        if (batch is null)
         {
             return;
         }
 
-        if (count <= 0)
+        MultiMeshBulkUpload.Commit(batch.MmRid, batch.Node, buffer, count, ref batch.LastVisibleCount);
+    }
+
+    private static void HideBatch(BatchSlot? batch)
+    {
+        if (batch is null)
         {
-            mm.VisibleInstanceCount = 0;
-            node.Visible = false;
             return;
         }
 
-        mm.Buffer = buffer;
-        mm.VisibleInstanceCount = count;
-        node.Visible = true;
-    }
-
-    private static void SetNodeCount(MultiMeshInstance3D? node, int count)
-    {
-        if (node?.Multimesh is { } mm)
-        {
-            mm.VisibleInstanceCount = count;
-            node.Visible = count > 0;
-        }
+        MultiMeshBulkUpload.Commit(batch.MmRid, batch.Node, Array.Empty<float>(), 0, ref batch.LastVisibleCount);
     }
 
     private static void WriteInstance(float[] buf, int idx, in Basis basis, in Vector3 pos, in Color color, in Color custom)

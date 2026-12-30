@@ -20,6 +20,7 @@ namespace IronSkies.Game.Combat;
 public sealed partial class FlakBurstPoolFx : Node3D
 {
     public const int MaxActiveFlakPuffs = 256;
+    public const int MaxSelfDestructPuffs = 48;
 
     private static readonly StringName SunDirParam = "sun_dir";
     private static readonly StringName SunColorParam = "sun_color";
@@ -30,6 +31,7 @@ public sealed partial class FlakBurstPoolFx : Node3D
     private struct FlakPuffSlot
     {
         public bool Active;
+        public bool IsSelfDestruct;
         public double EastM;
         public double NorthM;
         public double AltitudeM;
@@ -45,8 +47,10 @@ public sealed partial class FlakBurstPoolFx : Node3D
     }
 
     private readonly FlakPuffSlot[] _puffs = new FlakPuffSlot[MaxActiveFlakPuffs];
+    private readonly float[] _mmBuf = new float[MaxActiveFlakPuffs * MultiMeshBulkUpload.StrideTransformColorCustom];
     private int _cursor;
     private int _activeCount;
+    private int _activeSelfDestructCount;
 
     private float _windEastMs = 3.5f;
     private float _windNorthMs = 1.2f;
@@ -54,11 +58,25 @@ public sealed partial class FlakBurstPoolFx : Node3D
     private RenderOrigin? _origin;
     private ShaderMaterial? _material;
     private MultiMesh? _mm;
+    private Rid _mmRid;
     private MultiMeshInstance3D? _node;
+    private int _lastVisibleCount;
+    private int _lastSkyRevision = -1;
+    private int _prewarmFramesLeft;
 
     internal GlobeRender? Globe { get; set; }
 
     public int VisiblePuffCount { get; private set; }
+
+    public override void _Ready()
+    {
+        SetProcess(false);
+        EnsureResources();
+        if (!string.Equals(DisplayServer.GetName(), "headless", StringComparison.OrdinalIgnoreCase))
+        {
+            ArmPipelinePrewarm();
+        }
+    }
 
     public void SetRenderOrigin(RenderOrigin? origin)
     {
@@ -98,15 +116,12 @@ public sealed partial class FlakBurstPoolFx : Node3D
     {
         Array.Clear(_puffs);
         _activeCount = 0;
+        _activeSelfDestructCount = 0;
         _cursor = 0;
         VisiblePuffCount = 0;
-        if (_node is not null)
+        if (_prewarmFramesLeft <= 0 && _mm is not null)
         {
-            _node.Visible = false;
-        }
-        if (_mm is not null)
-        {
-            _mm.VisibleInstanceCount = 0;
+            MultiMeshBulkUpload.Commit(_mmRid, _node, _mmBuf, 0, ref _lastVisibleCount);
         }
     }
 
@@ -140,15 +155,18 @@ public sealed partial class FlakBurstPoolFx : Node3D
 
         if (isSelfDestruct)
         {
-            // Crisp compact light-grey/white 20/37/40 mm Zerleger self-destruct puff.
+            // Crisp compact light-grey/white 20/37/40 mm Zerleger self-destruct wisp.
+            // Kept compact & short-lived (2.4-3.8 s) and capped to MaxSelfDestructPuffs so
+            // light AA bursts never bloat 4K overdraw or evict 25-40 s heavy flak clouds.
             tint = 1.0f;
-            lifeSec = 6.0f + s01 * 4.0f;
-            float medScale = (caliberCode & 0x03) >= 1 ? 1.35f : 1.0f;
-            baseR = 1.4f * medScale;
-            peakR = (3.4f + s02 * 1.8f) * medScale;
-            flashDur = 0.085f;
-            opacity = 0.84f;
-            rise = 0.18f;
+            bool isMedium = (caliberCode & 0x03) >= 1;
+            lifeSec = isMedium ? (3.4f + s01 * 1.6f) : (2.2f + s01 * 1.3f);
+            float medScale = isMedium ? 1.45f : 1.0f;
+            baseR = 0.85f * medScale;
+            peakR = (2.0f + s02 * 1.1f) * medScale;
+            flashDur = 0.075f;
+            opacity = 0.78f;
+            rise = 0.14f;
         }
         else
         {
@@ -166,7 +184,7 @@ public sealed partial class FlakBurstPoolFx : Node3D
 
         AllocateSlot(
             posEnu.X, posEnu.Y, posEnu.Z,
-            lifeSec, baseR, peakR, flashDur, tint, opacity, rise, s01);
+            lifeSec, baseR, peakR, flashDur, tint, opacity, rise, s01, isSelfDestruct);
     }
 
     /// <summary>Spawns a brief ground-level cordite dust/smoke ring at a heavy gun muzzle pit (0 B alloc).</summary>
@@ -186,22 +204,34 @@ public sealed partial class FlakBurstPoolFx : Node3D
         AllocateSlot(
             muzzlePosEnu.X, muzzlePosEnu.Y, muzzlePosEnu.Z + (isHeavy ? 1.2 : 0.5),
             lifeSec, baseR, peakR, flashDurationSec: 0.0f, tint, opacity: isHeavy ? 0.52f : 0.32f,
-            thermalRiseRate: isHeavy ? 0.65f : 0.25f, s01);
+            thermalRiseRate: isHeavy ? 0.65f : 0.25f, s01, isSelfDestruct: !isHeavy);
     }
 
     public void UpdateFx(double delta)
     {
         if (_activeCount <= 0)
         {
-            if (VisiblePuffCount != 0)
+            if (_prewarmFramesLeft > 0)
+            {
+                _prewarmFramesLeft--;
+                if (_prewarmFramesLeft == 0 && _mm is not null)
+                {
+                    MultiMeshBulkUpload.Commit(_mmRid, _node, _mmBuf, 0, ref _lastVisibleCount);
+                }
+                return;
+            }
+            if (VisiblePuffCount != 0 || _lastVisibleCount != 0)
             {
                 VisiblePuffCount = 0;
-                if (_node is not null) _node.Visible = false;
-                if (_mm is not null) _mm.VisibleInstanceCount = 0;
+                if (_mm is not null)
+                {
+                    MultiMeshBulkUpload.Commit(_mmRid, _node, _mmBuf, 0, ref _lastVisibleCount);
+                }
             }
             return;
         }
 
+        _prewarmFramesLeft = 0;
         EnsureResources();
         if (_mm is null || _node is null || _material is null)
         {
@@ -220,12 +250,17 @@ public sealed partial class FlakBurstPoolFx : Node3D
         GlobeGeodesy.Frame? globeAnchor = Globe is { } g ? g.UnitAt(originE, originN).Basis : null;
 
         SkyAtmosphereState sky = SkyAtmosphereModel.Current;
-        (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;
-        _material.SetShaderParameter(SunDirParam, new Vector3(sx, sy, sz));
-        _material.SetShaderParameter(SunColorParam, SkyAtmosphereApplier.ToColor(sky.DirectionalLightColor));
-        _material.SetShaderParameter(SunEnergyParam, sky.DirectionalLightEnergy);
-        _material.SetShaderParameter(SkyHorizonParam, SkyAtmosphereApplier.ToColor(sky.SkyHorizonColor));
-        _material.SetShaderParameter(SkyTopParam, SkyAtmosphereApplier.ToColor(sky.SkyTopColor));
+        int skyRev = SkyAtmosphereModel.CurrentRevision;
+        if (skyRev != _lastSkyRevision)
+        {
+            _lastSkyRevision = skyRev;
+            (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;
+            _material.SetShaderParameter(SunDirParam, new Vector3(sx, sy, sz));
+            _material.SetShaderParameter(SunColorParam, SkyAtmosphereApplier.ToColor(sky.DirectionalLightColor));
+            _material.SetShaderParameter(SunEnergyParam, sky.DirectionalLightEnergy);
+            _material.SetShaderParameter(SkyHorizonParam, SkyAtmosphereApplier.ToColor(sky.SkyHorizonColor));
+            _material.SetShaderParameter(SkyTopParam, SkyAtmosphereApplier.ToColor(sky.SkyTopColor));
+        }
 
         float nightFactor = FlakAndSearchlightModel.ComputeSearchlightFactor(sky.SunElevationDegrees);
 
@@ -233,6 +268,7 @@ public sealed partial class FlakBurstPoolFx : Node3D
         Span<int> flashSlots = stackalloc int[8];
         int flashCount = 0;
         int alive = 0;
+        int aliveSelfDestruct = 0;
 
         for (int i = 0; i < MaxActiveFlakPuffs; i++)
         {
@@ -262,18 +298,19 @@ public sealed partial class FlakBurstPoolFx : Node3D
             }
 
             alive++;
+            if (p.IsSelfDestruct) aliveSelfDestruct++;
         }
 
         _activeCount = alive;
+        _activeSelfDestructCount = aliveSelfDestruct;
         if (alive == 0)
         {
             VisiblePuffCount = 0;
-            _mm.VisibleInstanceCount = 0;
-            _node.Visible = false;
+            MultiMeshBulkUpload.Commit(_mmRid, _node, _mmBuf, 0, ref _lastVisibleCount);
             return;
         }
 
-        // Pass 2: pack visible MultiMesh instances (0 B alloc).
+        // Pass 2: pack visible MultiMesh instances into contiguous buffer (0 B alloc, zero RD::buffer_get_data stall).
         int written = 0;
         for (int i = 0; i < MaxActiveFlakPuffs; i++)
         {
@@ -285,7 +322,7 @@ public sealed partial class FlakBurstPoolFx : Node3D
 
             float ageNorm = Math.Clamp(p.AgeSec / p.LifeSec, 0.0f, 1.0f);
 
-            // Rapid explosive bloom in first 0.6 s, slow turbulent expansion over remaining 25-40 s.
+            // Rapid explosive bloom in first 0.6 s, slow turbulent expansion over remaining lifecycle.
             float bloom = 1.0f - MathF.Exp(-p.AgeSec * 3.8f);
             float slowExpand = 1.0f + ageNorm * 0.42f;
             float radiusM = (p.BaseRadiusM + (p.PeakRadiusM - p.BaseRadiusM) * bloom) * slowExpand;
@@ -326,15 +363,17 @@ public sealed partial class FlakBurstPoolFx : Node3D
 
             Vector3 pos = ComputePoint(p.EastM, p.NorthM, p.AltitudeM, originE, originN, globeAnchor);
             float diameter = radiusM * 2.0f;
-            _mm.SetInstanceTransform(written, new Transform3D(Basis.FromScale(new Vector3(diameter, diameter, diameter)), pos));
-            _mm.SetInstanceColor(written, new Color(nearbyFlash, nightFactor, p.CorditeTint, 1.0f));
-            _mm.SetInstanceCustomData(written, new Color(ageNorm, flash, p.Seed01, opacity));
-            written++;
+            var tf = new Transform3D(Basis.FromScale(new Vector3(diameter, diameter, diameter)), pos);
+            MultiMeshBulkUpload.WriteTransformColorCustom(
+                _mmBuf,
+                written++,
+                in tf,
+                new Color(nearbyFlash, nightFactor, p.CorditeTint, 1.0f),
+                new Color(ageNorm, flash, p.Seed01, opacity));
         }
 
         VisiblePuffCount = written;
-        _mm.VisibleInstanceCount = written;
-        _node.Visible = written > 0;
+        MultiMeshBulkUpload.Commit(_mmRid, _node, _mmBuf, written, ref _lastVisibleCount);
     }
 
     private void AllocateSlot(
@@ -348,10 +387,27 @@ public sealed partial class FlakBurstPoolFx : Node3D
         float corditeTint,
         float opacity,
         float thermalRiseRate,
-        float seed01)
+        float seed01,
+        bool isSelfDestruct)
     {
         int chosen = -1;
-        if (_activeCount < MaxActiveFlakPuffs)
+
+        if (isSelfDestruct && _activeSelfDestructCount >= MaxSelfDestructPuffs)
+        {
+            // Evict oldest self-destruct wisp only, keeping heavy flak slots untouched.
+            float maxAgeNorm = -1.0f;
+            for (int i = 0; i < MaxActiveFlakPuffs; i++)
+            {
+                if (!_puffs[i].Active || !_puffs[i].IsSelfDestruct) continue;
+                float an = _puffs[i].AgeSec / MathF.Max(0.1f, _puffs[i].LifeSec);
+                if (an > maxAgeNorm)
+                {
+                    maxAgeNorm = an;
+                    chosen = i;
+                }
+            }
+        }
+        else if (_activeCount < MaxActiveFlakPuffs)
         {
             for (int probe = 0; probe < MaxActiveFlakPuffs; probe++)
             {
@@ -361,6 +417,7 @@ public sealed partial class FlakBurstPoolFx : Node3D
                     chosen = idx;
                     _cursor = (idx + 1) & (MaxActiveFlakPuffs - 1);
                     _activeCount++;
+                    if (isSelfDestruct) _activeSelfDestructCount++;
                     break;
                 }
             }
@@ -368,17 +425,28 @@ public sealed partial class FlakBurstPoolFx : Node3D
 
         if (chosen < 0)
         {
-            // Evict the oldest puff slot so dense barrages stay smooth without popping fresh bursts.
+            // Evict the oldest puff slot (preferring self-destruct puffs first if allocating a heavy burst).
             float maxAgeNorm = -1.0f;
             chosen = _cursor;
             for (int i = 0; i < MaxActiveFlakPuffs; i++)
             {
                 float an = _puffs[i].AgeSec / MathF.Max(0.1f, _puffs[i].LifeSec);
+                if (!isSelfDestruct && _puffs[i].IsSelfDestruct) an += 2.0f;
                 if (an > maxAgeNorm)
                 {
                     maxAgeNorm = an;
                     chosen = i;
                 }
+            }
+            if (_puffs[chosen].Active)
+            {
+                if (_puffs[chosen].IsSelfDestruct && !isSelfDestruct) _activeSelfDestructCount--;
+                else if (!_puffs[chosen].IsSelfDestruct && isSelfDestruct) _activeSelfDestructCount++;
+            }
+            else
+            {
+                _activeCount++;
+                if (isSelfDestruct) _activeSelfDestructCount++;
             }
             _cursor = (chosen + 1) & (MaxActiveFlakPuffs - 1);
         }
@@ -386,6 +454,7 @@ public sealed partial class FlakBurstPoolFx : Node3D
         _puffs[chosen] = new FlakPuffSlot
         {
             Active = true,
+            IsSelfDestruct = isSelfDestruct,
             EastM = eastM,
             NorthM = northM,
             AltitudeM = altM,
@@ -446,6 +515,7 @@ public sealed partial class FlakBurstPoolFx : Node3D
             Mesh = quad,
             CustomAabb = bounds,
         };
+        _mmRid = _mm.GetRid();
         _node = new MultiMeshInstance3D
         {
             Name = "LiveFlakBurstPool",
@@ -456,5 +526,16 @@ public sealed partial class FlakBurstPoolFx : Node3D
             Visible = false,
         };
         AddChild(_node);
+    }
+
+    private void ArmPipelinePrewarm()
+    {
+        if (_mm is null || _node is null) return;
+        // Render 1 zero-opacity microscopic instance for 2 startup frames so flak_burst.gdshader
+        // compiles its Vulkan PSO during handoff instead of stalling 20-75 ms on the first airburst.
+        var tf = new Transform3D(Basis.FromScale(new Vector3(0.001f, 0.001f, 0.001f)), new Vector3(0f, -5000f, 0f));
+        MultiMeshBulkUpload.WriteTransformColorCustom(_mmBuf, 0, in tf, new Color(0f, 0f, 0f, 1f), new Color(0f, 0f, 0f, 0f));
+        MultiMeshBulkUpload.Commit(_mmRid, _node, _mmBuf, 1, ref _lastVisibleCount);
+        _prewarmFramesLeft = 2;
     }
 }

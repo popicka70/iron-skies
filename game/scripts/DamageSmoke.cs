@@ -45,14 +45,20 @@ public sealed partial class DamageSmoke : Node3D
 
     private readonly PlumePuff[] _smokePuffs = new PlumePuff[MaxSmoke];
     private readonly PlumePuff[] _firePuffs = new PlumePuff[MaxFire];
+    private readonly float[] _puffBuf = new float[MaxPuffs * MultiMeshBulkUpload.StrideTransformColorCustom];
     private int _smokeCursor;
     private int _fireCursor;
     private int _activeSmokeCount;
     private int _activeFireCount;
 
     private MultiMesh _puffMm = null!;
+    private Rid _puffMmRid;
     private MultiMeshInstance3D _puffNode = null!;
     private ShaderMaterial? _material;
+    private int _lastVisibleCount;
+    private int _lastSkyRevision = -1;
+    private int _prewarmFramesLeft;
+    private static bool s_pipelinePrewarmed;
     private bool _built;
 
     private float _smokeLevel;
@@ -95,6 +101,7 @@ public sealed partial class DamageSmoke : Node3D
             VisibleInstanceCount = 0,
             Mesh = quad,
         };
+        _puffMmRid = _puffMm.GetRid();
         _puffNode = new MultiMeshInstance3D
         {
             Name = "AircraftDamageSmoke",
@@ -110,7 +117,21 @@ public sealed partial class DamageSmoke : Node3D
         };
         AddChild(_puffNode);
         _built = true;
-        SetProcess(false);
+
+        if (!s_pipelinePrewarmed
+            && !string.Equals(DisplayServer.GetName(), "headless", StringComparison.OrdinalIgnoreCase))
+        {
+            s_pipelinePrewarmed = true;
+            var tf = new Transform3D(Basis.FromScale(new Vector3(0.001f, 0.001f, 0.001f)), new Vector3(0f, -5000f, 0f));
+            MultiMeshBulkUpload.WriteTransformColorCustom(_puffBuf, 0, in tf, new Color(0f, 0f, 0f, 1f), new Color(0f, 0f, 0f, 0f));
+            MultiMeshBulkUpload.Commit(_puffMmRid, _puffNode, _puffBuf, 1, ref _lastVisibleCount);
+            _prewarmFramesLeft = 2;
+            SetProcess(true);
+        }
+        else
+        {
+            SetProcess(false);
+        }
     }
 
     public void Update(double smokeLevel, double fireLevel = 0.0)
@@ -186,15 +207,25 @@ public sealed partial class DamageSmoke : Node3D
 
         if (!wantsEmit && _activeSmokeCount == 0 && _activeFireCount == 0)
         {
-            _hasPrevPos = false;
-            if (_puffNode.Visible)
+            if (_prewarmFramesLeft > 0)
             {
-                _puffMm.VisibleInstanceCount = 0;
-                _puffNode.Visible = false;
+                _prewarmFramesLeft--;
+                if (_prewarmFramesLeft == 0)
+                {
+                    MultiMeshBulkUpload.Commit(_puffMmRid, _puffNode, _puffBuf, 0, ref _lastVisibleCount);
+                    SetProcess(false);
+                }
+                return;
+            }
+            _hasPrevPos = false;
+            if (_puffNode.Visible || _lastVisibleCount != 0)
+            {
+                MultiMeshBulkUpload.Commit(_puffMmRid, _puffNode, _puffBuf, 0, ref _lastVisibleCount);
             }
             SetProcess(false);
             return;
         }
+        _prewarmFramesLeft = 0;
 
         Vector3 emitterPos = GlobalPosition;
         Vector3 prevPos;
@@ -263,9 +294,8 @@ public sealed partial class DamageSmoke : Node3D
         UploadRing(_smokePuffs, _smokeCursor, ref visible);
         UploadRing(_firePuffs, _fireCursor, ref visible);
 
-        _puffMm.VisibleInstanceCount = visible;
         bool show = visible > 0 && IsVisibleInTree();
-        _puffNode.Visible = show;
+        MultiMeshBulkUpload.Commit(_puffMmRid, _puffNode, _puffBuf, show ? visible : 0, ref _lastVisibleCount);
         if (show)
         {
             UpdateLightingUniforms();
@@ -517,10 +547,13 @@ public sealed partial class DamageSmoke : Node3D
 
             float normAge = puffs[idx].Age / puffs[idx].Lifetime;
             float scale = Mathf.Lerp(puffs[idx].StartScale, puffs[idx].EndScale, MathF.Sqrt(normAge));
-            _puffMm.SetInstanceTransform(visible, new Transform3D(Basis.FromScale(Vector3.One * scale), puffs[idx].Pos));
-            _puffMm.SetInstanceColor(visible, new Color(puffs[idx].FireSpill, 0.0f, 0.0f, 1.0f));
-            _puffMm.SetInstanceCustomData(visible, new Color(normAge, puffs[idx].Kind, puffs[idx].Seed, puffs[idx].Opacity));
-            visible++;
+            var tf = new Transform3D(Basis.FromScale(Vector3.One * scale), puffs[idx].Pos);
+            MultiMeshBulkUpload.WriteTransformColorCustom(
+                _puffBuf,
+                visible++,
+                in tf,
+                new Color(puffs[idx].FireSpill, 0.0f, 0.0f, 1.0f),
+                new Color(normAge, puffs[idx].Kind, puffs[idx].Seed, puffs[idx].Opacity));
         }
     }
 
@@ -530,6 +563,13 @@ public sealed partial class DamageSmoke : Node3D
         {
             return;
         }
+
+        int skyRev = SkyAtmosphereModel.CurrentRevision;
+        if (skyRev == _lastSkyRevision)
+        {
+            return;
+        }
+        _lastSkyRevision = skyRev;
 
         SkyAtmosphereState state = SkyAtmosphereModel.Current;
         (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;

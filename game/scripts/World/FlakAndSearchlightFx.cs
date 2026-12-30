@@ -99,20 +99,35 @@ public sealed partial class FlakAndSearchlightFx : Node3D
 
     private ShaderMaterial? _flakMaterial;
     private MultiMesh? _flakMm;
+    private Rid _flakMmRid;
     private MultiMeshInstance3D? _flakNode;
+    private readonly float[] _flakBuf = new float[FlakAndSearchlightModel.MaxActiveFlakPuffs * MultiMeshBulkUpload.StrideTransformColorCustom];
+    private int _lastVisibleFlak;
+    private int _lastSkyRevision = -1;
 
     private ShaderMaterial? _beamMaterial;
     private MultiMesh? _beamMm;
+    private Rid _beamMmRid;
     private MultiMeshInstance3D? _beamNode;
+    private readonly float[] _beamBuf = new float[FlakAndSearchlightModel.MaxActiveSearchlights * MultiMeshBulkUpload.StrideTransformColorCustom];
+    private int _lastVisibleBeams;
 
     private ShaderMaterial? _projectorMaterial;
     private MultiMesh? _projectorMm;
+    private Rid _projectorMmRid;
     private MultiMeshInstance3D? _projectorNode;
+    private readonly float[] _projectorBuf = new float[FlakAndSearchlightModel.MaxActiveSearchlights * MultiMeshBulkUpload.StrideTransformColorCustom];
+    private int _lastVisibleProjectors;
 
     internal GlobeRender? Globe { get; set; }
 
     public int VisibleFlakPuffs { get; private set; }
     public int VisibleSearchlights { get; private set; }
+
+    public override void _Ready()
+    {
+        SetProcess(false);
+    }
 
     public void SetRenderOrigin(RenderOrigin? origin)
     {
@@ -206,31 +221,19 @@ public sealed partial class FlakAndSearchlightFx : Node3D
         VisibleFlakPuffs = 0;
         VisibleSearchlights = 0;
 
-        if (_flakNode is not null)
+        if (_flakMm is not null)
         {
-            _flakNode.Visible = false;
-            if (_flakMm is not null)
-            {
-                _flakMm.VisibleInstanceCount = 0;
-            }
+            MultiMeshBulkUpload.Commit(_flakMmRid, _flakNode, _flakBuf, 0, ref _lastVisibleFlak);
         }
 
-        if (_beamNode is not null)
+        if (_beamMm is not null)
         {
-            _beamNode.Visible = false;
-            if (_beamMm is not null)
-            {
-                _beamMm.VisibleInstanceCount = 0;
-            }
+            MultiMeshBulkUpload.Commit(_beamMmRid, _beamNode, _beamBuf, 0, ref _lastVisibleBeams);
         }
 
-        if (_projectorNode is not null)
+        if (_projectorMm is not null)
         {
-            _projectorNode.Visible = false;
-            if (_projectorMm is not null)
-            {
-                _projectorMm.VisibleInstanceCount = 0;
-            }
+            MultiMeshBulkUpload.Commit(_projectorMmRid, _projectorNode, _projectorBuf, 0, ref _lastVisibleProjectors);
         }
     }
 
@@ -280,13 +283,9 @@ public sealed partial class FlakAndSearchlightFx : Node3D
         {
             UpdateFlak(originE, originN, globeAnchor, sunElev);
         }
-        else if (_flakNode is not null)
+        else if (_flakMm is not null)
         {
-            _flakNode.Visible = false;
-            if (_flakMm is not null)
-            {
-                _flakMm.VisibleInstanceCount = 0;
-            }
+            MultiMeshBulkUpload.Commit(_flakMmRid, _flakNode, _flakBuf, 0, ref _lastVisibleFlak);
             VisibleFlakPuffs = 0;
         }
 
@@ -315,21 +314,13 @@ public sealed partial class FlakAndSearchlightFx : Node3D
         }
         else
         {
-            if (_beamNode is not null)
+            if (_beamMm is not null)
             {
-                _beamNode.Visible = false;
-                if (_beamMm is not null)
-                {
-                    _beamMm.VisibleInstanceCount = 0;
-                }
+                MultiMeshBulkUpload.Commit(_beamMmRid, _beamNode, _beamBuf, 0, ref _lastVisibleBeams);
             }
-            if (_projectorNode is not null)
+            if (_projectorMm is not null)
             {
-                _projectorNode.Visible = false;
-                if (_projectorMm is not null)
-                {
-                    _projectorMm.VisibleInstanceCount = 0;
-                }
+                MultiMeshBulkUpload.Commit(_projectorMmRid, _projectorNode, _projectorBuf, 0, ref _lastVisibleProjectors);
             }
             VisibleSearchlights = 0;
         }
@@ -361,18 +352,22 @@ public sealed partial class FlakAndSearchlightFx : Node3D
         VisibleFlakPuffs = count;
         if (count == 0)
         {
-            _flakNode.Visible = false;
-            _flakMm.VisibleInstanceCount = 0;
+            MultiMeshBulkUpload.Commit(_flakMmRid, _flakNode, _flakBuf, 0, ref _lastVisibleFlak);
             return;
         }
 
-        SkyAtmosphereState sky = SkyAtmosphereModel.Current;
-        (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;
-        _flakMaterial.SetShaderParameter(SunDirParam, new Vector3(sx, sy, sz));
-        _flakMaterial.SetShaderParameter(SunColorParam, SkyAtmosphereApplier.ToColor(sky.DirectionalLightColor));
-        _flakMaterial.SetShaderParameter(SunEnergyParam, sky.DirectionalLightEnergy);
-        _flakMaterial.SetShaderParameter(SkyHorizonParam, SkyAtmosphereApplier.ToColor(sky.SkyHorizonColor));
-        _flakMaterial.SetShaderParameter(SkyTopParam, SkyAtmosphereApplier.ToColor(sky.SkyTopColor));
+        int skyRev = SkyAtmosphereModel.CurrentRevision;
+        if (skyRev != _lastSkyRevision)
+        {
+            _lastSkyRevision = skyRev;
+            SkyAtmosphereState sky = SkyAtmosphereModel.Current;
+            (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;
+            _flakMaterial.SetShaderParameter(SunDirParam, new Vector3(sx, sy, sz));
+            _flakMaterial.SetShaderParameter(SunColorParam, SkyAtmosphereApplier.ToColor(sky.DirectionalLightColor));
+            _flakMaterial.SetShaderParameter(SunEnergyParam, sky.DirectionalLightEnergy);
+            _flakMaterial.SetShaderParameter(SkyHorizonParam, SkyAtmosphereApplier.ToColor(sky.SkyHorizonColor));
+            _flakMaterial.SetShaderParameter(SkyTopParam, SkyAtmosphereApplier.ToColor(sky.SkyTopColor));
+        }
 
         float nightFactor = FlakAndSearchlightModel.ComputeSearchlightFactor(sunElev);
 
@@ -421,15 +416,16 @@ public sealed partial class FlakAndSearchlightFx : Node3D
             }
 
             float diameter = s.RadiusM * 2.0f;
-            _flakMm.SetInstanceTransform(
+            var tf = new Transform3D(Basis.FromScale(new Vector3(diameter, diameter, diameter)), pos);
+            MultiMeshBulkUpload.WriteTransformColorCustom(
+                _flakBuf,
                 i,
-                new Transform3D(Basis.FromScale(new Vector3(diameter, diameter, diameter)), pos));
-            _flakMm.SetInstanceColor(i, new Color(nearbyFlash, nightFactor, 0.0f, 1.0f));
-            _flakMm.SetInstanceCustomData(i, new Color(s.AgeNorm, s.FlashIntensity, s.Seed, s.Opacity));
+                in tf,
+                new Color(nearbyFlash, nightFactor, 0.0f, 1.0f),
+                new Color(s.AgeNorm, s.FlashIntensity, s.Seed, s.Opacity));
         }
 
-        _flakMm.VisibleInstanceCount = count;
-        _flakNode.Visible = true;
+        MultiMeshBulkUpload.Commit(_flakMmRid, _flakNode, _flakBuf, count, ref _lastVisibleFlak);
     }
 
     private void UpdateExternalSearchlights(
@@ -446,10 +442,8 @@ public sealed partial class FlakAndSearchlightFx : Node3D
 
         if (_externalBeamCount <= 0)
         {
-            _beamNode.Visible = false;
-            _beamMm.VisibleInstanceCount = 0;
-            _projectorNode.Visible = false;
-            _projectorMm.VisibleInstanceCount = 0;
+            MultiMeshBulkUpload.Commit(_beamMmRid, _beamNode, _beamBuf, 0, ref _lastVisibleBeams);
+            MultiMeshBulkUpload.Commit(_projectorMmRid, _projectorNode, _projectorBuf, 0, ref _lastVisibleProjectors);
             VisibleSearchlights = 0;
             return;
         }
@@ -494,23 +488,23 @@ public sealed partial class FlakAndSearchlightFx : Node3D
             var coneBasis = new Basis(colX * tipRadiusM, beamDir * lengthM, colZ * tipRadiusM);
             Color tint = BeamTintCool.Lerp(BeamTintWarm, (phaseSeed * 3.7f) % 1.0f);
 
-            _beamMm.SetInstanceTransform(written, new Transform3D(coneBasis, basePos));
-            _beamMm.SetInstanceColor(written, tint);
-            _beamMm.SetInstanceCustomData(written, new Color(lengthM, intensity, phaseSeed, tipRadiusM));
+            var coneTf = new Transform3D(coneBasis, basePos);
+            MultiMeshBulkUpload.WriteTransformColorCustom(
+                _beamBuf, written, in coneTf, tint, new Color(lengthM, intensity, phaseSeed, tipRadiusM));
 
-            _projectorMm.SetInstanceTransform(written, new Transform3D(Basis.Identity, basePos));
-            _projectorMm.SetInstanceColor(written, ProjectorLampColor);
-            _projectorMm.SetInstanceCustomData(
+            var projTf = new Transform3D(Basis.Identity, basePos);
+            MultiMeshBulkUpload.WriteTransformColorCustom(
+                _projectorBuf,
                 written,
+                in projTf,
+                ProjectorLampColor,
                 new Color(FlakAndSearchlightModel.SearchlightProjectorDiameterM, 0.25f, phaseSeed, intensity * 1.45f));
             written++;
         }
 
         VisibleSearchlights = written;
-        _beamMm.VisibleInstanceCount = written;
-        _beamNode.Visible = written > 0;
-        _projectorMm.VisibleInstanceCount = written;
-        _projectorNode.Visible = written > 0;
+        MultiMeshBulkUpload.Commit(_beamMmRid, _beamNode, _beamBuf, written, ref _lastVisibleBeams);
+        MultiMeshBulkUpload.Commit(_projectorMmRid, _projectorNode, _projectorBuf, written, ref _lastVisibleProjectors);
     }
 
     private void UpdateSearchlights(
@@ -542,10 +536,8 @@ public sealed partial class FlakAndSearchlightFx : Node3D
 
         if (_searchlightAnchorCount == 0)
         {
-            _beamNode.Visible = false;
-            _beamMm.VisibleInstanceCount = 0;
-            _projectorNode.Visible = false;
-            _projectorMm.VisibleInstanceCount = 0;
+            MultiMeshBulkUpload.Commit(_beamMmRid, _beamNode, _beamBuf, 0, ref _lastVisibleBeams);
+            MultiMeshBulkUpload.Commit(_projectorMmRid, _projectorNode, _projectorBuf, 0, ref _lastVisibleProjectors);
             VisibleSearchlights = 0;
             return;
         }
@@ -614,17 +606,21 @@ public sealed partial class FlakAndSearchlightFx : Node3D
 
             Color tint = BeamTintCool.Lerp(BeamTintWarm, (beam.PhaseSeed * 3.7f) % 1.0f);
 
-            _beamMm.SetInstanceTransform(written, new Transform3D(coneBasis, frame.BasePos));
-            _beamMm.SetInstanceColor(written, tint);
-            _beamMm.SetInstanceCustomData(
+            var coneTf = new Transform3D(coneBasis, frame.BasePos);
+            MultiMeshBulkUpload.WriteTransformColorCustom(
+                _beamBuf,
                 written,
+                in coneTf,
+                tint,
                 new Color(beam.LengthM, beam.Intensity, beam.PhaseSeed, beam.TipRadiusM));
 
             // Tiny pin-point ground searchlight projector glow orb (<= 4 m) seated at beam base.
-            _projectorMm.SetInstanceTransform(written, new Transform3D(Basis.Identity, frame.BasePos));
-            _projectorMm.SetInstanceColor(written, ProjectorLampColor);
-            _projectorMm.SetInstanceCustomData(
+            var projTf = new Transform3D(Basis.Identity, frame.BasePos);
+            MultiMeshBulkUpload.WriteTransformColorCustom(
+                _projectorBuf,
                 written,
+                in projTf,
+                ProjectorLampColor,
                 new Color(
                     FlakAndSearchlightModel.SearchlightProjectorDiameterM,
                     0.25f, // crisp jewel lamp + soft halo mode in airfield_flare.gdshader
@@ -635,20 +631,8 @@ public sealed partial class FlakAndSearchlightFx : Node3D
         }
 
         VisibleSearchlights = written;
-        if (written > 0)
-        {
-            _beamMm.VisibleInstanceCount = written;
-            _beamNode.Visible = true;
-            _projectorMm.VisibleInstanceCount = written;
-            _projectorNode.Visible = true;
-        }
-        else
-        {
-            _beamNode.Visible = false;
-            _beamMm.VisibleInstanceCount = 0;
-            _projectorNode.Visible = false;
-            _projectorMm.VisibleInstanceCount = 0;
-        }
+        MultiMeshBulkUpload.Commit(_beamMmRid, _beamNode, _beamBuf, written, ref _lastVisibleBeams);
+        MultiMeshBulkUpload.Commit(_projectorMmRid, _projectorNode, _projectorBuf, written, ref _lastVisibleProjectors);
     }
 
     private void RebuildSearchlightGrid(double focusEastM, double focusNorthM, int focusCellX, int focusCellY)
@@ -791,6 +775,7 @@ public sealed partial class FlakAndSearchlightFx : Node3D
             Mesh = flakQuad,
             CustomAabb = bounds,
         };
+        _flakMmRid = _flakMm.GetRid();
         _flakNode = new MultiMeshInstance3D
         {
             Name = "FlakBursts",
@@ -819,6 +804,7 @@ public sealed partial class FlakAndSearchlightFx : Node3D
             Mesh = coneMesh,
             CustomAabb = bounds,
         };
+        _beamMmRid = _beamMm.GetRid();
         _beamNode = new MultiMeshInstance3D
         {
             Name = "SearchlightBeams",
@@ -855,6 +841,7 @@ public sealed partial class FlakAndSearchlightFx : Node3D
             Mesh = projQuad,
             CustomAabb = bounds,
         };
+        _projectorMmRid = _projectorMm.GetRid();
         _projectorNode = new MultiMeshInstance3D
         {
             Name = "SearchlightProjectors",

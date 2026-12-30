@@ -203,6 +203,22 @@ public sealed class AaaCatalog
         return built;
     }
 
+    /// <summary>
+    /// Precomputes and caches firing tables for every gun in the catalog during scene load so
+    /// mobile SPAA/train/naval mounts never build ballistics tables lazily mid-flight.
+    /// </summary>
+    public void PrewarmAllBallisticsTables()
+    {
+        for (int i = 0; i < _equipment.Length; i++)
+        {
+            AaaEquipmentSpec spec = _equipment[i];
+            if (spec.Category is AaaEquipmentCategory.HeavyGun or AaaEquipmentCategory.LightGun)
+            {
+                _ = GetBallisticsTable(spec.Id);
+            }
+        }
+    }
+
     /// <summary>Populates <paramref name="destination"/> with all sites active on <paramref name="date"/>.</summary>
     public int GetActiveSites(MissionDate date, List<AaaSiteSpec> destination)
     {

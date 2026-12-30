@@ -57,6 +57,70 @@ public sealed partial class AircraftVisual : Node3D
         && (ReferenceEquals(shader, s_exteriorPbrShader) || ReferenceEquals(shader, s_damagedPbrShader));
 
     /// <summary>
+    /// Spawns a self-freeing 2-frame microscopic off-screen prewarm triangle carrying
+    /// <c>airframe_damaged.gdshader</c> so its shadow/depth/MSAA Vulkan pipelines compile
+    /// during loading instead of stalling mid-flight on the player's first battle-damage hit.
+    /// </summary>
+    internal static Node3D? CreateDamagePipelinePrewarmNode()
+    {
+        if (string.Equals(DisplayServer.GetName(), "headless", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        Shader? damagedShader = EnsureDamagedPbrShader();
+        if (damagedShader is null)
+        {
+            return null;
+        }
+
+        var mesh = new ArrayMesh();
+        var verts = new[]
+        {
+            new Vector3(0.0f, 0.0f, 0.0f),
+            new Vector3(0.01f, 0.0f, 0.0f),
+            new Vector3(0.0f, 0.01f, 0.0f),
+        };
+        var norms = new[] { Vector3.Up, Vector3.Up, Vector3.Up };
+        var uvs = new[] { Vector2.Zero, Vector2.Right, Vector2.Down };
+        var indices = new[] { 0, 1, 2 };
+
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = verts;
+        arrays[(int)Mesh.ArrayType.Normal] = norms;
+        arrays[(int)Mesh.ArrayType.TexUV] = uvs;
+        arrays[(int)Mesh.ArrayType.Index] = indices;
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.SurfaceSetMaterial(0, new ShaderMaterial { Shader = damagedShader });
+
+        var guard = new DamagePipelinePrewarmGuard { Name = "AirframeDamagePipelinePrewarm" };
+        guard.AddChild(new MeshInstance3D
+        {
+            Name = "DamagedPbrPrewarmTri",
+            Mesh = mesh,
+            Position = new Vector3(0.0f, -5000.0f, 0.0f),
+            ExtraCullMargin = 1_000_000.0f,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+        });
+        return guard;
+    }
+
+    private sealed partial class DamagePipelinePrewarmGuard : Node3D
+    {
+        private int _framesLeft = 3;
+
+        public override void _Process(double delta)
+        {
+            if (--_framesLeft <= 0)
+            {
+                QueueFree();
+            }
+        }
+    }
+
+    /// <summary>
     /// Overrides the deterministic squadron wear tier and mission seed for this aircraft instance
     /// (zero allocations in steady state, safe to call before or after adding to the scene tree).
     /// </summary>
