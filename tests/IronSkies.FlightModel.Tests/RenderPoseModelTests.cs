@@ -1,5 +1,6 @@
 using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Net;
 
 namespace IronSkies.FlightModel.Tests;
 
@@ -181,5 +182,74 @@ public sealed class RenderPoseModelTests
 
         Assert.True(double.IsFinite(sink));
         Assert.Equal(0, allocated);
+    }
+
+    [Fact]
+    public void RebaseContinuouslyPreservesExtrapolationAndStopsWhenStationary()
+    {
+        Quat q = Quat.FromHeading(0.75);
+        Vec3 velocity = new(130.0, -40.0, 5.0);
+        Vec3 omega = new(0.25, -0.15, 0.08);
+        Vec3 pos = new(1200.0, -500.0, 1500.0);
+
+        var track = new RenderPoseTrack();
+        track.RebaseContinuously(pos, q, velocity, omega, Dt);
+
+        // Extrapolate keeps advancing smoothly past the reconciled tick instead of dropping to h=0.
+        const double alpha = 0.72;
+        RenderPose extrap = track.Evaluate(RenderPoseMode.Extrapolate, alpha, Dt);
+        Vec3 expectedExtrap = pos + velocity * (alpha * Dt);
+        Quat expectedExtrapOri = Quat.Integrate(q, omega, alpha * Dt);
+        Assert.True((extrap.Position - expectedExtrap).Length < 1e-11);
+        Assert.True(CockpitViewStabilizer.AngleBetweenRad(extrap.Orientation, expectedExtrapOri) < 1e-11);
+
+        // Interpolate also advances continuously along the reconciled trajectory.
+        RenderPose interp = track.Evaluate(RenderPoseMode.Interpolate, alpha, Dt);
+        Vec3 expectedInterp = pos + velocity * ((alpha - 1.0) * Dt);
+        Assert.True((interp.Position - expectedInterp).Length < 1e-11);
+
+        // A stationary body stays locked at its pose with zero drift.
+        track.RebaseContinuously(pos, q, Vec3.Zero, Vec3.Zero, Dt);
+        RenderPose still = track.Evaluate(RenderPoseMode.Extrapolate, alpha, Dt);
+        Assert.Equal(pos, still.Position);
+        Assert.Equal(q, still.Orientation);
+    }
+
+    [Fact]
+    public void RebaseContinuouslyWithErrorSmootherHasZeroReconciliationFrameHitch()
+    {
+        // Simulates a 1.5 m server reconciliation arriving mid-frame at alpha = 0.85:
+        // capturing the extrapolated old visual pose, rebasing continuously, and capturing the
+        // smoother delta against the new extrapolated pose preserves exact C0 visual continuity
+        // on the reconciliation frame and advances smoothly on the next tick.
+        const double alpha = 0.85;
+        Vec3 vel = new(150.0, 0.0, 0.0);
+        Quat q = Quat.FromHeading(0.2);
+
+        var track = new RenderPoseTrack();
+        track.BeginTick(new Vec3(100.0, 0.0, 1000.0), q);
+        track.EndTick(new Vec3(100.0, 0.0, 1000.0) + vel * Dt, q, vel, Vec3.Zero);
+
+        var smoother = new RenderPoseErrorSmoother();
+        RenderPose oldBase = track.Evaluate(RenderPoseMode.Extrapolate, alpha, Dt);
+        smoother.Apply(oldBase.Position, oldBase.Orientation, out Vec3 oldVisPos, out Quat oldVisOri);
+
+        // Server correction shifts physics -1.5 m along track.
+        Vec3 reconciledPos = new Vec3(100.0 - 1.5, 0.0, 1000.0) + vel * Dt;
+        track.RebaseContinuously(reconciledPos, q, vel, Vec3.Zero, Dt);
+        RenderPose newBase = track.Evaluate(RenderPoseMode.Extrapolate, alpha, Dt);
+        smoother.CaptureCorrection(oldVisPos, oldVisOri, newBase.Position, newBase.Orientation);
+
+        // Same frame: rendered pose is bit-continuous with oldVisPos (zero backward jump).
+        smoother.Apply(newBase.Position, newBase.Orientation, out Vec3 renderedNow, out Quat renderedNowOri);
+        Assert.True((renderedNow - oldVisPos).Length < 1e-11);
+        Assert.True(CockpitViewStabilizer.AngleBetweenRad(renderedNowOri, oldVisOri) < 1e-11);
+
+        // Next tick at same alpha without decay moves forward by exact vel * Dt (zero forward spike).
+        track.BeginTick(reconciledPos, q);
+        track.EndTick(reconciledPos + vel * Dt, q, vel, Vec3.Zero);
+        RenderPose nextBase = track.Evaluate(RenderPoseMode.Extrapolate, alpha, Dt);
+        smoother.Apply(nextBase.Position, nextBase.Orientation, out Vec3 renderedNext, out _);
+        Assert.True((renderedNext - (oldVisPos + vel * Dt)).Length < 1e-11);
     }
 }

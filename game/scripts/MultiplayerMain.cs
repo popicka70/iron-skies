@@ -787,9 +787,9 @@ public sealed partial class MultiplayerMain : Node3D
                 }
             }
         }
-        BeginRenderPoseTick();
         while (_accumulator >= PhysicsDt && steps < 8)
         {
+            BeginRenderPoseTick();
             if (_subStepsSinceLastInputSend == 0)
             {
                 ApplyLocalWeatherSimOnly();

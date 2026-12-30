@@ -70,6 +70,36 @@ public struct RenderPoseTrack
         _hasLatest = true;
     }
 
+    /// <summary>
+    /// Rebases the track onto a reconciled physics pose while preserving velocity/rate continuity
+    /// so render-time extrapolation or interpolation does not drop for one frame after a network
+    /// replay. When the body is stationary (zero velocity and angular rate), both endpoints stay
+    /// equal so the body stays still.
+    /// </summary>
+    public void RebaseContinuously(
+        Vec3 position, Quat orientation, Vec3 velocity, Vec3 angularVelocityBody, double stepSeconds)
+    {
+        const double epsSq = 1e-8;
+        if (double.IsFinite(stepSeconds) && stepSeconds > 0.0
+            && (velocity.LengthSquared > epsSq || angularVelocityBody.LengthSquared > epsSq))
+        {
+            _previousPosition = position - velocity * stepSeconds;
+            _previousOrientation = Quat.Integrate(orientation, -angularVelocityBody, stepSeconds);
+        }
+        else
+        {
+            _previousPosition = position;
+            _previousOrientation = orientation;
+        }
+
+        _position = position;
+        _orientation = orientation;
+        _velocity = velocity;
+        _angularVelocityBody = angularVelocityBody;
+        _hasPrevious = true;
+        _hasLatest = true;
+    }
+
     public void Reset()
     {
         _hasPrevious = false;

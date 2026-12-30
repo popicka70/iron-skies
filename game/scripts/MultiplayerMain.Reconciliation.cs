@@ -31,6 +31,7 @@ public sealed partial class MultiplayerMain
         _predictionBuffer.Clear();
         _gridErrorSmoother.Reset();
         _ecefErrorSmoother.Reset();
+        _hasLocalRenderTransform = false;
         _subStepsSinceLastInputSend = 0;
         _lastProcessedAckSequence = 0;
         _hudDirty = true;
@@ -217,9 +218,8 @@ public sealed partial class MultiplayerMain
         Quat authOri,
         Vec3 authAngVel)
     {
-        CaptureCurrentVisualPose(
-            out Vec3 oldVisGridPos, out Quat oldVisGridOri,
-            out Vec3 oldVisEcefPos, out Quat oldVisEcefOri);
+        double alpha = CurrentRenderPoseAlpha();
+        CaptureCurrentVisualPose(alpha, out Vec3 oldVisPos, out Quat oldVisOri);
 
         SetLocalPhysicsPose(authPos, authVel, authOri, authAngVel);
 
@@ -268,22 +268,15 @@ public sealed partial class MultiplayerMain
             _reconcileDamageSnapshot.Restore(_localSim!);
         }
 
-        ResetRenderPoseTrackToCurrent();
-        _gridErrorSmoother.CaptureCorrection(
-            oldVisGridPos, oldVisGridOri, _localSim!.State.Position, _localSim.State.Orientation);
-        if (_localGlobe is { } globe)
-        {
-            _ecefErrorSmoother.CaptureCorrection(
-                oldVisEcefPos, oldVisEcefOri, globe.PositionEcef, globe.OrientationEcef);
-        }
+        RebaseRenderPoseTrackContinuously();
+        CaptureReconciliationCorrection(alpha, oldVisPos, oldVisOri);
     }
 
     private void ApplyLegacyBlendWithRenderSmoothing(
         Vec3 targetPos, Vec3 targetVel, Quat targetOri, Vec3 targetAngVel)
     {
-        CaptureCurrentVisualPose(
-            out Vec3 oldVisGridPos, out Quat oldVisGridOri,
-            out Vec3 oldVisEcefPos, out Quat oldVisEcefOri);
+        double alpha = CurrentRenderPoseAlpha();
+        CaptureCurrentVisualPose(alpha, out Vec3 oldVisPos, out Quat oldVisOri);
 
         const double blend = 0.25;
         AircraftState state = _localSim!.State;
@@ -304,13 +297,8 @@ public sealed partial class MultiplayerMain
             state.AngularVelocityBody = Lerp(state.AngularVelocityBody, targetAngVel, blend);
         }
 
-        ResetRenderPoseTrackToCurrent();
-        _gridErrorSmoother.CaptureCorrection(oldVisGridPos, oldVisGridOri, state.Position, state.Orientation);
-        if (_localGlobe is { } afterGlobe)
-        {
-            _ecefErrorSmoother.CaptureCorrection(
-                oldVisEcefPos, oldVisEcefOri, afterGlobe.PositionEcef, afterGlobe.OrientationEcef);
-        }
+        RebaseRenderPoseTrackContinuously();
+        CaptureReconciliationCorrection(alpha, oldVisPos, oldVisOri);
     }
 
     private void ApplyHardSnapToAuthoritativePose(
@@ -341,20 +329,35 @@ public sealed partial class MultiplayerMain
         }
     }
 
-    private void CaptureCurrentVisualPose(
-        out Vec3 visGridPos, out Quat visGridOri,
-        out Vec3 visEcefPos, out Quat visEcefOri)
+    private void CaptureCurrentVisualPose(double alpha, out Vec3 visPos, out Quat visOri)
     {
-        AircraftState state = _localSim!.State;
-        _gridErrorSmoother.Apply(state.Position, state.Orientation, out visGridPos, out visGridOri);
-        if (_localGlobe is { } globe)
+        if (_localGlobe is not null)
         {
-            _ecefErrorSmoother.Apply(globe.PositionEcef, globe.OrientationEcef, out visEcefPos, out visEcefOri);
+            RenderPose baseEcef = EvaluateLocalEcefBasePose(alpha);
+            _ecefErrorSmoother.Apply(baseEcef.Position, baseEcef.Orientation, out visPos, out visOri);
         }
         else
         {
-            visEcefPos = visGridPos;
-            visEcefOri = visGridOri;
+            RenderPose baseGrid = EvaluateLocalGridBasePose(alpha);
+            _gridErrorSmoother.Apply(baseGrid.Position, baseGrid.Orientation, out visPos, out visOri);
+        }
+    }
+
+    private void CaptureReconciliationCorrection(double alpha, Vec3 oldVisPos, Quat oldVisOri)
+    {
+        if (_localGlobe is not null)
+        {
+            RenderPose newBaseEcef = EvaluateLocalEcefBasePose(alpha);
+            _ecefErrorSmoother.CaptureCorrection(
+                oldVisPos, oldVisOri, newBaseEcef.Position, newBaseEcef.Orientation);
+            _gridErrorSmoother.Reset();
+        }
+        else
+        {
+            RenderPose newBaseGrid = EvaluateLocalGridBasePose(alpha);
+            _gridErrorSmoother.CaptureCorrection(
+                oldVisPos, oldVisOri, newBaseGrid.Position, newBaseGrid.Orientation);
+            _ecefErrorSmoother.Reset();
         }
     }
 
