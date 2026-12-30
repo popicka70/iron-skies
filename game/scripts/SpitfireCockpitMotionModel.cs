@@ -622,9 +622,11 @@ public static class SpitfireCockpitMotionModel
             "spitfire-mk2a" => (0.0f, 0.731f, 0.05f),
             "spitfire-mk9" => (0.0f, 0.731f, 0.05f),
             "spitfire-mk14" => (0.0f, 0.680f, -0.205f),
-            // P-51D: a quarter of a metre behind the windscreen bow, as in the factory side section
-            // (AN 01-60JE-1 Fig. 50) and in-flight photos; stations in art/aircraft/p51d-25/cockpit_geometry.toml.
-            "p51d-25" => (0.0f, 0.595f, -0.645f),
+            // P-51D: seated with the back of the head ~2.5 cm off the headrest pad (Y=0.325), near
+            // the bubble canopy apex (Y=0.50); clears K-14A occlusion over Horizon/Boost/Compass,
+            // fits all three dial rows inside 72 deg Normal FOV, and keeps extended see-through at 0.0 deg^2
+            // (stations in art/aircraft/p51d-25/cockpit_geometry.toml).
+            "p51d-25" => (0.0f, 0.595f, -0.540f),
             "p47b" => (0.0f, 1.015f, 1.020f),
             "p47d-25" => (0.0f, 0.305f, 0.140f),
             "typhoon-1b" => (0.0f, 0.660f, -0.450f),
@@ -729,14 +731,14 @@ public static class SpitfireCockpitMotionModel
                     FloodSpotAngleDeg: 54.0f, FloodSpotAttenuation: 1.75f);
 
             case "p51d-25":
-                // The panel stands 0.63 m ahead of the eye, under the windscreen: the light that enters
+                // The panel stands 0.74 m ahead of the seated eye, under the windscreen: the light that enters
                 // there comes from above and ahead of the pilot, so the bounce lamp stands ahead too.
-                // The flood lamp stands under the K-14A; behind it, it lit the back of the sight.
+                // The flood lamp stays anchored under the K-14A; behind it, it lit the back of the sight.
                 return new CockpitLightPlacement(
-                    BounceX: 0.0f, BounceY: ey + 0.075f, BounceZ: ez - 0.14f, BounceRange: 1.55f,
-                    FloodX: ex, FloodY: ey - 0.27f, FloodZ: ez - 0.33f, FloodRange: 1.55f,
+                    BounceX: 0.0f, BounceY: ey + 0.075f, BounceZ: ez - 0.245f, BounceRange: 1.55f,
+                    FloodX: ex, FloodY: ey - 0.27f, FloodZ: ez - 0.435f, FloodRange: 1.55f,
                     FloodAttenuation: 1.25f, FloodEnergyScale: 1.05f,
-                    FloodTargetX: ex, FloodTargetY: ey - 0.44f, FloodTargetZ: ez - 0.64f,
+                    FloodTargetX: ex, FloodTargetY: ey - 0.44f, FloodTargetZ: ez - 0.745f,
                     FloodSpotAngleDeg: 55.0f, FloodSpotAttenuation: 1.72f);
 
             case "spitfire-mk14":
