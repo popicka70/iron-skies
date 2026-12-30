@@ -31,7 +31,10 @@ public readonly record struct AaaAircraftTarget(
     Quat Orientation = default,
     AirframeHitboxLayout? HitboxLayout = null,
     AirframeDamageState? AirframeDamage = null,
-    StoreSystem? Stores = null);
+    StoreSystem? Stores = null,
+    double WingspanM = 0.0,
+    double AltitudeAglM = double.NaN,
+    bool IsMultiEngine = false);
 
 /// <summary>Fire/tracer/lock event emitted for Channel 3 replication (<see cref="AaaFireEventKind"/>).</summary>
 public enum AaaFireEventKind : byte
@@ -84,14 +87,13 @@ public readonly record struct AaaSensorState(
 
 /// <summary>
 /// Engine-free, deterministic, zero-allocation integrated air-defence battery simulation
-/// (Spec 0065 / ADR-0035, upgraded by Spec 0161 / ADR-0069 Pillar 1). Ticks active acquisition
-/// and 3-DOF atmospheric ballistic firing tables at 2 Hz within 25 km of live aircraft,
-/// integrating airborne heavy timed/VT shells and light automatic projectiles through
-/// <see cref="AaaProjectilePool"/>, enforcing cloud sight optical occlusion, MG crew suppression
-/// (8–15 s), revetment blast shielding, stochastic $1/r^2$ OBB shrapnel, ready-ammo cook-offs,
-/// and barrage balloon cable hazards.
+/// (Spec 0065 / ADR-0035, upgraded by Specs 0161–0162 / ADR-0069 Pillars 1–2). Ticks heavy
+/// battery directors (noisy $\alpha\text{–}\beta$ velocity estimation with zero velocity peeking,
+/// radar clutter floors, stereoscopic $R^2$ range error, acquisition/dead-time pipelines, and
+/// doctrinal *Predicted*/*BoxBarrage*/*HoldFireFriendly* modes), per-gun turret slew &amp; zenith
+/// dead cones, and 3-DOF atmospheric ballistic shells through <see cref="AaaProjectilePool"/>.
 /// </summary>
-public sealed class AaaBatteryModel
+public sealed partial class AaaBatteryModel
 {
     public const double ActiveTickIntervalSeconds = 0.5;
     public const double ActiveEngagementBubbleM = 25_000.0;
@@ -114,6 +116,17 @@ public sealed class AaaBatteryModel
         public double SuppressionRemainingSec;
         public double FireCooldownSec;
         public bool Destroyed;
+
+        // Spec 0162: live turret laying, zenith saturation & fuze-setter dead-time commit state.
+        public AaaTurretState Turret;
+        public bool HasDirectorCommand;
+        public bool CommandCanCommit;
+        public double CmdAzimuthRad;
+        public double CmdElevationRad;
+        public double CmdTofSec;
+        public double CmdAzRateRadSec;
+        public double CmdElRateRadSec;
+        public Vec3 CmdAimPoint;
     }
 
     private struct RuntimeSite
@@ -128,10 +141,17 @@ public sealed class AaaBatteryModel
         public bool Dirty;
         public bool SectorAlert;
         public double TickAccumSec;
+        public double HeavyMinRangeM;
+        public double HeavyMaxRangeM;
+        public double HeavyMinAltM;
+        public double HeavyMaxAltM;
+        public double HeavyMaxTraverseRadSec;
+        public bool HasHeavyGuns;
     }
 
     private readonly RuntimeSite[] _sites;
     private readonly RuntimeUnit[] _units;
+    private readonly AaaBatteryDirectorState[] _directors;
     private readonly AaaProjectilePool _projectiles = new();
     private readonly AaaFireRecord[] _fireEvents = new AaaFireRecord[MaxFireEvents];
     private readonly AaaAirframeDamageEvent[] _damageEvents = new AaaAirframeDamageEvent[MaxDamageEvents];
@@ -158,6 +178,7 @@ public sealed class AaaBatteryModel
         MissionDate = missionDate ?? new MissionDate(1944, 6, 20);
         _rng = new DeterministicRandom(seed);
         _sites = new RuntimeSite[sites.Length];
+        _directors = new AaaBatteryDirectorState[sites.Length];
 
         int totalUnits = 0;
         for (int i = 0; i < sites.Length; i++)
@@ -171,19 +192,14 @@ public sealed class AaaBatteryModel
         {
             AaaSiteSpec spec = sites[s];
             Vec3 origin = siteWorldPositions[s];
-            _sites[s] = new RuntimeSite
-            {
-                SiteId = spec.Id,
-                Faction = spec.Faction,
-                ZoneKind = spec.ZoneKind,
-                Position = origin,
-                UnitOffset = unitCursor,
-                UnitCount = spec.Units.Length,
-                Revision = 1,
-                Dirty = false,
-                SectorAlert = false,
-                TickAccumSec = (s & 3) * 0.125, // stagger 2 Hz ticks deterministically
-            };
+            int siteUnitStart = unitCursor;
+
+            double hMinR = double.PositiveInfinity;
+            double hMaxR = 0.0;
+            double hMinAlt = double.PositiveInfinity;
+            double hMaxAlt = 0.0;
+            double hMaxTravRad = 0.0;
+            bool hasHeavy = false;
 
             for (int u = 0; u < spec.Units.Length; u++)
             {
@@ -201,6 +217,24 @@ public sealed class AaaBatteryModel
                         equip.ShellMassKg > 0.0 ? equip.ShellMassKg : 0.12,
                         equip.G1FormFactor > 0.0 ? equip.G1FormFactor : 1.0);
 
+                if (equip.Category == AaaEquipmentCategory.HeavyGun)
+                {
+                    hasHeavy = true;
+                    if (equip.EngagementMinRangeM < hMinR) hMinR = equip.EngagementMinRangeM;
+                    if (equip.EngagementMaxRangeM > hMaxR) hMaxR = equip.EngagementMaxRangeM;
+                    if (equip.EngagementMinAltM < hMinAlt) hMinAlt = equip.EngagementMinAltM;
+                    if (equip.EngagementMaxAltM > hMaxAlt) hMaxAlt = equip.EngagementMaxAltM;
+                    double tr = equip.MaxTraverseDegSec * DeterministicMath.DegToRad;
+                    if (tr > hMaxTravRad) hMaxTravRad = tr;
+                }
+
+                double headingRad = AaaTurretKinematics.WrapAngleRad(up.HeadingDeg * DeterministicMath.DegToRad);
+                double readyElRad = equip.Category == AaaEquipmentCategory.HeavyGun
+                    ? 35.0 * DeterministicMath.DegToRad
+                    : (equip.Category == AaaEquipmentCategory.LightGun
+                        ? 20.0 * DeterministicMath.DegToRad
+                        : 45.0 * DeterministicMath.DegToRad);
+
                 double altOffset = equip.Category == AaaEquipmentCategory.BarrageBalloon ? 650.0 : 0.0;
                 _units[unitCursor++] = new RuntimeUnit
                 {
@@ -211,15 +245,42 @@ public sealed class AaaBatteryModel
                         origin.X + up.OffsetEastM,
                         origin.Y + up.OffsetNorthM,
                         origin.Z + altOffset),
-                    HeadingRad = up.HeadingDeg * DeterministicMath.DegToRad,
+                    HeadingRad = headingRad,
                     Revetment = up.Revetment,
                     Hp = equip.MaxHp,
                     SuppressionAccum = 0.0,
                     SuppressionRemainingSec = 0.0,
                     FireCooldownSec = 0.0,
                     Destroyed = false,
+                    Turret = new AaaTurretState
+                    {
+                        CurrentAzimuthRad = headingRad,
+                        CurrentElevationRad = readyElRad,
+                        CommandedAzimuthRad = headingRad,
+                        CommandedElevationRad = readyElRad,
+                    },
                 };
             }
+
+            _sites[s] = new RuntimeSite
+            {
+                SiteId = spec.Id,
+                Faction = spec.Faction,
+                ZoneKind = spec.ZoneKind,
+                Position = origin,
+                UnitOffset = siteUnitStart,
+                UnitCount = spec.Units.Length,
+                Revision = 1,
+                Dirty = false,
+                SectorAlert = false,
+                TickAccumSec = (s & 3) * 0.125, // stagger 2 Hz ticks deterministically
+                HeavyMinRangeM = hasHeavy ? hMinR : 900.0,
+                HeavyMaxRangeM = hasHeavy ? hMaxR : 10500.0,
+                HeavyMinAltM = hasHeavy ? hMinAlt : 400.0,
+                HeavyMaxAltM = hasHeavy ? hMaxAlt : 9800.0,
+                HeavyMaxTraverseRadSec = hasHeavy && hMaxTravRad > 0.0 ? hMaxTravRad : (11.0 * DeterministicMath.DegToRad),
+                HasHeavyGuns = hasHeavy,
+            };
         }
     }
 
@@ -299,76 +360,18 @@ public sealed class AaaBatteryModel
     }
 
     /// <summary>
-    /// Evaluates surviving sensors against one target. <paramref name="cloudSight"/> limits the optical
-    /// director and the searchlight; radar sees through cloud. Null means a clear sky.
+    /// Evaluates surviving sensors against one target, enforcing radar ground-clutter blind floors,
+    /// cloud occlusion for optical/searchlight units, and searchlight restoration to
+    /// <see cref="AaaSensorTier.OpticalDirector"/> (Spec 0162 / ADR-0069 Pillar 2).
     /// </summary>
     public AaaSensorState EvaluateSensors(
         int siteIndex,
         Vec3 targetPosition,
         double sunElevationDeg,
         ILineOfSightQuery? cloudSight,
-        IAaaTerrainLosQuery? terrainLos = null)
-    {
-        ref readonly RuntimeSite site = ref _sites[siteIndex];
-        bool isNight = !double.IsFinite(sunElevationDeg) || sunElevationDeg < DuskSunThresholdDeg;
-        bool hasEw = false;
-        bool hasFcRadar = false;
-        bool hasOptical = false;
-        bool hasSearchlight = false;
-
-        for (int i = 0; i < site.UnitCount; i++)
-        {
-            ref readonly RuntimeUnit u = ref _units[site.UnitOffset + i];
-            if (u.Destroyed || u.SuppressionRemainingSec > 0.0)
-            {
-                continue;
-            }
-
-            Vec3 disp = targetPosition - u.Position;
-            double dist = disp.Length;
-            if (dist > u.Spec.DetectRangeM)
-            {
-                continue;
-            }
-
-            switch (u.Spec.Category)
-            {
-                case AaaEquipmentCategory.EarlyWarningRadar:
-                    if (terrainLos is null || terrainLos.IsLineClear(u.Position, targetPosition))
-                    {
-                        hasEw = true;
-                    }
-                    break;
-                case AaaEquipmentCategory.FireControlRadar:
-                    if (terrainLos is null || terrainLos.IsLineClear(u.Position, targetPosition))
-                    {
-                        hasFcRadar = true;
-                    }
-                    break;
-                case AaaEquipmentCategory.OpticalDirector:
-                    if (!isNight
-                        && (terrainLos is null || terrainLos.IsLineClear(u.Position, targetPosition))
-                        && (cloudSight is null || cloudSight.IsClear(u.Position, disp)))
-                    {
-                        hasOptical = true;
-                    }
-                    break;
-                case AaaEquipmentCategory.Searchlight:
-                    if (isNight
-                        && (terrainLos is null || terrainLos.IsLineClear(u.Position, targetPosition))
-                        && (cloudSight is null || cloudSight.IsClear(u.Position, disp)))
-                    {
-                        hasSearchlight = true;
-                    }
-                    break;
-            }
-        }
-
-        AaaSensorTier tier = (hasFcRadar || hasSearchlight)
-            ? AaaSensorTier.FireControlRadar
-            : (hasOptical ? AaaSensorTier.OpticalDirector : AaaSensorTier.DegradedBarrage);
-        return new AaaSensorState(hasEw, hasFcRadar, hasOptical, hasSearchlight, tier);
-    }
+        IAaaTerrainLosQuery? terrainLos = null,
+        double targetAglM = double.NaN) =>
+        EvaluateSensorsDetailed(siteIndex, targetPosition, targetAglM, sunElevationDeg, cloudSight, terrainLos, requireSearchlightCapture: false).State;
 
     /// <summary>
     /// Advances all batteries, suppression timers, and pending timed-fuze bursts with zero
@@ -408,7 +411,6 @@ public sealed class AaaBatteryModel
             bool anyInBubble = false;
             int closestTargetIdx = -1;
             double closestDistSq = ActiveEngagementBubbleM * ActiveEngagementBubbleM;
-            bool ewDetected = false;
 
             for (int t = 0; t < targets.Length; t++)
             {
@@ -430,8 +432,13 @@ public sealed class AaaBatteryModel
             if (!anyInBubble || closestTargetIdx < 0)
             {
                 site.SectorAlert = false;
+                AaaBatteryDirector.StepNoTarget(ref _directors[s], dt);
+                StepHeavyKinematicsAndCommits(s, dt, windVelocity);
                 continue;
             }
+
+            // Step physical heavy gun slewing and fuze-setter dead-time commits smoothly on every tick.
+            StepHeavyKinematicsAndCommits(s, dt, windVelocity);
 
             site.TickAccumSec += dt;
             if (site.TickAccumSec < ActiveTickIntervalSeconds)
@@ -442,191 +449,12 @@ public sealed class AaaBatteryModel
             double stepDt = site.TickAccumSec;
             site.TickAccumSec = 0.0;
 
-            AaaAircraftTarget target = targets[closestTargetIdx];
-            AaaSensorState sensor = EvaluateSensors(
-                s, target.Position, sunElevationDeg, cloudSight, terrainLos);
-            ewDetected = sensor.HasEarlyWarning;
-            site.SectorAlert = ewDetected || sensor.HasFireControlRadar || sensor.HasSearchlightLock;
+            // Step heavy battery director, searchlight slewing, and heavy gun commands (Spec 0162).
+            StepHeavyDirectorTick(s, stepDt, targets, sunElevationDeg, cloudSight, windVelocity, terrainLos);
 
-            if (sensor.HasSearchlightLock)
-            {
-                EmitFireEvent(site.SiteId, 0, AaaFireEventKind.SearchlightLock, target.Position, 0);
-            }
-
-            for (int uIdx = 0; uIdx < site.UnitCount; uIdx++)
-            {
-                ref RuntimeUnit u = ref _units[site.UnitOffset + uIdx];
-                if (u.Destroyed || u.SuppressionRemainingSec > 0.0)
-                {
-                    continue;
-                }
-
-                if (u.Spec.Category is not (AaaEquipmentCategory.HeavyGun or AaaEquipmentCategory.LightGun))
-                {
-                    continue;
-                }
-
-                if (u.FireCooldownSec > 0.0 || u.Spec.FireRateRpm <= 0.0)
-                {
-                    continue;
-                }
-
-                bool isHeavy = u.Spec.Category == AaaEquipmentCategory.HeavyGun;
-                AaaBallisticsTable? table = u.BallisticsTable;
-                if (table is null)
-                {
-                    continue;
-                }
-
-                // Light guns are aimed by eye, with or without a radar on the site.
-                if (!isHeavy && cloudSight is not null
-                    && !cloudSight.IsClear(u.Position, target.Position - u.Position))
-                {
-                    continue;
-                }
-
-                Vec3 relTarget = target.Position - u.Position;
-                double slantRange = relTarget.Length;
-                double altAboveGun = target.Position.Z - u.Position.Z;
-                if (!double.IsFinite(slantRange)
-                    || slantRange < u.Spec.EngagementMinRangeM
-                    || slantRange > u.Spec.EngagementMaxRangeM
-                    || altAboveGun < u.Spec.EngagementMinAltM
-                    || altAboveGun > u.Spec.EngagementMaxAltM)
-                {
-                    continue;
-                }
-
-                Vec3 muzzlePos = u.Position + new Vec3(0.0, 0.0, isHeavy ? 2.0 : 1.8);
-                Vec3 leadVel = (isHeavy && sensor.EffectiveTier == AaaSensorTier.DegradedBarrage)
-                    ? target.Velocity * 0.5
-                    : target.Velocity;
-                AaaBallisticShotSolution sol = table.SolveMovingIntercept(
-                    muzzlePos,
-                    target.Position,
-                    leadVel,
-                    windVelocity,
-                    deadTimeSec: 0.0,
-                    out Vec3 predictedAim);
-                if (!sol.Valid)
-                {
-                    continue;
-                }
-
-                double shotPeriod = 60.0 / u.Spec.FireRateRpm;
-                u.FireCooldownSec = DeterministicMath.Max(stepDt, shotPeriod);
-
-                double aimRange = (predictedAim - muzzlePos).Length;
-                double sigmaM = isHeavy
-                    ? AaaBallisticsSolver.ComputeDispersionSigmaM(sensor.EffectiveTier, aimRange)
-                    : DeterministicMath.Clamp(aimRange * 0.018, 6.0, 38.0);
-                Vec3 scatter = AaaBallisticsSolver.SampleGaussianOffset(sigmaM, ref _rng);
-                Vec3 aimWithScatter = predictedAim + scatter;
-                AaaBallisticShotSolution scatteredSol = table.SolveForAimPoint(
-                    muzzlePos, aimWithScatter, windVelocity, refineExact: isHeavy);
-                if (scatteredSol.Valid)
-                {
-                    sol = scatteredSol;
-                }
-                else
-                {
-                    aimWithScatter = predictedAim;
-                }
-
-                byte shotSeed = (byte)(_rng.NextUInt64() & 0xFFUL);
-
-                if (isHeavy)
-                {
-                    bool useVt = AaaFuzePolicy.IsVtFuzeAllowed(u.Spec, MissionDate, site.ZoneKind);
-                    double fuzeTime;
-                    bool vtWillFunction = false;
-                    if (useVt)
-                    {
-                        vtWillFunction = _rng.NextDouble() < AaaFuzePolicy.VtDefaultReliability;
-                        fuzeTime = DeterministicMath.Clamp(
-                            sol.TimeOfFlightSec + 2.0, u.Spec.MinFuzeSec, u.Spec.MaxFuzeSec);
-                    }
-                    else
-                    {
-                        double fuzeErr = SampleNormal(u.Spec.FuzeScatterSec, ref _rng);
-                        fuzeTime = DeterministicMath.Clamp(
-                            sol.TimeOfFlightSec + fuzeErr, u.Spec.MinFuzeSec, u.Spec.MaxFuzeSec);
-                    }
-
-                    _projectiles.Spawn(
-                        site.SiteId,
-                        (byte)uIdx,
-                        site.Faction,
-                        useVt ? AaaProjectileKind.HeavyVt : AaaProjectileKind.HeavyTimed,
-                        muzzlePos,
-                        sol.LaunchDirection * u.Spec.MuzzleVelocityMs,
-                        aimWithScatter,
-                        u.Spec.MuzzleVelocityMs,
-                        fuzeTime,
-                        u.Spec.MinFuzeSec,
-                        selfDestructSec: 0.0,
-                        tracerBurnSec: u.Spec.TracerBurnSec,
-                        u.Spec.CaliberMm,
-                        u.Spec.ShellMassKg,
-                        u.Spec.ExplosiveMassKg,
-                        u.DragAreaOver2Mass,
-                        u.Spec.DirectDamage,
-                        u.Position.Z,
-                        vtWillFunction,
-                        shotSeed);
-
-                    // Emit muzzle flash at t = 0; HeavyAirburst emits strictly when the shell detonates in flight.
-                    EmitFireEvent(site.SiteId, (byte)uIdx, AaaFireEventKind.HeavyMuzzleFire, muzzlePos, 2, shotSeed);
-                }
-                else
-                {
-                    bool hasSelfDestruct = u.Spec.FuzeKind == AaaFuzeKind.ImpactSelfDestruct
-                        && u.Spec.SelfDestructSec > 0.0;
-                    AaaProjectileKind lightKind = hasSelfDestruct
-                        ? AaaProjectileKind.LightSelfDestruct
-                        : AaaProjectileKind.LightImpact;
-                    int roundsInTick = System.Math.Clamp((int)DeterministicMath.Floor(stepDt / shotPeriod + 0.5), 1, 4);
-
-                    for (int r = 0; r < roundsInTick; r++)
-                    {
-                        Vec3 launchDir = sol.LaunchDirection;
-                        if (r > 0)
-                        {
-                            Vec3 jitter = AaaBallisticsSolver.SampleGaussianOffset(0.008, ref _rng);
-                            launchDir = (launchDir + jitter).NormalizedOrZero();
-                        }
-
-                        double sdSec = hasSelfDestruct
-                            ? DeterministicMath.Max(0.5, u.Spec.SelfDestructSec + SampleNormal(u.Spec.FuzeScatterSec, ref _rng))
-                            : 0.0;
-                        byte roundSeed = (byte)((shotSeed + r * 37) & 0xFF);
-
-                        _projectiles.Spawn(
-                            site.SiteId,
-                            (byte)uIdx,
-                            site.Faction,
-                            lightKind,
-                            muzzlePos,
-                            launchDir * u.Spec.MuzzleVelocityMs,
-                            aimWithScatter,
-                            u.Spec.MuzzleVelocityMs,
-                            fuzeTimeSec: 0.0,
-                            minFuzeSec: u.Spec.MinFuzeSec,
-                            selfDestructSec: sdSec,
-                            tracerBurnSec: u.Spec.TracerBurnSec,
-                            u.Spec.CaliberMm,
-                            u.Spec.ShellMassKg,
-                            u.Spec.ExplosiveMassKg,
-                            u.DragAreaOver2Mass,
-                            u.Spec.DirectDamage,
-                            u.Position.Z,
-                            vtWillFunction: false,
-                            roundSeed);
-                    }
-
-                    EmitFireEvent(site.SiteId, (byte)uIdx, AaaFireEventKind.LightTracer, aimWithScatter, 1, shotSeed);
-                }
-            }
+            // Step light guns (Spec 0161 3-DOF pool; human tracking/range model lands in Spec 0163).
+            AaaAircraftTarget lightTarget = targets[closestTargetIdx];
+            StepLightGunsOnSite(s, stepDt, in lightTarget, cloudSight, windVelocity);
         }
     }
 

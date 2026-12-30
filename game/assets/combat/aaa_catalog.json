@@ -30,7 +30,9 @@
       "tracksOptical": false,
       "isIlluminator": false,
       "mountsOnMobile": false,
-      "hasReadyAmmo": false
+      "hasReadyAmmo": false,
+      "radarMinElevDeg": 2.0,
+      "radarMinAglM": 250.0
     },
     {
       "id": "chain-home",
@@ -60,7 +62,9 @@
       "tracksOptical": false,
       "isIlluminator": false,
       "mountsOnMobile": false,
-      "hasReadyAmmo": false
+      "hasReadyAmmo": false,
+      "radarMinElevDeg": 3.0,
+      "radarMinAglM": 400.0
     },
     {
       "id": "chain-home-low",
@@ -90,7 +94,9 @@
       "tracksOptical": false,
       "isIlluminator": false,
       "mountsOnMobile": false,
-      "hasReadyAmmo": false
+      "hasReadyAmmo": false,
+      "radarMinElevDeg": 1.0,
+      "radarMinAglM": 80.0
     },
     {
       "id": "wurzburg",
@@ -120,7 +126,13 @@
       "tracksOptical": false,
       "isIlluminator": false,
       "mountsOnMobile": false,
-      "hasReadyAmmo": false
+      "hasReadyAmmo": false,
+      "directorSmoothSec": 8.0,
+      "acquisitionSec": 8.0,
+      "radarMinElevDeg": 6.0,
+      "radarMinAglM": 350.0,
+      "radarRangeSigmaM": 35.0,
+      "radarAngleSigmaDeg": 0.25
     },
     {
       "id": "wurzburg-riese",
@@ -150,7 +162,13 @@
       "tracksOptical": false,
       "isIlluminator": false,
       "mountsOnMobile": false,
-      "hasReadyAmmo": false
+      "hasReadyAmmo": false,
+      "directorSmoothSec": 7.5,
+      "acquisitionSec": 7.0,
+      "radarMinElevDeg": 5.0,
+      "radarMinAglM": 300.0,
+      "radarRangeSigmaM": 30.0,
+      "radarAngleSigmaDeg": 0.18
     },
     {
       "id": "scr-584",
@@ -180,7 +198,13 @@
       "tracksOptical": false,
       "isIlluminator": false,
       "mountsOnMobile": false,
-      "hasReadyAmmo": false
+      "hasReadyAmmo": false,
+      "directorSmoothSec": 5.0,
+      "acquisitionSec": 5.0,
+      "radarMinElevDeg": 2.5,
+      "radarMinAglM": 150.0,
+      "radarRangeSigmaM": 22.0,
+      "radarAngleSigmaDeg": 0.08
     },
     {
       "id": "gl-mk2",
@@ -210,7 +234,13 @@
       "tracksOptical": false,
       "isIlluminator": false,
       "mountsOnMobile": false,
-      "hasReadyAmmo": false
+      "hasReadyAmmo": false,
+      "directorSmoothSec": 11.0,
+      "acquisitionSec": 9.5,
+      "radarMinElevDeg": 10.0,
+      "radarMinAglM": 500.0,
+      "radarRangeSigmaM": 45.0,
+      "radarAngleSigmaDeg": 0.75
     },
     {
       "id": "kommandogeraet-40",
@@ -240,7 +270,11 @@
       "tracksOptical": true,
       "isIlluminator": false,
       "mountsOnMobile": false,
-      "hasReadyAmmo": false
+      "hasReadyAmmo": false,
+      "directorSmoothSec": 8.0,
+      "acquisitionSec": 7.0,
+      "stereoBaseM": 4.0,
+      "stereoMagnification": 24.0
     },
     {
       "id": "kerrison-predictor",
@@ -270,7 +304,11 @@
       "tracksOptical": true,
       "isIlluminator": false,
       "mountsOnMobile": false,
-      "hasReadyAmmo": false
+      "hasReadyAmmo": false,
+      "directorSmoothSec": 6.5,
+      "acquisitionSec": 6.0,
+      "stereoBaseM": 3.0,
+      "stereoMagnification": 18.0
     },
     {
       "id": "flakscheinwerfer-150",
@@ -300,7 +338,12 @@
       "tracksOptical": true,
       "isIlluminator": true,
       "mountsOnMobile": false,
-      "hasReadyAmmo": false
+      "hasReadyAmmo": false,
+      "maxTraverseDegSec": 10.0,
+      "maxElevationDegSec": 8.0,
+      "minElevationDeg": 0.0,
+      "maxElevationDeg": 85.0,
+      "acquisitionSec": 3.0
     },
     {
       "id": "flak-88-36",
@@ -340,7 +383,14 @@
       "maxFuzeSec": 30.0,
       "fuzeScatterSec": 0.20,
       "selfDestructSec": 0.0,
-      "tracerBurnSec": 0.0
+      "tracerBurnSec": 0.0,
+      "maxTraverseDegSec": 11.0,
+      "maxElevationDegSec": 7.5,
+      "minElevationDeg": -3.0,
+      "maxElevationDeg": 85.0,
+      "zenithDeadConeDeg": 8.0,
+      "deadTimeSec": 3.0,
+      "gunDispersionMil": 2.0
     },
     {
       "id": "flak-105-39",
@@ -380,7 +430,14 @@
       "maxFuzeSec": 45.0,
       "fuzeScatterSec": 0.20,
       "selfDestructSec": 0.0,
-      "tracerBurnSec": 0.0
+      "tracerBurnSec": 0.0,
+      "maxTraverseDegSec": 15.0,
+      "maxElevationDegSec": 11.0,
+      "minElevationDeg": -3.0,
+      "maxElevationDeg": 85.0,
+      "zenithDeadConeDeg": 7.0,
+      "deadTimeSec": 2.4,
+      "gunDispersionMil": 1.8
     },
     {
       "id": "flak-128-40",
@@ -420,7 +477,14 @@
       "maxFuzeSec": 45.0,
       "fuzeScatterSec": 0.22,
       "selfDestructSec": 0.0,
-      "tracerBurnSec": 0.0
+      "tracerBurnSec": 0.0,
+      "maxTraverseDegSec": 13.5,
+      "maxElevationDegSec": 9.0,
+      "minElevationDeg": -3.0,
+      "maxElevationDeg": 88.0,
+      "zenithDeadConeDeg": 6.0,
+      "deadTimeSec": 2.5,
+      "gunDispersionMil": 1.7
     },
     {
       "id": "qf-3-7in",
@@ -462,7 +526,14 @@
       "selfDestructSec": 0.0,
       "tracerBurnSec": 0.0,
       "vtAvailableFrom": "1944-07-15",
-      "vtAllowedZones": ["coastal", "land"]
+      "vtAllowedZones": ["coastal", "land"],
+      "maxTraverseDegSec": 14.0,
+      "maxElevationDegSec": 10.0,
+      "minElevationDeg": -5.0,
+      "maxElevationDeg": 80.0,
+      "zenithDeadConeDeg": 10.0,
+      "deadTimeSec": 2.6,
+      "gunDispersionMil": 2.0
     },
     {
       "id": "90mm-m1",
@@ -504,7 +575,14 @@
       "selfDestructSec": 0.0,
       "tracerBurnSec": 0.0,
       "vtAvailableFrom": "1944-07-15",
-      "vtAllowedZones": ["coastal", "land"]
+      "vtAllowedZones": ["coastal", "land"],
+      "maxTraverseDegSec": 20.0,
+      "maxElevationDegSec": 13.0,
+      "minElevationDeg": -10.0,
+      "maxElevationDeg": 85.0,
+      "zenithDeadConeDeg": 6.0,
+      "deadTimeSec": 2.2,
+      "gunDispersionMil": 1.8
     },
     {
       "id": "flak-38-20mm",
@@ -544,7 +622,14 @@
       "maxFuzeSec": 5.2,
       "fuzeScatterSec": 0.15,
       "selfDestructSec": 5.2,
-      "tracerBurnSec": 5.0
+      "tracerBurnSec": 5.0,
+      "maxTraverseDegSec": 42.0,
+      "maxElevationDegSec": 28.0,
+      "minElevationDeg": -20.0,
+      "maxElevationDeg": 88.0,
+      "zenithDeadConeDeg": 2.0,
+      "deadTimeSec": 0.40,
+      "gunDispersionMil": 4.2
     },
     {
       "id": "flakvierling-20mm",
@@ -584,7 +669,14 @@
       "maxFuzeSec": 5.2,
       "fuzeScatterSec": 0.15,
       "selfDestructSec": 5.2,
-      "tracerBurnSec": 5.0
+      "tracerBurnSec": 5.0,
+      "maxTraverseDegSec": 40.0,
+      "maxElevationDegSec": 26.0,
+      "minElevationDeg": -10.0,
+      "maxElevationDeg": 88.0,
+      "zenithDeadConeDeg": 2.0,
+      "deadTimeSec": 0.40,
+      "gunDispersionMil": 4.8
     },
     {
       "id": "flak-37mm",
@@ -624,7 +716,14 @@
       "maxFuzeSec": 8.5,
       "fuzeScatterSec": 0.20,
       "selfDestructSec": 8.5,
-      "tracerBurnSec": 8.5
+      "tracerBurnSec": 8.5,
+      "maxTraverseDegSec": 26.0,
+      "maxElevationDegSec": 20.0,
+      "minElevationDeg": -8.0,
+      "maxElevationDeg": 85.0,
+      "zenithDeadConeDeg": 4.0,
+      "deadTimeSec": 0.50,
+      "gunDispersionMil": 3.5
     },
     {
       "id": "bofors-40mm",
@@ -664,7 +763,14 @@
       "maxFuzeSec": 9.0,
       "fuzeScatterSec": 0.20,
       "selfDestructSec": 9.0,
-      "tracerBurnSec": 9.0
+      "tracerBurnSec": 9.0,
+      "maxTraverseDegSec": 28.0,
+      "maxElevationDegSec": 22.0,
+      "minElevationDeg": -5.0,
+      "maxElevationDeg": 88.0,
+      "zenithDeadConeDeg": 2.0,
+      "deadTimeSec": 0.40,
+      "gunDispersionMil": 3.2
     },
     {
       "id": "oerlikon-20mm",
@@ -704,7 +810,14 @@
       "maxFuzeSec": 5.6,
       "fuzeScatterSec": 0.15,
       "selfDestructSec": 5.4,
-      "tracerBurnSec": 4.5
+      "tracerBurnSec": 4.5,
+      "maxTraverseDegSec": 68.0,
+      "maxElevationDegSec": 60.0,
+      "minElevationDeg": -15.0,
+      "maxElevationDeg": 88.0,
+      "zenithDeadConeDeg": 2.0,
+      "deadTimeSec": 0.35,
+      "gunDispersionMil": 5.0
     },
     {
       "id": "m45-quadmount",
@@ -744,7 +857,14 @@
       "maxFuzeSec": 4.5,
       "fuzeScatterSec": 0.0,
       "selfDestructSec": 0.0,
-      "tracerBurnSec": 3.5
+      "tracerBurnSec": 3.5,
+      "maxTraverseDegSec": 60.0,
+      "maxElevationDegSec": 60.0,
+      "minElevationDeg": -10.0,
+      "maxElevationDeg": 88.0,
+      "zenithDeadConeDeg": 2.0,
+      "deadTimeSec": 0.30,
+      "gunDispersionMil": 5.5
     },
     {
       "id": "qf-4in",
@@ -786,7 +906,14 @@
       "selfDestructSec": 0.0,
       "tracerBurnSec": 0.0,
       "vtAvailableFrom": "1943-01-01",
-      "vtAllowedZones": ["naval", "coastal"]
+      "vtAllowedZones": ["naval", "coastal"],
+      "maxTraverseDegSec": 22.0,
+      "maxElevationDegSec": 13.0,
+      "minElevationDeg": -10.0,
+      "maxElevationDeg": 80.0,
+      "zenithDeadConeDeg": 8.0,
+      "deadTimeSec": 2.0,
+      "gunDispersionMil": 1.8
     },
     {
       "id": "barrage-balloon",

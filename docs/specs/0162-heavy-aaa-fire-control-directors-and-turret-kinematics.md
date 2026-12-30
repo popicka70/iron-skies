@@ -1,6 +1,6 @@
 # 0162 — Heavy AAA fire-control directors, turret kinematics & battery doctrine
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-30
 **Area:** combat, ai
 
@@ -61,11 +61,11 @@ Full WW2 doctrine, sensor error equations, and mount traverse tables live in [`.
 
 ## Plan
 
-1. [ ] Add optional heavy kinematics, director smoothing, dead-time, and radar clutter metadata fields to `AaaEquipmentSpec` / `AaaCatalog` and populate historical values in `game/assets/combat/aaa_catalog.json`.
-2. [ ] Implement `AaaTurretKinematics.cs` (azimuth/elevation slew integration, dead cones, zenith saturation, and `GetUnitAimAngles` API) + unit tests proving heavy mounts cannot track fast low-altitude crossers.
-3. [ ] Implement `AaaSensorTracker.cs` (radar ground-clutter blind floor, stereoscopic quadratic $R^2$ error, searchlight slew/capture locking to `OpticalDirector` tier, and sun-glare/cloud checks).
-4. [ ] Implement `AaaBatteryDirector.cs` (bomber/trackability target priority, `5–10 s` acquisition, $\alpha\text{–}\beta$ noisy velocity filter with zero velocity peeking, `T_pred = t_dead + t_flight` coupling, `PredictedContinuous` / `BoxBarrage` / `HoldFireFriendly` mode machine, and `t_dead` fuze-setter commit + coordinated salvos).
-5. [ ] Integrate into `AaaBatteryModel.Step` and add `AaaHeavyFireControlTests.cs` validating maneuvering fighter immunity, bomber evasion vs steady bomb run, heavy-gun low/fast impossibility, radar clutter floor, dead-time lag, friendly deconfliction, determinism, and `0 B/tick`.
+1. [x] Add optional heavy kinematics, director smoothing, dead-time, and radar clutter metadata fields to `AaaEquipmentSpec` / `AaaCatalog` and populate historical values in `game/assets/combat/aaa_catalog.json`.
+2. [x] Implement `AaaTurretKinematics.cs` (azimuth/elevation slew integration, dead cones, zenith saturation, and `GetUnitAimAngles` API) + unit tests proving heavy mounts cannot track fast low-altitude crossers.
+3. [x] Implement `AaaSensorTracker.cs` (radar ground-clutter blind floor, stereoscopic quadratic $R^2$ error, searchlight slew/capture locking to `OpticalDirector` tier, and sun-glare/cloud checks).
+4. [x] Implement `AaaBatteryDirector.cs` (bomber/trackability target priority, `5–10 s` acquisition, $\alpha\text{–}\beta$ noisy velocity filter with zero velocity peeking, `T_pred = t_dead + t_flight` coupling, `PredictedContinuous` / `BoxBarrage` / `HoldFireFriendly` mode machine, and `t_dead` fuze-setter commit + coordinated salvos).
+5. [x] Integrate into `AaaBatteryModel.Step` and add `AaaHeavyFireControlTests.cs` validating maneuvering fighter immunity, bomber evasion vs steady bomb run, heavy-gun low/fast impossibility, radar clutter floor, dead-time lag, friendly deconfliction, determinism, and `0 B/tick`.
 
 ## Acceptance and verification
 
@@ -91,8 +91,9 @@ Quantitative pass thresholds (`AaaHeavyFireControlTests.cs`):
 
 ## Remaining work
 
-- All steps `1–5` remain to be implemented (depends on [Spec 0161](0161-aaa-atmospheric-ballistics-fuzes-and-obb-shrapnel.md)).
+- None — all acceptance checks pass; follow-on light-AAA human tracking and mobile mounts continue in [Spec 0163](0163-light-aaa-human-tracking-range-error-and-mobile-mounts.md).
 
 ## Changelog
 
+- 2026-12-30 — implemented — Landed `AaaTurretKinematics.cs`, `AaaSensorTracker.cs`, `AaaBatteryDirector.cs`, `AaaBatteryModel.HeavyFireControl.cs`, calibrated heavy kinematics/sensor fields in `aaa_catalog.json`, wingspan-aware `AaaFragmentationModel.EstimateProjectedAreaM2`, and `AaaHeavyFireControlTests.cs` (`0 B/tick`, `<= 0.20 ms/tick` for 32 active batteries).
 - 2026-12-30 — initial draft — Spec 0162 created under accepted [ADR-0069](../adr/0069-realistic-ww2-aaa-fire-control-and-ballistics.md).

@@ -548,7 +548,8 @@ public sealed class AaaBallisticsTable
         Vec3 targetVelocityEnu,
         Vec3 surfaceWindEnu,
         double deadTimeSec,
-        out Vec3 predictedAimPoint)
+        out Vec3 predictedAimPoint,
+        bool refineExact = true)
     {
         double dist0 = (targetPositionEnu - gunPositionEnu).Length;
         double tofEst = DeterministicMath.Clamp(
@@ -572,6 +573,11 @@ public sealed class AaaBallisticsTable
             }
 
             tofEst = 0.5 * (tofEst + sol.TimeOfFlightSec);
+        }
+
+        if (!refineExact)
+        {
+            return sol;
         }
 
         // One final exact 3-DOF refinement on the converged intercept point.
