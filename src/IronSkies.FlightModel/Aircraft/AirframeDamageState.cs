@@ -668,7 +668,7 @@ public sealed partial class AirframeDamageState
             _burningMask |= (1u << zone);
             if (newlyIgnited)
             {
-                _events |= AirframeDamageEventFlags.FireIgnited;
+                RaiseEvent(AirframeDamageEventFlags.FireIgnited);
             }
             _revision++;
         }
@@ -702,7 +702,7 @@ public sealed partial class AirframeDamageState
             _burningMask |= (1u << (3 + engineIndex));
             if (newlyIgnited)
             {
-                _events |= AirframeDamageEventFlags.FireIgnited;
+                RaiseEvent(AirframeDamageEventFlags.FireIgnited);
             }
             _revision++;
         }

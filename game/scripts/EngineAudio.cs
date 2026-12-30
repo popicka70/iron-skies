@@ -533,7 +533,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
 
         FlightTelemetry tel = sim.Telemetry;
         AirframeDamageState af = sim.AirframeDamage;
-        AirframeDamageEventFlags dmgEvents = af.ConsumeEvents();
+        AirframeDamageEventFlags dmgEvents = af.ConsumeAudioEvents();
         uint detachedMask = af.DetachedMask;
         bool newlyDetached = _audioDamageTrackerInit && (detachedMask & ~_prevAudioDetachedMask) != 0u;
         _prevAudioDetachedMask = detachedMask;

@@ -776,7 +776,7 @@ public sealed partial class AirframeDamageState
             _coolantPressurized[engineIndex] = false;
             // High-pressure cap blowdown ejects an immediate surge (~6% coolant) on sudden depressurization.
             _engineCoolant[engineIndex] = DeterministicMath.Max(0.0, _engineCoolant[engineIndex] - 0.06);
-            _events |= AirframeDamageEventFlags.CoolantDepressurized;
+            RaiseEvent(AirframeDamageEventFlags.CoolantDepressurized);
         }
 
         if (site > _coolantBreachType[engineIndex])
@@ -822,7 +822,7 @@ public sealed partial class AirframeDamageState
         if (next > _deadCylinders[engineIndex])
         {
             _deadCylinders[engineIndex] = (byte)next;
-            _events |= AirframeDamageEventFlags.CylinderKnockedOut;
+            RaiseEvent(AirframeDamageEventFlags.CylinderKnockedOut);
             _revision++;
         }
     }
@@ -855,7 +855,7 @@ public sealed partial class AirframeDamageState
         if (next > _jetBladeDamage[engineIndex])
         {
             _jetBladeDamage[engineIndex] = next;
-            _events |= AirframeDamageEventFlags.CompressorSurgeDamage;
+            RaiseEvent(AirframeDamageEventFlags.CompressorSurgeDamage);
             _revision++;
         }
     }
@@ -875,7 +875,7 @@ public sealed partial class AirframeDamageState
         if (bothLeaking || crossWithBothPresent)
         {
             _hypergolicDeflagration = true;
-            _events |= AirframeDamageEventFlags.HypergolicDeflagration;
+            RaiseEvent(AirframeDamageEventFlags.HypergolicDeflagration);
             IgniteEngine(0, 0.90, FireClass.PressurizedFuelLine);
             IgniteZone(0, 0.85, FireClass.FuelTank);
             _revision++;

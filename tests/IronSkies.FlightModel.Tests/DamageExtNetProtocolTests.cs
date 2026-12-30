@@ -555,4 +555,34 @@ public sealed class DamageExtNetProtocolTests
         Assert.Equal(0L, bytes);
         Assert.True(sinkCount >= 0);
     }
+
+    [Fact]
+    public void ApplyExtWireState_CoolsRemoteCockpitTempBackToAmbientWhenNibbleClears()
+    {
+        var remote = new AirframeDamageState(1) { AmbientTempC = 14.0 };
+        var hot = new NetAirframeDamageExt
+        {
+            PlayerId = 2,
+            RevisionLo = 1,
+            SectionMask = DamageExtNetProtocol.SectionSparAndCabin,
+            CockpitSmokeHeatNibble = 10,
+        };
+        Span<byte> wire = stackalloc byte[DamageExtNetProtocol.AirframeDamageExtMaxSize];
+        int nHot = DamageExtNetProtocol.EncodeAirframeDamageExt(in hot, wire);
+        Assert.True(DamageExtNetProtocol.TryDecodeAirframeDamageExt(wire[..nHot], out NetAirframeDamageExt decHot));
+        decHot.ApplyTo(remote);
+        Assert.True(remote.CockpitTemperatureC > 100.0, $"Expected heated remote cockpit, got {remote.CockpitTemperatureC:F1} C");
+
+        var cooled = new NetAirframeDamageExt
+        {
+            PlayerId = 2,
+            RevisionLo = 2,
+            SectionMask = DamageExtNetProtocol.SectionSparAndCabin,
+            CockpitSmokeHeatNibble = 0,
+        };
+        int nCool = DamageExtNetProtocol.EncodeAirframeDamageExt(in cooled, wire);
+        Assert.True(DamageExtNetProtocol.TryDecodeAirframeDamageExt(wire[..nCool], out NetAirframeDamageExt decCool));
+        decCool.ApplyTo(remote);
+        Assert.Equal(14.0, remote.CockpitTemperatureC, 6);
+    }
 }

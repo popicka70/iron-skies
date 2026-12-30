@@ -371,6 +371,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         _snapshotHistory.Clear();
         _lastSnapshotTick = 0;
+        _client?.ResetSystemsInputState();
         ResetLocalPredictionState();
         ResetRenderPoseTrackToCurrent();
 
@@ -471,6 +472,7 @@ public sealed partial class MultiplayerMain : Node3D
             }
             _snapCamera = true;
         }
+        _client?.ResetSystemsInputState();
         ResetLocalPredictionState();
         ResetRenderPoseTrackToCurrent();
         GD.Print($"[mp] local respawn: player {_localId} at {state.Position}");

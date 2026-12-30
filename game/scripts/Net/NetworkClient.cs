@@ -64,6 +64,10 @@ public sealed partial class NetworkClient : Node
     private readonly byte[] _systemsBuffer = new byte[DamageExtNetProtocol.InputSystemsSize];
     private SystemsInputFrame _lastSentSystemsFrame;
     private bool _hasSentSystemsFrame;
+    private byte _latchedEngineFeatherMask;
+    private bool _hasLatchedEngineFeatherMask;
+    private int _systemsTailResendsRemaining;
+    private double _systemsKeepaliveAccum;
     private double _sendTimer;
     private double _timeSinceSend;
     internal bool Globe { get; init; }
@@ -101,7 +105,7 @@ public sealed partial class NetworkClient : Node
         DetachMultiplayerSignals();
         _sequence = 0;
         _systemsSequence = 0;
-        _hasSentSystemsFrame = false;
+        ResetSystemsInputState();
         _sendTimer = 0.0;
         var peer = new ENetMultiplayerPeer();
         Error error = peer.CreateClient(Address, Port, LivingWorldChannelCount);
@@ -235,30 +239,79 @@ public sealed partial class NetworkClient : Node
             DamageExtNetProtocol.SystemsInputChannel);
     }
 
-    /// <summary>Sends <see cref="DamageExtNetProtocol.TypeInputSystems"/> only when systems controls differ from default/last sent.</summary>
+    /// <summary>Resets latched systems input state on welcome, respawn, or reconnect (Spec 0160).</summary>
+    public void ResetSystemsInputState()
+    {
+        _hasSentSystemsFrame = false;
+        _latchedEngineFeatherMask = 0;
+        _hasLatchedEngineFeatherMask = false;
+        _systemsTailResendsRemaining = 0;
+        _systemsKeepaliveAccum = 0.0;
+    }
+
+    /// <summary>
+    /// Sends <see cref="DamageExtNetProtocol.TypeInputSystems"/> on change with UDP loss resilience:
+    /// retains latched feathering across periodic control sends, bursts 6 redundant frames over ~200 ms
+    /// on any state transition (including return-to-default / extinguisher release), and refreshes at ~4 Hz
+    /// while any non-default systems setting remains active (0 B/s when all systems controls are default).
+    /// </summary>
     public void SendSystemsInputIfChanged(
         in Controls controls, byte engineFeatherMask = 0, bool featherMaskValid = false)
     {
-        SystemsInputFrame candidate = SystemsInputFrame.FromControls(0u, in controls, engineFeatherMask, featherMaskValid);
+        if (featherMaskValid)
+        {
+            _latchedEngineFeatherMask = engineFeatherMask;
+            _hasLatchedEngineFeatherMask = true;
+        }
+
+        byte effectiveFeatherMask = _hasLatchedEngineFeatherMask ? _latchedEngineFeatherMask : (byte)0;
+        bool effectiveFeatherValid = _hasLatchedEngineFeatherMask;
+        SystemsInputFrame candidate = SystemsInputFrame.FromControls(
+            0u, in controls, effectiveFeatherMask, effectiveFeatherValid);
+        bool isDefault = candidate.FuelSelector == FuelSelectorMode.All
+            && !candidate.Crossfeed
+            && candidate.BoostPumpMask == Controls.BoostPumpAllOn
+            && candidate.EngineFuelShutoffMask == 0
+            && candidate.EngineFeatherMask == 0
+            && candidate.EngineExtinguishMask == 0
+            && candidate.Flags == 0;
+
         if (!_hasSentSystemsFrame)
         {
-            bool isDefault = candidate.FuelSelector == FuelSelectorMode.All
-                && !candidate.Crossfeed
-                && candidate.BoostPumpMask == Controls.BoostPumpAllOn
-                && candidate.EngineFuelShutoffMask == 0
-                && candidate.EngineExtinguishMask == 0
-                && !featherMaskValid;
             if (isDefault)
             {
                 return;
             }
-        }
-        else if (candidate.PayloadEquals(in _lastSentSystemsFrame))
-        {
+            _systemsTailResendsRemaining = 5;
+            _systemsKeepaliveAccum = 0.0;
+            SendSystemsInput(in candidate);
             return;
         }
 
-        SendSystemsInput(in candidate);
+        if (!candidate.PayloadEquals(in _lastSentSystemsFrame))
+        {
+            _systemsTailResendsRemaining = 5;
+            _systemsKeepaliveAccum = 0.0;
+            SendSystemsInput(in candidate);
+            return;
+        }
+
+        if (_systemsTailResendsRemaining > 0)
+        {
+            _systemsTailResendsRemaining--;
+            SendSystemsInput(in candidate);
+            return;
+        }
+
+        if (!isDefault)
+        {
+            _systemsKeepaliveAccum += 1.0 / 30.0;
+            if (_systemsKeepaliveAccum >= 0.25)
+            {
+                _systemsKeepaliveAccum = 0.0;
+                SendSystemsInput(in candidate);
+            }
+        }
     }
 
     /// <summary>

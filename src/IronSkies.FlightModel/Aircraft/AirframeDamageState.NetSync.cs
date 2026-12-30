@@ -198,11 +198,11 @@ public sealed partial class AirframeDamageState
 
             if (ext.FirewallBreached)
             {
-                _events |= AirframeDamageEventFlags.FirewallBreached;
+                RaiseEvent(AirframeDamageEventFlags.FirewallBreached);
             }
             if (ext.AmmoCookOffActive)
             {
-                _events |= AirframeDamageEventFlags.AmmoCookOff;
+                RaiseEvent(AirframeDamageEventFlags.AmmoCookOff);
             }
         }
 
@@ -224,6 +224,10 @@ public sealed partial class AirframeDamageState
             {
                 _cockpitTempC = ext.CockpitTempC;
                 _equipmentFailures |= EquipmentFailureFlags.CockpitSmoke;
+            }
+            else
+            {
+                _cockpitTempC = _ambientTempC;
             }
         }
 
@@ -308,6 +312,7 @@ public sealed partial class AirframeDamageState
         dst.TailFlutterFatigue1 = _tailFlutterFatigue[1];
         dst.EngineControlsStuckMask = _engineControlsStuckMask;
         dst.Events = _events;
+        dst.PendingAudioEvents = _pendingAudioEvents;
 
         // Fluids & propulsion damage
         Array.Copy(_coolantBreachType, dst.CoolantBreachType, MaxEngines);
@@ -418,6 +423,7 @@ public sealed partial class AirframeDamageState
         _tailFlutterFatigue[1] = src.TailFlutterFatigue1;
         _engineControlsStuckMask = src.EngineControlsStuckMask;
         _events = src.Events;
+        _pendingAudioEvents = src.PendingAudioEvents;
 
         Array.Copy(src.CoolantBreachType, _coolantBreachType, MaxEngines);
         Array.Copy(src.CoolantPressurized, _coolantPressurized, MaxEngines);
@@ -530,6 +536,7 @@ public sealed class AirframeDamageSnapshot
     internal double TailFlutterFatigue1;
     internal byte EngineControlsStuckMask;
     internal AirframeDamageEventFlags Events;
+    internal AirframeDamageEventFlags PendingAudioEvents;
 
     internal readonly CoolantBreachType[] CoolantBreachType = new CoolantBreachType[AirframeDamageState.MaxEngines];
     internal readonly bool[] CoolantPressurized = new bool[AirframeDamageState.MaxEngines];

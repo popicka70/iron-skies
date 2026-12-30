@@ -932,18 +932,15 @@ public partial class Main : Node3D
             else if (enemy.Pilot.Perception is not null)
             {
                 Vec3? sunDir = ResolveEnemySunDirection();
-                aiControls = enemy.Pilot.Compute(enemy.Sim.State, _sim.State, PhysicsDt,
+                aiControls = enemy.Pilot.Compute(enemy.Sim, _sim.State, PhysicsDt,
                     enemy.Globe?.GridDirectionTo(_playerTarget.Position),
-                    enemy.Sim.Telemetry.LoadFactorG,
                     sunDir,
-                    AiCloudSight(),
-                    enemy.Sim.AirframeDamage.Pilot == PilotCondition.Wounded);
+                    AiCloudSight());
             }
             else
             {
-                aiControls = enemy.Pilot.Compute(enemy.Sim.State, _sim.State, PhysicsDt,
-                    enemy.Globe?.GridDirectionTo(_playerTarget.Position),
-                    enemy.Sim.Telemetry.LoadFactorG);
+                aiControls = enemy.Pilot.Compute(enemy.Sim, _sim.State, PhysicsDt,
+                    enemy.Globe?.GridDirectionTo(_playerTarget.Position));
             }
             if (aiControls.Fire && HasFriendlyInLineOfFire(enemy))
                 aiControls = aiControls with { Fire = false };
@@ -977,7 +974,7 @@ public partial class Main : Node3D
                 : _bomberFormation is not null
                     ? _bomberControls[bomberIndex]
                     : bomber.Pilot.Compute(
-                        bomber.Sim.State, bomber.Waypoint, PhysicsDt,
+                        bomber.Sim, bomber.Waypoint, PhysicsDt,
                         bomber.Globe?.GridNavigationTo(GlobeNavigation.Decode(bomber.Waypoint)));
             double bomberHealthBefore = bomber.Sim.Health;
             if (bomber.Globe is { } bomberFlight)
@@ -1013,13 +1010,13 @@ public partial class Main : Node3D
                     + new Vec3(0.0, 0.0, 2.2);
                 _wingmanTrailTarget.VelocityEnu = _sim.State.VelocityEnu;
                 _wingmanTrailTarget.Orientation = _sim.State.Orientation;
-                wingControls = wingman.Pilot.Compute(wingman.Sim.State, _wingmanTrailTarget, PhysicsDt);
+                wingControls = wingman.Pilot.Compute(wingman.Sim, _wingmanTrailTarget, PhysicsDt);
                 wingControls = wingControls with { Fire = false, GearDown = 0.0, Flaps = 0.0 };
             }
             else
             {
                 (AircraftState target, Vec3 targetEcef) = WingmanTarget(wingman, out bool visible);
-                wingControls = wingman.Pilot.Compute(wingman.Sim.State, target, PhysicsDt,
+                wingControls = wingman.Pilot.Compute(wingman.Sim, target, PhysicsDt,
                     wingman.Globe?.GridDirectionTo(targetEcef));
                 if (!visible)
                     wingControls = wingControls with { Fire = false };

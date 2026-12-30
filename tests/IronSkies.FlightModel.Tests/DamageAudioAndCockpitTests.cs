@@ -206,6 +206,42 @@ public sealed class DamageAudioAndCockpitTests
     }
 
     [Fact]
+    public void ConsumeAudioEvents_DoesNotClearHasEventForHudCockpitAndNetSync()
+    {
+        var af = new AirframeDamageState(2);
+        af.RaiseEvent(AirframeDamageEventFlags.SparYieldCrack | AirframeDamageEventFlags.FlutterOnset);
+        af.HitControlRun(ControlRunAxis.Elevator, ControlLinkageState.Severed);
+        af.RaiseEvent(AirframeDamageEventFlags.FirewallBreached | AirframeDamageEventFlags.AmmoCookOff);
+
+        // Snapshot captures pending audio events without losing them across reconciliation replay.
+        var snap = new AirframeDamageSnapshot();
+        af.CaptureSnapshot(snap);
+
+        AirframeDamageEventFlags audio = af.ConsumeAudioEvents();
+        Assert.True((audio & AirframeDamageEventFlags.SparYieldCrack) != 0);
+        Assert.True((audio & AirframeDamageEventFlags.FlutterOnset) != 0);
+        Assert.True((audio & AirframeDamageEventFlags.CableSnapped) != 0);
+        Assert.True((audio & AirframeDamageEventFlags.FirewallBreached) != 0);
+        Assert.True((audio & AirframeDamageEventFlags.AmmoCookOff) != 0);
+
+        // Second audio consume returns None, while latched HasEvent(...) remains intact for HUD/Cockpit/NetSync.
+        Assert.Equal(AirframeDamageEventFlags.None, af.ConsumeAudioEvents());
+        Assert.True(af.HasEvent(AirframeDamageEventFlags.SparYieldCrack));
+        Assert.True(af.HasEvent(AirframeDamageEventFlags.FlutterOnset));
+        Assert.True(af.HasEvent(AirframeDamageEventFlags.CableSnapped));
+        Assert.True(af.HasEvent(AirframeDamageEventFlags.FirewallBreached));
+        Assert.True(af.HasEvent(AirframeDamageEventFlags.AmmoCookOff));
+
+        NetAirframeDamageExt ext = NetAirframeDamageExt.PopulateFrom(1, af, null, DamageExtNetProtocol.SectionFireAndAgent);
+        Assert.True(ext.FirewallBreached);
+        Assert.True(ext.AmmoCookOffActive);
+
+        // Restoring pre-consume snapshot restores pending audio cue for deterministic replay rollback.
+        af.RestoreSnapshot(snap);
+        Assert.True((af.ConsumeAudioEvents() & AirframeDamageEventFlags.SparYieldCrack) != 0);
+    }
+
+    [Fact]
     public void CockpitSmokeIntensity_ZeroInChaseViewOrClear_PositiveOnSmokeOrHighCabinTemp()
     {
         // Chase view strictly produces zero smoke haze & zero heat sting even under severe cabin fire.
