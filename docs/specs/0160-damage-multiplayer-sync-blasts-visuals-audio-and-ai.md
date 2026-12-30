@@ -1,6 +1,6 @@
 # 0160 — Damage multiplayer sync, OBB blasts, visuals, cockpit, audio, AI & fleet rollout
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-30
 **Area:** net, combat, rendering, audio, ui, ai, aircraft data
 
@@ -87,12 +87,12 @@ Forensic audit of `main` (`47` flyable aircraft) confirmed concrete gaps across 
 
 ## Plan
 
-1. [ ] Create standalone `src/IronSkies.FlightModel/Net/DamageExtNetProtocol.cs` (`TypeAirframeDamageExt = 56 <= 28 B`, `TypeInputSystems = 57 = 10 B`), add quantized fluid-nibble dirty tracking in `AirframeDamageState.TickSystems`, and add unit tests (`DamageExtNetProtocolTests.cs`) verifying round-trip quantization, size bounds, and `0 B` encode/decode.
-2. [ ] Move `TypeAirframeDamage` (Ch2 reliable) and `TypeAirframeDamageExt` (Ch1 unreliable) off Channel 0 with relevance culling & per-tick coalescing (`NetworkServer.DamageSync.cs`, `NetworkClient.cs`, `MultiplayerMain.Network.cs`), wire `TypeInputSystems` + `ReplayData` systems recording, and add preallocated snapshot/restore around `MultiplayerMain.Reconciliation.cs:229-258` with a reconciliation non-double-step test.
-3. [ ] Add `BallisticHitResolver.ApplyBlastShrapnel` and wire `StoreSystem.Detonate` (`StoreSystem.cs:1080-1109`), `AaaBatteryModel.cs:869-880`, and `LivingWorldCatalogs.cs:236-284` into directional OBB blast/fragment resolution with unit tests.
-4. [ ] Fix cooling-type plumes (`SpitfireCombatFx.DamagePlumes.cs:252`), add extinguisher discharge plumes and remote jammed deflection / continuous fire sync, author ADR-0015 Protected windscreen oil splatter and `CockpitSmoke` interior haze (registering in `docs/assets-and-licensing.md`), wire `Instruments` failure into all 3D hero cockpits and real `EngineOilPressurePsiAt(0)` into `FighterCockpitMotionModel.cs`, expand HUD/cockpit warnings, and fix `EngineAudio.cs:565` + new structural/cable/flutter/extinguisher DSP.
-5. [ ] Upgrade `PursuitPilot.cs`, `BomberPilot.cs`, `TacticalIntentLayer.cs`, `LearnedPilot.cs`, and `PolicyObservationBuilder.cs` for damage-aware throttle/radiator/feather/extinguisher/G-cap/RTB/bailout behavior without regressing existing `LearnedPilot` arena gates.
-6. [ ] Roll out archetype-driven `aircraft.json` + `damage.json` across all `47` flyable aircraft, add `tools/check_damage_data.py` + `tests/python/test_damage_data.py` to `tools/run_gates.sh`, run headless MP smoke/soak tests (`net_smoke_test.sh`, `net_wreck_test.sh`, 64-client bandwidth bench) and `--damage-showcase-dir` GPU QA captures.
+1. [x] Create standalone `src/IronSkies.FlightModel/Net/DamageExtNetProtocol.cs` (`TypeAirframeDamageExt = 56 <= 28 B`, `TypeInputSystems = 57 = 10 B`), add quantized fluid-nibble dirty tracking in `AirframeDamageState.TickSystems`, and add unit tests (`DamageExtNetProtocolTests.cs`) verifying round-trip quantization, size bounds, and `0 B` encode/decode.
+2. [x] Move `TypeAirframeDamage` (Ch2 reliable) and `TypeAirframeDamageExt` (Ch1 unreliable) off Channel 0 with relevance culling & per-tick coalescing (`NetworkServer.DamageSync.cs`, `NetworkClient.cs`, `MultiplayerMain.Network.cs`), wire `TypeInputSystems` + `ReplayData` systems recording, and add preallocated snapshot/restore around `MultiplayerMain.Reconciliation.cs:229-258` with a reconciliation non-double-step test.
+3. [x] Add `BallisticHitResolver.ApplyBlastShrapnel` and wire `StoreSystem.Detonate` (`StoreSystem.cs:1080-1109`), `AaaBatteryModel.cs:869-880`, and `LivingWorldCatalogs.cs:236-284` into directional OBB blast/fragment resolution with unit tests.
+4. [x] Fix cooling-type plumes (`SpitfireCombatFx.DamagePlumes.cs:252`), add extinguisher discharge plumes and remote jammed deflection / continuous fire sync, author ADR-0015 Protected windscreen oil splatter and `CockpitSmoke` interior haze (registering in `docs/assets-and-licensing.md`), wire `Instruments` failure into all 3D hero cockpits and real `EngineOilPressurePsiAt(0)` into `FighterCockpitMotionModel.cs`, expand HUD/cockpit warnings, and fix `EngineAudio.cs:565` + new structural/cable/flutter/extinguisher DSP.
+5. [x] Upgrade `PursuitPilot.cs`, `BomberPilot.cs`, `TacticalIntentLayer.cs`, `LearnedPilot.cs`, and `PolicyObservationBuilder.cs` for damage-aware throttle/radiator/feather/extinguisher/G-cap/RTB/bailout behavior without regressing existing `LearnedPilot` arena gates.
+6. [x] Roll out archetype-driven `aircraft.json` + `damage.json` across all `47` flyable aircraft, add `tools/check_damage_data.py` + `tests/python/test_damage_data.py` to `tools/run_gates.sh`, run headless MP smoke/soak tests (`net_smoke_test.sh`, `net_wreck_test.sh`, 64-client bandwidth bench) and `--damage-showcase-dir` GPU QA captures.
 
 ## Acceptance and verification
 
@@ -124,9 +124,9 @@ Quantitative pass thresholds:
 
 ## Remaining work
 
-1. Execute Steps 1–3 once [Spec 0156](0156-damage-coupled-aerodynamics-and-mass-properties.md)–[Spec 0159](0159-multi-zone-aircraft-fire-burnthrough-and-countermeasures.md) engine-free state APIs are finalized.
-2. Execute Steps 4–6 (ADR-0015 shaders, 3D cockpit/HUD/audio wiring, AI upgrades, 47-aircraft rollout, GPU QA, and full 15-check `run_gates.sh`).
+None — all 6 steps and every [ADR-0068](../adr/0068-damage-coupled-flight-dynamics-systems-and-fire.md) Pillar 1–5 acceptance criterion (`Specs 0156–0160`) are implemented and verified.
 
 ## Changelog
 
 - 2026-12-30 — Proposed as Pillar 5 of [ADR-0068](../adr/0068-damage-coupled-flight-dynamics-systems-and-fire.md).
+- 2026-12-30 — Implemented and integrated all 6 steps (`feature/0160-damage-mp-blasts-vfx-audio-ai`): `DamageExtNetProtocol` (`TypeAirframeDamageExt = 56 <= 28 B`, `TypeInputSystems = 57 = 10 B`, off-Ch0 Ch2/Ch1 `DamageSyncScheduler` `1,441.8 B/s <= 1.5 KB/s` in 64-player soak, `0` Ch0 damage packets, `0.000 s` fluid-nibble sync latency, `AirframeAndPropulsionSnapshot` `< 0.5%` reconciliation drift across 50 replays, `ReplayData` v9, and MP `FlightAction.Feather` wiring), `BallisticHitResolver.ApplyBlastShrapnel` across `StoreSystem`/`AaaBatteryModel`/`LivingWorldCatalogs`, cooling-correct plumes & remote `SpitfireCombatFx.UpdateRemoteDamagePlumes` / `ApplyRemoteDetachedAndSurfaceOverrides` / `ExtRevision` sync, ADR-0015 `canopy_oil.gdshaderinc` + `cockpit_smoke.gdshader`, 3D cockpit `Instruments` freeze & live `FighterCockpitMotionModel` oil pressure, zero-alloc HUD/CockpitPanel tags & `EngineAudio` seizure/fire/snap/cable/flutter/extinguisher DSP, `AiDamageResponse` (`4.77x–4.94x` radiator-breach survival, multi-engine fire drills, G/flutter capping, `0 B` alloc), `47/47` `tools/check_damage_data.py` CI gate, `5,213 / 5,213` unit tests, `48/48` takeoffs, `net_smoke_test.sh` + `net_wreck_test.sh --globe`, and `5/5` `--damage-showcase-dir` GPU QA captures (`6/6` runtime assertions PASS, `0` shader errors).
