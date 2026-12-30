@@ -46,15 +46,11 @@ KINKED_DETACH_LIMIT_CM: dict[str, float] = {
     "ju87d": 10.2,         # 15.8 deg inverted-gull wing bend (9.45 cm)
     "lancaster-b1": 9.3,   # 7.1 deg dihedral break (8.68 cm)
     "me262-a1a": 6.5,      # 14.2 deg V-kink across nacelle (5.79 cm)
-    # Provisional allowance until mosquito-fb6 FlapInL/R inverted-wedge GLB fix lands:
-    "mosquito-fb6": 26.0,
 }
 
 KINKED_POKE_LIMIT_CM: dict[str, float] = {
     "he111-h16": 3.5,      # elliptical root kink (+2.72 cm)
     "me262-a1a": 3.6,      # V-kink across Jumo nacelle (+3.08 cm)
-    # Provisional allowance until mosquito-fb6 FlapInL/R inverted-wedge GLB fix lands:
-    "mosquito-fb6": 22.0,
 }
 
 COMP_DTYPE = {

@@ -619,8 +619,8 @@ public static partial class FleetExteriorKinematicsModel
         flapMaxDeg: 55.0f);
 
     // de Havilland Mosquito FB Mk VI (multi-crew framed canopy -> travel = 0;
-    // horn-balanced elevators pivot cleanly at z = +0.173 m; A.P. 2019E&F max landing flaps 45 deg;
-    // provisional LE hinge until rebuilt FlapInL/R GLB merges).
+    // horn-balanced elevators pivot cleanly at z = +0.173 m; rebuilt circular-nose
+    // inboard+outboard flaps share one straight zero-pivot hinge line, A.P. 2019E&F 45 deg).
     private static readonly KinematicsProfile ProfileMosquito = BuildProfile(
         aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 26.0f, elevatorDownDeg: 20.0f,
@@ -633,7 +633,7 @@ public static partial class FleetExteriorKinematicsModel
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.485f),
         thirdWheel: W(0.214f),
-        flapLeft: H(0.9615f, -0.0676f, 0.2665f, -0.0027f, 0.0257f, 0.0163f),
+        flapLeft: H(0.9535f, -0.0675f, 0.2938f),
         flapMaxDeg: 45.0f);
 
     // Lockheed P-38J Lightning (twin-boom fighter, twin rudders pivoted at local z = +0.480 m;

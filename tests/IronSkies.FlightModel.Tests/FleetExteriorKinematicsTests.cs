@@ -741,6 +741,8 @@ public class FleetExteriorKinematicsTests
         Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, FleetExteriorKinematicsModel.ResolveProfile("p47d-25").FlapLeft.Pivot);
         Assert.Equal(40.0f, FleetExteriorKinematicsModel.ResolveProfile("p47b").FlapMaxDeg, precision: 3);
         Assert.Equal(85.0f, FleetExteriorKinematicsModel.ResolveProfile("spitfire-mk14").FlapMaxDeg, precision: 3);
+        Assert.Equal(45.0f, FleetExteriorKinematicsModel.ResolveProfile("mosquito-fb6").FlapMaxDeg, precision: 3);
+        Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, FleetExteriorKinematicsModel.ResolveProfile("mosquito-fb6").FlapLeft.Pivot);
         Assert.Equal(70.0f, FleetExteriorKinematicsModel.ResolveProfile("wellington-bx").FlapMaxDeg, precision: 3);
         Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, FleetExteriorKinematicsModel.ResolveProfile("wellington-bx").FlapLeft.Pivot);
     }
