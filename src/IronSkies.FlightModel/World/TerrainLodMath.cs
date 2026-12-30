@@ -480,16 +480,18 @@ public static class TerrainLodMath
         if (centerHeight <= WaterFloorMeters)
             return new MountainVertexAttributes(0.0, 0.5, 1.0);
 
+        static double UnsinkWater(double v) => v <= WaterFloorMeters ? 0.0 : v;
+
         double baseSin = System.Math.Sqrt(System.Math.Max(0.0, 1.0 - fineNormalUp * fineNormalUp));
         double preservedSin = baseSin;
 
         if (tightProbeHalfMeters > 0.0)
         {
             double dt = tightProbeHalfMeters;
-            double tw = heightAt(east - dt, north);
-            double te = heightAt(east + dt, north);
-            double ts = heightAt(east, north - dt);
-            double tn = heightAt(east, north + dt);
+            double tw = UnsinkWater(heightAt(east - dt, north));
+            double te = UnsinkWater(heightAt(east + dt, north));
+            double ts = UnsinkWater(heightAt(east, north - dt));
+            double tn = UnsinkWater(heightAt(east, north + dt));
             preservedSin = ComputePreservedSinSlope(centerHeight, tw, te, ts, tn, dt, fineNormalUp);
 
             if (crestEast != east || crestNorth != north)
@@ -497,10 +499,10 @@ public static class TerrainLodMath
                 double ch = heightAt(crestEast, crestNorth);
                 if (ch > WaterFloorMeters)
                 {
-                    double cw = heightAt(crestEast - dt, crestNorth);
-                    double ce = heightAt(crestEast + dt, crestNorth);
-                    double cs = heightAt(crestEast, crestNorth - dt);
-                    double cn = heightAt(crestEast, crestNorth + dt);
+                    double cw = UnsinkWater(heightAt(crestEast - dt, crestNorth));
+                    double ce = UnsinkWater(heightAt(crestEast + dt, crestNorth));
+                    double cs = UnsinkWater(heightAt(crestEast, crestNorth - dt));
+                    double cn = UnsinkWater(heightAt(crestEast, crestNorth + dt));
                     double crestSin = ComputePreservedSinSlope(ch, cw, ce, cs, cn, dt, 1.0);
                     if (crestSin > preservedSin)
                         preservedSin = crestSin;
@@ -513,15 +515,15 @@ public static class TerrainLodMath
         const double rDiag = MountainAttrDiagRadiusMeters;
         const double dDiag = rDiag * 0.7071067811865475;
 
-        double hNearW = heightAt(east - rNear, north);
-        double hNearE = heightAt(east + rNear, north);
-        double hNearS = heightAt(east, north - rNear);
-        double hNearN = heightAt(east, north + rNear);
+        double hNearW = UnsinkWater(heightAt(east - rNear, north));
+        double hNearE = UnsinkWater(heightAt(east + rNear, north));
+        double hNearS = UnsinkWater(heightAt(east, north - rNear));
+        double hNearN = UnsinkWater(heightAt(east, north + rNear));
 
-        double hMidW = heightAt(east - rMid, north);
-        double hMidE = heightAt(east + rMid, north);
-        double hMidS = heightAt(east, north - rMid);
-        double hMidN = heightAt(east, north + rMid);
+        double hMidW = UnsinkWater(heightAt(east - rMid, north));
+        double hMidE = UnsinkWater(heightAt(east + rMid, north));
+        double hMidS = UnsinkWater(heightAt(east, north - rMid));
+        double hMidN = UnsinkWater(heightAt(east, north + rMid));
 
         double avgNear = 0.25 * (hNearW + hNearE + hNearS + hNearN);
         double avgMid = 0.25 * (hMidW + hMidE + hMidS + hMidN);
@@ -535,10 +537,10 @@ public static class TerrainLodMath
             double sS = System.Math.Max(0.0, System.Math.Max((hNearS - centerHeight) / rNear, (hMidS - centerHeight) / rMid));
             double sN = System.Math.Max(0.0, System.Math.Max((hNearN - centerHeight) / rNear, (hMidN - centerHeight) / rMid));
 
-            double sNW = System.Math.Max(0.0, (heightAt(east - dDiag, north + dDiag) - centerHeight) / rDiag);
-            double sNE = System.Math.Max(0.0, (heightAt(east + dDiag, north + dDiag) - centerHeight) / rDiag);
-            double sSW = System.Math.Max(0.0, (heightAt(east - dDiag, north - dDiag) - centerHeight) / rDiag);
-            double sSE = System.Math.Max(0.0, (heightAt(east + dDiag, north - dDiag) - centerHeight) / rDiag);
+            double sNW = System.Math.Max(0.0, (UnsinkWater(heightAt(east - dDiag, north + dDiag)) - centerHeight) / rDiag);
+            double sNE = System.Math.Max(0.0, (UnsinkWater(heightAt(east + dDiag, north + dDiag)) - centerHeight) / rDiag);
+            double sSW = System.Math.Max(0.0, (UnsinkWater(heightAt(east - dDiag, north - dDiag)) - centerHeight) / rDiag);
+            double sSE = System.Math.Max(0.0, (UnsinkWater(heightAt(east + dDiag, north - dDiag)) - centerHeight) / rDiag);
 
             double svf = 0.125 * (
                 1.0 / (1.0 + sW * sW) +
@@ -573,20 +575,22 @@ public static class TerrainLodMath
             return 1.0;
         }
 
+        static double UnsinkWater(double v) => v <= WaterFloorMeters ? 0.0 : v;
+
         const double rNear = MountainAttrNearRadiusMeters;
         const double rMid = MountainAttrMidRadiusMeters;
         const double rDiag = MountainAttrDiagRadiusMeters;
         const double dDiag = rDiag * 0.7071067811865475;
 
-        double hNearW = heightAt(east - rNear, north);
-        double hNearE = heightAt(east + rNear, north);
-        double hNearS = heightAt(east, north - rNear);
-        double hNearN = heightAt(east, north + rNear);
+        double hNearW = UnsinkWater(heightAt(east - rNear, north));
+        double hNearE = UnsinkWater(heightAt(east + rNear, north));
+        double hNearS = UnsinkWater(heightAt(east, north - rNear));
+        double hNearN = UnsinkWater(heightAt(east, north + rNear));
 
-        double hMidW = heightAt(east - rMid, north);
-        double hMidE = heightAt(east + rMid, north);
-        double hMidS = heightAt(east, north - rMid);
-        double hMidN = heightAt(east, north + rMid);
+        double hMidW = UnsinkWater(heightAt(east - rMid, north));
+        double hMidE = UnsinkWater(heightAt(east + rMid, north));
+        double hMidS = UnsinkWater(heightAt(east, north - rMid));
+        double hMidN = UnsinkWater(heightAt(east, north + rMid));
 
         avgMidHeight = 0.25 * (hMidW + hMidE + hMidS + hMidN);
 
@@ -595,10 +599,10 @@ public static class TerrainLodMath
         double sS = System.Math.Max(0.0, System.Math.Max((hNearS - centerHeight) / rNear, (hMidS - centerHeight) / rMid));
         double sN = System.Math.Max(0.0, System.Math.Max((hNearN - centerHeight) / rNear, (hMidN - centerHeight) / rMid));
 
-        double sNW = System.Math.Max(0.0, (heightAt(east - dDiag, north + dDiag) - centerHeight) / rDiag);
-        double sNE = System.Math.Max(0.0, (heightAt(east + dDiag, north + dDiag) - centerHeight) / rDiag);
-        double sSW = System.Math.Max(0.0, (heightAt(east - dDiag, north - dDiag) - centerHeight) / rDiag);
-        double sSE = System.Math.Max(0.0, (heightAt(east + dDiag, north - dDiag) - centerHeight) / rDiag);
+        double sNW = System.Math.Max(0.0, (UnsinkWater(heightAt(east - dDiag, north + dDiag)) - centerHeight) / rDiag);
+        double sNE = System.Math.Max(0.0, (UnsinkWater(heightAt(east + dDiag, north + dDiag)) - centerHeight) / rDiag);
+        double sSW = System.Math.Max(0.0, (UnsinkWater(heightAt(east - dDiag, north - dDiag)) - centerHeight) / rDiag);
+        double sSE = System.Math.Max(0.0, (UnsinkWater(heightAt(east + dDiag, north - dDiag)) - centerHeight) / rDiag);
 
         double svf = 0.125 * (
             1.0 / (1.0 + sW * sW) +

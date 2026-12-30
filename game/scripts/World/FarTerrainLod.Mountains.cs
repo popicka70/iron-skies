@@ -473,10 +473,6 @@ public sealed partial class FarTerrainLod
             return;
         }
 
-        _shadowLastAtmoRevision = atmoRev;
-        _shadowLastCheckedFocusE = _focusEast;
-        _shadowLastCheckedFocusN = _focusNorth;
-
         bool needUpdate = _shadowBuiltGeneration != gen
             || TerrainHorizonShadowModel.NeedsUpdate(
                 _shadowHasApplied,
@@ -485,7 +481,15 @@ public sealed partial class FarTerrainLod
                 sunEast, sunNorth, sunUp,
                 _shadowBuiltSunEast, _shadowBuiltSunNorth, _shadowBuiltSunUp);
 
-        if (!needUpdate || _shadowTaskRunning)
+        if (!needUpdate)
+        {
+            _shadowLastAtmoRevision = atmoRev;
+            _shadowLastCheckedFocusE = _focusEast;
+            _shadowLastCheckedFocusN = _focusNorth;
+            return;
+        }
+
+        if (_shadowTaskRunning)
             return;
 
         double centerEast = TerrainHorizonShadowModel.SnapCenter(_focusEast);

@@ -300,6 +300,14 @@ public sealed class TerrainLodMathTests
             Cirque, 0.0, 0.0, 1500.0, 1.0, TerrainLodMath.TightSlopeProbeHalfMeters, 0.0, 0.0);
         Assert.True(bowl.RidgeConvexity01 < 0.25, $"Expected concave cirque < 0.25, got {bowl.RidgeConvexity01}");
         Assert.InRange(bowl.SkyAo, 0.35, 0.60);
+
+        // Flat +1 m coastal beach adjacent to sunk -10 m ocean must NOT produce a spurious cliff spike.
+        static double FlatBeach(double e, double _) => e < 0.0 ? -10.0 : 1.0;
+        var beach = TerrainLodMath.SampleMountainAttributes(
+            FlatBeach, 5.0, 0.0, 1.0, 1.0, TerrainLodMath.TightSlopeProbeHalfMeters, 5.0, 0.0);
+        Assert.True(beach.PreservedSinSlope < 0.05, $"Expected flat beach slope < 0.05, got {beach.PreservedSinSlope}");
+        Assert.InRange(beach.RidgeConvexity01, 0.48, 0.52);
+        Assert.Equal(1.0, beach.SkyAo, 6);
     }
 
     [Fact]

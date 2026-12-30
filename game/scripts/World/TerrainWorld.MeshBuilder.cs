@@ -834,18 +834,20 @@ public sealed partial class TerrainWorld : Node3D
                         continue;
                     }
 
+                    static double UnsinkWater(double v) => v <= TerrainLodMath.WaterFloorMeters ? 0.0 : v;
+
                     double e = originEast + i * 25.0;
-                    double hw = i > 0 ? orthoHeights[vIdx - 1] : attrSampler(e - 25.0, n);
-                    double he = i + 1 < side ? orthoHeights[vIdx + 1] : attrSampler(e + 25.0, n);
-                    double hs = j > 0 ? orthoHeights[vIdx - side] : attrSampler(e, n - 25.0);
-                    double hn = j + 1 < side ? orthoHeights[vIdx + side] : attrSampler(e, n + 25.0);
+                    double hw = i > 0 ? UnsinkWater(orthoHeights[vIdx - 1]) : UnsinkWater(attrSampler(e - 25.0, n));
+                    double he = i + 1 < side ? UnsinkWater(orthoHeights[vIdx + 1]) : UnsinkWater(attrSampler(e + 25.0, n));
+                    double hs = j > 0 ? UnsinkWater(orthoHeights[vIdx - side]) : UnsinkWater(attrSampler(e, n - 25.0));
+                    double hn = j + 1 < side ? UnsinkWater(orthoHeights[vIdx + side]) : UnsinkWater(attrSampler(e, n + 25.0));
                     double preservedSin = TerrainLodMath.ComputePreservedSinSlope(
                         h, hw, he, hs, hn, 25.0, flatNormalY[vIdx]);
 
-                    double hNearW = i >= 4 ? orthoHeights[vIdx - 4] : attrSampler(e - rNear, n);
-                    double hNearE = i + 4 < side ? orthoHeights[vIdx + 4] : attrSampler(e + rNear, n);
-                    double hNearS = j >= 4 ? orthoHeights[vIdx - 4 * side] : attrSampler(e, n - rNear);
-                    double hNearN = j + 4 < side ? orthoHeights[vIdx + 4 * side] : attrSampler(e, n + rNear);
+                    double hNearW = i >= 4 ? UnsinkWater(orthoHeights[vIdx - 4]) : UnsinkWater(attrSampler(e - rNear, n));
+                    double hNearE = i + 4 < side ? UnsinkWater(orthoHeights[vIdx + 4]) : UnsinkWater(attrSampler(e + rNear, n));
+                    double hNearS = j >= 4 ? UnsinkWater(orthoHeights[vIdx - 4 * side]) : UnsinkWater(attrSampler(e, n - rNear));
+                    double hNearN = j + 4 < side ? UnsinkWater(orthoHeights[vIdx + 4 * side]) : UnsinkWater(attrSampler(e, n + rNear));
                     double avgNear = 0.25 * (hNearW + hNearE + hNearS + hNearN);
 
                     int ci0 = Math.Min(i >> 1, Lod0AttrCoarseSide - 2);
