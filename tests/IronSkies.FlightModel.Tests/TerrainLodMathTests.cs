@@ -164,8 +164,11 @@ public sealed class TerrainLodMathTests
                 }
                 else
                 {
+                    // All 4 parent quad corners must lie in the parent-sampled band for diagonal-flip interpolation.
+                    Assert.True(System.Math.Max(System.Math.Abs(di - 1), System.Math.Abs(dj - 1)) >= minSteps);
                     Assert.True(System.Math.Max(System.Math.Abs(di + 1), System.Math.Abs(dj - 1)) >= minSteps);
                     Assert.True(System.Math.Max(System.Math.Abs(di - 1), System.Math.Abs(dj + 1)) >= minSteps);
+                    Assert.True(System.Math.Max(System.Math.Abs(di + 1), System.Math.Abs(dj + 1)) >= minSteps);
                 }
             }
         }
@@ -183,8 +186,12 @@ public sealed class TerrainLodMathTests
             double ne = TerrainLodMath.SnapNearCenter(-20_180.0);
             double m = TerrainLodMath.EvaluateMorph(55_000.0, 12_000.0, -22_400.0, 36_000.0);
             double bias = TerrainLodMath.InnerOverlapBias(8_400.0, 8.0);
-            double h = TerrainLodMath.SampleCrestAndNormal(Mountain, se, ne, 1600.0, out Vec3 nrm);
-            Assert.True(double.IsFinite(h) && double.IsFinite(nrm.Z) && double.IsFinite(m) && double.IsFinite(bias));
+            bool flip = TerrainLodMath.ShouldFlipQuadDiagonal(2500f, 2470f, 2470f, 2500f);
+            double h = TerrainLodMath.SampleCrestAndNormal(Mountain, se, ne, 1600.0, out Vec3 nrm, out double ce, out double cn, out double rel);
+            TerrainLodMath.MountainVertexAttributes attr = TerrainLodMath.SampleMountainAttributes(
+                Mountain, se, ne, h, nrm.Z, TerrainLodMath.TightSlopeProbeHalfMeters, ce, cn);
+            Assert.True(flip && double.IsFinite(h) && double.IsFinite(nrm.Z) && double.IsFinite(m)
+                && double.IsFinite(bias) && double.IsFinite(rel) && double.IsFinite(attr.SkyAo));
         });
         Assert.Equal(0L, allocated);
     }
@@ -192,7 +199,25 @@ public sealed class TerrainLodMathTests
     [Fact]
     public void NearMorphBands_AreStrictlyDisjointAcrossChunkSwitchRadii()
     {
-        double[] switchBox = { 2_500.0, 5_000.0, 8_000.0, 12_000.0 };
+        double[] switchBox =
+        {
+            TerrainLodMath.NearLod0MaxMeters,
+            TerrainLodMath.NearLod1MaxMeters,
+            TerrainLodMath.NearLod2MaxMeters,
+            TerrainLodMath.NearHalfMeters,
+        };
+        Assert.Equal(4_000.0, switchBox[0]);
+        Assert.Equal(6_500.0, switchBox[1]);
+        Assert.Equal(8_500.0, switchBox[2]);
+        Assert.Equal(12_000.0, switchBox[3]);
+
+        Assert.Equal(0, TerrainLodMath.NearLodForBoxDistance(4_000.0));
+        Assert.Equal(1, TerrainLodMath.NearLodForBoxDistance(4_001.0));
+        Assert.Equal(1, TerrainLodMath.NearLodForBoxDistance(6_500.0));
+        Assert.Equal(2, TerrainLodMath.NearLodForBoxDistance(6_501.0));
+        Assert.Equal(2, TerrainLodMath.NearLodForBoxDistance(8_500.0));
+        Assert.Equal(3, TerrainLodMath.NearLodForBoxDistance(8_501.0));
+
         const double chunkHalf = 500.0;
         for (int lod = 0; lod < 4; lod++)
         {
@@ -214,6 +239,67 @@ public sealed class TerrainLodMathTests
                     $"LOD 3 morph end {end} must finish before Far Ring 0 min inner edge {minFarInner}");
             }
         }
+    }
+
+    [Fact]
+    public void ShouldFlipQuadDiagonal_AlignsShorelinesAndDiagonalMountainCrests()
+    {
+        // Flat lowland: never flips.
+        Assert.False(TerrainLodMath.ShouldFlipQuadDiagonal(50f, 52f, 51f, 54f));
+
+        // Coastal shoreline aligned along SW-NE (a-d): flips.
+        Assert.True(TerrainLodMath.ShouldFlipQuadDiagonal(-10f, 8f, -10f, -10f));
+        // Coastal shoreline aligned along SE-NW (b-c): keeps default.
+        Assert.False(TerrainLodMath.ShouldFlipQuadDiagonal(8f, -10f, -10f, -10f));
+
+        // Symmetric SW-NE knife-edge mountain ridge (a & d on crest): flips to preserve crest.
+        Assert.True(TerrainLodMath.ShouldFlipQuadDiagonal(2500f, 2470f, 2470f, 2500f));
+        // Tilted SW-NE mountain ridge even when |ha-hd| > |hb-hc|: still flips to preserve crest.
+        Assert.True(TerrainLodMath.ShouldFlipQuadDiagonal(2510f, 2470f, 2472f, 2495f));
+        // Symmetric NW-SE knife-edge mountain ridge (b & c on crest): keeps b-c.
+        Assert.False(TerrainLodMath.ShouldFlipQuadDiagonal(2470f, 2500f, 2500f, 2470f));
+        // SW-NE contour wall (>12 m relief): aligns along equal-height diagonal a-d.
+        Assert.True(TerrainLodMath.ShouldFlipQuadDiagonal(2485f, 2510f, 2460f, 2485f));
+        // Gentle <12 m relief: never flips.
+        Assert.False(TerrainLodMath.ShouldFlipQuadDiagonal(510f, 500f, 500f, 510f));
+    }
+
+    [Fact]
+    public void MountainAttributes_PreserveSteepnessConvexityAndCirqueSkyAo()
+    {
+        // Flat lowland: 0 slope, neutral convexity (0.5), full sky visibility (1.0).
+        var flat = TerrainLodMath.SampleMountainAttributes(
+            (_, _) => 80.0, 0.0, 0.0, 80.0, 1.0, TerrainLodMath.TightSlopeProbeHalfMeters, 0.0, 0.0);
+        Assert.Equal(0.0, flat.PreservedSinSlope, 6);
+        Assert.Equal(0.5, flat.RidgeConvexity01, 6);
+        Assert.Equal(1.0, flat.SkyAo, 6);
+
+        // Uniform 45-degree slope (h = 1000 + e): exact sin(45 deg), neutral convexity (0.5).
+        static double Planar45(double e, double _) => 1000.0 + e;
+        var planar = TerrainLodMath.SampleMountainAttributes(
+            Planar45, 500.0, 500.0, 1500.0, 0.99, TerrainLodMath.TightSlopeProbeHalfMeters, 500.0, 500.0);
+        Assert.InRange(planar.PreservedSinSlope, 0.706, 0.708);
+        Assert.Equal(0.5, planar.RidgeConvexity01, 6);
+
+        // Sharp 60-degree pyramidal summit: coarse normal collapsed to flat (fineNormalUp=1.0),
+        // yet preserved_sin_slope recovers true ~60-degree steepness (sin 60 = 0.866),
+        // ridge_convexity_01 > 0.85, and exposed crest has sky_ao == 1.0.
+        static double Spire(double e, double n) =>
+            System.Math.Max(1000.0, 3000.0 - 1.7320508 * System.Math.Sqrt(e * e + n * n));
+        var crest = TerrainLodMath.SampleMountainAttributes(
+            Spire, 0.0, 0.0, 3000.0, 1.0, TerrainLodMath.TightSlopeProbeHalfMeters, 0.0, 0.0);
+        Assert.InRange(crest.PreservedSinSlope, 0.86, 0.96);
+        Assert.True(crest.RidgeConvexity01 > 0.85, $"Expected convex crest > 0.85, got {crest.RidgeConvexity01}");
+        Assert.Equal(1.0, crest.SkyAo, 6);
+
+        // Deep alpine cirque / bowl surrounded by 55-degree walls: concave convexity < 0.25,
+        // occluded sky_ao in [0.35..0.60].
+        static double Cirque(double e, double n) =>
+            1500.0 + 1.4 * System.Math.Sqrt(e * e + n * n);
+        var bowl = TerrainLodMath.SampleMountainAttributes(
+            Cirque, 0.0, 0.0, 1500.0, 1.0, TerrainLodMath.TightSlopeProbeHalfMeters, 0.0, 0.0);
+        Assert.True(bowl.RidgeConvexity01 < 0.25, $"Expected concave cirque < 0.25, got {bowl.RidgeConvexity01}");
+        Assert.InRange(bowl.SkyAo, 0.35, 0.60);
     }
 
     [Fact]
