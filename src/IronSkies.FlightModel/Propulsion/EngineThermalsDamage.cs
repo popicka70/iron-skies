@@ -258,7 +258,7 @@ public sealed partial class EngineModel
         {
             // Liquid-cooled pressurized 70/30 water-glycol boiling & flash-boil vapor lock (Spec 0158).
             double pAmbKpa = DeterministicMath.Max(10.0, atmosphere.PressurePa * 0.001);
-            double capKpa = _config.CoolantCapPressureKpa > 0.0 ? _config.CoolantCapPressureKpa : 175.0;
+            double capKpa = _config.EffectiveCoolantCapPressureKpa;
             bool breached = _coolantBreach != CoolantBreachType.None
                 || !_coolantPressurized
                 || CoolantLevel < 0.98;

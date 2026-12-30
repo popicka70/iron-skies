@@ -266,6 +266,7 @@ public partial class Main : Node3D
                 Static = false,
                 AirframeDamage = sim.AirframeDamage,
                 HitboxLayout = sim.HitboxLayout,
+                Stores = sim.Stores,
             };
             if (_definition.EngineCount > 1)
             {
@@ -597,6 +598,7 @@ public partial class Main : Node3D
             Static = false,
             AirframeDamage = _sim.AirframeDamage,
             HitboxLayout = _sim.HitboxLayout,
+            Stores = _sim.Stores,
         };
         if (_definition.EngineCount > 1)
         {
@@ -671,6 +673,7 @@ public partial class Main : Node3D
                 Static = false,
                 AirframeDamage = sim.AirframeDamage,
                 HitboxLayout = sim.HitboxLayout,
+                Stores = sim.Stores,
             };
             if (_aiDefinition.EngineCount > 1)
             {

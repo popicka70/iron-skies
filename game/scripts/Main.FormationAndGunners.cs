@@ -93,6 +93,7 @@ public partial class Main : Node3D
                 Static = false,
                 AirframeDamage = sim.AirframeDamage,
                 HitboxLayout = sim.HitboxLayout,
+                Stores = sim.Stores,
             };
             target.ConfigureEngines(_bomberDefinition.EngineUnits);
             if (flight is null)
@@ -266,6 +267,7 @@ public partial class Main : Node3D
                     Static = false,
                     AirframeDamage = sim.AirframeDamage,
                     HitboxLayout = sim.HitboxLayout,
+                    Stores = sim.Stores,
                 };
                 target.ConfigureEngines(_bomberDefinition.EngineUnits);
                 if (flight is null)

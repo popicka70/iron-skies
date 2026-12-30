@@ -264,8 +264,17 @@ public sealed partial class AircraftSimulator
         double internalAvail = AirframeDamage.AvailableInternalFuelKg(c.FuelSelector);
         if (transferFailed)
         {
+            bool hasMainZone = AirframeDamage.ZoneCapacityKg(0) > 1e-6;
+            bool hasWingZones = AirframeDamage.ZoneCapacityKg(1) > 1e-6
+                || AirframeDamage.ZoneCapacityKg(2) > 1e-6;
+            if (hasMainZone && hasWingZones)
+            {
+                // Wing tanks are already locked out by AvailableInternalFuelKg; full main tank remains usable.
+                return DeterministicMath.Min(State.FuelKg, internalAvail);
+            }
+
             double unusableReserveKg = Definition.FuelMassKg * 0.30;
-            if ((AirframeDamage.ZoneCapacityKg(0) > 1e-6 && AirframeDamage.TankFuelFraction(0) <= 0.0)
+            if ((hasMainZone && AirframeDamage.TankFuelFraction(0) <= 0.0)
                 || State.FuelKg <= unusableReserveKg)
             {
                 return 0.0;

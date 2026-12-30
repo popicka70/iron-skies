@@ -428,12 +428,13 @@ public sealed partial class AirframeDamageState
         bool transferFailed = IsEquipmentFailed(EquipmentFailureFlags.FuelTransfer);
         if (transferFailed)
         {
-            // Failed fuel transfer restricts feed to main center tank (if present), else 70% of wing tanks.
+            // Failed fuel transfer restricts feed to main center tank (if present); wing-only
+            // aircraft return raw wing fuel and enforce the 30% unusable reserve in AircraftSimulator.
             if (_zoneInitialCapacityKg[0] > 1e-6)
             {
                 return _zoneFuelKg[0];
             }
-            return (_zoneFuelKg[1] + _zoneFuelKg[2]) * 0.70;
+            return _zoneFuelKg[1] + _zoneFuelKg[2];
         }
 
         return selector switch
@@ -454,6 +455,11 @@ public sealed partial class AirframeDamageState
         if (burnKg <= 0.0)
         {
             return 0.0;
+        }
+
+        if (IsEquipmentFailed(EquipmentFailureFlags.FuelTransfer) && _zoneInitialCapacityKg[0] > 1e-6)
+        {
+            selector = FuelSelectorMode.Main;
         }
 
         if (_individualTankCount <= 0)

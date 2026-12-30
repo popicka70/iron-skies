@@ -767,4 +767,78 @@ public sealed class FluidLeaksAndEngineThermalsTests
         });
         Assert.Equal(0L, hitAlloc);
     }
+
+    // ---- 12. FuelTransfer on wing+main / wing-only aircraft & leaking drop-tank mass sync -----
+
+    [Fact]
+    public void FuelTransferFailure_PreservesMainTankOnWingPlusMainAircraft_AndLeakingDropTankUpdatesMass()
+    {
+        // P-51D-25 has Zone 0 (fuselage main, ~26.7% <= 30% of FuelMassKg) + wing Zones 1 & 2.
+        // Failing FuelTransfer at 100% fuel must NOT instantly starve the engine: wing tanks are
+        // locked out while the full Zone 0 main tank remains usable until depleted.
+        AircraftDefinition p51 = Load("p51d-25");
+        var sim = new AircraftSimulator(p51, AircraftState.CreateAirborne(p51, 3000.0, 125.0));
+        sim.SetGearAndFlaps(0.0, 0.0);
+        var cruise = new Controls(Throttle: 0.85, Mixture: 0.90, Radiator: 0.60, GearDown: 0.0);
+        sim.Step(cruise, Dt);
+
+        double mainBefore = sim.AirframeDamage.ZoneFuelKg(0);
+        double wingBefore = sim.AirframeDamage.ZoneFuelKg(1) + sim.AirframeDamage.ZoneFuelKg(2);
+        sim.AirframeDamage.FailEquipment(EquipmentFailureFlags.FuelTransfer);
+
+        for (int i = 0; i < 120; i++)
+        {
+            sim.Step(cruise, Dt);
+        }
+
+        Assert.False(sim.EngineFuelStarvedAt(0));
+        Assert.True(sim.Telemetry.ThrustN > 4_000.0,
+            $"p51d-25 must still run on Zone 0 main tank under FuelTransfer failure; thrust={sim.Telemetry.ThrustN:F1} N");
+        Assert.True(sim.AirframeDamage.ZoneFuelKg(0) < mainBefore,
+            "Engine burn under FuelTransfer failure must draw from Zone 0 main tank.");
+        Assert.Equal(wingBefore, sim.AirframeDamage.ZoneFuelKg(1) + sim.AirframeDamage.ZoneFuelKg(2), precision: 6);
+
+        // Once Zone 0 main tank is emptied, engine must starve even though wing tanks remain full.
+        sim.AirframeDamage.EmptyFuelZone(0);
+        for (int i = 0; i < 60; i++)
+        {
+            sim.Step(cruise, Dt);
+        }
+        Assert.True(sim.EngineFuelStarvedAt(0),
+            "p51d-25 must starve once Zone 0 main tank is empty under FuelTransfer failure.");
+
+        // Wing-only aircraft (c47) under FuelTransfer failure retains 70% usable (no double 30% deduction).
+        AircraftDefinition c47 = Load("c47");
+        var c47Sim = new AircraftSimulator(c47, AircraftState.CreateAirborne(c47, 2500.0, 80.0));
+        c47Sim.SetGearAndFlaps(0.0, 0.0);
+        c47Sim.AirframeDamage.FailEquipment(EquipmentFailureFlags.FuelTransfer);
+        for (int i = 0; i < 120; i++)
+        {
+            c47Sim.Step(cruise, Dt);
+        }
+        Assert.False(c47Sim.EngineFuelStarvedAt(0));
+        Assert.True(c47Sim.Telemetry.ThrustN > 4_000.0);
+
+        // Punctured drop tank with engine shut off (zero engine burn) must still update State.MassKg.
+        IReadOnlyDictionary<string, StoreDefinition> catalogue = LoadStores();
+        LoadoutDefinition dropLoadout = LoadLoadout("p51d-25", "2x75gal");
+        var dropSim = new AircraftSimulator(
+            p51, AircraftState.CreateAirborne(p51, 3000.0, 125.0),
+            loadout: dropLoadout, storeCatalogue: catalogue);
+        dropSim.SetGearAndFlaps(0.0, 0.0);
+        var dropRng = new DeterministicRandom(777UL);
+        Assert.True(dropSim.Stores.PunctureDropTankStation(0, holeAreaCm2: 4.0, incendiary: false, ref dropRng));
+
+        var shutoff = new Controls(Throttle: 0.0, Mixture: 0.0, GearDown: 0.0, FuelShutoffMask: 1);
+        double massBefore = dropSim.State.MassKg;
+        double storesBefore = dropSim.Stores.AttachedMassKg;
+        for (int i = 0; i < 600; i++)
+        {
+            dropSim.Step(shutoff, Dt);
+        }
+        double storesDelta = storesBefore - dropSim.Stores.AttachedMassKg;
+        double massDelta = massBefore - dropSim.State.MassKg;
+        Assert.True(storesDelta > 1.0, $"Expected punctured drop tank to leak > 1 kg, leaked {storesDelta:F3} kg");
+        Assert.InRange(massDelta, storesDelta - 1e-6, storesDelta + 1e-6);
+    }
 }
