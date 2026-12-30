@@ -189,7 +189,8 @@ public sealed partial class ForestStreamer
             }
 
             double ground = _map.HeightAt(c.East, c.North);
-            if (ground < 3.5 || ground > FieldMaxElevationMeters || IsWaterAt(c.East, c.North, ground))
+            if (ground < 3.5 || ground > FieldMaxElevationMeters || IsWaterAt(c.East, c.North, ground)
+                || ShouldSkipAlpineRoadside(job.Globe, job.East, job.North, c.East, c.North, ground))
             {
                 continue;
             }
