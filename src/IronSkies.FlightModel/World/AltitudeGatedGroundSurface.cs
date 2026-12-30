@@ -44,6 +44,18 @@ public interface IGeodeticHeightBounds
     /// <see cref="double.PositiveInfinity"/> if no safe bound is known.
     /// </summary>
     double ComputeNeighborhoodMslUpperBound(double latitudeRad, double longitudeRad);
+
+    /// <summary>
+    /// Computes a conservative MSL elevation upper bound (metres) valid within
+    /// <paramref name="safeRadiusMeters"/> around (<paramref name="latitudeRad"/>,
+    /// <paramref name="longitudeRad"/>) using zero disk I/O.
+    /// </summary>
+    double ComputeLocalMslUpperBound(
+        double latitudeRad, double longitudeRad, out double safeRadiusMeters)
+    {
+        safeRadiusMeters = 50_000.0;
+        return ComputeNeighborhoodMslUpperBound(latitudeRad, longitudeRad);
+    }
 }
 
 /// <summary>
@@ -146,4 +158,16 @@ public sealed class AltitudeGatedGroundSurface
 
     public double ComputeNeighborhoodMslUpperBound(double latitudeRad, double longitudeRad) =>
         _geodeticBounds?.ComputeNeighborhoodMslUpperBound(latitudeRad, longitudeRad) ?? double.PositiveInfinity;
+
+    public double ComputeLocalMslUpperBound(
+        double latitudeRad, double longitudeRad, out double safeRadiusMeters)
+    {
+        if (_geodeticBounds is not null)
+        {
+            return _geodeticBounds.ComputeLocalMslUpperBound(latitudeRad, longitudeRad, out safeRadiusMeters);
+        }
+
+        safeRadiusMeters = 0.0;
+        return double.PositiveInfinity;
+    }
 }

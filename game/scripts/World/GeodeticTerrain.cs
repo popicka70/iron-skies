@@ -252,6 +252,36 @@ internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
     /// pages (zero disk I/O). Falls back to a safe continental Europe ceiling (5,800 m MSL) if any
     /// in-extent neighbor page is not resident yet.
     /// </summary>
+    private bool TryGetPageMslUpperBound(Key key, out double mslUpper)
+    {
+        if (!_extent.Contains(key))
+        {
+            mslUpper = 0.0;
+            return true;
+        }
+
+        if (_mid.TryGetCachedMaxHeight(key, out short midMax))
+        {
+            mslUpper = midMax + 450.0;
+            return true;
+        }
+
+        if (_fine.TryGetCachedMaxHeight(key, out short fineMax))
+        {
+            mslUpper = fineMax + 250.0;
+            return true;
+        }
+
+        if (_coarse.TryGetCachedMaxHeight(key, out short coarseMax))
+        {
+            mslUpper = coarseMax + 1100.0;
+            return true;
+        }
+
+        mslUpper = 0.0;
+        return false;
+    }
+
     public double ComputeNeighborhoodMslUpperBound(double latitudeRad, double longitudeRad)
     {
         var center = new Key((int)Math.Floor(longitudeRad / Degrees), (int)Math.Floor(latitudeRad / Degrees));
@@ -261,27 +291,12 @@ internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
             for (int dx = -1; dx <= 1; dx++)
             {
                 var key = new Key(center.West + dx, center.South + dy);
-                if (!_extent.Contains(key))
-                {
-                    continue;
-                }
-
-                if (_mid.TryGetCachedMaxHeight(key, out short midMax))
-                {
-                    maxMsl = Math.Max(maxMsl, midMax + 450.0);
-                }
-                else if (_fine.TryGetCachedMaxHeight(key, out short fineMax))
-                {
-                    maxMsl = Math.Max(maxMsl, fineMax + 250.0);
-                }
-                else if (_coarse.TryGetCachedMaxHeight(key, out short coarseMax))
-                {
-                    maxMsl = Math.Max(maxMsl, coarseMax + 1100.0);
-                }
-                else
+                if (!TryGetPageMslUpperBound(key, out double pageMax))
                 {
                     return 5800.0;
                 }
+
+                maxMsl = Math.Max(maxMsl, pageMax);
             }
         }
 
@@ -291,6 +306,77 @@ internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
             maxMsl = Math.Max(maxMsl, 550.0);
         }
 
+        return maxMsl;
+    }
+
+    /// <summary>
+    /// Computes a tight conservative MSL upper bound valid within <paramref name="safeRadiusMeters"/>
+    /// around (<paramref name="latitudeRad"/>, <paramref name="longitudeRad"/>) using only already
+    /// cached pages (zero disk I/O). Unlike the 3x3-all-or-nothing bound, this stays tight even when
+    /// only the aircraft's current 1-degree page is resident (e.g. non-ops globe flights), shrinking
+    /// <paramref name="safeRadiusMeters"/> to the distance to the nearest unloaded neighbor boundary.
+    /// </summary>
+    public double ComputeLocalMslUpperBound(
+        double latitudeRad, double longitudeRad, out double safeRadiusMeters)
+    {
+        double latDeg = latitudeRad / Degrees;
+        double lonDeg = longitudeRad / Degrees;
+        int west = (int)Math.Floor(lonDeg);
+        int south = (int)Math.Floor(latDeg);
+        var center = new Key(west, south);
+
+        if (!TryGetPageMslUpperBound(center, out double maxMsl))
+        {
+            safeRadiusMeters = 50_000.0;
+            return 5800.0;
+        }
+
+        double safeRadius = 50_000.0;
+        double cosLat = Math.Max(0.1, Math.Cos(latitudeRad));
+        double distSouth = (latDeg - south) * 110_500.0;
+        double distNorth = (south + 1.0 - latDeg) * 110_500.0;
+        double distWest = (lonDeg - west) * 111_000.0 * cosLat;
+        double distEast = (west + 1.0 - lonDeg) * 111_000.0 * cosLat;
+
+        for (int dy = -1; dy <= 1; dy++)
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                if (dx == 0 && dy == 0)
+                {
+                    continue;
+                }
+
+                var key = new Key(west + dx, south + dy);
+                if (TryGetPageMslUpperBound(key, out double pageMax))
+                {
+                    maxMsl = Math.Max(maxMsl, pageMax);
+                }
+                else
+                {
+                    double ex = dx < 0 ? distWest : dx > 0 ? distEast : 0.0;
+                    double ey = dy < 0 ? distSouth : dy > 0 ? distNorth : 0.0;
+                    double dist = Math.Sqrt(ex * ex + ey * ey) - 1000.0;
+                    if (dist < safeRadius)
+                    {
+                        safeRadius = dist;
+                    }
+                }
+            }
+        }
+
+        if (west >= -3 && west <= 2 && south >= 47 && south <= 51)
+        {
+            maxMsl = Math.Max(maxMsl, 550.0);
+        }
+
+        if (safeRadius < 500.0)
+        {
+            safeRadiusMeters = 50_000.0;
+            return 5800.0;
+        }
+
+        safeRadiusMeters = safeRadius;
         return maxMsl;
     }
 

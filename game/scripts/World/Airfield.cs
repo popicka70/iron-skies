@@ -1940,13 +1940,15 @@ public sealed partial class Airfield : Node3D
             return;
         }
 
-        Image albedoImg = Image.CreateEmpty(ShadowTexSize, ShadowTexSize, false, Image.Format.Rgba8);
-        Image ormImg = Image.CreateEmpty(ShadowTexSize, ShadowTexSize, false, Image.Format.Rgba8);
-        float invHalf = 2.0f / ShadowTexSize;
-        for (int y = 0; y < ShadowTexSize; y++)
+        const int n = ShadowTexSize;
+        byte[] albedoBytes = new byte[n * n * 4];
+        byte[] ormBytes = new byte[n * n * 4];
+        float invHalf = 2.0f / n;
+        for (int y = 0; y < n; y++)
         {
             float ny = MathF.Abs((y + 0.5f) * invHalf - 1.0f);
-            for (int x = 0; x < ShadowTexSize; x++)
+            int rowBase = y * n;
+            for (int x = 0; x < n; x++)
             {
                 float nx = MathF.Abs((x + 0.5f) * invHalf - 1.0f);
                 // Soft rounded-rectangle signed distance for grounded building/vehicle contact AO.
@@ -1955,12 +1957,21 @@ public sealed partial class Airfield : Node3D
                 float d = MathF.Sqrt(qx * qx + qy * qy) / 0.36f;
                 float t = Math.Clamp(d, 0.0f, 1.0f);
                 float smooth = 1.0f - t * t * (3.0f - 2.0f * t);
-                float alpha = smooth * smooth;
-                albedoImg.SetPixel(x, y, new Color(0.012f, 0.014f, 0.012f, alpha));
-                ormImg.SetPixel(x, y, new Color(0.08f, 1.0f, 0.0f, alpha));
+                byte alpha = (byte)Math.Clamp((int)(smooth * smooth * 255.0f + 0.5f), 0, 255);
+                int idx = (rowBase + x) * 4;
+                albedoBytes[idx + 0] = 3;
+                albedoBytes[idx + 1] = 4;
+                albedoBytes[idx + 2] = 3;
+                albedoBytes[idx + 3] = alpha;
+                ormBytes[idx + 0] = 20;
+                ormBytes[idx + 1] = 255;
+                ormBytes[idx + 2] = 0;
+                ormBytes[idx + 3] = alpha;
             }
         }
 
+        Image albedoImg = Image.CreateFromData(n, n, false, Image.Format.Rgba8, albedoBytes);
+        Image ormImg = Image.CreateFromData(n, n, false, Image.Format.Rgba8, ormBytes);
         albedoImg.GenerateMipmaps();
         ormImg.GenerateMipmaps();
         _shadowAlbedo = ImageTexture.CreateFromImage(albedoImg);

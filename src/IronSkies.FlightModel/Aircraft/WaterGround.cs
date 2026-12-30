@@ -57,6 +57,19 @@ public sealed class WaterGround : IGroundSurface, IWaterSurfaceProvider, IGround
         return double.PositiveInfinity;
     }
 
+    public double ComputeLocalMslUpperBound(
+        double latitudeRad, double longitudeRad, out double safeRadiusMeters)
+    {
+        if (_terrain is IGeodeticHeightBounds bounds)
+        {
+            double upper = bounds.ComputeLocalMslUpperBound(latitudeRad, longitudeRad, out safeRadiusMeters);
+            return double.IsFinite(upper) ? DeterministicMath.Max(upper, _waterLevel) : double.PositiveInfinity;
+        }
+
+        safeRadiusMeters = 0.0;
+        return double.PositiveInfinity;
+    }
+
     public bool TryGetWaterSurface(double eastMeters, double northMeters, out double waterSurfaceMeters)
     {
         double ground = _terrain.HeightAt(eastMeters, northMeters);

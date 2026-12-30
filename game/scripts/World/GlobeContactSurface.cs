@@ -19,19 +19,22 @@ internal sealed class GlobeContactSurface(double easting, double northing, IGrou
     private readonly IGeodeticHeightBounds? _geodeticBounds = ground as IGeodeticHeightBounds;
     private readonly bool _isFlatGround = ReferenceEquals(ground, FlatGround.Instance) || ground is FlatGround;
 
-    internal double ComputeLocalEllipsoidalUpperBound(Geodetic anchor)
+    internal double ComputeLocalEllipsoidalUpperBound(Geodetic anchor, out double safeRadiusMeters)
     {
         if (_isFlatGround)
         {
+            safeRadiusMeters = 50_000.0;
             return MaxGeoidUndulationMarginMeters + 30.0;
         }
 
         if (_geodeticBounds is not null)
         {
-            double mslUpper = _geodeticBounds.ComputeNeighborhoodMslUpperBound(anchor.Latitude, anchor.Longitude);
+            double mslUpper = _geodeticBounds.ComputeLocalMslUpperBound(
+                anchor.Latitude, anchor.Longitude, out safeRadiusMeters);
             return double.IsFinite(mslUpper) ? mslUpper + MaxGeoidUndulationMarginMeters : double.PositiveInfinity;
         }
 
+        safeRadiusMeters = 0.0;
         return double.PositiveInfinity;
     }
 

@@ -23,6 +23,7 @@ public sealed partial class MultiplayerMain
     private long _reconcileDeadbandCount;
     private long _reconcileReplayCount;
     private long _reconcileSnapCount;
+    private uint _lastProcessedAckSequence;
 
     private void ResetLocalPredictionState()
     {
@@ -30,6 +31,7 @@ public sealed partial class MultiplayerMain
         _gridErrorSmoother.Reset();
         _ecefErrorSmoother.Reset();
         _subStepsSinceLastInputSend = 0;
+        _lastProcessedAckSequence = 0;
         _hudDirty = true;
     }
 
@@ -90,8 +92,33 @@ public sealed partial class MultiplayerMain
         Vec3 authAngVel = snapshot.HasHighPrecisionSelfPose ? snapshot.SelfExactAngularVelocity : server.AngularVelocity;
 
         uint ackSeq = snapshot.AckInputSequence;
-        if (ackSeq > 0 && _predictionBuffer.TryGet(ackSeq, out PredictedFrameEntry predicted))
+        if (ackSeq > 0 && ackSeq <= _lastProcessedAckSequence)
         {
+            // Server re-acknowledged an already-reconciled input sequence (e.g. a server tick ran
+            // before the next 30 Hz input packet arrived, or an older snapshot arrived out of order).
+            // Never drop into the legacy latency-blending path (which corrupts local physics);
+            // only intervene if true divergence breaches the hard-snap safety threshold.
+            double oneWayLat = _hasEstimatedRtt
+                ? Math.Clamp(_estimatedRttSeconds * 0.5, 0.0, LocalReconciliationPolicy.MaxOneWayLatencySeconds)
+                : LocalReconciliationPolicy.LegacyOneWayLatencyFallbackSeconds;
+            Vec3 projectedPos = LocalReconciliationPolicy.ForwardProjectLegacyPose(authPos, authVel, oneWayLat);
+            Vec3 curPos = _localGlobe is { } g ? g.PositionEcef : _localSim.State.Position;
+            Quat curOri = _localGlobe is { } go ? go.OrientationEcef : _localSim.State.Orientation;
+            ReconciliationAction safety = LocalReconciliationPolicy.Evaluate(
+                curPos, curOri, projectedPos, authOri, hasAcknowledgedHistory: false, out _, out _);
+            if (safety == ReconciliationAction.HardSnap)
+            {
+                _reconcileSnapCount++;
+                ApplyHardSnapToAuthoritativePose(authPos, authVel, authOri, authAngVel);
+            }
+            else
+            {
+                _reconcileDeadbandCount++;
+            }
+        }
+        else if (ackSeq > 0 && _predictionBuffer.TryGet(ackSeq, out PredictedFrameEntry predicted))
+        {
+            _lastProcessedAckSequence = ackSeq;
             double now = RemotePoseClockSeconds();
             double rttSample = Math.Clamp(now - predicted.SentTimeSeconds, 0.0, 1.0);
             _estimatedRttSeconds = _hasEstimatedRtt
@@ -129,6 +156,11 @@ public sealed partial class MultiplayerMain
         }
         else
         {
+            if (ackSeq > _lastProcessedAckSequence)
+            {
+                _lastProcessedAckSequence = ackSeq;
+            }
+
             // Legacy server (AckInputSequence == 0) or sequence aged out of the 128-entry buffer:
             // forward-project by estimated one-way latency and smooth in render space.
             double oneWayLat = _hasEstimatedRtt

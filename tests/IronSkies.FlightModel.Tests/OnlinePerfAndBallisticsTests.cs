@@ -162,8 +162,9 @@ public sealed class OnlinePerfAndBallisticsTests
         GlobeGeodesy.Geodetic anchorMsl = GlobeGeodesy.Unproject(origin.Easting + 700.0, origin.Northing + 5900.0, 3500.0);
         GlobeGeodesy.Geodetic anchorEll = Datum.ToEllipsoidal(anchorMsl);
         GlobeGeodesy.Frame axes = GlobeGeodesy.Tangent(anchorEll, GlobeGeodesy.Project(anchorEll).Convergence);
-        double localUpper = surface.ComputeLocalEllipsoidalUpperBound(anchorEll);
+        double localUpper = surface.ComputeLocalEllipsoidalUpperBound(anchorEll, out double safeRadiusMeters);
         Assert.True(double.IsFinite(localUpper) && localUpper > 300.0 && localUpper < 500.0, $"localUpper={localUpper}");
+        Assert.True(safeRadiusMeters >= 10_000.0, $"safeRadiusMeters={safeRadiusMeters}");
 
         // 1. Convex-ellipsoid tangent check: a bullet 5 km away at 3,300 m MSL stays strictly above localUpper.
         Vec3 highPoint = axes.ToEcef(new Vec3(5000.0, 1000.0, -200.0));
@@ -189,9 +190,10 @@ public sealed class OnlinePerfAndBallisticsTests
 
         // 4. FlatGround yields tight ~150 m upper bound; arbitrary unbounded surface yields +Inf.
         var flatSurface = new GlobeContactSurface(origin.Easting, origin.Northing, FlatGround.Instance, Datum);
-        Assert.InRange(flatSurface.ComputeLocalEllipsoidalUpperBound(anchorEll), 120.0, 200.0);
+        Assert.InRange(flatSurface.ComputeLocalEllipsoidalUpperBound(anchorEll, out double flatSafeRadius), 120.0, 200.0);
+        Assert.True(flatSafeRadius >= 50_000.0);
         var unboundedSurface = new GlobeContactSurface(origin.Easting, origin.Northing, coarse, Datum);
-        Assert.True(double.IsPositiveInfinity(unboundedSurface.ComputeLocalEllipsoidalUpperBound(anchorEll)));
+        Assert.True(double.IsPositiveInfinity(unboundedSurface.ComputeLocalEllipsoidalUpperBound(anchorEll, out _)));
 
         // 5. TryGroundContact allocates 0 bytes in steady state.
         long allocated = AllocationProbe.MinAllocatedBytes(() =>

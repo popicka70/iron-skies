@@ -303,6 +303,16 @@ public sealed partial class StructureStreamer : Node3D
                     warmMap.HeightAt(originEast + sx * halfSize, sn);
                 }
             }
+            for (int i = 0; i < data.Lines.Length; i++)
+            {
+                StructureCell.Line line = data.Lines[i];
+                if (IsBridge(line) && line.Points.Length >= 4)
+                {
+                    warmMap.HeightAt(originEast + line.Points[0], originNorth + line.Points[1]);
+                    int last = line.Points.Length - 2;
+                    warmMap.HeightAt(originEast + line.Points[last], originNorth + line.Points[last + 1]);
+                }
+            }
             float[]? roadMinX = null, roadMaxX = null, roadMinZ = null, roadMaxZ = null;
             if (request.Kind == Kind.Block)
             {

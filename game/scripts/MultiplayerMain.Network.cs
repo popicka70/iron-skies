@@ -717,10 +717,16 @@ public sealed partial class MultiplayerMain : Node3D
             }
 
             long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            int stageIndex = remote.PendingBuildStage;
             bool done = pending.StepStagedBuild(remote.PendingBuildStage++);
             double spent = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-            StreamBudget.Consume(spent);
-            PerfTrace.AddAircraftMerge(spent);
+            // Stages 5-6 (MergeLod0 / MergeLods1And2) already report their merge time into
+            // StreamBudget and PerfTrace; avoid double-counting them here.
+            if (stageIndex < 5)
+            {
+                StreamBudget.Consume(spent);
+                PerfTrace.AddAircraftMerge(spent);
+            }
             if (done)
             {
                 remote.PendingVisual = null;

@@ -119,6 +119,18 @@ public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider, IMapp
             ? bounds.ComputeNeighborhoodMslUpperBound(latitudeRad, longitudeRad)
             : double.PositiveInfinity;
 
+    public double ComputeLocalMslUpperBound(
+        double latitudeRad, double longitudeRad, out double safeRadiusMeters)
+    {
+        if (_base is IGeodeticHeightBounds bounds)
+        {
+            return bounds.ComputeLocalMslUpperBound(latitudeRad, longitudeRad, out safeRadiusMeters);
+        }
+
+        safeRadiusMeters = 0.0;
+        return double.PositiveInfinity;
+    }
+
     internal double HeightAt(double eastMeters, double northMeters, double bankShoulder, out double raw)
     {
         raw = _base.HeightAt(eastMeters, northMeters);
@@ -161,6 +173,9 @@ public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider, IMapp
     {
         public double ComputeNeighborhoodMslUpperBound(double latitudeRad, double longitudeRad) =>
             map.ComputeNeighborhoodMslUpperBound(latitudeRad, longitudeRad);
+        public double ComputeLocalMslUpperBound(
+            double latitudeRad, double longitudeRad, out double safeRadiusMeters) =>
+            map.ComputeLocalMslUpperBound(latitudeRad, longitudeRad, out safeRadiusMeters);
         public bool TryGetWaterSurface(double eastMeters, double northMeters, out double waterSurfaceMeters)
         {
             if (map.TryGetWaterSurface(eastMeters, northMeters, out double mapped))

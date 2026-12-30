@@ -95,4 +95,17 @@ public sealed class AirfieldSurface : IGroundSurface, ISurfaceMaterialQuery, IGr
 
         return double.PositiveInfinity;
     }
+
+    public double ComputeLocalMslUpperBound(
+        double latitudeRad, double longitudeRad, out double safeRadiusMeters)
+    {
+        if (_terrain is IGeodeticHeightBounds bounds)
+        {
+            double upper = bounds.ComputeLocalMslUpperBound(latitudeRad, longitudeRad, out safeRadiusMeters);
+            return double.IsFinite(upper) ? upper + 25.0 : upper;
+        }
+
+        safeRadiusMeters = 0.0;
+        return double.PositiveInfinity;
+    }
 }

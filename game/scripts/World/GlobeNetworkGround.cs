@@ -17,6 +17,10 @@ internal sealed record GlobeNetworkGround(
 
         public double ComputeNeighborhoodMslUpperBound(double latitudeRad, double longitudeRad) =>
             terrain.ComputeNeighborhoodMslUpperBound(latitudeRad, longitudeRad);
+
+        public double ComputeLocalMslUpperBound(
+            double latitudeRad, double longitudeRad, out double safeRadiusMeters) =>
+            terrain.ComputeLocalMslUpperBound(latitudeRad, longitudeRad, out safeRadiusMeters);
     }
 
     internal static GlobeNetworkGround Create(

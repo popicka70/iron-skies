@@ -39,6 +39,8 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
     private Geodetic _geodetic;
     private int _boundPageWest = int.MinValue;
     private int _boundPageSouth = int.MinValue;
+    private Vec3 _boundAnchorPos;
+    private bool _hasBoundAnchor;
     private double _lastGridEast, _lastGridNorth;
     private bool _gridTrackInitialized;
     private double _convergence;
@@ -71,6 +73,8 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
             PlaceOnGround(state, definition);
         _geodetic = FromEcef(_position);
         _trackPoint = ToEcef(_geodetic with { Height = 0 });
+        _hasBoundAnchor = false;
+        _combatFrame.HasOriginAtmosphere = false;
         Publish(state);
     }
 
@@ -101,6 +105,8 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
         StoreAttitude(new Frame(Vec3.Zero, Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ), orientation);
         _geodetic = FromEcef(position);
         _trackPoint = ToEcef(_geodetic with { Height = 0 });
+        _hasBoundAnchor = false;
+        _combatFrame.HasOriginAtmosphere = false;
         Publish(state);
     }
 
@@ -116,6 +122,8 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
         _orientationEcef = AttitudeIn(EcefIdentityFrame);
         _geodetic = FromEcef(_position);
         _trackPoint = ToEcef(_geodetic with { Height = 0 });
+        _hasBoundAnchor = false;
+        _combatFrame.HasOriginAtmosphere = false;
         Publish(state);
     }
     internal Vec3 GridDirectionTo(Vec3 ecef) => _gridFrame.ToLocalVector(ecef - _position);
@@ -134,6 +142,17 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
     {
         _combatFrame.Axes = _gridFrame with { Origin = _position };
         SyncCombatFrameBounds();
+        if (!_combatFrame.HasOriginAtmosphere)
+        {
+            double undulation = _datum.Undulation(_geodetic.Latitude, _geodetic.Longitude);
+            _combatFrame.OriginUp = _radialGravity ? _position.NormalizedOrZero() : _gridFrame.Up;
+            _combatFrame.OriginNormalGravity = _diagnostics.FlatGravity
+                ? Isa.Gravity
+                : GlobeDatum.NormalGravity(_geodetic.Latitude, _geodetic.Height);
+            _combatFrame.OriginGeopotentialAlt = GlobeDatum.GeopotentialAltitude(
+                _geodetic.Latitude, _geodetic.Height - undulation, undulation);
+            _combatFrame.HasOriginAtmosphere = true;
+        }
         gunner.Step(state.Orientation, Vec3.Zero, state.VelocityEnu, this, dt, _combatFrame);
     }
 
@@ -142,11 +161,20 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
         _combatFrame.OriginEllipsoidalHeight = _geodetic.Height;
         int west = (int)DeterministicMath.Floor(_geodetic.Longitude / Degrees);
         int south = (int)DeterministicMath.Floor(_geodetic.Latitude / Degrees);
-        if (west != _boundPageWest || south != _boundPageSouth)
+        if (!_hasBoundAnchor
+            || west != _boundPageWest
+            || south != _boundPageSouth
+            || (_position - _boundAnchorPos).LengthSquared > 2_000.0 * 2_000.0)
         {
             _boundPageWest = west;
             _boundPageSouth = south;
-            _combatFrame.LocalMaxEllipsoidalHeight = _ground.ComputeLocalEllipsoidalUpperBound(_geodetic);
+            _boundAnchorPos = _position;
+            _hasBoundAnchor = true;
+            _combatFrame.LocalMaxEllipsoidalHeight = _ground.ComputeLocalEllipsoidalUpperBound(
+                _geodetic, out double safeRadiusMeters);
+            _combatFrame.LocalBoundRadiusSq = safeRadiusMeters > 0.0
+                ? safeRadiusMeters * safeRadiusMeters
+                : 0.0;
         }
     }
 
@@ -163,6 +191,8 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
             PlaceOnGround(state, groundDefinition);
         _geodetic = FromEcef(_position);
         _trackPoint = ToEcef(_geodetic with { Height = 0 });
+        _hasBoundAnchor = false;
+        _combatFrame.HasOriginAtmosphere = false;
         Publish(state);
     }
     internal double TrueHeading => GlobeGeodesic.Wrap(
@@ -197,11 +227,16 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
             ? Vec3.Zero
             : _integrationFrame.ToLocalVector(GlobeDatum.Coriolis(_velocity));
         double undulation = _datum.Undulation(_geodetic.Latitude, _geodetic.Longitude);
+        double geopotentialAltitude = GlobeDatum.GeopotentialAltitude(_geodetic.Latitude,
+            _geodetic.Height - undulation, undulation);
         double altitude = _diagnostics.FlatAtmosphere
             ? flatAtmosphereAltitude
-            : GlobeDatum.GeopotentialAltitude(_geodetic.Latitude,
-                _geodetic.Height - undulation, undulation);
+            : geopotentialAltitude;
         _combatFrame.Axes = _integrationFrame;
+        _combatFrame.OriginUp = _radialGravity ? _position.NormalizedOrZero() : _integrationFrame.Up;
+        _combatFrame.OriginNormalGravity = g;
+        _combatFrame.OriginGeopotentialAlt = geopotentialAltitude;
+        _combatFrame.HasOriginAtmosphere = true;
         SyncCombatFrameBounds();
         sim.Step(controls, dt, new LocalFlightEnvironment(altitude, gravity, coriolis, g), _combatFrame);
 

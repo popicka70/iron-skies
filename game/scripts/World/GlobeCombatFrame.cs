@@ -14,13 +14,17 @@ internal sealed class GlobeCombatFrame(
     Vec3 flatUpEcef,
     Func<Vec3, GroundContact>? flatContact = null) : ICombatFrame
 {
-    // 3x3 1-degree neighborhood covers >= 70 km in every direction; bound fast early-out to 50 km
-    // horizontal/3D distance from Axes.Origin so the local height ceiling is strictly valid.
-    private const double LocalBoundRadiusSq = 50_000.0 * 50_000.0;
+    private const double LocalAccelRadiusSq = 15_000.0 * 15_000.0;
+    private const double InvEarthMeanRadius = 1.0 / 6_371_008.8;
 
     internal Frame Axes { get; set; }
     internal double OriginEllipsoidalHeight { get; set; }
     internal double LocalMaxEllipsoidalHeight { get; set; } = double.PositiveInfinity;
+    internal double LocalBoundRadiusSq { get; set; }
+    internal Vec3 OriginUp { get; set; }
+    internal double OriginNormalGravity { get; set; }
+    internal double OriginGeopotentialAlt { get; set; }
+    internal bool HasOriginAtmosphere { get; set; }
 
     public Vec3 ToWorldPoint(Vec3 local) => Axes.ToEcef(local);
     public Vec3 ToWorldVector(Vec3 local) => Axes.ToEcefVector(local);
@@ -36,6 +40,30 @@ internal sealed class GlobeCombatFrame(
             return diagnostics.NoCoriolis
                 ? flatGravity
                 : flatGravity + GlobeDatum.Coriolis(velocity);
+        }
+
+        // Fast first-order WGS84 gravity + geopotential altitude within 15 km of the shooter's
+        // already-evaluated tangent origin (accurate to < 1e-5 m over typical 3 km bullet/bomb paths,
+        // avoiding Bowring FromEcef + 2x SinCos + EGM2008 Undulation + Somigliana per bullet at 240 Hz).
+        if (HasOriginAtmosphere)
+        {
+            Vec3 rel = world - Axes.Origin;
+            double rSq = rel.LengthSquared;
+            if (rSq <= LocalAccelRadiusSq)
+            {
+                Vec3 originUp = OriginUp;
+                double dh = rel.Dot(originUp);
+                double horizSq = rSq - dh * dh;
+                atmosphereAltitude = OriginGeopotentialAlt + dh + 0.5 * horizSq * InvEarthMeanRadius;
+                Vec3 localUp = radialGravity
+                    ? world.NormalizedOrZero()
+                    : (originUp + (rel - originUp * dh) * InvEarthMeanRadius).NormalizedOrZero();
+                double localG = OriginNormalGravity * (1.0 - 2.0 * dh * InvEarthMeanRadius);
+                Vec3 localGravity = -localUp * localG;
+                return diagnostics.NoCoriolis
+                    ? localGravity
+                    : localGravity + GlobeDatum.Coriolis(velocity);
+            }
         }
 
         Geodetic point = FromEcef(world);
@@ -62,13 +90,14 @@ internal sealed class GlobeCombatFrame(
         // WGS84 ellipsoid is strictly convex, so for any point world, its signed distance above
         // the supporting tangent plane at the ellipsoid foot below Axes.Origin:
         //   minEllipsoidalH = OriginEllipsoidalHeight + (world - Axes.Origin).Dot(Axes.Up)
-        // is guaranteed <= world's true ellipsoidal height. When strictly above the neighborhood's
-        // terrain+geoid upper bound, no ground contact is possible (1 dot product vs full Bowring+UTM).
+        // is guaranteed <= world's true ellipsoidal height. When strictly above the local
+        // terrain+geoid upper bound within LocalBoundRadiusSq, no ground contact is possible.
         double localBound = LocalMaxEllipsoidalHeight;
-        if (double.IsFinite(localBound))
+        double radiusSq = LocalBoundRadiusSq;
+        if (double.IsFinite(localBound) && radiusSq > 0.0)
         {
             Vec3 rel = world - Axes.Origin;
-            if (rel.LengthSquared <= LocalBoundRadiusSq
+            if (rel.LengthSquared <= radiusSq
                 && OriginEllipsoidalHeight + rel.Dot(Axes.Up) > localBound)
             {
                 contact = default;

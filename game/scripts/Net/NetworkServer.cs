@@ -57,6 +57,11 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         public long DestructionBytesThisSecond;
         public long PeakDestructionBytesPerSecond;
         public readonly Dictionary<byte, DamageTarget> Targets = new();
+        public const int InputQueueCapacity = 4;
+        public readonly NetControlFrame[] InputQueue = new NetControlFrame[InputQueueCapacity];
+        public int InputQueueHead;
+        public int InputQueueCount;
+        public uint LastEnqueuedSequence;
         public Controls Controls = new(GearDown: 0.0, Throttle: 0.6, Mixture: 0.9);
         public uint LastSequence;
         public uint LastAckTick;
@@ -362,7 +367,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             if (_players.Count < 2)
                 return;
             foreach (ServerPlayer player in _players.Values)
-                if (player.LastSequence == 0)
+                if (player.LastEnqueuedSequence == 0)
                     return;
         }
         StepWreckNetTest(delta);
@@ -933,7 +938,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             return;
         }
 
-        if (frame.Sequence <= player.LastSequence)
+        if (frame.Sequence <= player.LastEnqueuedSequence)
         {
             return;
         }
@@ -945,13 +950,23 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         }
 
         player.InputsThisSecond++;
-        if (player.LastSequence == 0)
+        if (player.LastEnqueuedSequence == 0)
         {
             SetPeerSilenceLimit(peerId, FlightSilenceLimitMs);
         }
 
-        player.LastSequence = frame.Sequence;
-        player.Controls = frame.Controls;
+        player.LastEnqueuedSequence = frame.Sequence;
+        // Buffer arriving 30 Hz inputs in a bounded 4-slot queue so phase jitter across server tick
+        // boundaries does not overwrite an unstepped input sequence and trigger phantom client replays.
+        if (player.InputQueueCount >= ServerPlayer.InputQueueCapacity)
+        {
+            player.InputQueueHead = (player.InputQueueHead + 1) & (ServerPlayer.InputQueueCapacity - 1);
+            player.InputQueueCount--;
+        }
+
+        int tail = (player.InputQueueHead + player.InputQueueCount) & (ServerPlayer.InputQueueCapacity - 1);
+        player.InputQueue[tail] = frame;
+        player.InputQueueCount++;
         if (frame.AckTick != 0 && frame.AckTick <= _tick)
         {
             player.LastAckTick = frame.AckTick;
@@ -973,6 +988,22 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
 
         foreach (ServerPlayer player in _players.Values)
         {
+            if (player.InputQueueCount > 0)
+            {
+                // Cap queue depth to <= 2 ticks after a client stall/burst so latency never accumulates.
+                if (player.InputQueueCount >= ServerPlayer.InputQueueCapacity)
+                {
+                    player.InputQueueHead = (player.InputQueueHead + 1) & (ServerPlayer.InputQueueCapacity - 1);
+                    player.InputQueueCount--;
+                }
+
+                NetControlFrame nextInput = player.InputQueue[player.InputQueueHead];
+                player.InputQueueHead = (player.InputQueueHead + 1) & (ServerPlayer.InputQueueCapacity - 1);
+                player.InputQueueCount--;
+                player.LastSequence = nextInput.Sequence;
+                player.Controls = nextInput.Controls;
+            }
+
             player.LagSteps = player.HasAck
                 ? (int)System.Math.Round(
                     System.Math.Clamp(player.LagTicks, 0.0, 20.0) * SimStepsPerTick)
@@ -1216,6 +1247,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         player.PendingPriorityEvent = true;
         _relevanceScheduler.ResetPeer(player.Id);
         player.Controls = new Controls(GearDown: 0.0, Throttle: 0.6, Mixture: 0.9);
+        player.InputQueueHead = 0;
+        player.InputQueueCount = 0;
         foreach (ServerPlayer other in _players.Values)
         {
             if (other.Targets.TryGetValue(player.Id, out DamageTarget? target))

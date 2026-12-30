@@ -219,13 +219,36 @@ public sealed partial class Airfield
             task = s_dispersalPadTask ??= Task.Run(GenerateDispersalPadPixelBuffers);
         }
 
-        if (!task.IsCompleted)
+        while (!task.IsCompleted)
         {
-            yield return task;
+            yield return WaitNextFrame;
         }
 
-        UploadDispersalPadBuffers(task.GetAwaiter().GetResult());
-        yield return null;
+        DispersalPadBuffers buffers = task.GetAwaiter().GetResult();
+        const int n = DispersalTexSize;
+        if (_dispersalAlbedo is null)
+        {
+            Image albedoImg = Image.CreateFromData(n, n, false, Image.Format.Rgba8, buffers.Albedo);
+            albedoImg.GenerateMipmaps();
+            _dispersalAlbedo = ImageTexture.CreateFromImage(albedoImg);
+            yield return WaitNextFrame;
+        }
+
+        if (_dispersalNormal is null)
+        {
+            Image normalImg = Image.CreateFromData(n, n, false, Image.Format.Rgb8, buffers.Normal);
+            normalImg.GenerateMipmaps();
+            _dispersalNormal = ImageTexture.CreateFromImage(normalImg);
+            yield return WaitNextFrame;
+        }
+
+        if (_dispersalOrm is null)
+        {
+            Image ormImg = Image.CreateFromData(n, n, false, Image.Format.Rgba8, buffers.Orm);
+            ormImg.GenerateMipmaps();
+            _dispersalOrm = ImageTexture.CreateFromImage(ormImg);
+            yield return WaitNextFrame;
+        }
     }
 
     private static Mesh? CacheModelMeshFromScene(string modelId, string path, PackedScene? scene)
@@ -309,7 +332,7 @@ public sealed partial class Airfield
         List<(string ModelId, string Path)>? asyncPending = null;
         if (streaming)
         {
-            yield return null;
+            yield return WaitNextFrame;
             foreach (string modelId in grouped.Keys)
             {
                 if (_modelMeshCache.TryGetValue(modelId, out Mesh? cached) && GodotObject.IsInstanceValid(cached))

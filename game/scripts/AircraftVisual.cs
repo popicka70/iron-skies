@@ -368,7 +368,7 @@ public sealed partial class AircraftVisual : Node3D
     /// The build is cut into stages so that a preload can spread them over frames (spec 0109). The
     /// order matters: the merge must come last, because the stages before it look nodes up by name.
     /// </summary>
-    private const int BuildStageCount = 5;
+    private const int BuildStageCount = 7;
 
     private FleetCombatFxModel.AirframeFxBounds _buildFxBounds;
 
@@ -433,10 +433,19 @@ public sealed partial class AircraftVisual : Node3D
                 break;
             case 3:
                 CacheLodMaterials();
-                LoadLods();
+                LoadLodLevel(1);
+                break;
+            case 4:
+                LoadLodLevel(2);
                 LoadPilot();
                 BuildImposter();
                 ApplyLodRangeToModel();
+                break;
+            case 5:
+                if (MergeEnabled)
+                {
+                    MergeLod0();
+                }
                 break;
             default:
                 // Merge same-material sibling meshes (static parts) into one surface per
@@ -446,7 +455,7 @@ public sealed partial class AircraftVisual : Node3D
                 // are merged, so animation is preserved and the draw calls drop.
                 if (MergeEnabled)
                 {
-                    MergeStaticSurfaces();
+                    MergeLods1And2();
                 }
 
                 FinalizeExteriorPbrInstances();
