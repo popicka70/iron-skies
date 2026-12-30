@@ -1,6 +1,6 @@
 # 0166 — Mountain DEM sharpness, watertight LODs, preserved cliff normals & self-shadowing
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-30
 **Area:** terrain, world, rendering, performance
 
@@ -77,12 +77,12 @@ Populate `Mesh.ArrayType.Color` on `HasRockPotential` near `LOD 1–3` chunks an
 
 ## Plan
 
-1. [ ] Fix `30 m > 50 m` DEM priority in `TheatreCatalog.cs` / `MountainPatchManager.cs`, keeping `50 m` fallback and `<= 25 m` finer layers intact; verify summit heights and `check_takeoffs.py`.
-2. [ ] Extend `TerrainLodMath.cs` + `TerrainWorld.Chunks.cs` LOD switch radii to `{4.0, 6.5, 8.5, 12.0} km` with disjoint morph bands and update `TerrainLodMathTests.cs`.
-3. [ ] Add elevation-crest diagonal flipping (`maxH - minH > 12 m`) and vertex `COLOR` (`preserved_sin_slope`, `ridge_convexity_01`, `sky_ao`, `a = 0.0`) to `TerrainWorld.MeshBuilder.cs` (`HasRockPotential` `LOD 1–3`) and `FarTerrainLod.Mountains.cs`.
-4. [ ] Enable `HasRockPotential` `LOD 1` (`High`/`Ultra`) and `LOD 2` (`Ultra`) `CastShadow = On` in `TerrainWorld.Chunks.cs`.
-5. [ ] Implement engine-free `TerrainHorizonShadowModel.cs` + `TerrainHorizonShadowModelTests.cs` (`0 B` alloc, deterministic penumbra) and async `mountain_shadow_tex` background builder + material upload in `FarTerrainLod.Mountains.cs`.
-6. [ ] Run unit tests, build, file-size check, takeoff goldens, and `tools/check_terrain_lod.py` to verify zero cracks/seams and sharper ridges.
+1. [x] Fix `30 m > 50 m` DEM priority in `TheatreCatalog.cs` / `MountainPatchManager.cs`, keeping `50 m` fallback and `<= 25 m` finer layers intact; verify summit heights and `check_takeoffs.py`.
+2. [x] Extend `TerrainLodMath.cs` + `TerrainWorld.Chunks.cs` LOD switch radii to `{4.0, 6.5, 8.5, 12.0} km` with disjoint morph bands and update `TerrainLodMathTests.cs`.
+3. [x] Add elevation-crest diagonal flipping (`maxH - minH > 12 m`) and vertex `COLOR` (`preserved_sin_slope`, `ridge_convexity_01`, `sky_ao`, `a = 0.0`) to `TerrainWorld.MeshBuilder.cs` (`HasRockPotential` `LOD 1–3`) and `FarTerrainLod.Mountains.cs`.
+4. [x] Enable `HasRockPotential` `LOD 1` (`High`/`Ultra`) and `LOD 2` (`Ultra`) `CastShadow = On` in `TerrainWorld.Chunks.cs`.
+5. [x] Implement engine-free `TerrainHorizonShadowModel.cs` + `TerrainHorizonShadowModelTests.cs` (`0 B` alloc, deterministic penumbra) and async `mountain_shadow_tex` background builder + material upload in `FarTerrainLod.Mountains.cs`.
+6. [x] Run unit tests, build, file-size check, takeoff goldens, and `tools/check_terrain_lod.py` to verify zero cracks/seams and sharper ridges.
 
 ## Acceptance and verification
 
@@ -106,8 +106,9 @@ python3 tools/check_terrain_lod.py
 
 ## Remaining work
 
-- All steps `1–6` remain to be implemented.
+- None.
 
 ## Changelog
 
+- 2026-12-30 — done — Implemented `30 m > 50 m` resident DEM priority (`TheatreCatalog.cs`, `MountainPatchManager.cs`), extended watertight `{4.0, 6.5, 8.5, 12.0} km` near-chunk LOD morph bands (`TerrainLodMath.cs`, `TerrainWorld.Chunks.cs`), elevation-crest quad diagonal flipping (`maxH - minH > 12 m`) and vertex `COLOR` (`preserved_sin_slope`, `ridge_convexity_01`, `sky_ao`, `a = 0.0`) across `HasRockPotential` near `LOD 1–3` and `FarTerrainLod.Mountains.cs` (flat & `--globe`), rocky `LOD 1/2` shadow cascades, and engine-free `0 B` `TerrainHorizonShadowModel` + async `256×256` R8 `mountain_shadow_tex` (`±64 km`). Verified `0` cracks (`check_terrain_lod.py`), `check_file_sizes.py` (`FarTerrainLod.cs` zero net growth), 4K `High 4.38 ms` / `Ultra 9.22 ms`, `--only alloc 213.0 B/f` (`0` GCs), and `14/14` visual views.
 - 2026-12-30 — initial draft — Spec 0166 created under accepted [ADR-0070](../adr/0070-photoreal-rocky-mountains-and-alpine-cliffs.md).

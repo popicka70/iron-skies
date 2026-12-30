@@ -1,6 +1,6 @@
 # 0165 — Regional mountain lithology, procedural rock atlas, physical snowline & shader fixes
 
-**Status:** proposed
+**Status:** implemented, vote open (2026-12-30)
 **Updated:** 2026-12-30
 **Area:** terrain, rendering, shaders, weather, tools, art
 
@@ -92,12 +92,12 @@ Mirror `CoastalCliffCatalog.cs` with an engine-free catalog defining 10 referenc
 
 ## Plan
 
-1. [ ] Implement engine-free `MountainLithologyCatalog.cs`, `game/assets/terrain/rock/mountain_lithology.json`, `MountainLithologyCatalogTests.cs` (`0 B` alloc + 10-range coverage), and `TerrainWorld.Mountains.cs` uniform uploader (flat + `--globe`).
-2. [ ] Implement seasonal/latitude climatic snowline in `WorldSurfaceWeatherModel.cs`, `GroundWeather.cs`, `ground_weather.gdshaderinc`, and precipitation/winter tree snow gating in `tree.gdshader` / `tree_impostor.gdshader` + unit tests.
-3. [ ] Upgrade `tools/textures/gen_terrain_rock_textures.py` to generate the 4 Voronoi/fracture rock archetypes + scree maps with BC7/BC5 `.import` settings, wire into `TerrainWorld.Materials.cs` / `tools/gen_export_presets.py`, and add ADR-0015 rows to `docs/assets-and-licensing.md`.
-4. [ ] Extract `game/assets/shaders/terrain_rock.gdshaderinc`, implement lithology-driven rock/scree/snow-shedding, zero-waffle 4-scale rotated triplanar, close POM + self-shadow, wet rock, and the `v_mountain_vtx` / `mountain_shadow_tex` contracts.
-5. [ ] Apply the rotated 2-octave `crown_noise` fix, `ground_detail` steep-slope fade, and Dover sea-elevation gate in `terrain_common.gdshaderinc`.
-6. [ ] Reimport textures, run unit/build/license/file-size checks, and verify all 8 key mountain/cliff views visually before/after.
+1. [x] Implement engine-free `MountainLithologyCatalog.cs`, `game/assets/terrain/rock/mountain_lithology.json`, `MountainLithologyCatalogTests.cs` (`0 B` alloc + 10-range coverage), and `TerrainWorld.Mountains.cs` uniform uploader (flat + `--globe`).
+2. [x] Implement seasonal/latitude climatic snowline in `WorldSurfaceWeatherModel.cs`, `GroundWeather.cs`, `ground_weather.gdshaderinc`, and precipitation/winter tree snow gating in `tree.gdshader` / `tree_impostor.gdshader` + unit tests.
+3. [x] Upgrade `tools/textures/gen_terrain_rock_textures.py` to generate the 4 Voronoi/fracture rock archetypes + scree maps with BC7/BC5 `.import` settings, wire into `TerrainWorld.Materials.cs` / `tools/gen_export_presets.py`, and add ADR-0015 rows to `docs/assets-and-licensing.md`.
+4. [x] Extract `game/assets/shaders/terrain_rock.gdshaderinc`, implement lithology-driven rock/scree/snow-shedding, zero-waffle 4-scale rotated triplanar, close POM + self-shadow, wet rock, and the `v_mountain_vtx` / `mountain_shadow_tex` contracts.
+5. [x] Apply the rotated 2-octave `crown_noise` fix, `ground_detail` steep-slope fade, and Dover sea-elevation gate in `terrain_common.gdshaderinc`.
+6. [x] Reimport textures, run unit/build/license/file-size checks, and verify all 14 mountain/cliff/winter/photoreal views visually before/after (`14/14` verified clean; repeat luma diff `0.0001 / 255`; High Tatras 4K `High 4.38 ms` / `Ultra 9.22 ms`; `--only alloc 213.0 B/f`, `0` GCs).
 
 ## Acceptance and verification
 
@@ -122,8 +122,9 @@ python3 tools/check_docs.py
 
 ## Remaining work
 
-- All steps `1–6` remain to be implemented.
+- Owner blind photoreal vote per [ADR-0040](../adr/0040-photoreal-rendering-architecture.md) and [Spec 0074](0074-photoreal-reference-review.md).
 
 ## Changelog
 
+- 2026-12-30 — implemented (vote open) — Shipped 13-zone `MountainLithologyCatalog` + `mountain_lithology.json` + `TerrainWorld.Mountains.cs` (zero-decompress BC7/BC5 `Texture2DArray` atlas of 4×1024² rock archetypes + 2×1024² scree variants), seasonal/latitude `WorldSurfaceWeatherModel.ClimaticSnowLineMslM` + `CanopyWinterSnowFactor` + `ground_weather_canopy`, extracted `terrain_rock.gdshaderinc` (zero-waffle 4-scale triplanar, granite dihedral macro ribs, June high-alpine couloir snow pockets, unflipped close steep-cliff POM + self-shadow, pre-curvature `elev_m`, `v_mountain_vtx` & `mountain_shadow_tex` contracts), rotated 2-octave `crown_noise`, slope-faded `ground_detail`, and pre-curvature Dover `sea_elev_gate`. Verified `14/14` views (`repeat 0.0001 / 255`), High Tatras 4K `High 4.38 ms` / `Ultra 9.22 ms`, `--only alloc 213.0 B/f` (`0` GCs), and `0 B` unit alloc tests.
 - 2026-12-30 — initial draft — Spec 0165 created under accepted [ADR-0070](../adr/0070-photoreal-rocky-mountains-and-alpine-cliffs.md).
