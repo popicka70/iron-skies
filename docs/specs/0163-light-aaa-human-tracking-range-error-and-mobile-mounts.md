@@ -1,6 +1,6 @@
 # 0163 — Light & medium AAA human tracking, range-estimation error & mobile mounts
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-30
 **Area:** combat, ai, vehicles, maritime
 
@@ -64,11 +64,11 @@ Full NDRC Division 7 human-tracking findings, sight tiers, reload cycles, and an
 
 ## Plan
 
-1. [ ] Add optional sight-tier, human-tracking, range-error, burst, magazine/clip, barrel-heat, and tracer-interval fields to `AaaEquipmentSpec` / `AaaCatalog` and populate all light/medium weapons in `game/assets/combat/aaa_catalog.json`.
-2. [ ] Implement `AaaLightGunnerModel.cs` (mount slew, human tracking lag, angular-rate saturation, stadiametric/foreshortening range estimation $\hat{R}$, tracer walk-in & jink reset, and sub-tick cyclic burst/magazine/heat emission into `AaaProjectilePool`).
-3. [ ] Wire `AaaLightGunnerModel` into `AaaBatteryModel.Step` for all `LightGun` units (eliminating heavy-radar sigma leakage and `2 Hz` RPM throttling).
-4. [ ] Implement `AaaMobileMountManager.cs` and wire Tier-0 SPAA (`GroundVehicleSim`), flak trains (`TrainConsistSim`), and armed vessels (`MaritimeVesselSim`) in `Main.LivingWorld.cs` and `NetworkServer.LivingWorld.cs` (respecting `DeckAaaActive`, vehicle destruction, and crew suppression).
-5. [ ] Add `AaaLightAndMobileTests.cs` verifying human range-error lead misses, initial burst miss -> steady walk-in -> jink reset, fast-crosser angular lag, clip/magazine reload pauses, mobile platform velocity inheritance, naval suppression silence, determinism, and `0 B/tick`.
+1. [x] Add optional sight-tier, human-tracking, range-error, burst, magazine/clip, barrel-heat, and tracer-interval fields to `AaaEquipmentSpec` / `AaaCatalog` and populate all light/medium weapons in `game/assets/combat/aaa_catalog.json`.
+2. [x] Implement `AaaLightGunnerModel.cs` (mount slew, human tracking lag, angular-rate saturation, stadiametric/foreshortening range estimation $\hat{R}$, tracer walk-in & jink reset, and sub-tick cyclic burst/magazine/heat emission into `AaaProjectilePool`).
+3. [x] Wire `AaaLightGunnerModel` into `AaaBatteryModel.Step` for all `LightGun` units (eliminating heavy-radar sigma leakage and `2 Hz` RPM throttling).
+4. [x] Implement `AaaMobileMountManager.cs` and wire Tier-0 SPAA (`GroundVehicleSim`), flak trains (`TrainConsistSim`), and armed vessels (`MaritimeVesselSim`) in `Main.LivingWorld.cs` and `NetworkServer.LivingWorld.cs` (respecting `DeckAaaActive`, vehicle destruction, and crew suppression).
+5. [x] Add `AaaLightAndMobileTests.cs` verifying human range-error lead misses, initial burst miss -> steady walk-in -> jink reset, fast-crosser angular lag, clip/magazine reload pauses, mobile platform velocity inheritance, naval suppression silence, determinism, and `0 B/tick`.
 
 ## Acceptance and verification
 
@@ -94,8 +94,9 @@ Quantitative pass thresholds (`AaaLightAndMobileTests.cs`):
 
 ## Remaining work
 
-- All steps `1–5` remain to be implemented (depends on [Spec 0161](0161-aaa-atmospheric-ballistics-fuzes-and-obb-shrapnel.md) and `AaaTurretKinematics` from [Spec 0162](0162-heavy-aaa-fire-control-directors-and-turret-kinematics.md)).
+- None — all acceptance checks pass; follow-on visuals, audio, MP `TypeAaaBallisticEvent = 58`, Soviet/USN catalog, procedural airfield rings, and aperiodic bomber evasion AI continue in [Spec 0164](0164-aaa-visuals-audio-multiplayer-sites-and-evasion-ai.md).
 
 ## Changelog
 
+- 2026-12-30 — implemented — Landed `AaaLightGunnerModel.cs`, `AaaMobileMountManager.cs`, light-gun sight/feed/heat metadata in `AaaCatalog.cs` & `aaa_catalog.json`, `AaaBatteryModel.StepMobileMounts` wired in `Main.LivingWorld.cs` & `NetworkServer.LivingWorld.cs`, O(1) saturated `AaaProjectilePool.Spawn`, and `AaaLightAndMobileTests.cs` (`0 B/tick`, `<= 0.15 ms/tick` for 128 light mounts).
 - 2026-12-30 — initial draft — Spec 0163 created under accepted [ADR-0069](../adr/0069-realistic-ww2-aaa-fire-control-and-ballistics.md).

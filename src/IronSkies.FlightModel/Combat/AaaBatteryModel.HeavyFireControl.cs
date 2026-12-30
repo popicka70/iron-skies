@@ -648,124 +648,127 @@ public sealed partial class AaaBatteryModel
         }
     }
 
+    /// <summary>Reads live light-gunner human tracking, range estimate, walk-in, and magazine state (0 B alloc).</summary>
+    public bool TryGetLightGunnerStatus(
+        int siteIndex,
+        int unitIndex,
+        out double estimatedRangeM,
+        out double walkInSec,
+        out int roundsInMagazine,
+        out double reloadRemainingSec,
+        out int totalRoundsFired)
+    {
+        if ((uint)siteIndex < (uint)_sites.Length)
+        {
+            ref readonly RuntimeSite site = ref _sites[siteIndex];
+            if ((uint)unitIndex < (uint)site.UnitCount)
+            {
+                ref readonly AaaLightGunnerState g = ref _units[site.UnitOffset + unitIndex].LightGunner;
+                estimatedRangeM = g.EstimatedRangeM;
+                walkInSec = g.WalkInSec;
+                roundsInMagazine = g.RoundsInMagazine;
+                reloadRemainingSec = g.ReloadRemainingSec;
+                totalRoundsFired = g.TotalRoundsFired;
+                return true;
+            }
+        }
+
+        estimatedRangeM = 0.0;
+        walkInSec = 0.0;
+        roundsInMagazine = 0;
+        reloadRemainingSec = 0.0;
+        totalRoundsFired = 0;
+        return false;
+    }
+
     private void StepLightGunsOnSite(
         int siteIndex,
-        double stepDt,
-        in AaaAircraftTarget target,
+        double dt,
+        ReadOnlySpan<AaaAircraftTarget> targets,
+        double sunElevationDeg,
         ILineOfSightQuery? cloudSight,
-        Vec3 windVelocity)
+        Vec3 windVelocity,
+        IAaaTerrainLosQuery? terrainLos)
     {
         ref readonly RuntimeSite site = ref _sites[siteIndex];
+
+        // Check once per site whether an intact Kerrison predictor or night searchlight assists light mounts.
+        bool hasKerrison = false;
+        bool hasSearchlightLock = false;
+        for (int i = 0; i < site.UnitCount; i++)
+        {
+            ref readonly RuntimeUnit probe = ref _units[site.UnitOffset + i];
+            if (probe.Destroyed || probe.SuppressionRemainingSec > 0.0)
+            {
+                continue;
+            }
+
+            if (probe.Spec.Category == AaaEquipmentCategory.OpticalDirector
+                && string.Equals(probe.Spec.Id, "kerrison-predictor", StringComparison.Ordinal))
+            {
+                hasKerrison = true;
+            }
+            else if (probe.Spec.Category == AaaEquipmentCategory.Searchlight && probe.Turret.SearchlightLocked)
+            {
+                hasSearchlightLock = true;
+            }
+        }
+
         for (int uIdx = 0; uIdx < site.UnitCount; uIdx++)
         {
             ref RuntimeUnit u = ref _units[site.UnitOffset + uIdx];
-            if (u.Spec.Category != AaaEquipmentCategory.LightGun
-                || u.Destroyed
-                || u.SuppressionRemainingSec > 0.0
-                || u.FireCooldownSec > 0.0
-                || u.Spec.FireRateRpm <= 0.0
-                || u.BallisticsTable is null)
-            {
-                continue;
-            }
-
-            if (cloudSight is not null && !cloudSight.IsClear(u.Position, target.Position - u.Position))
-            {
-                continue;
-            }
-
-            Vec3 relTarget = target.Position - u.Position;
-            double slantRange = relTarget.Length;
-            double altAboveGun = target.Position.Z - u.Position.Z;
-            if (!double.IsFinite(slantRange)
-                || slantRange < u.Spec.EngagementMinRangeM
-                || slantRange > u.Spec.EngagementMaxRangeM
-                || altAboveGun < u.Spec.EngagementMinAltM
-                || altAboveGun > u.Spec.EngagementMaxAltM)
+            if (u.Spec.Category != AaaEquipmentCategory.LightGun || u.Destroyed || u.BallisticsTable is null)
             {
                 continue;
             }
 
             Vec3 muzzlePos = u.Position + new Vec3(0.0, 0.0, 1.8);
-            AaaBallisticShotSolution sol = u.BallisticsTable.SolveMovingIntercept(
-                muzzlePos,
-                target.Position,
-                target.Velocity,
-                windVelocity,
-                deadTimeSec: 0.0,
-                out Vec3 predictedAim);
-            if (!sol.Valid)
-            {
-                continue;
-            }
-
-            double speedScale = u.Hp < u.Spec.MaxHp * 0.85 ? AaaTurretKinematics.DamagedSlewScale : 1.0;
-            AaaTurretKinematics.StepSlew(ref u.Turret, sol.AzimuthRad, sol.ElevationRad, u.Spec, speedScale, stepDt);
-
-            double shotPeriod = 60.0 / u.Spec.FireRateRpm;
-            u.FireCooldownSec = DeterministicMath.Max(stepDt, shotPeriod);
-
-            double aimRange = (predictedAim - muzzlePos).Length;
-            double sigmaM = DeterministicMath.Clamp(aimRange * 0.018, 6.0, 38.0);
-            Vec3 scatter = AaaBallisticsSolver.SampleGaussianOffset(sigmaM, ref _rng);
-            Vec3 aimWithScatter = predictedAim + scatter;
-            AaaBallisticShotSolution scatteredSol = u.BallisticsTable.SolveForAimPoint(
-                muzzlePos, aimWithScatter, windVelocity, refineExact: false);
-            if (scatteredSol.Valid)
-            {
-                sol = scatteredSol;
-            }
-            else
-            {
-                aimWithScatter = predictedAim;
-            }
-
-            byte shotSeed = (byte)(_rng.NextUInt64() & 0xFFUL);
-            bool hasSelfDestruct = u.Spec.FuzeKind == AaaFuzeKind.ImpactSelfDestruct
-                && u.Spec.SelfDestructSec > 0.0;
-            AaaProjectileKind lightKind = hasSelfDestruct
-                ? AaaProjectileKind.LightSelfDestruct
-                : AaaProjectileKind.LightImpact;
-            int roundsInTick = System.Math.Clamp((int)DeterministicMath.Floor(stepDt / shotPeriod + 0.5), 1, 4);
-
-            for (int r = 0; r < roundsInTick; r++)
-            {
-                Vec3 launchDir = sol.LaunchDirection;
-                if (r > 0)
-                {
-                    Vec3 jitter = AaaBallisticsSolver.SampleGaussianOffset(0.008, ref _rng);
-                    launchDir = (launchDir + jitter).NormalizedOrZero();
-                }
-
-                double sdSec = hasSelfDestruct
-                    ? DeterministicMath.Max(0.5, u.Spec.SelfDestructSec + SampleNormal(u.Spec.FuzeScatterSec, ref _rng))
-                    : 0.0;
-                byte roundSeed = (byte)((shotSeed + r * 37) & 0xFF);
-
-                _projectiles.Spawn(
-                    site.SiteId,
-                    (byte)uIdx,
-                    site.Faction,
-                    lightKind,
+            int tgtIdx = !targets.IsEmpty
+                ? AaaLightGunnerModel.SelectLightTarget(
                     muzzlePos,
-                    launchDir * u.Spec.MuzzleVelocityMs,
-                    aimWithScatter,
-                    u.Spec.MuzzleVelocityMs,
-                    fuzeTimeSec: 0.0,
-                    minFuzeSec: u.Spec.MinFuzeSec,
-                    selfDestructSec: sdSec,
-                    tracerBurnSec: u.Spec.TracerBurnSec,
-                    u.Spec.CaliberMm,
-                    u.Spec.ShellMassKg,
-                    u.Spec.ExplosiveMassKg,
-                    u.DragAreaOver2Mass,
-                    u.Spec.DirectDamage,
-                    u.Position.Z,
-                    vtWillFunction: false,
-                    roundSeed);
-            }
+                    site.Faction,
+                    u.Spec,
+                    sunElevationDeg,
+                    hasSearchlightLock,
+                    cloudSight,
+                    terrainLos,
+                    u.LightGunner.HasTrack ? u.LightGunner.TrackedAircraftId : 0u,
+                    targets)
+                : -1;
 
-            EmitFireEvent(site.SiteId, (byte)uIdx, AaaFireEventKind.LightTracer, aimWithScatter, 1, shotSeed);
+            bool hasTarget = tgtIdx >= 0;
+            uint tgtId = hasTarget ? targets[tgtIdx].AircraftId : 0u;
+            Vec3 tgtPos = hasTarget ? targets[tgtIdx].Position : Vec3.Zero;
+            double hpRatio = u.Spec.MaxHp > 0.0 ? u.Hp / u.Spec.MaxHp : 1.0;
+            bool linkedDirector = hasKerrison && string.Equals(u.Spec.Id, "bofors-40mm", StringComparison.Ordinal);
+
+            AaaLightGunnerModel.StepLightMount(
+                ref u.LightGunner,
+                ref u.Turret,
+                u.Spec,
+                u.BallisticsTable,
+                u.DragAreaOver2Mass,
+                site.SiteId,
+                (byte)uIdx,
+                site.Faction,
+                muzzlePos,
+                platformVelocity: Vec3.Zero,
+                u.Position.Z,
+                hpRatio,
+                isSuppressed: u.SuppressionRemainingSec > 0.0,
+                sectorAlert: site.SectorAlert,
+                linkedLightDirector: linkedDirector,
+                seaDisturbanceRad: 0.0,
+                sunElevationDeg,
+                hasTarget,
+                tgtId,
+                tgtPos,
+                windVelocity,
+                dt,
+                _projectiles,
+                ref _rng,
+                _fireEvents,
+                ref _fireEventCount);
         }
     }
 }
