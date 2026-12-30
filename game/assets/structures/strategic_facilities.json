@@ -269,6 +269,273 @@
         { "name": "Tank_01", "profileId": "fuel-depot", "offsetEastM": -22.0, "offsetNorthM": -38.0, "radiusM": 12.0, "heightM": 10.0, "shapeKind": "storage_tank", "outputWeight": 1.2 },
         { "name": "Tank_02", "profileId": "fuel-depot", "offsetEastM": 22.0, "offsetNorthM": -38.0, "radiusM": 12.0, "heightM": 10.0, "shapeKind": "storage_tank", "outputWeight": 1.2 }
       ]
+    },
+    {
+      "id": 2015,
+      "slug": "bayeux-allied-ammo-depot",
+      "name": "Bayeux–Port-en-Bessin Allied Forward Ordnance Depot",
+      "theatre": "normandy-1944",
+      "faction": "allied",
+      "latitude": 49.2880,
+      "longitude": -0.7180,
+      "activeFrom": "1944-06-08",
+      "activeTo": "1944-09-15",
+      "components": [
+        { "name": "Magazine_01", "profileId": "ammo-depot", "offsetEastM": -54.0, "offsetNorthM": -22.0, "radiusM": 15.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_02", "profileId": "ammo-depot", "offsetEastM": -14.0, "offsetNorthM": -22.0, "radiusM": 15.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_03", "profileId": "ammo-depot", "offsetEastM": 26.0, "offsetNorthM": -22.0, "radiusM": 15.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_04", "profileId": "ammo-depot", "offsetEastM": 66.0, "offsetNorthM": -22.0, "radiusM": 15.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "FuelDump_01", "profileId": "airfield-pol-dump", "offsetEastM": -34.0, "offsetNorthM": 26.0, "radiusM": 11.0, "heightM": 9.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "OrdnanceShed", "profileId": "industrial-warehouse", "offsetEastM": 24.0, "offsetNorthM": 28.0, "radiusM": 18.0, "heightM": 9.0, "shapeKind": "sawtooth_hall", "outputWeight": 1.0 }
+      ]
+    },
+    {
+      "id": 2016,
+      "slug": "falaise-axis-ammo-depot",
+      "name": "Caen–Falaise Axis Panzer Ammunition Depot",
+      "theatre": "normandy-1944",
+      "faction": "axis",
+      "latitude": 49.0620,
+      "longitude": -0.2580,
+      "activeFrom": "1940-08-01",
+      "activeTo": "1944-08-22",
+      "components": [
+        { "name": "Magazine_01", "profileId": "ammo-depot", "offsetEastM": -56.0, "offsetNorthM": -20.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_02", "profileId": "ammo-depot", "offsetEastM": -16.0, "offsetNorthM": -20.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_03", "profileId": "ammo-depot", "offsetEastM": 24.0, "offsetNorthM": -20.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_04", "profileId": "ammo-depot", "offsetEastM": 64.0, "offsetNorthM": -20.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "FuelTank_01", "profileId": "fuel-depot", "offsetEastM": -24.0, "offsetNorthM": 28.0, "radiusM": 12.0, "heightM": 10.0, "shapeKind": "storage_tank", "outputWeight": 1.1 },
+        { "name": "LoadingHall", "profileId": "industrial-warehouse", "offsetEastM": 30.0, "offsetNorthM": 28.0, "radiusM": 18.0, "heightM": 9.0, "shapeKind": "sawtooth_hall", "outputWeight": 1.0 }
+      ]
+    },
+    {
+      "id": 2017,
+      "slug": "kent-maidstone-ammo-depot",
+      "name": "Kent–Maidstone RAF & Army Munitions Depot",
+      "theatre": "se-england-1944",
+      "faction": "allied",
+      "latitude": 51.2780,
+      "longitude": 0.5620,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "components": [
+        { "name": "Magazine_01", "profileId": "ammo-depot", "offsetEastM": -56.0, "offsetNorthM": -22.0, "radiusM": 15.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_02", "profileId": "ammo-depot", "offsetEastM": -14.0, "offsetNorthM": -22.0, "radiusM": 15.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_03", "profileId": "ammo-depot", "offsetEastM": 28.0, "offsetNorthM": -22.0, "radiusM": 15.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_04", "profileId": "ammo-depot", "offsetEastM": 70.0, "offsetNorthM": -22.0, "radiusM": 15.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Tank_01", "profileId": "fuel-depot", "offsetEastM": -32.0, "offsetNorthM": 26.0, "radiusM": 12.0, "heightM": 10.0, "shapeKind": "storage_tank", "outputWeight": 1.1 },
+        { "name": "TransferHall", "profileId": "industrial-warehouse", "offsetEastM": 28.0, "offsetNorthM": 26.0, "radiusM": 18.0, "heightM": 9.0, "shapeKind": "sawtooth_hall", "outputWeight": 1.0 }
+      ]
+    },
+    {
+      "id": 2018,
+      "slug": "wesel-rhine-ammo-depot",
+      "name": "Wesel–Rhine Wehrmacht Ammunition Depot",
+      "theatre": "rhine-ruhr-1944",
+      "faction": "axis",
+      "latitude": 51.6620,
+      "longitude": 6.6450,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-04-15",
+      "components": [
+        { "name": "Magazine_01", "profileId": "ammo-depot", "offsetEastM": -68.0, "offsetNorthM": -24.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_02", "profileId": "ammo-depot", "offsetEastM": -28.0, "offsetNorthM": -24.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_03", "profileId": "ammo-depot", "offsetEastM": 12.0, "offsetNorthM": -24.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_04", "profileId": "ammo-depot", "offsetEastM": 52.0, "offsetNorthM": -24.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_05", "profileId": "ammo-depot", "offsetEastM": -8.0, "offsetNorthM": 24.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Tank_01", "profileId": "fuel-depot", "offsetEastM": -56.0, "offsetNorthM": 26.0, "radiusM": 12.0, "heightM": 10.0, "shapeKind": "storage_tank", "outputWeight": 1.2 },
+        { "name": "OrdnanceHall", "profileId": "ammo-factory", "offsetEastM": 46.0, "offsetNorthM": 26.0, "radiusM": 20.0, "heightM": 11.0, "shapeKind": "sawtooth_hall", "outputWeight": 1.8 }
+      ]
+    },
+    {
+      "id": 2019,
+      "slug": "eindhoven-allied-ammo-depot",
+      "name": "Brabant–Eindhoven 2nd TAF Forward Ammo Dump",
+      "theatre": "low-countries-1944",
+      "faction": "allied",
+      "latitude": 51.4250,
+      "longitude": 5.4420,
+      "activeFrom": "1944-09-20",
+      "activeTo": "1945-05-08",
+      "components": [
+        { "name": "Magazine_01", "profileId": "ammo-depot", "offsetEastM": -54.0, "offsetNorthM": -20.0, "radiusM": 15.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_02", "profileId": "ammo-depot", "offsetEastM": -14.0, "offsetNorthM": -20.0, "radiusM": 15.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_03", "profileId": "ammo-depot", "offsetEastM": 26.0, "offsetNorthM": -20.0, "radiusM": 15.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_04", "profileId": "ammo-depot", "offsetEastM": 66.0, "offsetNorthM": -20.0, "radiusM": 15.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Tank_01", "profileId": "fuel-depot", "offsetEastM": -28.0, "offsetNorthM": 26.0, "radiusM": 12.0, "heightM": 10.0, "shapeKind": "storage_tank", "outputWeight": 1.1 },
+        { "name": "OrdnanceShed", "profileId": "industrial-warehouse", "offsetEastM": 28.0, "offsetNorthM": 26.0, "radiusM": 18.0, "heightM": 9.0, "shapeKind": "sawtooth_hall", "outputWeight": 1.0 }
+      ]
+    },
+    {
+      "id": 2020,
+      "slug": "bastogne-allied-ammo-depot",
+      "name": "Bastogne VIII Corps Forward Ammunition Dump",
+      "theatre": "ardennes-1944",
+      "faction": "allied",
+      "latitude": 50.0080,
+      "longitude": 5.7480,
+      "activeFrom": "1944-09-15",
+      "activeTo": "1945-05-08",
+      "components": [
+        { "name": "Magazine_01", "profileId": "ammo-depot", "offsetEastM": -52.0, "offsetNorthM": -20.0, "radiusM": 15.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_02", "profileId": "ammo-depot", "offsetEastM": -12.0, "offsetNorthM": -20.0, "radiusM": 15.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_03", "profileId": "ammo-depot", "offsetEastM": 28.0, "offsetNorthM": -20.0, "radiusM": 15.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_04", "profileId": "ammo-depot", "offsetEastM": 68.0, "offsetNorthM": -20.0, "radiusM": 15.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "FuelDump_01", "profileId": "airfield-pol-dump", "offsetEastM": -20.0, "offsetNorthM": 26.0, "radiusM": 11.0, "heightM": 9.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "SupplyShed", "profileId": "industrial-warehouse", "offsetEastM": 32.0, "offsetNorthM": 26.0, "radiusM": 17.0, "heightM": 8.5, "shapeKind": "sawtooth_hall", "outputWeight": 1.0 }
+      ]
+    },
+    {
+      "id": 2021,
+      "slug": "bitburg-axis-ammo-depot",
+      "name": "Bitburg–Eifel Army Group B Ammunition Depot",
+      "theatre": "ardennes-1944",
+      "faction": "axis",
+      "latitude": 49.9850,
+      "longitude": 6.5380,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-03-25",
+      "components": [
+        { "name": "Magazine_01", "profileId": "ammo-depot", "offsetEastM": -56.0, "offsetNorthM": -22.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_02", "profileId": "ammo-depot", "offsetEastM": -14.0, "offsetNorthM": -22.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_03", "profileId": "ammo-depot", "offsetEastM": 28.0, "offsetNorthM": -22.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_04", "profileId": "ammo-depot", "offsetEastM": 70.0, "offsetNorthM": -22.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "FuelTank_01", "profileId": "fuel-depot", "offsetEastM": -26.0, "offsetNorthM": 26.0, "radiusM": 12.0, "heightM": 10.0, "shapeKind": "storage_tank", "outputWeight": 1.1 },
+        { "name": "TransferShed", "profileId": "industrial-warehouse", "offsetEastM": 30.0, "offsetNorthM": 26.0, "radiusM": 18.0, "heightM": 9.0, "shapeKind": "sawtooth_hall", "outputWeight": 1.0 }
+      ]
+    },
+    {
+      "id": 2022,
+      "slug": "el-alamein-allied-ammo-depot",
+      "name": "El Alamein Eighth Army Forward Ammunition Dump",
+      "theatre": "north-africa-1942",
+      "faction": "allied",
+      "latitude": 30.8420,
+      "longitude": 28.9950,
+      "activeFrom": "1941-01-01",
+      "activeTo": "1943-09-01",
+      "components": [
+        { "name": "Magazine_01", "profileId": "ammo-depot", "offsetEastM": -52.0, "offsetNorthM": -18.0, "radiusM": 15.0, "heightM": 7.0, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_02", "profileId": "ammo-depot", "offsetEastM": -12.0, "offsetNorthM": -18.0, "radiusM": 15.0, "heightM": 7.0, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_03", "profileId": "ammo-depot", "offsetEastM": 28.0, "offsetNorthM": -18.0, "radiusM": 15.0, "heightM": 7.0, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_04", "profileId": "ammo-depot", "offsetEastM": 68.0, "offsetNorthM": -18.0, "radiusM": 15.0, "heightM": 7.0, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "FuelDump_01", "profileId": "airfield-pol-dump", "offsetEastM": -24.0, "offsetNorthM": 26.0, "radiusM": 11.0, "heightM": 8.5, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "FuelDump_02", "profileId": "airfield-pol-dump", "offsetEastM": 22.0, "offsetNorthM": 26.0, "radiusM": 11.0, "heightM": 8.5, "shapeKind": "storage_tank", "outputWeight": 1.0 }
+      ]
+    },
+    {
+      "id": 2023,
+      "slug": "el-daba-axis-ammo-depot",
+      "name": "El Daba Panzerarmee Afrika Munitions Depot",
+      "theatre": "north-africa-1942",
+      "faction": "axis",
+      "latitude": 31.0220,
+      "longitude": 28.4380,
+      "activeFrom": "1942-06-25",
+      "activeTo": "1943-06-01",
+      "components": [
+        { "name": "Magazine_01", "profileId": "ammo-depot", "offsetEastM": -52.0, "offsetNorthM": -18.0, "radiusM": 15.0, "heightM": 7.0, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_02", "profileId": "ammo-depot", "offsetEastM": -12.0, "offsetNorthM": -18.0, "radiusM": 15.0, "heightM": 7.0, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_03", "profileId": "ammo-depot", "offsetEastM": 28.0, "offsetNorthM": -18.0, "radiusM": 15.0, "heightM": 7.0, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_04", "profileId": "ammo-depot", "offsetEastM": 68.0, "offsetNorthM": -18.0, "radiusM": 15.0, "heightM": 7.0, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "FuelDump_01", "profileId": "airfield-pol-dump", "offsetEastM": -24.0, "offsetNorthM": 26.0, "radiusM": 11.0, "heightM": 8.5, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "FuelDump_02", "profileId": "airfield-pol-dump", "offsetEastM": 22.0, "offsetNorthM": 26.0, "radiusM": 11.0, "heightM": 8.5, "shapeKind": "storage_tank", "outputWeight": 1.0 }
+      ]
+    },
+    {
+      "id": 2024,
+      "slug": "oboyan-soviet-ammo-depot",
+      "name": "Oboyan Voronezh Front Artillery & Bomb Depot",
+      "theatre": "kursk-1943",
+      "faction": "allied",
+      "latitude": 51.2150,
+      "longitude": 36.2450,
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "components": [
+        { "name": "Magazine_01", "profileId": "ammo-depot", "offsetEastM": -56.0, "offsetNorthM": -20.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_02", "profileId": "ammo-depot", "offsetEastM": -14.0, "offsetNorthM": -20.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_03", "profileId": "ammo-depot", "offsetEastM": 28.0, "offsetNorthM": -20.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_04", "profileId": "ammo-depot", "offsetEastM": 70.0, "offsetNorthM": -20.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "FuelTank_01", "profileId": "fuel-depot", "offsetEastM": -24.0, "offsetNorthM": 26.0, "radiusM": 12.0, "heightM": 10.0, "shapeKind": "storage_tank", "outputWeight": 1.1 },
+        { "name": "OrdnanceShed", "profileId": "industrial-warehouse", "offsetEastM": 30.0, "offsetNorthM": 26.0, "radiusM": 18.0, "heightM": 9.0, "shapeKind": "sawtooth_hall", "outputWeight": 1.0 }
+      ]
+    },
+    {
+      "id": 2025,
+      "slug": "tomarovka-axis-ammo-depot",
+      "name": "Tomarovka 4th Panzer Army Ammunition Depot",
+      "theatre": "kursk-1943",
+      "faction": "axis",
+      "latitude": 50.6550,
+      "longitude": 36.2450,
+      "activeFrom": "1941-10-24",
+      "activeTo": "1943-08-23",
+      "components": [
+        { "name": "Magazine_01", "profileId": "ammo-depot", "offsetEastM": -56.0, "offsetNorthM": -20.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_02", "profileId": "ammo-depot", "offsetEastM": -14.0, "offsetNorthM": -20.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_03", "profileId": "ammo-depot", "offsetEastM": 28.0, "offsetNorthM": -20.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_04", "profileId": "ammo-depot", "offsetEastM": 70.0, "offsetNorthM": -20.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "FuelTank_01", "profileId": "fuel-depot", "offsetEastM": -24.0, "offsetNorthM": 26.0, "radiusM": 12.0, "heightM": 10.0, "shapeKind": "storage_tank", "outputWeight": 1.1 },
+        { "name": "OrdnanceShed", "profileId": "industrial-warehouse", "offsetEastM": 30.0, "offsetNorthM": 26.0, "radiusM": 18.0, "heightM": 9.0, "shapeKind": "sawtooth_hall", "outputWeight": 1.0 }
+      ]
+    },
+    {
+      "id": 2026,
+      "slug": "ploiesti-astra-romana-refinery",
+      "name": "Astra Română Oil Refinery, Ploiești (Tidal Wave White IV)",
+      "theatre": "balkans-romania-1944",
+      "faction": "axis",
+      "latitude": 44.91892,
+      "longitude": 26.02465,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1944-08-23",
+      "components": [
+        { "name": "TankFarm_North", "profileId": "oil-refinery", "offsetEastM": 140.0, "offsetNorthM": 210.0, "radiusM": 75.0, "heightM": 14.0, "shapeKind": "landmark_zone", "outputWeight": 2.0 },
+        { "name": "TankFarm_East", "profileId": "oil-refinery", "offsetEastM": 240.0, "offsetNorthM": 30.0, "radiusM": 75.0, "heightM": 14.0, "shapeKind": "landmark_zone", "outputWeight": 2.0 },
+        { "name": "TankFarm_South", "profileId": "oil-refinery", "offsetEastM": -80.0, "offsetNorthM": -220.0, "radiusM": 75.0, "heightM": 14.0, "shapeKind": "landmark_zone", "outputWeight": 2.0 },
+        { "name": "TankFarm_West", "profileId": "oil-refinery", "offsetEastM": -260.0, "offsetNorthM": -40.0, "radiusM": 70.0, "heightM": 14.0, "shapeKind": "landmark_zone", "outputWeight": 2.0 },
+        { "name": "Distillation_Battery_01", "profileId": "oil-refinery", "offsetEastM": 0.0, "offsetNorthM": 40.0, "radiusM": 55.0, "heightM": 26.0, "shapeKind": "landmark_zone", "outputWeight": 3.0 },
+        { "name": "Cracking_Unit_01", "profileId": "oil-refinery", "offsetEastM": -95.0, "offsetNorthM": 95.0, "radiusM": 55.0, "heightM": 28.0, "shapeKind": "landmark_zone", "outputWeight": 3.0 },
+        { "name": "Rail_Loading_Yard", "profileId": "fuel-depot", "offsetEastM": 160.0, "offsetNorthM": -145.0, "radiusM": 60.0, "heightM": 10.0, "shapeKind": "landmark_zone", "outputWeight": 1.8 }
+      ]
+    },
+    {
+      "id": 2027,
+      "slug": "ploiesti-concordia-vega-refinery",
+      "name": "Concordia Vega Oil Refinery, Ploiești (Tidal Wave White II)",
+      "theatre": "balkans-romania-1944",
+      "faction": "axis",
+      "latitude": 44.96060,
+      "longitude": 26.02890,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1944-08-23",
+      "components": [
+        { "name": "TankFarm_NW", "profileId": "oil-refinery", "offsetEastM": -180.0, "offsetNorthM": 175.0, "radiusM": 70.0, "heightM": 14.0, "shapeKind": "landmark_zone", "outputWeight": 2.0 },
+        { "name": "TankFarm_NE", "profileId": "oil-refinery", "offsetEastM": 170.0, "offsetNorthM": 165.0, "radiusM": 70.0, "heightM": 14.0, "shapeKind": "landmark_zone", "outputWeight": 2.0 },
+        { "name": "TankFarm_South", "profileId": "oil-refinery", "offsetEastM": 60.0, "offsetNorthM": -190.0, "radiusM": 75.0, "heightM": 14.0, "shapeKind": "landmark_zone", "outputWeight": 2.0 },
+        { "name": "Distillation_Battery_01", "profileId": "oil-refinery", "offsetEastM": -25.0, "offsetNorthM": 10.0, "radiusM": 55.0, "heightM": 24.0, "shapeKind": "landmark_zone", "outputWeight": 3.0 },
+        { "name": "Cracking_Unit_01", "profileId": "oil-refinery", "offsetEastM": 95.0, "offsetNorthM": -20.0, "radiusM": 55.0, "heightM": 26.0, "shapeKind": "landmark_zone", "outputWeight": 3.0 }
+      ]
+    },
+    {
+      "id": 2028,
+      "slug": "thetford-allied-bomb-depot",
+      "name": "Thetford–East Anglia 8th AF & RAF Bomb Depot",
+      "theatre": "se-england-1944",
+      "faction": "allied",
+      "latitude": 52.3850,
+      "longitude": 0.7250,
+      "activeFrom": "1942-06-01",
+      "activeTo": "1945-09-02",
+      "components": [
+        { "name": "Magazine_01", "profileId": "ammo-depot", "offsetEastM": -56.0, "offsetNorthM": -20.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_02", "profileId": "ammo-depot", "offsetEastM": -14.0, "offsetNorthM": -20.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_03", "profileId": "ammo-depot", "offsetEastM": 28.0, "offsetNorthM": -20.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "Magazine_04", "profileId": "ammo-depot", "offsetEastM": 70.0, "offsetNorthM": -20.0, "radiusM": 16.0, "heightM": 7.5, "shapeKind": "magazine", "outputWeight": 1.6 },
+        { "name": "FuelTank_01", "profileId": "fuel-depot", "offsetEastM": -26.0, "offsetNorthM": 26.0, "radiusM": 12.0, "heightM": 10.0, "shapeKind": "storage_tank", "outputWeight": 1.1 },
+        { "name": "OrdnanceShed", "profileId": "industrial-warehouse", "offsetEastM": 30.0, "offsetNorthM": 26.0, "radiusM": 18.0, "heightM": 9.0, "shapeKind": "sawtooth_hall", "outputWeight": 1.0 }
+      ]
     }
   ]
 }

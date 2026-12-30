@@ -12,8 +12,9 @@
   "escorts": 1,
   "bomber_count": 0,
   "strike_targets": 4,
+  "strategic_target_kind": "ammo_depot",
   "time_limit_s": 960.0,
-  "briefing": "August 1944: fly a Mosquito FB Mk VI at low level south of Caen to knock out retreating Wehrmacht motor transport before returning to base.",
+  "briefing": "August 1944: fly a Mosquito FB Mk VI at low level south of Caen to knock out a Wehrmacht field ammunition depot and retreating supply vehicles before returning to base.",
   "objectives": [
     "StrikeDump",
     "ReturnToBase"

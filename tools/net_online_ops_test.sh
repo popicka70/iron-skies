@@ -81,7 +81,7 @@ fi
 
 fail=0
 
-if ! grep -q "\[online-ops\] active op=normandy-breakout-1944 date=1944-06-20 airfields=10 targets=12 tickets=1000/1000" "$ops_server_log"; then
+if ! grep -q "\[online-ops\] active op=normandy-breakout-1944 date=1944-06-20 airfields=10 targets=14 tickets=1000/1000" "$ops_server_log"; then
   echo "unexpected [online-ops] active startup line:" >&2
   cat "$ops_server_log" >&2
   fail=1

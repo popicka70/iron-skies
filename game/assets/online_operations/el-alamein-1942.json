@@ -695,6 +695,30 @@
       "lon": 27.32,
       "ticketValue": 80,
       "sectorId": "matruh-coastal"
+    },
+    {
+      "id": "el-alamein-allied-ammo-depot",
+      "name": "El Alamein Eighth Army Forward Ammunition Dump",
+      "kind": "strategic_facility",
+      "coalition": "allies",
+      "facilityId": 2022,
+      "aaaSiteId": 1013,
+      "lat": 30.842,
+      "lon": 28.995,
+      "ticketValue": 160,
+      "sectorId": "el-alamein-line"
+    },
+    {
+      "id": "el-daba-axis-ammo-depot",
+      "name": "El Daba Panzerarmee Afrika Munitions Depot",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 2023,
+      "aaaSiteId": 1014,
+      "lat": 31.022,
+      "lon": 28.438,
+      "ticketValue": 160,
+      "sectorId": "el-daba-fuka"
     }
   ],
   "logisticsLinks": [

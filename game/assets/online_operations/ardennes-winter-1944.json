@@ -869,6 +869,30 @@
       "lon": 6.6582,
       "ticketValue": 100,
       "sectorId": "cologne-rhine"
+    },
+    {
+      "id": "bastogne-allied-ammo-depot",
+      "name": "Bastogne VIII Corps Forward Ammunition Dump",
+      "kind": "strategic_facility",
+      "coalition": "allies",
+      "facilityId": 2020,
+      "aaaSiteId": 1017,
+      "lat": 50.008,
+      "lon": 5.748,
+      "ticketValue": 165,
+      "sectorId": "bastogne-dinant"
+    },
+    {
+      "id": "bitburg-axis-ammo-depot",
+      "name": "Bitburg–Eifel Army Group B Ammunition Depot",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 2021,
+      "aaaSiteId": 1018,
+      "lat": 49.985,
+      "lon": 6.538,
+      "ticketValue": 165,
+      "sectorId": "st-vith-eifel"
     }
   ],
   "logisticsLinks": [

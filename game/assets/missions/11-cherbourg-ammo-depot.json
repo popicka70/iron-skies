@@ -1,0 +1,23 @@
+{
+  "id": "11-cherbourg-ammo-depot",
+  "title": "11 - Cherbourg Naval Ammo Depot Strike",
+  "theatre": "europe-1944",
+  "aircraft": "typhoon-1b",
+  "weather": "channel-front",
+  "spawn_lat": 49.680,
+  "spawn_lon": -1.611,
+  "altitude_m": 650.0,
+  "heading_deg": 180.0,
+  "bandits": 2,
+  "escorts": 1,
+  "bomber_count": 0,
+  "strike_targets": 4,
+  "strategic_target_kind": "ammo_depot",
+  "strategic_facility_id": 2002,
+  "time_limit_s": 1200.0,
+  "briefing": "June 1944: strike the Cherbourg Naval Ammunition Depot in a Hawker Typhoon Mk Ib, trigger sympathetic magazine cook-offs visible across the Cotentin peninsula, and return to base.",
+  "objectives": [
+    "StrikeDump",
+    "ReturnToBase"
+  ]
+}

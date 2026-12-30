@@ -513,6 +513,18 @@
       "lon": 2.2325,
       "ticketValue": 80,
       "sectorId": "calais-cap-gris-nez"
+    },
+    {
+      "id": "kent-maidstone-ammo-depot",
+      "name": "Kent–Maidstone RAF & Army Munitions Depot",
+      "kind": "strategic_facility",
+      "coalition": "allies",
+      "facilityId": 2017,
+      "aaaSiteId": 1001,
+      "lat": 51.278,
+      "lon": 0.562,
+      "ticketValue": 150,
+      "sectorId": "kent-rear"
     }
   ]
 }

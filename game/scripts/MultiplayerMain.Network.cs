@@ -213,6 +213,7 @@ public sealed partial class MultiplayerMain : Node3D
             (_ground as AirfieldSurface)?.ReplaceAirfields(resolved);
             _structureObstacles?.InvalidateLoadedCells();
             RebuildGlobeAirfieldStreamerForDate(resolved);
+            RebuildClientStrategicTargetsForDate(netMissionDate);
             RefreshOnlineKneeboardCatalog();
         }
 
