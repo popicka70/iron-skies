@@ -97,6 +97,10 @@
   "cylinderCount": 12,
   "fuelType": "avgas100",
   "tractorNoseEngineIndices": [],
+  "extinguisherType": "methyl_bromide",
+  "extinguisherCharges": 2,
+  "hasUllageInerting": false,
+  "ammoPropellantType": "cordite",
   "mixtureLeaningEnabled": true,
   "autoMixtureControl": true,
   "engines": [

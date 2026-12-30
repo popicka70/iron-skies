@@ -112,6 +112,12 @@ public enum AirframeDamageEventFlags : uint
     CompressorSurgeDamage = 1u << 8,
     HypergolicDeflagration = 1u << 9,
     TailpipeFireIgnite = 1u << 10,
+    FuelTankUllageExplosion = 1u << 11,
+    FireIgnited = 1u << 12,
+    FireExtinguishedByBlowout = 1u << 13,
+    FireExtinguishedByAgent = 1u << 14,
+    FirewallBreached = 1u << 15,
+    AmmoCookOff = 1u << 16,
 }
 
 /// <summary>

@@ -75,6 +75,10 @@
   "cylinderCount": 0,
   "fuelType": "hypergolic_rocket",
   "tractorNoseEngineIndices": [],
+  "extinguisherType": "none",
+  "extinguisherCharges": 0,
+  "hasUllageInerting": false,
+  "ammoPropellantType": "nitrocellulose",
   "engines": [
     {
       "id": "center",
