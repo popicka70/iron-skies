@@ -54,7 +54,7 @@ cd "$ROOT" || exit 2
 
 ALL_CHECKS=(build unittest python licenses docs sizes takeoffs mission formation strike gunner destruction net alloc timing)
 QUICK_CHECKS=(build unittest python licenses docs sizes timing)
-PRIORITY_ORDER=(takeoffs net formation gunner unittest python mission strike destruction alloc licenses docs sizes)
+PRIORITY_ORDER=(takeoffs net formation gunner unittest python mission strike destruction licenses docs sizes)
 
 _nproc="$(nproc 2>/dev/null || echo 8)"
 _half=$(( _nproc / 2 ))
@@ -836,10 +836,18 @@ if [ "${#CHILD_PIDS[@]}" -gt 0 ]; then
   CHILD_PIDS=()
 fi
 
+if in_list "$(IFS=,; echo "${SELECTED[*]}")" alloc; then  # alone: 3 s wall-clock warmup must not be starved by parallel jobs
+  run_check alloc &
+  CHILD_PIDS=($!)
+  wait
+  CHILD_PIDS=()
+fi
+
 if in_list "$(IFS=,; echo "${SELECTED[*]}")" timing; then  # last and alone: its limits are wall-clock time
   run_check timing &
   CHILD_PIDS=($!)
   wait
+  CHILD_PIDS=()
 fi
 
 print_summary_and_exit
