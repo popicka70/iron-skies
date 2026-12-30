@@ -129,7 +129,17 @@ public static class PolicyObservationBuilder
         FlightTelemetry tm = sim.Telemetry;
         double healthNorm = sim.Health / DeterministicMath.Max(1.0, sim.Definition.StructuralHealth);
         double ammoNorm = initialAmmo > 0.0 ? sim.Weapons.TotalAmmo / initialAmmo : 0.0;
-        double engine0 = sim.AirframeDamage.EngineIntegrityAt(0);
+        double minEngineIntegrity = sim.AirframeDamage.EngineIntegrityAt(0);
+        int engineCount = System.Math.Clamp(sim.EngineCount, 1, AirframeDamageState.MaxEngines);
+        for (int e = 1; e < engineCount; e++)
+        {
+            double ei = sim.AirframeDamage.EngineIntegrityAt(e);
+            if (ei < minEngineIntegrity)
+            {
+                minEngineIntegrity = ei;
+            }
+        }
+        double engine0 = minEngineIntegrity;
         double leftWing = 0.5 * (sim.AirframeDamage.GetIntegrity(AirframePartId.WingInnerL)
             + sim.AirframeDamage.GetIntegrity(AirframePartId.WingOuterL));
         double rightWing = 0.5 * (sim.AirframeDamage.GetIntegrity(AirframePartId.WingInnerR)

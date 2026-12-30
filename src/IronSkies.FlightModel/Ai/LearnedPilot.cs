@@ -20,6 +20,7 @@ public sealed class LearnedPilot
 
     private DeterministicRandom _noiseRng;
     private Controls _heldControls;
+    private AiDamageResponseState _damageState;
     private double _lastThrottle = 0.85;
     private double _initialAmmo = -1.0;
     private int _ticksUntilEval;
@@ -81,6 +82,8 @@ public sealed class LearnedPilot
     public bool FireRequested { get; private set; }
     public bool Searching { get; private set; }
     public double DistanceMeters { get; private set; }
+    public bool BailoutRequested => _damageState.BailoutRequested || (_tactical?.BailoutRequested ?? false);
+    public byte DesiredFeatherMask => (byte)(_damageState.LatchedFeatherMask | (_tactical?.DesiredFeatherMask ?? 0));
 
     /// <summary>
     /// Computes pilot <see cref="Controls"/> from full simulator telemetry, weapons, and damage state.
@@ -100,35 +103,33 @@ public sealed class LearnedPilot
         }
 
         Vec3 toTarget = localDisplacement ?? (target.Position - selfState.Position);
-        bool pilotWounded = selfSim.AirframeDamage.Pilot == PilotCondition.Wounded;
+        AiDamageAssessment damage = AiDamageResponse.Assess(selfSim);
+        AiDamageResponse.UpdateStateAndActuateFeather(selfSim, in damage, ref _damageState);
+
         UpdatePerception(in selfState, selfSim.Telemetry.LoadFactorG, toTarget, target.VelocityEnu, dt,
-            sunDirection, lineOfSight, pilotWounded);
+            sunDirection, lineOfSight, damage.PilotWounded);
 
         bool tacticalOverride = false;
         PerceivedContact contact = default;
         if (_tactical is not null)
         {
             contact = ResolveContactForTactical(toTarget, target.VelocityEnu - selfState.VelocityEnu);
-            double healthNorm = selfSim.Health / DeterministicMath.Max(1.0, selfSim.Definition.StructuralHealth);
-            double engine0 = selfSim.AirframeDamage.EngineIntegrityAt(0);
-            double leftWing = 0.5 * (selfSim.AirframeDamage.GetIntegrity(AirframePartId.WingInnerL)
-                + selfSim.AirframeDamage.GetIntegrity(AirframePartId.WingOuterL));
-            double rightWing = 0.5 * (selfSim.AirframeDamage.GetIntegrity(AirframePartId.WingInnerR)
-                + selfSim.AirframeDamage.GetIntegrity(AirframePartId.WingOuterR));
-            tacticalOverride = _tactical.Update(
-                in selfState,
-                selfSim.Telemetry.SpeedMs,
-                healthNorm,
-                engine0,
-                0.5 * (leftWing - rightWing),
-                selfSim.Weapons.TotalAmmo,
-                in contact,
-                dt);
+            tacticalOverride = _tactical.Update(selfSim, in contact, dt);
         }
 
         if (tacticalOverride)
         {
-            _heldControls = _tactical!.ComputeTacticalControls(in selfState, in contact);
+            _heldControls = _tactical!.ComputeTacticalControls(selfSim, in contact);
+            _lastThrottle = _heldControls.Throttle;
+            FireRequested = false;
+            _ticksUntilEval = 0;
+            return _heldControls;
+        }
+
+        if (_damageState.BailoutRequested)
+        {
+            Vec3 homeDir = _tactical?.HomeDirectionEnu ?? (toTarget.LengthSquared > 1.0 ? -toTarget : Vec3.UnitX);
+            _heldControls = AiDamageResponse.ComputeDamagedFlightControls(selfSim, in damage, ref _damageState, homeDir);
             _lastThrottle = _heldControls.Throttle;
             FireRequested = false;
             _ticksUntilEval = 0;
@@ -151,6 +152,14 @@ public sealed class LearnedPilot
         else
         {
             _ticksUntilEval--;
+        }
+
+        if (damage.HasAnyDamage || _damageState.RtbLatched)
+        {
+            Controls guarded = AiDamageResponse.ApplySafetyAndCountermeasures(selfSim, _heldControls, in damage, ref _damageState);
+            _lastThrottle = guarded.Throttle;
+            FireRequested = guarded.Fire;
+            return guarded;
         }
 
         return _heldControls;
