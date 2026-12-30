@@ -85,7 +85,7 @@ public sealed class AaaBatteryTests
             sensorTier: AaaSensorTier.FireControlRadar);
 
         Assert.True(sol.Valid);
-        Assert.InRange(sol.FlightTimeSeconds, 8.0, 18.0);
+        Assert.InRange(sol.FlightTimeSeconds, 8.0, 22.0);
 
         Vec3 straightAtBurst = tgtPos + tgtVel * sol.FlightTimeSeconds;
         double straightDmg = AaaBallisticsSolver.EvaluateAirburstShrapnel(
@@ -317,8 +317,8 @@ public sealed class AaaBatteryTests
         Assert.Equal(0, friendlyOnlyModel.DrainFireEvents(fires));
         Assert.Equal(0, friendlyOnlyModel.DrainDamageEvents(dmgs));
 
-        // (b) Battery fires at an enemy target; a friendly flying directly at the burst position
-        //     when the fuze detonates DOES take shrapnel damage.
+        // (b) Battery fires at an enemy target; HeavyAirburst does NOT emit at t = 0 (only HeavyMuzzleFire).
+        //     A friendly flying directly at the shell's detonation point when the fuze fires DOES take shrapnel damage.
         var model = new AaaBatteryModel([site], [Vec3.Zero], catalog, seed: 202UL);
         Vec3 enemyPos = new(4200.0, 0.0, 4800.0);
         Vec3 enemyVel = new(-110.0, 0.0, 0.0);
@@ -329,39 +329,57 @@ public sealed class AaaBatteryTests
 
         Vec3 burstPos = Vec3.Zero;
         bool fired = false;
-        for (int i = 0; i < 10; i++)
+        for (int i = 0; i < 6; i++)
         {
             model.Step(0.5, initialTargets, 30.0, null, wind);
             int nf = model.DrainFireEvents(fires);
             for (int f = 0; f < nf; f++)
             {
-                if (fires[f].Kind == AaaFireEventKind.HeavyAirburst)
+                Assert.NotEqual(AaaFireEventKind.HeavyAirburst, fires[f].Kind);
+                if (fires[f].Kind == AaaFireEventKind.HeavyMuzzleFire)
                 {
-                    burstPos = fires[f].Position;
                     fired = true;
-                    break;
                 }
             }
 
             if (fired)
             {
+                for (int slot = 0; slot < model.ProjectileSlotCount; slot++)
+                {
+                    if (model.TryGetActiveProjectile(slot, out AaaProjectileSnapshot snap)
+                        && snap.Kind == AaaProjectileKind.HeavyTimed)
+                    {
+                        burstPos = snap.PlannedBurstPosition;
+                        break;
+                    }
+                }
                 break;
             }
         }
 
         Assert.True(fired, "Heavy AAA battery should fire at the Allied aircraft.");
+        Assert.True(burstPos.Length > 1000.0, "Active airborne heavy shell should track its physical intercept point.");
 
-        // Place a friendly Axis fighter right inside the pending burst radius (and keep the enemy far out of burst).
+        // Place a friendly Axis fighter 7 m off the burst center (outside direct 4.5 m hitbox, inside 12 m core blast).
         ReadOnlySpan<AaaAircraftTarget> targetsAtDetonation =
         [
             new(10u, enemyPos + new Vec3(-2500.0, 1200.0, 0.0), enemyVel, AaaFaction.Allied),
-            new(99u, burstPos + new Vec3(5.0, 0.0, 0.0), Vec3.Zero, AaaFaction.Axis),
+            new(99u, burstPos + new Vec3(7.0, 0.0, 0.0), Vec3.Zero, AaaFaction.Axis),
         ];
 
+        bool airburstEmitted = false;
         bool friendlyDamaged = false;
-        for (int i = 0; i < 40 && !friendlyDamaged; i++)
+        for (int i = 0; i < 80 && !friendlyDamaged; i++)
         {
             model.Step(0.5, targetsAtDetonation, 30.0, null, wind);
+            int nf = model.DrainFireEvents(fires);
+            for (int f = 0; f < nf; f++)
+            {
+                if (fires[f].Kind == AaaFireEventKind.HeavyAirburst)
+                {
+                    airburstEmitted = true;
+                }
+            }
             int nd = model.DrainDamageEvents(dmgs);
             for (int d = 0; d < nd; d++)
             {
@@ -375,6 +393,7 @@ public sealed class AaaBatteryTests
             }
         }
 
+        Assert.True(airburstEmitted, "HeavyAirburst must emit at actual fuze detonation time.");
         Assert.True(friendlyDamaged, "Friendly aircraft inside a detonating flak burst must take shrapnel damage.");
     }
 

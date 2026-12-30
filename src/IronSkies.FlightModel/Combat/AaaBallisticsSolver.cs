@@ -33,10 +33,10 @@ public readonly record struct AaaInterceptSolution(
 public static class AaaBallisticsSolver
 {
     public const double GravityMs2 = 9.80665;
-    public const double HeavyMinTimeOfFlightSec = 8.0;
-    public const double HeavyMaxTimeOfFlightSec = 18.0;
-    public const double LightMinTimeOfFlightSec = 0.2;
-    public const double LightMaxTimeOfFlightSec = 4.5;
+    public const double HeavyMinTimeOfFlightSec = 1.5;
+    public const double HeavyMaxTimeOfFlightSec = 45.0;
+    public const double LightMinTimeOfFlightSec = 0.05;
+    public const double LightMaxTimeOfFlightSec = 9.0;
 
     public const double RadarSigmaMinM = 18.0;
     public const double RadarSigmaMaxM = 35.0;

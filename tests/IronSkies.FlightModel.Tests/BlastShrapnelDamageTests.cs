@@ -282,21 +282,32 @@ public sealed class BlastShrapnelDamageTests
         Vec3 burstPos = Vec3.Zero;
         bool fired = false;
         ReadOnlySpan<AaaAircraftTarget> acquireTarget = [new(1u, initPos, initVel, AaaFaction.Allied)];
-        for (int i = 0; i < 12 && !fired; i++)
+        for (int i = 0; i < 6 && !fired; i++)
         {
             model.Step(0.5, acquireTarget, 30.0, null, Vec3.Zero);
             int nf = model.DrainFireEvents(fires);
             for (int f = 0; f < nf; f++)
             {
-                if (fires[f].Kind == AaaFireEventKind.HeavyAirburst)
+                if (fires[f].Kind == AaaFireEventKind.HeavyMuzzleFire)
                 {
-                    burstPos = fires[f].Position;
                     fired = true;
-                    break;
+                }
+            }
+            if (fired)
+            {
+                for (int slot = 0; slot < model.ProjectileSlotCount; slot++)
+                {
+                    if (model.TryGetActiveProjectile(slot, out AaaProjectileSnapshot snap)
+                        && snap.Kind == AaaProjectileKind.HeavyTimed)
+                    {
+                        burstPos = snap.PlannedBurstPosition;
+                        break;
+                    }
                 }
             }
         }
         Assert.True(fired, "88 mm battery should fire heavy airburst shell.");
+        Assert.True(burstPos.Length > 1000.0);
 
         AircraftDefinition fw = Load("fw190-a8");
         var fwLayout = AirframeHitboxLayout.FromDefinition(fw);
@@ -311,7 +322,7 @@ public sealed class BlastShrapnelDamageTests
         ];
 
         bool damaged = false;
-        for (int i = 0; i < 60 && !damaged; i++)
+        for (int i = 0; i < 80 && !damaged; i++)
         {
             model.Step(0.5, obbTarget, 30.0, null, Vec3.Zero);
             int nd = model.DrainDamageEvents(dmgs);

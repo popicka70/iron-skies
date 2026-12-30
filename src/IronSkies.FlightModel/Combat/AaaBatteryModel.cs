@@ -3,6 +3,7 @@ using IronSkies.FlightModel.Ai;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.World;
 
 namespace IronSkies.FlightModel.Combat;
 
@@ -39,6 +40,8 @@ public enum AaaFireEventKind : byte
     LightTracer = 1,
     SearchlightLock = 2,
     ReadyAmmoCookOff = 3,
+    HeavyMuzzleFire = 4,
+    LightSelfDestruct = 5,
 }
 
 /// <summary>Value-type record queued when a gun fires, a lamp locks, or ready ammo cooks off.</summary>
@@ -81,10 +84,12 @@ public readonly record struct AaaSensorState(
 
 /// <summary>
 /// Engine-free, deterministic, zero-allocation integrated air-defence battery simulation
-/// (Spec 0065 / ADR-0035). Ticks active acquisition and ballistic solvers at 2 Hz only within
-/// 25 km of live aircraft, enforcing sensor-tier dispersion, cloud sight
-/// optical occlusion, MG crew suppression (8–15 s), revetment blast shielding, timed-fuze
-/// flight times (8–18 s), ready-ammo cook-offs, and barrage balloon cable hazards.
+/// (Spec 0065 / ADR-0035, upgraded by Spec 0161 / ADR-0069 Pillar 1). Ticks active acquisition
+/// and 3-DOF atmospheric ballistic firing tables at 2 Hz within 25 km of live aircraft,
+/// integrating airborne heavy timed/VT shells and light automatic projectiles through
+/// <see cref="AaaProjectilePool"/>, enforcing cloud sight optical occlusion, MG crew suppression
+/// (8–15 s), revetment blast shielding, stochastic $1/r^2$ OBB shrapnel, ready-ammo cook-offs,
+/// and barrage balloon cable hazards.
 /// </summary>
 public sealed class AaaBatteryModel
 {
@@ -92,7 +97,6 @@ public sealed class AaaBatteryModel
     public const double ActiveEngagementBubbleM = 25_000.0;
     public const double DuskSunThresholdDeg = 3.0;
     public const double MinSuppressionCaliberMm = 7.62;
-    public const int MaxPendingBursts = 256;
     public const int MaxFireEvents = 256;
     public const int MaxDamageEvents = 128;
     public const int MaxCookOffEvents = 64;
@@ -100,6 +104,8 @@ public sealed class AaaBatteryModel
     private struct RuntimeUnit
     {
         public AaaEquipmentSpec Spec;
+        public AaaBallisticsTable? BallisticsTable;
+        public double DragAreaOver2Mass;
         public Vec3 Position;
         public double HeadingRad;
         public bool Revetment;
@@ -114,6 +120,7 @@ public sealed class AaaBatteryModel
     {
         public ushort SiteId;
         public AaaFaction Faction;
+        public AaaSiteZoneKind ZoneKind;
         public Vec3 Position;
         public int UnitOffset;
         public int UnitCount;
@@ -123,22 +130,9 @@ public sealed class AaaBatteryModel
         public double TickAccumSec;
     }
 
-    private struct PendingBurst
-    {
-        public bool Active;
-        public ushort SiteId;
-        public byte UnitIndex;
-        public Vec3 BurstPosition;
-        public double TimeRemainingSec;
-        public double LethalRadiusM;
-        public double LightRadiusM;
-        public double DirectDamage;
-        public byte Seed;
-    }
-
     private readonly RuntimeSite[] _sites;
     private readonly RuntimeUnit[] _units;
-    private readonly PendingBurst[] _pendingBursts = new PendingBurst[MaxPendingBursts];
+    private readonly AaaProjectilePool _projectiles = new();
     private readonly AaaFireRecord[] _fireEvents = new AaaFireRecord[MaxFireEvents];
     private readonly AaaAirframeDamageEvent[] _damageEvents = new AaaAirframeDamageEvent[MaxDamageEvents];
     private readonly AaaCookOffEvent[] _cookOffEvents = new AaaCookOffEvent[MaxCookOffEvents];
@@ -146,14 +140,14 @@ public sealed class AaaBatteryModel
     private int _fireEventCount;
     private int _damageEventCount;
     private int _cookOffEventCount;
-    private int _pendingBurstCursor;
     private DeterministicRandom _rng;
 
     public AaaBatteryModel(
         ReadOnlySpan<AaaSiteSpec> sites,
         ReadOnlySpan<Vec3> siteWorldPositions,
         AaaCatalog catalog,
-        ulong seed = 0xA4A0_0065_1944_0001UL)
+        ulong seed = 0xA4A0_0065_1944_0001UL,
+        MissionDate? missionDate = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         if (sites.Length != siteWorldPositions.Length)
@@ -161,6 +155,7 @@ public sealed class AaaBatteryModel
             throw new ArgumentException("sites and siteWorldPositions lengths must match.");
         }
 
+        MissionDate = missionDate ?? new MissionDate(1944, 6, 20);
         _rng = new DeterministicRandom(seed);
         _sites = new RuntimeSite[sites.Length];
 
@@ -180,6 +175,7 @@ public sealed class AaaBatteryModel
             {
                 SiteId = spec.Id,
                 Faction = spec.Faction,
+                ZoneKind = spec.ZoneKind,
                 Position = origin,
                 UnitOffset = unitCursor,
                 UnitCount = spec.Units.Length,
@@ -197,10 +193,20 @@ public sealed class AaaBatteryModel
                     throw new InvalidOperationException($"Unknown AAA equipment '{up.EquipmentId}'.");
                 }
 
+                AaaBallisticsTable? table = catalog.GetBallisticsTable(equip.Id);
+                double dragCoeff = table is not null
+                    ? table.DragAreaOver2Mass
+                    : AaaBallisticsTable.ComputeDragAreaOver2Mass(
+                        equip.CaliberMm > 0.0 ? equip.CaliberMm : 20.0,
+                        equip.ShellMassKg > 0.0 ? equip.ShellMassKg : 0.12,
+                        equip.G1FormFactor > 0.0 ? equip.G1FormFactor : 1.0);
+
                 double altOffset = equip.Category == AaaEquipmentCategory.BarrageBalloon ? 650.0 : 0.0;
                 _units[unitCursor++] = new RuntimeUnit
                 {
                     Spec = equip,
+                    BallisticsTable = table,
+                    DragAreaOver2Mass = dragCoeff,
                     Position = new Vec3(
                         origin.X + up.OffsetEastM,
                         origin.Y + up.OffsetNorthM,
@@ -217,11 +223,18 @@ public sealed class AaaBatteryModel
         }
     }
 
+    public MissionDate MissionDate { get; set; }
     public int SiteCount => _sites.Length;
     public int TotalUnitCount => _units.Length;
     public int FireEventCount => _fireEventCount;
     public int DamageEventCount => _damageEventCount;
     public int CookOffEventCount => _cookOffEventCount;
+    public int ActiveProjectileCount => _projectiles.ActiveCount;
+    public int ProjectileSlotCount => AaaProjectilePool.MaxProjectiles;
+
+    /// <summary>Inspects one airborne shell slot without allocations (used by visuals and tests).</summary>
+    public bool TryGetActiveProjectile(int slotIndex, out AaaProjectileSnapshot snapshot) =>
+        _projectiles.TryGetSnapshot(slotIndex, out snapshot);
 
     public int FindSiteIndexById(ushort siteId)
     {
@@ -375,7 +388,16 @@ public sealed class AaaBatteryModel
             return;
         }
 
-        AdvancePendingBursts(dt, targets);
+        _projectiles.Step(
+            dt,
+            targets,
+            windVelocity,
+            terrainLos,
+            ref _rng,
+            _fireEvents,
+            ref _fireEventCount,
+            _damageEvents,
+            ref _damageEventCount);
         CheckBarrageBalloonCables(targets);
 
         for (int s = 0; s < _sites.Length; s++)
@@ -450,6 +472,12 @@ public sealed class AaaBatteryModel
                 }
 
                 bool isHeavy = u.Spec.Category == AaaEquipmentCategory.HeavyGun;
+                AaaBallisticsTable? table = u.BallisticsTable;
+                if (table is null)
+                {
+                    continue;
+                }
+
                 // Light guns are aimed by eye, with or without a radar on the site.
                 if (!isHeavy && cloudSight is not null
                     && !cloudSight.IsClear(u.Position, target.Position - u.Position))
@@ -457,19 +485,29 @@ public sealed class AaaBatteryModel
                     continue;
                 }
 
-                AaaInterceptSolution sol = AaaBallisticsSolver.SolveIntercept(
-                    u.Position,
+                Vec3 relTarget = target.Position - u.Position;
+                double slantRange = relTarget.Length;
+                double altAboveGun = target.Position.Z - u.Position.Z;
+                if (!double.IsFinite(slantRange)
+                    || slantRange < u.Spec.EngagementMinRangeM
+                    || slantRange > u.Spec.EngagementMaxRangeM
+                    || altAboveGun < u.Spec.EngagementMinAltM
+                    || altAboveGun > u.Spec.EngagementMaxAltM)
+                {
+                    continue;
+                }
+
+                Vec3 muzzlePos = u.Position + new Vec3(0.0, 0.0, isHeavy ? 2.0 : 1.8);
+                Vec3 leadVel = (isHeavy && sensor.EffectiveTier == AaaSensorTier.DegradedBarrage)
+                    ? target.Velocity * 0.5
+                    : target.Velocity;
+                AaaBallisticShotSolution sol = table.SolveMovingIntercept(
+                    muzzlePos,
                     target.Position,
-                    target.Velocity,
+                    leadVel,
                     windVelocity,
-                    u.Spec.MuzzleVelocityMs,
-                    u.Spec.DragPerMeter,
-                    u.Spec.EngagementMinRangeM,
-                    u.Spec.EngagementMaxRangeM,
-                    u.Spec.EngagementMinAltM,
-                    u.Spec.EngagementMaxAltM,
-                    isHeavy,
-                    sensor.EffectiveTier);
+                    deadTimeSec: 0.0,
+                    out Vec3 predictedAim);
                 if (!sol.Valid)
                 {
                     continue;
@@ -478,65 +516,115 @@ public sealed class AaaBatteryModel
                 double shotPeriod = 60.0 / u.Spec.FireRateRpm;
                 u.FireCooldownSec = DeterministicMath.Max(stepDt, shotPeriod);
 
-                Vec3 scatter = AaaBallisticsSolver.SampleGaussianOffset(sol.DispersionSigmaM, ref _rng);
-                Vec3 burstPos = sol.AimPoint + scatter;
-                byte burstSeed = (byte)(_rng.NextUInt64() & 0xFFUL);
-
-                if (isHeavy)
+                double aimRange = (predictedAim - muzzlePos).Length;
+                double sigmaM = isHeavy
+                    ? AaaBallisticsSolver.ComputeDispersionSigmaM(sensor.EffectiveTier, aimRange)
+                    : DeterministicMath.Clamp(aimRange * 0.018, 6.0, 38.0);
+                Vec3 scatter = AaaBallisticsSolver.SampleGaussianOffset(sigmaM, ref _rng);
+                Vec3 aimWithScatter = predictedAim + scatter;
+                AaaBallisticShotSolution scatteredSol = table.SolveForAimPoint(
+                    muzzlePos, aimWithScatter, windVelocity, refineExact: isHeavy);
+                if (scatteredSol.Valid)
                 {
-                    EnqueuePendingBurst(
-                        site.SiteId,
-                        (byte)uIdx,
-                        burstPos,
-                        sol.FlightTimeSeconds,
-                        u.Spec.BurstRadiusLethalM > 0.0 ? u.Spec.BurstRadiusLethalM : AaaBallisticsSolver.DefaultLethalRadiusM,
-                        u.Spec.BurstRadiusLightM > 0.0 ? u.Spec.BurstRadiusLightM : AaaBallisticsSolver.DefaultLightRadiusM,
-                        u.Spec.DirectDamage,
-                        burstSeed);
-                    EmitFireEvent(site.SiteId, (byte)uIdx, AaaFireEventKind.HeavyAirburst, burstPos, 2, burstSeed);
+                    sol = scatteredSol;
                 }
                 else
                 {
-                    // Light automatic tracer guns resolve near-instantaneous direct hits if dispersion envelope lands on airframe.
-                    double missDist = scatter.Length;
-                    EmitFireEvent(site.SiteId, (byte)uIdx, AaaFireEventKind.LightTracer, burstPos, 1, burstSeed);
-                    if (missDist <= 14.0 || (u.Spec.BurstRadiusLightM > 0.0 && missDist <= u.Spec.BurstRadiusLightM))
+                    aimWithScatter = predictedAim;
+                }
+
+                byte shotSeed = (byte)(_rng.NextUInt64() & 0xFFUL);
+
+                if (isHeavy)
+                {
+                    bool useVt = AaaFuzePolicy.IsVtFuzeAllowed(u.Spec, MissionDate, site.ZoneKind);
+                    double fuzeTime;
+                    bool vtWillFunction = false;
+                    if (useVt)
                     {
-                        double dmgScale = missDist <= 14.0 ? 1.0 : 0.35;
-                        double normDmg = u.Spec.DirectDamage * dmgScale;
-                        bool directHit = missDist <= 14.0;
-                        bool appliedObb = false;
-                        AirframePartId hitPart;
-                        if (target.HitboxLayout is { } lightLayout && target.AirframeDamage is { } lightAf)
+                        vtWillFunction = _rng.NextDouble() < AaaFuzePolicy.VtDefaultReliability;
+                        fuzeTime = DeterministicMath.Clamp(
+                            sol.TimeOfFlightSec + 2.0, u.Spec.MinFuzeSec, u.Spec.MaxFuzeSec);
+                    }
+                    else
+                    {
+                        double fuzeErr = SampleNormal(u.Spec.FuzeScatterSec, ref _rng);
+                        fuzeTime = DeterministicMath.Clamp(
+                            sol.TimeOfFlightSec + fuzeErr, u.Spec.MinFuzeSec, u.Spec.MaxFuzeSec);
+                    }
+
+                    _projectiles.Spawn(
+                        site.SiteId,
+                        (byte)uIdx,
+                        site.Faction,
+                        useVt ? AaaProjectileKind.HeavyVt : AaaProjectileKind.HeavyTimed,
+                        muzzlePos,
+                        sol.LaunchDirection * u.Spec.MuzzleVelocityMs,
+                        aimWithScatter,
+                        u.Spec.MuzzleVelocityMs,
+                        fuzeTime,
+                        u.Spec.MinFuzeSec,
+                        selfDestructSec: 0.0,
+                        tracerBurnSec: u.Spec.TracerBurnSec,
+                        u.Spec.CaliberMm,
+                        u.Spec.ShellMassKg,
+                        u.Spec.ExplosiveMassKg,
+                        u.DragAreaOver2Mass,
+                        u.Spec.DirectDamage,
+                        u.Position.Z,
+                        vtWillFunction,
+                        shotSeed);
+
+                    // Emit muzzle flash at t = 0; HeavyAirburst emits strictly when the shell detonates in flight.
+                    EmitFireEvent(site.SiteId, (byte)uIdx, AaaFireEventKind.HeavyMuzzleFire, muzzlePos, 2, shotSeed);
+                }
+                else
+                {
+                    bool hasSelfDestruct = u.Spec.FuzeKind == AaaFuzeKind.ImpactSelfDestruct
+                        && u.Spec.SelfDestructSec > 0.0;
+                    AaaProjectileKind lightKind = hasSelfDestruct
+                        ? AaaProjectileKind.LightSelfDestruct
+                        : AaaProjectileKind.LightImpact;
+                    int roundsInTick = System.Math.Clamp((int)DeterministicMath.Floor(stepDt / shotPeriod + 0.5), 1, 4);
+
+                    for (int r = 0; r < roundsInTick; r++)
+                    {
+                        Vec3 launchDir = sol.LaunchDirection;
+                        if (r > 0)
                         {
-                            Quat ori = ResolveOrientation(target.Orientation);
-                            Vec3 toGunWorld = (u.Position - target.Position).NormalizedOrZero();
-                            Vec3 blastBody = ori.InverseRotate(toGunWorld * DeterministicMath.Clamp(missDist * 0.4, 0.5, 6.0));
-                            double eqKg = DeterministicMath.Clamp(normDmg * 3.0, 0.25, 2.5);
-                            double eqRadius = DeterministicMath.Max(14.0, missDist + 8.0);
-                            BallisticHitResolver.ApplyBlastShrapnel(
-                                lightLayout, lightAf, blastBody, eqKg, DeterministicMath.Min(missDist * 0.4, eqRadius * 0.75),
-                                eqRadius, ref _rng, target.Stores, incendiary: true);
-                            hitPart = BallisticHitResolver.SelectAspectFacingPart(lightLayout, blastBody, ref _rng);
-                            appliedObb = true;
-                        }
-                        else
-                        {
-                            hitPart = SelectHitPart(ref _rng);
+                            Vec3 jitter = AaaBallisticsSolver.SampleGaussianOffset(0.008, ref _rng);
+                            launchDir = (launchDir + jitter).NormalizedOrZero();
                         }
 
-                        EmitDamageEvent(
-                            target.AircraftId,
-                            hitPart,
-                            normDmg,
-                            0.6,
-                            target.Position,
-                            missDist,
-                            isDirectHit: directHit,
-                            blastRadiusM: 18.0,
-                            explosiveMassKg: DeterministicMath.Clamp(normDmg * 3.0, 0.25, 2.5),
-                            appliedToAirframe: appliedObb);
+                        double sdSec = hasSelfDestruct
+                            ? DeterministicMath.Max(0.5, u.Spec.SelfDestructSec + SampleNormal(u.Spec.FuzeScatterSec, ref _rng))
+                            : 0.0;
+                        byte roundSeed = (byte)((shotSeed + r * 37) & 0xFF);
+
+                        _projectiles.Spawn(
+                            site.SiteId,
+                            (byte)uIdx,
+                            site.Faction,
+                            lightKind,
+                            muzzlePos,
+                            launchDir * u.Spec.MuzzleVelocityMs,
+                            aimWithScatter,
+                            u.Spec.MuzzleVelocityMs,
+                            fuzeTimeSec: 0.0,
+                            minFuzeSec: u.Spec.MinFuzeSec,
+                            selfDestructSec: sdSec,
+                            tracerBurnSec: u.Spec.TracerBurnSec,
+                            u.Spec.CaliberMm,
+                            u.Spec.ShellMassKg,
+                            u.Spec.ExplosiveMassKg,
+                            u.DragAreaOver2Mass,
+                            u.Spec.DirectDamage,
+                            u.Position.Z,
+                            vtWillFunction: false,
+                            roundSeed);
                     }
+
+                    EmitFireEvent(site.SiteId, (byte)uIdx, AaaFireEventKind.LightTracer, aimWithScatter, 1, shotSeed);
                 }
             }
         }
@@ -727,70 +815,17 @@ public sealed class AaaBatteryModel
         }
     }
 
-    private void AdvancePendingBursts(double dt, ReadOnlySpan<AaaAircraftTarget> targets)
+    private static double SampleNormal(double sigma, ref DeterministicRandom rng)
     {
-        for (int i = 0; i < MaxPendingBursts; i++)
+        if (sigma <= 0.0)
         {
-            ref PendingBurst b = ref _pendingBursts[i];
-            if (!b.Active)
-            {
-                continue;
-            }
-
-            b.TimeRemainingSec -= dt;
-            if (b.TimeRemainingSec > 0.0)
-            {
-                continue;
-            }
-
-            b.Active = false;
-            // Flak shrapnel does not discriminate friend or foe once detonated.
-            for (int t = 0; t < targets.Length; t++)
-            {
-                double dmg = AaaBallisticsSolver.EvaluateAirburstShrapnel(
-                    b.BurstPosition,
-                    targets[t].Position,
-                    b.LethalRadiusM,
-                    b.LightRadiusM,
-                    b.DirectDamage,
-                    out double distM,
-                    out double turb);
-                if (dmg > 0.0)
-                {
-                    double blastRadiusM = DeterministicMath.Max(12.0, b.LightRadiusM);
-                    double explosiveKg = DeterministicMath.Clamp(b.DirectDamage * 4.5, 0.5, 8.0);
-                    bool appliedObb = false;
-                    AirframePartId hitPart;
-                    if (targets[t].HitboxLayout is { } layout && targets[t].AirframeDamage is { } af)
-                    {
-                        Quat ori = ResolveOrientation(targets[t].Orientation);
-                        Vec3 blastBody = ori.InverseRotate(b.BurstPosition - targets[t].Position);
-                        double effDistM = DeterministicMath.Min(distM, blastRadiusM * 0.95);
-                        BallisticHitResolver.ApplyBlastShrapnel(
-                            layout, af, blastBody, explosiveKg, effDistM, blastRadiusM,
-                            ref _rng, targets[t].Stores, incendiary: true);
-                        hitPart = BallisticHitResolver.SelectAspectFacingPart(layout, blastBody, ref _rng);
-                        appliedObb = true;
-                    }
-                    else
-                    {
-                        hitPart = SelectHitPart(ref _rng);
-                    }
-
-                    EmitDamageEvent(
-                        targets[t].AircraftId,
-                        hitPart,
-                        dmg,
-                        turb,
-                        b.BurstPosition,
-                        distM,
-                        isDirectHit: false,
-                        blastRadiusM: blastRadiusM,
-                        explosiveMassKg: explosiveKg,
-                        appliedToAirframe: appliedObb);
-                }
-            }
+            return 0.0;
         }
+
+        double u1 = DeterministicMath.Max(1e-9, rng.NextDouble());
+        double u2 = rng.NextDouble();
+        double mag = DeterministicMath.Sqrt(-2.0 * DeterministicMath.Log(u1));
+        return mag * DeterministicMath.Cos(DeterministicMath.TwoPi * u2) * sigma;
     }
 
     private void CheckBarrageBalloonCables(ReadOnlySpan<AaaAircraftTarget> targets)
@@ -835,31 +870,6 @@ public sealed class AaaBatteryModel
                 }
             }
         }
-    }
-
-    private void EnqueuePendingBurst(
-        ushort siteId,
-        byte unitIndex,
-        Vec3 burstPos,
-        double tofSec,
-        double lethalRadiusM,
-        double lightRadiusM,
-        double directDamage,
-        byte seed)
-    {
-        _pendingBursts[_pendingBurstCursor] = new PendingBurst
-        {
-            Active = true,
-            SiteId = siteId,
-            UnitIndex = unitIndex,
-            BurstPosition = burstPos,
-            TimeRemainingSec = tofSec,
-            LethalRadiusM = lethalRadiusM,
-            LightRadiusM = lightRadiusM,
-            DirectDamage = directDamage,
-            Seed = seed,
-        };
-        _pendingBurstCursor = (_pendingBurstCursor + 1) % MaxPendingBursts;
     }
 
     private void EmitFireEvent(

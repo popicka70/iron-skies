@@ -1,6 +1,6 @@
 # 0161 — AAA atmospheric 3-DOF ballistics, fuzes & stochastic OBB shrapnel
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-30
 **Area:** combat, flight-model
 
@@ -66,11 +66,11 @@ Full derivations and calibrated 16-weapon firing tables live in [`../research/ww
 
 ## Plan
 
-1. [ ] Extend `AaaEquipmentSpec` / `AaaCatalog` and `game/assets/combat/aaa_catalog.json` with backward-compatible ballistic/fuze/shell-mass/G1 fields for all existing `23` equipment entries (calibrated to [research §2.1](../research/ww2-aaa-fire-control-and-ballistics.md)).
-2. [ ] Implement `AaaBallisticsTable.cs` (ISA $\rho(z)/a(z)$, 13-knot G1 $C_D(M)$, startup RK2 firing-table builder, and wind-compensated inverse solver) + firing-table calibration unit tests against published WW2 ceilings and NavWeaps/TM tables.
-3. [ ] Implement `AaaProjectilePool.cs` and `AaaFuzePolicy.cs` (3-DOF RK2 shell integration, terrain termination, swept-segment OBB direct hits, clockwork fuze scatter, date/theatre-gated Allied VT proximity trigger, and *Zerleger* self-destruct) + `0 B/tick` allocation tests.
-4. [ ] Implement `AaaFragmentationModel.cs` (equatorial $1/r^2$ Poisson fragment sampler + Hopkinson–Cranz blast impulse) and wire heavy detonations + light direct OBB hits into `AaaBatteryModel` (retiring `PendingBurst`, `t = 0` premature `HeavyAirburst`, and the `14 m` hitscan sphere).
-5. [ ] Update `AaaBatteryTests.cs` and add `AaaBallisticsAndFuzeTests.cs` verifying firing-table accuracy, `t = t_burst` event timing, OBB direct-hit dodging during flight time, VT `MissionDate` gates, Poisson $1/r^2$ falloff, determinism, and `0 B/tick`.
+1. [x] Extend `AaaEquipmentSpec` / `AaaCatalog` and `game/assets/combat/aaa_catalog.json` with backward-compatible ballistic/fuze/shell-mass/G1 fields for all existing `23` equipment entries (calibrated to [research §2.1](../research/ww2-aaa-fire-control-and-ballistics.md)).
+2. [x] Implement `AaaBallisticsTable.cs` (ISA $\rho(z)/a(z)$, 13-knot G1 $C_D(M)$, startup RK2 firing-table builder, and wind-compensated inverse solver) + firing-table calibration unit tests against published WW2 ceilings and NavWeaps/TM tables.
+3. [x] Implement `AaaProjectilePool.cs` and `AaaFuzePolicy.cs` (3-DOF RK2 shell integration, terrain termination, swept-segment OBB direct hits, clockwork fuze scatter, date/theatre-gated Allied VT proximity trigger, and *Zerleger* self-destruct) + `0 B/tick` allocation tests.
+4. [x] Implement `AaaFragmentationModel.cs` (equatorial $1/r^2$ Poisson fragment sampler + Hopkinson–Cranz blast impulse) and wire heavy detonations + light direct OBB hits into `AaaBatteryModel` (retiring `PendingBurst`, `t = 0` premature `HeavyAirburst`, and the `14 m` hitscan sphere).
+5. [x] Update `AaaBatteryTests.cs` and add `AaaBallisticsAndFuzeTests.cs` verifying firing-table accuracy, `t = t_burst` event timing, OBB direct-hit dodging during flight time, VT `MissionDate` gates, Poisson $1/r^2$ falloff, determinism, and `0 B/tick`.
 
 ## Acceptance and verification
 
@@ -97,8 +97,9 @@ Quantitative pass thresholds:
 
 ## Remaining work
 
-- All steps `1–5` remain to be implemented.
+- None — all acceptance checks pass; follow-on fire-control director/turret kinematics continue in [Spec 0162](0162-heavy-aaa-fire-control-directors-and-turret-kinematics.md).
 
 ## Changelog
 
+- 2026-12-30 — implemented — Landed ISA+G1 firing tables (`AaaBallisticsTable.cs`), hot/cold 1,024-shell 3-DOF RK2 `AaaProjectilePool.cs` (`<= 0.25 ms/tick`, `0 B/tick`), Allied date/theatre-gated `AaaFuzePolicy.cs`, stochastic $1/r^2$ `AaaFragmentationModel.cs` + `BallisticHitResolver.ApplyDiscreteFragments`, detonation-time `HeavyAirburst`, and `AaaBallisticsAndFuzeTests.cs`.
 - 2026-12-30 — initial draft — Spec 0161 created under accepted [ADR-0069](../adr/0069-realistic-ww2-aaa-fire-control-and-ballistics.md).
