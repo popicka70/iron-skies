@@ -7,7 +7,7 @@ namespace IronSkies.FlightModel.Aircraft;
 /// (ADR-0017 §2, ADR-0020). Preallocated once at construction; all runtime methods
 /// allocate zero bytes and use <see cref="DeterministicMath"/> only.
 /// </summary>
-public sealed class AirframeDamageState
+public sealed partial class AirframeDamageState
 {
     public const int MaxEngines = 4;
     public const int MaxFuelZones = 3; // 0 = main/center, 1 = wing L, 2 = wing R
@@ -15,6 +15,9 @@ public sealed class AirframeDamageState
     private readonly double[] _integrity = new double[AirframePartHierarchy.PartCount];
     private readonly double[] _jammedDeflection = new double[AirframePartHierarchy.PartCount];
     private readonly uint[] _cascadeMasks = new uint[AirframePartHierarchy.PartCount];
+    private readonly double[] _partHoleAreaM2 = new double[AirframePartHierarchy.PartCount];
+    private readonly double[] _partPetalFactor = new double[AirframePartHierarchy.PartCount];
+    private readonly double[] _finHalfIntegrity = new double[2];
     private readonly double[] _engineCoolant = new double[MaxEngines];
     private readonly double[] _engineOil = new double[MaxEngines];
     private readonly double[] _engineCoolantLeak = new double[MaxEngines];
@@ -29,6 +32,10 @@ public sealed class AirframeDamageState
     private readonly double[] _engineFireExposure = new double[MaxEngines];
 
     private int _engineCount = 1;
+    private int _finCount = 1;
+    private double _referenceWingAreaM2 = 22.5;
+    private double _elevatorStickFreeFactor = 1.0;
+    private double _rudderStickFreeFactor = 1.0;
     private double _totalFuelCapacityKg = 450.0;
     private uint _detachedMask;
     private uint _jammedMask;
@@ -61,6 +68,18 @@ public sealed class AirframeDamageState
         {
             _cascadeMasks[i] = masks[i];
         }
+
+        _referenceWingAreaM2 = DeterministicMath.Max(1.0, definition.WingAreaM2);
+        int finVolumes = 0;
+        DamagePartVolume[] volumes = layout.Volumes;
+        for (int i = 0; i < volumes.Length; i++)
+        {
+            if (volumes[i].PartId == AirframePartId.Fin)
+            {
+                finVolumes++;
+            }
+        }
+        _finCount = finVolumes >= 2 ? 2 : 1;
 
         if (definition.FuelTanks is { Length: > 0 } tanks && definition.FuelMassKg > 0.0)
         {
@@ -210,7 +229,13 @@ public sealed class AirframeDamageState
         {
             _integrity[i] = 1.0;
             _jammedDeflection[i] = 0.0;
+            _partHoleAreaM2[i] = 0.0;
+            _partPetalFactor[i] = 1.0;
         }
+        _finHalfIntegrity[0] = 1.0;
+        _finHalfIntegrity[1] = 1.0;
+        _elevatorStickFreeFactor = 1.0;
+        _rudderStickFreeFactor = 1.0;
         for (int e = 0; e < MaxEngines; e++)
         {
             _engineCoolant[e] = 1.0;
@@ -270,35 +295,10 @@ public sealed class AirframeDamageState
         {
             return 0.0;
         }
+        double integrity = part == AirframePartId.Fin ? EffectiveFinIntegrity() : _integrity[(int)part];
         return IsJammed(part)
-            ? 0.25 * _integrity[(int)part]
-            : _integrity[(int)part];
-    }
-
-    public double ParasiteDragIncrement()
-    {
-        double cd = 0.0;
-        for (int i = 0; i < AirframePartHierarchy.PartCount; i++)
-        {
-            var id = (AirframePartId)i;
-            bool structuralPanel = id is AirframePartId.WingInnerL or AirframePartId.WingInnerR
-                or AirframePartId.WingOuterL or AirframePartId.WingOuterR
-                or AirframePartId.TailplaneL or AirframePartId.TailplaneR
-                or AirframePartId.Fin or AirframePartId.FuselageRear;
-            if (!structuralPanel)
-            {
-                continue;
-            }
-            if (IsDetached(id))
-            {
-                cd += 0.014;
-            }
-            else if (_integrity[i] < 0.999)
-            {
-                cd += 0.008 * (1.0 - _integrity[i]);
-            }
-        }
-        return DeterministicMath.Clamp(cd, 0.0, 0.12);
+            ? 0.25 * integrity
+            : integrity;
     }
 
     public double ZoneFire(int zone) =>
@@ -360,7 +360,10 @@ public sealed class AirframeDamageState
         return m;
     }
 
-    public void DamagePart(AirframePartId part, double amount)
+    public void DamagePart(AirframePartId part, double amount) =>
+        DamagePart(part, amount, holeAreaM2: -1.0, petalFactor: 1.6);
+
+    public void DamagePart(AirframePartId part, double amount, double holeAreaM2, double petalFactor)
     {
         if (amount <= 0.0 || IsDetached(part))
         {
@@ -368,10 +371,23 @@ public sealed class AirframeDamageState
         }
 
         int idx = (int)part;
-        double next = DeterministicMath.Clamp(_integrity[idx] - amount, 0.0, 1.0);
-        if (next != _integrity[idx])
+        double prev = _integrity[idx];
+        double next = DeterministicMath.Clamp(prev - amount, 0.0, 1.0);
+        double inferredHole = holeAreaM2 >= 0.0 ? holeAreaM2 : NominalPartAreaM2(part) * amount;
+        if (inferredHole > 0.0)
+        {
+            RecordSkinPerforation(part, inferredHole, petalFactor);
+        }
+
+        if (next != prev)
         {
             _integrity[idx] = next;
+            if (part == AirframePartId.Fin && _finCount >= 2 && prev > 1e-6)
+            {
+                double ratio = next / prev;
+                _finHalfIntegrity[0] = DeterministicMath.Clamp(_finHalfIntegrity[0] * ratio, 0.0, 1.0);
+                _finHalfIntegrity[1] = DeterministicMath.Clamp(_finHalfIntegrity[1] * ratio, 0.0, 1.0);
+            }
             _revision++;
         }
 
@@ -416,6 +432,11 @@ public sealed class AirframeDamageState
             {
                 _integrity[i] = 0.0;
             }
+        }
+        if ((added & AirframePartHierarchy.Mask(AirframePartId.Fin)) != 0u)
+        {
+            _finHalfIntegrity[0] = 0.0;
+            _finHalfIntegrity[1] = 0.0;
         }
         _revision++;
     }
@@ -849,6 +870,8 @@ public sealed class AirframeDamageState
                 _integrity[i * 2 + 1] = 0.0;
             }
         }
+        _finHalfIntegrity[0] = _integrity[(int)AirframePartId.Fin];
+        _finHalfIntegrity[1] = _integrity[(int)AirframePartId.Fin];
 
         for (int e = 0; e < _engineCount && e < engineFluidBytes4.Length; e++)
         {
