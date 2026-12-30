@@ -529,4 +529,38 @@ public static partial class FleetExhaustAndPropModel
                 return false;
         }
     }
+
+    /// <summary>Exterior LOD visibility distances shared across LOD0, LOD1, LOD2, and propeller discs.</summary>
+    public const float Lod0VisibilityEndM = 160.0f;
+    public const float Lod1VisibilityBeginM = 140.0f;
+    public const float Lod1VisibilityEndM = 520.0f;
+    public const float Lod2VisibilityBeginM = 500.0f;
+    public const float Lod2VisibilityEndM = 1700.0f;
+    public const float PropDiscVisibilityBeginM = 0.0f;
+    public const float PropDiscVisibilityEndM = Lod2VisibilityEndM;
+
+    /// <summary>Canonical contract node names for aircraft propellers in engine order.</summary>
+    public static readonly string[] PropellerContractNames =
+    {
+        "Propeller", "PropellerL", "PropellerR",
+        "PropellerL1", "PropellerR1", "PropellerL2", "PropellerR2",
+    };
+
+    /// <summary>
+    /// Returns true when solid propeller blade child meshes under a <c>Propeller*</c> node
+    /// are hidden separately from their spinner/hub parent at high RPM (all propeller aircraft
+    /// except <c>spitfire-mk9</c>, whose <c>Propeller</c> node contains only <c>PropBlade0..3</c>).
+    /// </summary>
+    public static bool ShouldHidePropellerBladesSeparateFromHub(string aircraftId, bool isDirectThrust) =>
+        !isDirectThrust && !string.Equals(aircraftId, "spitfire-mk9", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Returns the far visibility range for a mesh parented under LOD0 (<c>_model</c>):
+    /// runtime <c>PropDisc_*</c> motion-blur discs stay visible through LOD1 and LOD2 so distant
+    /// aircraft keep spinning blurred propellers instead of vanishing at the 160 m LOD0 cutoff.
+    /// </summary>
+    public static float ResolveLod0MeshVisibilityEndM(string nodeName) =>
+        !string.IsNullOrEmpty(nodeName) && nodeName.StartsWith("PropDisc_", StringComparison.Ordinal)
+            ? PropDiscVisibilityEndM
+            : Lod0VisibilityEndM;
 }

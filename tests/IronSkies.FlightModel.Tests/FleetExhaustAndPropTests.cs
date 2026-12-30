@@ -385,4 +385,66 @@ public class FleetExhaustAndPropTests
         long after = GC.GetAllocatedBytesForCurrentThread();
         Assert.Equal(0L, after - before);
     }
+
+    [Fact]
+    public void DistantLodPropDiscVisibilitySpansLod0ThroughLod2AndClassifiesBladesAcrossFleet()
+    {
+        // PropDisc_* must never fade out at the 160 m LOD0 cutoff: it must span all the way to LOD2 end.
+        Assert.Equal(0.0f, FleetExhaustAndPropModel.PropDiscVisibilityBeginM);
+        Assert.Equal(FleetExhaustAndPropModel.Lod2VisibilityEndM, FleetExhaustAndPropModel.PropDiscVisibilityEndM);
+        Assert.True(FleetExhaustAndPropModel.PropDiscVisibilityEndM > FleetExhaustAndPropModel.Lod1VisibilityEndM);
+        Assert.True(FleetExhaustAndPropModel.Lod1VisibilityBeginM < FleetExhaustAndPropModel.Lod0VisibilityEndM);
+        Assert.True(FleetExhaustAndPropModel.Lod2VisibilityBeginM < FleetExhaustAndPropModel.Lod1VisibilityEndM);
+
+        foreach (string propName in FleetExhaustAndPropModel.PropellerContractNames)
+        {
+            Assert.Equal(
+                FleetExhaustAndPropModel.Lod2VisibilityEndM,
+                FleetExhaustAndPropModel.ResolveLod0MeshVisibilityEndM($"PropDisc_{propName}"));
+            Assert.Equal(
+                FleetExhaustAndPropModel.Lod0VisibilityEndM,
+                FleetExhaustAndPropModel.ResolveLod0MeshVisibilityEndM(propName));
+        }
+
+        Assert.Equal(
+            FleetExhaustAndPropModel.Lod0VisibilityEndM,
+            FleetExhaustAndPropModel.ResolveLod0MeshVisibilityEndM("FuselageFront"));
+        Assert.Equal(
+            FleetExhaustAndPropModel.Lod0VisibilityEndM,
+            FleetExhaustAndPropModel.ResolveLod0MeshVisibilityEndM("PropellerBlades"));
+
+        // Blade-vs-hub separation across all 47 aircraft: 42 prop aircraft hide blade children separately,
+        // spitfire-mk9 hides Propeller (blades-only parent), and 4 jets/rockets keep compressor/generator intact.
+        int separateCount = 0;
+        foreach (string id in FleetExhaustAndPropModel.All26Aircraft)
+        {
+            bool isDirect = FleetExhaustAndPropModel.IsDirectThrustAircraft(id);
+            bool separate = FleetExhaustAndPropModel.ShouldHidePropellerBladesSeparateFromHub(id, isDirect);
+            if (isDirect || id == "spitfire-mk9")
+            {
+                Assert.False(separate, $"{id} must not hide child blades separately");
+            }
+            else
+            {
+                Assert.True(separate, $"{id} must hide child blades separately while keeping hub/spinner visible");
+                separateCount++;
+            }
+        }
+        Assert.Equal(42, separateCount);
+
+        // Verify representative blade vs spinner/hub names across fleet variants.
+        Assert.True(FleetExhaustAndPropModel.IsPropellerBladeNodeName("PropellerBlades"));
+        Assert.True(FleetExhaustAndPropModel.IsPropellerBladeNodeName("PropellerBladesCuffsL1"));
+        Assert.True(FleetExhaustAndPropModel.IsPropellerBladeNodeName("PropellerBladesTipsR"));
+        Assert.True(FleetExhaustAndPropModel.IsPropellerBladeNodeName("PropBlade0"));
+        Assert.True(FleetExhaustAndPropModel.IsPropellerBladeNodeName("PropBladesCuffL0"));
+        Assert.True(FleetExhaustAndPropModel.IsPropellerBladeNodeName("PropellerTipsL"));
+        Assert.False(FleetExhaustAndPropModel.IsPropellerBladeNodeName("PropellerSpinnerL"));
+        Assert.False(FleetExhaustAndPropModel.IsPropellerBladeNodeName("PropellerHubDomeL"));
+        Assert.False(FleetExhaustAndPropModel.IsPropellerBladeNodeName("PropellerRoot"));
+        Assert.False(FleetExhaustAndPropModel.IsPropellerBladeNodeName("CoolingFan"));
+        Assert.False(FleetExhaustAndPropModel.IsPropellerBladeNodeName("PropCollar0"));
+        Assert.False(FleetExhaustAndPropModel.IsPropellerBladeNodeName("SpinnerSpiralL"));
+        Assert.False(FleetExhaustAndPropModel.IsPropellerBladeNodeName("CompressorL"));
+    }
 }

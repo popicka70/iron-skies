@@ -202,6 +202,64 @@ class AircraftModelIntegrityTests(unittest.TestCase):
             "run python3 tools/aircraft_texture_import.py, then import again",
         )
 
+    def test_all_aircraft_lods_preserve_propeller_contract_and_blade_nodes(self) -> None:
+        """LOD1 and LOD2 must carry the same Propeller* nodes and blade children as LOD0 so
+        AircraftVisual can hide blades and spin hubs across all LODs without frozen distant props."""
+        prop_names = {
+            "Propeller", "PropellerL", "PropellerR",
+            "PropellerL1", "PropellerR1", "PropellerL2", "PropellerR2",
+        }
+        direct_thrust = {"ar234-b2", "ho229-v3", "me262-a1a", "me163-b1a"}
+
+        def extract_props(glb_path: Path) -> dict[str, tuple[list[float], list[str]]]:
+            gltf, _ = _read_glb_chunks(glb_path)
+            nodes = gltf.get("nodes", [])
+            out: dict[str, tuple[list[float], list[str]]] = {}
+            for node in nodes:
+                name = node.get("name", "")
+                if name in prop_names:
+                    children = sorted(nodes[c].get("name", "") for c in node.get("children", []))
+                    out[name] = (node.get("translation", [0.0, 0.0, 0.0]), children)
+            return out
+
+        def is_blade_name(name: str) -> bool:
+            low = name.lower()
+            return "blade" in low or "tip" in low
+
+        failures: list[str] = []
+        for aid in _shipped_aircraft_ids():
+            model_dir = AIRCRAFT_ROOT / aid / "model"
+            lod0_path = model_dir / f"{aid}_lod0.glb"
+            lod0_props = extract_props(lod0_path)
+            if not lod0_props:
+                failures.append(f"{aid}: LOD0 has no Propeller* nodes")
+                continue
+
+            for lod in (1, 2):
+                lod_path = model_dir / f"{aid}_lod{lod}.glb"
+                if not lod_path.is_file():
+                    failures.append(f"{aid}: missing {lod_path.name}")
+                    continue
+                lod_props = extract_props(lod_path)
+                if set(lod_props.keys()) != set(lod0_props.keys()):
+                    failures.append(
+                        f"{aid} LOD{lod}: Propeller* mismatch {sorted(lod_props)} vs LOD0 {sorted(lod0_props)}"
+                    )
+                    continue
+                for pname, (t0, ch0) in lod0_props.items():
+                    t_lod, ch_lod = lod_props[pname]
+                    if ch_lod != ch0:
+                        failures.append(f"{aid} LOD{lod} {pname}: children {ch_lod} != LOD0 {ch0}")
+                    if any(abs(a - b) > 1e-3 for a, b in zip(t0, t_lod)):
+                        failures.append(f"{aid} LOD{lod} {pname}: translation {t_lod} != LOD0 {t0}")
+                    if aid not in direct_thrust and aid != "spitfire-mk9":
+                        if not any(is_blade_name(c) for c in ch_lod):
+                            failures.append(
+                                f"{aid} LOD{lod} {pname}: no blade child matched by blade/tip in {ch_lod}"
+                            )
+
+        self.assertEqual(failures, [], "Multi-LOD propeller parity failures:\n  " + "\n  ".join(failures))
+
 
 if __name__ == "__main__":
     unittest.main()

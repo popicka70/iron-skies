@@ -524,18 +524,26 @@ public sealed partial class AircraftVisual : Node3D
         // are Propeller (single), PropellerL then PropellerR (twins), etc.
         float tipVapour = _spitfireCombatFx?.LastPropTipVapour ?? 0.0f;
         float cockpitViewParam = _cockpitView ? 1.0f : 0.0f;
-        for (int i = 0; i < _propellers.Count; i++)
+        int engineCount = _propellers.Count;
+        for (int i = 0; i < engineCount; i++)
         {
             AirframePartId propPart = (AirframePartId)((int)AirframePartId.Propeller0 + Math.Min(i, 3));
             if (IsDamagePartDetached(propPart))
             {
-                _propellers[i].Visible = false;
+                for (int r = 0; r < _lodPropellerRigs.Count; r++)
+                {
+                    if (_lodPropellerRigs[r].Propellers[i] is { } detachedProp)
+                    {
+                        detachedProp.Visible = false;
+                    }
+                }
                 if (i < _propDiscs.Count)
                 {
                     _propDiscs[i].Visible = false;
                 }
                 continue;
             }
+
             double rpm = i switch
             {
                 0 => rpm0,
@@ -545,43 +553,88 @@ public sealed partial class AircraftVisual : Node3D
             };
             float spinSign = (_propBlurProfile.CounterRotatingPortEngine && i == 0) ? -1.0f : 1.0f;
             float rpmFraction = (float)(rpm / 3000.0);
-            _propellers[i].RotateZ(spinSign * rpmFraction * 90.0f * (float)delta);
-            if (i < _propDiscs.Count)
+            float spinStepRad = spinSign * rpmFraction * 90.0f * (float)delta;
+            bool advanceSpin = spinStepRad != 0.0f && float.IsFinite(spinStepRad);
+            float spinAngle = 0.0f;
+            if (advanceSpin && i < _propSpinAngles.Length)
             {
-                if (_useShowcasePropBlur && i < _propBlurMaterials.Count)
+                spinAngle = (_propSpinAngles[i] + spinStepRad) % MathF.Tau;
+                if (spinAngle < 0.0f)
                 {
-                    FleetExhaustAndPropModel.PropBlurUpdate propUpdate = FleetExhaustAndPropModel.StepPropBlur(
-                        _aircraftId, in _propBlurProfile, i, rpm, delta, _propBlurPhases[i]);
-                    _propDiscs[i].Visible = propUpdate.DiscVisible;
-                    if (i < _propBladeGroups.Count && _propBladeGroups[i].Length > 0)
+                    spinAngle += MathF.Tau;
+                }
+                _propSpinAngles[i] = spinAngle;
+            }
+
+            bool hasDisc = i < _propDiscs.Count;
+            bool useShowcaseBlur = hasDisc && _useShowcasePropBlur && i < _propBlurMaterials.Count;
+            bool bladesVisible = true;
+            if (useShowcaseBlur)
+            {
+                FleetExhaustAndPropModel.PropBlurUpdate propUpdate = FleetExhaustAndPropModel.StepPropBlur(
+                    _aircraftId, in _propBlurProfile, i, rpm, delta, _propBlurPhases[i]);
+                _propDiscs[i].Visible = propUpdate.DiscVisible;
+                bladesVisible = propUpdate.BladesVisible;
+
+                if (propUpdate.DiscVisible)
+                {
+                    _propBlurPhases[i] = propUpdate.SpinPhaseRad;
+                    ShaderMaterial mat = _propBlurMaterials[i];
+                    mat.SetShaderParameter(PropBlurRpmNorm, propUpdate.RpmNorm);
+                    mat.SetShaderParameter(PropBlurSpinPhase, propUpdate.SpinPhaseRad);
+                    mat.SetShaderParameter(PropBlurCockpitView, cockpitViewParam);
+                    mat.SetShaderParameter(PropBlurTipVapour, tipVapour);
+                }
+            }
+            else if (hasDisc)
+            {
+                bool discVisible = rpm > 350.0;
+                _propDiscs[i].Visible = discVisible;
+                bladesVisible = !HasActiveHeroCockpit || !discVisible;
+            }
+
+            // Apply spin and blade-hiding across LOD0, LOD1, and LOD2 in lockstep so distant
+            // aircraft never expose frozen solid LOD1/LOD2 blades after LOD0 fades at 160 m.
+            for (int r = 0; r < _lodPropellerRigs.Count; r++)
+            {
+                LodPropellerRig rig = _lodPropellerRigs[r];
+                if (rig.Propellers[i] is not { } propNode)
+                {
+                    continue;
+                }
+
+                if (advanceSpin)
+                {
+                    if (i < _propSpinAngles.Length)
                     {
-                        // Hide only the rotating blade meshes so spinners, hub domes, and cooling fans stay visible.
-                        Node3D[] blades = _propBladeGroups[i];
-                        for (int b = 0; b < blades.Length; b++)
-                        {
-                            blades[b].Visible = propUpdate.BladesVisible;
-                        }
-                        _propellers[i].Visible = true;
+                        propNode.Rotation = new Vector3(0.0f, 0.0f, spinAngle);
                     }
                     else
                     {
-                        _propellers[i].Visible = propUpdate.BladesVisible;
-                    }
-
-                    if (propUpdate.DiscVisible)
-                    {
-                        _propBlurPhases[i] = propUpdate.SpinPhaseRad;
-                        ShaderMaterial mat = _propBlurMaterials[i];
-                        mat.SetShaderParameter(PropBlurRpmNorm, propUpdate.RpmNorm);
-                        mat.SetShaderParameter(PropBlurSpinPhase, propUpdate.SpinPhaseRad);
-                        mat.SetShaderParameter(PropBlurCockpitView, cockpitViewParam);
-                        mat.SetShaderParameter(PropBlurTipVapour, tipVapour);
+                        propNode.RotateZ(spinStepRad);
                     }
                 }
-                else
+
+                if (useShowcaseBlur)
                 {
-                    _propDiscs[i].Visible = rpm > 350.0;
-                    _propellers[i].Visible = !HasActiveHeroCockpit || !_propDiscs[i].Visible;
+                    Node3D[] blades = rig.BladeGroups[i];
+                    if (blades.Length > 0)
+                    {
+                        // Hide only the rotating blade meshes so spinners, hub domes, and cooling fans stay visible.
+                        for (int b = 0; b < blades.Length; b++)
+                        {
+                            blades[b].Visible = bladesVisible;
+                        }
+                        propNode.Visible = true;
+                    }
+                    else
+                    {
+                        propNode.Visible = bladesVisible;
+                    }
+                }
+                else if (hasDisc)
+                {
+                    propNode.Visible = bladesVisible;
                 }
             }
         }
