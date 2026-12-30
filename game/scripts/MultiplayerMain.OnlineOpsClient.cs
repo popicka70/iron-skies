@@ -350,6 +350,7 @@ public sealed partial class MultiplayerMain : Node3D
         _hasWelcome = false;
         _snapshotHistory.Clear();
         _lastSnapshotTick = 0;
+        _hasLastSnapshotTick = false;
         _pendingSnapshotPacket = null;
         ResetLocalPredictionState();
         _mpCrewConfiguredSim = null;
@@ -414,6 +415,7 @@ public sealed partial class MultiplayerMain : Node3D
         _hasWelcome = false;
         _snapshotHistory.Clear();
         _lastSnapshotTick = 0;
+        _hasLastSnapshotTick = false;
         _pendingSnapshotPacket = null;
         ResetLocalPredictionState();
         _mpCrewConfiguredSim = null;

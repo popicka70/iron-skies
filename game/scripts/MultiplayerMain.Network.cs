@@ -371,6 +371,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         _snapshotHistory.Clear();
         _lastSnapshotTick = 0;
+        _hasLastSnapshotTick = false;
         _client?.ResetSystemsInputState();
         ResetLocalPredictionState();
         ResetRenderPoseTrackToCurrent();
@@ -500,9 +501,13 @@ public sealed partial class MultiplayerMain : Node3D
 
         void Accept(NetSnapshot snapshot, bool delta)
         {
+            if (_hasLastSnapshotTick && snapshot.Tick <= _lastSnapshotTick)
+            {
+                return;
+            }
             if (_globe)
             {
-                if (snapshot.SelfId != _localId || _snapshotCount > 0 && snapshot.Tick <= _lastSnapshotTick)
+                if (snapshot.SelfId != _localId)
                     return;
                 GlobeNetProtocol.ReadEntitiesInto(wire, packet.Length, snapshot.Anchor, _netEntitiesScratch);
                 bool hasRemoteRound = false;
@@ -569,6 +574,7 @@ public sealed partial class MultiplayerMain : Node3D
     {
         _snapshotCount++;
         _lastSnapshotTick = snapshot.Tick;
+        _hasLastSnapshotTick = true;
         CorrectWeatherTime(snapshot.Tick);
         _snapshotHistory[snapshot.Tick] = snapshot;
         if (_snapshotHistory.Count > 90)
@@ -920,12 +926,15 @@ public sealed partial class MultiplayerMain : Node3D
             AircraftDefinition? remoteDef = _definitions.Length > 0
                 ? _definitions[Math.Clamp((int)remote.AircraftType, 0, _definitions.Length - 1)]
                 : null;
+            Vec3 remoteSimVel = remote.Interpolator.EstimatedVelocity.LengthSquared > 1e-4
+                ? remote.Interpolator.EstimatedVelocity
+                : remote.Motion.Velocity;
             Vector3 remoteVelWorld = Vector3.Zero;
             if (remoteDef is not null)
             {
                 remoteVelWorld = _renderOrigin.Globe is { } velGlobe
-                    ? velGlobe.EcefVector(remote.Motion.Velocity)
-                    : SimBridge.ToGodot(remote.Motion.Velocity);
+                    ? velGlobe.EcefVector(remoteSimVel)
+                    : SimBridge.ToGodot(remoteSimVel);
                 _remoteCallbackDef = remoteDef;
                 _remoteCallbackVelWorld = remoteVelWorld;
                 visual.UpdateRemoteCombatFx(
@@ -943,7 +952,7 @@ public sealed partial class MultiplayerMain : Node3D
                 if (_renderOrigin.Globe is { } dmgGlobe)
                 {
                     Vec3 localPos = dmgGlobe.GridAt(GlobeGeodesy.FromEcef(position));
-                    Vec3 localVel = SimBridge.ToSim(dmgGlobe.EcefVector(remote.Motion.Velocity));
+                    Vec3 localVel = SimBridge.ToSim(dmgGlobe.EcefVector(remoteSimVel));
                     Quat localOri = EcefOrientationToEnuQuat(dmgGlobe, orientation);
                     visual.UpdateRemoteAirframeDamage(
                         remote.AirframeDamage, localPos, localOri, localVel, delta);
@@ -951,12 +960,12 @@ public sealed partial class MultiplayerMain : Node3D
                 else
                 {
                     visual.UpdateRemoteAirframeDamage(
-                        remote.AirframeDamage, position, orientation, remote.Motion.Velocity, delta);
+                        remote.AirframeDamage, position, orientation, remoteSimVel, delta);
                 }
             }
             if (_fleetContrails is not null && remoteDef is not null)
             {
-                double speedMs = remote.Current.Velocity.Length;
+                double speedMs = remoteSimVel.Length;
                 _fleetContrails.UpdateRemoteAircraft(
                     remoteDef, position, orientation, speedMs, rpm, onGround: false, visual, _renderOrigin);
             }
@@ -997,7 +1006,7 @@ public sealed partial class MultiplayerMain : Node3D
                         remoteDef,
                         remote.AirframeDamage,
                         remoteVelWorld,
-                        remote.Current.Velocity.Length,
+                        remoteSimVel.Length,
                         delta,
                         GetOrCreateRemoteHitboxLayout(remoteDef),
                         engine,

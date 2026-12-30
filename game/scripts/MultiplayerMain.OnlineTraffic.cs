@@ -25,7 +25,6 @@ public sealed partial class MultiplayerMain : Node3D
     private const int MaxOnlineTrafficProxies = 512;
     private const int MaxOnlineAirProxies = 128;
     private const double OnlineTrafficLogIntervalSec = 5.0;
-    private const double OnlineTrafficMaxExtrapolationSec = 1.5;
     private const double OnlineTrafficGroundCacheHysteresisSq = 16.0; // >= 4 m horizontal move
 
     private struct OnlineTrafficProxy
@@ -39,7 +38,7 @@ public sealed partial class MultiplayerMain : Node3D
         public ushort AliveMask, DamageSummary;
         public double EastM, NorthM, AltitudeM, AnchorEastM, AnchorNorthM, TargetEastM, TargetNorthM, TargetAltitudeM;
         public double CachedGroundEastM, CachedGroundNorthM, CachedGroundZ;
-        public double HeadingRad, SpeedMs, DepthM, AgeSinceDeltaS; // HeadingRad: compass azimuth (0=N, +pi/2=E)
+        public double HeadingRad, VisualHeadingRad, SpeedMs, DepthM, AgeSinceDeltaS; // HeadingRad: compass azimuth (0=N, +pi/2=E)
         public float Fire01;
     }
 
@@ -111,22 +110,32 @@ public sealed partial class MultiplayerMain : Node3D
 
             if (_onlineTrafficSlotById32.TryGetValue(e.ActorId32, out int existingSlot))
             {
-                // Re-spawn on corridor turnaround (HeadingRev++) or pre-ack repeat: snap cleanly and reset ProgressDm base.
+                // Snap on corridor turnaround (HeadingRev++) or large jumps; pre-ack repeats along the
+                // same course update target smoothly so flying air proxies never visibly step backward.
                 ref OnlineTrafficProxy p = ref _onlineTrafficPool[existingSlot];
+                bool snap = OnlineTrafficProxyMotion.ShouldSnapOnSpawnRepeat(
+                    p.EastM, p.NorthM, p.HeadingRad, e.EastMeters, e.NorthMeters, headingRad);
                 p.RouteId = e.RouteId;
                 p.Flags = e.Flags;
                 p.AliveMask = e.AliveMask;
                 p.DamageSummary = e.DamageSummary;
-                p.EastM = p.AnchorEastM = p.TargetEastM = e.EastMeters;
-                p.NorthM = p.AnchorNorthM = p.TargetNorthM = e.NorthMeters;
-                p.AltitudeM = p.TargetAltitudeM = e.AltitudeMeters;
+                p.AnchorEastM = p.TargetEastM = e.EastMeters;
+                p.AnchorNorthM = p.TargetNorthM = e.NorthMeters;
+                p.TargetAltitudeM = e.AltitudeMeters;
                 p.HeadingRad = headingRad;
                 p.SpeedMs = speedMs;
                 p.AgeSinceDeltaS = 0.0;
                 p.HasLastProgressDm = false;
-                p.HasCachedGroundZ = false;
                 p.Dead = dead;
-                SnapDomainVisualAfterRespawn(ref p);
+                if (snap)
+                {
+                    p.EastM = e.EastMeters;
+                    p.NorthM = e.NorthMeters;
+                    p.AltitudeM = e.AltitudeMeters;
+                    p.VisualHeadingRad = headingRad;
+                    p.HasCachedGroundZ = false;
+                    SnapDomainVisualAfterRespawn(ref p);
+                }
                 continue;
             }
 
@@ -142,7 +151,7 @@ public sealed partial class MultiplayerMain : Node3D
                 EastM = e.EastMeters, NorthM = e.NorthMeters, AltitudeM = e.AltitudeMeters,
                 AnchorEastM = e.EastMeters, AnchorNorthM = e.NorthMeters,
                 TargetEastM = e.EastMeters, TargetNorthM = e.NorthMeters, TargetAltitudeM = e.AltitudeMeters,
-                HeadingRad = headingRad, SpeedMs = speedMs, Dead = dead,
+                HeadingRad = headingRad, VisualHeadingRad = headingRad, SpeedMs = speedMs, Dead = dead,
             };
             SpawnDomainVisual(ref _onlineTrafficPool[slot]);
         }
@@ -273,7 +282,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
         else if (!p.Dead && p.SpeedMs > 0.05 && p.AgeSinceDeltaS > 0.0)
         {
-            double initStep = p.SpeedMs * Math.Min(p.AgeSinceDeltaS, OnlineTrafficMaxExtrapolationSec);
+            double initStep = p.SpeedMs * OnlineTrafficProxyMotion.EffectiveLeadSeconds(p.Domain, p.AgeSinceDeltaS);
             p.AnchorEastM += Math.Sin(p.HeadingRad) * initStep; p.AnchorNorthM += Math.Cos(p.HeadingRad) * initStep;
         }
         p.TargetEastM = p.AnchorEastM; p.TargetNorthM = p.AnchorNorthM;
@@ -295,7 +304,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
         else if (!p.Dead && !p.Derailed && p.SpeedMs > 0.05 && p.AgeSinceDeltaS > 0.0)
         {
-            double initStep = p.SpeedMs * Math.Min(p.AgeSinceDeltaS, OnlineTrafficMaxExtrapolationSec);
+            double initStep = p.SpeedMs * OnlineTrafficProxyMotion.EffectiveLeadSeconds(p.Domain, p.AgeSinceDeltaS);
             p.AnchorEastM += Math.Sin(p.HeadingRad) * initStep; p.AnchorNorthM += Math.Cos(p.HeadingRad) * initStep;
         }
         p.TargetEastM = p.AnchorEastM; p.TargetNorthM = p.AnchorNorthM;
@@ -318,30 +327,26 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void StepOnlineTrafficProxies(double dt)
     {
-        double blend = 1.0 - Math.Exp(-6.0 * dt);
         for (int i = 0; i < _onlineTrafficActiveCount; i++)
         {
             ref OnlineTrafficProxy p = ref _onlineTrafficPool[_onlineTrafficActiveSlots[i]];
             if (!p.Active) continue;
-            p.AgeSinceDeltaS += dt;
-            if (!p.Dead && !p.Derailed && p.SpeedMs > 0.05)
-            {
-                if (p.Domain is TrafficDomain.Road or TrafficDomain.Rail)
-                {
-                    double leadM = p.SpeedMs * Math.Min(p.AgeSinceDeltaS, OnlineTrafficMaxExtrapolationSec);
-                    p.TargetEastM = p.AnchorEastM + Math.Sin(p.HeadingRad) * leadM;
-                    p.TargetNorthM = p.AnchorNorthM + Math.Cos(p.HeadingRad) * leadM;
-                }
-                else if (p.AgeSinceDeltaS < OnlineTrafficMaxExtrapolationSec)
-                {
-                    double stepM = p.SpeedMs * dt;
-                    p.TargetEastM += Math.Sin(p.HeadingRad) * stepM;
-                    p.TargetNorthM += Math.Cos(p.HeadingRad) * stepM;
-                }
-            }
-            p.EastM += (p.TargetEastM - p.EastM) * blend;
-            p.NorthM += (p.TargetNorthM - p.NorthM) * blend;
-            p.AltitudeM += (p.TargetAltitudeM - p.AltitudeM) * blend;
+            OnlineTrafficProxyMotion.Step(
+                p.Domain,
+                moving: !p.Dead && !p.Derailed,
+                p.SpeedMs,
+                p.HeadingRad,
+                dt,
+                p.AnchorEastM,
+                p.AnchorNorthM,
+                ref p.AgeSinceDeltaS,
+                ref p.TargetEastM,
+                ref p.TargetNorthM,
+                p.TargetAltitudeM,
+                ref p.EastM,
+                ref p.NorthM,
+                ref p.AltitudeM,
+                ref p.VisualHeadingRad);
         }
     }
 
@@ -588,7 +593,7 @@ public sealed partial class MultiplayerMain : Node3D
         MaritimeVesselRenderer.ComputeLocalFrame(
             globe, p.EastM, p.NorthM, p.AltitudeM, _renderOrigin.East, _renderOrigin.North, globeAnchor,
             out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
-        Basis basis = RailDamageVisual.ComputeTangentBasis(eastAxis, northAxis, upAxis, (float)(Math.PI * 0.5 - p.HeadingRad));
+        Basis basis = RailDamageVisual.ComputeTangentBasis(eastAxis, northAxis, upAxis, (float)(Math.PI * 0.5 - p.VisualHeadingRad));
         Color tint = p.Faction switch
         {
             TrafficFaction.Axis => new Color(0.42f, 0.44f, 0.42f, 1.0f),
