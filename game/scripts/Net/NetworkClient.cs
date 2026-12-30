@@ -181,6 +181,29 @@ public sealed partial class NetworkClient : Node
     }
 
     /// <summary>
+    /// Sends one type-15 control frame immediately at an exact 8-substep (30.000 Hz) physics boundary,
+    /// keeping client predicted frames 1-to-1 aligned with the server's <c>SimStepsPerTick = 8</c>
+    /// regardless of render frame rate.
+    /// </summary>
+    public bool SendControlsNow(Controls controls, uint ackTick, out uint sentSequence)
+    {
+        sentSequence = 0;
+        if (!Connected || _multiplayer is null)
+        {
+            return false;
+        }
+
+        _sendTimer = 0.0;
+        LastAckTick = ackTick;
+        controls = ApplyOnlineOpsControlOverride(controls);
+        sentSequence = ++_sequence;
+        var frame = new NetControlFrame(sentSequence, ackTick, controls);
+        byte[] data = NetProtocol.EncodeInputBrakes(frame);
+        _multiplayer.SendBytes(data, 1, MultiplayerPeer.TransferModeEnum.Unreliable, 1);
+        return true;
+    }
+
+    /// <summary>
     /// Sends the standalone Spec 0061 bombing-control frame (<see cref="BombingNetProtocol.TypeInputBombing"/> = 30)
     /// alongside legacy type-15 frames. Server remains authoritative for store release and bay interlocks.
     /// </summary>

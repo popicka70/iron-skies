@@ -27,14 +27,18 @@ public sealed partial class CombatVisual : Node3D
     /// </summary>
     internal double RenderTimeOffsetSeconds { get; set; }
     private long _lastOriginEpoch = -1;
-    private NetGlobeEntity[] _netEntities = [];
+    private readonly List<NetGlobeEntity> _netEntities = new(64);
     private double _netAge;
     private MultiMesh? _netStores;
     private byte _netLocalPlayer;
 
-    internal void SetNetEntities(NetGlobeEntity[] entities, byte localPlayer)
+    internal void SetNetEntities(IReadOnlyList<NetGlobeEntity> entities, byte localPlayer)
     {
-        _netEntities = entities;
+        _netEntities.Clear();
+        for (int i = 0; i < entities.Count; i++)
+        {
+            _netEntities.Add(entities[i]);
+        }
         _netLocalPlayer = localPlayer;
         _netAge = 0;
     }

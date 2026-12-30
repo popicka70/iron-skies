@@ -295,7 +295,8 @@ public sealed partial class Airfield : Node3D
         (Texture2D? Texture, Vector4 Rect)? terrainOrtho = null,
         Func<WeatherPreset?>? weatherProvider = null,
         bool enableProps = true,
-        GlobeRender? globe = null)
+        GlobeRender? globe = null,
+        bool streaming = false)
     {
         _placement = placement;
         _drapeGlobe = globe;
@@ -337,11 +338,17 @@ public sealed partial class Airfield : Node3D
             yield return step;
         }
 
-        BuildStructures(map, active, bays);
+        foreach (object? step in BuildStructuresSteps(map, active, bays, streaming))
+        {
+            yield return step;
+        }
         yield return null;
         if (enableProps)
         {
-            BuildProceduralProps(map, active, bays);
+            foreach (object? step in BuildProceduralPropsSteps(map, active, bays, streaming))
+            {
+                yield return step;
+            }
             yield return null;
         }
         BuildNightLighting(map, active, bays);
@@ -1264,197 +1271,6 @@ public sealed partial class Airfield : Node3D
             (float)-(north - _placement.CenterNorth)));
     }
 
-    private void BuildStructures(ITerrainSource map, AirfieldSurfaceProfile profile, ApronBay[] bays)
-    {
-        EnsureShadowTextures();
-        EnsureDispersalPadTextures();
-        IReadOnlyList<AirfieldPlacement> placements = AirfieldStructureLayout.PlacementsFor(profile);
-        var grouped = new Dictionary<string, List<(AirfieldPlacement Placement, Transform3D Transform)>>(
-            StringComparer.OrdinalIgnoreCase);
-
-        Func<double, double, double> heightAt = (e, n) => VisualGroundHeightAt(map, bays, e, n);
-        double headingDeg = _placement.GridHeadingRad * (180.0 / System.Math.PI);
-        int shadowDecals = 0;
-
-        foreach (AirfieldPlacement p in placements)
-        {
-            if (!AirfieldStructureLayout.Catalog.TryGetValue(p.ModelId, out AirfieldModelSpec? spec))
-            {
-                continue;
-            }
-
-            if (!AirfieldStructureLayout.IsClearOfSecondaryRunways(
-                in _placement, p.EastOffset, p.Along, spec.HalfWidthMeters, spec.HalfLengthMeters, p.YawDeg))
-            {
-                continue;
-            }
-
-            (double east, double north) = LocalToWorld(p.EastOffset, p.Along);
-            double worldYawDeg = p.YawDeg - headingDeg;
-            AirfieldSeatingResult seat = AirfieldStructureLayout.ComputeSeating(
-                heightAt, east, north, worldYawDeg, spec);
-            Transform3D xform = BuildPlacementTransform(
-                east - _placement.CenterEast, north - _placement.CenterNorth, worldYawDeg, seat);
-
-            if (!grouped.TryGetValue(p.ModelId, out var list))
-            {
-                list = new List<(AirfieldPlacement, Transform3D)>();
-                grouped[p.ModelId] = list;
-            }
-
-            list.Add((p, xform));
-
-            if (spec.ContactShadowOpacity > 0.0f)
-            {
-                shadowDecals += AddContactShadows(p, spec, xform);
-            }
-
-            if (string.Equals(p.ModelId, "raf-windsock", StringComparison.OrdinalIgnoreCase))
-            {
-                AddAnimatedWindsock(p, xform, worldYawDeg, spec.VisibilityRangeEndMeters);
-            }
-        }
-
-        int loadedModels = 0;
-        int placedInstances = 0;
-        foreach (KeyValuePair<string, List<(AirfieldPlacement Placement, Transform3D Transform)>> pair in grouped)
-        {
-            string modelId = pair.Key;
-            AirfieldModelSpec spec = AirfieldStructureLayout.Catalog[modelId];
-            Mesh? mesh = LoadModelMesh(modelId);
-            if (mesh is null)
-            {
-                continue;
-            }
-
-            loadedModels++;
-            var items = pair.Value;
-            placedInstances += items.Count;
-            GeometryInstance3D.ShadowCastingSetting shadowMode = spec.CastShadows
-                ? GeometryInstance3D.ShadowCastingSetting.On
-                : GeometryInstance3D.ShadowCastingSetting.Off;
-
-            if (items.Count == 1)
-            {
-                AddChild(new MeshInstance3D
-                {
-                    Name = $"Airfield_{items[0].Placement.Tag}",
-                    Mesh = mesh,
-                    Transform = items[0].Transform,
-                    CastShadow = shadowMode,
-                    GIMode = GeometryInstance3D.GIModeEnum.Disabled,
-                    VisibilityRangeEnd = spec.VisibilityRangeEndMeters,
-                });
-            }
-            else
-            {
-                var multi = new MultiMesh
-                {
-                    TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                    InstanceCount = items.Count,
-                    Mesh = mesh,
-                };
-                for (int i = 0; i < items.Count; i++)
-                {
-                    multi.SetInstanceTransform(i, items[i].Transform);
-                }
-
-                AddChild(new MultiMeshInstance3D
-                {
-                    Name = $"AirfieldBatch_{modelId}",
-                    Multimesh = multi,
-                    CastShadow = shadowMode,
-                    GIMode = GeometryInstance3D.GIModeEnum.Disabled,
-                    VisibilityRangeEnd = spec.VisibilityRangeEndMeters,
-                });
-            }
-        }
-
-        AirfieldProfileBudget budget = AirfieldStructureLayout.ComputeBudget(profile);
-        GD.Print($"Airfield structures: {_placement.Id} ({profile.Id}, {placedInstances} objects, {loadedModels} models, " +
-                 $"{budget.TotalTriangles} tris, {budget.BatchedDrawCalls} batched draws, {shadowDecals} contact decals)");
-    }
-
-    private void BuildProceduralProps(ITerrainSource map, AirfieldSurfaceProfile profile, ApronBay[] bays)
-    {
-        IReadOnlyList<AirfieldPropPlacement> planned = AirfieldStructureLayout.PlanProps(
-            profile, _placement.LengthMeters, _placement.WidthMeters, _placement.Id, _placement);
-        if (planned.Count == 0)
-        {
-            return;
-        }
-
-        var grouped = new Dictionary<AirfieldPropKind, (AirfieldSurfaceType Style, List<Transform3D> Transforms)>(7);
-        Func<double, double, double> heightAt = (e, n) => VisualGroundHeightAt(map, bays, e, n);
-        double headingDeg = _placement.GridHeadingRad * (180.0 / System.Math.PI);
-
-        for (int i = 0; i < planned.Count; i++)
-        {
-            AirfieldPropPlacement p = planned[i];
-            if (!AirfieldStructureLayout.PropCatalog.TryGetValue(p.Kind, out AirfieldPropSpec? spec))
-            {
-                continue;
-            }
-
-            (double east, double north) = LocalToWorld(p.EastOffset, p.Along);
-            double worldYawDeg = p.YawDeg - headingDeg;
-            AirfieldSeatingResult seat = AirfieldStructureLayout.ComputePropSeating(
-                heightAt, east, north, worldYawDeg, spec);
-            Transform3D xform = BuildPlacementTransform(
-                east - _placement.CenterEast, north - _placement.CenterNorth, worldYawDeg, seat);
-
-            if (!grouped.TryGetValue(p.Kind, out var bucket))
-            {
-                bucket = (p.SurfaceStyle, new List<Transform3D>(16));
-                grouped[p.Kind] = bucket;
-            }
-
-            bucket.Transforms.Add(xform);
-        }
-
-        ShaderMaterial propMaterial = AirfieldPropMeshes.SharedMaterial;
-        int batchDrawCalls = 0;
-        foreach (var pair in grouped)
-        {
-            AirfieldPropKind kind = pair.Key;
-            var (style, transforms) = pair.Value;
-            if (transforms.Count == 0)
-            {
-                continue;
-            }
-
-            AirfieldPropSpec spec = AirfieldStructureLayout.PropCatalog[kind];
-            ArrayMesh mesh = AirfieldPropMeshes.GetMesh(kind, style);
-            var multi = new MultiMesh
-            {
-                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                InstanceCount = transforms.Count,
-                Mesh = mesh,
-            };
-            for (int i = 0; i < transforms.Count; i++)
-            {
-                multi.SetInstanceTransform(i, transforms[i]);
-            }
-
-            AddChild(new MultiMeshInstance3D
-            {
-                Name = $"AirfieldProps_{kind}",
-                Multimesh = multi,
-                MaterialOverride = propMaterial,
-                CastShadow = spec.CastShadows
-                    ? GeometryInstance3D.ShadowCastingSetting.On
-                    : GeometryInstance3D.ShadowCastingSetting.Off,
-                GIMode = GeometryInstance3D.GIModeEnum.Disabled,
-                VisibilityRangeEnd = spec.VisibilityRangeEndMeters,
-                VisibilityRangeEndMargin = spec.VisibilityRangeEndMarginMeters,
-                VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self,
-            });
-            batchDrawCalls++;
-        }
-
-        GD.Print($"Airfield props: {_placement.Id} ({profile.Id}, {planned.Count} instances in {batchDrawCalls} MultiMesh draws)");
-    }
-
     private void BuildNightLighting(ITerrainSource map, AirfieldSurfaceProfile profile, ApronBay[] bays)
     {
         IReadOnlyList<AirfieldNightLightPlacement> planned = AirfieldNightLightingModel.PlanNightLights(
@@ -1832,24 +1648,7 @@ public sealed partial class Airfield : Node3D
         }
 
         PackedScene? scene = ResourceLoader.Load<PackedScene>(path);
-        Node3D? root = scene?.Instantiate<Node3D>();
-        if (root is null)
-        {
-            GD.PushWarning($"Airfield: could not instantiate {path}");
-            return null;
-        }
-
-        Mesh? found = FindFirstMesh(root);
-        root.Free();
-        if (found is null)
-        {
-            GD.PushWarning($"Airfield: no MeshInstance3D inside {path}");
-            return null;
-        }
-
-        Mesh processed = ApplyAuthoredSurfaceShaders(found);
-        _modelMeshCache[modelId] = processed;
-        return processed;
+        return CacheModelMeshFromScene(modelId, path, scene);
     }
 
     private static Mesh ApplyAuthoredSurfaceShaders(Mesh source)
@@ -2175,172 +1974,7 @@ public sealed partial class Airfield : Node3D
             return;
         }
 
-        const int n = DispersalTexSize;
-        const float padW = 25.5f;
-        const float padL = 28.5f;
-        const float zCenter = -3.2f;
-
-        Image albedoImg = Image.CreateEmpty(n, n, false, Image.Format.Rgba8);
-        Image normalImg = Image.CreateEmpty(n, n, false, Image.Format.Rgb8);
-        Image ormImg = Image.CreateEmpty(n, n, false, Image.Format.Rgba8);
-        var heightField = new float[n * n];
-
-        static float Hash(int ix, int iy, int seed)
-        {
-            uint h = (uint)(ix * 374761393 + iy * 668265263 + seed * 1442695041);
-            h = (h ^ (h >> 13)) * 1274126177u;
-            return ((h ^ (h >> 16)) & 0x00FFFFFFu) / 16777216.0f;
-        }
-
-        static float ValueNoise(float x, float y, int seed)
-        {
-            int ix = (int)MathF.Floor(x);
-            int iy = (int)MathF.Floor(y);
-            float fx = x - ix;
-            float fy = y - iy;
-            float ux = fx * fx * (3.0f - 2.0f * fx);
-            float uy = fy * fy * (3.0f - 2.0f * fy);
-            float a = Hash(ix, iy, seed);
-            float b = Hash(ix + 1, iy, seed);
-            float c = Hash(ix, iy + 1, seed);
-            float d = Hash(ix + 1, iy + 1, seed);
-            return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
-        }
-
-        static float Fbm(float x, float y, int seed)
-        {
-            return 0.54f * ValueNoise(x, y, seed)
-                + 0.30f * ValueNoise(x * 2.07f + 7.3f, y * 2.07f + 3.1f, seed + 19)
-                + 0.16f * ValueNoise(x * 4.19f + 13.7f, y * 4.19f + 11.9f, seed + 47);
-        }
-
-        static float SmoothStep(float e0, float e1, float v)
-        {
-            float t = Math.Clamp((v - e0) / (e1 - e0), 0.0f, 1.0f);
-            return t * t * (3.0f - 2.0f * t);
-        }
-
-        for (int py = 0; py < n; py++)
-        {
-            float v = (py + 0.5f) / n;
-            float z = zCenter + (v - 0.5f) * padL; // +Z = rear wall, -Z = entrance fan
-            for (int px = 0; px < n; px++)
-            {
-                float u = (px + 0.5f) / n;
-                float x = (u - 0.5f) * padW;
-
-                float macro = Fbm(x * 0.22f + 10.0f, z * 0.22f + 10.0f, 1);
-                float mid = Fbm(x * 0.95f + 22.0f, z * 0.95f + 5.0f, 2);
-                float fine = ValueNoise(x * 5.2f, z * 5.2f, 3);
-                float pebble = Hash(px, py, 4);
-
-                // Organic mask covering the interior bay (x in [-8.2..8.2], z in [-8.2..+7.0]),
-                // extending cleanly under the wall toes, and flaring into a worn entrance apron.
-                float edgeJitter = (macro - 0.5f) * 2.4f + (mid - 0.5f) * 1.1f;
-                // Bay body + wall apron: [-10.2..+10.2] x [-8.4..+9.2]
-                float qxBay = MathF.Max(MathF.Abs(x) - 8.6f, 0.0f);
-                float qzBay = MathF.Max(MathF.Abs(z - 0.2f) - 7.6f, 0.0f);
-                float dBay = MathF.Sqrt(qxBay * qxBay + qzBay * qzBay) + edgeJitter * 0.55f;
-                float mBay = 1.0f - SmoothStep(0.3f, 3.4f, dBay);
-
-                // Entrance taxi-out fan in front of pen mouth (z in [-15.8..-7.0], narrower near mouth, flaring out)
-                float fanWidth = 5.4f + SmoothStep(-7.5f, -15.0f, z) * 2.8f;
-                float qxFan = MathF.Max(MathF.Abs(x) - fanWidth, 0.0f);
-                float qzFan = MathF.Max(MathF.Abs(z + 11.0f) - 3.6f, 0.0f);
-                float dFan = MathF.Sqrt(qxFan * qxFan + qzFan * qzFan) + edgeJitter * 0.65f;
-                float mFan = 1.0f - SmoothStep(0.2f, 3.3f, dFan);
-
-                float alpha = MathF.Max(mBay, mFan * 0.92f);
-                // Keep bay interior fully opaque (1.0) so 25 m terrain facet shading is 100% replaced.
-                if (MathF.Abs(x) < 7.8f && z > -8.2f && z < 6.6f)
-                {
-                    alpha = 1.0f;
-                }
-
-                // Twin Spitfire main-gear tracks (track ~1.73 m -> x = +-0.90 m) + centre tailwheel rut
-                // plus subtle service-vehicle loop entering the mouth.
-                float inTrackZ = SmoothStep(3.8f, 1.5f, z) * (1.0f - SmoothStep(-14.5f, -16.8f, z));
-                float drift = MathF.Sin((z + 2.0f) * 0.12f) * 0.25f;
-                float mainL = MathF.Exp(-MathF.Pow((x + 0.95f - drift) / 0.42f, 2.0f));
-                float mainR = MathF.Exp(-MathF.Pow((x - 0.95f - drift) / 0.42f, 2.0f));
-                float tailC = MathF.Exp(-MathF.Pow((x - drift * 0.7f) / 0.30f, 2.0f)) * 0.55f;
-                float tracks = Math.Clamp((mainL + mainR + tailC) * inTrackZ * (0.65f + 0.35f * mid), 0.0f, 1.0f);
-
-                // Subtle Merlin engine oil / exhaust / run-up dark stain near parked nose (x=0, z=-1.8).
-                float oilDist = MathF.Sqrt(MathF.Pow(x / 1.9f, 2.0f) + MathF.Pow((z + 1.8f) / 2.6f, 2.0f));
-                float oil = (1.0f - SmoothStep(0.25f, 1.15f, oilDist)) * SmoothStep(0.32f, 0.78f, mid);
-
-                // Compacted Normandy limestone gravel & dusty earth palette (sRGB -> Godot Color).
-                float gravelMix = SmoothStep(0.28f, 0.74f, macro * 0.55f + mid * 0.45f);
-                // Warm dusty earth base + pale crushed Normandy chalk-limestone gravel patches
-                float r = 0.34f + 0.11f * gravelMix;
-                float g = 0.30f + 0.10f * gravelMix;
-                float b = 0.23f + 0.08f * gravelMix;
-
-                // Subtle aggregate pebble speckle + broad weathering
-                float grain = (fine - 0.5f) * 0.055f + (pebble - 0.5f) * 0.075f + (macro - 0.5f) * 0.06f;
-                r += grain;
-                g += grain * 0.95f;
-                b += grain * 0.85f;
-
-                // Darken compacted damp earth inside tyre ruts
-                r = r * (1.0f - tracks * 0.24f) + 0.22f * tracks * 0.24f;
-                g = g * (1.0f - tracks * 0.26f) + 0.18f * tracks * 0.26f;
-                b = b * (1.0f - tracks * 0.28f) + 0.13f * tracks * 0.28f;
-
-                // Darken Merlin oil/run-up patch
-                r *= 1.0f - oil * 0.48f;
-                g *= 1.0f - oil * 0.50f;
-                b *= 1.0f - oil * 0.52f;
-
-                // Sparse grass/moss encroachment right along outer feathered fringe & wall corners
-                float wallProx = SmoothStep(5.8f, 7.7f, MathF.Max(MathF.Abs(x), z + 1.2f));
-                float vergeGrass = Math.Clamp((1.0f - alpha) * 0.7f + wallProx * SmoothStep(0.50f, 0.82f, mid) * 0.45f, 0.0f, 0.65f);
-                r = r * (1.0f - vergeGrass) + 0.22f * vergeGrass;
-                g = g * (1.0f - vergeGrass) + 0.27f * vergeGrass;
-                b = b * (1.0f - vergeGrass) + 0.15f * vergeGrass;
-
-                albedoImg.SetPixel(px, py, new Color(
-                    Math.Clamp(r, 0.04f, 0.85f),
-                    Math.Clamp(g, 0.04f, 0.85f),
-                    Math.Clamp(b, 0.04f, 0.85f),
-                    Math.Clamp(alpha, 0.0f, 1.0f)));
-
-                float rough = Math.Clamp(0.94f - oil * 0.24f - tracks * 0.05f + (pebble - 0.5f) * 0.05f, 0.62f, 0.98f);
-                float ao = Math.Clamp(1.0f - tracks * 0.16f - oil * 0.18f - (0.5f - pebble) * 0.06f, 0.55f, 1.0f);
-                ormImg.SetPixel(px, py, new Color(ao, rough, 0.0f, Math.Clamp(alpha, 0.0f, 1.0f)));
-
-                // Fine compacted gravel & gentle tyre-rut micro-height (rolled, not lumpy)
-                heightField[py * n + px] = (mid - 0.5f) * 0.09f + (fine - 0.5f) * 0.14f
-                    + (pebble - 0.5f) * 0.20f - tracks * 0.24f;
-            }
-        }
-
-        // Convert heightfield to tangent-space normal map (neutral up = (0.5, 0.5, 1.0)).
-        for (int py = 0; py < n; py++)
-        {
-            int ym = Math.Max(0, py - 1);
-            int yp = Math.Min(n - 1, py + 1);
-            for (int px = 0; px < n; px++)
-            {
-                int xm = Math.Max(0, px - 1);
-                int xp = Math.Min(n - 1, px + 1);
-                float dx = (heightField[py * n + xp] - heightField[py * n + xm]) * 0.55f;
-                float dy = (heightField[yp * n + px] - heightField[ym * n + px]) * 0.55f;
-                Vector3 nm = new Vector3(-dx, -dy, 1.0f).Normalized();
-                normalImg.SetPixel(px, py, new Color(
-                    nm.X * 0.5f + 0.5f,
-                    nm.Y * 0.5f + 0.5f,
-                    nm.Z * 0.5f + 0.5f));
-            }
-        }
-
-        albedoImg.GenerateMipmaps();
-        normalImg.GenerateMipmaps();
-        ormImg.GenerateMipmaps();
-        _dispersalAlbedo = ImageTexture.CreateFromImage(albedoImg);
-        _dispersalNormal = ImageTexture.CreateFromImage(normalImg);
-        _dispersalOrm = ImageTexture.CreateFromImage(ormImg);
+        UploadDispersalPadBuffers(GenerateDispersalPadPixelBuffers());
     }
 
     private void AddAnimatedWindsock(

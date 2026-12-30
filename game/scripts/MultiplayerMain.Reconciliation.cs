@@ -200,9 +200,9 @@ public sealed partial class MultiplayerMain
             int steps = Math.Clamp(frame.SubSteps, 1, 16);
             Controls frameControls = frame.Controls;
             Controls replayControls = LocalReconciliationPolicy.StripCombatSideEffects(in frameControls);
+            ApplyLocalWeatherSimOnly();
             for (int s = 0; s < steps && totalSteps < maxSteps; s++)
             {
-                ApplyLocalWeatherSimOnly();
                 StepLocal(replayControls);
                 totalSteps++;
             }
@@ -218,9 +218,9 @@ public sealed partial class MultiplayerMain
         if (tailSteps > 0)
         {
             Controls tailControls = LocalReconciliationPolicy.StripCombatSideEffects(in _lastAppliedControls);
+            ApplyLocalWeatherSimOnly();
             for (int s = 0; s < tailSteps; s++)
             {
-                ApplyLocalWeatherSimOnly();
                 StepLocal(tailControls);
             }
         }
