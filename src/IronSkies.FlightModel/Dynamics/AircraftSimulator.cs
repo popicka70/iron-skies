@@ -120,7 +120,7 @@ public sealed partial class AircraftSimulator
     public AircraftDefinition Definition { get; }
     public AircraftState State { get; }
     public FlightTelemetry Telemetry { get; private set; }
-    public Vec3 CenterOfGravityBody => _fuelMassModel?.At(State.FuelKg).CenterBody ?? Vec3.Zero;
+    public Vec3 CenterOfGravityBody => ComputeCenterOfGravityBody();
 
     /// <summary>Actual flap position, 0 (up) … 1 (full down).</summary>
     public double FlapPosition => _flapPosition;
@@ -541,32 +541,24 @@ public sealed partial class AircraftSimulator
             {
                 double leaked = DeterministicMath.Min(State.FuelKg, leakKgS * dt);
                 State.FuelKg -= leaked;
-                State.MassKg = DeterministicMath.Max(1.0, State.MassKg - leaked);
+                State.MassKg = RecomputeTotalMassKg();
             }
 
             _airframeMassProperties.SyncMask(AirframeDamage.DetachedMask);
             if (_airframeMassProperties.DetachedMassKg != _appliedDetachedMassKg)
             {
-                double baseTotalMass = State.MassKg + _appliedDetachedMassKg;
-                double delta = _airframeMassProperties.DetachedMassKg - _appliedDetachedMassKg;
-                State.MassKg = DeterministicMath.Max(d.EmptyMassKg * 0.30, State.MassKg - delta);
                 _appliedDetachedMassKg = _airframeMassProperties.DetachedMassKg;
+                State.MassKg = RecomputeTotalMassKg();
             }
         }
-
-        FuelMassProperties massProperties = _fuelMassModel?.At(State.FuelKg) ?? default;
-        bool hasDetachedMass = _airframeMassProperties.DetachedMassKg > 0.0;
-        if (hasDetachedMass)
+        else if (_appliedDetachedMassKg > 0.0)
         {
-            FuelMassProperties baseProps = _fuelMassModel is not null
-                ? massProperties
-                : new FuelMassProperties(
-                    Vec3.Zero,
-                    new InertiaTensor(new Vec3(d.IxxKgM2, d.IyyKgM2, d.IzzKgM2), Vec3.Zero));
-            massProperties = _airframeMassProperties.Combine(
-                State.MassKg + _appliedDetachedMassKg, baseProps, out _);
+            _airframeMassProperties.SyncMask(0u);
+            _appliedDetachedMassKg = 0.0;
+            State.MassKg = RecomputeTotalMassKg();
         }
-        bool useCustomInertia = _fuelMassModel is not null || hasDetachedMass;
+
+        FuelMassProperties massProperties = ComputeCurrentMassProperties(out bool useCustomInertia);
         Vec3 center = massProperties.CenterBody;
         if (Health > _healthAfterLastStep)
         {
@@ -881,7 +873,7 @@ public sealed partial class AircraftSimulator
             Vec3 engineForce = config.ThrustAxisBody * engineThrust;
             forceBody += engineForce;
             thrust += engineThrust;
-            Vec3 engineArm = _fuelMassModel is null ? config.PositionBody : config.PositionBody - center;
+            Vec3 engineArm = !useCustomInertia ? config.PositionBody : config.PositionBody - center;
             engineMomentBody += Vec3.Cross(engineArm, engineForce);
             if (config.PositionBody == Vec3.Zero
                 && (d.EngineSideCantDeg != 0.0 || d.EngineDownThrustDeg != 0.0))
@@ -1083,7 +1075,7 @@ public sealed partial class AircraftSimulator
             qbar * d.WingAreaM2 * d.WingSpanM * rollCoef,
             pitchMoment,
             yawMoment);
-        if (_fuelMassModel is not null)
+        if (useCustomInertia)
             momentBody -= Vec3.Cross(center, aeroForce);
         LastAeroRollMoment = momentBody.X;
         LastEngineRollMoment = engineMomentBody.X;
@@ -1091,7 +1083,7 @@ public sealed partial class AircraftSimulator
 
         // Keep the stores' existing separate gravity-moment approximation.
         momentBody += _stores.AttachedGravityMomentBody(gravityMagnitude);
-        if (_fuelMassModel is not null && _stores.AttachedMassKg > 0.0)
+        if (useCustomInertia && _stores.AttachedMassKg > 0.0)
             momentBody -= Vec3.Cross(center, new Vec3(0.0, 0.0, _stores.AttachedMassKg * gravityMagnitude));
 
         double momentBeforeGear = momentBody.X;
@@ -1107,10 +1099,10 @@ public sealed partial class AircraftSimulator
             && (-q.Rotate(Vec3.UnitX)).Z < 0.30;
         bool gearOnGround = ApplyGearForces(
             ref forceBody, ref momentBody, brakeLeft, brakeRight, rudder, elevatorInput, c.TailwheelLock,
-            q, omega, center, airspeed, c.Throttle, isTakeoffRoll, dt);
+            q, omega, center, useCustomInertia, airspeed, c.Throttle, isTakeoffRoll, dt);
         LastGearRollMoment = momentBody.X - momentBeforeGear;
         bool airframeOnGround = !Crashed && !isTakeoffRoll && ApplyAirframeContacts(
-            ref forceBody, ref momentBody, q, omega, center, dt, gearOnGround);
+            ref forceBody, ref momentBody, q, omega, center, useCustomInertia, dt, gearOnGround);
         bool onGround = gearOnGround || airframeOnGround;
         if (onGround && !_wasOnGround)
         {
@@ -1139,7 +1131,7 @@ public sealed partial class AircraftSimulator
             // ADR-0018: the former body-frame form `F/m − ω×v_body` rotated back with the
             // pre-step q added a spurious −R(q)(ω×v) acceleration (V·q ≈ 3 g at 100 m/s and
             // 0.3 rad/s), because the frame-rotation term that cancels it lives in q(t+dt).
-            if (_fuelMassModel is not null)
+            if (useCustomInertia)
                 vBody += Vec3.Cross(omega, center);
             vBody += forceBody * (dt / State.MassKg);
 
@@ -1161,7 +1153,7 @@ public sealed partial class AircraftSimulator
                 : massProperties.Inertia.Solve(momentBody - gyroscopic) * dt;
             State.AngularVelocityBody = omega;
             State.Orientation = Quat.Integrate(q, omega, dt);
-            if (_fuelMassModel is not null)
+            if (useCustomInertia)
             {
                 State.Position += q.Rotate(center) - State.Orientation.Rotate(center);
                 State.VelocityEnu -= State.Orientation.Rotate(Vec3.Cross(omega, center));
@@ -1207,16 +1199,7 @@ public sealed partial class AircraftSimulator
             }
             else
             {
-                massProperties = _fuelMassModel is not null
-                    ? _fuelMassModel.At(State.FuelKg)
-                    : new FuelMassProperties(
-                        Vec3.Zero,
-                        new InertiaTensor(new Vec3(d.IxxKgM2, d.IyyKgM2, d.IzzKgM2), Vec3.Zero));
-                if (hasDetachedMass)
-                {
-                    massProperties = _airframeMassProperties.Combine(
-                        State.MassKg + _appliedDetachedMassKg, massProperties, out _);
-                }
+                massProperties = ComputeCurrentMassProperties(out _);
                 center = massProperties.CenterBody;
                 Vec3 deltaOmega = massProperties.Inertia.Solve(
                     recoil.AngularBody - Vec3.Cross(center, recoil.LinearBody));
@@ -1376,7 +1359,7 @@ public sealed partial class AircraftSimulator
         double fromStores = _stores.ConsumeFuel(burn);
         double fromMain = burn - fromStores;
         State.FuelKg = DeterministicMath.Clamp(State.FuelKg - fromMain, 0.0, Definition.FuelMassKg);
-        State.MassKg = Definition.ZeroFuelMassKg + State.FuelKg + _stores.AttachedMassKg;
+        State.MassKg = RecomputeTotalMassKg();
     }
 
     /// <summary>

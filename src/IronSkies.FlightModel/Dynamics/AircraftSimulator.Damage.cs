@@ -11,6 +11,50 @@ public sealed partial class AircraftSimulator
     private const double MaxWreckSinkMs = 50.0;
     private double _wreckSinkMs;
 
+    private double RecomputeTotalMassKg()
+    {
+        double raw = Definition.ZeroFuelMassKg - _appliedDetachedMassKg + State.FuelKg + _stores.AttachedMassKg;
+        return DeterministicMath.Max(Definition.EmptyMassKg * 0.30, raw);
+    }
+
+    private Vec3 ComputeCenterOfGravityBody()
+    {
+        if (_fuelMassModel is null && AirframeDamage.IsIntact && AirframeDamage.DetachedMask == 0u)
+        {
+            return Vec3.Zero;
+        }
+        _airframeMassProperties.SyncMask(AirframeDamage.DetachedMask);
+        return ComputeCurrentMassProperties(out _).CenterBody;
+    }
+
+    private FuelMassProperties ComputeCurrentMassProperties(out bool useCustomInertia)
+    {
+        AircraftDefinition d = Definition;
+        FuelMassProperties massProperties = _fuelMassModel?.At(State.FuelKg) ?? default;
+        bool hasDetachedMass = _airframeMassProperties.DetachedMassKg > 0.0;
+        bool hasAsymmetricFuel = !AirframeDamage.IsIntact
+            && DeterministicMath.Abs(AirframeDamage.TankFuelFraction(1) - AirframeDamage.TankFuelFraction(2)) > 1e-6;
+        if (hasDetachedMass)
+        {
+            FuelMassProperties baseProps = _fuelMassModel is not null
+                ? massProperties
+                : new FuelMassProperties(
+                    Vec3.Zero,
+                    new InertiaTensor(new Vec3(d.IxxKgM2, d.IyyKgM2, d.IzzKgM2), Vec3.Zero));
+            double baseMassKg = d.ZeroFuelMassKg + State.FuelKg + _stores.AttachedMassKg;
+            massProperties = _airframeMassProperties.Combine(baseMassKg, baseProps, out _);
+        }
+        else if (hasAsymmetricFuel && _fuelMassModel is null)
+        {
+            massProperties = new FuelMassProperties(
+                Vec3.Zero,
+                new InertiaTensor(new Vec3(d.IxxKgM2, d.IyyKgM2, d.IzzKgM2), Vec3.Zero));
+        }
+
+        useCustomInertia = _fuelMassModel is not null || hasDetachedMass || hasAsymmetricFuel;
+        return massProperties;
+    }
+
     private readonly struct DamageAeroState
     {
         public readonly double LeftWingLift;
