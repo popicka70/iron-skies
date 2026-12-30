@@ -81,13 +81,15 @@ public sealed class AirframeHitVolumeDataTests
         return ids;
     }
 
-    /// <summary>Same parts in the same order with the same armour and strength as the generic layout, and symmetric.</summary>
+    /// <summary>Same parts in the same order preserving spar/mass/lift/stability shares, valid Spec 0157 armor/HP, and L/R symmetry.</summary>
     [Theory]
     [MemberData(nameof(Fleet))]
     public void Fleet_MeasuredVolumesChangeOnlyPlaceAndSize(string id)
     {
         AircraftDefinition measured = Load(id);
         Assert.NotNull(measured.DamageVolumes);
+        Assert.NotNull(measured.CableRedundancy);
+        Assert.Equal(3, measured.CableRedundancy!.Length);
         DamagePartVolume[] after = AirframeHitboxLayout.FromDefinition(measured).Volumes;
         DamagePartVolume[] before = AirframeHitboxLayout.FromDefinition(Generic(id)).Volumes;
 
@@ -99,7 +101,16 @@ public sealed class AirframeHitVolumeDataTests
             Assert.True(v.PartId == last || seen.Add(v.PartId), $"{v.PartId}: pieces must stand next to each other");
             last = v.PartId;
             DamagePartVolume old = before.Single(b => b.PartId == v.PartId);
-            Assert.Equal(old, v with { CenterBody = old.CenterBody, HalfExtentsBody = old.HalfExtentsBody });
+            Assert.True(double.IsFinite(v.ArmorMmRha) && v.ArmorMmRha > 0.0, $"{id}/{v.PartId}: invalid armor");
+            Assert.True(double.IsFinite(v.StructuralHp) && v.StructuralHp > 0.0, $"{id}/{v.PartId}: invalid structuralHp");
+            Assert.Equal(old, v with
+            {
+                CenterBody = old.CenterBody,
+                HalfExtentsBody = old.HalfExtentsBody,
+                ArmorMmRha = old.ArmorMmRha,
+                StructuralHp = old.StructuralHp,
+                SelfSealing = old.SelfSealing,
+            });
         }
 
         foreach (IGrouping<AirframePartId, DamagePartVolume> left in after
@@ -114,6 +125,9 @@ public sealed class AirframeHitVolumeDataTests
                 Assert.Equal(l.CenterBody.Y, -r.CenterBody.Y, 6);
                 Assert.Equal(l.CenterBody.Z, r.CenterBody.Z, 6);
                 Assert.Equal(l.HalfExtentsBody, r.HalfExtentsBody);
+                Assert.Equal(l.ArmorMmRha, r.ArmorMmRha, 6);
+                Assert.Equal(l.StructuralHp, r.StructuralHp, 6);
+                Assert.Equal(l.SelfSealing, r.SelfSealing);
             }
         }
     }

@@ -26,6 +26,7 @@ import check_airframe_skin as glb  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 AIRCRAFT = ROOT / "game/assets/aircraft"
+METADATA_PATH = Path(__file__).resolve().parent / "aircraft_damage_metadata.json"
 EYES = ROOT / "game/scripts/SpitfireCockpitMotionModel.cs"
 MOVING = ("Prop", "Gear", "Fallback", "DamageSmoke", "Needle")
 SKIN = re.compile(r"^(Exterior(Static|Skin)|Fuselage(Front|Center|Rear)|Fin|RadiatorBath)$")
@@ -496,20 +497,102 @@ def coverage(f: Airframe, boxes: dict[str, list[Box]]) -> dict[str, float]:
     return result
 
 
+def load_damage_metadata() -> dict[str, dict]:
+    if not METADATA_PATH.is_file():
+        return {}
+    return json.loads(METADATA_PATH.read_text(encoding="utf-8"))
+
+
+def format_damage_json(
+    source: str,
+    rows: list[dict],
+    meta: dict | None,
+    wires: list[dict] | None = None,
+) -> str:
+    """Format a damage.json document with Spec 0157 structural archetype & per-part armor/HP overrides."""
+    overrides = (meta or {}).get("damageOverrides", {})
+    seen_parts: set[str] = set()
+    enriched: list[dict] = []
+    for raw in rows:
+        part_id = raw["partId"]
+        seen_parts.add(part_id)
+        row = {"partId": part_id}
+        if "center" in raw and "halfExtents" in raw:
+            row["center"] = raw["center"]
+            row["halfExtents"] = raw["halfExtents"]
+        ovr = overrides.get(part_id)
+        if ovr:
+            for key in ("armorMmRha", "structuralHp", "selfSealing"):
+                if key in ovr:
+                    row[key] = ovr[key]
+        enriched.append(row)
+
+    for part_id, ovr in overrides.items():
+        if part_id not in seen_parts:
+            row = {"partId": part_id}
+            for key in ("armorMmRha", "structuralHp", "selfSealing"):
+                if key in ovr:
+                    row[key] = ovr[key]
+            enriched.append(row)
+
+    lines = [f'  "source": {json.dumps(source)},']
+    if meta:
+        if "structuralArchetype" in meta:
+            lines.append(f'  "structuralArchetype": {json.dumps(meta["structuralArchetype"])},')
+        if meta.get("davisWingOverride"):
+            lines.append('  "davisWingOverride": true,')
+        if "cableRedundancy" in meta:
+            lines.append(f'  "cableRedundancy": {json.dumps(meta["cableRedundancy"])},')
+        if "controlLinkageType" in meta:
+            lines.append(f'  "controlLinkageType": {json.dumps(meta["controlLinkageType"])},')
+    vol_text = ",\n    ".join(json.dumps(r) for r in enriched)
+    lines.append(f'  "volumes": [\n    {vol_text}\n  ]' + ("," if wires else ""))
+    if wires:
+        wire_text = ",\n    ".join(json.dumps(w) for w in wires)
+        lines.append(f'  "wires": [\n    {wire_text}\n  ]')
+    return "{\n" + "\n".join(lines) + "\n}\n"
+
+
 def read_boxes(path: Path) -> dict[str, list[Box]]:
     boxes: dict[str, list[Box]] = {}
     for v in json.loads(path.read_text())["volumes"] if path.exists() else []:
+        if "center" not in v or "halfExtents" not in v:
+            continue
         c, h = v["center"], v["halfExtents"]
         boxes.setdefault(v["partId"], []).append((np.subtract(c, h), np.add(c, h)))
     return boxes
 
 
-def write_boxes(path: Path, parts: dict[str, list[Box]]) -> None:
+def write_boxes(path: Path, parts: dict[str, list[Box]], aircraft_id: str | None = None) -> None:
     rows = [{"partId": n, "center": [round(float(v), 3) + 0.0 for v in (lo + hi) / 2],
              "halfExtents": [max(.005, round(float(v), 3)) for v in (hi - lo) / 2]} for n, b in parts.items() for lo, hi in b]
-    text = ",\n    ".join(json.dumps(r) for r in rows)
-    path.write_text('{\n  "source": "tools/build_hit_volumes.py, measured on LOD0; body axes, metres",\n'
-                    f'  "volumes": [\n    {text}\n  ]\n}}\n')
+    meta = load_damage_metadata().get(aircraft_id or path.parent.name)
+    source = "tools/build_hit_volumes.py, measured on LOD0; body axes, metres"
+    path.write_text(format_damage_json(source, rows, meta), encoding="utf-8")
+
+
+def apply_metadata_in_place(aircraft_ids: list[str]) -> int:
+    metadata = load_damage_metadata()
+    updated = 0
+    for aid in aircraft_ids:
+        path = AIRCRAFT / aid / "damage.json"
+        if not path.is_file():
+            continue
+        meta = metadata.get(aid)
+        if not meta:
+            raise ValueError(f"Missing damage metadata entry for '{aid}' in {METADATA_PATH}")
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        # Preserve measured boxes only (override-only rows are regenerated cleanly from metadata).
+        base_rows = [v for v in doc.get("volumes", []) if "center" in v and "halfExtents" in v]
+        text = format_damage_json(
+            doc.get("source", "tools/build_hit_volumes.py, measured on LOD0; body axes, metres"),
+            base_rows,
+            meta,
+            doc.get("wires"),
+        )
+        path.write_text(text, encoding="utf-8")
+        updated += 1
+    return updated
 
 
 COLORS = {"WingInner": (70, 130, 220), "WingOuter": (60, 190, 200), "Tailplane": (230, 140, 40), "Fin": (200, 60, 160),
@@ -577,7 +660,9 @@ def work(job: tuple[str, str, str]) -> str:
     d = json.loads((AIRCRAFT / aircraft / "aircraft.json").read_text())
     f, path = Airframe(aircraft, d, Skin(aircraft)), AIRCRAFT / aircraft / "damage.json"
     if write == "all":
-        write_boxes(path, measure(f))
+        write_boxes(path, measure(f), aircraft)
+    elif write == "wires":
+        apply_metadata_in_place([aircraft])
     boxes = generic(d) | read_boxes(path)
     if write:
         write_wires(path, f.s, boxes)
@@ -595,12 +680,17 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--aircraft", default="", help="comma-separated; default: all (--write then only renews the wires of " + ", ".join(KEEP) + ")")
     ap.add_argument("--write", action="store_true")
+    ap.add_argument("--apply-metadata", action="store_true", help="stamp Spec 0157 archetype/redundancy/armor/HP metadata onto existing damage.json files without re-measuring LOD0")
     ap.add_argument("--report", action="store_true", help="only print the coverage (also printed after --write)")
     ap.add_argument("--sheet", default="", metavar="DIR")
     args = ap.parse_args()
     ids = [i for i in args.aircraft.split(",") if i]
     if not ids:
         ids = sorted(p.parent.name for p in AIRCRAFT.glob("*/aircraft.json"))
+    if args.apply_metadata:
+        count = apply_metadata_in_place(ids)
+        print(f"[metadata] updated {count} damage.json files from {METADATA_PATH.name}")
+        return
     if args.sheet:
         Path(args.sheet).mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(6) as pool:
