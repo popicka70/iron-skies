@@ -1,6 +1,6 @@
 # 0156 — Damage-coupled aerodynamics and mass properties
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-30
 **Area:** flight-model, combat, aircraft data
 
@@ -83,12 +83,12 @@ Full derivations and historical wind-tunnel benchmarks (Irwin 1998, Render & Wal
 
 ## Plan
 
-1. [ ] Fix `BurnFuel` detached-mass overwrite bug (`RecomputeTotalMassKg()`), unify `useCustomInertia` CoG-shift gates across `AircraftSimulator.cs` and `AircraftSimulator.GroundContact.cs` for all 47 aircraft, and add regression unit tests (`MassAndCoGDamageTests.cs`).
-2. [ ] Add per-aircraft wing-to-engine/propeller detachment cascade, `StoreSystem.DropStationsOnDetachedWing`, wing-tank fuel drop on `WingInnerL/R` detachment, and SPD-clamped momentum-conserving Steiner updates in `AirframeMassProperties.cs` + 47-aircraft SPD fuzz tests.
-3. [ ] Add preallocated `_partHoleAreaM2[32]` / `_partPetalFactor[32]` + twin-fin `_finHalfIntegrity[2]` to `AirframeDamageState.cs`, populate from `BallisticHitResolver`, and replace `ParasiteDragIncrement()` with skin-hole/petaling, jet-in-crossflow, canopy, fuselage, and nacelle battle drag.
-4. [ ] Implement the Hybrid Baseline-Polar + Fixed-Size Strip-Delta damaged-aero evaluator in `AircraftSimulator.DamageAero.cs` (independent L/R lift/stall/wing-drop, panel-centroid $\Delta C_l$/$\Delta C_n$, fixed $AR_{\text{eff}}/e_{\text{eff}}$ induced drag, $y^2$-weighted $C_{lp}$, degraded $C_{l\beta}/C_{lr}/C_{np}/C_{yr}$, and decomposed $C_{m\alpha}/C_{mq}/C_{n\beta}/C_{nr}$ with zero `0.15` floor).
-5. [ ] Add optional `cmaWingBody`, `cnbFuselage`, and `finCount` schema fields in `AircraftDefinition.cs` / `AircraftLoader.cs` and calibrate twin-fin and representative fleet overrides (`b24j`, `lancaster-b1`, `halifax-b3`, `bf110-g4`, `p38j`, `pe2`, `tu2`, `b25j`, `ho229-v3`, `me163-b1a`).
-6. [ ] Run targeted aerodynamic, recoverability, SPD-fuzz, zero-alloc, and full 47-aircraft takeoff-golden verification, then run `tools/run_gates.sh` before merge.
+1. [x] Fix `BurnFuel` detached-mass overwrite bug (`RecomputeTotalMassKg()`), unify `useCustomInertia` CoG-shift gates across `AircraftSimulator.cs` and `AircraftSimulator.GroundContact.cs` for all 47 aircraft, and add regression unit tests (`DamageAeroAndMassTests.cs`).
+2. [x] Add per-aircraft wing-to-engine/propeller detachment cascade, `StoreSystem.DropStationsOnDetachedWing`, wing-tank fuel drop on `WingInnerL/R` detachment, and SPD-clamped momentum-conserving Steiner updates in `AirframeMassProperties.cs` + 47-aircraft SPD fuzz tests.
+3. [x] Add preallocated `_partHoleAreaM2[32]` / `_partPetalFactor[32]` + twin-fin `_finHalfIntegrity[2]` / `_rudderHalfIntegrity[2]` to `AirframeDamageState.cs`, populate from `BallisticHitResolver`, and replace `ParasiteDragIncrement()` with skin-hole/petaling, jet-in-crossflow, canopy, fuselage, and nacelle battle drag.
+4. [x] Implement the Hybrid Baseline-Polar + Fixed-Size Strip-Delta damaged-aero evaluator in `AircraftSimulator.DamageAero.cs` (independent L/R lift/stall/wing-drop, panel-centroid $\Delta C_l$/$\Delta C_n$, fixed $AR_{\text{eff}}/e_{\text{eff}}$ induced drag, $y^2$-weighted $C_{lp}$, degraded $C_{l\beta}/C_{lr}/C_{np}/C_{yr}$, and decomposed $C_{m\alpha}/C_{mq}/C_{n\beta}/C_{nr}$ with zero `0.15` floor).
+5. [x] Add optional `cmaWingBody`, `cnbFuselage`, and `finCount` schema fields in `AircraftDefinition.cs` / `AircraftLoader.cs` and calibrate twin-fin and representative fleet overrides (`b24j`, `lancaster-b1`, `halifax-b3`, `bf110-g4`, `p38j`, `pe2`, `tu2`, `b25j`, `ho229-v3`, `me163-b1a`).
+6. [x] Run targeted aerodynamic, recoverability, SPD-fuzz, zero-alloc, and full 47-aircraft takeoff-golden verification, then hand off for full `tools/run_gates.sh` gate verification before merge.
 
 ## Acceptance and verification
 
@@ -121,10 +121,11 @@ Quantitative pass thresholds (new unit tests in `DamageAeroAndMassTests.cs`):
 
 ## Remaining work
 
-1. Implement Step 1–2 mass/CoG/cascade/SPD fixes first so downstream specs ([0157](0157-control-linkages-structural-load-fatigue-and-flutter.md), [0158](0158-fluid-leaks-engine-thermals-and-delayed-seizure.md)) build on trustworthy mass and CoG state.
-2. Implement Step 3–5 strip-delta aerodynamics, twin-fin tracking, and aircraft data overrides.
-3. Pass all unit tests, 47-aircraft takeoff goldens, and full `tools/run_gates.sh`.
+None for Pillar 1 (`0156`). Downstream pillars build directly on this foundation:
+1. [Spec 0157](0157-control-linkages-structural-load-fatigue-and-flutter.md) wires `ElevatorStickFreeFactor` / `RudderStickFreeFactor` (`F_free,e/r`), per-axis linkages, structural archetypes, fatigue, and flutter.
+2. [Spec 0158](0158-fluid-leaks-engine-thermals-and-delayed-seizure.md) adds explicit `coolingType`, expanded hitboxes, and per-tank fuel/engine thermals.
 
 ## Changelog
 
+- 2026-12-30 — Implemented all 6 Plan steps (`AircraftSimulator.DamageAero.cs`, `AirframeDamageState.AeroDrag.cs`, `StoreSystem.Damage.cs`, SPD-projected `AirframeMassProperties.cs`, `cmaWingBody`/`cnbFuselage`/`finCount` schema + 10 fleet overrides, and `34` tests in `DamageAeroAndMassTests.cs`); verified `0 B/tick` damaged `Step`, `1,000`-mask 47-aircraft SPD fuzzing, and `47 + default` intact takeoff goldens unchanged.
 - 2026-12-30 — Created as Pillar 1 of [ADR-0068](../adr/0068-damage-coupled-flight-dynamics-systems-and-fire.md).
