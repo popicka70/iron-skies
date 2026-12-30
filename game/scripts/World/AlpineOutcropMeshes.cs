@@ -208,40 +208,40 @@ internal static class AlpineOutcropMeshes
 
         Vector3[][] mainRings =
         {
-            BuildRing(angles, rx, rz, scaleX: 1.18f, scaleZ: 1.24f, y: -0.74f, yJitter: 0.04f, offsetZ: -0.12f, seed: 11),
-            BuildRing(angles, rx, rz, scaleX: 1.04f, scaleZ: 1.08f, y: -0.24f, yJitter: 0.08f, offsetZ:  0.04f, seed: 23),
-            BuildRing(angles, rx, rz, scaleX: 0.88f, scaleZ: 0.94f, y:  0.16f, yJitter: 0.09f, offsetZ:  0.00f, seed: 37),
-            BuildRing(angles, rx, rz, scaleX: 0.58f, scaleZ: 0.64f, y:  0.46f, yJitter: 0.06f, offsetZ: -0.08f, seed: 53),
+            BuildRing(angles, rx, rz, scaleX: 1.24f, scaleZ: 1.28f, y: -0.74f, yJitter: 0.04f, offsetZ: -0.14f, seed: 11),
+            BuildRing(angles, rx, rz, scaleX: 1.06f, scaleZ: 1.08f, y: -0.22f, yJitter: 0.08f, offsetZ:  0.02f, seed: 23),
+            BuildRing(angles, rx, rz, scaleX: 0.90f, scaleZ: 0.90f, y:  0.18f, yJitter: 0.09f, offsetZ: -0.04f, seed: 37),
+            BuildRing(angles, rx, rz, scaleX: 0.68f, scaleZ: 0.66f, y:  0.46f, yJitter: 0.08f, offsetZ: -0.12f, seed: 53),
         };
         b.AddFacetedColumn(
             mainRings,
-            topApex: new Vector3(-0.04f, 0.68f, -0.14f),
-            hasTopApex: true,
+            topApex: new Vector3(-0.04f, 0.56f, -0.16f),
+            hasTopApex: false,
             bottomApex: new Vector3(0.0f, -0.84f, -0.16f),
             centroid: new Vector3(0.0f, -0.08f, -0.06f),
             sideCavity: 0.90f,
-            topCavity: 1.00f,
-            topLedgeBoost: 0.15f,
+            topCavity: 0.98f,
+            topLedgeBoost: 0.35f,
             diagSeed: 1);
 
-        // Secondary angular flanking buttress spur on the right-front shoulder for broken crag silhouette.
+        // Secondary angular flanking buttress shoulder fused tightly into the main cliff rib.
         float[] spAng = { 0.10f, 1.35f, 2.75f, 4.10f, 5.20f };
-        float[] spR =   { 0.30f, 0.28f, 0.32f, 0.26f, 0.30f };
+        float[] spR =   { 0.36f, 0.32f, 0.38f, 0.30f, 0.34f };
         Vector3[][] spurRings =
         {
-            BuildRingOffset(spAng, spR, spR, 1.15f, 1.10f, -0.58f, 0.03f, new Vector3(0.32f, 0.0f, 0.04f), 71),
-            BuildRingOffset(spAng, spR, spR, 0.92f, 0.95f, -0.12f, 0.05f, new Vector3(0.30f, 0.0f, 0.08f), 83),
-            BuildRingOffset(spAng, spR, spR, 0.54f, 0.58f,  0.18f, 0.04f, new Vector3(0.24f, 0.0f, 0.02f), 97),
+            BuildRingOffset(spAng, spR, spR, 1.22f, 1.16f, -0.62f, 0.03f, new Vector3(0.28f, 0.0f, 0.02f), 71),
+            BuildRingOffset(spAng, spR, spR, 0.96f, 0.96f, -0.12f, 0.06f, new Vector3(0.26f, 0.0f, 0.06f), 83),
+            BuildRingOffset(spAng, spR, spR, 0.68f, 0.66f,  0.22f, 0.06f, new Vector3(0.22f, 0.0f, -0.02f), 97),
         };
         b.AddFacetedColumn(
             spurRings,
-            topApex: new Vector3(0.22f, 0.34f, -0.02f),
-            hasTopApex: true,
-            bottomApex: new Vector3(0.30f, -0.66f, 0.02f),
-            centroid: new Vector3(0.28f, -0.16f, 0.03f),
+            topApex: new Vector3(0.22f, 0.30f, -0.02f),
+            hasTopApex: false,
+            bottomApex: new Vector3(0.28f, -0.68f, 0.02f),
+            centroid: new Vector3(0.26f, -0.16f, 0.02f),
             sideCavity: 0.84f,
-            topCavity: 0.95f,
-            topLedgeBoost: 0.20f,
+            topCavity: 0.94f,
+            topLedgeBoost: 0.35f,
             diagSeed: 2);
 
         return b.Commit(material);
@@ -255,84 +255,84 @@ internal static class AlpineOutcropMeshes
     {
         var b = new FacetBuilder();
 
-        // Main elongated chisel-crest arête spire (aligned along X strike axis).
+        // Main rugged asymmetric chisel-crest arête crag (broad flared shoulders, oblique fractured top — never a cone).
         float[] angles = { 0.0f, 0.92f, 1.72f, 2.58f, 3.38f, 4.35f, 5.38f };
-        float[] rx =     { 0.54f, 0.42f, 0.36f, 0.50f, 0.56f, 0.40f, 0.38f };
-        float[] rz =     { 0.42f, 0.48f, 0.38f, 0.40f, 0.44f, 0.46f, 0.36f };
+        float[] rx =     { 0.58f, 0.46f, 0.40f, 0.54f, 0.60f, 0.44f, 0.42f };
+        float[] rz =     { 0.44f, 0.50f, 0.40f, 0.42f, 0.46f, 0.48f, 0.38f };
 
         Vector3[][] spireRings =
         {
-            BuildRing(angles, rx, rz, 1.26f, 1.22f, -0.70f, 0.03f, 0.0f, 101),
-            BuildRing(angles, rx, rz, 0.98f, 0.92f, -0.16f, 0.07f, 0.02f, 113),
-            BuildRing(angles, rx, rz, 0.62f, 0.52f,  0.26f, 0.07f, -0.02f, 127),
-            BuildRing(angles, rx, rz, 0.28f, 0.18f,  0.56f, 0.04f, -0.01f, 139),
+            BuildRing(angles, rx, rz, 1.32f, 1.24f, -0.72f, 0.04f, 0.0f, 101),
+            BuildRing(angles, rx, rz, 1.04f, 0.96f, -0.18f, 0.08f, 0.02f, 113),
+            BuildRing(angles, rx, rz, 0.72f, 0.58f,  0.24f, 0.10f, -0.02f, 127),
+            BuildRing(angles, rx, rz, 0.46f, 0.28f,  0.50f, 0.11f, -0.01f, 139),
         };
         b.AddFacetedColumn(
             spireRings,
-            topApex: new Vector3(0.05f, 0.74f, 0.0f),
-            hasTopApex: true,
-            bottomApex: new Vector3(0.0f, -0.78f, 0.0f),
-            centroid: new Vector3(0.0f, -0.06f, 0.0f),
+            topApex: new Vector3(0.05f, 0.58f, 0.0f),
+            hasTopApex: false,
+            bottomApex: new Vector3(0.0f, -0.80f, 0.0f),
+            centroid: new Vector3(0.0f, -0.08f, 0.0f),
             sideCavity: 0.92f,
-            topCavity: 1.00f,
-            topLedgeBoost: 0.05f,
+            topCavity: 0.98f,
+            topLedgeBoost: 0.25f,
             diagSeed: 0);
 
-        // Flanking secondary jagged ridge pinnacle on -X side for true sawtooth skyline.
+        // Interlocking broad flanking ridge bastion on -X side creating an organic stepped arête shoulder.
         float[] subAng = { 0.20f, 1.50f, 2.85f, 4.15f, 5.40f };
-        float[] subR =   { 0.30f, 0.26f, 0.32f, 0.28f, 0.26f };
+        float[] subR =   { 0.38f, 0.32f, 0.40f, 0.34f, 0.32f };
         Vector3[][] subRings =
         {
-            BuildRingOffset(subAng, subR, subR, 1.20f, 1.10f, -0.54f, 0.02f, new Vector3(-0.36f, 0.0f, 0.05f), 149),
-            BuildRingOffset(subAng, subR, subR, 0.78f, 0.72f, -0.04f, 0.04f, new Vector3(-0.34f, 0.0f, 0.03f), 163),
-            BuildRingOffset(subAng, subR, subR, 0.36f, 0.28f,  0.22f, 0.03f, new Vector3(-0.32f, 0.0f, 0.01f), 173),
+            BuildRingOffset(subAng, subR, subR, 1.26f, 1.14f, -0.64f, 0.03f, new Vector3(-0.34f, 0.0f, 0.04f), 149),
+            BuildRingOffset(subAng, subR, subR, 0.90f, 0.80f, -0.08f, 0.06f, new Vector3(-0.32f, 0.0f, 0.02f), 163),
+            BuildRingOffset(subAng, subR, subR, 0.56f, 0.44f,  0.28f, 0.08f, new Vector3(-0.30f, 0.0f, 0.00f), 173),
         };
         b.AddFacetedColumn(
             subRings,
-            topApex: new Vector3(-0.31f, 0.38f, 0.0f),
-            hasTopApex: true,
-            bottomApex: new Vector3(-0.35f, -0.62f, 0.04f),
-            centroid: new Vector3(-0.34f, -0.14f, 0.03f),
+            topApex: new Vector3(-0.30f, 0.36f, 0.0f),
+            hasTopApex: false,
+            bottomApex: new Vector3(-0.34f, -0.72f, 0.04f),
+            centroid: new Vector3(-0.32f, -0.14f, 0.02f),
             sideCavity: 0.86f,
-            topCavity: 0.98f,
-            topLedgeBoost: 0.05f,
+            topCavity: 0.96f,
+            topLedgeBoost: 0.25f,
             diagSeed: 3);
 
         return b.Commit(material);
     }
 
     /// <summary>
-    /// Archetype 2: Horizontally stepped 3-tier calcareous slab/buttress (~126 tris)
-    /// tailored for Dolomites, Nordkette, Pyrenees &amp; Dinaric Karst. Crisp flat bedding
-    /// shelves carry strong <c>COLOR.g</c> ledge mask for zebra snow stripes.
+    /// Archetype 2: Blocky vertical-fluted Dolomite / calcareous cliff bastion with stepped
+    /// horizontal bedding shelves (~120 tris). Fuses a tall rectangular fractured pillar with
+    /// an asymmetric cantilevered lower bench — solid rock architecture, never thin flat discs.
     /// </summary>
     private static ArrayMesh BuildStratifiedLedge(Material material)
     {
         var b = new FacetBuilder();
 
-        // Tier 1 (base anchored calcareous block): wide, deep -Z root, flat bedding top at y = -0.06.
+        // Primary vertical-fractured calcareous cliff pillar deeply anchored in -Z and -Y.
         AddStratifiedSlab(
             b,
-            center: new Vector3(0.0f, -0.36f, -0.08f),
-            halfW: 0.60f, halfH: 0.34f, halfD: 0.68f,
-            topTiltX: 0.03f, topTiltZ: 0.04f,
-            cavity: 0.84f, seed: 211);
+            center: new Vector3(-0.06f, -0.06f, -0.12f),
+            halfW: 0.48f, halfH: 0.56f, halfD: 0.62f,
+            topTiltX: 0.05f, topTiltZ: 0.04f,
+            cavity: 0.88f, seed: 211);
 
-        // Tier 2 (middle cantilevered bedding ledge): steps slightly inward/sideways with horizontal shelf.
+        // Stepped flanking limestone bench fused onto the right/lower shoulder (forms authentic cenge ledge).
         AddStratifiedSlab(
             b,
-            center: new Vector3(-0.04f, 0.08f, -0.10f),
-            halfW: 0.50f, halfH: 0.19f, halfD: 0.58f,
-            topTiltX: -0.02f, topTiltZ: 0.03f,
-            cavity: 0.90f, seed: 229);
+            center: new Vector3(0.32f, -0.26f, -0.04f),
+            halfW: 0.42f, halfH: 0.42f, halfD: 0.56f,
+            topTiltX: -0.04f, topTiltZ: 0.03f,
+            cavity: 0.84f, seed: 229);
 
-        // Tier 3 (upper fractured turret crown): crisp horizontal shelf top at y = +0.52.
+        // Recessed upper corner turret crown offset back into the cliff wall.
         AddStratifiedSlab(
             b,
-            center: new Vector3(0.05f, 0.38f, -0.16f),
-            halfW: 0.36f, halfH: 0.15f, halfD: 0.44f,
-            topTiltX: 0.04f, topTiltZ: -0.02f,
-            cavity: 0.96f, seed: 241);
+            center: new Vector3(-0.18f, 0.36f, -0.24f),
+            halfW: 0.32f, halfH: 0.22f, halfD: 0.42f,
+            topTiltX: 0.03f, topTiltZ: -0.03f,
+            cavity: 0.94f, seed: 241);
 
         return b.Commit(material);
     }

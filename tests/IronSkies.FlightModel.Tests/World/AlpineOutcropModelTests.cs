@@ -33,15 +33,15 @@ public sealed class AlpineOutcropModelTests
             in tatras, in tatrasPal, elevMeters: 2350.0, sinSlope: 0.42, laplacianMeters: 6.5, cellMaxSlopeSin: 0.65, hash: 0x101u);
         Assert.True(tooth.Valid);
         Assert.Equal(AlpineOutcropArchetype.RidgeTooth, tooth.Archetype);
-        Assert.InRange(tooth.ScaleY, 9.0, 20.0);
+        Assert.InRange(tooth.ScaleY, 10.0, 21.0);
 
-        // 2. Sheer cliff in High Tatras (granodiorite, StrataPreference=0) -> CliffButtress
+        // 2. Sheer cliff in High Tatras (granodiorite, StrataPreference=0) -> CliffButtress (15–30 m, 55% embedded)
         AlpineOutcropCandidate buttress = AlpineOutcropModel.EvaluateCandidate(
             in tatras, in tatrasPal, elevMeters: 2050.0, sinSlope: 0.72, laplacianMeters: 0.2, cellMaxSlopeSin: 0.75, hash: 0x202u);
         Assert.True(buttress.Valid);
         Assert.Equal(AlpineOutcropArchetype.CliffButtress, buttress.Archetype);
-        Assert.InRange(buttress.ScaleY, 12.0, 26.0);
-        Assert.True(buttress.EmbedInwardMeters > 1.0);
+        Assert.InRange(buttress.ScaleY, 14.0, 32.0);
+        Assert.True(buttress.EmbedInwardMeters > 3.5);
 
         // Sub-treeline forested slope rejects outcrops (no white rocks inside green valley forest).
         AlpineOutcropCandidate forestedSlope = AlpineOutcropModel.EvaluateCandidate(
@@ -70,14 +70,16 @@ public sealed class AlpineOutcropModelTests
         Assert.InRange(boulder.ScaleX, 1.2, 6.2);
         Assert.True(boulder.AlbedoLinearR > tatrasPal.PrimaryLinearR * 1.2); // paler scree vs dark rock!
 
-        // 5. Scottish Highlands rocky flank -> MoorCrag (broad low-slung dark volcanic outcrop)
+        // 5. Scottish Highlands: gentle grassy 25° flank rejected; steep rocky 36° flank -> MoorCrag
         AlpineTreelineProfile scotland = AlpineTreelineModel.ResolveProfile(-5.070, 56.670);
         ref readonly AlpineLithologyPalette scotPal = ref AlpineOutcropModel.GetPalette(scotland.Range);
+        Assert.False(AlpineOutcropModel.EvaluateCandidate(
+            in scotland, in scotPal, elevMeters: 620.0, sinSlope: 0.42, laplacianMeters: 0.2, cellMaxSlopeSin: 0.44, hash: 0x55u).Valid);
         int moorCount = 0;
         for (uint h = 0; h < 100; h++)
         {
             AlpineOutcropCandidate c = AlpineOutcropModel.EvaluateCandidate(
-                in scotland, in scotPal, elevMeters: 620.0, sinSlope: 0.45, laplacianMeters: 0.4, cellMaxSlopeSin: 0.48, hash: h * 1103515245u + 9u);
+                in scotland, in scotPal, elevMeters: 620.0, sinSlope: 0.57, laplacianMeters: 0.4, cellMaxSlopeSin: 0.57, hash: h * 1103515245u + 9u);
             if (c.Valid && c.Archetype == AlpineOutcropArchetype.MoorCrag) moorCount++;
         }
         Assert.True(moorCount >= 40);
@@ -127,7 +129,24 @@ public sealed class AlpineOutcropModelTests
         }
 
         Assert.Equal(0L, cache.MissCount);
-        Assert.Equal(63L * 63L, cache.HitCount);
+        int side = 2 * AlpineOutcropModel.GridRadiusCells + 1;
+        Assert.Equal((long)side * side, cache.HitCount);
+    }
+
+    [Fact]
+    public void PackCustomA_BitExactRoundTripForTerrainNormalStrataAndSeed()
+    {
+        float packed = AlpineOutcropModel.PackCustomA(-0.62, 0.51, strataLevel: 4, seed01: 0.75);
+        int pk = (int)System.Math.Round(packed);
+        double decNx = (pk & 255) * (2.0 / 255.0) - 1.0;
+        double decNz = ((pk >> 8) & 255) * (2.0 / 255.0) - 1.0;
+        int decStrata = (pk >> 16) & 7;
+        int decSeed = (pk >> 19) & 15;
+
+        Assert.InRange(decNx, -0.63, -0.61);
+        Assert.InRange(decNz, 0.50, 0.52);
+        Assert.Equal(4, decStrata);
+        Assert.Equal(12, decSeed);
     }
 
     [Fact]
