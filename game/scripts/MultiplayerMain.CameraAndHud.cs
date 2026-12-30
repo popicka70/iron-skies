@@ -257,13 +257,11 @@ public sealed partial class MultiplayerMain : Node3D
                     _inGameMenu.IsOpen || GetTree().Paused, _visualCaptionsPanel.ActiveCount);
         }
 
-        Vector3 position = SimBridge.ToGodot(
-            _viewPosition, _renderOrigin);
-        var basis = SimBridge.ToGodot(_viewOrientation);
-        if (_renderOrigin.Globe is { } mpGlobe)
-        {
-            basis = mpGlobe.Orientation(_viewPosition, basis);
-        }
+        Transform3D aircraftXform = _hasLocalRenderTransform
+            ? _localRenderTransform
+            : _playerVisual.GlobalTransform;
+        Vector3 position = aircraftXform.Origin;
+        Basis basis = aircraftXform.Basis;
         Vector3 forward = -basis.Z;
         Vector3 up = basis.Y;
 
@@ -317,15 +315,8 @@ public sealed partial class MultiplayerMain : Node3D
                     + basis.Z * (float)headPose.OffsetZM;
             }
 
-            const bool stabilizeView = false;
             _cockpitViewStabilizer.Reset();
-            Quat viewOrientation = _cockpitViewStabilizer.Step(
-                _viewOrientation, delta, stabilizeView);
             Basis viewBasis = basis;
-            if (stabilizeView && _renderOrigin.Globe is { } viewGlobe)
-            {
-                viewBasis = viewGlobe.Orientation(_viewPosition, viewBasis);
-            }
 
             float cockpitYawRad = headPose.IsActive ? (float)headPose.YawRad : (float)_cockpitLook.YawRadians;
             float cockpitPitchRad = headPose.IsActive ? (float)headPose.PitchRad : (float)_cockpitLook.PitchRadians;
