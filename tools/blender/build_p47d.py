@@ -151,17 +151,24 @@ WINDSCREEN_BOW_TOP_Z = 0.435
 WINDSCREEN_BOW_SILL_Z = 0.076
 WINDSCREEN_BOW_HALF_W = 0.365
 
-# Cut-down P-47D-25-RE rear spine crown (Y descending aft from cockpit sill to fin root)
-# Replaces the razorback turtledeck (+0.37 at Y=-1.26) with the authentic D-25 cut-down deck.
+# Cut-down P-47D-25-RE rear fuselage elliptical upper arch (Y descending aft from cockpit
+# tail to fin root): (y, z_spine, z_mid, half_width).
+# Replaces the razorback turtledeck with a smooth, single-ellipse upper section spanning the
+# full fuselage beam width from (x=+-half_width, z=z_mid) up to (x=0, z=z_spine), matching
+# AN 01-65BC-2 side_profile.toml spine heights & beam widths with zero shoulder step or bump.
 _CUTDOWN_SPINE = [
-    (-1.05, 0.082, -0.145, 0.480),
-    (-1.25, 0.074, -0.160, 0.470),
-    (-1.60, 0.056, -0.185, 0.455),
-    (-2.20, 0.008, -0.235, 0.425),
-    (-2.85, -0.046, -0.285, 0.385),
-    (-3.55, -0.104, -0.330, 0.330),
-    (-4.20, -0.154, -0.365, 0.265),
-    (-4.83, -0.191, -0.395, 0.195),
+    (-1.05,  0.082, -0.630, 0.686),
+    (-1.25,  0.074, -0.625, 0.678),
+    (-1.50,  0.068, -0.612, 0.663),
+    (-1.80,  0.038, -0.605, 0.644),
+    (-2.05,  0.018, -0.600, 0.628),
+    (-2.60, -0.028, -0.582, 0.585),
+    (-3.20, -0.076, -0.555, 0.525),
+    (-3.55, -0.104, -0.540, 0.484),
+    (-3.80, -0.124, -0.528, 0.450),
+    (-4.40, -0.174, -0.500, 0.366),
+    (-4.80, -0.193, -0.490, 0.307),
+    (-5.15, -0.212, -0.480, 0.252),
 ]
 
 # Sleek elongated P-47D-25-RE teardrop bubble canopy profile (Y descending aft, AN 01-65BC-2 & USAF 44-90021)
@@ -196,8 +203,53 @@ def _interp_y_desc(table: list[tuple], y: float) -> tuple[float, ...]:
 
 
 def cutdown_deck_params(y: float) -> tuple[float, float, float]:
-    """Return (z_spine, z_shoulder, w_shoulder) for the cut-down rear deck."""
+    """Return (z_spine, z_mid, half_width) for the elliptical P-47D-25 rear fuselage upper arch."""
     return _interp_y_desc(_CUTDOWN_SPINE, y)  # type: ignore[return-value]
+
+
+def cutdown_ellipse_z(x: float, y: float) -> float:
+    """Exact height Z on the smooth elliptical upper arch of the cut-down P-47D-25 rear fuselage."""
+    z_sp, z_mid, rx = cutdown_deck_params(y)
+    u = min(1.0, abs(x) / max(0.05, rx))
+    return z_mid + (z_sp - z_mid) * math.sqrt(max(0.0, 1.0 - u * u))
+
+
+def _smoothstep(e0: float, e1: float, val: float) -> float:
+    span = e1 - e0
+    if abs(span) < 1e-6:
+        return 1.0 if val >= e1 else 0.0
+    t = min(1.0, max(0.0, (val - e0) / span))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _project_rear_fuselage_to_ellipse(bm: bmesh.types.BMesh) -> None:
+    """Radially project upper rear-fuselage vertices (z > z_mid) onto the exact smooth
+    elliptical cross-section spanning full half-width `rx(y)` up to `z_spine(y)`.
+    Pulls in protruding razorback flanks and pushes out the concave razorback waist
+    so cross-sections behind the bubble canopy are continuously elliptical with zero bump.
+    """
+    for v in bm.verts:
+        p = v.co
+        if -5.15 < p.y < -0.75:
+            z_sp, z_mid, rx = cutdown_deck_params(p.y)
+            dz = p.z - z_mid
+            if dz > 0.0:
+                rz = max(0.08, z_sp - z_mid)
+                ax = abs(p.x)
+                r_cur = math.hypot(ax, dz)
+                if r_cur > 1e-5:
+                    ct = ax / r_cur
+                    st = dz / r_cur
+                    w_aft = _smoothstep(-5.15, -4.65, p.y)
+                    w_fwd = _smoothstep(-0.75, -1.48, p.y)
+                    w_ang = _smoothstep(0.0, 0.34, st)  # C2 blend across widest beam (0..20 deg)
+                    w = w_aft * w_fwd * w_ang
+                    if w > 0.0:
+                        r_ell = 1.0 / math.hypot(ct / rx, st / rz)
+                        r_new = r_cur * (1.0 - w) + r_ell * w
+                        sx = 1.0 if p.x >= 0.0 else -1.0
+                        p.x = sx * r_new * ct
+                        p.z = z_mid + r_new * st
 
 
 def canopy_station(y: float) -> tuple[float, float, float]:
@@ -604,27 +656,14 @@ def build_and_slice_fuselage(
     if loose_v:
         bmesh.ops.delete(bm, geom=loose_v, context="VERTS")
 
-    # 2. Sculpt the P-47D-25-RE cut-down rear fuselage turtledeck (Y in [-4.83, -1.00]):
-    #    Lowers the razorback dorsal ridge smoothly onto a broad convex rounded arch
-    #    matching the real P-47D-25-RE cut-down spine, blending 100% seamlessly into
-    #    the original fuselage at Y = -4.83 (fin root, NO dorsal fin fillet!).
+    # 2. Sculpt the P-47D-25-RE cut-down rear fuselage (Y in [-5.15, -0.75]):
+    #    Radially projects the razorback upper hull onto the true smooth full-width
+    #    elliptical cross-section from widest beam (z_mid, +-rx) up to the cut-down
+    #    dorsal spine (z_spine), blending seamlessly into the cockpit flanks forward
+    #    and the round tailcone/fin root aft (NO shoulder notch or dorsal bump).
+    _project_rear_fuselage_to_ellipse(bm)
     for v in bm.verts:
         p = v.co
-        if -4.83 < p.y < -1.02:
-            z_spine, z_sh, w_sh = cutdown_deck_params(p.y)
-            if p.z > z_sh - 0.08:
-                # Smooth fade weight near Y = -4.83 so fin root stays untouched
-                t_fade = min(1.0, max(0.0, (p.y - (-4.83)) / 0.60))
-                w_fade = t_fade * t_fade * (3.0 - 2.0 * t_fade)
-                # Smooth vertical blend across shoulder so zero horizontal flank crease forms
-                t_z = min(1.0, max(0.0, (p.z - (z_sh - 0.08)) / 0.12))
-                w_z = t_z * t_z * (3.0 - 2.0 * t_z)
-                u_x = min(1.0, abs(p.x) / max(0.05, w_sh))
-                # Convex semi-elliptical cut-down deck crown
-                z_dome = z_sh + (z_spine - z_sh) * ((max(0.0, 1.0 - u_x * u_x)) ** 0.52)
-                if p.z > z_dome:
-                    w_eff = w_fade * w_z
-                    p.z = p.z * (1.0 - w_eff) + z_dome * w_eff
         # Smooth forward crown right ahead of windscreen foot so it never blocks pilot view
         if 0.70 <= p.y <= 1.35 and p.z > 0.07:
             t_f = max(0.0, min(1.0, (1.35 - p.y) / 0.65))
@@ -687,6 +726,9 @@ def build_and_slice_fuselage(
     ]
     if open_faces:
         bmesh.ops.delete(bm3, geom=open_faces, context="FACES")
+    # Re-project subdivided/decimated rear upper fuselage onto the exact smooth ellipse so
+    # decimation leaves zero facets or shoulder ripples behind the bubble canopy.
+    _project_rear_fuselage_to_ellipse(bm3)
     bmesh.ops.recalc_face_normals(bm3, faces=bm3.faces)
     bm3.to_mesh(raw_obj.data)
     bm3.free()
@@ -763,40 +805,45 @@ def build_and_slice_fuselage(
             if abs(x_out) < abs(x_in) + 0.06:
                 x_out = side * max(abs(x_in) + 0.14, 0.43)
                 z_out = top_z_at(x_out, yk, zk_sill - 0.08)
-            # 4-point convex curved shoulder from canopy rail out to fuselage flank
+            # 6-point smooth curved shoulder from canopy rail out to fuselage flank;
+            # aft of mid-cockpit (y < -0.50), blend smoothly onto the exact rear fuselage
+            # ellipse with C1 Hermite tangency so zero ridge or step appears behind cabin!
+            w_ell = _smoothstep(-0.50, -1.35, yk)
+            z_ell_in = cutdown_ellipse_z(x_in, yk)
+            dz_rail = zk_sill - z_ell_in
             row = []
-            for j in range(4):
-                u = j / 3.0
+            for j in range(6):
+                u = j / 5.0
                 xj = x_in + (x_out - x_in) * u
-                # Gentle convex crown so the shoulder looks rolled, not flat
-                zj = zk_sill * (1.0 - u) + (z_out - 0.002) * u + 0.016 * math.sin(math.pi * u)
+                zj_fwd = zk_sill * (1.0 - u) + (z_out - 0.002) * u + 0.016 * math.sin(math.pi * u)
+                h00 = (1.0 - u) * (1.0 - u) * (1.0 + 2.0 * u)
+                zj_aft = cutdown_ellipse_z(xj, yk) + dz_rail * h00
+                zj = zj_fwd * (1.0 - w_ell) + zj_aft * w_ell
                 row.append((xj, yk, zj))
             s_rings.append(row)
         sv = [v for r in s_rings for v in r]
         sf = []
         for i in range(len(s_rings) - 1):
-            for j in range(3):
-                q = (i * 4 + j, (i + 1) * 4 + j, (i + 1) * 4 + j + 1, i * 4 + j + 1)
+            for j in range(5):
+                q = (i * 6 + j, (i + 1) * 6 + j, (i + 1) * 6 + j + 1, i * 6 + j + 1)
                 sf.append(q if side < 0 else q[::-1])
         skirt_parts.append(mesh_object(f"SillSkirt_{side:+.0f}", sv, sf, exterior, mats["airframe"], smooth=True))
 
-    # Seamless rear turtledeck bridge connecting canopy tail (Y=-1.22) onto the cut-down rear spine (Y=-1.56)
+    # Seamless rear elliptical deck bridge sealing canopy tail (Y=-1.50) onto rear fuselage (Y=-1.86)
     rear_rings = []
-    for k in range(6):
-        tr = k / 5.0
-        yk = (CANOPY_REAR_Y + 0.02) - 0.34 * tr
-        z_sp, z_sh, _ = cutdown_deck_params(yk)
-        xl, zl = flank_xz(-1.0, yk)
-        xr, zr = flank_xz(1.0, yk)
+    n_rear_u = 17
+    for k in range(7):
+        tr = k / 6.0
+        yk = (CANOPY_REAR_Y + 0.02) - 0.36 * tr
+        xl, _ = flank_xz(-1.0, yk)
+        xr, _ = flank_xz(1.0, yk)
         ring = []
-        for j in range(13):
-            u = -1.0 + 2.0 * j / 12.0
-            x_j = xl + (xr - xl) * (j / 12.0)
-            z_edge = (zl if u < 0 else zr) - 0.002
-            z_nom = z_edge + (z_sp - z_edge) * ((max(0.0, 1.0 - u * u)) ** 0.56)
-            if k >= 3:
+        for j in range(n_rear_u):
+            x_j = xl + (xr - xl) * (j / (n_rear_u - 1))
+            z_nom = cutdown_ellipse_z(x_j, yk)
+            if k >= 4:
                 z_raw = top_z_at(x_j, yk, z_nom)
-                blend = 1.0 if k == 5 else (0.65 if k == 4 else 0.35)
+                blend = 1.0 if k == 6 else (0.65 if k == 5 else 0.35)
                 z_j = z_nom * (1.0 - blend) + z_raw * blend
             else:
                 z_j = z_nom
@@ -804,8 +851,8 @@ def build_and_slice_fuselage(
         rear_rings.append(ring)
     r_verts = [v for r in rear_rings for v in r]
     r_faces = [
-        (i * 13 + j, i * 13 + j + 1, (i + 1) * 13 + j + 1, (i + 1) * 13 + j)
-        for i in range(len(rear_rings) - 1) for j in range(12)
+        (i * n_rear_u + j, i * n_rear_u + j + 1, (i + 1) * n_rear_u + j + 1, (i + 1) * n_rear_u + j)
+        for i in range(len(rear_rings) - 1) for j in range(n_rear_u - 1)
     ]
     skirt_parts.append(mesh_object("RearDeckBridge", r_verts, r_faces, exterior, mats["airframe"], smooth=True))
 

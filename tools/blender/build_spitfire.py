@@ -40,6 +40,7 @@ import sys
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -383,6 +384,345 @@ def slice_fuselage(
     bpy.data.objects.remove(donor, do_unlink=True)
     bpy.data.objects.remove(fuselage_obj, do_unlink=True)
     return front, center, rear
+
+
+def _bvh_from_faces(obj: bpy.types.Object, nz_min: float | None = None, nz_max: float | None = None) -> BVHTree:
+    """Build a world-space BVHTree from faces of `obj` optionally filtered by face normal Z."""
+    obj.data.calc_loop_triangles()
+    mw = obj.matrix_world
+    verts = [mw @ v.co for v in obj.data.vertices]
+    tris: list[tuple[int, int, int]] = []
+    for t in obj.data.loop_triangles:
+        p0, p1, p2 = verts[t.vertices[0]], verts[t.vertices[1]], verts[t.vertices[2]]
+        n = (p1 - p0).cross(p2 - p0)
+        if n.length_squared < 1e-14:
+            continue
+        nz = n.normalized().z
+        if nz_min is not None and nz < nz_min:
+            continue
+        if nz_max is not None and nz > nz_max:
+            continue
+        tris.append((t.vertices[0], t.vertices[1], t.vertices[2]))
+    return BVHTree.FromPolygons(verts, tris, all_triangles=True)
+
+
+def _orient_open_sheet(obj: bpy.types.Object, target_dir: Vector) -> None:
+    """Ensure every face of an open single-sided sheet points along `target_dir`."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.faces.ensure_lookup_table()
+    flip = [f for f in bm.faces if f.normal.dot(target_dir) < 0.0]
+    if flip:
+        bmesh.ops.reverse_faces(bm, faces=flip)
+        bm.to_mesh(obj.data)
+        obj.data.update()
+    bm.free()
+
+
+def _build_tapered_rib(
+    name: str,
+    x_center: float,
+    half_w: float,
+    ys: list[float],
+    z_bots: list[float],
+    z_tops: list[float],
+    collection: bpy.types.Collection,
+    mat: bpy.types.Material,
+) -> bpy.types.Object:
+    """Build a closed manifold tapered chordwise rib prism from `(y, z_bot, z_top)` stations."""
+    m = len(ys)
+    x0, x1 = x_center - half_w, x_center + half_w
+    verts: list[tuple[float, float, float]] = []
+    for y, zb, zt in zip(ys, z_bots, z_tops):
+        verts.append((x0, y, zb))
+        verts.append((x0, y, zt))
+        verts.append((x1, y, zb))
+        verts.append((x1, y, zt))
+    faces: list[tuple[int, int, int, int]] = []
+    for i in range(m - 1):
+        b0, b1 = 4 * i, 4 * (i + 1)
+        # Left (-X), Right (+X), Bottom (-Z), Top (+Z)
+        faces.append((b0 + 0, b0 + 1, b1 + 1, b1 + 0))
+        faces.append((b0 + 2, b1 + 2, b1 + 3, b0 + 3))
+        faces.append((b0 + 0, b1 + 0, b1 + 2, b0 + 2))
+        faces.append((b0 + 1, b0 + 3, b1 + 3, b1 + 1))
+    # Front (i=0) and rear (i=m-1) end caps
+    faces.append((0, 2, 3, 1))
+    e = 4 * (m - 1)
+    faces.append((e + 0, e + 1, e + 3, e + 2))
+    return mesh_object(name, verts, faces, collection, mat, smooth=False)
+
+
+def build_mh434_split_flap(
+    suffix: str,
+    sign: float,
+    isls: list[dict],
+    decimate: float,
+    exterior: bpy.types.Collection,
+    mats: dict[str, bpy.types.Material],
+    fit_pivot_fn,
+) -> tuple[bpy.types.Object, bpy.types.Object, list[bpy.types.Object]]:
+    """Convert MH434's full-chord flap island into an authentic Spitfire split flap.
+
+    - Upper trailing-edge skin (`WingFlapUpper_{L|R}`) stays FIXED on Wing (no hole
+      through upper wing at 85 deg).
+    - Lower panel (`FlapOuter_{L|R}`) becomes `FlapL`/`FlapR` pivoted on its lower-skin
+      leading edge.
+    - All internal RAF Interior Grey-Green structure (`FlapBack`, 6 tapered `FlapRib`s,
+      `FlapBayCeiling`, `FlapBaySpar`, and 6 tapered `FlapBayRib`s) is sampled directly
+      against BOTH the fixed upper skin BVH and lower flap skin BVH so every internal
+      vertex stays strictly tucked inside the tapering airfoil wedge (>= 5 mm below
+      `WingFlapUpper` and >= 1 mm above `FlapOuter`) — zero poke-through from cockpit
+      or exterior views while revealing full internal cavity detail when deployed 85 deg.
+    """
+    raw = make_mesh_from_islands(
+        f"FlapRaw_{suffix}",
+        isls,
+        exterior,
+        mats["airframe"],
+        pivot=Vector((0.0, 0.0, 0.0)),
+        decimate_ratio=decimate,
+        split_angle_deg=180.0,
+    )
+    bm_src = bmesh.new()
+    bm_src.from_mesh(raw.data)
+    bm_src.faces.ensure_lookup_table()
+    lower_face_indices = {f.index for f in bm_src.faces if f.normal.z < -0.15}
+    bm_src.free()
+
+    # 1. Fixed upper trailing-edge skin (merged into Wing -> ExteriorStatic)
+    upper_obj = raw.copy()
+    upper_obj.data = raw.data.copy()
+    upper_obj.name = f"WingFlapUpper_{suffix}"
+    exterior.objects.link(upper_obj)
+    bm_up = bmesh.new()
+    bm_up.from_mesh(upper_obj.data)
+    bm_up.faces.ensure_lookup_table()
+    del_up = [f for f in bm_up.faces if f.index in lower_face_indices]
+    if del_up:
+        bmesh.ops.delete(bm_up, geom=del_up, context="FACES")
+    bm_up.to_mesh(upper_obj.data)
+    bm_up.free()
+    upper_obj.data.update()
+
+    # 2. Moving lower split-flap skin (outer face = airframe slot 0)
+    bm_lo = bmesh.new()
+    bm_lo.from_mesh(raw.data)
+    bm_lo.faces.ensure_lookup_table()
+    del_lo = [f for f in bm_lo.faces if f.index not in lower_face_indices]
+    if del_lo:
+        bmesh.ops.delete(bm_lo, geom=del_lo, context="FACES")
+    bm_lo.verts.ensure_lookup_table()
+    lo_world_pts = [v.co.copy() for v in bm_lo.verts]
+    pivot = fit_pivot_fn(lo_world_pts)
+    bm_lo.to_mesh(raw.data)
+    bm_lo.free()
+    raw.data.update()
+
+    # Build world-space BVHs of pure upper skin (nz > 0.25) and lower skin (nz < -0.25)
+    # BEFORE repivoting `raw` so all cavity queries run in exact world metres.
+    bvh_up = _bvh_from_faces(upper_obj, nz_min=0.25)
+    bvh_lo = _bvh_from_faces(raw, nz_max=-0.25)
+
+    def sample_ul(x: float, y: float) -> tuple[float | None, float | None]:
+        h_lo, _, _, _ = bvh_lo.ray_cast(Vector((x, y, -2.0)), Vector((0.0, 0.0, 1.0)), 4.0)
+        h_up, _, _, _ = bvh_up.ray_cast(Vector((x, y, +2.0)), Vector((0.0, 0.0, -1.0)), 4.0)
+        return (h_lo.z if h_lo is not None else None, h_up.z if h_up is not None else None)
+
+    xs_all = [abs(p.x) for p in lo_world_pts]
+    x_in, x_out = min(xs_all), max(xs_all)
+
+    def station_chord_bounds(ax: float, min_thick: float, le_inset: float = 0.012) -> tuple[float, float]:
+        """Return `(y_front, y_aft)` at span station `ax` where both skins exist and `zu - zl >= min_thick`."""
+        xv = sign * ax
+        band = [p for p in lo_world_pts if abs(p.x - xv) < 0.09]
+        if not band:
+            band = sorted(lo_world_pts, key=lambda p: abs(p.x - xv))[:16]
+        y_hi_raw = max(p.y for p in band)
+        y_lo_raw = min(p.y for p in band)
+        # Scan from leading edge aft in 2 mm steps to find exact valid coverage interval
+        n_scan = max(40, int(math.ceil((y_hi_raw - y_lo_raw) / 0.002)))
+        y_valid_max: float | None = None
+        y_valid_min: float | None = None
+        for idx_s in range(n_scan + 1):
+            yq = y_hi_raw - (y_hi_raw - y_lo_raw) * (idx_s / n_scan)
+            zl, zu = sample_ul(xv, yq)
+            if zl is not None and zu is not None and (zu - zl) >= min_thick:
+                if y_valid_max is None:
+                    y_valid_max = yq
+                y_valid_min = yq
+            elif y_valid_max is not None and idx_s > 6:
+                # Airfoil tapers monotonically toward TE; stop once thickness drops below threshold
+                break
+        if y_valid_max is None or y_valid_min is None:
+            return y_hi_raw - le_inset, y_lo_raw + 0.08
+        y_front = max(y_valid_min + 0.02, y_valid_max - le_inset)
+        y_aft = min(y_front - 0.02, y_valid_min + 0.004)
+        return y_front, y_aft
+
+    def sample_ul_strict(x: float, y: float) -> tuple[float, float]:
+        zl, zu = sample_ul(x, y)
+        if zl is not None and zu is not None:
+            return zl, zu
+        # Rare boundary fallback: tiny inward nudge along +Y
+        for dy in (0.004, 0.010, -0.004, 0.020):
+            zl2, zu2 = sample_ul(x, y + dy)
+            if zl2 is not None and zu2 is not None:
+                return zl2, zu2
+        raise RuntimeError(f"Flap{suffix}: missing upper/lower skin hit at ({x:.3f}, {y:.3f})")
+
+    # Shift outer lower skin into pivot-local space
+    for v in raw.data.vertices:
+        v.co -= pivot
+    raw.location = pivot
+    raw.name = f"FlapOuter_{suffix}"
+    for p in raw.data.polygons:
+        p.use_smooth = True
+
+    # 3. Interior upper lining of the split flap (`FlapBack_{L|R}`)
+    #    Sampled as a smooth airfoil-conforming surface stopped where airfoil thickness
+    #    reaches 11 mm (~3-4 cm ahead of the razor TE), so it NEVER pokes through
+    #    `WingFlapUpper` or Z-fights from the cockpit, yet covers ~93% of the deployed flap.
+    n_bk_span = 24
+    n_bk_ch = 7
+    bk_verts: list[tuple[float, float, float]] = []
+    bk_faces: list[tuple[int, int, int, int]] = []
+    for i in range(n_bk_span + 1):
+        ax = (x_in + 0.010) + (i / n_bk_span) * ((x_out - x_in) - 0.020)
+        xv = sign * ax
+        yf, ya = station_chord_bounds(ax, min_thick=0.012, le_inset=0.010)
+        for j in range(n_bk_ch + 1):
+            yq = yf - (yf - ya) * (j / n_bk_ch)
+            zl, zu = sample_ul_strict(xv, yq)
+            thick = max(0.010, zu - zl)
+            z_bk = zl + min(0.004, 0.25 * thick)
+            bk_verts.append((xv, yq, z_bk))
+    stride_bk = n_bk_ch + 1
+    for i in range(n_bk_span):
+        for j in range(n_bk_ch):
+            a0 = i * stride_bk + j
+            a1 = a0 + 1
+            b0 = (i + 1) * stride_bk + j
+            b1 = b0 + 1
+            bk_faces.append((a0, b0, b1, a1) if sign < 0 else (a0, a1, b1, b0))
+    back_obj = mesh_object(f"FlapBack_{suffix}", bk_verts, bk_faces, exterior, mats["wheel_well"], smooth=True)
+    _orient_open_sheet(back_obj, Vector((0.0, 0.0, 1.0)))
+
+    flap_parts: list[bpy.types.Object] = [raw, back_obj]
+    bay_parts: list[bpy.types.Object] = []
+
+    # 4. 6 tapered airfoil-wedge ribs on the moving flap + 6 tapered ribs inside the wing bay
+    n_rib_ch = 7
+    rib_half_w = 0.006
+    for k in range(6):
+        frac = 0.08 + 0.84 * (k / 5.0)
+        ax = x_in + frac * (x_out - x_in)
+        xv = sign * ax
+
+        # Moving flap rib (sits on FlapBack, strictly <= 36% of airfoil thickness -> >= 14 mm below upper skin)
+        yf_r, ya_r = station_chord_bounds(ax, min_thick=0.022, le_inset=0.018)
+        if yf_r - ya_r > 0.06:
+            ys_r: list[float] = []
+            zb_r: list[float] = []
+            zt_r: list[float] = []
+            for j in range(n_rib_ch):
+                yq = yf_r - (yf_r - ya_r) * (j / (n_rib_ch - 1))
+                zl_l, zu_l = sample_ul_strict(xv - rib_half_w, yq)
+                zl_r, zu_r = sample_ul_strict(xv + rib_half_w, yq)
+                zl = max(zl_l, zl_r)
+                zu = min(zu_l, zu_r)
+                thick = max(0.016, zu - zl)
+                ys_r.append(yq)
+                zb_r.append(zl + 0.0025)
+                zt_r.append(min(zu - 0.012, zl + min(0.019, 0.36 * thick)))
+            flap_parts.append(
+                _build_tapered_rib(
+                    f"FlapRib_{suffix}_{k}", xv, rib_half_w, ys_r, zb_r, zt_r, exterior, mats["wheel_well_rib"]
+                )
+            )
+
+        # Fixed wing flap-bay rib (hangs from bay ceiling, strictly >= 8.5 mm below upper skin)
+        yf_b, ya_b = station_chord_bounds(ax, min_thick=0.026, le_inset=0.020)
+        if yf_b - ya_b > 0.06:
+            ys_b: list[float] = []
+            zb_b: list[float] = []
+            zt_b: list[float] = []
+            for j in range(n_rib_ch):
+                yq = yf_b - (yf_b - ya_b) * (j / (n_rib_ch - 1))
+                zl_l, zu_l = sample_ul_strict(xv - rib_half_w, yq)
+                zl_r, zu_r = sample_ul_strict(xv + rib_half_w, yq)
+                zl = max(zl_l, zl_r)
+                zu = min(zu_l, zu_r)
+                thick = max(0.020, zu - zl)
+                z_top = zu - max(0.009, min(0.014, 0.19 * thick)) + 0.001
+                z_bot = max(zl + 0.44 * thick, z_top - min(0.020, 0.28 * thick))
+                z_bot = min(z_bot, z_top - 0.005)
+                ys_b.append(yq)
+                zb_b.append(z_bot)
+                zt_b.append(z_top)
+            bay_parts.append(
+                _build_tapered_rib(
+                    f"FlapBayRib_{suffix}_{k}", xv, rib_half_w, ys_b, zb_b, zt_b, exterior, mats["wheel_well_rib"]
+                )
+            )
+
+    # 5. Curved airfoil-conforming FlapBayCeiling + forward FlapBaySpar bulkhead (RAF Interior Grey-Green)
+    n_bay_span = 16
+    n_bay_ch = 5
+    bay_verts: list[tuple[float, float, float]] = []
+    bay_faces: list[tuple[int, int, int, int]] = []
+    spar_verts: list[tuple[float, float, float]] = []
+    spar_faces: list[tuple[int, int, int, int]] = []
+    for i in range(n_bay_span + 1):
+        ax = (x_in + 0.012) + (i / n_bay_span) * ((x_out - x_in) - 0.024)
+        xv = sign * ax
+        yf_c, ya_c = station_chord_bounds(ax, min_thick=0.016, le_inset=0.015)
+        for j in range(n_bay_ch + 1):
+            yq = yf_c - (yf_c - ya_c) * (j / n_bay_ch)
+            zl, zu = sample_ul_strict(xv, yq)
+            thick = max(0.014, zu - zl)
+            z_ceil = zu - max(0.009, min(0.014, 0.19 * thick))
+            bay_verts.append((xv, yq, z_ceil))
+            if j == 0:
+                spar_verts.append((xv, yq, zl + 0.008))
+                spar_verts.append((xv, yq, z_ceil))
+    stride_bay = n_bay_ch + 1
+    for i in range(n_bay_span):
+        for j in range(n_bay_ch):
+            a0 = i * stride_bay + j
+            a1 = a0 + 1
+            b0 = (i + 1) * stride_bay + j
+            b1 = b0 + 1
+            bay_faces.append((a0, a1, b1, b0) if sign < 0 else (a0, b0, b1, a1))
+        s0, s1 = 2 * i, 2 * i + 1
+        t0, t1 = 2 * (i + 1), 2 * (i + 1) + 1
+        spar_faces.append((s0, s1, t1, t0) if sign > 0 else (s0, t0, t1, s1))
+    ceil_obj = mesh_object(f"FlapBayCeiling_{suffix}", bay_verts, bay_faces, exterior, mats["wheel_well"], smooth=False)
+    _orient_open_sheet(ceil_obj, Vector((0.0, 0.0, -1.0)))
+    spar_obj = mesh_object(f"FlapBaySpar_{suffix}", spar_verts, spar_faces, exterior, mats["wheel_well"], smooth=False)
+    _orient_open_sheet(spar_obj, Vector((0.0, -1.0, 0.0)))
+    bay_parts.extend([ceil_obj, spar_obj])
+
+    # 6. Built-in invariant check: EVERY internal vertex must clear WingFlapUpper by >= 5 mm
+    #    and clear FlapOuter by >= 1 mm so internal structure can NEVER poke out in cockpit view.
+    for part in flap_parts[1:] + bay_parts:
+        mw = part.matrix_world
+        for v in part.data.vertices:
+            wp = mw @ v.co
+            zl, zu = sample_ul(wp.x, wp.y)
+            if zu is not None and (zu - wp.z) < 0.005:
+                raise RuntimeError(
+                    f"{part.name}: vertex ({wp.x:.3f},{wp.y:.3f},{wp.z:.3f}) clears WingFlapUpper by "
+                    f"{(zu - wp.z) * 1000.0:.1f} mm (< 5.0 mm)"
+                )
+            if zl is not None and (wp.z - zl) < 0.001:
+                raise RuntimeError(
+                    f"{part.name}: vertex ({wp.x:.3f},{wp.y:.3f},{wp.z:.3f}) clears FlapOuter by "
+                    f"{(wp.z - zl) * 1000.0:.1f} mm (< 1.0 mm)"
+                )
+
+    flap_obj = join_meshes(f"Flap{suffix}", flap_parts, exterior)
+    return flap_obj, upper_obj, bay_parts
 
 
 def rebuild_mh434_ailerons(
@@ -1438,154 +1778,9 @@ def main() -> None:
         isls: list[dict],
         decimate: float,
     ) -> tuple[bpy.types.Object, bpy.types.Object, list[bpy.types.Object]]:
-        """Convert MH434's full-chord flap island into an authentic Spitfire split flap:
-        - Upper trailing-edge skin stays FIXED on Wing (no hole through upper wing at 85 deg).
-        - Lower panel becomes FlapL/FlapR pivoted on its lower-skin leading edge, with a
-          10 mm RAF Interior Grey-Green backing plate and 6 internal chordwise ribs.
-        - Recessed Interior Grey-Green flap-bay ceiling, rear-spar bulkhead, and 6 bay ribs
-          are returned for ExteriorHardware so the underside cavity reads cleanly at 85 deg."""
-        raw = make_mesh_from_islands(
-            f"FlapRaw_{suffix}", isls, exterior, mats["airframe"],
-            pivot=Vector((0.0, 0.0, 0.0)), decimate_ratio=decimate, split_angle_deg=180.0,
+        return build_mh434_split_flap(
+            suffix, sign, isls, decimate, exterior, mats, fit_leading_edge_pivot
         )
-        bm_src = bmesh.new()
-        bm_src.from_mesh(raw.data)
-        bm_src.faces.ensure_lookup_table()
-
-        lower_face_indices = {f.index for f in bm_src.faces if f.normal.z < -0.15}
-        bm_src.free()
-
-        # 1. Fixed upper trailing-edge skin (merged into Wing -> ExteriorStatic)
-        upper_obj = raw.copy()
-        upper_obj.data = raw.data.copy()
-        upper_obj.name = f"WingFlapUpper_{suffix}"
-        exterior.objects.link(upper_obj)
-        bm_up = bmesh.new()
-        bm_up.from_mesh(upper_obj.data)
-        bm_up.faces.ensure_lookup_table()
-        del_up = [f for f in bm_up.faces if f.index in lower_face_indices]
-        if del_up:
-            bmesh.ops.delete(bm_up, geom=del_up, context="FACES")
-        bm_up.to_mesh(upper_obj.data)
-        bm_up.free()
-        upper_obj.data.update()
-
-        # 2. Moving lower split-flap skin (outer face = airframe slot 0)
-        bm_lo = bmesh.new()
-        bm_lo.from_mesh(raw.data)
-        bm_lo.faces.ensure_lookup_table()
-        del_lo = [f for f in bm_lo.faces if f.index not in lower_face_indices]
-        if del_lo:
-            bmesh.ops.delete(bm_lo, geom=del_lo, context="FACES")
-        bm_lo.verts.ensure_lookup_table()
-        lo_world_pts = [v.co.copy() for v in bm_lo.verts]
-        pivot = fit_leading_edge_pivot(lo_world_pts)
-
-        # Build interior grey-green backing plate (+10 mm inward above lower panel) + 6 ribs
-        bm_lo.to_mesh(raw.data)
-        bm_lo.free()
-        raw.data.update()
-
-        # Shift outer lower skin into pivot-local space
-        for v in raw.data.vertices:
-            v.co -= pivot
-        raw.location = pivot
-        raw.name = f"FlapOuter_{suffix}"
-        for p in raw.data.polygons:
-            p.use_smooth = True
-
-        # Interior upper lining of the split flap (duplicated +10 mm along +Z with flipped normals)
-        back_obj = raw.copy()
-        back_obj.data = raw.data.copy()
-        back_obj.name = f"FlapBack_{suffix}"
-        exterior.objects.link(back_obj)
-        back_obj.data.materials.clear()
-        back_obj.data.materials.append(mats["wheel_well"])
-        bm_bk = bmesh.new()
-        bm_bk.from_mesh(back_obj.data)
-        for v in bm_bk.verts:
-            v.co.z += 0.010
-        bmesh.ops.reverse_faces(bm_bk, faces=bm_bk.faces)
-        bm_bk.to_mesh(back_obj.data)
-        bm_bk.free()
-        back_obj.data.update()
-
-        # Helper: sample flap lower-surface chord (y_le, y_te, z_le, z_te) at span station x
-        xs_all = [p.x for p in lo_world_pts]
-        x_in = min(abs(x) for x in xs_all)
-        x_out = max(abs(x) for x in xs_all)
-
-        def sample_flap_station(ax: float):
-            x_val = sign * ax
-            band = [p for p in lo_world_pts if abs(p.x - x_val) < 0.08]
-            if not band:
-                band = sorted(lo_world_pts, key=lambda p: abs(p.x - x_val))[:12]
-            p_le = max(band, key=lambda p: p.y)
-            p_te = min(band, key=lambda p: p.y)
-            return p_le, p_te
-
-        flap_parts: list[bpy.types.Object] = [raw, back_obj]
-        bay_parts: list[bpy.types.Object] = []
-
-        # 6 internal chordwise ribs on the upper (interior) face of the split flap + 6 inside wing bay
-        for k in range(6):
-            frac = 0.08 + 0.84 * (k / 5.0)
-            ax = x_in + frac * (x_out - x_in)
-            p_le, p_te = sample_flap_station(ax)
-            chord = max(0.18, p_le.y - p_te.y)
-            y_mid = 0.5 * (p_le.y + p_te.y)
-            z_lo_mid = 0.5 * (p_le.z + p_te.z)
-            # Flap interior rib (sits +18 mm above lower skin, well below fixed upper skin)
-            flap_parts.append(
-                box(
-                    f"FlapRib_{suffix}_{k}",
-                    (sign * ax, y_mid + 0.03, z_lo_mid + 0.018),
-                    (0.012, chord * 0.80, 0.018),
-                    exterior,
-                    mats["wheel_well_rib"],
-                )
-            )
-            # Wing flap-bay interior rib (tucked inside upper trailing-edge bay cavity)
-            bay_parts.append(
-                box(
-                    f"FlapBayRib_{suffix}_{k}",
-                    (sign * ax, y_mid + 0.04, z_lo_mid + 0.056),
-                    (0.012, chord * 0.78, 0.022),
-                    exterior,
-                    mats["wheel_well_rib"],
-                )
-            )
-
-        # Wing flap-bay ceiling strip + forward spar bulkhead wall (RAF Interior Grey-Green)
-        n_bay = 8
-        bay_verts: list[tuple[float, float, float]] = []
-        bay_faces: list[tuple[int, int, int, int]] = []
-        spar_verts: list[tuple[float, float, float]] = []
-        spar_faces: list[tuple[int, int, int, int]] = []
-        for i in range(n_bay + 1):
-            frac = i / n_bay
-            ax = x_in + 0.01 + frac * (x_out - x_in - 0.02)
-            p_le, p_te = sample_flap_station(ax)
-            # Bay ceiling sits safely above flap backing (+58 mm at LE, +22 mm near TE)
-            # and strictly below the intact upper wing skin!
-            bay_verts.append((sign * ax, p_le.y - 0.01, p_le.z + 0.072))
-            bay_verts.append((sign * ax, p_te.y + 0.04, p_te.z + 0.022))
-            spar_verts.append((sign * ax, p_le.y - 0.01, p_le.z + 0.008))
-            spar_verts.append((sign * ax, p_le.y - 0.01, p_le.z + 0.074))
-        for i in range(n_bay):
-            a0, a1 = 2 * i, 2 * i + 1
-            b0, b1 = 2 * (i + 1), 2 * (i + 1) + 1
-            if sign > 0:
-                bay_faces.append((a0, b0, b1, a1))
-                spar_faces.append((a0, a1, b1, b0))
-            else:
-                bay_faces.append((a0, a1, b1, b0))
-                spar_faces.append((a0, b0, b1, a1))
-        bay_parts.append(mesh_object(f"FlapBayCeiling_{suffix}", bay_verts, bay_faces, exterior, mats["wheel_well"], smooth=False))
-        bay_parts.append(mesh_object(f"FlapBaySpar_{suffix}", spar_verts, spar_faces, exterior, mats["wheel_well"], smooth=False))
-
-        flap_obj = join_meshes(f"Flap{suffix}", flap_parts, exterior)
-        return flap_obj, upper_obj, bay_parts
 
     # Reshape MH434's slightly over-tall/full vertical Fin + Rudder to the measured standard
     # rounded Spitfire LF Mk IX profile (IWM E(MOS) 1323 MJ502, CH 5291, CC0 Mk Vb: crown
