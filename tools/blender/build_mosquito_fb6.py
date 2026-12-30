@@ -90,7 +90,7 @@ from aircraft_common import (  # noqa: E402
     uv_unwrap_all,
 )
 from skin_closure import close_skin  # noqa: E402
-from hinged_surface import chord_fraction_hinge, rebuild_trailing_surface  # noqa: E402
+from hinged_surface import chord_fraction_hinge, godot_axis, rebuild_trailing_surface  # noqa: E402
 from aircraft_paint import (  # noqa: E402
     atlas_unwrap,
     bake_atlas_ao,
@@ -1992,23 +1992,91 @@ def main() -> None:
     sculpt_cockpit_opening(hull_obj)
     trim_tailplane_elevator_overlap(hull_obj)
 
-    # Split inboard flaps (|X| in [0.74, 1.90]) off MainHull along ~22% trailing chord
-    flap_in_l = _bisect_split_mesh(
-        hull_obj,
-        Vector((-1.32, -1.78, 0.0)),
-        Vector((-0.34, 1.0, 0.0)).normalized(),
-        -1.91, -0.74,
-        "FlapInL", exterior, mats["airframe"], y_min=-4.0,
-    )
-    flap_in_r = _bisect_split_mesh(
-        hull_obj,
-        Vector((1.32, -1.78, 0.0)),
-        Vector((0.34, 1.0, 0.0)).normalized(),
-        0.74, 1.91,
-        "FlapInR", exterior, mats["airframe"], y_min=-4.0,
-    )
+    # Shared straight trailing-edge flap hinge axis across inboard (|X| 0.74..1.91) and
+    # outboard (|X| 2.96..4.44) segments: forward sweep +0.3081 m/m follows the straight
+    # Mosquito wing trailing edge (+0.3248 m/m), clears the wing-root NO STEP stencil
+    # (Y=-1.62) and gear.toml loft (Y>=-0.92), and lines up cleanly with AileronSurfL/R
+    # (|X| 4.45..7.72, axis Y=-0.785 at |X|=4.45).
+    FLAP_X0, FLAP_X1 = 0.74, 4.44
+    FLAP_AXIS_Y0, FLAP_AXIS_Y1 = -1.96, -0.82
 
-    # Apply EdgeSplit to MainHull after inboard flap bisect
+    def _flap_axis_y(ax: float) -> float:
+        return FLAP_AXIS_Y0 + (FLAP_AXIS_Y1 - FLAP_AXIS_Y0) * (ax - FLAP_X0) / (FLAP_X1 - FLAP_X0)
+
+    # Isolate aft fuselage + tailplane (Y < -5.0) before cutting inboard flaps out of
+    # MainHull so rebuild_trailing_surface cannot touch tailplane faces (spec 0122),
+    # and sample the uncut inboard wing envelope (Y > -3.5) cleanly on both sides.
+    bm_hull = bmesh.new()
+    bm_hull.from_mesh(hull_obj.data)
+    bm_hull.faces.ensure_lookup_table()
+    bm_aft = bmesh.new()
+    aft_vmap: dict[int, bmesh.types.BMVert] = {}
+    aft_faces = [f for f in bm_hull.faces if f.calc_center_median().y < -5.0]
+    for f in aft_faces:
+        nvs = []
+        for v in f.verts:
+            if v.index not in aft_vmap:
+                aft_vmap[v.index] = bm_aft.verts.new(v.co)
+            nvs.append(aft_vmap[v.index])
+        try:
+            bm_aft.faces.new(nvs)
+        except ValueError:
+            pass
+    if aft_faces:
+        bmesh.ops.delete(bm_hull, geom=aft_faces, context="FACES")
+        bmesh.ops.delete(bm_hull, geom=[v for v in bm_hull.verts if not v.link_faces], context="VERTS")
+    bm_hull.to_mesh(hull_obj.data)
+    bm_hull.free()
+    hull_obj.data.update()
+
+    aft_mesh = bpy.data.meshes.new("MainHullAftTmp")
+    bm_aft.to_mesh(aft_mesh)
+    bm_aft.free()
+    aft_mesh.update()
+    hull_aft_tmp = bpy.data.objects.new("MainHullAftTmp", aft_mesh)
+    exterior.objects.link(hull_aft_tmp)
+    hull_aft_tmp.data.materials.append(mats["airframe"])
+    for poly in hull_aft_tmp.data.polygons:
+        poly.use_smooth = True
+
+    bm_env = bmesh.new()
+    bm_env.from_mesh(hull_obj.data)
+    bm_env.faces.ensure_lookup_table()
+    far_aft = [f for f in bm_env.faces if f.calc_center_median().y <= -3.5]
+    if far_aft:
+        bmesh.ops.delete(bm_env, geom=far_aft, context="FACES")
+    env_mesh = bpy.data.meshes.new("MainHullWingEnvTmp")
+    bm_env.to_mesh(env_mesh)
+    bm_env.free()
+    hull_env_tmp = bpy.data.objects.new("MainHullWingEnvTmp", env_mesh)
+    exterior.objects.link(hull_env_tmp)
+
+    flap_in_fit = {}
+    for sfx, side in (("L", -1.0), ("R", 1.0)):
+        flap_in_fit[sfx] = rebuild_trailing_surface(
+            f"FlapIn{sfx}", side, 0.74, 1.91,
+            _flap_axis_y(0.74), _flap_axis_y(1.91),
+            [hull_obj], [hull_env_tmp], exterior, mats["airframe"],
+            cove_name=f"FlapInCove{sfx}", gap=0.008, end_gap=0.010,
+            n_span=10, n_chord=8, split_angle_deg=36.0, line_is_axis=True,
+        )
+    bpy.data.objects.remove(hull_env_tmp, do_unlink=True)
+    hull_obj = join_meshes(
+        "MainHull",
+        [hull_obj, hull_aft_tmp, flap_in_fit["L"].cove, flap_in_fit["R"].cove],
+        exterior,
+    )
+    # Re-weld only the temporary Y=-5.0 fuselage split ring (never touching flap coves)
+    bm_weld = bmesh.new()
+    bm_weld.from_mesh(hull_obj.data)
+    aft_ring_verts = [v for v in bm_weld.verts if -5.6 < v.co.y < -4.4]
+    if aft_ring_verts:
+        bmesh.ops.remove_doubles(bm_weld, verts=aft_ring_verts, dist=1e-4)
+    bm_weld.to_mesh(hull_obj.data)
+    bm_weld.free()
+    hull_obj.data.update()
+
+    # Apply EdgeSplit to MainHull after inboard flap rebuild
     bpy.ops.object.select_all(action="DESELECT")
     hull_obj.select_set(True)
     bpy.context.view_layer.objects.active = hull_obj
@@ -2045,35 +2113,31 @@ def main() -> None:
         exterior, mats["airframe"], subsurf_levels=1, crease_angle_deg=34.0, split_angle_deg=180.0,
     )
 
-    # Outer flap hinge planes: the trailing edge sweeps forward outboard (+0.32 m/m), so
-    # the left hinge normal is (+k, 1, 0) and the right (-k, 1, 0) (was mirrored: wedges).
-    flap_out_l = _bisect_split_mesh(
-        ow_l,
-        Vector((-3.72, -1.10, 0.14)),
-        Vector((0.315, 1.0, 0.0)).normalized(),
-        -4.45, -2.96,
-        "FlapOutL", exterior, mats["airframe"],
-    )
-    flap_out_r = _bisect_split_mesh(
-        ow_r,
-        Vector((3.72, -1.10, 0.14)),
-        Vector((-0.315, 1.0, 0.0)).normalized(),
-        2.96, 4.45,
-        "FlapOutR", exterior, mats["airframe"],
-    )
-    # Ailerons |x| 4.45..7.72 on a straight hinge, leading edge at 76 % of the local chord
-    # at both ends (the old mid-span hinge point). The old hinge plane had its sweep
-    # mirrored (left (-0.315, 1, 0)): a full-chord wedge at the root running out to a
-    # point at the tip.
+    # Outboard flaps (|X| 2.96..4.44) share the exact straight hinge axis of FlapInL/R,
+    # leaving a 1 cm solid structural rib ahead of AileronSurfL/R (|X| 4.45..7.72) so
+    # both coves stay watertight and AileronL/R geometry/hinge stays untouched.
+    flap_out_fit = {}
     ail_fit = {}
     for sfx, wing, side in (("L", ow_l, -1.0), ("R", ow_r, 1.0)):
-        y_root, y_tip = chord_fraction_hinge([wing], side, 4.45, 7.72, 0.76, y_probe=0.20)
-        res = rebuild_trailing_surface(
-            f"AileronSurf{sfx}", side, 4.45, 7.72, y_root, y_tip, [wing], [wing],
-            exterior, mats["airframe"], cove_name=f"WingCove{sfx}", n_span=20, n_chord=10,
+        wing_env = bpy.data.objects.new(f"OuterWingEnvTmp_{sfx}", wing.data.copy())
+        exterior.objects.link(wing_env)
+        f_res = rebuild_trailing_surface(
+            f"FlapOut{sfx}", side, 2.96, 4.44,
+            _flap_axis_y(2.96), _flap_axis_y(4.44),
+            [wing], [wing_env], exterior, mats["airframe"],
+            cove_name=f"FlapOutCove{sfx}", gap=0.008, end_gap=0.010,
+            n_span=12, n_chord=8, split_angle_deg=36.0, line_is_axis=True,
         )
-        join_meshes(wing.name, [wing, res.cove], exterior)
-        ail_fit[sfx] = res
+        y_root, y_tip = chord_fraction_hinge([wing_env], side, 4.45, 7.72, 0.76, y_probe=0.20)
+        a_res = rebuild_trailing_surface(
+            f"AileronSurf{sfx}", side, 4.45, 7.72, y_root, y_tip,
+            [wing], [wing_env], exterior, mats["airframe"],
+            cove_name=f"WingCove{sfx}", n_span=20, n_chord=10,
+        )
+        bpy.data.objects.remove(wing_env, do_unlink=True)
+        join_meshes(wing.name, [wing, f_res.cove, a_res.cove], exterior)
+        flap_out_fit[sfx] = f_res
+        ail_fit[sfx] = a_res
     aileron_l, aileron_r = ail_fit["L"].obj, ail_fit["R"].obj
 
     for ow in (ow_l, ow_r):
@@ -2087,14 +2151,25 @@ def main() -> None:
         bpy.ops.object.modifier_apply(modifier=es_ow.name)
         set_part_tag(ow, 1)
 
-    # Parent split inboard + outboard flaps under FlapL / FlapR empties
-    for sfx, f_in, f_out, sign in (("L", flap_in_l, flap_out_l, -1.0), ("R", flap_in_r, flap_out_r, 1.0)):
+    # Parent split inboard + outboard flaps under FlapL / FlapR empties placed squarely
+    # on their common 3D hinge line (zero runtime pivot offset).
+    for sfx, sign in (("L", -1.0), ("R", 1.0)):
+        in_res = flap_in_fit[sfx]
+        out_res = flap_out_fit[sfx]
+        f_in, f_out = in_res.obj, out_res.obj
         set_part_tag(f_in, 5)
         set_part_tag(f_out, 5)
-        flap_pivot = fit_leading_edge_pivot(f_out)
+        flap_pivot = 0.5 * (in_res.pivot + out_res.pivot)
+        flap_axis = (in_res.pivot - out_res.pivot).normalized()
+        if flap_axis.x < 0.0:
+            flap_axis = -flap_axis
         flap_empty = empty(f"Flap{sfx}", flap_pivot, exterior)
         repivot_and_parent(f_in, flap_pivot, flap_empty)
         repivot_and_parent(f_out, flap_pivot, flap_empty)
+        print(
+            f"[mosquito] Flap{sfx} common Godot axis: {godot_axis(flap_axis)}, "
+            f"pivot_bl={tuple(round(c, 4) for c in flap_pivot)}"
+        )
 
     # Parent ailerons + aileron mass-balance horns under AileronL / AileronR
     horns_l = [build_mesh_obj(f"AilHornL_{i}", h["verts"], h["faces"], exterior, mats["metal_strut"], split_angle_deg=40.0)
