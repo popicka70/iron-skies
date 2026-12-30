@@ -624,6 +624,31 @@ public sealed class AircraftFireAndThermalTests
         Assert.True(fanGainPct >= 35.0,
             $"Diving at 140 m/s IAS on active pressurized fuel-line fire must increase spar heating >= 35% (got +{fanGainPct:F1}%).");
 
+        // Also verify 140 m/s IAS dive fans an active open-cowl nose-engine fire's steel firewall heating >= 35%!
+        var simNoseCruise = new AircraftSimulator(spit, AircraftState.CreateAirborne(spit, 1500.0, 86.0));
+        var simNoseDive = new AircraftSimulator(spit, AircraftState.CreateAirborne(spit, 1500.0, 155.0));
+        simNoseCruise.SetGearAndFlaps(0.0, 0.0);
+        simNoseDive.SetGearAndFlaps(0.0, 0.0);
+        simNoseCruise.AirframeDamage.IgniteEngine(0, 0.85, FireClass.EngineOilFuel);
+        simNoseDive.AirframeDamage.IgniteEngine(0, 0.85, FireClass.EngineOilFuel);
+        double fwStartCruise = simNoseCruise.FirewallTemperatureC(0);
+        double fwStartDive = simNoseDive.FirewallTemperatureC(0);
+        for (int i = 0; i < 240 * 5; i++)
+        {
+            double sc = simNoseCruise.State.VelocityEnu.Length;
+            if (sc > 1.0) simNoseCruise.State.VelocityEnu = simNoseCruise.State.VelocityEnu * (86.0 / sc);
+            double sd = simNoseDive.State.VelocityEnu.Length;
+            if (sd > 1.0) simNoseDive.State.VelocityEnu = simNoseDive.State.VelocityEnu * (155.0 / sd);
+            simNoseCruise.Step(new Controls(Throttle: 0.80, Mixture: 0.90, GearDown: 0.0, Radiator: 1.0), Dt);
+            simNoseDive.Step(new Controls(Throttle: 0.80, Mixture: 0.90, GearDown: 0.0, Radiator: 1.0), Dt);
+        }
+        Assert.True(simNoseDive.AirframeDamage.EngineFireIntensity(0) > 0.80, "Open-cowl internal engine fire must NOT blow out in a 140 m/s dive.");
+        double fwCruiseDelta = simNoseCruise.FirewallTemperatureC(0) - fwStartCruise;
+        double fwDiveDelta = simNoseDive.FirewallTemperatureC(0) - fwStartDive;
+        double fwFanGainPct = (fwDiveDelta / fwCruiseDelta - 1.0) * 100.0;
+        Assert.True(fwFanGainPct >= 35.0,
+            $"Diving at 140 m/s IAS on open-cowl nose-engine fire must fan firewall heating >= 35% (got +{fwFanGainPct:F1}%).");
+
         // C. Lancaster B.I Graviner MethylBromide (2 bottles/engine): proper drill extinguishes (2 -> 1); bad drill fails!
         AircraftDefinition lanc = Load("lancaster-b1");
         var simLancGood = new AircraftSimulator(lanc, AircraftState.CreateAirborne(lanc, 1500.0, 112.0));
@@ -684,7 +709,7 @@ public sealed class AircraftFireAndThermalTests
         Assert.Equal((byte)1, simB17.EngineExtinguisherChargesAt(0));
         Assert.True((simB17.AirframeDamage.ConsumeEvents() & AirframeDamageEventFlags.FireExtinguishedByAgent) != 0);
 
-        _output.WriteLine($"Dive fanning: +{fanGainPct:F1}% (cruise dT={cruiseDeltaT:F1}C vs dive dT={diveDeltaT:F1}C) | Lancaster good bottles={simLancGood.EngineExtinguisherChargesAt(0)} I={simLancGood.AirframeDamage.EngineFireIntensity(0):F2} vs bad I={simLancBad.AirframeDamage.EngineFireIntensity(0):F2}");
+        _output.WriteLine($"Dive fanning: wing=+{fanGainPct:F1}% (dT {cruiseDeltaT:F1}C vs {diveDeltaT:F1}C), nose-firewall=+{fwFanGainPct:F1}% (dT {fwCruiseDelta:F1}C vs {fwDiveDelta:F1}C) | Lancaster good bottles={simLancGood.EngineExtinguisherChargesAt(0)} I={simLancGood.AirframeDamage.EngineFireIntensity(0):F2} vs bad I={simLancBad.AirframeDamage.EngineFireIntensity(0):F2}");
     }
 
     // ---- 8. Steel firewall breach, Zone 0 cockpit lethality, sideslip & ammo cook-off ---------

@@ -640,7 +640,8 @@ public sealed partial class AirframeDamageState
                         FailEquipment(EquipmentFailureFlags.Hydraulics);
                     }
 
-                    StepEngineFirewallAndSpread(e, dt, nextI, phiO2, ctx.BetaRad, ref newBurning);
+                    double engFan = AirframeFireModel.ComputeDiveFanningMultiplier(fc, fFuel, cowlOpen, ctx.IasMs);
+                    StepEngineFirewallAndSpread(e, dt, nextI, phiO2, ctx.BetaRad, engFan, ref newBurning);
                 }
             }
             else if (_fireThermalStateDirty && _firewallTempC[e] > _ambientTempC)
@@ -842,13 +843,13 @@ public sealed partial class AirframeDamageState
     }
 
     private void StepEngineFirewallAndSpread(
-        int e, double dt, double fireIntensity, double phiO2, double betaRad, ref uint newBurning)
+        int e, double dt, double fireIntensity, double phiO2, double betaRad, double fanMult, ref uint newBurning)
     {
         AirframePartId host = _engineAttachmentPart[e];
         int sideSign = host == AirframePartId.WingInnerL ? -1 : (host == AirframePartId.WingInnerR ? 1 : 0);
         double psiSlip = AirframeFireModel.ComputeSideslipPlumeFactor(betaRad, sideSign);
 
-        double qFw = 18.5 * fireIntensity * (0.85 + 0.15 * phiO2) * psiSlip;
+        double qFw = 18.5 * fireIntensity * (0.85 + 0.15 * phiO2) * psiSlip * fanMult;
         _firewallTempC[e] = DeterministicMath.Clamp(
             _firewallTempC[e] + (qFw - 0.022 * (_firewallTempC[e] - _ambientTempC)) * dt,
             -70.0, 950.0);
@@ -868,7 +869,7 @@ public sealed partial class AirframeDamageState
                 {
                     FailEquipment(EquipmentFailureFlags.CockpitSmoke);
                 }
-                if (_zoneFire[adjZone] < 0.35)
+                if (_zoneFire[adjZone] < 0.35 && (_zoneInitialCapacityKg[adjZone] <= 1e-6 || _tankFuelFraction[adjZone] > 0.0))
                 {
                     IgniteZone(adjZone, 0.45, FireClass.FuelTank);
                     newBurning |= (1u << adjZone);

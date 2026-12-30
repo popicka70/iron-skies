@@ -123,7 +123,7 @@ Quantitative pass thresholds:
 
 - Architectural trade-offs and rejected alternatives (instant-death RNG fires, exploitable sideslip blowout on active fires, linear HP drain) are recorded in [ADR-0068](../adr/0068-damage-coupled-flight-dynamics-systems-and-fire.md) and [research §2.3 & §3.5](../research/combat-damage-flight-and-fire.md).
 - **Coupling order:** `k_T(T)` interfaces cleanly with [Spec 0157](0157-control-linkages-structural-load-fatigue-and-flutter.md) via a default `1.0` factor when fire is inactive, allowing parallel development and incremental integration.
-- **Fleet extinguisher rollout:** Default `extinguisherType = "none"` (`0` bottles) for omitted JSON prevents regressing fighters; full 47-aircraft extinguisher and inerting metadata ships under [Spec 0160](0160-damage-multiplayer-sync-blasts-visuals-audio-and-ai.md).
+- **Fleet extinguisher rollout:** Default `extinguisherType = "none"` (`0` bottles) for omitted JSON prevents regressing synthetic fixtures; all `47` `aircraft.json` files ship explicit `extinguisherType`, `extinguisherCharges`, `hasUllageInerting`, `ammoPropellantType`, and `deltaDrevesina` here in Spec `0159`, while [Spec 0160](0160-damage-multiplayer-sync-blasts-visuals-audio-and-ai.md) wires VFX, cockpit HUD, audio, MP sync, and AI consumers.
 
 ## Remaining work
 
