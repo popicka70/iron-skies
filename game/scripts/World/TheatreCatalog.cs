@@ -238,14 +238,22 @@ public static class TheatreCatalog
             ITerrainSource baseTerrain = details.Count == 0
                 ? baseMap
                 : new CompositeTerrain(baseMap, details.ToArray());
+            osmPath = ResolveOsmPath(directory, id);
             string? tilesId = PreferredHeightTiles();
+            if (tilesId == Tiles30Id)
+            {
+                // 30 m GLO-30 tiles are finer than the 50 m mountain patches; prioritize
+                // resident 30 m tiles above the 50 m patches while keeping patches as fallback.
+                return MountainPatchManager.CreateForEuropeWithFinerDetail(
+                    baseTerrain, Directory(tilesId));
+            }
+
             if (tilesId is not null)
             {
                 baseTerrain = new TiledDetailTerrain(
                     baseTerrain, Directory(tilesId));
             }
 
-            osmPath = ResolveOsmPath(directory, id);
             return MountainPatchManager.CreateForEurope(baseTerrain);
         }
 
@@ -264,8 +272,9 @@ public static class TheatreCatalog
     /// <summary>
     /// Loads every installed mountain patch up front. Used by the authoritative
     /// multiplayer server, which must answer ground queries for any player position.
-    /// The 90 m tile source is wrapped in full mode so any queried tile is loaded
-    /// lazily and retained, but the 50 m mountain patches still win on top.
+    /// Finer 30 m GLO-30 tiles win above the 50 m mountain patches (patches remain as
+    /// fallback); coarser 90 m tiles sit underneath the 50 m patches, matching the
+    /// streamed client (<see cref="MountainPatchManager"/>) exactly.
     /// </summary>
     public static ITerrainSource LoadTerrainFull(string id, out string directory, out string osmPath)
     {
@@ -293,20 +302,6 @@ public static class TheatreCatalog
             details.Add(Heightmap.Load(Directory(DefaultId)));
         }
 
-        LogDetails(details);
-        ITerrainSource composed = details.Count == 0
-            ? baseMap
-            : new CompositeTerrain(baseMap, details.ToArray());
-
-        string? tilesId = id == EuropeId ? PreferredHeightTiles() : null;
-        if (tilesId is not null)
-        {
-            composed = new TiledDetailTerrain(
-                composed, Directory(tilesId), full: true);
-        }
-
-        // Patches are separate from the composed base so they keep winning over
-        // the 90 m tiles, matching the streamed client exactly.
         var patches = new List<Heightmap>();
         if (id == EuropeId)
         {
@@ -319,7 +314,33 @@ public static class TheatreCatalog
             }
         }
 
+        string? tilesId = id == EuropeId ? PreferredHeightTiles() : null;
         osmPath = ResolveOsmPath(directory, id);
+
+        if (tilesId == Tiles30Id)
+        {
+            // 30 m GLO-30 tiles are finer than 50 m patches: keep patches underneath
+            // TiledDetailTerrain so 30 m wins wherever covered and 50 m acts as fallback.
+            details.AddRange(patches);
+            LogDetails(details);
+            ITerrainSource composedWithPatches = details.Count == 0
+                ? baseMap
+                : new CompositeTerrain(baseMap, details.ToArray());
+            return new TiledDetailTerrain(
+                composedWithPatches, Directory(tilesId), full: true);
+        }
+
+        LogDetails(details);
+        ITerrainSource composed = details.Count == 0
+            ? baseMap
+            : new CompositeTerrain(baseMap, details.ToArray());
+
+        if (tilesId is not null)
+        {
+            composed = new TiledDetailTerrain(
+                composed, Directory(tilesId), full: true);
+        }
+
         return patches.Count == 0
             ? composed
             : new CompositeTerrain(composed, patches.ToArray());
