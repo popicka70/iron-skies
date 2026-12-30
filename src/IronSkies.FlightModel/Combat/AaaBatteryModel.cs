@@ -485,7 +485,7 @@ public sealed partial class AaaBatteryModel
 
             for (int t = 0; t < targets.Length; t++)
             {
-                if (targets[t].Faction == site.Faction)
+                if (!AircraftFactionResolver.AreHostile(site.Faction, targets[t].Faction))
                 {
                     continue;
                 }

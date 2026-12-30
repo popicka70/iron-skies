@@ -215,9 +215,12 @@ public partial class Main : Node3D
                 continue;
             }
 
-            AaaFaction aaaFaction = slot.Faction == TrafficFaction.Axis
-                ? AaaFaction.Axis
-                : AaaFaction.Allied;
+            AaaFaction aaaFaction = slot.Faction switch
+            {
+                TrafficFaction.Axis => AaaFaction.Axis,
+                TrafficFaction.Neutral => AaaFaction.Neutral,
+                _ => AaaFaction.Allied,
+            };
             Vec3 p = slot.Sim.State.Position;
             _aaaTargetsScratch[n] = LivingWorldCatalogs.CreateAaaTarget(
                 (uint)n, slot.Sim, p, aaaFaction, _ground.HeightAt(p.X, p.Y));

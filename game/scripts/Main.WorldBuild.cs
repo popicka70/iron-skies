@@ -795,16 +795,12 @@ public partial class Main : Node3D
     /// Allied players meet the Axis pool, with the Fw 190 A-8 standing in for the
     /// P-51D's late-1944 Normandy opponent.
     /// </summary>
-    private static bool IsAxisAircraft(string id) => id switch
-    {
-        "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
-            or "ju87d" or "hs129" or "ar234-b2" or "me262-a1a" or "ho229-v3" or "me163-b1a" => true,
-        _ => false,
-    };
+    private static bool IsAxisAircraft(string id) => AircraftFactionResolver.IsAxisAircraft(id);
 
     private static string EnemyAircraftFor(string playerAircraft) => playerAircraft switch
     {
         "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
+            or "he111-h16" or "ju88-a4" or "ju52-3m"
             or "ar234-b2" or "me262-a1a" or "ho229-v3" or "me163-b1a" => "spitfire-mk9",
         "ju87d" => "hurricane-mk2b",
         "hs129" => "il2m3",

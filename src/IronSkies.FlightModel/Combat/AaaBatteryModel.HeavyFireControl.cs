@@ -260,7 +260,7 @@ public sealed partial class AaaBatteryModel
             site.SectorAlert = false;
             for (int t = 0; t < targets.Length; t++)
             {
-                if (targets[t].Faction == site.Faction) continue;
+                if (!AircraftFactionResolver.AreHostile(site.Faction, targets[t].Faction)) continue;
                 double agl = AaaSensorTracker.ResolveTargetAglM(in targets[t], site.Position.Z);
                 AaaSensorState alertCheck = EvaluateSensorsDetailed(
                     siteIndex, targets[t].Position, agl, sunElevationDeg, cloudSight, terrainLos, requireSearchlightCapture: true).State;

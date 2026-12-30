@@ -76,7 +76,7 @@ public static class AaaBatteryDirector
         for (int i = 0; i < targets.Length; i++)
         {
             ref readonly AaaAircraftTarget t = ref targets[i];
-            if (t.Faction == siteFaction)
+            if (!AircraftFactionResolver.AreHostile(siteFaction, t.Faction))
             {
                 continue;
             }
