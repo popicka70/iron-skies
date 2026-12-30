@@ -468,6 +468,199 @@ public sealed class AaaLightAndMobileTests
         });
         Assert.Equal(0L, pureAlloc);
     }
+
+    private static AircraftDefinition LoadFw190A8()
+    {
+        string dir = Path.Combine(AssetDir("aircraft"), "fw190-a8");
+        string json = File.ReadAllText(Path.Combine(dir, "aircraft.json"));
+        string aero = File.ReadAllText(Path.Combine(dir, "aero.csv"));
+        string? dmg = File.Exists(Path.Combine(dir, "damage.json"))
+            ? File.ReadAllText(Path.Combine(dir, "damage.json"))
+            : null;
+        return AircraftLoader.Parse(json, aero, dmg);
+    }
+
+    [Fact]
+    public void Fw190A8_GroundAttackBalance_SurvivesDivingIngress_AndTakesRealDangerOnStraightCloseLoiter()
+    {
+        AaaCatalog catalog = AaaCatalog.LoadFromDirectory(AssetDir("combat"));
+        AircraftDefinition fw190 = LoadFw190A8();
+        AirframeHitboxLayout layout = AirframeHitboxLayout.FromDefinition(fw190);
+        AaaSiteSpec quadSite = BuildSingleLightSite(940, "flakvierling-20mm", AaaFaction.Axis);
+
+        var fires = new AaaFireRecord[AaaBatteryModel.MaxFireEvents];
+        var dmgs = new AaaAirframeDamageEvent[AaaBatteryModel.MaxDamageEvents];
+
+        // 1. Tactical diving attack run: 480 km/h (133.3 m/s) diving from 1,800 m -> 450 m slant range
+        //    against an active Flakvierling 38 quad-20 mm, then pulling off in a 3.5 g breakaway.
+        //    Historically aircraft could press home a fast diving attack before small-caliber gunners
+        //    walked onto them; ingress survival to 650 m weapon release must be >= 85%.
+        const int attackTrials = 40;
+        int survivedToWeaponRange = 0;
+        int survivedFullPass = 0;
+        double healthAtReleaseSum = 0.0;
+        int totalIngressHits = 0;
+
+        for (int tr = 0; tr < attackTrials; tr++)
+        {
+            var m = new AaaBatteryModel([quadSite], [Vec3.Zero], catalog, seed: 0x163A_0001UL + (ulong)tr * 67UL);
+            var af = new AirframeDamageState(fw190.EngineCount);
+            Vec3 pos = new(1650.0, -200.0, 720.0);
+            Vec3 vel = new(-129.0, 12.0, -34.0); // ~134 m/s diving toward ground target
+            bool recordedRelease = false;
+            double healthAtRelease = 1.0;
+
+            const double dt = 0.05;
+            for (int tick = 0; tick < 240; tick++) // up to 12 s
+            {
+                double slant = pos.Length;
+                if (!recordedRelease && slant <= 650.0)
+                {
+                    recordedRelease = true;
+                    healthAtRelease = af.IsDestroyed ? 0.0 : af.DerivedHealthFraction();
+                }
+
+                // Pull up & break right at 3.5 g once inside 500 m (post-weapon-release egress).
+                if (slant <= 500.0 || pos.X < 350.0)
+                {
+                    Vec3 pullAcc = new(0.0, 22.0, 27.0); // ~3.5 g breakaway climb
+                    vel += pullAcc * dt;
+                    double spd = vel.Length;
+                    if (spd > 135.0) vel *= 135.0 / spd;
+                }
+
+                pos += vel * dt;
+                if (pos.Z < 100.0) pos = new Vec3(pos.X, pos.Y, 100.0);
+
+                // Authentic ENU body orientation aligned with aircraft heading.
+                double hdg = DeterministicMath.Atan2(vel.X, vel.Y);
+                Quat ori = Quat.FromHeading(hdg);
+
+                ReadOnlySpan<AaaAircraftTarget> tgts =
+                [
+                    new AaaAircraftTarget(
+                        1u, pos, vel, AaaFaction.Allied, ori, layout, af,
+                        Stores: null, WingspanM: fw190.WingSpanM, AltitudeAglM: pos.Z, IsMultiEngine: false),
+                ];
+                m.Step(dt, tgts, 35.0, null, Vec3.Zero);
+                _ = m.DrainFireEvents(fires);
+                int nd = m.DrainDamageEvents(dmgs);
+                if (!recordedRelease) totalIngressHits += nd;
+            }
+
+            if (!recordedRelease) healthAtRelease = af.IsDestroyed ? 0.0 : af.DerivedHealthFraction();
+            healthAtReleaseSum += healthAtRelease;
+            if (healthAtRelease >= 0.65) survivedToWeaponRange++;
+            if (!af.IsDestroyed && af.DerivedHealthFraction() >= 0.50) survivedFullPass++;
+        }
+
+        double ingressSurvival = (double)survivedToWeaponRange / attackTrials;
+        double avgReleaseHealth = healthAtReleaseSum / attackTrials;
+        Assert.True(
+            ingressSurvival >= 0.85,
+            $"FW 190 A-8 diving ingress survival to 650 m weapon range was {ingressSurvival:P1} " +
+            $"(avgHp={avgReleaseHealth:P1}, ingressHits={totalIngressHits}, fullPassSurvival={(double)survivedFullPass / attackTrials:P1}), expected >= 85%.");
+        Assert.True(
+            avgReleaseHealth >= 0.85,
+            $"FW 190 A-8 average health at 650 m weapon range was {avgReleaseHealth:P1}, expected >= 85%.");
+
+        // 2. Reckless straight-and-level loiter directly over the same Flakvierling 38 at 320 m AGL
+        //    without jinking: AAA must still remain genuinely dangerous and land repeated damaging hits.
+        const int loiterTrials = 30;
+        int loiterHits = 0;
+        int loiterDamagedTrials = 0;
+        for (int tr = 0; tr < loiterTrials; tr++)
+        {
+            var m = new AaaBatteryModel([quadSite], [Vec3.Zero], catalog, seed: 0x163B_0001UL + (ulong)tr * 71UL);
+            var af = new AirframeDamageState(fw190.EngineCount);
+            Vec3 pos = new(420.0, -700.0, 320.0);
+            Vec3 vel = new(0.0, 95.0, 0.0); // slow, flat, non-evading pass right inside 450-750 m
+            const double dt = 0.05;
+            int trialHits = 0;
+
+            for (int tick = 0; tick < 300; tick++) // 15 s
+            {
+                pos += vel * dt;
+                Quat ori = Quat.FromHeading(0.0); // heading North (+Y)
+                ReadOnlySpan<AaaAircraftTarget> tgts =
+                [
+                    new AaaAircraftTarget(
+                        2u, pos, vel, AaaFaction.Allied, ori, layout, af,
+                        Stores: null, WingspanM: fw190.WingSpanM, AltitudeAglM: pos.Z, IsMultiEngine: false),
+                ];
+                m.Step(dt, tgts, 35.0, null, Vec3.Zero);
+                _ = m.DrainFireEvents(fires);
+                trialHits += m.DrainDamageEvents(dmgs);
+            }
+
+            loiterHits += trialHits;
+            if (trialHits > 0 && af.DerivedHealthFraction() < 0.99) loiterDamagedTrials++;
+        }
+
+        Assert.True(
+            loiterHits >= 6 && loiterDamagedTrials >= 4,
+            $"Reckless non-jinking 320 m loiter over Flakvierling must remain dangerous (hits={loiterHits}, damagedTrials={loiterDamagedTrials}/{loiterTrials}).");
+    }
+
+    [Fact]
+    public void Direct20mmAaaHit_WithRealObb_DealsCaliberAuthenticDamageWithoutCatastrophicBlast()
+    {
+        AaaCatalog catalog = AaaCatalog.LoadFromDirectory(AssetDir("combat"));
+        Assert.True(catalog.TryGetEquipment("flakvierling-20mm", out AaaEquipmentSpec? gun));
+        AaaBallisticsTable table = catalog.GetBallisticsTable("flakvierling-20mm")!;
+
+        AircraftDefinition fw190 = LoadFw190A8();
+        AirframeHitboxLayout layout = AirframeHitboxLayout.FromDefinition(fw190);
+        var af = new AirframeDamageState(fw190.EngineCount);
+
+        // Fire a single 20 mm shell straight into the port outer wing of a real FW 190 A-8 OBB.
+        var pool = new AaaProjectilePool();
+        Vec3 acPos = new(0.0, 0.0, 500.0);
+        Quat ori = Quat.FromHeading(0.0);
+        Vec3 wingBodyCenter = Vec3.Zero;
+        for (int i = 0; i < layout.Volumes.Length; i++)
+        {
+            if (layout.Volumes[i].PartId == AirframePartId.WingOuterL)
+            {
+                wingBodyCenter = layout.Volumes[i].CenterBody;
+                break;
+            }
+        }
+        Vec3 wingTarget = acPos + ori.Rotate(wingBodyCenter);
+        pool.Spawn(
+            siteId: 1, unitIndex: 0, AaaFaction.Axis, AaaProjectileKind.LightSelfDestruct,
+            muzzlePosition: wingTarget + new Vec3(0.0, 0.0, -20.0),
+            launchVelocity: new Vec3(0.0, 0.0, 800.0),
+            plannedBurstPosition: wingTarget,
+            muzzleSpeedMs: gun!.MuzzleVelocityMs,
+            fuzeTimeSec: 0.0, minFuzeSec: gun.MinFuzeSec, selfDestructSec: gun.SelfDestructSec,
+            tracerBurnSec: gun.TracerBurnSec, caliberMm: gun.CaliberMm,
+            shellMassKg: gun.ShellMassKg, explosiveMassKg: gun.ExplosiveMassKg,
+            dragAreaOver2Mass: table.DragAreaOver2Mass, directDamage: gun.DirectDamage,
+            gunAltitudeM: 0.0, vtWillFunction: false, seed: 42);
+
+        ReadOnlySpan<AaaAircraftTarget> tgts =
+        [
+            new AaaAircraftTarget(
+                1u, acPos, Vec3.Zero, AaaFaction.Allied, ori, layout, af,
+                Stores: null, WingspanM: fw190.WingSpanM, AltitudeAglM: 500.0, IsMultiEngine: false),
+        ];
+
+        var rng = new DeterministicRandom(0x163C_0001UL);
+        var fires = new AaaFireRecord[16];
+        var dmgs = new AaaAirframeDamageEvent[16];
+        int fireCount = 0;
+        int dmgCount = 0;
+        pool.Step(0.05, tgts, Vec3.Zero, null, ref rng, fires, ref fireCount, dmgs, ref dmgCount);
+
+        Assert.Equal(1, dmgCount);
+        Assert.True(dmgs[0].IsDirectHit);
+        Assert.True(dmgs[0].AppliedToAirframe, "Direct 20 mm hit with real OBB must mark AppliedToAirframe = true.");
+        Assert.False(af.IsDestroyed, "One single 20 mm wing hit must not destroy an FW 190 A-8.");
+        double hpFrac = af.DerivedHealthFraction();
+        Assert.True(hpFrac >= 0.75 && hpFrac < 0.995,
+            $"Single 20 mm wing hit should cause localized damage (got DerivedHealthFraction={hpFrac:F3}, expected 0.75..0.995).");
+    }
 }
 
 [Collection(WallClockCollection.Name)]

@@ -203,6 +203,86 @@ public sealed class LivingWorldCatalogs
     }
 
     /// <summary>
+    /// Builds an <see cref="AaaAircraftTarget"/> wired with the aircraft's real 32-part OBB hitbox
+    /// layout, orientation, airframe damage state, drop tanks, wingspan, AGL, and engine count
+    /// (zero allocations; eliminates oversized non-rotating fallback AABBs).
+    /// </summary>
+    public static AaaAircraftTarget CreateAaaTarget(
+        uint aircraftId,
+        AircraftSimulator sim,
+        Vec3 localPos,
+        AaaFaction faction,
+        double groundAltM = double.NaN)
+    {
+        double agl = double.IsFinite(groundAltM) ? localPos.Z - groundAltM : double.NaN;
+        return new AaaAircraftTarget(
+            aircraftId,
+            localPos,
+            sim.State.VelocityEnu,
+            faction,
+            sim.State.Orientation,
+            sim.HitboxLayout,
+            sim.AirframeDamage,
+            sim.Stores,
+            sim.Definition.WingSpanM,
+            agl,
+            IsMultiEngine: sim.Definition.EngineCount > 1);
+    }
+
+    /// <summary>
+    /// Applies one <see cref="AaaAirframeDamageEvent"/> to <paramref name="sim"/> without double-counting
+    /// damage or synthesizing heavy TNT blast shrapnel for direct small-caliber hits. When
+    /// <see cref="AaaAirframeDamageEvent.AppliedToAirframe"/> is true, <see cref="AaaProjectilePool"/>
+    /// has already resolved exact terminal ballistics onto <see cref="AircraftSimulator.AirframeDamage"/>,
+    /// so we sync aggregate <see cref="AircraftSimulator.Health"/> cleanly from
+    /// <see cref="AirframeDamageState.DerivedHealthFraction"/> (matching <see cref="WeaponSystem"/>)
+    /// and apply only turbulence impulse.
+    /// </summary>
+    public static void ApplyAaaDamageEvent(AircraftSimulator sim, in AaaAirframeDamageEvent evt)
+    {
+        double maxHp = sim.Definition.StructuralHealth;
+        if (evt.AppliedToAirframe)
+        {
+            if (maxHp > 0.0)
+            {
+                double derived = sim.AirframeDamage.IsDestroyed
+                    ? 0.0
+                    : maxHp * sim.AirframeDamage.DerivedHealthFraction();
+                sim.Health = DeterministicMath.Min(sim.Health, derived);
+            }
+        }
+        else if (evt.NormalizedDamage > 0.0)
+        {
+            if (maxHp > 0.0)
+            {
+                sim.Health = DeterministicMath.Max(0.0, sim.Health - evt.NormalizedDamage * maxHp);
+            }
+
+            if (!evt.IsDirectHit || evt.ExplosiveMassKg >= 0.05)
+            {
+                AaaBatteryModel.ApplyAirframeHazardShrapnel(
+                    sim.HitboxLayout,
+                    sim.AirframeDamage,
+                    sim.State.Position,
+                    sim.State.Orientation,
+                    evt.BlastPosition,
+                    evt.NormalizedDamage,
+                    sim.Stores,
+                    explicitRadiusM: evt.BlastRadiusM,
+                    explicitExplosiveMassKg: evt.ExplosiveMassKg);
+            }
+        }
+
+        if (evt.TurbulenceImpulseMs > 0.0)
+        {
+            Vec3 away = sim.State.Position - evt.BlastPosition;
+            double len = away.Length;
+            Vec3 dir = len > 0.1 ? away * (1.0 / len) : Vec3.UnitZ;
+            sim.State.VelocityEnu += dir * evt.TurbulenceImpulseMs;
+        }
+    }
+
+    /// <summary>
     /// Applies normalized blast/shrapnel damage scaled by <see cref="AircraftDefinition.StructuralHealth"/>
     /// (never current <c>Health</c>) and pushes airframe velocity away from <paramref name="blastPos"/>.
     /// Shared across SP (<c>Main.LivingWorld</c>) and MP (<c>NetworkServer.LivingWorld</c>).

@@ -98,5 +98,6 @@ Quantitative pass thresholds (`AaaLightAndMobileTests.cs`):
 
 ## Changelog
 
+- 2026-12-30 — rebalanced — Wired full rotated 32-part OBB hitboxes (`LivingWorldCatalogs.CreateAaaTarget`) and non-stacking caliber-authentic direct-hit damage (`LivingWorldCatalogs.ApplyAaaDamageEvent`, calibrated `AaaProjectilePool.PopulateScratchProjectile`, aligned `aaa_catalog.json` light-gun ranges & `directDamage`); gated `AaaLightGunnerModel` tracer walk-in strictly to active bursts with realistic human residual range error, NDRC Div 7 tracking RMS, slant-range visual degradation, dive stress, and full-auto carriage recoil dispersion; added FW 190 A-8 diving-ingress survival vs. close-loiter lethality tests in `AaaLightAndMobileTests.cs`.
 - 2026-12-30 — implemented — Landed `AaaLightGunnerModel.cs`, `AaaMobileMountManager.cs`, light-gun sight/feed/heat metadata in `AaaCatalog.cs` & `aaa_catalog.json`, `AaaBatteryModel.StepMobileMounts` wired in `Main.LivingWorld.cs` & `NetworkServer.LivingWorld.cs`, O(1) saturated `AaaProjectilePool.Spawn`, and `AaaLightAndMobileTests.cs` (`0 B/tick`, `<= 0.15 ms/tick` for 128 light mounts).
 - 2026-12-30 — initial draft — Spec 0163 created under accepted [ADR-0069](../adr/0069-realistic-ww2-aaa-fire-control-and-ballistics.md).
