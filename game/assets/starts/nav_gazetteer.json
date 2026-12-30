@@ -1,0 +1,3096 @@
+{
+  "version": 1,
+  "source": "Public-domain factual geographic coordinates of WW2 European & North African towns and battlefields (Spec 0171 / ADR-0071).",
+  "places": [
+    {
+      "id": "prokhorovka",
+      "name": "Prokhorovka",
+      "region": "Eastern Front",
+      "kind": "strategic",
+      "lat": 51.036,
+      "lon": 36.733,
+      "elevM": 240,
+      "priority": 8
+    },
+    {
+      "id": "oboyan",
+      "name": "Oboyan",
+      "region": "Eastern Front",
+      "kind": "strategic",
+      "lat": 51.211,
+      "lon": 36.286,
+      "elevM": 175,
+      "priority": 8
+    },
+    {
+      "id": "belgorod",
+      "name": "Belgorod",
+      "region": "Eastern Front",
+      "kind": "major_city",
+      "lat": 50.595,
+      "lon": 36.587,
+      "elevM": 130,
+      "priority": 8
+    },
+    {
+      "id": "korocha",
+      "name": "Korocha",
+      "region": "Eastern Front",
+      "kind": "strategic",
+      "lat": 50.811,
+      "lon": 37.194,
+      "elevM": 155,
+      "priority": 7
+    },
+    {
+      "id": "shchigry",
+      "name": "Shchigry",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 51.875,
+      "lon": 36.912,
+      "elevM": 215,
+      "priority": 6
+    },
+    {
+      "id": "stary-oskol",
+      "name": "Stary Oskol",
+      "region": "Eastern Front",
+      "kind": "major_city",
+      "lat": 51.296,
+      "lon": 37.842,
+      "elevM": 135,
+      "priority": 7
+    },
+    {
+      "id": "novy-oskol",
+      "name": "Novy Oskol",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 50.764,
+      "lon": 37.866,
+      "elevM": 120,
+      "priority": 5
+    },
+    {
+      "id": "gubkin",
+      "name": "Gubkin",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 51.281,
+      "lon": 37.542,
+      "elevM": 180,
+      "priority": 5
+    },
+    {
+      "id": "shebekino",
+      "name": "Shebekino",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 50.41,
+      "lon": 36.89,
+      "elevM": 120,
+      "priority": 5
+    },
+    {
+      "id": "volchansk",
+      "name": "Volchansk",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 50.289,
+      "lon": 36.941,
+      "elevM": 110,
+      "priority": 5
+    },
+    {
+      "id": "graivoron",
+      "name": "Graivoron",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 50.476,
+      "lon": 35.676,
+      "elevM": 135,
+      "priority": 5
+    },
+    {
+      "id": "tomarovka",
+      "name": "Tomarovka",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 50.674,
+      "lon": 36.235,
+      "elevM": 165,
+      "priority": 5
+    },
+    {
+      "id": "yakovlevo",
+      "name": "Yakovlevo",
+      "region": "Eastern Front",
+      "kind": "strategic",
+      "lat": 50.861,
+      "lon": 36.494,
+      "elevM": 225,
+      "priority": 6
+    },
+    {
+      "id": "ponyri",
+      "name": "Ponyri",
+      "region": "Eastern Front",
+      "kind": "strategic",
+      "lat": 52.313,
+      "lon": 36.31,
+      "elevM": 235,
+      "priority": 7
+    },
+    {
+      "id": "maloarkhangelsk",
+      "name": "Maloarkhangelsk",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 52.4,
+      "lon": 36.501,
+      "elevM": 225,
+      "priority": 6
+    },
+    {
+      "id": "fatezh",
+      "name": "Fatezh",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 52.089,
+      "lon": 35.862,
+      "elevM": 195,
+      "priority": 5
+    },
+    {
+      "id": "lgov",
+      "name": "Lgov",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 51.664,
+      "lon": 35.267,
+      "elevM": 150,
+      "priority": 6
+    },
+    {
+      "id": "rylsk",
+      "name": "Rylsk",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 51.566,
+      "lon": 34.682,
+      "elevM": 160,
+      "priority": 5
+    },
+    {
+      "id": "sudzha",
+      "name": "Sudzha",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 51.191,
+      "lon": 35.271,
+      "elevM": 145,
+      "priority": 5
+    },
+    {
+      "id": "dmitriyev",
+      "name": "Dmitriyev",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 52.128,
+      "lon": 35.075,
+      "elevM": 185,
+      "priority": 5
+    },
+    {
+      "id": "oryol",
+      "name": "Oryol",
+      "region": "Eastern Front",
+      "kind": "major_city",
+      "lat": 52.965,
+      "lon": 36.078,
+      "elevM": 175,
+      "priority": 8
+    },
+    {
+      "id": "livny",
+      "name": "Livny",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 52.425,
+      "lon": 37.606,
+      "elevM": 150,
+      "priority": 6
+    },
+    {
+      "id": "yelets",
+      "name": "Yelets",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 52.624,
+      "lon": 38.504,
+      "elevM": 145,
+      "priority": 6
+    },
+    {
+      "id": "voronezh",
+      "name": "Voronezh",
+      "region": "Eastern Front",
+      "kind": "major_city",
+      "lat": 51.672,
+      "lon": 39.184,
+      "elevM": 155,
+      "priority": 8
+    },
+    {
+      "id": "rossosh",
+      "name": "Rossosh",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 50.197,
+      "lon": 39.566,
+      "elevM": 105,
+      "priority": 6
+    },
+    {
+      "id": "valuyki",
+      "name": "Valuyki",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 50.212,
+      "lon": 38.106,
+      "elevM": 100,
+      "priority": 6
+    },
+    {
+      "id": "kupyansk",
+      "name": "Kupyansk",
+      "region": "Eastern Front",
+      "kind": "strategic",
+      "lat": 49.706,
+      "lon": 37.616,
+      "elevM": 85,
+      "priority": 6
+    },
+    {
+      "id": "izyum",
+      "name": "Izyum",
+      "region": "Eastern Front",
+      "kind": "strategic",
+      "lat": 49.213,
+      "lon": 37.256,
+      "elevM": 75,
+      "priority": 6
+    },
+    {
+      "id": "chuhuiv",
+      "name": "Chuhuiv",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 49.835,
+      "lon": 36.686,
+      "elevM": 110,
+      "priority": 6
+    },
+    {
+      "id": "bohodukhiv",
+      "name": "Bohodukhiv",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 50.161,
+      "lon": 35.525,
+      "elevM": 140,
+      "priority": 5
+    },
+    {
+      "id": "okhtyrka",
+      "name": "Okhtyrka",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 50.31,
+      "lon": 34.899,
+      "elevM": 115,
+      "priority": 6
+    },
+    {
+      "id": "sumy",
+      "name": "Sumy",
+      "region": "Eastern Front",
+      "kind": "major_city",
+      "lat": 50.907,
+      "lon": 34.798,
+      "elevM": 140,
+      "priority": 7
+    },
+    {
+      "id": "poltava",
+      "name": "Poltava",
+      "region": "Eastern Front",
+      "kind": "major_city",
+      "lat": 49.588,
+      "lon": 34.551,
+      "elevM": 135,
+      "priority": 8
+    },
+    {
+      "id": "kremenchuk",
+      "name": "Kremenchuk",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 49.068,
+      "lon": 33.41,
+      "elevM": 75,
+      "priority": 6
+    },
+    {
+      "id": "bryansk",
+      "name": "Bryansk",
+      "region": "Eastern Front",
+      "kind": "major_city",
+      "lat": 53.252,
+      "lon": 34.371,
+      "elevM": 165,
+      "priority": 8
+    },
+    {
+      "id": "smolensk",
+      "name": "Smolensk",
+      "region": "Eastern Front",
+      "kind": "major_city",
+      "lat": 54.782,
+      "lon": 32.045,
+      "elevM": 225,
+      "priority": 8
+    },
+    {
+      "id": "vyazma",
+      "name": "Vyazma",
+      "region": "Eastern Front",
+      "kind": "strategic",
+      "lat": 55.21,
+      "lon": 34.295,
+      "elevM": 240,
+      "priority": 7
+    },
+    {
+      "id": "rzhev",
+      "name": "Rzhev",
+      "region": "Eastern Front",
+      "kind": "strategic",
+      "lat": 56.262,
+      "lon": 34.328,
+      "elevM": 195,
+      "priority": 7
+    },
+    {
+      "id": "kaluga",
+      "name": "Kaluga",
+      "region": "Eastern Front",
+      "kind": "major_city",
+      "lat": 54.529,
+      "lon": 36.275,
+      "elevM": 185,
+      "priority": 7
+    },
+    {
+      "id": "tula",
+      "name": "Tula",
+      "region": "Eastern Front",
+      "kind": "major_city",
+      "lat": 54.196,
+      "lon": 37.618,
+      "elevM": 175,
+      "priority": 8
+    },
+    {
+      "id": "gomel",
+      "name": "Gomel",
+      "region": "Eastern Front",
+      "kind": "major_city",
+      "lat": 52.434,
+      "lon": 30.975,
+      "elevM": 135,
+      "priority": 7
+    },
+    {
+      "id": "chernihiv",
+      "name": "Chernihiv",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 51.498,
+      "lon": 31.289,
+      "elevM": 130,
+      "priority": 6
+    },
+    {
+      "id": "dnipropetrovsk",
+      "name": "Dnipropetrovsk",
+      "region": "Eastern Front",
+      "kind": "major_city",
+      "lat": 48.464,
+      "lon": 35.046,
+      "elevM": 115,
+      "priority": 8
+    },
+    {
+      "id": "zaporizhzhia",
+      "name": "Zaporizhzhia",
+      "region": "Eastern Front",
+      "kind": "major_city",
+      "lat": 47.838,
+      "lon": 35.139,
+      "elevM": 85,
+      "priority": 7
+    },
+    {
+      "id": "kryvyi-rih",
+      "name": "Kryvyi Rih",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 47.91,
+      "lon": 33.391,
+      "elevM": 95,
+      "priority": 6
+    },
+    {
+      "id": "melitopol",
+      "name": "Melitopol",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 46.848,
+      "lon": 35.365,
+      "elevM": 35,
+      "priority": 6
+    },
+    {
+      "id": "sevastopol",
+      "name": "Sevastopol",
+      "region": "Eastern Front",
+      "kind": "strategic",
+      "lat": 44.616,
+      "lon": 33.525,
+      "elevM": 45,
+      "priority": 8
+    },
+    {
+      "id": "kerch",
+      "name": "Kerch",
+      "region": "Eastern Front",
+      "kind": "strategic",
+      "lat": 45.357,
+      "lon": 36.47,
+      "elevM": 20,
+      "priority": 7
+    },
+    {
+      "id": "rostov-on-don",
+      "name": "Rostov-on-Don",
+      "region": "Eastern Front",
+      "kind": "major_city",
+      "lat": 47.235,
+      "lon": 39.701,
+      "elevM": 65,
+      "priority": 8
+    },
+    {
+      "id": "taganrog",
+      "name": "Taganrog",
+      "region": "Eastern Front",
+      "kind": "town",
+      "lat": 47.236,
+      "lon": 38.896,
+      "elevM": 35,
+      "priority": 6
+    },
+    {
+      "id": "novorossiysk",
+      "name": "Novorossiysk",
+      "region": "Eastern Front",
+      "kind": "strategic",
+      "lat": 44.723,
+      "lon": 37.768,
+      "elevM": 25,
+      "priority": 7
+    },
+    {
+      "id": "vitebsk",
+      "name": "Vitebsk",
+      "region": "Eastern Front",
+      "kind": "major_city",
+      "lat": 55.19,
+      "lon": 30.204,
+      "elevM": 165,
+      "priority": 7
+    },
+    {
+      "id": "mogilev",
+      "name": "Mogilev",
+      "region": "Eastern Front",
+      "kind": "major_city",
+      "lat": 53.9,
+      "lon": 30.331,
+      "elevM": 175,
+      "priority": 7
+    },
+    {
+      "id": "orsha",
+      "name": "Orsha",
+      "region": "Eastern Front",
+      "kind": "strategic",
+      "lat": 54.508,
+      "lon": 30.417,
+      "elevM": 185,
+      "priority": 7
+    },
+    {
+      "id": "pskov",
+      "name": "Pskov",
+      "region": "Eastern Front",
+      "kind": "major_city",
+      "lat": 57.813,
+      "lon": 28.349,
+      "elevM": 50,
+      "priority": 7
+    },
+    {
+      "id": "novgorod",
+      "name": "Novgorod",
+      "region": "Eastern Front",
+      "kind": "major_city",
+      "lat": 58.521,
+      "lon": 31.275,
+      "elevM": 30,
+      "priority": 7
+    },
+    {
+      "id": "velikiye-luki",
+      "name": "Velikiye Luki",
+      "region": "Eastern Front",
+      "kind": "strategic",
+      "lat": 56.34,
+      "lon": 30.544,
+      "elevM": 105,
+      "priority": 6
+    },
+    {
+      "id": "bayeux",
+      "name": "Bayeux",
+      "region": "Normandy",
+      "kind": "strategic",
+      "lat": 49.276,
+      "lon": -0.703,
+      "elevM": 45,
+      "priority": 7
+    },
+    {
+      "id": "saint-lo",
+      "name": "Saint-Lô",
+      "region": "Normandy",
+      "kind": "strategic",
+      "lat": 49.115,
+      "lon": -1.091,
+      "elevM": 40,
+      "priority": 7
+    },
+    {
+      "id": "villers-bocage",
+      "name": "Villers-Bocage",
+      "region": "Normandy",
+      "kind": "strategic",
+      "lat": 49.079,
+      "lon": -0.656,
+      "elevM": 175,
+      "priority": 7
+    },
+    {
+      "id": "falaise",
+      "name": "Falaise",
+      "region": "Normandy",
+      "kind": "strategic",
+      "lat": 48.897,
+      "lon": -0.199,
+      "elevM": 145,
+      "priority": 7
+    },
+    {
+      "id": "lisieux",
+      "name": "Lisieux",
+      "region": "Normandy",
+      "kind": "town",
+      "lat": 49.145,
+      "lon": 0.228,
+      "elevM": 60,
+      "priority": 6
+    },
+    {
+      "id": "evreux",
+      "name": "Évreux",
+      "region": "Normandy",
+      "kind": "town",
+      "lat": 49.024,
+      "lon": 1.15,
+      "elevM": 70,
+      "priority": 6
+    },
+    {
+      "id": "coutances",
+      "name": "Coutances",
+      "region": "Normandy",
+      "kind": "town",
+      "lat": 49.045,
+      "lon": -1.445,
+      "elevM": 85,
+      "priority": 6
+    },
+    {
+      "id": "avranches",
+      "name": "Avranches",
+      "region": "Normandy",
+      "kind": "strategic",
+      "lat": 48.685,
+      "lon": -1.356,
+      "elevM": 100,
+      "priority": 6
+    },
+    {
+      "id": "vire",
+      "name": "Vire",
+      "region": "Normandy",
+      "kind": "town",
+      "lat": 48.838,
+      "lon": -0.889,
+      "elevM": 180,
+      "priority": 6
+    },
+    {
+      "id": "argentan",
+      "name": "Argentan",
+      "region": "Normandy",
+      "kind": "strategic",
+      "lat": 48.744,
+      "lon": -0.02,
+      "elevM": 160,
+      "priority": 6
+    },
+    {
+      "id": "alencon",
+      "name": "Alençon",
+      "region": "Normandy",
+      "kind": "town",
+      "lat": 48.432,
+      "lon": 0.091,
+      "elevM": 140,
+      "priority": 6
+    },
+    {
+      "id": "flers",
+      "name": "Flers",
+      "region": "Normandy",
+      "kind": "town",
+      "lat": 48.748,
+      "lon": -0.569,
+      "elevM": 200,
+      "priority": 5
+    },
+    {
+      "id": "mortain",
+      "name": "Mortain",
+      "region": "Normandy",
+      "kind": "strategic",
+      "lat": 48.647,
+      "lon": -0.94,
+      "elevM": 235,
+      "priority": 6
+    },
+    {
+      "id": "carentan",
+      "name": "Carentan",
+      "region": "Normandy",
+      "kind": "strategic",
+      "lat": 49.304,
+      "lon": -1.248,
+      "elevM": 10,
+      "priority": 7
+    },
+    {
+      "id": "sainte-mere-eglise",
+      "name": "Sainte-Mère-Église",
+      "region": "Normandy",
+      "kind": "strategic",
+      "lat": 49.409,
+      "lon": -1.317,
+      "elevM": 30,
+      "priority": 6
+    },
+    {
+      "id": "valognes",
+      "name": "Valognes",
+      "region": "Normandy",
+      "kind": "town",
+      "lat": 49.509,
+      "lon": -1.469,
+      "elevM": 45,
+      "priority": 5
+    },
+    {
+      "id": "granville",
+      "name": "Granville",
+      "region": "Normandy",
+      "kind": "town",
+      "lat": 48.838,
+      "lon": -1.597,
+      "elevM": 25,
+      "priority": 5
+    },
+    {
+      "id": "ouistreham",
+      "name": "Ouistreham",
+      "region": "Normandy",
+      "kind": "strategic",
+      "lat": 49.279,
+      "lon": -0.258,
+      "elevM": 8,
+      "priority": 6
+    },
+    {
+      "id": "arromanches",
+      "name": "Arromanches",
+      "region": "Normandy",
+      "kind": "strategic",
+      "lat": 49.339,
+      "lon": -0.622,
+      "elevM": 12,
+      "priority": 6
+    },
+    {
+      "id": "saint-malo",
+      "name": "Saint-Malo",
+      "region": "Brittany",
+      "kind": "strategic",
+      "lat": 48.649,
+      "lon": -2.025,
+      "elevM": 10,
+      "priority": 7
+    },
+    {
+      "id": "dinan",
+      "name": "Dinan",
+      "region": "Brittany",
+      "kind": "town",
+      "lat": 48.455,
+      "lon": -2.05,
+      "elevM": 75,
+      "priority": 5
+    },
+    {
+      "id": "fougeres",
+      "name": "Fougères",
+      "region": "Brittany",
+      "kind": "town",
+      "lat": 48.352,
+      "lon": -1.201,
+      "elevM": 120,
+      "priority": 5
+    },
+    {
+      "id": "laval",
+      "name": "Laval",
+      "region": "Western France",
+      "kind": "town",
+      "lat": 48.073,
+      "lon": -0.77,
+      "elevM": 70,
+      "priority": 6
+    },
+    {
+      "id": "le-mans",
+      "name": "Le Mans",
+      "region": "Western France",
+      "kind": "major_city",
+      "lat": 48.006,
+      "lon": 0.199,
+      "elevM": 55,
+      "priority": 7
+    },
+    {
+      "id": "chartres",
+      "name": "Chartres",
+      "region": "Northern France",
+      "kind": "town",
+      "lat": 48.443,
+      "lon": 1.489,
+      "elevM": 145,
+      "priority": 6
+    },
+    {
+      "id": "dreux",
+      "name": "Dreux",
+      "region": "Northern France",
+      "kind": "town",
+      "lat": 48.736,
+      "lon": 1.365,
+      "elevM": 110,
+      "priority": 5
+    },
+    {
+      "id": "vernon",
+      "name": "Vernon",
+      "region": "Northern France",
+      "kind": "town",
+      "lat": 49.093,
+      "lon": 1.485,
+      "elevM": 25,
+      "priority": 5
+    },
+    {
+      "id": "dieppe",
+      "name": "Dieppe",
+      "region": "Channel Coast",
+      "kind": "strategic",
+      "lat": 49.922,
+      "lon": 1.077,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "fecamp",
+      "name": "Fécamp",
+      "region": "Channel Coast",
+      "kind": "town",
+      "lat": 49.757,
+      "lon": 0.378,
+      "elevM": 25,
+      "priority": 5
+    },
+    {
+      "id": "abbeville",
+      "name": "Abbeville",
+      "region": "Picardy",
+      "kind": "strategic",
+      "lat": 50.105,
+      "lon": 1.836,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "amiens",
+      "name": "Amiens",
+      "region": "Picardy",
+      "kind": "major_city",
+      "lat": 49.894,
+      "lon": 2.295,
+      "elevM": 35,
+      "priority": 7
+    },
+    {
+      "id": "arras",
+      "name": "Arras",
+      "region": "Artois",
+      "kind": "strategic",
+      "lat": 50.291,
+      "lon": 2.777,
+      "elevM": 75,
+      "priority": 7
+    },
+    {
+      "id": "boulogne",
+      "name": "Boulogne-sur-Mer",
+      "region": "Channel Coast",
+      "kind": "strategic",
+      "lat": 50.726,
+      "lon": 1.613,
+      "elevM": 25,
+      "priority": 7
+    },
+    {
+      "id": "calais",
+      "name": "Calais",
+      "region": "Channel Coast",
+      "kind": "strategic",
+      "lat": 50.951,
+      "lon": 1.858,
+      "elevM": 8,
+      "priority": 8
+    },
+    {
+      "id": "saint-omer",
+      "name": "Saint-Omer",
+      "region": "Artois",
+      "kind": "strategic",
+      "lat": 50.75,
+      "lon": 2.252,
+      "elevM": 25,
+      "priority": 6
+    },
+    {
+      "id": "bethune",
+      "name": "Béthune",
+      "region": "Artois",
+      "kind": "town",
+      "lat": 50.53,
+      "lon": 2.64,
+      "elevM": 30,
+      "priority": 5
+    },
+    {
+      "id": "lens",
+      "name": "Lens",
+      "region": "Artois",
+      "kind": "town",
+      "lat": 50.428,
+      "lon": 2.831,
+      "elevM": 45,
+      "priority": 5
+    },
+    {
+      "id": "cambrai",
+      "name": "Cambrai",
+      "region": "Northern France",
+      "kind": "town",
+      "lat": 50.176,
+      "lon": 3.234,
+      "elevM": 70,
+      "priority": 6
+    },
+    {
+      "id": "saint-quentin",
+      "name": "Saint-Quentin",
+      "region": "Picardy",
+      "kind": "town",
+      "lat": 49.847,
+      "lon": 3.287,
+      "elevM": 95,
+      "priority": 6
+    },
+    {
+      "id": "beauvais",
+      "name": "Beauvais",
+      "region": "Picardy",
+      "kind": "town",
+      "lat": 49.429,
+      "lon": 2.08,
+      "elevM": 70,
+      "priority": 6
+    },
+    {
+      "id": "compiegne",
+      "name": "Compiègne",
+      "region": "Picardy",
+      "kind": "town",
+      "lat": 49.417,
+      "lon": 2.826,
+      "elevM": 45,
+      "priority": 6
+    },
+    {
+      "id": "soissons",
+      "name": "Soissons",
+      "region": "Picardy",
+      "kind": "town",
+      "lat": 49.381,
+      "lon": 3.323,
+      "elevM": 55,
+      "priority": 5
+    },
+    {
+      "id": "laon",
+      "name": "Laon",
+      "region": "Picardy",
+      "kind": "town",
+      "lat": 49.564,
+      "lon": 3.624,
+      "elevM": 180,
+      "priority": 6
+    },
+    {
+      "id": "sedan",
+      "name": "Sedan",
+      "region": "Ardennes",
+      "kind": "strategic",
+      "lat": 49.702,
+      "lon": 4.94,
+      "elevM": 165,
+      "priority": 7
+    },
+    {
+      "id": "verdun",
+      "name": "Verdun",
+      "region": "Lorraine",
+      "kind": "strategic",
+      "lat": 49.159,
+      "lon": 5.384,
+      "elevM": 210,
+      "priority": 7
+    },
+    {
+      "id": "metz",
+      "name": "Metz",
+      "region": "Lorraine",
+      "kind": "major_city",
+      "lat": 49.119,
+      "lon": 6.175,
+      "elevM": 175,
+      "priority": 7
+    },
+    {
+      "id": "nancy",
+      "name": "Nancy",
+      "region": "Lorraine",
+      "kind": "major_city",
+      "lat": 48.692,
+      "lon": 6.184,
+      "elevM": 210,
+      "priority": 7
+    },
+    {
+      "id": "troyes",
+      "name": "Troyes",
+      "region": "Champagne",
+      "kind": "town",
+      "lat": 48.297,
+      "lon": 4.074,
+      "elevM": 115,
+      "priority": 6
+    },
+    {
+      "id": "lorient",
+      "name": "Lorient",
+      "region": "Brittany",
+      "kind": "strategic",
+      "lat": 47.748,
+      "lon": -3.37,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "saint-nazaire",
+      "name": "Saint-Nazaire",
+      "region": "Brittany",
+      "kind": "strategic",
+      "lat": 47.273,
+      "lon": -2.213,
+      "elevM": 10,
+      "priority": 7
+    },
+    {
+      "id": "la-rochelle",
+      "name": "La Rochelle",
+      "region": "Western France",
+      "kind": "strategic",
+      "lat": 46.16,
+      "lon": -1.151,
+      "elevM": 10,
+      "priority": 7
+    },
+    {
+      "id": "tours",
+      "name": "Tours",
+      "region": "Loire",
+      "kind": "major_city",
+      "lat": 47.394,
+      "lon": 0.684,
+      "elevM": 55,
+      "priority": 7
+    },
+    {
+      "id": "dijon",
+      "name": "Dijon",
+      "region": "Burgundy",
+      "kind": "major_city",
+      "lat": 47.322,
+      "lon": 5.041,
+      "elevM": 245,
+      "priority": 7
+    },
+    {
+      "id": "toulon",
+      "name": "Toulon",
+      "region": "Provence",
+      "kind": "strategic",
+      "lat": 43.124,
+      "lon": 5.928,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "folkestone",
+      "name": "Folkestone",
+      "region": "Kent",
+      "kind": "strategic",
+      "lat": 51.081,
+      "lon": 1.169,
+      "elevM": 35,
+      "priority": 6
+    },
+    {
+      "id": "canterbury",
+      "name": "Canterbury",
+      "region": "Kent",
+      "kind": "town",
+      "lat": 51.28,
+      "lon": 1.078,
+      "elevM": 25,
+      "priority": 6
+    },
+    {
+      "id": "margate",
+      "name": "Margate",
+      "region": "Kent",
+      "kind": "town",
+      "lat": 51.389,
+      "lon": 1.386,
+      "elevM": 18,
+      "priority": 5
+    },
+    {
+      "id": "ramsgate",
+      "name": "Ramsgate",
+      "region": "Kent",
+      "kind": "town",
+      "lat": 51.336,
+      "lon": 1.416,
+      "elevM": 22,
+      "priority": 5
+    },
+    {
+      "id": "hastings",
+      "name": "Hastings",
+      "region": "Sussex",
+      "kind": "town",
+      "lat": 50.854,
+      "lon": 0.573,
+      "elevM": 35,
+      "priority": 6
+    },
+    {
+      "id": "eastbourne",
+      "name": "Eastbourne",
+      "region": "Sussex",
+      "kind": "town",
+      "lat": 50.768,
+      "lon": 0.29,
+      "elevM": 18,
+      "priority": 5
+    },
+    {
+      "id": "brighton",
+      "name": "Brighton",
+      "region": "Sussex",
+      "kind": "major_city",
+      "lat": 50.822,
+      "lon": -0.137,
+      "elevM": 30,
+      "priority": 7
+    },
+    {
+      "id": "chichester",
+      "name": "Chichester",
+      "region": "Sussex",
+      "kind": "town",
+      "lat": 50.837,
+      "lon": -0.779,
+      "elevM": 18,
+      "priority": 6
+    },
+    {
+      "id": "southampton",
+      "name": "Southampton",
+      "region": "Hampshire",
+      "kind": "major_city",
+      "lat": 50.909,
+      "lon": -1.404,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "winchester",
+      "name": "Winchester",
+      "region": "Hampshire",
+      "kind": "town",
+      "lat": 51.063,
+      "lon": -1.308,
+      "elevM": 45,
+      "priority": 6
+    },
+    {
+      "id": "salisbury",
+      "name": "Salisbury",
+      "region": "Wiltshire",
+      "kind": "town",
+      "lat": 51.068,
+      "lon": -1.794,
+      "elevM": 55,
+      "priority": 6
+    },
+    {
+      "id": "bournemouth",
+      "name": "Bournemouth",
+      "region": "Dorset",
+      "kind": "town",
+      "lat": 50.719,
+      "lon": -1.88,
+      "elevM": 25,
+      "priority": 6
+    },
+    {
+      "id": "weymouth",
+      "name": "Weymouth",
+      "region": "Dorset",
+      "kind": "town",
+      "lat": 50.614,
+      "lon": -2.457,
+      "elevM": 15,
+      "priority": 5
+    },
+    {
+      "id": "exeter",
+      "name": "Exeter",
+      "region": "Devon",
+      "kind": "town",
+      "lat": 50.718,
+      "lon": -3.533,
+      "elevM": 35,
+      "priority": 6
+    },
+    {
+      "id": "reading",
+      "name": "Reading",
+      "region": "Berkshire",
+      "kind": "town",
+      "lat": 51.454,
+      "lon": -0.978,
+      "elevM": 45,
+      "priority": 6
+    },
+    {
+      "id": "oxford",
+      "name": "Oxford",
+      "region": "Oxfordshire",
+      "kind": "town",
+      "lat": 51.752,
+      "lon": -1.257,
+      "elevM": 65,
+      "priority": 7
+    },
+    {
+      "id": "guildford",
+      "name": "Guildford",
+      "region": "Surrey",
+      "kind": "town",
+      "lat": 51.236,
+      "lon": -0.57,
+      "elevM": 50,
+      "priority": 5
+    },
+    {
+      "id": "maidstone",
+      "name": "Maidstone",
+      "region": "Kent",
+      "kind": "town",
+      "lat": 51.272,
+      "lon": 0.529,
+      "elevM": 30,
+      "priority": 6
+    },
+    {
+      "id": "ashford",
+      "name": "Ashford",
+      "region": "Kent",
+      "kind": "town",
+      "lat": 51.146,
+      "lon": 0.875,
+      "elevM": 45,
+      "priority": 5
+    },
+    {
+      "id": "southend",
+      "name": "Southend-on-Sea",
+      "region": "Essex",
+      "kind": "town",
+      "lat": 51.545,
+      "lon": 0.707,
+      "elevM": 15,
+      "priority": 6
+    },
+    {
+      "id": "chelmsford",
+      "name": "Chelmsford",
+      "region": "Essex",
+      "kind": "town",
+      "lat": 51.735,
+      "lon": 0.468,
+      "elevM": 30,
+      "priority": 5
+    },
+    {
+      "id": "colchester",
+      "name": "Colchester",
+      "region": "Essex",
+      "kind": "town",
+      "lat": 51.895,
+      "lon": 0.891,
+      "elevM": 30,
+      "priority": 6
+    },
+    {
+      "id": "ipswich",
+      "name": "Ipswich",
+      "region": "Suffolk",
+      "kind": "town",
+      "lat": 52.056,
+      "lon": 1.148,
+      "elevM": 25,
+      "priority": 6
+    },
+    {
+      "id": "norwich",
+      "name": "Norwich",
+      "region": "Norfolk",
+      "kind": "major_city",
+      "lat": 52.63,
+      "lon": 1.297,
+      "elevM": 25,
+      "priority": 7
+    },
+    {
+      "id": "great-yarmouth",
+      "name": "Great Yarmouth",
+      "region": "Norfolk",
+      "kind": "town",
+      "lat": 52.606,
+      "lon": 1.729,
+      "elevM": 6,
+      "priority": 5
+    },
+    {
+      "id": "cambridge",
+      "name": "Cambridge",
+      "region": "East Anglia",
+      "kind": "town",
+      "lat": 52.205,
+      "lon": 0.121,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "bedford",
+      "name": "Bedford",
+      "region": "East Anglia",
+      "kind": "town",
+      "lat": 52.135,
+      "lon": -0.466,
+      "elevM": 35,
+      "priority": 6
+    },
+    {
+      "id": "peterborough",
+      "name": "Peterborough",
+      "region": "East Anglia",
+      "kind": "town",
+      "lat": 52.569,
+      "lon": -0.24,
+      "elevM": 15,
+      "priority": 6
+    },
+    {
+      "id": "lincoln",
+      "name": "Lincoln",
+      "region": "Lincolnshire",
+      "kind": "town",
+      "lat": 53.23,
+      "lon": -0.54,
+      "elevM": 45,
+      "priority": 6
+    },
+    {
+      "id": "coventry",
+      "name": "Coventry",
+      "region": "Midlands",
+      "kind": "strategic",
+      "lat": 52.406,
+      "lon": -1.519,
+      "elevM": 95,
+      "priority": 7
+    },
+    {
+      "id": "nottingham",
+      "name": "Nottingham",
+      "region": "Midlands",
+      "kind": "major_city",
+      "lat": 52.954,
+      "lon": -1.158,
+      "elevM": 55,
+      "priority": 7
+    },
+    {
+      "id": "sheffield",
+      "name": "Sheffield",
+      "region": "Yorkshire",
+      "kind": "major_city",
+      "lat": 53.381,
+      "lon": -1.47,
+      "elevM": 105,
+      "priority": 7
+    },
+    {
+      "id": "leeds",
+      "name": "Leeds",
+      "region": "Yorkshire",
+      "kind": "major_city",
+      "lat": 53.8,
+      "lon": -1.549,
+      "elevM": 75,
+      "priority": 7
+    },
+    {
+      "id": "york",
+      "name": "York",
+      "region": "Yorkshire",
+      "kind": "town",
+      "lat": 53.959,
+      "lon": -1.08,
+      "elevM": 15,
+      "priority": 6
+    },
+    {
+      "id": "hull",
+      "name": "Hull",
+      "region": "Yorkshire",
+      "kind": "strategic",
+      "lat": 53.767,
+      "lon": -0.327,
+      "elevM": 6,
+      "priority": 7
+    },
+    {
+      "id": "newcastle",
+      "name": "Newcastle",
+      "region": "Northern England",
+      "kind": "major_city",
+      "lat": 54.978,
+      "lon": -1.617,
+      "elevM": 45,
+      "priority": 7
+    },
+    {
+      "id": "cardiff",
+      "name": "Cardiff",
+      "region": "Wales",
+      "kind": "major_city",
+      "lat": 51.481,
+      "lon": -3.179,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "belfast",
+      "name": "Belfast",
+      "region": "Northern Ireland",
+      "kind": "major_city",
+      "lat": 54.597,
+      "lon": -5.93,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "bastogne",
+      "name": "Bastogne",
+      "region": "Ardennes",
+      "kind": "strategic",
+      "lat": 50.0,
+      "lon": 5.718,
+      "elevM": 510,
+      "priority": 8
+    },
+    {
+      "id": "st-vith",
+      "name": "St. Vith",
+      "region": "Ardennes",
+      "kind": "strategic",
+      "lat": 50.281,
+      "lon": 6.126,
+      "elevM": 475,
+      "priority": 8
+    },
+    {
+      "id": "dinant",
+      "name": "Dinant",
+      "region": "Ardennes",
+      "kind": "strategic",
+      "lat": 50.26,
+      "lon": 4.912,
+      "elevM": 100,
+      "priority": 7
+    },
+    {
+      "id": "namur",
+      "name": "Namur",
+      "region": "Belgium",
+      "kind": "major_city",
+      "lat": 50.467,
+      "lon": 4.871,
+      "elevM": 90,
+      "priority": 7
+    },
+    {
+      "id": "liege",
+      "name": "Liège",
+      "region": "Belgium",
+      "kind": "major_city",
+      "lat": 50.632,
+      "lon": 5.579,
+      "elevM": 75,
+      "priority": 8
+    },
+    {
+      "id": "spa",
+      "name": "Spa",
+      "region": "Ardennes",
+      "kind": "town",
+      "lat": 50.492,
+      "lon": 5.864,
+      "elevM": 255,
+      "priority": 6
+    },
+    {
+      "id": "malmedy",
+      "name": "Malmedy",
+      "region": "Ardennes",
+      "kind": "strategic",
+      "lat": 50.426,
+      "lon": 6.028,
+      "elevM": 345,
+      "priority": 7
+    },
+    {
+      "id": "houffalize",
+      "name": "Houffalize",
+      "region": "Ardennes",
+      "kind": "strategic",
+      "lat": 50.133,
+      "lon": 5.79,
+      "elevM": 340,
+      "priority": 6
+    },
+    {
+      "id": "la-roche",
+      "name": "La Roche-en-Ardenne",
+      "region": "Ardennes",
+      "kind": "town",
+      "lat": 50.183,
+      "lon": 5.576,
+      "elevM": 230,
+      "priority": 6
+    },
+    {
+      "id": "arlon",
+      "name": "Arlon",
+      "region": "Belgium",
+      "kind": "town",
+      "lat": 49.683,
+      "lon": 5.816,
+      "elevM": 405,
+      "priority": 6
+    },
+    {
+      "id": "mons",
+      "name": "Mons",
+      "region": "Belgium",
+      "kind": "town",
+      "lat": 50.454,
+      "lon": 3.956,
+      "elevM": 55,
+      "priority": 6
+    },
+    {
+      "id": "charleroi",
+      "name": "Charleroi",
+      "region": "Belgium",
+      "kind": "major_city",
+      "lat": 50.41,
+      "lon": 4.444,
+      "elevM": 130,
+      "priority": 7
+    },
+    {
+      "id": "ghent",
+      "name": "Ghent",
+      "region": "Belgium",
+      "kind": "major_city",
+      "lat": 51.054,
+      "lon": 3.717,
+      "elevM": 10,
+      "priority": 7
+    },
+    {
+      "id": "bruges",
+      "name": "Bruges",
+      "region": "Belgium",
+      "kind": "town",
+      "lat": 51.209,
+      "lon": 3.224,
+      "elevM": 6,
+      "priority": 6
+    },
+    {
+      "id": "ostend",
+      "name": "Ostend",
+      "region": "Belgium",
+      "kind": "town",
+      "lat": 51.215,
+      "lon": 2.928,
+      "elevM": 5,
+      "priority": 6
+    },
+    {
+      "id": "antwerp",
+      "name": "Antwerp",
+      "region": "Belgium",
+      "kind": "major_city",
+      "lat": 51.219,
+      "lon": 4.402,
+      "elevM": 8,
+      "priority": 8
+    },
+    {
+      "id": "maastricht",
+      "name": "Maastricht",
+      "region": "Netherlands",
+      "kind": "town",
+      "lat": 50.851,
+      "lon": 5.69,
+      "elevM": 50,
+      "priority": 7
+    },
+    {
+      "id": "eindhoven",
+      "name": "Eindhoven",
+      "region": "Netherlands",
+      "kind": "strategic",
+      "lat": 51.441,
+      "lon": 5.469,
+      "elevM": 20,
+      "priority": 7
+    },
+    {
+      "id": "breda",
+      "name": "Breda",
+      "region": "Netherlands",
+      "kind": "town",
+      "lat": 51.571,
+      "lon": 4.768,
+      "elevM": 6,
+      "priority": 6
+    },
+    {
+      "id": "nijmegen",
+      "name": "Nijmegen",
+      "region": "Netherlands",
+      "kind": "strategic",
+      "lat": 51.842,
+      "lon": 5.852,
+      "elevM": 25,
+      "priority": 8
+    },
+    {
+      "id": "arnhem",
+      "name": "Arnhem",
+      "region": "Netherlands",
+      "kind": "strategic",
+      "lat": 51.985,
+      "lon": 5.898,
+      "elevM": 25,
+      "priority": 8
+    },
+    {
+      "id": "venlo",
+      "name": "Venlo",
+      "region": "Netherlands",
+      "kind": "strategic",
+      "lat": 51.37,
+      "lon": 6.172,
+      "elevM": 25,
+      "priority": 7
+    },
+    {
+      "id": "groningen",
+      "name": "Groningen",
+      "region": "Netherlands",
+      "kind": "major_city",
+      "lat": 53.219,
+      "lon": 6.566,
+      "elevM": 6,
+      "priority": 7
+    },
+    {
+      "id": "leeuwarden",
+      "name": "Leeuwarden",
+      "region": "Netherlands",
+      "kind": "town",
+      "lat": 53.201,
+      "lon": 5.799,
+      "elevM": 3,
+      "priority": 6
+    },
+    {
+      "id": "aachen",
+      "name": "Aachen",
+      "region": "Rhineland",
+      "kind": "strategic",
+      "lat": 50.775,
+      "lon": 6.083,
+      "elevM": 190,
+      "priority": 8
+    },
+    {
+      "id": "duren",
+      "name": "Düren",
+      "region": "Rhineland",
+      "kind": "town",
+      "lat": 50.802,
+      "lon": 6.482,
+      "elevM": 125,
+      "priority": 6
+    },
+    {
+      "id": "cologne",
+      "name": "Cologne",
+      "region": "Rhineland",
+      "kind": "major_city",
+      "lat": 50.937,
+      "lon": 6.96,
+      "elevM": 55,
+      "priority": 8
+    },
+    {
+      "id": "bonn",
+      "name": "Bonn",
+      "region": "Rhineland",
+      "kind": "town",
+      "lat": 50.737,
+      "lon": 7.098,
+      "elevM": 60,
+      "priority": 7
+    },
+    {
+      "id": "koblenz",
+      "name": "Koblenz",
+      "region": "Rhineland",
+      "kind": "strategic",
+      "lat": 50.356,
+      "lon": 7.589,
+      "elevM": 75,
+      "priority": 7
+    },
+    {
+      "id": "trier",
+      "name": "Trier",
+      "region": "Rhineland",
+      "kind": "town",
+      "lat": 49.749,
+      "lon": 6.637,
+      "elevM": 140,
+      "priority": 7
+    },
+    {
+      "id": "bitburg",
+      "name": "Bitburg",
+      "region": "Eifel",
+      "kind": "town",
+      "lat": 49.974,
+      "lon": 6.525,
+      "elevM": 325,
+      "priority": 6
+    },
+    {
+      "id": "mainz",
+      "name": "Mainz",
+      "region": "Rhineland",
+      "kind": "major_city",
+      "lat": 49.992,
+      "lon": 8.247,
+      "elevM": 90,
+      "priority": 7
+    },
+    {
+      "id": "mannheim",
+      "name": "Mannheim",
+      "region": "Rhineland",
+      "kind": "major_city",
+      "lat": 49.487,
+      "lon": 8.466,
+      "elevM": 95,
+      "priority": 7
+    },
+    {
+      "id": "karlsruhe",
+      "name": "Karlsruhe",
+      "region": "Rhineland",
+      "kind": "major_city",
+      "lat": 49.006,
+      "lon": 8.403,
+      "elevM": 115,
+      "priority": 7
+    },
+    {
+      "id": "dusseldorf",
+      "name": "Düsseldorf",
+      "region": "Ruhr",
+      "kind": "major_city",
+      "lat": 51.227,
+      "lon": 6.773,
+      "elevM": 40,
+      "priority": 8
+    },
+    {
+      "id": "duisburg",
+      "name": "Duisburg",
+      "region": "Ruhr",
+      "kind": "major_city",
+      "lat": 51.434,
+      "lon": 6.762,
+      "elevM": 35,
+      "priority": 7
+    },
+    {
+      "id": "essen",
+      "name": "Essen",
+      "region": "Ruhr",
+      "kind": "strategic",
+      "lat": 51.455,
+      "lon": 7.011,
+      "elevM": 115,
+      "priority": 8
+    },
+    {
+      "id": "dortmund",
+      "name": "Dortmund",
+      "region": "Ruhr",
+      "kind": "major_city",
+      "lat": 51.513,
+      "lon": 7.465,
+      "elevM": 90,
+      "priority": 8
+    },
+    {
+      "id": "hamm",
+      "name": "Hamm",
+      "region": "Ruhr",
+      "kind": "strategic",
+      "lat": 51.673,
+      "lon": 7.816,
+      "elevM": 65,
+      "priority": 7
+    },
+    {
+      "id": "munster",
+      "name": "Münster",
+      "region": "Westphalia",
+      "kind": "major_city",
+      "lat": 51.96,
+      "lon": 7.626,
+      "elevM": 60,
+      "priority": 7
+    },
+    {
+      "id": "bielefeld",
+      "name": "Bielefeld",
+      "region": "Westphalia",
+      "kind": "town",
+      "lat": 52.03,
+      "lon": 8.532,
+      "elevM": 120,
+      "priority": 6
+    },
+    {
+      "id": "gutersloh",
+      "name": "Gütersloh",
+      "region": "Westphalia",
+      "kind": "town",
+      "lat": 51.903,
+      "lon": 8.385,
+      "elevM": 75,
+      "priority": 6
+    },
+    {
+      "id": "osnabruck",
+      "name": "Osnabrück",
+      "region": "Westphalia",
+      "kind": "town",
+      "lat": 52.279,
+      "lon": 8.047,
+      "elevM": 70,
+      "priority": 6
+    },
+    {
+      "id": "kassel",
+      "name": "Kassel",
+      "region": "Hesse",
+      "kind": "major_city",
+      "lat": 51.312,
+      "lon": 9.479,
+      "elevM": 170,
+      "priority": 7
+    },
+    {
+      "id": "hanover",
+      "name": "Hanover",
+      "region": "Lower Saxony",
+      "kind": "major_city",
+      "lat": 52.375,
+      "lon": 9.732,
+      "elevM": 55,
+      "priority": 8
+    },
+    {
+      "id": "brunswick",
+      "name": "Brunswick",
+      "region": "Lower Saxony",
+      "kind": "major_city",
+      "lat": 52.268,
+      "lon": 10.526,
+      "elevM": 75,
+      "priority": 7
+    },
+    {
+      "id": "magdeburg",
+      "name": "Magdeburg",
+      "region": "Saxony-Anhalt",
+      "kind": "major_city",
+      "lat": 52.12,
+      "lon": 11.627,
+      "elevM": 55,
+      "priority": 7
+    },
+    {
+      "id": "bremen",
+      "name": "Bremen",
+      "region": "Northern Germany",
+      "kind": "major_city",
+      "lat": 53.079,
+      "lon": 8.801,
+      "elevM": 12,
+      "priority": 8
+    },
+    {
+      "id": "wilhelmshaven",
+      "name": "Wilhelmshaven",
+      "region": "Northern Germany",
+      "kind": "strategic",
+      "lat": 53.529,
+      "lon": 8.112,
+      "elevM": 4,
+      "priority": 7
+    },
+    {
+      "id": "emden",
+      "name": "Emden",
+      "region": "Northern Germany",
+      "kind": "town",
+      "lat": 53.359,
+      "lon": 7.206,
+      "elevM": 3,
+      "priority": 6
+    },
+    {
+      "id": "kiel",
+      "name": "Kiel",
+      "region": "Northern Germany",
+      "kind": "strategic",
+      "lat": 54.323,
+      "lon": 10.122,
+      "elevM": 15,
+      "priority": 8
+    },
+    {
+      "id": "lubeck",
+      "name": "Lübeck",
+      "region": "Northern Germany",
+      "kind": "town",
+      "lat": 53.865,
+      "lon": 10.686,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "schweinfurt",
+      "name": "Schweinfurt",
+      "region": "Bavaria",
+      "kind": "strategic",
+      "lat": 50.049,
+      "lon": 10.219,
+      "elevM": 225,
+      "priority": 8
+    },
+    {
+      "id": "wurzburg",
+      "name": "Würzburg",
+      "region": "Bavaria",
+      "kind": "town",
+      "lat": 49.791,
+      "lon": 9.953,
+      "elevM": 180,
+      "priority": 6
+    },
+    {
+      "id": "regensburg",
+      "name": "Regensburg",
+      "region": "Bavaria",
+      "kind": "strategic",
+      "lat": 49.013,
+      "lon": 12.101,
+      "elevM": 340,
+      "priority": 8
+    },
+    {
+      "id": "augsburg",
+      "name": "Augsburg",
+      "region": "Bavaria",
+      "kind": "major_city",
+      "lat": 48.37,
+      "lon": 10.897,
+      "elevM": 495,
+      "priority": 7
+    },
+    {
+      "id": "ulm",
+      "name": "Ulm",
+      "region": "Swabia",
+      "kind": "town",
+      "lat": 48.401,
+      "lon": 9.987,
+      "elevM": 480,
+      "priority": 6
+    },
+    {
+      "id": "dresden",
+      "name": "Dresden",
+      "region": "Saxony",
+      "kind": "major_city",
+      "lat": 51.05,
+      "lon": 13.737,
+      "elevM": 115,
+      "priority": 8
+    },
+    {
+      "id": "leipzig",
+      "name": "Leipzig",
+      "region": "Saxony",
+      "kind": "major_city",
+      "lat": 51.339,
+      "lon": 12.373,
+      "elevM": 115,
+      "priority": 8
+    },
+    {
+      "id": "chemnitz",
+      "name": "Chemnitz",
+      "region": "Saxony",
+      "kind": "town",
+      "lat": 50.827,
+      "lon": 12.921,
+      "elevM": 305,
+      "priority": 6
+    },
+    {
+      "id": "erfurt",
+      "name": "Erfurt",
+      "region": "Thuringia",
+      "kind": "town",
+      "lat": 50.984,
+      "lon": 11.029,
+      "elevM": 200,
+      "priority": 6
+    },
+    {
+      "id": "halle",
+      "name": "Halle",
+      "region": "Saxony-Anhalt",
+      "kind": "town",
+      "lat": 51.482,
+      "lon": 11.969,
+      "elevM": 95,
+      "priority": 6
+    },
+    {
+      "id": "stettin",
+      "name": "Stettin",
+      "region": "Pomerania",
+      "kind": "major_city",
+      "lat": 53.428,
+      "lon": 14.552,
+      "elevM": 25,
+      "priority": 7
+    },
+    {
+      "id": "rostock",
+      "name": "Rostock",
+      "region": "Mecklenburg",
+      "kind": "strategic",
+      "lat": 54.092,
+      "lon": 12.099,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "peenemunde",
+      "name": "Peenemünde",
+      "region": "Pomerania",
+      "kind": "strategic",
+      "lat": 54.139,
+      "lon": 13.77,
+      "elevM": 5,
+      "priority": 7
+    },
+    {
+      "id": "breslau",
+      "name": "Breslau",
+      "region": "Silesia",
+      "kind": "major_city",
+      "lat": 51.107,
+      "lon": 17.038,
+      "elevM": 120,
+      "priority": 8
+    },
+    {
+      "id": "katowice",
+      "name": "Katowice",
+      "region": "Silesia",
+      "kind": "major_city",
+      "lat": 50.264,
+      "lon": 19.023,
+      "elevM": 270,
+      "priority": 7
+    },
+    {
+      "id": "lodz",
+      "name": "Łódź",
+      "region": "Poland",
+      "kind": "major_city",
+      "lat": 51.759,
+      "lon": 19.455,
+      "elevM": 220,
+      "priority": 7
+    },
+    {
+      "id": "poznan",
+      "name": "Poznań",
+      "region": "Poland",
+      "kind": "major_city",
+      "lat": 52.406,
+      "lon": 16.925,
+      "elevM": 75,
+      "priority": 7
+    },
+    {
+      "id": "torun",
+      "name": "Toruń",
+      "region": "Poland",
+      "kind": "town",
+      "lat": 53.013,
+      "lon": 18.598,
+      "elevM": 50,
+      "priority": 6
+    },
+    {
+      "id": "bydgoszcz",
+      "name": "Bydgoszcz",
+      "region": "Poland",
+      "kind": "town",
+      "lat": 53.123,
+      "lon": 18.008,
+      "elevM": 45,
+      "priority": 6
+    },
+    {
+      "id": "konigsberg",
+      "name": "Königsberg",
+      "region": "East Prussia",
+      "kind": "strategic",
+      "lat": 54.71,
+      "lon": 20.452,
+      "elevM": 15,
+      "priority": 8
+    },
+    {
+      "id": "bialystok",
+      "name": "Białystok",
+      "region": "Poland",
+      "kind": "major_city",
+      "lat": 53.132,
+      "lon": 23.168,
+      "elevM": 140,
+      "priority": 7
+    },
+    {
+      "id": "lublin",
+      "name": "Lublin",
+      "region": "Poland",
+      "kind": "major_city",
+      "lat": 51.246,
+      "lon": 22.568,
+      "elevM": 185,
+      "priority": 7
+    },
+    {
+      "id": "radom",
+      "name": "Radom",
+      "region": "Poland",
+      "kind": "town",
+      "lat": 51.402,
+      "lon": 21.147,
+      "elevM": 175,
+      "priority": 6
+    },
+    {
+      "id": "rzeszow",
+      "name": "Rzeszów",
+      "region": "Poland",
+      "kind": "town",
+      "lat": 50.041,
+      "lon": 21.999,
+      "elevM": 215,
+      "priority": 6
+    },
+    {
+      "id": "lviv",
+      "name": "Lviv",
+      "region": "Galicia",
+      "kind": "major_city",
+      "lat": 49.839,
+      "lon": 24.029,
+      "elevM": 295,
+      "priority": 8
+    },
+    {
+      "id": "brest-litovsk",
+      "name": "Brest",
+      "region": "Belarus",
+      "kind": "strategic",
+      "lat": 52.097,
+      "lon": 23.734,
+      "elevM": 140,
+      "priority": 7
+    },
+    {
+      "id": "plzen",
+      "name": "Plzeň",
+      "region": "Czechia",
+      "kind": "strategic",
+      "lat": 49.738,
+      "lon": 13.373,
+      "elevM": 315,
+      "priority": 7
+    },
+    {
+      "id": "ceske-budejovice",
+      "name": "České Budějovice",
+      "region": "Czechia",
+      "kind": "town",
+      "lat": 48.974,
+      "lon": 14.474,
+      "elevM": 385,
+      "priority": 6
+    },
+    {
+      "id": "brno",
+      "name": "Brno",
+      "region": "Czechia",
+      "kind": "major_city",
+      "lat": 49.195,
+      "lon": 16.606,
+      "elevM": 230,
+      "priority": 7
+    },
+    {
+      "id": "ostrava",
+      "name": "Ostrava",
+      "region": "Czechia",
+      "kind": "major_city",
+      "lat": 49.82,
+      "lon": 18.262,
+      "elevM": 220,
+      "priority": 7
+    },
+    {
+      "id": "olomouc",
+      "name": "Olomouc",
+      "region": "Czechia",
+      "kind": "town",
+      "lat": 49.593,
+      "lon": 17.25,
+      "elevM": 220,
+      "priority": 6
+    },
+    {
+      "id": "hradec-kralove",
+      "name": "Hradec Králové",
+      "region": "Czechia",
+      "kind": "town",
+      "lat": 50.21,
+      "lon": 15.825,
+      "elevM": 235,
+      "priority": 6
+    },
+    {
+      "id": "pardubice",
+      "name": "Pardubice",
+      "region": "Czechia",
+      "kind": "town",
+      "lat": 50.034,
+      "lon": 15.781,
+      "elevM": 225,
+      "priority": 6
+    },
+    {
+      "id": "most",
+      "name": "Most (Brüx)",
+      "region": "Czechia",
+      "kind": "strategic",
+      "lat": 50.503,
+      "lon": 13.636,
+      "elevM": 280,
+      "priority": 7
+    },
+    {
+      "id": "usti-nad-labem",
+      "name": "Ústí nad Labem",
+      "region": "Czechia",
+      "kind": "town",
+      "lat": 50.66,
+      "lon": 14.032,
+      "elevM": 165,
+      "priority": 6
+    },
+    {
+      "id": "kosice",
+      "name": "Košice",
+      "region": "Slovakia",
+      "kind": "major_city",
+      "lat": 48.716,
+      "lon": 21.261,
+      "elevM": 210,
+      "priority": 7
+    },
+    {
+      "id": "zilina",
+      "name": "Žilina",
+      "region": "Slovakia",
+      "kind": "town",
+      "lat": 49.223,
+      "lon": 18.739,
+      "elevM": 345,
+      "priority": 6
+    },
+    {
+      "id": "banska-bystrica",
+      "name": "Banská Bystrica",
+      "region": "Slovakia",
+      "kind": "strategic",
+      "lat": 48.736,
+      "lon": 19.146,
+      "elevM": 365,
+      "priority": 7
+    },
+    {
+      "id": "nitra",
+      "name": "Nitra",
+      "region": "Slovakia",
+      "kind": "town",
+      "lat": 48.306,
+      "lon": 18.086,
+      "elevM": 165,
+      "priority": 6
+    },
+    {
+      "id": "poprad",
+      "name": "Poprad",
+      "region": "Slovakia",
+      "kind": "town",
+      "lat": 49.059,
+      "lon": 20.297,
+      "elevM": 675,
+      "priority": 6
+    },
+    {
+      "id": "wiener-neustadt",
+      "name": "Wiener Neustadt",
+      "region": "Austria",
+      "kind": "strategic",
+      "lat": 47.815,
+      "lon": 16.246,
+      "elevM": 265,
+      "priority": 7
+    },
+    {
+      "id": "graz",
+      "name": "Graz",
+      "region": "Austria",
+      "kind": "major_city",
+      "lat": 47.07,
+      "lon": 15.439,
+      "elevM": 355,
+      "priority": 7
+    },
+    {
+      "id": "linz",
+      "name": "Linz",
+      "region": "Austria",
+      "kind": "major_city",
+      "lat": 48.306,
+      "lon": 14.285,
+      "elevM": 265,
+      "priority": 7
+    },
+    {
+      "id": "salzburg",
+      "name": "Salzburg",
+      "region": "Austria",
+      "kind": "town",
+      "lat": 47.809,
+      "lon": 13.055,
+      "elevM": 425,
+      "priority": 7
+    },
+    {
+      "id": "innsbruck",
+      "name": "Innsbruck",
+      "region": "Austria",
+      "kind": "town",
+      "lat": 47.269,
+      "lon": 11.404,
+      "elevM": 575,
+      "priority": 7
+    },
+    {
+      "id": "gyor",
+      "name": "Győr",
+      "region": "Hungary",
+      "kind": "town",
+      "lat": 47.687,
+      "lon": 17.65,
+      "elevM": 120,
+      "priority": 6
+    },
+    {
+      "id": "szekesfehervar",
+      "name": "Székesfehérvár",
+      "region": "Hungary",
+      "kind": "strategic",
+      "lat": 47.186,
+      "lon": 18.422,
+      "elevM": 115,
+      "priority": 6
+    },
+    {
+      "id": "debrecen",
+      "name": "Debrecen",
+      "region": "Hungary",
+      "kind": "major_city",
+      "lat": 47.531,
+      "lon": 21.627,
+      "elevM": 120,
+      "priority": 7
+    },
+    {
+      "id": "ploiesti",
+      "name": "Ploiești",
+      "region": "Romania",
+      "kind": "strategic",
+      "lat": 44.946,
+      "lon": 26.025,
+      "elevM": 155,
+      "priority": 8
+    },
+    {
+      "id": "campina",
+      "name": "Câmpina",
+      "region": "Romania",
+      "kind": "strategic",
+      "lat": 45.128,
+      "lon": 25.736,
+      "elevM": 435,
+      "priority": 6
+    },
+    {
+      "id": "brasov",
+      "name": "Brașov",
+      "region": "Romania",
+      "kind": "major_city",
+      "lat": 45.657,
+      "lon": 25.601,
+      "elevM": 610,
+      "priority": 7
+    },
+    {
+      "id": "constanta",
+      "name": "Constanța",
+      "region": "Romania",
+      "kind": "strategic",
+      "lat": 44.159,
+      "lon": 28.634,
+      "elevM": 25,
+      "priority": 7
+    },
+    {
+      "id": "galati",
+      "name": "Galați",
+      "region": "Romania",
+      "kind": "town",
+      "lat": 45.435,
+      "lon": 28.058,
+      "elevM": 30,
+      "priority": 6
+    },
+    {
+      "id": "iasi",
+      "name": "Iași",
+      "region": "Romania",
+      "kind": "major_city",
+      "lat": 47.158,
+      "lon": 27.601,
+      "elevM": 75,
+      "priority": 7
+    },
+    {
+      "id": "verona",
+      "name": "Verona",
+      "region": "Italy",
+      "kind": "town",
+      "lat": 45.438,
+      "lon": 10.991,
+      "elevM": 60,
+      "priority": 6
+    },
+    {
+      "id": "bologna",
+      "name": "Bologna",
+      "region": "Italy",
+      "kind": "major_city",
+      "lat": 44.494,
+      "lon": 11.342,
+      "elevM": 55,
+      "priority": 7
+    },
+    {
+      "id": "trieste",
+      "name": "Trieste",
+      "region": "Italy",
+      "kind": "major_city",
+      "lat": 45.649,
+      "lon": 13.776,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "ancona",
+      "name": "Ancona",
+      "region": "Italy",
+      "kind": "town",
+      "lat": 43.615,
+      "lon": 13.518,
+      "elevM": 20,
+      "priority": 6
+    },
+    {
+      "id": "cassino",
+      "name": "Monte Cassino",
+      "region": "Italy",
+      "kind": "strategic",
+      "lat": 41.49,
+      "lon": 13.814,
+      "elevM": 515,
+      "priority": 7
+    },
+    {
+      "id": "anzio",
+      "name": "Anzio",
+      "region": "Italy",
+      "kind": "strategic",
+      "lat": 41.448,
+      "lon": 12.628,
+      "elevM": 10,
+      "priority": 7
+    },
+    {
+      "id": "salerno",
+      "name": "Salerno",
+      "region": "Italy",
+      "kind": "strategic",
+      "lat": 40.682,
+      "lon": 14.768,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "foggia",
+      "name": "Foggia",
+      "region": "Italy",
+      "kind": "strategic",
+      "lat": 41.462,
+      "lon": 15.544,
+      "elevM": 75,
+      "priority": 7
+    },
+    {
+      "id": "bari",
+      "name": "Bari",
+      "region": "Italy",
+      "kind": "major_city",
+      "lat": 41.117,
+      "lon": 16.871,
+      "elevM": 10,
+      "priority": 7
+    },
+    {
+      "id": "taranto",
+      "name": "Taranto",
+      "region": "Italy",
+      "kind": "strategic",
+      "lat": 40.464,
+      "lon": 17.247,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "messina",
+      "name": "Messina",
+      "region": "Italy",
+      "kind": "strategic",
+      "lat": 38.193,
+      "lon": 15.554,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "catania",
+      "name": "Catania",
+      "region": "Italy",
+      "kind": "major_city",
+      "lat": 37.507,
+      "lon": 15.083,
+      "elevM": 25,
+      "priority": 7
+    },
+    {
+      "id": "syracuse",
+      "name": "Syracuse",
+      "region": "Italy",
+      "kind": "town",
+      "lat": 37.075,
+      "lon": 15.286,
+      "elevM": 15,
+      "priority": 6
+    },
+    {
+      "id": "cagliari",
+      "name": "Cagliari",
+      "region": "Italy",
+      "kind": "major_city",
+      "lat": 39.223,
+      "lon": 9.121,
+      "elevM": 20,
+      "priority": 7
+    },
+    {
+      "id": "split",
+      "name": "Split",
+      "region": "Balkans",
+      "kind": "town",
+      "lat": 43.508,
+      "lon": 16.44,
+      "elevM": 15,
+      "priority": 6
+    },
+    {
+      "id": "dubrovnik",
+      "name": "Dubrovnik",
+      "region": "Balkans",
+      "kind": "town",
+      "lat": 42.65,
+      "lon": 18.094,
+      "elevM": 25,
+      "priority": 6
+    },
+    {
+      "id": "nis",
+      "name": "Niš",
+      "region": "Balkans",
+      "kind": "town",
+      "lat": 43.32,
+      "lon": 21.895,
+      "elevM": 195,
+      "priority": 6
+    },
+    {
+      "id": "novi-sad",
+      "name": "Novi Sad",
+      "region": "Balkans",
+      "kind": "town",
+      "lat": 45.267,
+      "lon": 19.833,
+      "elevM": 80,
+      "priority": 6
+    },
+    {
+      "id": "thessaloniki",
+      "name": "Thessaloniki",
+      "region": "Greece",
+      "kind": "major_city",
+      "lat": 40.64,
+      "lon": 22.944,
+      "elevM": 20,
+      "priority": 7
+    },
+    {
+      "id": "heraklion",
+      "name": "Heraklion",
+      "region": "Crete",
+      "kind": "strategic",
+      "lat": 35.338,
+      "lon": 25.144,
+      "elevM": 25,
+      "priority": 7
+    },
+    {
+      "id": "narvik",
+      "name": "Narvik",
+      "region": "Norway",
+      "kind": "strategic",
+      "lat": 68.438,
+      "lon": 17.427,
+      "elevM": 25,
+      "priority": 7
+    },
+    {
+      "id": "tromso",
+      "name": "Tromsø",
+      "region": "Norway",
+      "kind": "strategic",
+      "lat": 69.649,
+      "lon": 18.955,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "trondheim",
+      "name": "Trondheim",
+      "region": "Norway",
+      "kind": "major_city",
+      "lat": 63.43,
+      "lon": 10.395,
+      "elevM": 25,
+      "priority": 7
+    },
+    {
+      "id": "stavanger",
+      "name": "Stavanger",
+      "region": "Norway",
+      "kind": "strategic",
+      "lat": 58.97,
+      "lon": 5.733,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "kristiansand",
+      "name": "Kristiansand",
+      "region": "Norway",
+      "kind": "town",
+      "lat": 58.159,
+      "lon": 8.018,
+      "elevM": 15,
+      "priority": 6
+    },
+    {
+      "id": "gothenburg",
+      "name": "Gothenburg",
+      "region": "Sweden",
+      "kind": "major_city",
+      "lat": 57.708,
+      "lon": 11.974,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "malmo",
+      "name": "Malmö",
+      "region": "Sweden",
+      "kind": "major_city",
+      "lat": 55.604,
+      "lon": 13.003,
+      "elevM": 10,
+      "priority": 7
+    },
+    {
+      "id": "turku",
+      "name": "Turku",
+      "region": "Finland",
+      "kind": "major_city",
+      "lat": 60.451,
+      "lon": 22.266,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "tampere",
+      "name": "Tampere",
+      "region": "Finland",
+      "kind": "major_city",
+      "lat": 61.497,
+      "lon": 23.76,
+      "elevM": 100,
+      "priority": 7
+    },
+    {
+      "id": "viipuri",
+      "name": "Viipuri (Vyborg)",
+      "region": "Karelia",
+      "kind": "strategic",
+      "lat": 60.71,
+      "lon": 28.749,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "el-alamein",
+      "name": "El Alamein",
+      "region": "North Africa",
+      "kind": "strategic",
+      "lat": 30.83,
+      "lon": 28.955,
+      "elevM": 15,
+      "priority": 8
+    },
+    {
+      "id": "el-daba",
+      "name": "El Daba",
+      "region": "North Africa",
+      "kind": "strategic",
+      "lat": 31.028,
+      "lon": 28.438,
+      "elevM": 25,
+      "priority": 7
+    },
+    {
+      "id": "fuka",
+      "name": "Fuka",
+      "region": "North Africa",
+      "kind": "strategic",
+      "lat": 31.069,
+      "lon": 27.934,
+      "elevM": 35,
+      "priority": 7
+    },
+    {
+      "id": "el-imayid",
+      "name": "El Imayid",
+      "region": "North Africa",
+      "kind": "strategic",
+      "lat": 30.822,
+      "lon": 29.19,
+      "elevM": 20,
+      "priority": 6
+    },
+    {
+      "id": "mersa-matruh",
+      "name": "Mersa Matruh",
+      "region": "North Africa",
+      "kind": "strategic",
+      "lat": 31.354,
+      "lon": 27.237,
+      "elevM": 15,
+      "priority": 8
+    },
+    {
+      "id": "sidi-barrani",
+      "name": "Sidi Barrani",
+      "region": "North Africa",
+      "kind": "strategic",
+      "lat": 31.611,
+      "lon": 25.925,
+      "elevM": 25,
+      "priority": 7
+    },
+    {
+      "id": "sollum",
+      "name": "Sollum",
+      "region": "North Africa",
+      "kind": "strategic",
+      "lat": 31.553,
+      "lon": 25.158,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "halfaya-pass",
+      "name": "Halfaya Pass",
+      "region": "North Africa",
+      "kind": "strategic",
+      "lat": 31.498,
+      "lon": 25.193,
+      "elevM": 195,
+      "priority": 6
+    },
+    {
+      "id": "bardia",
+      "name": "Bardia",
+      "region": "North Africa",
+      "kind": "strategic",
+      "lat": 31.756,
+      "lon": 25.086,
+      "elevM": 85,
+      "priority": 7
+    },
+    {
+      "id": "tobruk",
+      "name": "Tobruk",
+      "region": "North Africa",
+      "kind": "strategic",
+      "lat": 32.083,
+      "lon": 23.976,
+      "elevM": 35,
+      "priority": 8
+    },
+    {
+      "id": "gazala",
+      "name": "Gazala",
+      "region": "North Africa",
+      "kind": "strategic",
+      "lat": 32.155,
+      "lon": 23.332,
+      "elevM": 25,
+      "priority": 7
+    },
+    {
+      "id": "bir-hakeim",
+      "name": "Bir Hakeim",
+      "region": "North Africa",
+      "kind": "strategic",
+      "lat": 31.594,
+      "lon": 23.479,
+      "elevM": 170,
+      "priority": 7
+    },
+    {
+      "id": "derna",
+      "name": "Derna",
+      "region": "North Africa",
+      "kind": "town",
+      "lat": 32.767,
+      "lon": 22.636,
+      "elevM": 30,
+      "priority": 7
+    },
+    {
+      "id": "el-agheila",
+      "name": "El Agheila",
+      "region": "North Africa",
+      "kind": "strategic",
+      "lat": 30.256,
+      "lon": 19.199,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "sirte",
+      "name": "Sirte",
+      "region": "North Africa",
+      "kind": "town",
+      "lat": 31.205,
+      "lon": 16.588,
+      "elevM": 15,
+      "priority": 6
+    },
+    {
+      "id": "port-said",
+      "name": "Port Said",
+      "region": "North Africa",
+      "kind": "strategic",
+      "lat": 31.265,
+      "lon": 32.301,
+      "elevM": 5,
+      "priority": 7
+    },
+    {
+      "id": "suez",
+      "name": "Suez",
+      "region": "North Africa",
+      "kind": "strategic",
+      "lat": 29.966,
+      "lon": 32.549,
+      "elevM": 10,
+      "priority": 7
+    },
+    {
+      "id": "sfax",
+      "name": "Sfax",
+      "region": "North Africa",
+      "kind": "town",
+      "lat": 34.74,
+      "lon": 10.76,
+      "elevM": 15,
+      "priority": 6
+    },
+    {
+      "id": "gabes",
+      "name": "Gabès",
+      "region": "North Africa",
+      "kind": "strategic",
+      "lat": 33.881,
+      "lon": 10.098,
+      "elevM": 15,
+      "priority": 6
+    },
+    {
+      "id": "mareth",
+      "name": "Mareth",
+      "region": "North Africa",
+      "kind": "strategic",
+      "lat": 33.633,
+      "lon": 10.292,
+      "elevM": 45,
+      "priority": 6
+    },
+    {
+      "id": "kasserine",
+      "name": "Kasserine Pass",
+      "region": "North Africa",
+      "kind": "strategic",
+      "lat": 35.258,
+      "lon": 8.742,
+      "elevM": 720,
+      "priority": 7
+    },
+    {
+      "id": "bizerte",
+      "name": "Bizerte",
+      "region": "North Africa",
+      "kind": "strategic",
+      "lat": 37.274,
+      "lon": 9.873,
+      "elevM": 10,
+      "priority": 7
+    },
+    {
+      "id": "sousse",
+      "name": "Sousse",
+      "region": "North Africa",
+      "kind": "town",
+      "lat": 35.825,
+      "lon": 10.636,
+      "elevM": 15,
+      "priority": 6
+    },
+    {
+      "id": "bone",
+      "name": "Bône (Annaba)",
+      "region": "North Africa",
+      "kind": "town",
+      "lat": 36.9,
+      "lon": 7.766,
+      "elevM": 15,
+      "priority": 6
+    }
+  ]
+}
