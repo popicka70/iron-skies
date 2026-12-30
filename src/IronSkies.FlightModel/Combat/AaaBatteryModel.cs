@@ -26,7 +26,11 @@ public readonly record struct AaaAircraftTarget(
     uint AircraftId,
     Vec3 Position,
     Vec3 Velocity,
-    AaaFaction Faction);
+    AaaFaction Faction,
+    Quat Orientation = default,
+    AirframeHitboxLayout? HitboxLayout = null,
+    AirframeDamageState? AirframeDamage = null,
+    StoreSystem? Stores = null);
 
 /// <summary>Fire/tracer/lock event emitted for Channel 3 replication (<see cref="AaaFireEventKind"/>).</summary>
 public enum AaaFireEventKind : byte
@@ -54,7 +58,10 @@ public readonly record struct AaaAirframeDamageEvent(
     double TurbulenceImpulseMs,
     Vec3 BlastPosition,
     double DistanceM,
-    bool IsDirectHit);
+    bool IsDirectHit,
+    double BlastRadiusM = 35.0,
+    double ExplosiveMassKg = 1.2,
+    bool AppliedToAirframe = false);
 
 /// <summary>Secondary ready-ammo cook-off event (compatible with Spec 0057/0066 blast routing).</summary>
 public readonly record struct AaaCookOffEvent(
@@ -496,14 +503,39 @@ public sealed class AaaBatteryModel
                     if (missDist <= 14.0 || (u.Spec.BurstRadiusLightM > 0.0 && missDist <= u.Spec.BurstRadiusLightM))
                     {
                         double dmgScale = missDist <= 14.0 ? 1.0 : 0.35;
+                        double normDmg = u.Spec.DirectDamage * dmgScale;
+                        bool directHit = missDist <= 14.0;
+                        bool appliedObb = false;
+                        AirframePartId hitPart;
+                        if (target.HitboxLayout is { } lightLayout && target.AirframeDamage is { } lightAf)
+                        {
+                            Quat ori = ResolveOrientation(target.Orientation);
+                            Vec3 toGunWorld = (u.Position - target.Position).NormalizedOrZero();
+                            Vec3 blastBody = ori.InverseRotate(toGunWorld * DeterministicMath.Clamp(missDist * 0.4, 0.5, 6.0));
+                            double eqKg = DeterministicMath.Clamp(normDmg * 3.0, 0.25, 2.5);
+                            double eqRadius = DeterministicMath.Max(14.0, missDist + 8.0);
+                            BallisticHitResolver.ApplyBlastShrapnel(
+                                lightLayout, lightAf, blastBody, eqKg, DeterministicMath.Min(missDist * 0.4, eqRadius * 0.75),
+                                eqRadius, ref _rng, target.Stores, incendiary: true);
+                            hitPart = BallisticHitResolver.SelectAspectFacingPart(lightLayout, blastBody, ref _rng);
+                            appliedObb = true;
+                        }
+                        else
+                        {
+                            hitPart = SelectHitPart(ref _rng);
+                        }
+
                         EmitDamageEvent(
                             target.AircraftId,
-                            SelectHitPart(ref _rng),
-                            u.Spec.DirectDamage * dmgScale,
+                            hitPart,
+                            normDmg,
                             0.6,
                             target.Position,
                             missDist,
-                            isDirectHit: missDist <= 14.0);
+                            isDirectHit: directHit,
+                            blastRadiusM: 18.0,
+                            explosiveMassKg: DeterministicMath.Clamp(normDmg * 3.0, 0.25, 2.5),
+                            appliedToAirframe: appliedObb);
                     }
                 }
             }
@@ -725,14 +757,37 @@ public sealed class AaaBatteryModel
                     out double turb);
                 if (dmg > 0.0)
                 {
+                    double blastRadiusM = DeterministicMath.Max(12.0, b.LightRadiusM);
+                    double explosiveKg = DeterministicMath.Clamp(b.DirectDamage * 4.5, 0.5, 8.0);
+                    bool appliedObb = false;
+                    AirframePartId hitPart;
+                    if (targets[t].HitboxLayout is { } layout && targets[t].AirframeDamage is { } af)
+                    {
+                        Quat ori = ResolveOrientation(targets[t].Orientation);
+                        Vec3 blastBody = ori.InverseRotate(b.BurstPosition - targets[t].Position);
+                        double effDistM = DeterministicMath.Min(distM, blastRadiusM * 0.95);
+                        BallisticHitResolver.ApplyBlastShrapnel(
+                            layout, af, blastBody, explosiveKg, effDistM, blastRadiusM,
+                            ref _rng, targets[t].Stores, incendiary: true);
+                        hitPart = BallisticHitResolver.SelectAspectFacingPart(layout, blastBody, ref _rng);
+                        appliedObb = true;
+                    }
+                    else
+                    {
+                        hitPart = SelectHitPart(ref _rng);
+                    }
+
                     EmitDamageEvent(
                         targets[t].AircraftId,
-                        SelectHitPart(ref _rng),
+                        hitPart,
                         dmg,
                         turb,
                         b.BurstPosition,
                         distM,
-                        isDirectHit: false);
+                        isDirectHit: false,
+                        blastRadiusM: blastRadiusM,
+                        explosiveMassKg: explosiveKg,
+                        appliedToAirframe: appliedObb);
                 }
             }
         }
@@ -830,7 +885,10 @@ public sealed class AaaBatteryModel
         double turb,
         Vec3 blastPos,
         double distM,
-        bool isDirectHit)
+        bool isDirectHit,
+        double blastRadiusM = 35.0,
+        double explosiveMassKg = 1.2,
+        bool appliedToAirframe = false)
     {
         if (_damageEventCount >= MaxDamageEvents)
         {
@@ -838,7 +896,8 @@ public sealed class AaaBatteryModel
         }
 
         _damageEvents[_damageEventCount++] = new AaaAirframeDamageEvent(
-            aircraftId, part, dmg, turb, blastPos, distM, isDirectHit);
+            aircraftId, part, dmg, turb, blastPos, distM, isDirectHit,
+            blastRadiusM, explosiveMassKg, appliedToAirframe);
     }
 
     private void EmitCookOffEvent(ushort siteId, byte unitIndex, Vec3 pos, double tntKg, uint seed)
@@ -864,6 +923,71 @@ public sealed class AaaBatteryModel
         }
 
         return u.Hp < u.Spec.MaxHp * 0.85 ? AaaUnitState.Damaged : AaaUnitState.Intact;
+    }
+
+    /// <summary>
+    /// Engine-free OBB blast/flak shrapnel entry point shared by SP (<c>Main.LivingWorld</c>),
+    /// MP (<c>NetworkServer.LivingWorld</c>), and tests (Spec 0160 §2). Routes blast pressure and
+    /// deterministic fragment rays through <see cref="BallisticHitResolver.ApplyBlastShrapnel"/>,
+    /// respecting <see cref="CoolingType"/>, puncturing exposed tanks, and igniting fires via Spec 0159.
+    /// </summary>
+    public static bool ApplyAirframeHazardShrapnel(
+        AirframeHitboxLayout layout,
+        AirframeDamageState state,
+        Vec3 aircraftPosition,
+        Quat aircraftOrientation,
+        Vec3 blastPositionWorld,
+        double normalizedDamage,
+        StoreSystem? stores = null,
+        double explicitRadiusM = 0.0,
+        double explicitExplosiveMassKg = 0.0)
+    {
+        if (normalizedDamage <= 0.0 || !double.IsFinite(normalizedDamage))
+        {
+            return false;
+        }
+
+        Vec3 deltaWorld = blastPositionWorld - aircraftPosition;
+        double rawDist = deltaWorld.Length;
+        Quat ori = ResolveOrientation(aircraftOrientation);
+        Vec3 blastPosBody = ori.InverseRotate(deltaWorld);
+
+        double clampedNorm = DeterministicMath.Clamp(normalizedDamage, 0.03, 0.95);
+        double radiusM = explicitRadiusM > 0.0
+            ? explicitRadiusM
+            : DeterministicMath.Max(
+                rawDist / DeterministicMath.Max(0.12, 1.0 - clampedNorm),
+                DeterministicMath.Max(rawDist + 10.0, 28.0));
+        double distanceM = rawDist > 0.01
+            ? DeterministicMath.Min(rawDist, radiusM * (1.0 - 0.12))
+            : radiusM * (1.0 - clampedNorm);
+        double explosiveKg = explicitExplosiveMassKg > 0.0
+            ? explicitExplosiveMassKg
+            : DeterministicMath.Clamp(clampedNorm * 6.5, 0.8, 25.0);
+
+        ulong seed = HashBlastSeed(blastPositionWorld, aircraftPosition, normalizedDamage);
+        var rng = new DeterministicRandom(seed);
+        return BallisticHitResolver.ApplyBlastShrapnel(
+            layout, state, blastPosBody, explosiveKg, distanceM, radiusM,
+            ref rng, stores, incendiary: true);
+    }
+
+    private static Quat ResolveOrientation(Quat q)
+    {
+        double normSq = q.X * q.X + q.Y * q.Y + q.Z * q.Z + q.W * q.W;
+        return normSq > 0.5 ? q : Quat.Identity;
+    }
+
+    private static ulong HashBlastSeed(Vec3 blastPos, Vec3 acPos, double normDmg)
+    {
+        ulong h = 0xA4A0_0160_B1A5_7001UL;
+        h = (h ^ (ulong)BitConverter.DoubleToInt64Bits(blastPos.X)) * 0x9E3779B97F4A7C15UL;
+        h = (h ^ (ulong)BitConverter.DoubleToInt64Bits(blastPos.Y)) * 0x9E3779B97F4A7C15UL;
+        h = (h ^ (ulong)BitConverter.DoubleToInt64Bits(blastPos.Z)) * 0x9E3779B97F4A7C15UL;
+        h = (h ^ (ulong)BitConverter.DoubleToInt64Bits(acPos.X)) * 0x9E3779B97F4A7C15UL;
+        h = (h ^ (ulong)BitConverter.DoubleToInt64Bits(acPos.Y)) * 0x9E3779B97F4A7C15UL;
+        h = (h ^ (ulong)BitConverter.DoubleToInt64Bits(normDmg)) * 0x9E3779B97F4A7C15UL;
+        return h == 0UL ? 0xA4A0_0160_0000_0001UL : h;
     }
 
     private static AirframePartId SelectHitPart(ref DeterministicRandom rng) =>

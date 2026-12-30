@@ -434,14 +434,7 @@ public sealed partial class NetworkServer
             : NetProtocol.EncodeWelcome(playerId, state);
         _multiplayer.SendBytes(welcome, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
 
-        foreach (ServerPlayer existing in _players.Values)
-        {
-            if (existing.Sim.AirframeDamage.Revision == 0) continue;
-            var frame = NetProtocol.NetAirframeDamage.PopulateFrom(existing.Id, existing.Sim.AirframeDamage);
-            _multiplayer.SendBytes(NetProtocol.EncodeAirframeDamage(frame),
-                (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
-        }
-        SendActiveOnlineAiAirframeDamageToPeer(peerId);
+        SendJoinAirframeDamageCatchUp(peerId, player);
 
         if (_persistence is not null)
         {

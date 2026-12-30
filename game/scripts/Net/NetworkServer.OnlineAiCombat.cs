@@ -507,7 +507,7 @@ public sealed partial class NetworkServer
                 byte[] pkt = NetProtocol.EncodeAirframeDamage(frame);
                 for (int r = 0; r < humanCount; r++)
                 {
-                    _multiplayer.SendBytes(pkt, (int)_broadcastPeerIds[r], MultiplayerPeer.TransferModeEnum.Reliable, 0);
+                    _multiplayer.SendBytes(pkt, (int)_broadcastPeerIds[r], MultiplayerPeer.TransferModeEnum.Reliable, DamageExtNetProtocol.CoreDamageChannel);
                     _bytesThisSecond += pkt.Length;
                 }
             }
@@ -523,7 +523,7 @@ public sealed partial class NetworkServer
             if (ai.Sim.AirframeDamage.Revision == 0) continue;
             var frame = NetProtocol.NetAirframeDamage.PopulateFrom(ai.Id, ai.Sim.AirframeDamage);
             byte[] pkt = NetProtocol.EncodeAirframeDamage(frame);
-            _multiplayer.SendBytes(pkt, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+            _multiplayer.SendBytes(pkt, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, DamageExtNetProtocol.CoreDamageChannel);
             _bytesThisSecond += pkt.Length;
         }
     }

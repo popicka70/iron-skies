@@ -37,8 +37,11 @@ public sealed partial class NetworkClient : Node
     /// <summary>Server authoritative celestial time-of-day and day-of-year (type 28).</summary>
     public event Action<NetProtocol.NetSessionTime>? SessionTimeReceived;
 
-    /// <summary>Server authoritative 32-part structural damage & systems delta (type 29, ADR-0020).</summary>
+    /// <summary>Server authoritative 32-part structural damage & systems delta (type 29, Ch2 reliable).</summary>
     public event Action<NetProtocol.NetAirframeDamage>? AirframeDamageReceived;
+
+    /// <summary>Server authoritative extended quantized damage &amp; fire delta (type 56, Ch1 unreliable, Spec 0160).</summary>
+    public event Action<NetAirframeDamageExt>? AirframeDamageExtReceived;
 
     public bool Connected { get; private set; }
     public bool Failed { get; private set; }
@@ -57,6 +60,10 @@ public sealed partial class NetworkClient : Node
     private readonly byte[] _bombingBuffer = new byte[BombingNetProtocol.PacketSize];
     private BombingInputFrame _lastSentBombingFrame;
     private bool _hasSentBombingFrame;
+    private uint _systemsSequence;
+    private readonly byte[] _systemsBuffer = new byte[DamageExtNetProtocol.InputSystemsSize];
+    private SystemsInputFrame _lastSentSystemsFrame;
+    private bool _hasSentSystemsFrame;
     private double _sendTimer;
     private double _timeSinceSend;
     internal bool Globe { get; init; }
@@ -93,6 +100,8 @@ public sealed partial class NetworkClient : Node
     {
         DetachMultiplayerSignals();
         _sequence = 0;
+        _systemsSequence = 0;
+        _hasSentSystemsFrame = false;
         _sendTimer = 0.0;
         var peer = new ENetMultiplayerPeer();
         Error error = peer.CreateClient(Address, Port, LivingWorldChannelCount);
@@ -177,6 +186,7 @@ public sealed partial class NetworkClient : Node
         var frame = new NetControlFrame(sentSequence, ackTick, controls);
         byte[] data = NetProtocol.EncodeInputBrakes(frame);
         _multiplayer.SendBytes(data, 1, MultiplayerPeer.TransferModeEnum.Unreliable, 1);
+        SendSystemsInputIfChanged(in controls);
         return true;
     }
 
@@ -200,7 +210,55 @@ public sealed partial class NetworkClient : Node
         var frame = new NetControlFrame(sentSequence, ackTick, controls);
         byte[] data = NetProtocol.EncodeInputBrakes(frame);
         _multiplayer.SendBytes(data, 1, MultiplayerPeer.TransferModeEnum.Unreliable, 1);
+        SendSystemsInputIfChanged(in controls);
         return true;
+    }
+
+    /// <summary>
+    /// Sends standalone Spec 0160 aircraft systems input (<see cref="DamageExtNetProtocol.TypeInputSystems"/> = 57,
+    /// 10 B) carrying fuel selector, crossfeed, boost pumps, fuel shutoff, feathering, and per-engine extinguishers.
+    /// </summary>
+    public void SendSystemsInput(in SystemsInputFrame frame)
+    {
+        if (!Connected || !Joined || _multiplayer is null)
+        {
+            return;
+        }
+
+        uint seq = frame.Sequence == 0 ? ++_systemsSequence : frame.Sequence;
+        SystemsInputFrame stamped = frame with { Sequence = seq };
+        DamageExtNetProtocol.EncodeInputSystems(in stamped, _systemsBuffer);
+        _lastSentSystemsFrame = stamped;
+        _hasSentSystemsFrame = true;
+        _multiplayer.SendBytes(
+            _systemsBuffer, 1, MultiplayerPeer.TransferModeEnum.Unreliable,
+            DamageExtNetProtocol.SystemsInputChannel);
+    }
+
+    /// <summary>Sends <see cref="DamageExtNetProtocol.TypeInputSystems"/> only when systems controls differ from default/last sent.</summary>
+    public void SendSystemsInputIfChanged(
+        in Controls controls, byte engineFeatherMask = 0, bool featherMaskValid = false)
+    {
+        SystemsInputFrame candidate = SystemsInputFrame.FromControls(0u, in controls, engineFeatherMask, featherMaskValid);
+        if (!_hasSentSystemsFrame)
+        {
+            bool isDefault = candidate.FuelSelector == FuelSelectorMode.All
+                && !candidate.Crossfeed
+                && candidate.BoostPumpMask == Controls.BoostPumpAllOn
+                && candidate.EngineFuelShutoffMask == 0
+                && candidate.EngineExtinguishMask == 0
+                && !featherMaskValid;
+            if (isDefault)
+            {
+                return;
+            }
+        }
+        else if (candidate.PayloadEquals(in _lastSentSystemsFrame))
+        {
+            return;
+        }
+
+        SendSystemsInput(in candidate);
     }
 
     /// <summary>
@@ -400,6 +458,11 @@ public sealed partial class NetworkClient : Node
             case NetProtocol.TypeAirframeDamage when NetProtocol.TryDecodeAirframeDamage(
                 packet, out NetProtocol.NetAirframeDamage airframeDamage):
                 AirframeDamageReceived?.Invoke(airframeDamage);
+                break;
+
+            case DamageExtNetProtocol.TypeAirframeDamageExt when DamageExtNetProtocol.TryDecodeAirframeDamageExt(
+                packet, out NetAirframeDamageExt airframeDamageExt):
+                AirframeDamageExtReceived?.Invoke(airframeDamageExt);
                 break;
 
             case NetProtocol.TypeGunnerFire when NetProtocol.TryDecodeGunnerFire(

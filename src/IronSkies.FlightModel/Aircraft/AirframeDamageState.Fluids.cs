@@ -786,6 +786,8 @@ public sealed partial class AirframeDamageState
 
         _engineCoolantLeak[engineIndex] = DeterministicMath.Clamp(
             _engineCoolantLeak[engineIndex] + leakRatePerSec, 0.0, 0.35);
+        SyncFluidNibbleCacheOnly();
+        _extDirtySectionMask |= IronSkies.FlightModel.Net.DamageExtNetProtocol.SectionWearAndLeaks;
         _revision++;
     }
 
@@ -929,6 +931,7 @@ public sealed partial class AirframeDamageState
         if (next != _engineCoolant[engineIndex])
         {
             _engineCoolant[engineIndex] = next;
+            SyncFluidNibbleRevision();
         }
     }
 }

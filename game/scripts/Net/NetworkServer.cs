@@ -675,17 +675,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             _multiplayer.SendBytes(timePacket, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
         }
 
-        // Send active 32-part structural damage states to the newly joined peer (ADR-0020).
-        foreach (ServerPlayer existing in _players.Values)
-        {
-            if (existing.Sim.AirframeDamage.Revision != 0)
-            {
-                var frame = NetProtocol.NetAirframeDamage.PopulateFrom(
-                    existing.Id, existing.Sim.AirframeDamage);
-                byte[] pkt = NetProtocol.EncodeAirframeDamage(frame);
-                _multiplayer.SendBytes(pkt, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
-            }
-        }
+        // Send active 32-part structural damage states to the newly joined peer on Ch2/Ch1 (Spec 0160).
+        SendJoinAirframeDamageCatchUp(peerId, player);
 
         if (_persistence is not null)
         {
@@ -725,6 +716,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         OnServerPlayerCrewRemoved(removed.Id);
         _relevanceScheduler.ResetPeer(removed.Id);
         _destructionScheduler.RemovePeer(peerId);
+        OnDamageSyncPeerRemoved(peerId, removed.Id);
         if (!preserveOidcSession) OnOidcPeerRemoved(peerId);
         _registryReporter?.UpdateState(TotalConnectedPlayerCount, EffectiveWhitelistEnabled);
         if (_persistence is not null && _playerSorties.Remove(peerId, out ulong sortieId))
@@ -932,7 +924,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             return;
         }
 
-        if (TryHandleBombingPacket(player, packet) || TryHandleCrewPacket(player, packet) || TryHandleLivingWorldPacket(peerId, packet) || TryHandleOidcAdminPacket(peerId, packet)) return;
+        if (TryHandleBombingPacket(player, packet) || TryHandleSystemsInputPacket(player, packet) || TryHandleCrewPacket(player, packet) || TryHandleLivingWorldPacket(peerId, packet) || TryHandleOidcAdminPacket(peerId, packet)) return;
         if (!NetProtocol.TryDecodeInputBrakes(packet, out NetControlFrame frame))
         {
             return;
@@ -1002,6 +994,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 player.InputQueueCount--;
                 player.LastSequence = nextInput.Sequence;
                 player.Controls = nextInput.Controls;
+                ApplyPersistentSystemsControls(player);
             }
 
             player.LagSteps = player.HasAck
@@ -1246,6 +1239,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         player.PrevFallingCount = newSim.Stores.FallingCount;
         player.PendingPriorityEvent = true;
         _relevanceScheduler.ResetPeer(player.Id);
+        OnDamageSyncPlayerRespawned(player.Id);
         player.Controls = new Controls(GearDown: 0.0, Throttle: 0.6, Mixture: 0.9);
         player.InputQueueHead = 0;
         player.InputQueueCount = 0;
@@ -1550,24 +1544,6 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             }
         }
 
-        for (int i = 0; i < humanCount; i++)
-        {
-            ServerPlayer src = _broadcastPlayers[i];
-            if (src.Sim.AirframeDamage.Revision != src.LastBroadcastDamageRev)
-            {
-                src.LastBroadcastDamageRev = src.Sim.AirframeDamage.Revision;
-                var frame = NetProtocol.NetAirframeDamage.PopulateFrom(
-                    src.Id, src.Sim.AirframeDamage);
-                byte[] pkt = NetProtocol.EncodeAirframeDamage(frame);
-                for (int r = 0; r < humanCount; r++)
-                {
-                    _multiplayer.SendBytes(
-                        pkt, (int)_broadcastPeerIds[r], MultiplayerPeer.TransferModeEnum.Reliable, 0);
-                    _bytesThisSecond += pkt.Length;
-                }
-            }
-            src.PendingPriorityEvent = false;
-        }
-        BroadcastOnlineAiAirframeDamage(humanCount);
+        BroadcastAllAirframeDamage(humanCount);
     }
 }

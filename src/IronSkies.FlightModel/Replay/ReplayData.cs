@@ -77,6 +77,7 @@ public static class ReplayCodec
     private const byte Version6 = 6;
     private const byte Version7 = 7;
     private const byte Version8 = 8; // start setup; releases in flat flights; icing and runway in globe inputs
+    private const byte Version9 = 9; // aircraft systems controls (fuel selector, shutoff, boost pump, engine extinguisher; Spec 0160)
     private const int MaxWeatherBytes = 1024 * 1024;
     private const int GlobeControlsSize = 12 * sizeof(double) + 4 + 4 * sizeof(double);
 
@@ -94,16 +95,26 @@ public static class ReplayCodec
             throw new ArgumentException("Globe inputs require globe metadata.");
 
         bool hasBrakes = false;
+        bool hasSystems = false;
         for (int i = 0; i < replay.Frames.Length; i++)
         {
-            if (replay.Frames[i].BrakeLeft != 0.0 || replay.Frames[i].BrakeRight != 0.0)
+            Controls fc = replay.Frames[i];
+            if (fc.BrakeLeft != 0.0 || fc.BrakeRight != 0.0)
             {
                 hasBrakes = true;
-                break;
+            }
+            if (fc.FuelSelector != FuelSelectorMode.All
+                || fc.FuelShutoffMask != 0
+                || fc.BoostPumpMask != Controls.BoostPumpAllOn
+                || fc.EngineExtinguishMask != 0)
+            {
+                hasSystems = true;
             }
         }
 
-        byte version = replay.Weather is not null
+        byte version = hasSystems
+            ? Version9
+            : replay.Weather is not null
             ? Version8
             : hasBrakes ? Version6
             : replay.Globe is not null ? Version5 : hasEngines ? Version4 : Version3;
@@ -118,8 +129,15 @@ public static class ReplayCodec
         WriteState(writer, replay.InitialState);
         if (version >= Version7)
         {
-            writer.Write(replay.Weather!.Length);
-            writer.Write(replay.Weather);
+            if (replay.Weather is { Length: > 0 } weatherBytes)
+            {
+                writer.Write(weatherBytes.Length);
+                writer.Write(weatherBytes);
+            }
+            else
+            {
+                writer.Write(0);
+            }
         }
         if (version >= Version8)
         {
@@ -172,6 +190,13 @@ public static class ReplayCodec
             {
                 writer.Write(c.Release);
                 writer.Write(c.Jettison);
+            }
+            if (version >= Version9)
+            {
+                writer.Write((byte)c.FuelSelector);
+                writer.Write(c.FuelShutoffMask);
+                writer.Write(c.BoostPumpMask);
+                writer.Write(c.EngineExtinguishMask);
             }
             if (replay.GlobeInputs is { } inputs)
             {
@@ -228,7 +253,7 @@ public static class ReplayCodec
             }
 
             byte version = reader.ReadByte();
-            if (version is < Version1 or > Version8)
+            if (version is < Version1 or > Version9)
             {
                 return false;
             }
@@ -242,15 +267,21 @@ public static class ReplayCodec
             if (version >= Version7)
             {
                 int weatherLength = reader.ReadInt32();
-                if (weatherLength is <= 0 or > MaxWeatherBytes)
+                if (weatherLength == 0 && version >= Version9)
+                {
+                    weather = null;
+                }
+                else if (weatherLength is <= 0 or > MaxWeatherBytes)
                 {
                     return false;
                 }
-
-                weather = reader.ReadBytes(weatherLength);
-                if (weather.Length != weatherLength)
+                else
                 {
-                    return false;
+                    weather = reader.ReadBytes(weatherLength);
+                    if (weather.Length != weatherLength)
+                    {
+                        return false;
+                    }
                 }
             }
 
@@ -339,6 +370,24 @@ public static class ReplayCodec
                 if (version >= Version8 || globeInputs is not null)
                 {
                     frames[i] = frames[i] with { Release = reader.ReadBoolean(), Jettison = reader.ReadBoolean() };
+                }
+                if (version >= Version9)
+                {
+                    byte selRaw = reader.ReadByte();
+                    if (selRaw > (byte)FuelSelectorMode.Crossfeed)
+                    {
+                        return false;
+                    }
+                    byte shutoffMask = reader.ReadByte();
+                    byte boostMask = reader.ReadByte();
+                    byte extMask = reader.ReadByte();
+                    frames[i] = frames[i] with
+                    {
+                        FuelSelector = (FuelSelectorMode)selRaw,
+                        FuelShutoffMask = (byte)(shutoffMask & 0x0F),
+                        BoostPumpMask = (byte)(boostMask & 0x07),
+                        EngineExtinguishMask = (byte)(extMask & 0x0F),
+                    };
                 }
 
                 if (globeInputs is not null)

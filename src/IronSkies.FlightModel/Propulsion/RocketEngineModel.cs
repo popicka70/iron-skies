@@ -158,4 +158,30 @@ public sealed class RocketEngineModel : IEngineModel
         double vacGain = 1.0 + _config.RocketVacuumThrustGain * (1.0 - pressureRatio);
         return _config.MaxStaticThrustN * _chamberFraction * PowerScale * vacGain;
     }
+
+    public void CaptureThermalSnapshot(out EngineThermalSnapshot snapshot)
+    {
+        snapshot = new EngineThermalSnapshot
+        {
+            Rpm = _rpm,
+            ChamberFraction = _chamberFraction,
+            CoolantLevel = CoolantLevel,
+            OilLevel = OilLevel,
+            ExternalSeized = _externalSeized,
+            HypergolicCutoff = _hypergolicCutoff,
+            SelfSeized = _hypergolicCutoff,
+            FuelStarved = _fuelStarved,
+        };
+    }
+
+    public void RestoreThermalSnapshot(in EngineThermalSnapshot snapshot)
+    {
+        _rpm = snapshot.Rpm;
+        _chamberFraction = snapshot.ChamberFraction;
+        CoolantLevel = snapshot.CoolantLevel;
+        OilLevel = snapshot.OilLevel;
+        _externalSeized = snapshot.ExternalSeized;
+        _hypergolicCutoff = snapshot.HypergolicCutoff;
+        _fuelStarved = snapshot.FuelStarved;
+    }
 }

@@ -767,6 +767,8 @@ public sealed partial class AirframeDamageState
             _burningMask = newBurning;
             _revision++;
         }
+
+        SyncFluidNibbleRevision();
     }
 
     private double ComputeEngineFireFuelFeed(

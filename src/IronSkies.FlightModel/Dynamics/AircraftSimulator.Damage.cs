@@ -411,4 +411,87 @@ public sealed partial class AircraftSimulator
             }
         }
     }
+
+    /// <summary>
+    /// Captures all cumulative damage, engine thermal/wear, and fuel state into a preallocated
+    /// <see cref="AirframeAndPropulsionSnapshot"/> (0 B alloc) before predicted reconciliation replay (Spec 0160).
+    /// </summary>
+    public void CaptureAirframeAndPropulsionSnapshot(AirframeAndPropulsionSnapshot snapshot)
+    {
+        AirframeDamage.CaptureSnapshot(snapshot.Airframe);
+        Damage.CaptureSnapshot(out snapshot.LegacyDamage);
+        int engCount = System.Math.Min(_engineModels.Length, AirframeDamageState.MaxEngines);
+        snapshot.EngineCount = engCount;
+        for (int i = 0; i < engCount; i++)
+        {
+            _engineModels[i].CaptureThermalSnapshot(out snapshot.Engines[i]);
+        }
+        snapshot.DropTankStationCount = _stores.CaptureDropTankSnapshot(
+            snapshot.DropTankFuelKg, snapshot.DropTankLeakCm2, snapshot.DropTankBurning);
+        snapshot.FuelKg = State.FuelKg;
+        snapshot.MassKg = State.MassKg;
+        snapshot.Health = Health;
+        snapshot.HealthAfterLastStep = _healthAfterLastStep;
+        snapshot.GroundContactDamage = _groundContactDamage;
+        snapshot.AppliedDetachedMassKg = _appliedDetachedMassKg;
+        snapshot.LastProcessedDetachedMask = _lastProcessedDetachedMask;
+        snapshot.LastFuelSelector = _lastFuelSelector;
+        snapshot.HasUsedCustomFuelSelector = _hasUsedCustomFuelSelector;
+    }
+
+    /// <summary>
+    /// Restores all cumulative damage, engine thermal/wear, and fuel state from a preallocated
+    /// <see cref="AirframeAndPropulsionSnapshot"/> (0 B alloc) after predicted reconciliation replay (Spec 0160).
+    /// </summary>
+    public void RestoreAirframeAndPropulsionSnapshot(AirframeAndPropulsionSnapshot snapshot)
+    {
+        AirframeDamage.RestoreSnapshot(snapshot.Airframe);
+        Damage.RestoreSnapshot(in snapshot.LegacyDamage);
+        int engCount = System.Math.Min(snapshot.EngineCount, _engineModels.Length);
+        for (int i = 0; i < engCount; i++)
+        {
+            _engineModels[i].RestoreThermalSnapshot(in snapshot.Engines[i]);
+        }
+        _stores.RestoreDropTankSnapshot(
+            snapshot.DropTankStationCount, snapshot.DropTankFuelKg, snapshot.DropTankLeakCm2, snapshot.DropTankBurning);
+        State.FuelKg = snapshot.FuelKg;
+        State.MassKg = snapshot.MassKg;
+        Health = snapshot.Health;
+        _healthAfterLastStep = snapshot.HealthAfterLastStep;
+        _groundContactDamage = snapshot.GroundContactDamage;
+        _appliedDetachedMassKg = snapshot.AppliedDetachedMassKg;
+        _lastProcessedDetachedMask = snapshot.LastProcessedDetachedMask;
+        _lastFuelSelector = snapshot.LastFuelSelector;
+        _hasUsedCustomFuelSelector = snapshot.HasUsedCustomFuelSelector;
+    }
+}
+
+/// <summary>
+/// Preallocated zero-allocation snapshot wrapping <see cref="AirframeDamageState"/>,
+/// per-engine <see cref="EngineThermalSnapshot"/>, legacy <see cref="DamageModelSnapshot"/>,
+/// and <see cref="AircraftState.FuelKg"/> / per-tank / drop-tank fuel across client reconciliation replay
+/// (Spec 0160 §1 / ADR-0068 Pillar 5).
+/// </summary>
+public sealed class AirframeAndPropulsionSnapshot
+{
+    public readonly AirframeDamageSnapshot Airframe = new();
+    public readonly EngineThermalSnapshot[] Engines = new EngineThermalSnapshot[AirframeDamageState.MaxEngines];
+    public readonly double[] DropTankFuelKg = new double[StoreSystem.MaxDropTankSnapshotStations];
+    public readonly double[] DropTankLeakCm2 = new double[StoreSystem.MaxDropTankSnapshotStations];
+    public readonly bool[] DropTankBurning = new bool[StoreSystem.MaxDropTankSnapshotStations];
+    public DamageModelSnapshot LegacyDamage;
+    public int EngineCount;
+    public int DropTankStationCount;
+    public double FuelKg;
+    public double MassKg;
+    public double Health;
+    public double HealthAfterLastStep;
+    public double GroundContactDamage;
+    public double AppliedDetachedMassKg;
+    public uint LastProcessedDetachedMask;
+    public FuelSelectorMode LastFuelSelector;
+    public bool HasUsedCustomFuelSelector;
+
+    public void Capture(AircraftSimulator sim) => sim.CaptureAirframeAndPropulsionSnapshot(this);
+    public void Restore(AircraftSimulator sim) => sim.RestoreAirframeAndPropulsionSnapshot(this);
 }

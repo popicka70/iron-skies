@@ -381,6 +381,7 @@ public sealed partial class MultiplayerMain : Node3D
             OnSnapshotPacket(pending);
         }
 
+        EnsureClientDamageExtEventsWired();
         EnsureClientAdminEventsWired();
         EnsureClientOnlineOpsEventsWired();
         OnOnlineOpsWelcomeEnteredFlight();
@@ -812,6 +813,35 @@ public sealed partial class MultiplayerMain : Node3D
                 target.Health = 0.0;
                 _localSim?.RemoveTarget(target);
             }
+        }
+    }
+
+    private bool _clientDamageExtEventsWired;
+
+    private void EnsureClientDamageExtEventsWired()
+    {
+        if (_clientDamageExtEventsWired || _client is null)
+        {
+            return;
+        }
+        _clientDamageExtEventsWired = true;
+        _client.AirframeDamageExtReceived += OnAirframeDamageExt;
+    }
+
+    private void OnAirframeDamageExt(NetAirframeDamageExt frame)
+    {
+        if (_localSim is not null && frame.PlayerId == _localId)
+        {
+            frame.ApplyTo(_localSim.AirframeDamage);
+            _hudDirty = true;
+            return;
+        }
+
+        if (_remotes.TryGetValue(frame.PlayerId, out RemotePlayer? remote))
+        {
+            remote.AirframeDamage ??= new AirframeDamageState(
+                _definitions[Math.Clamp((int)remote.AircraftType, 0, _definitions.Length - 1)].EngineCount);
+            frame.ApplyTo(remote.AirframeDamage);
         }
     }
 

@@ -292,6 +292,7 @@ public sealed partial class AirframeDamageState
         ResetControlsAndStructure();
         ResetFluidsAndPropulsion();
         ResetFireAndThermals();
+        ResetNetSync();
         _revision = 0;
     }
 
@@ -874,12 +875,13 @@ public sealed partial class AirframeDamageState
             _engineCoolant[e] = (fluid & 0x0F) / 15.0;
             _engineOil[e] = ((fluid >> 4) & 0x0F) / 15.0;
         }
+        SyncFluidNibbleCacheOnly();
 
         for (int z = 0; z < MaxFuelZones; z++)
         {
             if ((_burningMask & (1u << z)) != 0u)
             {
-                if (_zoneFire[z] < 0.5)
+                if (_zoneFire[z] <= 0.05)
                 {
                     _zoneFire[z] = 0.65;
                 }
@@ -893,7 +895,7 @@ public sealed partial class AirframeDamageState
         {
             if ((_burningMask & (1u << (3 + e))) != 0u)
             {
-                if (_engineFire[e] < 0.5)
+                if (_engineFire[e] <= 0.05)
                 {
                     _engineFire[e] = 0.65;
                 }
