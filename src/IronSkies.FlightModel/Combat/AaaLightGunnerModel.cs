@@ -93,7 +93,7 @@ public static class AaaLightGunnerModel
         for (int i = 0; i < targets.Length; i++)
         {
             ref readonly AaaAircraftTarget t = ref targets[i];
-            if (t.Faction == mountFaction)
+            if (!AircraftFactionResolver.AreHostile(mountFaction, t.Faction))
             {
                 continue;
             }

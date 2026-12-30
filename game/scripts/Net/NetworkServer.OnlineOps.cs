@@ -681,9 +681,12 @@ public sealed partial class NetworkServer
         return colA >= 0 && colA == colB;
     }
 
-    private AaaFaction GetOnlineOpsAaaFaction(long peerId)
+    private AaaFaction GetOnlineOpsAaaFaction(long peerId, string? aircraftId = null)
     {
-        if (_onlineDirector is null) return AaaFaction.Allied;
+        if (_onlineDirector is null)
+        {
+            return AircraftFactionResolver.ResolveAaaFaction(aircraftId);
+        }
         return string.Equals(_onlineDirector.Planeset.GetPeerCoalitionId(peerId), "axis", StringComparison.OrdinalIgnoreCase)
             ? AaaFaction.Axis
             : AaaFaction.Allied;

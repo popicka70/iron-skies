@@ -530,7 +530,8 @@ public sealed partial class NetworkServer
                         aglM, player.Sim.State.VelocityEnu.Length))
                 {
                     _lwAaaTargetScratch[aaaTargetCount++] = LivingWorldCatalogs.CreateAaaTarget(
-                        (uint)playerCount, player.Sim, localPos, GetOnlineOpsAaaFaction(peerId), localPos.Z - aglM);
+                        (uint)playerCount, player.Sim, localPos,
+                        GetOnlineOpsAaaFaction(peerId, player.Sim.Definition.Id), localPos.Z - aglM);
                 }
                 _lwHazardPosScratch[playerCount] = localPos;
                 playerCount++;
