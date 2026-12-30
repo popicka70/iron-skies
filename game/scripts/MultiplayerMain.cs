@@ -155,6 +155,7 @@ public sealed partial class MultiplayerMain : Node3D
     private byte[]? _pendingSnapshotPacket;
     private readonly Dictionary<uint, NetSnapshot> _snapshotHistory = new();
     private uint _lastSnapshotTick;
+    private bool _hasLastSnapshotTick;
     private readonly Dictionary<byte, RemotePlayer> _remotes = new();
     private readonly Dictionary<byte, DamageTarget> _remoteTargets = new();
     private double _localServerHealth = 1.0;
