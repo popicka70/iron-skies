@@ -1,13 +1,73 @@
 # Iron Skies 1.6 Release Notes
 
-**Version:** `1.6.0` (`v1.6.0`, 2026-12-29)
+**Version:** `1.6.1` (`v1.6.1`, 2026-12-30)
 
 Iron Skies is a free, open-code WW2 combat flight simulator for Linux (x86-64) and
 Windows (x86-64), built on Godot 4.7 and .NET 10.
 
 ---
 
-## What's New in 1.6.0 (since 1.5.0)
+## What's New in 1.6.1 (since 1.6.0)
+
+> **World packs (`world-pck-2026.12.19`) are unchanged** — existing players keep their
+> `packs/*.pck` directory untouched and only need to update the thin base binary (zero
+> ~32 GiB terrain re-download).
+>
+> **Multiplayer protocol compatibility:** `WeatherNetProtocol.Version` (`9`),
+> `GlobeNetProtocol.Version` (`1`), and all `NetProtocol` / `OnlineNetProtocol` /
+> `OidcNetProtocol` wire formats are unchanged from `1.6.0`; `1.6.1` clients and servers
+> remain wire-compatible with `1.6.0`.
+
+- **Frame-Pacing, Combat, Bombing & Heavy-Weather Performance Overhaul (PR #215):**
+  - **Eliminated periodic `200 m` refocus GPU-readback stalls across all flights:**
+    Replaced in-place `MultiMesh.Mesh` swaps on populated L0a/L0b roof layers in
+    `StructureStreamer.NearDetail` (which forced Godot 4.7 Forward+ `RD::buffer_get_data()`
+    pipeline drains every 200 m) with one-way `MultiMesh` rebuilds from retained CPU
+    buffers, and converted all remaining destruction overlay/roof/furniture updates to bulk
+    `RenderingServer.MultimeshSetBuffer` uploads (London Spitfire `Ultra` hitches `3 → 0`,
+    `max 30.34 → 21.23 ms`; B-17G `High` `9 → 0`, `max 16.06 → 10.77 ms`; London `--globe`
+    `2 → 0`, `max 28.61 → 21.60 ms`).
+  - **Gunfire & carpet-bombing physics + JIT prewarm:** Added lock-free
+    `IGroundSurfaceBounds.UpperBoundHeightAt` terrain height-bound gating (including
+    conservative 7-dam radius gating in `DamReservoirAndFloodRenderer` and fused
+    `CarvedTerrain.DetailedGround.HeightAt`), `Isa.Density`, and combined vehicle/train
+    AABB early-outs (`Hurricane Mk IIb` 12-gun fire `50.5 → 63.9 fps`, `phys 12.36 → 4.27 ms`,
+    back to 100% GPU-bound parity with idle). Added an open-addressed 4 km spatial edge
+    grid to `RailNetworkGraph` for zero-alloc `RailNetworkState.ApplyBlast` over 201k
+    edges plus `WarmDetonationAndDestructionJit()` pre-JIT during loading (B-17G
+    `20×250lb` bomb-bay `max 485.31 → 24.24 ms`, hitches `23 → 2`; Lancaster
+    `cookie+12×500lb` `max 67.69 → 34.37 ms`, hitches `9 → 2`).
+  - **Living-world train & `--globe` CPU cuts:** Staggered `TrainConsistSim` consists
+    across 10 Hz sub-ticks, skipped settled parked/dwelling car pose queries, cached
+    `Globe.SurfaceAt` per consist and stationary ground vehicle, and throttled `--globe`
+    ambient air `ApplyWeather` to 10 Hz.
+  - **Heavy-weather volumetric clouds & runtime hygiene:** Optimized
+    `volumetric_clouds_raymarch.glsl` and `volumetric_clouds_rain.glslinc` (cutting 4K
+    `Ultra` thunderstorm cloud pass `10.25 → 8.41 ms` / `-18%`, `37.4 → 40.5 fps`, and
+    fog-stratus `-10%` with indistinguishable visuals), disposed
+    `OpticalFinishCompositorEffect` RD resources in `_ExitTree()` (`7 → 0` leaked RD
+    RIDs), and raised `rendering/limits/global_shader_variables/buffer_size=262144`
+    (`0` dense-city shader instance-uniform overflow errors).
+- **North Africa Landmarks & Desert Biome Overhaul (Spec 0025, PR #214):**
+  - Sculpted all **15 Egyptian pyramids** (Giza plateau, Saqqara Step Pyramid, Dahshur
+    Bent & Red Pyramids, and Meidum) and the **Great Sphinx** in full mid-1944
+    running-bond limestone/granite detail with embedded Copernicus GLO-90 DEM sand-apron
+    seating and carved masonry features (including Menkaure's 3D north-face demolition
+    breach and Khafre's smooth Tura apex cap).
+  - Overhauled **Cairo Citadel** (Mosque of Muhammad Ali, Mosque of Al-Nasir Muhammad,
+    Saladin escarpment), **Alexandria Qaitbay Citadel**, **Tripoli Red Castle**, and
+    **Algiers Casbah Citadel** with AgX-calibrated stone/limewash tones, matte stone
+    grain (`landmark_packed_common.gdshaderinc`), watertight harbour/hillside walls, and
+    **20 registered visual precincts**.
+  - Fixed the North Africa desert biome shading in `terrain_common.gdshaderinc` and
+    suppressed European field hedgerows (`FieldBocageModel`) and meadow ground clutter
+    (`GroundClutterRing`) in arid desert terrain.
+- **Automated Windows & Linux installers:**
+  - Updated `IronSkies-Setup-win-x64.exe` and `iron-skies-setup-linux.sh` to `v1.6.1`.
+
+---
+
+## Previously in 1.6.0 (since 1.5.0)
 
 > **World packs (`world-pck-2026.12.19`) are unchanged** — existing players keep their
 > `packs/*.pck` directory untouched and only need to update the thin base binary (zero
@@ -84,7 +144,7 @@ Windows (x86-64), built on Godot 4.7 and .NET 10.
 
 ## Installation (Automated Setup & Modular World Packs — ADR-0028)
 
-> **Upgrading from `v1.0.x` / `v1.1.0` / `v1.2.0` / `v1.3.x` / `v1.4.x` / `v1.5.0`?** World
+> **Upgrading from `v1.0.x` / `v1.1.0` / `v1.2.0` / `v1.3.x` / `v1.4.x` / `v1.5.0` / `v1.6.0`?** World
 > pack release **`world-pck-2026.12.19` is unchanged**. Existing players keep their
 > `packs/*.pck` directory untouched and only need to update the thin base binary (no
 > ~32 GiB world re-download).
@@ -112,17 +172,17 @@ Each platform release ships Normandy + all 47 aircraft and automatically mounts 
 exact same world content release (`world-pck-2026.12.19`, 27 packs, all `< 1.8 GiB`):
 
 - **Linux desktop (full Europe & North Africa):**
-  1. Extract `iron-skies-1.6.0-linux-x86_64.tar.gz`.
+  1. Extract `iron-skies-1.6.1-linux-x86_64.tar.gz`.
   2. Run `./install-world-packs.sh` (~31.6 GiB download, ~37.0 GiB installed in `packs/`,
      SHA-256 verified and resumable; skip if copying an existing `packs/` folder).
   3. Launch with `./iron-skies.sh`.
 - **Windows desktop (full Europe & North Africa):**
-  1. Extract `iron-skies-1.6.0-windows-x86_64.zip`.
+  1. Extract `iron-skies-1.6.1-windows-x86_64.zip`.
   2. Double-click `install-world-packs.cmd` (or run `install-world-packs.ps1` — built-in
      PowerShell/.NET, zero extra installs needed; skip if copying an existing `packs/`).
   3. Launch with `iron-skies.cmd`.
 - **Linux dedicated server (full Europe & North Africa collision/sim world):**
-  1. Extract `iron-skies-1.6.0-server-linux-x86_64.tar.gz`.
+  1. Extract `iron-skies-1.6.1-server-linux-x86_64.tar.gz`.
   2. Run `./install-world-packs.sh` (auto-selects `--profile server`: 16 sim packs,
      ~18.2 GiB download, skipping client-only visual packs).
   3. Start with `./iron-skies-server.sh --headless -- --server --port 7777` (see
@@ -137,14 +197,14 @@ shared directory.)*
 ## Verification & Smoke Gates
 
 - `./tools/run_gates.sh` (full 15-check release gate: `build`, `unittest` + `timing`
-  — **5,090** `.NET` `IronSkies.FlightModel.Tests` passing, `python` — **1,084** Python
+  — **5,096** `.NET` `IronSkies.FlightModel.Tests` passing, `python` — **1,084** Python
   unit tests plus fleet gun-placement, side-profile, crew-station & station-arc gates,
   `licenses`, `docs`, `sizes`, `takeoffs`, `mission`, `formation`, `strike`, `gunner`,
   `destruction`, `net`, `alloc`)
 - `./tools/diagnostics_smoke_test.sh` (offline diagnostic bundle scrubbing, local HTTP
-  manifest checks for `1.6.0`, and 10,000-step deterministic simulation soak)
+  manifest checks for `1.6.1`, and 10,000-step deterministic simulation soak)
 - `dotnet test tools/installer/IronSkies.Installer.Tests -c Release` (**14** `.NET`
-  installer tests; **5,104** `.NET` tests total) and
+  installer tests; **5,110** `.NET` tests total) and
   `python3 -m unittest tests/python/test_linux_installer.py` (**4** Linux installer tests)
 - `python3 tools/gen_export_presets.py --check`, `python3 tools/check_docs.py`,
   `python3 tools/check_licenses.py`, `python3 tools/check_file_sizes.py`, and
