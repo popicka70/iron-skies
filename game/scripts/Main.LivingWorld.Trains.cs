@@ -58,7 +58,8 @@ public partial class Main : Node3D
     private readonly int[] _railAStarEdgesScratch = new int[MaxRailAStarEdges];
     private readonly bool[] _railAStarFwdScratch = new bool[MaxRailAStarEdges];
 
-    private bool IsStagedTrainShowcase() => _lwShowcaseScenario == "train-busting";
+    private bool IsStagedTrainShowcase() =>
+        _lwShowcaseScenario is "train-busting" or "fuel-train-destruction";
 
     private void ResetLivingWorldTrainBubbleState()
     {

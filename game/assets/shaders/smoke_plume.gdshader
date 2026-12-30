@@ -32,6 +32,7 @@ uniform vec3 sky_top : source_color = vec3(0.15, 0.32, 0.62);
 // Existing caller toggles (StructureDamageFx & StrategicPlumeRenderer compatibility).
 uniform bool steady_plume = false;
 uniform bool use_palette_tint = false;
+uniform bool apply_aerial_perspective = false;
 uniform float fire_underglow : hint_range(0.0, 2.0) = 0.0;
 
 // Top-4 active analytic blast core bounce lights (world/RenderOrigin space).
@@ -47,6 +48,7 @@ uniform sampler2D plume_6way_neg_atlas : filter_linear, repeat_disable;
 uniform float flow_scale = 0.035;
 uniform float detail_lod_dist_m = 5000.0;
 
+#include "atmosphere.gdshaderinc"
 #include "volumetric_cloud_overlay.gdshaderinc"
 #include "cloud_shadow_map.gdshaderinc"
 
@@ -459,8 +461,21 @@ void fragment() {
 		}
 	}
 
+	if (apply_aerial_perspective) {
+		alpha *= smoothstep(2.5, 14.0, v_cam_dist);
+	}
+
 	if (alpha <= 0.004) {
 		discard;
+	}
+	if (apply_aerial_perspective) {
+		vec3 atmo_tint;
+		vec4 air = atmo_air_lit(v_world_pos - CAMERA_POSITION_WORLD, 1.0 - cloud_shadow * 0.65, atmo_tint);
+		vec3 col_aerial = col * atmo_tint * (1.0 - air.a) + air.rgb;
+		// Dense carbon-black hydrocarbon soot absorbs light strongly even at 20-50 km;
+		// preserve atmospheric depth while preventing thick smoke cores from washing out pale.
+		float aerial_blend = mix(0.62, 0.36, clamp(alpha, 0.0, 1.0));
+		col = mix(col, col_aerial, aerial_blend);
 	}
 	apply_volumetric_cloud_overlay_unshaded(SCREEN_UV, col);
 	ALBEDO = col;

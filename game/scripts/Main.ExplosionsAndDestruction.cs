@@ -379,6 +379,7 @@ public partial class Main : Node3D
         _structures?.SetBlastLightsForLandmarks(posRad, colEnergy);
         _groundVehicleRenderer?.SetBlastLights(posRad, colEnergy);
         _trainRenderer?.SetBlastLights(posRad, colEnergy);
+        _strategicPlumeRenderer?.SetBlastLights(posRad, colEnergy);
         _hadActiveBlastLightsLastFrame = hasLights;
     }
 
