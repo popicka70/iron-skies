@@ -225,16 +225,16 @@ public sealed partial class AircraftVisual : Node3D
         double speedMs = 0.0,
         AirframeHitboxLayout? hitboxLayout = null)
     {
-        if (!_partNodesCached)
-        {
-            _partNodesCached = true;
-            CachePartNodes(this);
-        }
-
         uint newMask = damage.DetachedMask;
         bool maskChanged = newMask != _syncedDetachedMask;
         if (maskChanged)
         {
+            if (!_partNodesCached)
+            {
+                _partNodesCached = true;
+                CachePartNodes(this);
+            }
+
             for (int i = 0; i < AirframePartHierarchy.PartCount; i++)
             {
                 bool detached = (newMask & (1u << i)) != 0u;

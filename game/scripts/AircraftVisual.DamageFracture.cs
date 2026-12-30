@@ -177,6 +177,11 @@ public sealed partial class AircraftVisual : Node3D
         _damageSpeedMs = double.IsFinite(speedMs) ? Math.Max(0.0, speedMs) : 0.0;
         UpdateEquipmentFailureFlags(damage);
 
+        if (!_hasUploadedDamage && !AirframeDamageVisualModel.HasExteriorVisualDamage(damage))
+        {
+            return;
+        }
+
         if (!_contractPartNodesBound)
         {
             _contractPartNodesBound = true;
