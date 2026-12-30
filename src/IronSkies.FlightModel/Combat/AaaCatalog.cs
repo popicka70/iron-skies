@@ -19,6 +19,15 @@ public enum AaaEquipmentCategory : byte
     BarrageBalloon = 6,
 }
 
+/// <summary>Light/medium AAA optical/director sight technology tier (Spec 0163 / ADR-0069 Pillar 3).</summary>
+public enum AaaLightSightTier : byte
+{
+    RingSight = 0,
+    CourseSpeedSight = 1,
+    GyroSight = 2,
+    LightDirector = 3,
+}
+
 /// <summary>Combat faction controlling an AAA site or unit.</summary>
 public enum AaaFaction : byte
 {
@@ -91,6 +100,21 @@ public sealed class AaaEquipmentSpec
     public double RadarAngleSigmaDeg { get; init; }
     public double StereoBaseM { get; init; }
     public double StereoMagnification { get; init; }
+
+    // Spec 0163 / ADR-0069 Pillar 3: light/medium human gunner sight, burst, magazine & heat specs.
+    public AaaLightSightTier SightTier { get; init; }
+    public int BarrelCount { get; init; }
+    public int MagazineCapacity { get; init; }
+    public double ReloadSec { get; init; }
+    public double BurstMinSec { get; init; }
+    public double BurstMaxSec { get; init; }
+    public int MaxHeatRounds { get; init; }
+    public double CooldownSec { get; init; }
+    public double CoarseTraverseDegSec { get; init; }
+    public double FineTraverseDegSec { get; init; }
+    public double HumanLagSec { get; init; }
+    public double RangeErrorFrac { get; init; }
+    public int TracerInterval { get; init; }
 
     public bool IsActiveOn(MissionDate date) => date >= ActiveFrom && date <= ActiveTo;
 }
@@ -256,6 +280,19 @@ public sealed class AaaCatalog
             double maxElev = row.MaxElevationDeg is not null ? row.MaxElevationDeg.Value : defaultMaxElev;
             double defaultZenith = isHeavy ? System.Math.Max(5.0, 90.0 - maxElev) : 2.0;
 
+            AaaLightSightTier defaultSight = isLight ? AaaLightSightTier.CourseSpeedSight : AaaLightSightTier.RingSight;
+            AaaLightSightTier parsedSight = ParseLightSightTier(row.SightTier, defaultSight, row.Id);
+            double defaultRangeErr = parsedSight switch
+            {
+                AaaLightSightTier.LightDirector => 0.08,
+                AaaLightSightTier.GyroSight => 0.13,
+                AaaLightSightTier.CourseSpeedSight => 0.16,
+                _ => 0.28,
+            };
+            double maxTravResolved = row.MaxTraverseDegSec > 0.0 ? row.MaxTraverseDegSec : defaultMaxTrav;
+            double coarseTrav = row.CoarseTraverseDegSec > 0.0 ? row.CoarseTraverseDegSec : maxTravResolved;
+            double fineTrav = row.FineTraverseDegSec > 0.0 ? row.FineTraverseDegSec : maxTravResolved;
+
             result[i] = new AaaEquipmentSpec
             {
                 Id = row.Id,
@@ -335,6 +372,19 @@ public sealed class AaaCatalog
                 RadarAngleSigmaDeg = row.RadarAngleSigmaDeg > 0.0 ? row.RadarAngleSigmaDeg : (isFcRadar ? 0.25 : 0.0),
                 StereoBaseM = row.StereoBaseM > 0.0 ? row.StereoBaseM : (isOptDir ? 4.0 : 0.0),
                 StereoMagnification = row.StereoMagnification > 0.0 ? row.StereoMagnification : (isOptDir ? 24.0 : 0.0),
+                SightTier = parsedSight,
+                BarrelCount = row.BarrelCount > 0 ? row.BarrelCount : 1,
+                MagazineCapacity = row.MagazineCapacity > 0 ? row.MagazineCapacity : (isLight ? 20 : 0),
+                ReloadSec = row.ReloadSec > 0.0 ? row.ReloadSec : (isLight ? 2.5 : 0.0),
+                BurstMinSec = row.BurstMinSec > 0.0 ? row.BurstMinSec : (isLight ? 1.1 : 0.0),
+                BurstMaxSec = row.BurstMaxSec > 0.0 ? row.BurstMaxSec : (isLight ? 2.2 : 0.0),
+                MaxHeatRounds = row.MaxHeatRounds > 0 ? row.MaxHeatRounds : (isLight ? 60 : 0),
+                CooldownSec = row.CooldownSec > 0.0 ? row.CooldownSec : (isLight ? 5.0 : 0.0),
+                CoarseTraverseDegSec = coarseTrav,
+                FineTraverseDegSec = fineTrav,
+                HumanLagSec = row.HumanLagSec > 0.0 ? row.HumanLagSec : (isLight ? 0.45 : 0.0),
+                RangeErrorFrac = row.RangeErrorFrac > 0.0 ? row.RangeErrorFrac : (isLight ? defaultRangeErr : 0.0),
+                TracerInterval = row.TracerInterval > 0 ? row.TracerInterval : 1,
             };
         }
 
@@ -500,6 +550,23 @@ public sealed class AaaCatalog
         };
     }
 
+    private static AaaLightSightTier ParseLightSightTier(string? raw, AaaLightSightTier fallback, string id)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return fallback;
+        }
+
+        return raw.Trim().ToLowerInvariant() switch
+        {
+            "ring_sight" => AaaLightSightTier.RingSight,
+            "course_speed_sight" => AaaLightSightTier.CourseSpeedSight,
+            "gyro_sight" => AaaLightSightTier.GyroSight,
+            "light_director" => AaaLightSightTier.LightDirector,
+            _ => throw new InvalidDataException($"equipment '{id}': unknown sightTier '{raw}'."),
+        };
+    }
+
     private static double Clamp01(double v) =>
         !double.IsFinite(v) || v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v);
 }
@@ -567,6 +634,19 @@ internal sealed class AaaEquipmentDto
     public double RadarAngleSigmaDeg { get; init; }
     public double StereoBaseM { get; init; }
     public double StereoMagnification { get; init; }
+    public string? SightTier { get; init; }
+    public int BarrelCount { get; init; }
+    public int MagazineCapacity { get; init; }
+    public double ReloadSec { get; init; }
+    public double BurstMinSec { get; init; }
+    public double BurstMaxSec { get; init; }
+    public int MaxHeatRounds { get; init; }
+    public double CooldownSec { get; init; }
+    public double CoarseTraverseDegSec { get; init; }
+    public double FineTraverseDegSec { get; init; }
+    public double HumanLagSec { get; init; }
+    public double RangeErrorFrac { get; init; }
+    public int TracerInterval { get; init; }
 }
 
 internal sealed class AaaSiteCatalogDto

@@ -574,6 +574,17 @@ public partial class Main : Node3D
                 AiCloudSight(),
                 windVec);
 
+            _aaaModel.StepMobileMounts(
+                stepDt,
+                _lwCatalogs?.Vehicles,
+                _groundVehicles,
+                _trains,
+                _vessels,
+                _aaaTargetsScratch.AsSpan(0, targetCount),
+                sunElevDeg,
+                AiCloudSight(),
+                windVec);
+
             int fireCount = _aaaModel.DrainFireEvents(_aaaFireScratch);
             for (int i = 0; i < fireCount; i++)
             {

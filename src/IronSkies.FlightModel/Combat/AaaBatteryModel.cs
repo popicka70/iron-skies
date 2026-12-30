@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using IronSkies.FlightModel.Ai;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Vehicles;
 using IronSkies.FlightModel.World;
 
 namespace IronSkies.FlightModel.Combat;
@@ -117,8 +119,9 @@ public sealed partial class AaaBatteryModel
         public double FireCooldownSec;
         public bool Destroyed;
 
-        // Spec 0162: live turret laying, zenith saturation & fuze-setter dead-time commit state.
+        // Spec 0162/0163: live turret laying, zenith saturation, dead-time commit & light gunner state.
         public AaaTurretState Turret;
+        public AaaLightGunnerState LightGunner;
         public bool HasDirectorCommand;
         public bool CommandCanCommit;
         public double CmdAzimuthRad;
@@ -152,6 +155,7 @@ public sealed partial class AaaBatteryModel
     private readonly RuntimeSite[] _sites;
     private readonly RuntimeUnit[] _units;
     private readonly AaaBatteryDirectorState[] _directors;
+    private readonly AaaMobileMountManager _mobileMounts;
     private readonly AaaProjectilePool _projectiles = new();
     private readonly AaaFireRecord[] _fireEvents = new AaaFireRecord[MaxFireEvents];
     private readonly AaaAirframeDamageEvent[] _damageEvents = new AaaAirframeDamageEvent[MaxDamageEvents];
@@ -179,6 +183,7 @@ public sealed partial class AaaBatteryModel
         _rng = new DeterministicRandom(seed);
         _sites = new RuntimeSite[sites.Length];
         _directors = new AaaBatteryDirectorState[sites.Length];
+        _mobileMounts = new AaaMobileMountManager(catalog);
 
         int totalUnits = 0;
         for (int i = 0; i < sites.Length; i++)
@@ -292,6 +297,41 @@ public sealed partial class AaaBatteryModel
     public int CookOffEventCount => _cookOffEventCount;
     public int ActiveProjectileCount => _projectiles.ActiveCount;
     public int ProjectileSlotCount => AaaProjectilePool.MaxProjectiles;
+    public int ActiveMobileMountCount => _mobileMounts.ActiveMountCount;
+
+    /// <summary>
+    /// Synchronizes and steps live Tier-0 SPAA, flak train cars, and surfaced armed naval vessels
+    /// through <see cref="AaaMobileMountManager"/> into the shared <see cref="AaaProjectilePool"/> (0 B/tick).
+    /// </summary>
+    public void StepMobileMounts(
+        double dt,
+        GroundVehicleCatalog? vehicleCatalog,
+        GroundVehicleSim? groundVehicles,
+        TrainConsistSim? trains,
+        IReadOnlyList<MaritimeVesselSim>? vessels,
+        ReadOnlySpan<AaaAircraftTarget> targets,
+        double sunElevationDeg,
+        ILineOfSightQuery? cloudSight,
+        Vec3 windVelocity,
+        IAaaTerrainLosQuery? terrainLos = null)
+    {
+        _mobileMounts.SyncAndStep(
+            dt,
+            vehicleCatalog,
+            groundVehicles,
+            trains,
+            vessels,
+            targets,
+            sunElevationDeg,
+            cloudSight,
+            windVelocity,
+            terrainLos,
+            MissionDate,
+            _projectiles,
+            ref _rng,
+            _fireEvents,
+            ref _fireEventCount);
+    }
 
     /// <summary>Inspects one airborne shell slot without allocations (used by visuals and tests).</summary>
     public bool TryGetActiveProjectile(int slotIndex, out AaaProjectileSnapshot snapshot) =>
@@ -434,11 +474,15 @@ public sealed partial class AaaBatteryModel
                 site.SectorAlert = false;
                 AaaBatteryDirector.StepNoTarget(ref _directors[s], dt);
                 StepHeavyKinematicsAndCommits(s, dt, windVelocity);
+                StepLightGunsOnSite(s, dt, ReadOnlySpan<AaaAircraftTarget>.Empty, sunElevationDeg, cloudSight, windVelocity, terrainLos);
                 continue;
             }
 
-            // Step physical heavy gun slewing and fuze-setter dead-time commits smoothly on every tick.
+            // Step physical heavy gun slewing & fuze-setter dead-time commits smoothly on every tick.
             StepHeavyKinematicsAndCommits(s, dt, windVelocity);
+
+            // Step light/medium AAA human gunners on every tick (true cyclic bursts, range lag & walk-in; Spec 0163).
+            StepLightGunsOnSite(s, dt, targets, sunElevationDeg, cloudSight, windVelocity, terrainLos);
 
             site.TickAccumSec += dt;
             if (site.TickAccumSec < ActiveTickIntervalSeconds)
@@ -449,12 +493,8 @@ public sealed partial class AaaBatteryModel
             double stepDt = site.TickAccumSec;
             site.TickAccumSec = 0.0;
 
-            // Step heavy battery director, searchlight slewing, and heavy gun commands (Spec 0162).
+            // Step heavy battery director, searchlight slewing, and heavy gun commands at 2 Hz (Spec 0162).
             StepHeavyDirectorTick(s, stepDt, targets, sunElevationDeg, cloudSight, windVelocity, terrainLos);
-
-            // Step light guns (Spec 0161 3-DOF pool; human tracking/range model lands in Spec 0163).
-            AaaAircraftTarget lightTarget = targets[closestTargetIdx];
-            StepLightGunsOnSite(s, stepDt, in lightTarget, cloudSight, windVelocity);
         }
     }
 

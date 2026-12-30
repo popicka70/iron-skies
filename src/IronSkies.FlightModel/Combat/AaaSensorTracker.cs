@@ -72,7 +72,13 @@ public static class AaaSensorTracker
     /// <summary>Checks whether viewing along <paramref name="losDirection"/> looks within 15° of the sun.</summary>
     public static bool IsInSunGlare(Vec3 losDirection, double sunElevationDeg, double sunAzimuthRad = DeterministicMath.Pi)
     {
-        if (sunElevationDeg < 3.0 || sunElevationDeg > 80.0)
+        if (sunElevationDeg < 3.0 || sunElevationDeg > 80.0 || losDirection.Z <= 0.0)
+        {
+            return false;
+        }
+
+        // Fast hemisphere reject for default southern sun (az = pi -> -North / -Y).
+        if (sunAzimuthRad == DeterministicMath.Pi && losDirection.Y >= 0.0)
         {
             return false;
         }
