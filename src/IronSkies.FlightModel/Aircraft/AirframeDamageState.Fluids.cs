@@ -379,6 +379,36 @@ public sealed partial class AirframeDamageState
         RecomputeZoneTotalsFromTanks();
     }
 
+    /// <summary>
+    /// Sets the fill fraction (<c>0..1</c>) of an individual fuel zone (<c>0</c>=Main, <c>1</c>=WingL, <c>2</c>=WingR)
+    /// directly without altering other zones (zero allocations).
+    /// </summary>
+    public void SetZoneFuelFraction(int zone, double fraction)
+    {
+        if ((uint)zone >= MaxFuelZones)
+        {
+            return;
+        }
+        double clamped = DeterministicMath.Clamp(fraction, 0.0, 1.0);
+        if (_individualTankCount <= 0)
+        {
+            double cap = _totalFuelCapacityKg * _tankCapacityShare[zone];
+            _zoneInitialCapacityKg[zone] = cap;
+            _zoneFuelKg[zone] = cap * clamped;
+            _tankFuelFraction[zone] = cap > 1e-6 ? clamped : 0.0;
+            return;
+        }
+
+        for (int i = 0; i < _individualTankCount; i++)
+        {
+            if (_tankZoneIndex[i] == zone)
+            {
+                _tankFuelKg[i] = _tankInitialKg[i] * clamped;
+            }
+        }
+        RecomputeZoneTotalsFromTanks();
+    }
+
     private void RecomputeZoneTotalsFromTanks()
     {
         if (_individualTankCount <= 0)
@@ -844,8 +874,8 @@ public sealed partial class AirframeDamageState
         {
             _hypergolicDeflagration = true;
             _events |= AirframeDamageEventFlags.HypergolicDeflagration;
-            IgniteEngine(0, 0.90);
-            IgniteZone(0, 0.85);
+            IgniteEngine(0, 0.90, FireClass.PressurizedFuelLine);
+            IgniteZone(0, 0.85, FireClass.FuelTank);
             _revision++;
         }
     }

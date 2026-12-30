@@ -85,6 +85,10 @@
   "cylinderCount": 9,
   "fuelType": "avgas100",
   "tractorNoseEngineIndices": [0],
+  "extinguisherType": "co2",
+  "extinguisherCharges": 1,
+  "hasUllageInerting": false,
+  "ammoPropellantType": "nitrocellulose",
   "mixtureLeaningEnabled": true,
   "autoMixtureControl": false,
   "engines": [

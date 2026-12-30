@@ -185,6 +185,8 @@ public static class AircraftLoader
         FuelType? aircraftFuelType = string.IsNullOrWhiteSpace(dto.FuelType)
             ? null
             : EngineDefinition.ParseFuelType(dto.FuelType, "fuelType");
+        ExtinguisherType extinguisherType = AirframeFireModel.ParseExtinguisherType(dto.ExtinguisherType, "extinguisherType");
+        AmmoPropellantType ammoPropellantType = AirframeFireModel.ParseAmmoPropellantType(dto.AmmoPropellantType, "ammoPropellantType");
         EngineDefinition[] engines = ParseEngines(
             dto, aircraftCoolingType, aircraftPropGovernorType, aircraftFuelType);
         DamageProfileData? damageProfile = string.IsNullOrWhiteSpace(damageJson)
@@ -325,6 +327,11 @@ public static class AircraftLoader
             CoolantCapPressureKpa = dto.CoolantCapPressureKpa ?? 0.0,
             CylinderCount = dto.CylinderCount,
             FuelType = aircraftFuelType,
+            ExtinguisherType = extinguisherType,
+            ExtinguisherCharges = dto.ExtinguisherCharges ?? 0,
+            HasUllageInerting = dto.HasUllageInerting ?? false,
+            AmmoPropellantType = ammoPropellantType,
+            DeltaDrevesina = dto.DeltaDrevesina ?? false,
             TractorNoseEngineIndices = dto.TractorNoseEngineIndices,
             Takeoff = ParseTakeoffProfile(dto.Takeoff),
             TakeoffPowerW = dto.TakeoffPowerW ?? 0.0,
@@ -840,6 +847,11 @@ internal sealed class AircraftDto
     public double? CoolantCapPressureKpa { get; init; }
     public int? CylinderCount { get; init; }
     public string? FuelType { get; init; }
+    public string? ExtinguisherType { get; init; }
+    public int? ExtinguisherCharges { get; init; }
+    public bool? HasUllageInerting { get; init; }
+    public string? AmmoPropellantType { get; init; }
+    public bool? DeltaDrevesina { get; init; }
     public int[]? TractorNoseEngineIndices { get; init; }
     public double? TakeoffPowerW { get; init; }
     public double? TakeoffRpm { get; init; }

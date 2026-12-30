@@ -237,7 +237,7 @@ public sealed class DelayedEngineAndFuelDamageTests
         Assert.True(state.IsEquipmentFailed(EquipmentFailureFlags.GunsLeft));
         Assert.True(state.IsEquipmentFailed(EquipmentFailureFlags.GunsRight));
 
-        // Engine fire fails EngineControls and spreads into center fuselage zone 0.
+        // Nose engine fire fails EngineControls quickly while the steel firewall holds 60-180 s before breaching into Zone 0 (Spec 0159).
         var engState = new AirframeDamageState(1);
         engState.IgniteEngine(0, 0.90);
         Assert.True(engState.EngineFireIntensity(0) >= 0.90);
@@ -247,6 +247,22 @@ public sealed class DelayedEngineAndFuelDamageTests
             engState.TickSystems(Dt, extinguish: false, remainingFuelKg: 500.0);
         }
         Assert.True(engState.IsEquipmentFailed(EquipmentFailureFlags.EngineControls));
-        Assert.True(engState.ZoneFire(0) > 0.0, "Expected unextinguished engine fire to spread to center fuselage.");
+        Assert.True(engState.FirewallIntegrityAt(0) > 0.0, "Steel firewall must still hold at 10 s.");
+        Assert.Equal(0.0, engState.ZoneFire(0));
+
+        double breachSeconds = -1.0;
+        for (int step = 240 * 10; step < 240 * 185; step++)
+        {
+            engState.TickSystems(Dt, extinguish: false, remainingFuelKg: 500.0);
+            if (breachSeconds < 0.0 && engState.FirewallIntegrityAt(0) <= 0.0)
+            {
+                breachSeconds = (step + 1) * Dt;
+                break;
+            }
+        }
+        Assert.InRange(breachSeconds, 60.0, 180.0);
+        Assert.True((engState.ConsumeEvents() & AirframeDamageEventFlags.FirewallBreached) != 0);
+        Assert.True(engState.IsEquipmentFailed(EquipmentFailureFlags.CockpitSmoke));
+        Assert.True(engState.ZoneFire(0) > 0.0, "Expected unextinguished nose engine fire to spread to Zone 0 on firewall breach.");
     }
 }

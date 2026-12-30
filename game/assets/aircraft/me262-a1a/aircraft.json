@@ -76,6 +76,10 @@
   "cylinderCount": 0,
   "fuelType": "j2_kerosene",
   "tractorNoseEngineIndices": [],
+  "extinguisherType": "co2",
+  "extinguisherCharges": 1,
+  "hasUllageInerting": false,
+  "ammoPropellantType": "nitrocellulose",
   "engines": [
     {
       "id": "left",

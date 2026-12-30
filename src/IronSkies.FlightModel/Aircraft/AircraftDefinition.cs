@@ -445,6 +445,21 @@ public sealed class AircraftDefinition
     /// <summary>Primary fuel chemistry inherited by engines and fuel-leak physics (Spec 0158).</summary>
     public FuelType? FuelType { get; init; }
 
+    /// <summary>Historical chemical engine-bay extinguisher type (Spec 0159; defaults to <see cref="ExtinguisherType.None"/>).</summary>
+    public ExtinguisherType ExtinguisherType { get; init; } = ExtinguisherType.None;
+
+    /// <summary>Finite chemical extinguisher bottles installed per engine (Spec 0159; default 0).</summary>
+    public int ExtinguisherCharges { get; init; }
+
+    /// <summary>True on late Soviet aircraft equipped with exhaust-gas tank ullage inerting (-85% ullage blast risk; Spec 0159).</summary>
+    public bool HasUllageInerting { get; init; }
+
+    /// <summary>Ammunition propellant chemistry governing cook-off threshold (Spec 0159; default nitrocellulose 185 °C).</summary>
+    public AmmoPropellantType AmmoPropellantType { get; init; } = AmmoPropellantType.Nitrocellulose;
+
+    /// <summary>True on Lavochkin delta-drevesina wood-monocoque airframes (1.5× slower pyrolysis; Spec 0159).</summary>
+    public bool DeltaDrevesina { get; init; }
+
     /// <summary>
     /// Engine indices positioned in the nose ahead of the windscreen that spray oil onto the canopy on oil leaks
     /// (empty array explicitly marks mid-engine / wing-mounted / jet / rocket types; Spec 0158).
@@ -777,6 +792,12 @@ public sealed class AircraftDefinition
                 $"{Id}: finCount must be 0 (auto), 1, or 2.");
         }
 
+        if (ExtinguisherCharges < 0 || ExtinguisherCharges > 8)
+        {
+            throw new InvalidOperationException(
+                $"{Id}: extinguisherCharges must be in [0, 8].");
+        }
+
         if (CableRedundancy is { } cr
             && (cr.Length != 3 || cr[0] < 1 || cr[0] > 4 || cr[1] < 1 || cr[1] > 4 || cr[2] < 1 || cr[2] > 4))
         {
@@ -955,7 +976,8 @@ public readonly record struct Controls(
     WeaponFireMask FireMask = WeaponFireMask.All,
     FuelSelectorMode FuelSelector = FuelSelectorMode.All,
     byte FuelShutoffMask = 0,
-    byte BoostPumpMask = 0x07)
+    byte BoostPumpMask = 0x07,
+    byte EngineExtinguishMask = 0)
 {
     /// <summary>Default boost-pump mask with all 3 internal fuel-zone pumps enabled (bits 0..2).</summary>
     public const byte BoostPumpAllOn = 0x07;
@@ -988,5 +1010,6 @@ public readonly record struct Controls(
         FireMask,
         FuelSelector,
         FuelShutoffMask,
-        BoostPumpMask);
+        BoostPumpMask,
+        EngineExtinguishMask);
 }

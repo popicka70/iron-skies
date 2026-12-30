@@ -42,6 +42,10 @@ public sealed partial class AirframeDamageState
         {
             return true;
         }
+        if (_fabricBurnFraction[0] > 0.0 || _fabricBurnFraction[1] > 0.0)
+        {
+            return true;
+        }
         if (_finCount >= 2 && (_finHalfIntegrity[0] < 1.0 || _finHalfIntegrity[1] < 1.0
             || _rudderHalfIntegrity[0] < 1.0 || _rudderHalfIntegrity[1] < 1.0))
         {
@@ -363,6 +367,16 @@ public sealed partial class AirframeDamageState
             {
                 cd += 0.008;
             }
+        }
+
+        // Burned-off doped fabric skin on geodetic/lattice airframes exposes open ribs (Spec 0159).
+        if (part == AirframePartId.WingInnerL && _fabricBurnFraction[0] > 0.0)
+        {
+            cd += 0.032 * _fabricBurnFraction[0];
+        }
+        else if (part == AirframePartId.WingInnerR && _fabricBurnFraction[1] > 0.0)
+        {
+            cd += 0.032 * _fabricBurnFraction[1];
         }
 
         return cd;
