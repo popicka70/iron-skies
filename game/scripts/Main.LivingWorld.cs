@@ -10,6 +10,8 @@ using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Traffic;
 using IronSkies.FlightModel.Vehicles;
 using IronSkies.FlightModel.World;
+using IronSkies.Game.Audio;
+using IronSkies.Game.Combat;
 using IronSkies.Game.World;
 
 namespace IronSkies.Game;
@@ -58,8 +60,15 @@ public partial class Main : Node3D
     private TrainRenderer? _trainRenderer;
     private MaritimeVesselRenderer? _maritimeVesselRenderer;
     private AaaSiteRenderer? _aaaSiteRenderer;
+    private FlakBurstPoolFx? _flakBurstPoolFx;
+    private AaaBallisticVisuals? _aaaBallisticVisuals;
+    private AaaAudio? _aaaAudio;
     private StrategicFacilityKit? _strategicFacilityKit;
     private StrategicPlumeRenderer? _strategicPlumeRenderer;
+
+    private readonly AaaSearchlightBeamInfo[] _aaaSearchlightScratch = new AaaSearchlightBeamInfo[FlakAndSearchlightModel.MaxActiveSearchlights];
+    private readonly FlakAndSearchlightFx.ExternalSearchlightBeam[] _aaaExternalBeamsScratch =
+        new FlakAndSearchlightFx.ExternalSearchlightBeam[FlakAndSearchlightModel.MaxActiveSearchlights];
 
     private readonly AaaAircraftTarget[] _aaaTargetsScratch = new AaaAircraftTarget[MaxLivingWorldTargets];
     private readonly AaaFireRecord[] _aaaFireScratch = new AaaFireRecord[MaxLivingWorldAaaEvents];
@@ -252,6 +261,35 @@ public partial class Main : Node3D
             totalUnits += site.Units.Length;
         }
 
+        // Append deterministic procedural airfield point-defence rings (skipping curated sites within 4 km).
+        AirfieldPlacementSpec[] airfields = Airfield.RegisteredAirfields;
+        if (airfields.Length > 0)
+        {
+            var ringSites = new List<AaaSiteSpec>(64);
+            var ringPositions = new List<Vec3>(64);
+            AaaAirfieldRingGenerator.GenerateRings(
+                airfields,
+                keptSites.ToArray(),
+                origins.ToArray(),
+                catalogs.Aaa,
+                catalogs.Frontlines,
+                date,
+                ringSites,
+                ringPositions,
+                maxGeneratedSites: 128);
+            for (int r = 0; r < ringSites.Count; r++)
+            {
+                Vec3 rp = ringPositions[r];
+                if (!isContinental && !WithinRadius(rp.X, rp.Y, 0.0, 0.0, LivingWorldActiveRadiusM))
+                {
+                    continue;
+                }
+                keptSites.Add(ringSites[r]);
+                origins.Add(new Vec3(rp.X, rp.Y, _ground.HeightAt(rp.X, rp.Y)));
+                totalUnits += ringSites[r].Units.Length;
+            }
+        }
+
         _aaaActiveSites = keptSites.ToArray();
         _aaaSiteOrigins = origins.ToArray();
         _aaaUnitHeights = new double[totalUnits];
@@ -267,7 +305,7 @@ public partial class Main : Node3D
             }
         }
         _aaaRenderScratch = new AaaSiteUnitRenderItem[System.Math.Min(totalUnits, AaaSiteRenderer.MaxUnitsPerBatch)];
-        _aaaModel = new AaaBatteryModel(_aaaActiveSites, _aaaSiteOrigins, catalogs.Aaa);
+        _aaaModel = new AaaBatteryModel(_aaaActiveSites, _aaaSiteOrigins, catalogs.Aaa, missionDate: date);
     }
 
     private void BuildLivingWorldStrategicFacilities(
@@ -392,6 +430,35 @@ public partial class Main : Node3D
         };
         AddChild(_aaaSiteRenderer);
         _aaaSiteRenderer.SetRenderOrigin(_renderOrigin);
+
+        _flakBurstPoolFx = new FlakBurstPoolFx
+        {
+            Name = "LiveFlakBurstPoolFx",
+            Globe = _renderOrigin.Globe,
+        };
+        AddChild(_flakBurstPoolFx);
+        _flakBurstPoolFx.SetRenderOrigin(_renderOrigin);
+        if (_weatherPreset is not null)
+        {
+            _flakBurstPoolFx.SetWind(_weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
+        }
+
+        _aaaBallisticVisuals = new AaaBallisticVisuals
+        {
+            Name = "AaaBallisticVisuals",
+            Globe = _renderOrigin.Globe,
+        };
+        AddChild(_aaaBallisticVisuals);
+        _aaaBallisticVisuals.SetRenderOrigin(_renderOrigin);
+
+        _aaaAudio = new AaaAudio
+        {
+            Name = "AaaAudio",
+            Globe = _renderOrigin.Globe,
+        };
+        AddChild(_aaaAudio);
+        _aaaAudio.SetRenderOrigin(_renderOrigin);
+        _aaaAudio.Build();
 
         _strategicFacilityKit = new StrategicFacilityKit
         {
@@ -588,40 +655,32 @@ public partial class Main : Node3D
             int fireCount = _aaaModel.DrainFireEvents(_aaaFireScratch);
             for (int i = 0; i < fireCount; i++)
             {
-                AaaFireRecord rec = _aaaFireScratch[i];
-                if (rec.Kind == AaaFireEventKind.HeavyAirburst)
+                ref readonly AaaFireRecord rec = ref _aaaFireScratch[i];
+                switch (rec.Kind)
                 {
-                    NotifyFormationFlakThreat(rec.Position);
-                    if (_detonationFx is not null)
-                    {
-                        // rec.Position is always theatre-local ENU metres, matching DetonationFxSystem isEcef=false even under --globe.
-                        _detonationFx.EnqueueEvent(new DetonationEvent(
-                            rec.Position,
-                            24.0,
-                            8.0,
-                            WarheadClass.GeneralPurpose,
-                            ExplosiveFillerKind.Tnt,
-                            ImpactMediumKind.Air,
-                            EventKind: DetonationEventKind.Explosive),
-                            isEcef: false);
-                    }
-                }
-                else if (rec.Kind == AaaFireEventKind.LightTracer && _aaaSiteRenderer is not null)
-                {
-                    int siteIdx = FindAaaSiteIndex(rec.SiteId);
-                    if (siteIdx >= 0 && rec.UnitIndex < _aaaActiveSites[siteIdx].Units.Length)
-                    {
-                        Vec3 sOrig = _aaaSiteOrigins[siteIdx];
-                        AaaSiteUnitPlacement up = _aaaActiveSites[siteIdx].Units[rec.UnitIndex];
-                        _aaaSiteRenderer.SpawnTracer(
-                            sOrig.X + up.OffsetEastM,
-                            sOrig.Y + up.OffsetNorthM,
-                            sOrig.Z + 2.0,
-                            rec.Position.X,
-                            rec.Position.Y,
-                            rec.Position.Z,
-                            isAxis: _aaaActiveSites[siteIdx].Faction == AaaFaction.Axis);
-                    }
+                    case AaaFireEventKind.HeavyAirburst:
+                        NotifyFormationFlakThreat(rec.Position);
+                        _flakBurstPoolFx?.SpawnAirburst(
+                            rec.Position, rec.Faction, rec.CaliberCode, rec.RadiusCode, rec.Seed, isSelfDestruct: false);
+                        _aaaAudio?.TriggerAirburstEnu(rec.Position, rec.CaliberCode, isSelfDestruct: false);
+                        break;
+
+                    case AaaFireEventKind.LightSelfDestruct:
+                        _flakBurstPoolFx?.SpawnAirburst(
+                            rec.Position, rec.Faction, rec.CaliberCode, rec.RadiusCode, rec.Seed, isSelfDestruct: true);
+                        _aaaAudio?.TriggerAirburstEnu(rec.Position, rec.CaliberCode, isSelfDestruct: true);
+                        break;
+
+                    case AaaFireEventKind.HeavyMuzzleFire:
+                        _aaaBallisticVisuals?.SpawnMuzzleFlash(rec.Position, rec.Velocity, rec.CaliberCode, rec.Seed);
+                        _flakBurstPoolFx?.SpawnMuzzleDust(rec.Position, rec.Faction, rec.CaliberCode, rec.Seed);
+                        _aaaAudio?.TriggerHeavyMuzzleEnu(rec.Position, rec.CaliberCode);
+                        break;
+
+                    case AaaFireEventKind.LightTracer:
+                        _aaaBallisticVisuals?.SpawnMuzzleFlash(rec.Position, rec.Velocity, rec.CaliberCode, rec.Seed);
+                        _aaaAudio?.TriggerLightFireEnu(rec.Position, rec.CaliberCode);
+                        break;
                 }
             }
 
@@ -735,6 +794,10 @@ public partial class Main : Node3D
         {
             LivingWorldCatalogs.ApplyAirframeHazard(
                 targetSim, evt.NormalizedDamage, evt.TurbulenceImpulseMs, evt.BlastPosition);
+            if (evt.AircraftId == 0u && evt.NormalizedDamage > 0.0)
+            {
+                _aaaAudio?.TriggerShrapnelHit(evt.NormalizedDamage, evt.BlastPosition);
+            }
         }
     }
 
@@ -884,6 +947,14 @@ public partial class Main : Node3D
             _maritimeVesselRenderer.SyncVessels(_vessels, maritimeAlpha, visualDt);
         }
 
+        // Smooth 60-160 FPS update of real cordite flak puffs, daylight muzzle flashes, and curving ballistic tracers.
+        _flakBurstPoolFx?.UpdateFx(delta);
+        if (_aaaBallisticVisuals is not null)
+        {
+            double aaaExtrap = Math.Clamp(_livingWorldAccumSec + subTickFraction * PhysicsDt, 0.0, LivingWorldSubStepSec);
+            _aaaBallisticVisuals.UpdateFx(delta, _aaaModel, aaaExtrap);
+        }
+
         StepAirTypePreload();
 
         // Keep bubble promotion, static rail cuts, AAA, and strategic facilities at 20 Hz.
@@ -925,6 +996,11 @@ public partial class Main : Node3D
             {
                 AaaSiteSpec site = _aaaActiveSites[s];
                 Vec3 origin = _aaaSiteOrigins[s];
+                if (!WithinRadius(origin.X, origin.Y, focus.X, focus.Y, AaaBatteryModel.ActiveEngagementBubbleM))
+                {
+                    flatUnitIdx += site.Units.Length;
+                    continue;
+                }
                 for (int u = 0; u < site.Units.Length && written < _aaaRenderScratch.Length; u++)
                 {
                     AaaSiteUnitPlacement up = site.Units[u];
@@ -940,19 +1016,27 @@ public partial class Main : Node3D
                     }
                     double ue = origin.X + up.OffsetEastM;
                     double un = origin.Y + up.OffsetNorthM;
+                    double aimAz = up.HeadingDeg * DeterministicMath.DegToRad;
+                    double aimEl = 0.35;
+                    if (_aaaModel.GetUnitAimAngles(s, u, out double liveAz, out double liveEl))
+                    {
+                        aimAz = liveAz;
+                        aimEl = liveEl;
+                    }
                     _aaaRenderScratch[written++] = new AaaSiteUnitRenderItem(
                         eq.Category,
                         _aaaModel.GetUnitState(s, u),
                         ue,
                         un,
                         unitZ,
-                        up.HeadingDeg * DeterministicMath.DegToRad,
-                        up.Revetment);
+                        aimAz,
+                        up.Revetment,
+                        Scale: 1.0,
+                        ElevationRad: aimEl);
                 }
             }
 
             _aaaSiteRenderer.UpdateUnits(_aaaRenderScratch.AsSpan(0, written), _livingWorldSimTimeSec);
-            _aaaSiteRenderer.StepTracers(0.05);
         }
 
         if (_strategicFacilityKit is not null && _strategicResolver is not null)
@@ -1017,6 +1101,9 @@ public partial class Main : Node3D
         ResetLivingWorldRoadZone();
         ResetLivingWorldMaritimeZone();
         ResetLivingWorldAirTraffic();
+        _flakBurstPoolFx?.ResetAll();
+        _aaaBallisticVisuals?.ResetAll();
+        _aaaAudio?.ResetAll();
 
         bool hasStaged = IsStagedRoadShowcase() || IsStagedTrainShowcase() || IsStagedMaritimeShowcase();
         if (!hasStaged)

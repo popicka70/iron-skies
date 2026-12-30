@@ -312,14 +312,15 @@
       "sectorId": "kursk-north",
       "pairedFacilityId": 2011,
       "units": [
-        { "equipmentId": "chain-home-low", "offsetEastM": -175.0, "offsetNorthM": 65.0, "headingDeg": 180.0, "revetment": false },
-        { "equipmentId": "gl-mk2", "offsetEastM": -65.0, "offsetNorthM": 40.0, "headingDeg": 180.0, "revetment": true },
-        { "equipmentId": "kerrison-predictor", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 180.0, "revetment": true },
-        { "equipmentId": "qf-3-7in", "offsetEastM": 65.0, "offsetNorthM": 35.0, "headingDeg": 180.0, "revetment": true },
-        { "equipmentId": "qf-3-7in", "offsetEastM": -55.0, "offsetNorthM": -45.0, "headingDeg": 180.0, "revetment": true },
-        { "equipmentId": "bofors-40mm", "offsetEastM": 110.0, "offsetNorthM": -25.0, "headingDeg": 180.0, "revetment": true },
-        { "equipmentId": "bofors-40mm", "offsetEastM": -115.0, "offsetNorthM": -20.0, "headingDeg": 180.0, "revetment": true },
-        { "equipmentId": "oerlikon-20mm", "offsetEastM": 25.0, "offsetNorthM": -80.0, "headingDeg": 180.0, "revetment": true }
+        { "equipmentId": "rus-2", "offsetEastM": -175.0, "offsetNorthM": 65.0, "headingDeg": 180.0, "revetment": false },
+        { "equipmentId": "son-2", "offsetEastM": -65.0, "offsetNorthM": 40.0, "headingDeg": 180.0, "revetment": true },
+        { "equipmentId": "puazo-3", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 180.0, "revetment": true },
+        { "equipmentId": "85mm-52k", "offsetEastM": 65.0, "offsetNorthM": 35.0, "headingDeg": 180.0, "revetment": true },
+        { "equipmentId": "85mm-52k", "offsetEastM": -55.0, "offsetNorthM": -45.0, "headingDeg": 180.0, "revetment": true },
+        { "equipmentId": "37mm-61k", "offsetEastM": 110.0, "offsetNorthM": -25.0, "headingDeg": 180.0, "revetment": true },
+        { "equipmentId": "37mm-61k", "offsetEastM": -115.0, "offsetNorthM": -20.0, "headingDeg": 180.0, "revetment": true },
+        { "equipmentId": "25mm-72k", "offsetEastM": 25.0, "offsetNorthM": -80.0, "headingDeg": 180.0, "revetment": true },
+        { "equipmentId": "dshk-12-7mm", "offsetEastM": -30.0, "offsetNorthM": 80.0, "headingDeg": 180.0, "revetment": true }
       ]
     },
     {

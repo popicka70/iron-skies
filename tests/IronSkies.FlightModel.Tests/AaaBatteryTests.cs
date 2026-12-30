@@ -25,7 +25,7 @@ public sealed class AaaBatteryTests
     {
         AaaCatalog catalog = AaaCatalog.LoadFromDirectory(CombatAssetDir());
 
-        Assert.Equal(23, catalog.Equipment.Length);
+        Assert.Equal(31, catalog.Equipment.Length);
         Assert.True(catalog.TryGetEquipment("90mm-m1", out _));
         Assert.True(catalog.TryGetEquipment("qf-4in", out AaaEquipmentSpec? naval));
         Assert.True(naval!.MountsOnMobile);

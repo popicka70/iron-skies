@@ -617,6 +617,7 @@ public static class AaaLightGunnerModel
         Vec3 barrelFwd = new(bSinAz * bCosEl, bCosAz * bCosEl, bSinEl);
         Vec3 barrelRight = new(bCosAz, -bSinAz, 0.0);
         Vec3 barrelUp = new(-bSinAz * bSinEl, -bCosAz * bSinEl, bCosEl);
+        Vec3 lastLaunchVel = default;
 
         for (int r = 0; r < wholeRounds; r += stepStride)
         {
@@ -647,6 +648,7 @@ public static class AaaLightGunnerModel
             double dElDisp = FastNormal(ref rng) * barrelDispRad;
             Vec3 launchDir = (barrelFwd + barrelRight * dAzDisp + barrelUp * dElDisp).NormalizedOrZero();
             Vec3 launchVel = launchDir * spec.MuzzleVelocityMs + platformVelocity;
+            lastLaunchVel = launchVel;
 
             bool isTracer = (gunner.RoundCounter++ % tracerInterval) == 0;
             double sdSec = hasSelfDestruct
@@ -692,15 +694,16 @@ public static class AaaLightGunnerModel
 
         if (firedCount > 0 && fireCount < fireOut.Length)
         {
-            Vec3 tracerTarget = muzzlePos + AaaTurretKinematics.DirectionFromAngles(
-                turret.CurrentAzimuthRad, turret.CurrentElevationRad) * DeterministicMath.Min(trueRange, 1600.0);
             fireOut[fireCount++] = new AaaFireRecord(
                 siteOrEntityId,
                 unitIndex,
                 AaaFireEventKind.LightTracer,
-                tracerTarget,
+                muzzlePos,
                 RadiusCode: 1,
-                Seed: (byte)(gunner.RoundCounter & 0xFF));
+                Seed: (byte)(gunner.RoundCounter & 0xFF),
+                Velocity: lastLaunchVel,
+                Faction: faction,
+                CaliberCode: AaaFireRecord.EncodeCaliberCode(spec.CaliberMm));
         }
     }
 

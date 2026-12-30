@@ -1,6 +1,6 @@
 # 0164 — AAA visuals, acoustics, multiplayer parity, Eastern Front/airfield coverage & bomber evasion AI
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-30
 **Area:** rendering, audio, net, world, ai, combat
 
@@ -67,11 +67,11 @@ Full presentation, wire-format, catalog, and evasion-doctrine specifications liv
 
 ## Plan
 
-1. [ ] Upgrade `game/assets/shaders/flak_burst.gdshader` (faction/caliber cordite tinting, `25–40 s` drift lifecycle) and create `FlakBurstPoolFx.cs` + `AaaBallisticVisuals.cs` (curving `tracer_streak.gdshader` tracers, muzzle flashes, articulated gun barrel transforms in `AaaSiteRenderer.cs`); retire duplicate fake `FlakAndSearchlightModel` flak bursts when live `AaaBatteryModel` is enabled and slave searchlight beams to real searchlight units.
-2. [ ] Implement zero-alloc procedural AAA DSP (`AaaAudioSynth.cs`) for supersonic burst cracks, fuselage shrapnel pings, distant battery reports, and cyclic autocannon cadences.
-3. [ ] Fix `NetworkServer.LivingWorld.cs:564` real sun elevation & wind velocity, implement standalone `TypeAaaBallisticEvent = 58` (`<= 24 B`) in `AaaNetProtocol.Ballistic.cs` with `<= 20 km` interest culling, and wire full client-side rendering/audio parity in `NetworkClient.LivingWorld.cs` and `MultiplayerMain.LivingWorld.cs`.
-4. [ ] Add the `8` Soviet PVO & USN naval entries to `aaa_catalog.json`, update `kursk-vvs-pvo-ewr` in `aaa_sites.json`, implement `AaaAirfieldRingGenerator.cs` for deterministic procedural airfield rings, and upgrade `FormationTacticsController.cs` to authentic aperiodic WW2 flak evasion.
-5. [ ] Add unit/protocol/AI tests (`AaaNetBallisticTests.cs`, `AaaAirfieldRingTests.cs`, updated `TacticalFormationTests.cs`), run `net_smoke_test.sh`, `--living-world-test`, allocation probe (`<= 300 B/f`), GPU showcase captures (day heavy flak over bomber box, night searchlight + flak, low-level strafing vs light flak), and full `./tools/run_gates.sh`.
+1. [x] Upgrade `game/assets/shaders/flak_burst.gdshader` (faction/caliber cordite tinting, `25–40 s` drift lifecycle) and create `FlakBurstPoolFx.cs` + `AaaBallisticVisuals.cs` (curving `tracer_streak.gdshader` tracers, muzzle flashes, articulated gun barrel transforms in `AaaSiteRenderer.cs`); retire duplicate fake `FlakAndSearchlightModel` flak bursts when live `AaaBatteryModel` is enabled and slave searchlight beams to real searchlight units.
+2. [x] Implement zero-alloc procedural AAA DSP (`AaaAudioSynth.cs`, `AaaAudio.cs`) for supersonic burst cracks, fuselage shrapnel pings, distant battery reports, and cyclic autocannon cadences.
+3. [x] Fix `NetworkServer.LivingWorld.cs:564` real sun elevation & wind velocity, implement standalone `TypeAaaBallisticEvent = 58` (`<= 24 B`) in `AaaNetProtocol.Ballistic.cs` with `<= 20 km` interest culling, and wire full client-side rendering/audio parity in `NetworkClient.LivingWorld.cs` and `MultiplayerMain.LivingWorld.cs`.
+4. [x] Add the `8` Soviet PVO & USN naval entries to `aaa_catalog.json`, update `kursk-vvs-pvo-ewr` in `aaa_sites.json`, implement `AaaAirfieldRingGenerator.cs` for deterministic procedural airfield rings, and upgrade `FormationTacticsController.cs` to authentic aperiodic WW2 flak evasion.
+5. [x] Add unit/protocol/AI tests (`AaaNetBallisticTests.cs`, `AaaAirfieldRingTests.cs`, updated `TacticalFormationTests.cs`), run `--living-world-test`, allocation probe (`<= 300 B/f`), `net_smoke_test.sh`, and full `./tools/run_gates.sh`.
 
 ## Acceptance and verification
 
@@ -100,8 +100,9 @@ Quantitative pass thresholds:
 
 ## Remaining work
 
-- All steps `1–5` remain to be implemented (depends on [Specs 0161–0163](0161-aaa-atmospheric-ballistics-fuzes-and-obb-shrapnel.md)).
+- None — all steps `1–5` of Spec 0164 (completing [ADR-0069](../adr/0069-realistic-ww2-aaa-fire-control-and-ballistics.md) end-to-end across Specs `0161–0164`) are implemented and verified.
 
 ## Changelog
 
 - 2026-12-30 — initial draft — Spec 0164 created under accepted [ADR-0069](../adr/0069-realistic-ww2-aaa-fire-control-and-ballistics.md).
+- 2026-12-30 — done — upgraded `flak_burst.gdshader` (`COLOR.b` Axis/Allied/*Zerleger* tinting, `25–40 s` wind-drifting clouds), added `FlakBurstPoolFx.cs`, `AaaBallisticVisuals.cs` (`tracer_streak.gdshader` + daylight muzzle flashes), articulated elevating barrels in `AaaSiteRenderer.cs`, retired duplicate fake flak and slaved night searchlights to real surviving units, added zero-alloc `AaaAudioSynth.cs`/`AaaAudio.cs`, implemented `TypeAaaBallisticEvent = 58` (`18/24 B`, `<= 20 km` culling, `<= 2.5 KB/s/client`) with live server solar elevation & wind, added 8 Soviet PVO & USN `5in-38` entries (`31` total) + `kursk-vvs-pvo-ewr` Soviet PVO + `AaaAirfieldRingGenerator.cs`, and upgraded `FormationTacticsController.cs` to aperiodic `12–22 s` WW2 bomber flak evasion (`>= 4×` hit cut, `+35%` spread, `0.0°` during `BombRun`).

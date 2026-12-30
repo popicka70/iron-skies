@@ -821,10 +821,16 @@ public partial class Main : Node3D
             return;
         }
 
-        bool flakEnabled = _flakFlag
-            || _missionKind == MissionKind.Bomber
-            || _missionKind == MissionKind.Strike;
-        bool searchlightsEnabled = _searchlightsFlag
+        // Spec 0164: whenever live AaaBatteryModel is active, retire fake synthetic flak bursts
+        // and slave night searchlight beams exclusively to real surviving searchlight units.
+        // Preserve legacy --no-aaa --flak showcase and visual-only tests unchanged.
+        bool liveAaaActive = _livingWorldEnabled && _aaaModel is not null && !_noAaaFlag;
+        bool flakEnabled = !liveAaaActive
+            && (_flakFlag
+                || _missionKind == MissionKind.Bomber
+                || _missionKind == MissionKind.Strike);
+        bool searchlightsEnabled = liveAaaActive
+            || _searchlightsFlag
             || _missionKind == MissionKind.Bomber
             || _missionKind == MissionKind.Strike
             || _airfields.ActiveCount > 0
@@ -944,6 +950,32 @@ public partial class Main : Node3D
                     radiusScale: 1.0f,
                     seed: 0xF1AC0001u);
             }
+        }
+
+        if (liveAaaActive && _aaaModel is not null)
+        {
+            double sunElevDeg = SkyAtmosphereModel.Current.SunElevationDegrees;
+            int liveCount = _aaaModel.CopyActiveSearchlightBeams(
+                sunElevDeg, focusE, focusN, 20_000.0, _aaaSearchlightScratch);
+            for (int i = 0; i < liveCount; i++)
+            {
+                ref readonly AaaSearchlightBeamInfo b = ref _aaaSearchlightScratch[i];
+                Vec3 dir = AaaTurretKinematics.DirectionFromAngles(b.AzimuthRad, b.ElevationRad);
+                _aaaExternalBeamsScratch[i] = new FlakAndSearchlightFx.ExternalSearchlightBeam(
+                    b.BasePosition.X,
+                    b.BasePosition.Y,
+                    b.BasePosition.Z,
+                    (float)dir.X,
+                    (float)dir.Y,
+                    (float)dir.Z,
+                    b.Locked,
+                    b.Seed);
+            }
+            _flakFx.SetExternalSearchlightBeams(_aaaExternalBeamsScratch.AsSpan(0, liveCount));
+        }
+        else
+        {
+            _flakFx.ClearExternalSearchlightBeams();
         }
 
         _flakFx.StepFx(
