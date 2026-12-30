@@ -353,6 +353,119 @@ public sealed partial class AirframeDamageState
         SetSparThermalStrengthFactor(side, kT);
     }
 
+    /// <summary>Returns the adjacent fuel zone index for engine <paramref name="engineIndex"/> (never teleports wing engines to Zone 0).</summary>
+    public int AdjacentFuelZoneForEngine(int engineIndex)
+    {
+        AirframePartId host = EngineAttachmentPart(engineIndex);
+        return host switch
+        {
+            AirframePartId.WingInnerL => 1,
+            AirframePartId.WingInnerR => 2,
+            _ => 0,
+        };
+    }
+
+    /// <summary>
+    /// Evaluates Antoine vapor-space ullage explosion physics on ballistic penetration of tank <paramref name="zone"/> (Spec 0159).
+    /// Returns true if an ullage explosion occurred (emitting <see cref="AirframeDamageEventFlags.FuelTankUllageExplosion"/>
+    /// and detaching the hosting wing panel or fuselage center).
+    /// </summary>
+    internal bool TryTriggerUllageExplosion(
+        int zone,
+        double caliberMm,
+        AmmunitionKind projectileKind,
+        bool incendiary,
+        bool isTracer,
+        bool isExplosiveHit,
+        bool selfSealing,
+        bool blastTear,
+        ref DeterministicRandom rng)
+    {
+        if ((uint)zone >= MaxFuelZones)
+        {
+            return false;
+        }
+
+        AirframePartId hostPart = zone switch
+        {
+            1 => AirframePartId.WingInnerL,
+            2 => AirframePartId.WingInnerR,
+            _ => AirframePartId.FuselageCenter,
+        };
+        if (IsDetached(hostPart))
+        {
+            return false;
+        }
+
+        double thermalFactor = AirframeFireModel.ProjectileUllageThermalFactor(
+            projectileKind, caliberMm, incendiary, isTracer, isExplosiveHit);
+        bool smallCaliberSeal = selfSealing && !blastTear && caliberMm <= 14.0;
+        double prob = AirframeFireModel.ComputeUllageExplosionProbability(
+            _fuelType,
+            _tankFuelFraction[zone],
+            _fuelTempC,
+            _ambientPressureKpa,
+            thermalFactor,
+            _hasUllageInerting,
+            smallCaliberSeal);
+        if (prob <= 0.0 || rng.NextDouble() >= prob)
+        {
+            return false;
+        }
+
+        EnsureThermalsInitializedFromAmbient();
+        _events |= AirframeDamageEventFlags.FuelTankUllageExplosion;
+        IgniteZone(zone, 0.95, FireClass.FuelTank);
+        DetachPart(hostPart);
+        _revision++;
+        return true;
+    }
+
+    /// <summary>
+    /// Accumulates pressurized oil-mist ignition risk on hot exhaust manifolds (600–850 °C)
+    /// or jet hot sections (&gt; 450 °C) and ignites <see cref="FireClass.EngineOilFuel"/> once reached (Spec 0159).
+    /// </summary>
+    internal void StepOilMistExhaustIgnition(
+        int engineIndex, double dt, double exhaustTempC, double oilPressurePsi)
+    {
+        if ((uint)engineIndex >= (uint)_engineCount || dt <= 0.0)
+        {
+            return;
+        }
+        if (_engineFire[engineIndex] > 0.05
+            || IsDetached((AirframePartId)((int)AirframePartId.Engine0 + engineIndex)))
+        {
+            _oilMistIgnitionAccum[engineIndex] = 0.0;
+            return;
+        }
+
+        double hotThresholdC = _engineCoolingType[engineIndex] == CoolingType.AxialJet ? 450.0 : 600.0;
+        bool activePressurizedSpray = _oilPressurizedSiteLeak[engineIndex]
+            && _engineOilLeak[engineIndex] >= 0.015
+            && _engineOil[engineIndex] > 0.02
+            && oilPressurePsi >= 15.0
+            && exhaustTempC >= hotThresholdC;
+
+        if (!activePressurizedSpray)
+        {
+            if (_oilMistIgnitionAccum[engineIndex] > 0.0)
+            {
+                _oilMistIgnitionAccum[engineIndex] = DeterministicMath.Max(
+                    0.0, _oilMistIgnitionAccum[engineIndex] - 0.05 * dt);
+            }
+            return;
+        }
+
+        double tempFactor = 0.25 + 0.75 * DeterministicMath.Clamp((exhaustTempC - hotThresholdC) / 250.0, 0.0, 1.0);
+        double pressureFactor = DeterministicMath.Clamp(oilPressurePsi / 60.0, 0.25, 1.5);
+        _oilMistIgnitionAccum[engineIndex] += _engineOilLeak[engineIndex] * tempFactor * pressureFactor * dt;
+        if (_oilMistIgnitionAccum[engineIndex] >= 0.45)
+        {
+            _oilMistIgnitionAccum[engineIndex] = 0.0;
+            IgniteEngine(engineIndex, 0.45, FireClass.EngineOilFuel);
+        }
+    }
+
     /// <summary>Detaches an engine's active fire/extinguisher state when its structural part detaches.</summary>
     private void ClearDetachedEngineFires(uint addedDetachedMask)
     {

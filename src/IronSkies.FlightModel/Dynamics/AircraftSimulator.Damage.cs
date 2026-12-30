@@ -403,6 +403,10 @@ public sealed partial class AircraftSimulator
                 if (ev != AirframeDamageEventFlags.None)
                 {
                     AirframeDamage.RaiseEvent(ev);
+                    if ((ev & AirframeDamageEventFlags.TailpipeFireIgnite) != 0)
+                    {
+                        AirframeDamage.IgniteEngine(i, 0.50, FireClass.Tailpipe);
+                    }
                 }
             }
         }

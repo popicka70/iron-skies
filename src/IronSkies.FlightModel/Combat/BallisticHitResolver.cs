@@ -146,9 +146,10 @@ public static class BallisticHitResolver
             double kineticDamage = (projectile.Damage * caliberKineticMult * keFactor)
                 / DeterministicMath.Max(15.0, vol.StructuralHp);
             bool directIncendiary = projectile.Incendiary || projectile.Kind == AmmunitionKind.Incendiary;
+            bool isTracer = projectile.TracerColor != TracerColorKind.None;
             ApplyDirectVolumeDamage(
                 vol, kineticDamage, caliberMm, isExplosiveHit: false,
-                effectScale: 1.0, directIncendiary, state, ref rng,
+                effectScale: 1.0, directIncendiary, projectile.Kind, isTracer, state, ref rng,
                 ref struckControlRunMask, bestLocalHit, finHalf);
             if (penBudgetMm <= 0.1)
             {
@@ -218,8 +219,8 @@ public static class BallisticHitResolver
                 ApplyDirectVolumeDamage(
                     vol, partLoss, caliberMm, isExplosiveHit: true,
                     effectScale: DeterministicMath.Clamp(falloff, 0.25, 1.0),
-                    blastIncendiary, state, ref rng,
-                    ref struckControlRunMask, bestLocalHit, blastFinHalf);
+                    blastIncendiary, projectile.Kind, projectile.TracerColor != TracerColorKind.None,
+                    state, ref rng, ref struckControlRunMask, bestLocalHit, blastFinHalf);
             }
 
             // Explosive blast reach onto typed propulsion/fluid subsystem volumes and external drop tanks.
@@ -269,7 +270,8 @@ public static class BallisticHitResolver
                     : -1;
                 ApplyDirectVolumeDamage(
                     firstHitVol, 0.12, caliberMm, isExplosiveHit: true,
-                    effectScale: 1.0, incendiary: true, state, ref rng,
+                    effectScale: 1.0, incendiary: true, projectile.Kind,
+                    projectile.TracerColor != TracerColorKind.None, state, ref rng,
                     ref struckControlRunMask, bestLocalHit, firstFinHalf);
             }
         }
@@ -399,6 +401,8 @@ public static class BallisticHitResolver
         bool isExplosiveHit,
         double effectScale,
         bool incendiary,
+        AmmunitionKind projectileKind,
+        bool isTracer,
         AirframeDamageState state,
         ref DeterministicRandom rng,
         ref int struckControlRunMask,
@@ -469,6 +473,7 @@ public static class BallisticHitResolver
                     if (incendiary || (isExplosiveHit && normalizedLoss > 0.18))
                     {
                         state.RaiseEvent(AirframeDamageEventFlags.TailpipeFireIgnite);
+                        state.IgniteEngine(engIdx, isExplosiveHit ? 0.60 : 0.45, FireClass.Tailpipe);
                     }
                 }
                 else if (cooling == CoolingType.Rocket)
@@ -480,9 +485,13 @@ public static class BallisticHitResolver
                     }
                 }
 
-                if (incendiary && normalizedLoss > 0.18 && rng.NextDouble() < 0.25)
+                if (cooling != CoolingType.AxialJet && cooling != CoolingType.Rocket
+                    && incendiary && normalizedLoss > 0.18 && rng.NextDouble() < 0.25)
                 {
-                    state.IgniteEngine(engIdx, isExplosiveHit ? 0.55 : 0.40);
+                    FireClass engFireClass = isExplosiveHit && caliberMm >= 18.0
+                        ? FireClass.PressurizedFuelLine
+                        : FireClass.EngineOilFuel;
+                    state.IgniteEngine(engIdx, isExplosiveHit ? 0.55 : 0.40, engFireClass);
                 }
                 if (normalizedLoss > 0.45 || (isExplosiveHit && normalizedLoss > 0.28))
                 {
@@ -514,19 +523,34 @@ public static class BallisticHitResolver
                 state.PunctureTank(
                     0, TankPunctureAreaCm2(caliberMm, isExplosiveHit) * effectScale,
                     vol.SelfSealing, incendiary, ref rng,
-                    blastTear: isExplosiveHit && caliberMm >= 18.0);
+                    blastTear: isExplosiveHit && caliberMm >= 18.0,
+                    pressurizedLine: false,
+                    caliberMm: caliberMm,
+                    projectileKind: projectileKind,
+                    isTracer: isTracer,
+                    isExplosiveHit: isExplosiveHit);
                 break;
             case AirframePartId.FuelTankWingL:
                 state.PunctureTank(
                     1, TankPunctureAreaCm2(caliberMm, isExplosiveHit) * effectScale,
                     vol.SelfSealing, incendiary, ref rng,
-                    blastTear: isExplosiveHit && caliberMm >= 18.0);
+                    blastTear: isExplosiveHit && caliberMm >= 18.0,
+                    pressurizedLine: false,
+                    caliberMm: caliberMm,
+                    projectileKind: projectileKind,
+                    isTracer: isTracer,
+                    isExplosiveHit: isExplosiveHit);
                 break;
             case AirframePartId.FuelTankWingR:
                 state.PunctureTank(
                     2, TankPunctureAreaCm2(caliberMm, isExplosiveHit) * effectScale,
                     vol.SelfSealing, incendiary, ref rng,
-                    blastTear: isExplosiveHit && caliberMm >= 18.0);
+                    blastTear: isExplosiveHit && caliberMm >= 18.0,
+                    pressurizedLine: false,
+                    caliberMm: caliberMm,
+                    projectileKind: projectileKind,
+                    isTracer: isTracer,
+                    isExplosiveHit: isExplosiveHit);
                 break;
             case AirframePartId.Cockpit:
                 if (normalizedLoss > 0.18)
@@ -919,7 +943,7 @@ public static class BallisticHitResolver
                 state.DamageEngineOilSite(engIdx, pressurizedCooler: true, rate * effectScale);
                 if (incendiary && rng.NextDouble() < 0.22)
                 {
-                    state.IgniteEngine(engIdx, 0.38);
+                    state.IgniteEngine(engIdx, 0.38, FireClass.EngineOilFuel);
                 }
                 break;
             }
@@ -930,7 +954,7 @@ public static class BallisticHitResolver
                 state.DamageEngineOilSite(engIdx, pressurizedCooler: false, rate * effectScale);
                 if (incendiary && rng.NextDouble() < 0.20)
                 {
-                    state.IgniteEngine(engIdx, 0.35);
+                    state.IgniteEngine(engIdx, 0.35, FireClass.EngineOilFuel);
                 }
                 break;
             }

@@ -844,8 +844,8 @@ public sealed partial class AirframeDamageState
         {
             _hypergolicDeflagration = true;
             _events |= AirframeDamageEventFlags.HypergolicDeflagration;
-            IgniteEngine(0, 0.90);
-            IgniteZone(0, 0.85);
+            IgniteEngine(0, 0.90, FireClass.PressurizedFuelLine);
+            IgniteZone(0, 0.85, FireClass.FuelTank);
             _revision++;
         }
     }

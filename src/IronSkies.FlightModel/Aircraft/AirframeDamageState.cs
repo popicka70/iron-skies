@@ -567,7 +567,29 @@ public sealed partial class AirframeDamageState
 
     public void PunctureTank(
         int zone, double holeAreaCm2, bool selfSealing, bool incendiary, ref DeterministicRandom rng,
-        bool blastTear = false, bool pressurizedLine = false)
+        bool blastTear = false, bool pressurizedLine = false) =>
+        PunctureTank(
+            zone, holeAreaCm2, selfSealing, incendiary, ref rng,
+            blastTear, pressurizedLine,
+            caliberMm: blastTear ? 20.0 : (holeAreaCm2 >= 4.0 ? 20.0 : (holeAreaCm2 >= 1.5 ? 12.7 : 7.7)),
+            projectileKind: incendiary
+                ? (blastTear ? Combat.AmmunitionKind.HighExplosiveIncendiary : Combat.AmmunitionKind.ArmorPiercingIncendiary)
+                : Combat.AmmunitionKind.Ball,
+            isTracer: false,
+            isExplosiveHit: blastTear);
+
+    public void PunctureTank(
+        int zone,
+        double holeAreaCm2,
+        bool selfSealing,
+        bool incendiary,
+        ref DeterministicRandom rng,
+        bool blastTear,
+        bool pressurizedLine,
+        double caliberMm,
+        Combat.AmmunitionKind projectileKind,
+        bool isTracer,
+        bool isExplosiveHit)
     {
         if ((uint)zone >= MaxFuelZones)
         {
@@ -593,15 +615,31 @@ public sealed partial class AirframeDamageState
             _burningMask |= (1u << (8 + zone));
         }
 
-        double ignitionChance = incendiary ? 0.38 : 0.06;
-        if (selfSealing)
+        // Spec 0159: Antoine ullage vapor-space explosion gate before external exit-hole fire ignition.
+        bool exploded = TryTriggerUllageExplosion(
+            zone, caliberMm, projectileKind, incendiary, isTracer, isExplosiveHit,
+            selfSealing, blastTear || holeAreaCm2 > 6.0, ref rng);
+
+        if (!exploded)
         {
-            ignitionChance *= holeAreaCm2 > 6.0 ? 0.45 : 0.14;
+            double ignitionChance = (isExplosiveHit && incendiary && caliberMm >= 18.0)
+                ? 0.55
+                : (incendiary ? 0.38 : (isTracer ? 0.16 : 0.06));
+            if (_fuelType == FuelType.J2Kerosene)
+            {
+                ignitionChance *= 0.45;
+            }
+            if (selfSealing)
+            {
+                ignitionChance *= (holeAreaCm2 > 6.0 || blastTear) ? 0.45 : 0.14;
+            }
+            if (rng.NextDouble() < ignitionChance && _zoneFire[zone] < 0.25)
+            {
+                FireClass fireClass = pressurizedLine ? FireClass.PressurizedFuelLine : FireClass.FuelTank;
+                IgniteZone(zone, pressurizedLine ? 0.55 : 0.35, fireClass);
+            }
         }
-        if (rng.NextDouble() < ignitionChance && _zoneFire[zone] < 0.25)
-        {
-            IgniteZone(zone, 0.35);
-        }
+
         CheckHypergolicReactivity();
         _revision++;
     }
@@ -732,10 +770,11 @@ public sealed partial class AirframeDamageState
                     {
                         FailEquipment(EquipmentFailureFlags.Electrical | EquipmentFailureFlags.Radio);
                     }
-                    if (!extinguish && exp >= 6.0 && _zoneFire[0] < 0.25)
+                    int adjZone = AdjacentFuelZoneForEngine(e);
+                    if (!extinguish && exp >= 6.0 && _zoneFire[adjZone] < 0.25)
                     {
-                        IgniteZone(0, 0.35);
-                        newBurning |= 1u;
+                        IgniteZone(adjZone, 0.35, FireClass.FuelTank);
+                        newBurning |= (1u << adjZone);
                     }
                     if (exp >= 8.0)
                     {
