@@ -257,6 +257,8 @@ public partial class Main : Node3D
             return;
         }
 
+        _opticalFinish = optical;
+
         OpticalFinishCompositorEffect.SetGlobalQualityPreset(GameSettings.GraphicsQuality);
         if (worldEnv.Compositor is { } existing)
         {

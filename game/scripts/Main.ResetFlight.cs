@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.Reflection;
 using System.Runtime;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using Godot;
@@ -67,6 +69,70 @@ public partial class Main : Node3D
         SyncVisualsAndCameraForFrame(PhysicsDt);
         _weatherVisual?.ResetCameraVelocity();
         _fleetContrails?.ResetState();
+        WarmDetonationAndDestructionJit();
+    }
+
+    private static bool s_detonationJitWarmed;
+
+    private static void WarmDetonationAndDestructionJit()
+    {
+        if (s_detonationJitWarmed)
+        {
+            return;
+        }
+
+        s_detonationJitWarmed = true;
+        // Pre-JIT cold detonation/destruction paths during loading so the first live bomb impact
+        // does not stall 30-35 ms compiling ~400 methods on the main thread.
+        ReadOnlySpan<Type> types =
+        [
+            typeof(WorldDestructionState),
+            typeof(StructureDamageResolver),
+            typeof(StructureDestructionMapping),
+            typeof(StructureBlockDamageMask),
+            typeof(StructureCellDamageIndex),
+            typeof(RailNetworkState),
+            typeof(IronSkies.FlightModel.Vehicles.GroundVehicleDamage),
+            typeof(IronSkies.FlightModel.Vehicles.AnalyticTumbleSolver),
+            typeof(IronSkies.FlightModel.Vehicles.DerailmentSolver),
+            typeof(DetonationFxSystem),
+            typeof(DetonationSurfaceClassifier),
+            typeof(ShockwaveRefractionCompositorEffect),
+            typeof(StoreSystem),
+            typeof(StoreVisual),
+            typeof(TargetDestructionAnimator),
+            typeof(EntityDestructionFx),
+            typeof(StructureDamageFx),
+            typeof(DetonationAudio),
+        ];
+
+        const BindingFlags Flags = BindingFlags.DeclaredOnly
+            | BindingFlags.Instance
+            | BindingFlags.Static
+            | BindingFlags.Public
+            | BindingFlags.NonPublic;
+
+        for (int t = 0; t < types.Length; t++)
+        {
+            MethodInfo[] methods = types[t].GetMethods(Flags);
+            for (int m = 0; m < methods.Length; m++)
+            {
+                MethodInfo mi = methods[m];
+                if (mi.IsAbstract || mi.ContainsGenericParameters)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    RuntimeHelpers.PrepareMethod(mi.MethodHandle);
+                }
+                catch
+                {
+                    // Skip any runtime-special or unsupported signature cleanly.
+                }
+            }
+        }
     }
 
     /// <summary>

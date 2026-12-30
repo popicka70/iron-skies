@@ -288,6 +288,215 @@ public partial class Main : Node3D
         _ => 36,
     };
 
+    private void ForwardLivingWorldGunProjectiles()
+    {
+        if (!_livingWorldEnabled || _sim is null)
+        {
+            return;
+        }
+
+        bool hasTargets = (_groundVehicles is { Count: > 0 }) || (_trains is { Count: > 0 });
+        if (!hasTargets)
+        {
+            _lwPlayerForwardedImpactSeq = _sim.Weapons.ImpactEventTotal;
+            return;
+        }
+
+        bool anyActiveProj = _sim.Weapons.Projectiles.Count > 0;
+        if (!anyActiveProj)
+        {
+            for (int i = 0; i < _enemies.Count; i++)
+            {
+                if (_enemies[i].Sim.Weapons.Projectiles.Count > 0) { anyActiveProj = true; break; }
+            }
+        }
+        if (!anyActiveProj)
+        {
+            for (int i = 0; i < _wingmen.Count; i++)
+            {
+                if (_wingmen[i].Sim.Weapons.Projectiles.Count > 0) { anyActiveProj = true; break; }
+            }
+        }
+
+        bool hasPlayerImpacts = _lwPlayerForwardedImpactSeq != _sim.Weapons.ImpactEventTotal;
+        if (!anyActiveProj && !hasPlayerImpacts)
+        {
+            return;
+        }
+
+        if (!TryComputeGroundAndRailTargetBounds(
+                out double tMinX, out double tMaxX, out double tMinY, out double tMaxY, out double tMaxZ))
+        {
+            _lwPlayerForwardedImpactSeq = _sim.Weapons.ImpactEventTotal;
+            return;
+        }
+
+        bool hasGlobeAltGate = false;
+        Vec3 globeOriginEcef = default;
+        Vec3 globeUpEcef = default;
+        double globeMaxUp = double.PositiveInfinity;
+        if (_globe && _renderOrigin.Globe is { } globe)
+        {
+            double cx = 0.5 * (tMinX + tMaxX);
+            double cy = 0.5 * (tMinY + tMaxY);
+            GlobeGeodesy.Frame f = globe.SurfaceAt(cx, cy);
+            globeOriginEcef = f.Origin;
+            globeUpEcef = f.Up;
+            globeMaxUp = tMaxZ + 40.0;
+            hasGlobeAltGate = true;
+        }
+
+        ForwardSimWeaponsToGroundAndRail(
+            _sim.Weapons, ref _lwPlayerForwardedImpactSeq, includeImpacts: true,
+            tMinX, tMaxX, tMinY, tMaxY, tMaxZ, hasGlobeAltGate, globeOriginEcef, globeUpEcef, globeMaxUp);
+        for (int i = 0; i < _enemies.Count; i++)
+        {
+            WeaponSystem ew = _enemies[i].Sim.Weapons;
+            if (ew.Projectiles.Count > 0)
+            {
+                long unused = ew.ImpactEventTotal;
+                ForwardSimWeaponsToGroundAndRail(
+                    ew, ref unused, includeImpacts: false,
+                    tMinX, tMaxX, tMinY, tMaxY, tMaxZ, hasGlobeAltGate, globeOriginEcef, globeUpEcef, globeMaxUp);
+            }
+        }
+        for (int i = 0; i < _wingmen.Count; i++)
+        {
+            WeaponSystem ww = _wingmen[i].Sim.Weapons;
+            if (ww.Projectiles.Count > 0)
+            {
+                long unused = ww.ImpactEventTotal;
+                ForwardSimWeaponsToGroundAndRail(
+                    ww, ref unused, includeImpacts: false,
+                    tMinX, tMaxX, tMinY, tMaxY, tMaxZ, hasGlobeAltGate, globeOriginEcef, globeUpEcef, globeMaxUp);
+            }
+        }
+    }
+
+    private bool TryComputeGroundAndRailTargetBounds(
+        out double minX, out double maxX, out double minY, out double maxY, out double maxZ)
+    {
+        minX = double.PositiveInfinity;
+        maxX = double.NegativeInfinity;
+        minY = double.PositiveInfinity;
+        maxY = double.NegativeInfinity;
+        maxZ = double.NegativeInfinity;
+        bool any = false;
+
+        if (_groundVehicles is not null)
+        {
+            ReadOnlySpan<GroundVehicleInstance> vehicles = _groundVehicles.Vehicles;
+            for (int i = 0; i < vehicles.Length; i++)
+            {
+                ref readonly GroundVehicleInstance v = ref vehicles[i];
+                if (!v.Active || v.Damage.IsDestroyed) continue;
+                Vec3 p = v.WorldPosition;
+                if (p.X < minX) minX = p.X;
+                if (p.X > maxX) maxX = p.X;
+                if (p.Y < minY) minY = p.Y;
+                if (p.Y > maxY) maxY = p.Y;
+                if (p.Z > maxZ) maxZ = p.Z;
+                any = true;
+            }
+        }
+
+        if (_trains is not null)
+        {
+            for (int c = 0; c < _trains.Count; c++)
+            {
+                TrainConsist consist = _trains.GetConsist(c);
+                if (consist.BoundsValid)
+                {
+                    if (consist.BoundsMinX < minX) minX = consist.BoundsMinX;
+                    if (consist.BoundsMaxX > maxX) maxX = consist.BoundsMaxX;
+                    if (consist.BoundsMinY < minY) minY = consist.BoundsMinY;
+                    if (consist.BoundsMaxY > maxY) maxY = consist.BoundsMaxY;
+                    if (consist.BoundsMaxZ > maxZ) maxZ = consist.BoundsMaxZ;
+                    any = true;
+                    continue;
+                }
+
+                for (int k = 0; k < consist.CarCount; k++)
+                {
+                    ref readonly RailCarInstance car = ref consist.Cars[k];
+                    if (car.InTunnel || car.Damage.IsDestroyed) continue;
+                    Vec3 p = car.WorldPosition;
+                    if (p.X < minX) minX = p.X;
+                    if (p.X > maxX) maxX = p.X;
+                    if (p.Y < minY) minY = p.Y;
+                    if (p.Y > maxY) maxY = p.Y;
+                    if (p.Z > maxZ) maxZ = p.Z;
+                    any = true;
+                }
+            }
+        }
+
+        return any;
+    }
+
+    private void ForwardSimWeaponsToGroundAndRail(
+        WeaponSystem weapons, ref long lastImpactSeq, bool includeImpacts,
+        double tMinX, double tMaxX, double tMinY, double tMaxY, double tMaxZ,
+        bool hasGlobeAltGate, Vec3 globeOriginEcef, Vec3 globeUpEcef, double globeMaxUp)
+    {
+        double padMinX = tMinX - 18.0, padMaxX = tMaxX + 18.0;
+        double padMinY = tMinY - 18.0, padMaxY = tMaxY + 18.0, padMaxZ = tMaxZ + 18.0;
+
+        IReadOnlyList<Projectile> projectiles = weapons.Projectiles;
+        for (int i = 0; i < projectiles.Count; i++)
+        {
+            Projectile p = projectiles[i];
+            if (!p.Alive) continue;
+
+            Vec3 segEnd = p.Position;
+            Vec3 segStart = segEnd - p.Velocity * PhysicsDt;
+            if (hasGlobeAltGate)
+            {
+                if ((segStart - globeOriginEcef).Dot(globeUpEcef) > globeMaxUp
+                    && (segEnd - globeOriginEcef).Dot(globeUpEcef) > globeMaxUp)
+                {
+                    continue;
+                }
+            }
+            else
+            {
+                if (segStart.Z > padMaxZ && segEnd.Z > padMaxZ) continue;
+                if ((segStart.X < padMinX && segEnd.X < padMinX) || (segStart.X > padMaxX && segEnd.X > padMaxX)) continue;
+                if ((segStart.Y < padMinY && segEnd.Y < padMinY) || (segStart.Y > padMaxY && segEnd.Y > padMaxY)) continue;
+            }
+
+            if (ForwardProjectileHitsToGroundAndRail(
+                    segStart, segEnd, p.CaliberMm, p.PenetrationMmRha, p.Kind,
+                    p.Damage, p.ExplosiveMassKg, p.Incendiary) > 0)
+            {
+                p.Alive = false;
+            }
+        }
+
+        if (!includeImpacts) return;
+
+        long total = weapons.ImpactEventTotal;
+        if (lastImpactSeq > total) lastImpactSeq = total;
+        long oldest = total - weapons.ImpactEventCount;
+        if (lastImpactSeq < oldest) lastImpactSeq = oldest;
+        while (lastImpactSeq < total)
+        {
+            if (weapons.TryGetImpactEvent(lastImpactSeq, out ProjectileImpactEvent imp)
+                && imp.Kind == ProjectileImpactKind.Ground)
+            {
+                Vec3 segEnd = imp.Position;
+                Vec3 segStart = segEnd - imp.Velocity * PhysicsDt;
+                double pen = imp.CaliberMm >= 20.0 ? 15.0 : (imp.CaliberMm >= 12.7 ? 18.0 : 8.0);
+                AmmunitionKind kind = imp.Explosive ? AmmunitionKind.HighExplosive : AmmunitionKind.Ball;
+                double dmg = imp.CaliberMm >= 30.0 ? 22.0 : (imp.CaliberMm >= 20.0 ? 12.0 : (imp.CaliberMm >= 12.7 ? 5.0 : 2.0));
+                double heKg = imp.Explosive ? (imp.CaliberMm >= 30.0 ? 0.075 : 0.012) : 0.0;
+                ForwardProjectileHitsToGroundAndRail(
+                    segStart, segEnd, imp.CaliberMm, pen, kind, dmg, heKg, imp.Explosive);
+            }
+            lastImpactSeq++;
+        }
+    }
+
     /// <summary>
     /// Wave 3 hook: forwards gun/cannon projectile segment hits to promoted Tier-0 road vehicles
     /// and articulated train cars (physical friendly fire, Spec 0071, 0 B/tick).
@@ -324,6 +533,7 @@ public partial class Main : Node3D
         double maxX = DeterministicMath.Max(segStart.X, segEnd.X) + 18.0;
         double minY = DeterministicMath.Min(segStart.Y, segEnd.Y) - 18.0;
         double maxY = DeterministicMath.Max(segStart.Y, segEnd.Y) + 18.0;
+        double minZ = DeterministicMath.Min(segStart.Z, segEnd.Z) - 18.0;
         int hits = 0;
 
         if (_groundVehicles is not null)
@@ -334,7 +544,7 @@ public partial class Main : Node3D
                 ref readonly GroundVehicleInstance v = ref vehicles[i];
                 if (!v.Active || v.Damage.IsDestroyed) continue;
                 Vec3 p = v.WorldPosition;
-                if (p.X < minX || p.X > maxX || p.Y < minY || p.Y > maxY) continue;
+                if (p.Z < minZ || p.X < minX || p.X > maxX || p.Y < minY || p.Y > maxY) continue;
 
                 if (_groundVehicles.ApplyProjectileHit(
                         i, segStart, segEnd, caliberMm, penetrationMmRha, ammoKind,
@@ -351,12 +561,20 @@ public partial class Main : Node3D
             for (int c = 0; c < _trains.Count; c++)
             {
                 TrainConsist consist = _trains.GetConsist(c);
+                if (consist.BoundsValid
+                    && (consist.BoundsMaxZ < minZ
+                        || consist.BoundsMaxX < minX || consist.BoundsMinX > maxX
+                        || consist.BoundsMaxY < minY || consist.BoundsMinY > maxY))
+                {
+                    continue;
+                }
+
                 for (int k = 0; k < consist.CarCount; k++)
                 {
                     ref readonly RailCarInstance car = ref consist.Cars[k];
                     if (car.InTunnel || car.Damage.IsDestroyed) continue;
                     Vec3 p = car.WorldPosition;
-                    if (p.X < minX || p.X > maxX || p.Y < minY || p.Y > maxY) continue;
+                    if (p.Z < minZ || p.X < minX || p.X > maxX || p.Y < minY || p.Y > maxY) continue;
 
                     if (_trains.ApplyProjectileHit(
                             c, k, segStart, segEnd, caliberMm, penetrationMmRha, ammoKind,

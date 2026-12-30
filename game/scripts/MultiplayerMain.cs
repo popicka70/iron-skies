@@ -78,6 +78,7 @@ public sealed partial class MultiplayerMain : Node3D
     private OsmDetail _osm = null!;
     private Cloudscape? _clouds;
     private VolumetricCloudsCompositorEffect? _volumetricClouds;
+    private OpticalFinishCompositorEffect? _opticalFinish;
     private PrecipitationController? _precipitation;
     private PrecipitationAudio? _precipAudio;
     private WeatherVisualController? _weatherVisual;
@@ -568,6 +569,7 @@ public sealed partial class MultiplayerMain : Node3D
             if (_map is CarvedTerrain carvedTerrain)
             {
                 carvedTerrain.DynamicWaterSampler = _damHydrologyRenderer.TryGetWaterSurface;
+                carvedTerrain.DynamicWaterUpperBound = _damHydrologyRenderer.UpperBoundWaterHeightAt;
             }
         }
         if (_destructionNetTest)
@@ -1041,6 +1043,8 @@ public sealed partial class MultiplayerMain : Node3D
         _damHydrologyRenderer?.SetVolumetricCloudBuffer(null, false);
         _aircraftVisibility?.SetVolumetricCloudBuffer(null, false);
         DisposeExplosionsAndDestructionOnExit();
+        _opticalFinish?.DisposeGpuResources();
+        _opticalFinish = null;
         _volumetricClouds?.DisposeGpuResources();
     }
 

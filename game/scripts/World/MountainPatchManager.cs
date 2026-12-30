@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Godot;
+using IronSkies.FlightModel.Aircraft;
 
 namespace IronSkies.Game.World;
 
@@ -34,7 +35,7 @@ public readonly record struct PatchChange(MountainPatch Patch, bool Loaded);
 /// Heights are combined exactly like <see cref="CompositeTerrain"/>: the base first,
 /// then resident patches from coarse to fine with the same 2 km edge feather.
 /// </summary>
-public sealed class MountainPatchManager : ITerrainSource
+public sealed class MountainPatchManager : ITerrainSource, IGroundSurfaceBounds
 {
     public const int MaxResidentPatches = 3;
     public const double LoadRadiusMeters = 75_000.0;
@@ -179,6 +180,9 @@ public sealed class MountainPatchManager : ITerrainSource
 
     public double HeightAt(double eastMeters, double northMeters) =>
         CompositeTerrain.HeightAtWithLayers(_base, _patchLayersSnapshot, eastMeters, northMeters);
+
+    public double UpperBoundHeightAt(double eastMeters, double northMeters) =>
+        CompositeTerrain.UpperBoundWithLayers(_base, _patchLayersSnapshot, eastMeters, northMeters);
 
     /// <summary>
     /// Updates which patches should be resident. Returns true when the resident set

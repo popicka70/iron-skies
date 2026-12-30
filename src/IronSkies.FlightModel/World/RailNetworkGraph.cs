@@ -32,6 +32,12 @@ public sealed class RailNetworkGraph
     private readonly int[] _gridNodeIndices;
     private readonly int _gridMask;
 
+    private readonly long[] _edgeGridCellKeys;
+    private readonly int[] _edgeGridBucketStart;
+    private readonly int[] _edgeGridBucketCount;
+    private readonly int[] _edgeGridIndices;
+    private readonly int _edgeGridMask;
+
     /// <summary>Per edge: 0 not asked yet, 1 no mapped water near, 2 maybe. Tracks and water never move.</summary>
     private readonly byte[] _edgeWater;
     private IMappedWater? _edgeWaterSource;
@@ -81,6 +87,16 @@ public sealed class RailNetworkGraph
             out _gridBucketCount,
             out _gridNodeIndices,
             out _gridMask);
+
+        BuildSpatialEdgeGrid(
+            _edges,
+            _vertexEastM,
+            _vertexNorthM,
+            out _edgeGridCellKeys,
+            out _edgeGridBucketStart,
+            out _edgeGridBucketCount,
+            out _edgeGridIndices,
+            out _edgeGridMask);
     }
 
     public ulong SourcePinFingerprint { get; }
@@ -289,6 +305,215 @@ public sealed class RailNetworkGraph
         for (int i = 0; i < n; i++)
         {
             nodeIndices[cursor[nodeSlots[i]]++] = i;
+        }
+    }
+
+    internal bool HasSpatialEdgeGrid => _edgeGridCellKeys.Length > 0;
+
+    internal static void BoundsToCellRange(
+        double minEastM,
+        double minNorthM,
+        double maxEastM,
+        double maxNorthM,
+        out int minCx,
+        out int maxCx,
+        out int minCy,
+        out int maxCy)
+    {
+        minCx = (int)DeterministicMath.Floor(minEastM * InvSpatialCellSize);
+        maxCx = (int)DeterministicMath.Floor(maxEastM * InvSpatialCellSize);
+        minCy = (int)DeterministicMath.Floor(minNorthM * InvSpatialCellSize);
+        maxCy = (int)DeterministicMath.Floor(maxNorthM * InvSpatialCellSize);
+    }
+
+    internal ReadOnlySpan<int> GetEdgeGridCell(int cx, int cy)
+    {
+        if (_edgeGridCellKeys.Length == 0)
+        {
+            return ReadOnlySpan<int>.Empty;
+        }
+
+        long key = PackCellKey(cx, cy);
+        int slot = HashCellKey(key) & _edgeGridMask;
+        while (true)
+        {
+            long k = _edgeGridCellKeys[slot];
+            if (k == key)
+            {
+                return _edgeGridIndices.AsSpan(_edgeGridBucketStart[slot], _edgeGridBucketCount[slot]);
+            }
+
+            if (k == EmptyCellKey)
+            {
+                return ReadOnlySpan<int>.Empty;
+            }
+
+            slot = (slot + 1) & _edgeGridMask;
+        }
+    }
+
+    private static void BuildSpatialEdgeGrid(
+        RailEdge[] edges,
+        double[] vertexEastM,
+        double[] vertexNorthM,
+        out long[] keys,
+        out int[] bucketStart,
+        out int[] bucketCount,
+        out int[] edgeIndices,
+        out int mask)
+    {
+        int m = edges.Length;
+        if (m == 0)
+        {
+            keys = Array.Empty<long>();
+            bucketStart = Array.Empty<int>();
+            bucketCount = Array.Empty<int>();
+            edgeIndices = Array.Empty<int>();
+            mask = 0;
+            return;
+        }
+
+        // Compute per-edge cell ranges once from polyline vertices.
+        var minCxs = new int[m];
+        var maxCxs = new int[m];
+        var minCys = new int[m];
+        var maxCys = new int[m];
+        int totalPairs = 0;
+
+        for (int i = 0; i < m; i++)
+        {
+            ref readonly RailEdge e = ref edges[i];
+            int first = (int)e.FirstVertexIndex;
+            int count = e.VertexCount;
+            if (count < 2)
+            {
+                maxCxs[i] = -1;
+                minCxs[i] = 0;
+                continue;
+            }
+
+            double minE = vertexEastM[first];
+            double maxE = minE;
+            double minN = vertexNorthM[first];
+            double maxN = minN;
+            for (int k = 1; k < count; k++)
+            {
+                double vx = vertexEastM[first + k];
+                double vy = vertexNorthM[first + k];
+                if (vx < minE) minE = vx;
+                if (vx > maxE) maxE = vx;
+                if (vy < minN) minN = vy;
+                if (vy > maxN) maxN = vy;
+            }
+
+            int x0 = (int)DeterministicMath.Floor(minE * InvSpatialCellSize);
+            int x1 = (int)DeterministicMath.Floor(maxE * InvSpatialCellSize);
+            int y0 = (int)DeterministicMath.Floor(minN * InvSpatialCellSize);
+            int y1 = (int)DeterministicMath.Floor(maxN * InvSpatialCellSize);
+            minCxs[i] = x0;
+            maxCxs[i] = x1;
+            minCys[i] = y0;
+            maxCys[i] = y1;
+            totalPairs += (x1 - x0 + 1) * (y1 - y0 + 1);
+        }
+
+        if (totalPairs == 0)
+        {
+            keys = Array.Empty<long>();
+            bucketStart = Array.Empty<int>();
+            bucketCount = Array.Empty<int>();
+            edgeIndices = Array.Empty<int>();
+            mask = 0;
+            return;
+        }
+
+        int tableSize = 64;
+        int minTable = System.Math.Max(64, m / 2);
+        while (tableSize < minTable && tableSize < (1 << 22))
+        {
+            tableSize <<= 1;
+        }
+
+        mask = tableSize - 1;
+        keys = new long[tableSize];
+        bucketCount = new int[tableSize];
+        Array.Fill(keys, EmptyCellKey);
+        int occupied = 0;
+
+        for (int i = 0; i < m; i++)
+        {
+            int x0 = minCxs[i];
+            int x1 = maxCxs[i];
+            if (x1 < x0) continue;
+            int y0 = minCys[i];
+            int y1 = maxCys[i];
+            bool grew = false;
+            for (int cy = y0; cy <= y1 && !grew; cy++)
+            {
+                for (int cx = x0; cx <= x1; cx++)
+                {
+                    long key = PackCellKey(cx, cy);
+                    int slot = HashCellKey(key) & mask;
+                    while (keys[slot] != EmptyCellKey && keys[slot] != key)
+                    {
+                        slot = (slot + 1) & mask;
+                    }
+
+                    if (keys[slot] == EmptyCellKey)
+                    {
+                        keys[slot] = key;
+                        occupied++;
+                        if (occupied * 10 >= tableSize * 7)
+                        {
+                            tableSize <<= 1;
+                            mask = tableSize - 1;
+                            keys = new long[tableSize];
+                            bucketCount = new int[tableSize];
+                            Array.Fill(keys, EmptyCellKey);
+                            occupied = 0;
+                            i = -1;
+                            grew = true;
+                            break;
+                        }
+                    }
+
+                    bucketCount[slot]++;
+                }
+            }
+        }
+
+        bucketStart = new int[tableSize];
+        int running = 0;
+        for (int s = 0; s < tableSize; s++)
+        {
+            bucketStart[s] = running;
+            running += bucketCount[s];
+        }
+
+        var cursor = new int[tableSize];
+        Array.Copy(bucketStart, cursor, tableSize);
+        edgeIndices = new int[running];
+        for (int i = 0; i < m; i++)
+        {
+            int x0 = minCxs[i];
+            int x1 = maxCxs[i];
+            if (x1 < x0) continue;
+            int y0 = minCys[i];
+            int y1 = maxCys[i];
+            for (int cy = y0; cy <= y1; cy++)
+            {
+                for (int cx = x0; cx <= x1; cx++)
+                {
+                    long key = PackCellKey(cx, cy);
+                    int slot = HashCellKey(key) & mask;
+                    while (keys[slot] != key)
+                    {
+                        slot = (slot + 1) & mask;
+                    }
+
+                    edgeIndices[cursor[slot]++] = i;
+                }
+            }
         }
     }
 

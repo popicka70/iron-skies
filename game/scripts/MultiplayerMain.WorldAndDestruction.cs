@@ -470,13 +470,15 @@ public sealed partial class MultiplayerMain : Node3D
         SyncHeadTrackingConfig();
     }
 
-    private static void AttachOpticalFinishCompositor(WorldEnvironment worldEnv)
+    private void AttachOpticalFinishCompositor(WorldEnvironment worldEnv)
     {
         var optical = new OpticalFinishCompositorEffect();
         if (!optical.PreloadShaders())
         {
             return;
         }
+
+        _opticalFinish = optical;
 
         OpticalFinishCompositorEffect.SetGlobalQualityPreset(GameSettings.GraphicsQuality);
         if (worldEnv.Compositor is { } existing)

@@ -47,7 +47,7 @@ public sealed partial class StructureStreamer : Node3D
         StructureCellDamageIndex index = batch.DamageIndex;
 
         Span<int> roofMutations = stackalloc int[StructureCell.RoofCount];
-        Span<(int Roof, int Slot)> singleRoofSlot = stackalloc (int, int)[StructureCell.RoofCount];
+        Span<bool> furnitureDirty = stackalloc bool[BuildingRoofFurniturePlanner.KindCount];
 
         // Step A: Newly promoted 125 m razed sub-sectors (O(records in sub-sector)).
         if (!targetMask.Equals(batch.AppliedRazedMask))
@@ -62,12 +62,12 @@ public sealed partial class StructureStreamer : Node3D
                     int recIdx = index.GetSubSectorRecordIndex(sStart + k);
                     ulong id = index.GetRecord(recIdx).CanonicalId;
                     BuildingDamageFlags razedFlags = WorldDestructionState.RazedBuildingFlags(id);
-                    ApplyRecordDamage(resident, batch, index, recIdx, razedFlags, roofMutations, singleRoofSlot);
+                    ApplyRecordDamage(resident, batch, index, recIdx, razedFlags, roofMutations, furnitureDirty);
                     didWork = true;
 
                     if ((k & 3) == 3 && Elapsed(frameStart) >= budgetMs)
                     {
-                        FlushRoofMutations(batch, roofMutations, singleRoofSlot);
+                        FlushBatchMutations(batch, roofMutations, furnitureDirty);
                         batch.DirtyRazedPos = p;
                         batch.DirtyRazedRecordCursor = k + 1;
                         return false;
@@ -86,7 +86,7 @@ public sealed partial class StructureStreamer : Node3D
                         didWork = true;
                         if (Elapsed(frameStart) >= budgetMs)
                         {
-                            FlushRoofMutations(batch, roofMutations, singleRoofSlot);
+                            FlushBatchMutations(batch, roofMutations, furnitureDirty);
                             batch.DirtyRazedPos = p;
                             batch.DirtyRazedExtrudedCursor = e + 1;
                             return false;
@@ -99,7 +99,7 @@ public sealed partial class StructureStreamer : Node3D
 
                 if (Elapsed(frameStart) >= budgetMs)
                 {
-                    FlushRoofMutations(batch, roofMutations, singleRoofSlot);
+                    FlushBatchMutations(batch, roofMutations, furnitureDirty);
                     batch.DirtyRazedPos = p + 1;
                     return false;
                 }
@@ -121,7 +121,7 @@ public sealed partial class StructureStreamer : Node3D
                 for (int r = 0; r < rCount; r++)
                 {
                     int recIdx = index.GetIdSortedRecordIndex(rStart + r);
-                    ApplyRecordDamage(resident, batch, index, recIdx, entry.Flags, roofMutations, singleRoofSlot);
+                    ApplyRecordDamage(resident, batch, index, recIdx, entry.Flags, roofMutations, furnitureDirty);
                     didWork = true;
                 }
             }
@@ -138,13 +138,13 @@ public sealed partial class StructureStreamer : Node3D
 
             if ((i & 3) == 3 && Elapsed(frameStart) >= budgetMs)
             {
-                FlushRoofMutations(batch, roofMutations, singleRoofSlot);
+                FlushBatchMutations(batch, roofMutations, furnitureDirty);
                 batch.DirtyWireCursor = i + 1;
                 return false;
             }
         }
 
-        FlushRoofMutations(batch, roofMutations, singleRoofSlot);
+        FlushBatchMutations(batch, roofMutations, furnitureDirty);
         batch.DirtyWireCursor = 0;
         batch.AppliedRevision = targetRev;
 
@@ -158,26 +158,58 @@ public sealed partial class StructureStreamer : Node3D
         return true;
     }
 
-    private void FlushRoofMutations(
+    private static void FlushBatchMutations(
         CellGeometryBatch batch,
         Span<int> roofMutations,
-        Span<(int Roof, int Slot)> singleRoofSlot)
+        Span<bool> furnitureDirty)
     {
+        // Always bulk-upload dirty roof, furniture, and overlay buffers via RenderingServer.MultimeshSetBuffer.
+        // Calling MultiMesh.SetInstance* on buffer-backed MultiMeshes in Godot Forward+ triggers
+        // _multimesh_make_local -> RD::buffer_get_data() (a 12-16 ms synchronous GPU readback stall).
         for (int r = 0; r < StructureCell.RoofCount; r++)
         {
-            int mutCount = roofMutations[r];
-            if (mutCount <= 0)
+            if (roofMutations[r] <= 0)
             {
                 continue;
             }
 
-            // For large bulk changes in one roof (e.g. razed sector collapse >= 48 slots),
-            // upload the contiguous buffer once instead of issuing dozens of C++ calls.
-            if (mutCount >= 48 && batch.RoofInstances[r]?.Multimesh is { } mm)
+            if (batch.RoofInstances[r] is { } inst && GodotObject.IsInstanceValid(inst) && inst.Multimesh is { } mm)
             {
-                mm.Buffer = batch.RoofBuffers[r];
+                RenderingServer.MultimeshSetBuffer(mm.GetRid(), batch.RoofBuffers[r]);
             }
             roofMutations[r] = 0;
+        }
+
+        if (batch.FurnitureInstances is not null && batch.FurnitureBuffers is not null)
+        {
+            for (int k = 0; k < BuildingRoofFurniturePlanner.KindCount; k++)
+            {
+                if (!furnitureDirty[k])
+                {
+                    continue;
+                }
+
+                MultiMeshInstance3D? inst = batch.FurnitureInstances[k];
+                float[]? buf = batch.FurnitureBuffers[k];
+                if (inst is not null && GodotObject.IsInstanceValid(inst) && inst.Multimesh is { } mm && buf is not null)
+                {
+                    RenderingServer.MultimeshSetBuffer(mm.GetRid(), buf);
+                }
+                furnitureDirty[k] = false;
+            }
+        }
+
+        for (int k = 0; k < batch.Overlays.Length; k++)
+        {
+            DamageOverlayLayer? layer = batch.Overlays[k];
+            if (layer is null || !layer.Dirty)
+            {
+                continue;
+            }
+
+            RenderingServer.MultimeshSetBuffer(layer.MultiMeshRid, layer.Buffer);
+            RenderingServer.MultimeshSetVisibleInstances(layer.MultiMeshRid, layer.Count);
+            layer.Dirty = false;
         }
     }
 
@@ -188,7 +220,7 @@ public sealed partial class StructureStreamer : Node3D
         int recordIndex,
         BuildingDamageFlags flags,
         Span<int> roofMutations,
-        Span<(int Roof, int Slot)> singleRoofSlot)
+        Span<bool> furnitureDirty)
     {
         ref readonly ResidentRecordRef rec = ref index.GetRecord(recordIndex);
         if (rec.IsSkipped)
@@ -216,7 +248,6 @@ public sealed partial class StructureStreamer : Node3D
             return;
         }
 
-        MultiMesh? roofMM = batch.RoofInstances[rec.Roof]?.Multimesh;
         float[] roofBuffer = batch.RoofBuffers[rec.Roof];
         int o = rec.Slot * FloatsPerInstance;
 
@@ -224,10 +255,6 @@ public sealed partial class StructureStreamer : Node3D
         {
             roofBuffer[o + 17] = scorchF;
             roofMutations[rec.Roof]++;
-            if (roofMM is not null && roofMutations[rec.Roof] < 48)
-            {
-                roofMM.SetInstanceCustomData(rec.Slot, new Color(roofBuffer[o + 16], scorchF, 0.0f, 0.0f));
-            }
             index.SetRecordState(recordIndex, DamageStage.Light, targetScorch, DamagedMeshKind.None, -1);
             return;
         }
@@ -243,11 +270,7 @@ public sealed partial class StructureStreamer : Node3D
             // Collapse intact instance in the roof MultiMesh.
             Array.Clear(roofBuffer, o, 12);
             roofMutations[rec.Roof]++;
-            if (roofMM is not null && roofMutations[rec.Roof] < 48)
-            {
-                roofMM.SetInstanceTransform(rec.Slot, ZeroTransform);
-            }
-            HideFurnitureForDestroyedRecord(batch, recordIndex);
+            HideFurnitureForDestroyedRecord(batch, recordIndex, furnitureDirty);
 
             Transform3D overlayTransform = BuildDamagedTransform(
                 xAxis, yAxis, zAxis, origin, targetKind, flags.BreachVariant,
@@ -269,7 +292,7 @@ public sealed partial class StructureStreamer : Node3D
             {
                 int oo = curOverlaySlot * FloatsPerInstance;
                 layer.Buffer[oo + 17] = scorchF;
-                layer.MultiMesh.SetInstanceCustomData(curOverlaySlot, new Color(0.0f, scorchF, 0.0f, 0.0f));
+                layer.Dirty = true;
                 index.SetRecordState(recordIndex, targetStage, targetScorch, curKind, curOverlaySlot);
             }
             return;
@@ -397,7 +420,7 @@ public sealed partial class StructureStreamer : Node3D
             {
                 int oo = curOverlaySlot * FloatsPerInstance;
                 layer.Buffer[oo + 17] = scorchF;
-                layer.MultiMesh.SetInstanceCustomData(curOverlaySlot, new Color(0.0f, scorchF, 0.0f, 0.0f));
+                layer.Dirty = true;
                 index.SetExtrudedState(extrudedIndex, targetStage, targetScorch, curKind, curOverlaySlot);
             }
             return;
@@ -465,18 +488,14 @@ public sealed partial class StructureStreamer : Node3D
             layer.Count = slot + 1;
 
             layer.MultiMesh.InstanceCount = newCap;
-            layer.MultiMesh.Buffer = layer.Buffer;
-            layer.MultiMesh.VisibleInstanceCount = layer.Count;
+            layer.Dirty = true;
         }
         else
         {
             WriteOverlayBufferSlot(layer.Buffer, slot, transform, colour, scorch);
             layer.Refs[slot] = new OverlayBackRef(isExtruded, itemIndex);
             layer.Count = slot + 1;
-            layer.MultiMesh.SetInstanceTransform(slot, transform);
-            layer.MultiMesh.SetInstanceColor(slot, colour);
-            layer.MultiMesh.SetInstanceCustomData(slot, new Color(0.0f, scorch, 0.0f, 0.0f));
-            layer.MultiMesh.VisibleInstanceCount = layer.Count;
+            layer.Dirty = true;
         }
 
         resident.Instances++;
@@ -518,17 +537,11 @@ public sealed partial class StructureStreamer : Node3D
                 }
             }
 
-            ReadBufferInstance(layer.Buffer, dstOff, out Vector3 xAxis, out Vector3 yAxis, out Vector3 zAxis,
-                out Vector3 origin, out Color colour);
-            var t = new Transform3D(new Basis(xAxis, yAxis, zAxis), origin);
-            layer.MultiMesh.SetInstanceTransform(slot, t);
-            layer.MultiMesh.SetInstanceColor(slot, colour);
-            layer.MultiMesh.SetInstanceCustomData(slot,
-                new Color(0.0f, layer.Buffer[dstOff + 17], layer.Buffer[dstOff + 18], layer.Buffer[dstOff + 19]));
+            layer.Dirty = true;
         }
 
         layer.Count = last;
-        layer.MultiMesh.VisibleInstanceCount = last;
+        layer.Dirty = true;
     }
 
     private DamageOverlayLayer CreateOverlayLayer(
@@ -540,12 +553,17 @@ public sealed partial class StructureStreamer : Node3D
         float rangeEnd,
         bool shadows)
     {
+        float halfCell = (float)(_cellSize * 0.5) + 120.0f;
+        var overlayAabb = new Aabb(
+            new Vector3(-halfCell, -300.0f, -halfCell),
+            new Vector3(halfCell * 2.0f, 1500.0f, halfCell * 2.0f));
         var mm = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             UseColors = true,
             UseCustomData = true,
             Mesh = _damagedKit[(int)kind],
+            CustomAabb = overlayAabb,
             InstanceCount = capacity,
             VisibleInstanceCount = 0,
         };
@@ -556,6 +574,7 @@ public sealed partial class StructureStreamer : Node3D
             Name = $"DamageOverlay_{kind}",
             Layers = VisualLayer,
             Multimesh = mm,
+            CustomAabb = overlayAabb,
             MaterialOverride = palette.DamagedInstancedMaterial,
             CastShadow = shadows
                 ? GeometryInstance3D.ShadowCastingSetting.On
@@ -569,11 +588,13 @@ public sealed partial class StructureStreamer : Node3D
         return new DamageOverlayLayer
         {
             MultiMesh = mm,
+            MultiMeshRid = mm.GetRid(),
             Instance = instance,
             Buffer = buffer,
             Refs = new OverlayBackRef[capacity],
             Capacity = capacity,
             Count = 0,
+            Dirty = false,
         };
     }
 

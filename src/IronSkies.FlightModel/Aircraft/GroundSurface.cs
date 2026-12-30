@@ -12,6 +12,20 @@ public interface IGroundSurface
     double HeightAt(double eastMeters, double northMeters);
 }
 
+/// <summary>
+/// Optional conservative upper bound on <see cref="IGroundSurface.HeightAt"/> allowing high-rate
+/// projectile integration to skip fine terrain/waterway/airfield queries whenever a projectile is
+/// strictly above the maximum possible surface height in its cell (0 B alloc, mathematically exact).
+/// </summary>
+public interface IGroundSurfaceBounds
+{
+    /// <summary>
+    /// Fast upper bound that is guaranteed <c>&gt;= HeightAt(eastMeters, northMeters)</c>.
+    /// Returning <see cref="double.PositiveInfinity"/> falls back to exact <see cref="IGroundSurface.HeightAt"/>.
+    /// </summary>
+    double UpperBoundHeightAt(double eastMeters, double northMeters);
+}
+
 /// <summary>A point and outward unit normal in the physics integration frame.</summary>
 public readonly record struct GroundContact(Vec3 Point, Vec3 Normal)
 {

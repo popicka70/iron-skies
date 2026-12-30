@@ -602,4 +602,78 @@ public sealed class BallisticsAndBeltsTests
             });
         Assert.Equal(0L, allocated);
     }
+
+    private sealed class CountingBoundedGround(double hillPeakM, double upperBoundM) : IGroundSurface, IGroundSurfaceBounds
+    {
+        public int ExactCalls { get; private set; }
+
+        public double HeightAt(double eastMeters, double northMeters)
+        {
+            ExactCalls++;
+            double h = eastMeters > 600.0 ? hillPeakM : 20.0;
+            return h;
+        }
+
+        public double UpperBoundHeightAt(double eastMeters, double northMeters) => upperBoundM;
+    }
+
+    private sealed class PlainHillGround(double hillPeakM) : IGroundSurface
+    {
+        public double HeightAt(double eastMeters, double northMeters) => eastMeters > 600.0 ? hillPeakM : 20.0;
+    }
+
+    [Fact]
+    public void WeaponSystem_GroundSurfaceBoundsSkipsHighAltitudeQueriesWithExactImpactParity()
+    {
+        var def = new AircraftDefinition
+        {
+            Id = "bounds-test",
+            DisplayName = "Bounds Test",
+            Weapons =
+            [
+                new WeaponDefinition
+                {
+                    Name = "MG",
+                    MuzzleVelocityMs = 800.0,
+                    RoundsPerMinute = 1200.0,
+                    Ammo = 100,
+                    Damage = 5.0,
+                    DispersionRad = 0.002,
+                    MuzzleOffsetBody = new Vec3(1.0, 0.0, 0.0),
+                },
+            ],
+        };
+
+        var wsPlain = new WeaponSystem(def, 42UL);
+        var wsBounded = new WeaponSystem(def, 42UL);
+        var plain = new PlainHillGround(hillPeakM: 180.0);
+        var bounded = new CountingBoundedGround(hillPeakM: 180.0, upperBoundM: 220.0);
+
+        // Aim gently downward from 350 m MSL so projectiles fly high above 220 m then descend into the 180 m hill.
+        Quat dive = Quat.FromAxisAngle(new Vec3(0.0, 1.0, 0.0), 0.18);
+        var origin = new Vec3(0.0, 0.0, 350.0);
+        var vel = new Vec3(100.0, 0.0, -18.0);
+
+        for (int i = 0; i < 600; i++)
+        {
+            bool fire = i < 40;
+            wsPlain.Step(fire, dive, origin, vel, plain, Dt);
+            wsBounded.Step(fire, dive, origin, vel, bounded, Dt);
+        }
+
+        Assert.Equal(wsPlain.ImpactEventTotal, wsBounded.ImpactEventTotal);
+        Assert.True(wsPlain.ImpactEventTotal > 0, "Expected projectiles to impact ground.");
+        for (int i = 0; i < wsPlain.ImpactEventCount; i++)
+        {
+            ProjectileImpactEvent a = wsPlain.ImpactEventAt(i);
+            ProjectileImpactEvent b = wsBounded.ImpactEventAt(i);
+            Assert.Equal(a.Kind, b.Kind);
+            Assert.Equal(a.Position.X, b.Position.X);
+            Assert.Equal(a.Position.Y, b.Position.Y);
+            Assert.Equal(a.Position.Z, b.Position.Z);
+        }
+
+        // Most ticks were above the 220 m upper bound and skipped exact HeightAt.
+        Assert.True(bounded.ExactCalls < 4000, $"Expected bounded ground to skip high ticks, got {bounded.ExactCalls} calls.");
+    }
 }

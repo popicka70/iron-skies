@@ -121,13 +121,100 @@ public sealed class RailNetworkState
         double craterRadiusM,
         uint cutTick)
     {
-        if (craterRadiusM <= 0.0)
+        if (craterRadiusM <= 0.0 || !double.IsFinite(eastM) || !double.IsFinite(northM))
         {
             return 0;
         }
 
         double threshold = CraterCutFactor * craterRadiusM;
         int added = 0;
+
+        if (graph.HasSpatialEdgeGrid)
+        {
+            RailNetworkGraph.BoundsToCellRange(
+                eastM - threshold,
+                northM - threshold,
+                eastM + threshold,
+                northM + threshold,
+                out int minCx,
+                out int maxCx,
+                out int minCy,
+                out int maxCy);
+            long cellSpan = (long)(maxCx - minCx + 1) * (long)(maxCy - minCy + 1);
+            if (cellSpan == 1L)
+            {
+                // Single cell: bucket indices are strictly ascending and unique.
+                ReadOnlySpan<int> bucket = graph.GetEdgeGridCell(minCx, minCy);
+                for (int k = 0; k < bucket.Length; k++)
+                {
+                    int edgeIdx = bucket[k];
+                    double dist = graph.DistanceToEdgeMeters(edgeIdx, eastM, northM, out double alongM);
+                    if (dist <= threshold)
+                    {
+                        ref readonly RailEdge edge = ref graph.GetEdge(edgeIdx);
+                        if (TryRecordCut(edge.EdgeId, alongM, craterRadiusM, cutTick, out _))
+                        {
+                            added++;
+                        }
+                    }
+                }
+
+                return added;
+            }
+
+            if (cellSpan <= 121L)
+            {
+                // Multi-cell blast: gather into stack scratch, sort ascending, and deduplicate
+                // so cut order matches the brute-force linear scan identically with 0 B heap alloc.
+                Span<int> candidates = stackalloc int[1024];
+                int candCount = 0;
+                bool overflow = false;
+                for (int cy = minCy; cy <= maxCy && !overflow; cy++)
+                {
+                    for (int cx = minCx; cx <= maxCx; cx++)
+                    {
+                        ReadOnlySpan<int> bucket = graph.GetEdgeGridCell(cx, cy);
+                        if (candCount + bucket.Length > candidates.Length)
+                        {
+                            overflow = true;
+                            break;
+                        }
+
+                        bucket.CopyTo(candidates.Slice(candCount, bucket.Length));
+                        candCount += bucket.Length;
+                    }
+                }
+
+                if (!overflow)
+                {
+                    Span<int> slice = candidates.Slice(0, candCount);
+                    slice.Sort();
+                    int prevIdx = -1;
+                    for (int k = 0; k < candCount; k++)
+                    {
+                        int edgeIdx = slice[k];
+                        if (edgeIdx == prevIdx)
+                        {
+                            continue;
+                        }
+
+                        prevIdx = edgeIdx;
+                        double dist = graph.DistanceToEdgeMeters(edgeIdx, eastM, northM, out double alongM);
+                        if (dist <= threshold)
+                        {
+                            ref readonly RailEdge edge = ref graph.GetEdge(edgeIdx);
+                            if (TryRecordCut(edge.EdgeId, alongM, craterRadiusM, cutTick, out _))
+                            {
+                                added++;
+                            }
+                        }
+                    }
+
+                    return added;
+                }
+            }
+        }
+
         for (int i = 0; i < graph.EdgeCount; i++)
         {
             ref readonly RailEdge edge = ref graph.GetEdge(i);

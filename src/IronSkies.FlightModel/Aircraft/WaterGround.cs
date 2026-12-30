@@ -11,7 +11,7 @@ namespace IronSkies.FlightModel.Aircraft;
 /// the sea/IJsselmeer, but with the real ground (for example -5 m) over a
 /// polder. The shared <see cref="WaterMask"/> decides which is which.
 /// </summary>
-public sealed class WaterGround : IGroundSurface, IWaterSurfaceProvider
+public sealed class WaterGround : IGroundSurface, IWaterSurfaceProvider, IGroundSurfaceBounds
 {
     private readonly IGroundSurface _terrain;
     private readonly WaterMask _mask;
@@ -33,6 +33,17 @@ public sealed class WaterGround : IGroundSurface, IWaterSurfaceProvider
         }
 
         return DeterministicMath.Max(ground, _waterLevel);
+    }
+
+    public double UpperBoundHeightAt(double eastMeters, double northMeters)
+    {
+        if (_terrain is IGroundSurfaceBounds bounds)
+        {
+            double upper = bounds.UpperBoundHeightAt(eastMeters, northMeters);
+            return double.IsFinite(upper) ? DeterministicMath.Max(upper, _waterLevel) : double.PositiveInfinity;
+        }
+
+        return double.PositiveInfinity;
     }
 
     public bool TryGetWaterSurface(double eastMeters, double northMeters, out double waterSurfaceMeters)

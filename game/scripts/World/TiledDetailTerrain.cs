@@ -67,7 +67,7 @@ public readonly record struct DetailTileChange(int X, int Y, bool Loaded);
 /// texture stays bound until its replacement is decoded, so a 64 km transition
 /// never blocks the frame that crosses the boundary.
 /// </summary>
-public sealed partial class TiledDetailTerrain : ITerrainSource, IDisposable
+public sealed partial class TiledDetailTerrain : ITerrainSource, IronSkies.FlightModel.Aircraft.IGroundSurfaceBounds, IDisposable
 {
     public const int MaxResidentTiles = 9;
     public const int MaxResidentTilesFull = 128;

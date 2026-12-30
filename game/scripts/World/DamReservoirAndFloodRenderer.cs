@@ -245,6 +245,32 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
         return null;
     }
 
+    /// <summary>
+    /// Fast conservative upper bound on dynamic dam water elevation for <see cref="CarvedTerrain"/>:
+    /// returns <see cref="double.NegativeInfinity"/> outside the ~15 km radius of the few registered
+    /// dams so high-altitude projectile ground checks skip exact waterway sampling in O(dams).
+    /// </summary>
+    internal double UpperBoundWaterHeightAt(double eastM, double northM)
+    {
+        for (int i = 0; i < _dams.Length; i++)
+        {
+            DamEntry d = _dams[i];
+            if (d.BuildFailed)
+            {
+                continue;
+            }
+
+            double de = d.Info.Centre.X - eastM;
+            double dn = d.Info.Centre.Y - northM;
+            if (de * de + dn * dn <= DamWaterQueryRadiusSqM)
+            {
+                return double.PositiveInfinity;
+            }
+        }
+
+        return double.NegativeInfinity;
+    }
+
     internal bool TryGetWaterSurface(double eastM, double northM, out double waterSurfaceM)
     {
         bool found = false;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
@@ -97,5 +98,26 @@ public sealed partial class TiledDetailTerrain
                 _fullLock.ExitWriteLock();
             }
         }
+    }
+
+    public double UpperBoundHeightAt(double eastMeters, double northMeters)
+    {
+        double baseUpper = _base is IGroundSurfaceBounds bounds
+            ? bounds.UpperBoundHeightAt(eastMeters, northMeters)
+            : double.PositiveInfinity;
+        if (!double.IsFinite(baseUpper) || HasFinerBaseCover(eastMeters, northMeters))
+        {
+            return baseUpper;
+        }
+
+        int tileX = TileIndexEast(eastMeters);
+        int tileY = TileIndexNorth(northMeters);
+        if (_catalogByKey.TryGetValue(Key(tileX, tileY), out HeightTileEntry? entry))
+        {
+            double tileMax = entry.MaxHeight;
+            return tileMax > baseUpper ? tileMax : baseUpper;
+        }
+
+        return baseUpper;
     }
 }

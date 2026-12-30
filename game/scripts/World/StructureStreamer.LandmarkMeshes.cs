@@ -660,12 +660,14 @@ public sealed partial class StructureStreamer : Node3D
     private static void AddInstancedPrewarmChild(
         Node3D parent, ArrayMesh unitMesh, ShaderMaterial material, string name)
     {
+        var prewarmAabb = new Aabb(new Vector3(-1.0f, -1.0f, -1.0f), new Vector3(2.0f, 2.0f, 2.0f));
         var mm = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             UseColors = true,
             UseCustomData = true,
             Mesh = unitMesh,
+            CustomAabb = prewarmAabb,
             InstanceCount = 1,
         };
         var buffer = new float[FloatsPerInstance];

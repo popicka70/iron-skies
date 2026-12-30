@@ -361,6 +361,43 @@ public sealed class WeaponSystem
             slot.Cooldown += 60.0 / slot.Definition.RoundsPerMinute;
         }
 
+        if (_projectiles.Count == 0)
+        {
+            return;
+        }
+
+        // Precompute combined AABB of all alive air targets once per tick so bullets far from
+        // every target skip the per-target segment-distance loop in O(1).
+        bool hasAliveTargets = false;
+        double tMinX = double.PositiveInfinity, tMaxX = double.NegativeInfinity;
+        double tMinY = double.PositiveInfinity, tMaxY = double.NegativeInfinity;
+        double tMinZ = double.PositiveInfinity, tMaxZ = double.NegativeInfinity;
+        for (int t = 0; t < _targets.Count; t++)
+        {
+            DamageTarget target = _targets[t];
+            if (!target.Alive)
+            {
+                continue;
+            }
+
+            double r = target.AirframeDamage is not null && target.HitboxLayout is { } layout
+                ? layout.BoundingRadiusM
+                : target.Radius;
+            Vec3 tp = target.Position;
+            double x0 = tp.X - r, x1 = tp.X + r;
+            double y0 = tp.Y - r, y1 = tp.Y + r;
+            double z0 = tp.Z - r, z1 = tp.Z + r;
+            if (x0 < tMinX) tMinX = x0;
+            if (x1 > tMaxX) tMaxX = x1;
+            if (y0 < tMinY) tMinY = y0;
+            if (y1 > tMaxY) tMaxY = y1;
+            if (z0 < tMinZ) tMinZ = z0;
+            if (z1 > tMaxZ) tMaxZ = z1;
+            hasAliveTargets = true;
+        }
+
+        IGroundSurfaceBounds? groundBounds = ground as IGroundSurfaceBounds;
+
         for (int i = _projectiles.Count - 1; i >= 0; i--)
         {
             Projectile projectile = _projectiles[i];
@@ -401,7 +438,7 @@ public sealed class WeaponSystem
                 double speedRel = vRel.Length;
                 if (speedRel > 0.1)
                 {
-                    double rho = Isa.Sample(altM).DensityKgM3;
+                    double rho = Isa.Density(altM);
                     baseAccel -= vRel * (0.5 * rho * projectile.DragFactorM2PerKg * speedRel);
                 }
             }
@@ -411,13 +448,17 @@ public sealed class WeaponSystem
 
             if (frame is null)
             {
-                double groundZ = ground.HeightAt(projectile.Position.X, projectile.Position.Y);
-                if (projectile.Position.Z <= groundZ)
+                if (groundBounds is null
+                    || projectile.Position.Z <= groundBounds.UpperBoundHeightAt(projectile.Position.X, projectile.Position.Y))
                 {
-                    Vec3 surfacePos = InterpolateGroundImpact(previous, projectile.Position, groundZ);
-                    RecordImpact(surfacePos, projectile.Velocity, projectile, ProjectileImpactKind.Ground);
-                    RetireProjectile(i, projectile);
-                    continue;
+                    double groundZ = ground.HeightAt(projectile.Position.X, projectile.Position.Y);
+                    if (projectile.Position.Z <= groundZ)
+                    {
+                        Vec3 surfacePos = InterpolateGroundImpact(previous, projectile.Position, groundZ);
+                        RecordImpact(surfacePos, projectile.Velocity, projectile, ProjectileImpactKind.Ground);
+                        RetireProjectile(i, projectile);
+                        continue;
+                    }
                 }
             }
             else if (frame.TryGroundContact(projectile.Position, out Vec3 contact))
@@ -427,9 +468,25 @@ public sealed class WeaponSystem
                 continue;
             }
 
-            bool hit = false;
-            foreach (DamageTarget target in _targets)
+            if (!hasAliveTargets)
             {
+                continue;
+            }
+
+            double pMinX = DeterministicMath.Min(previous.X, projectile.Position.X);
+            double pMaxX = DeterministicMath.Max(previous.X, projectile.Position.X);
+            if (pMaxX < tMinX || pMinX > tMaxX) continue;
+            double pMinY = DeterministicMath.Min(previous.Y, projectile.Position.Y);
+            double pMaxY = DeterministicMath.Max(previous.Y, projectile.Position.Y);
+            if (pMaxY < tMinY || pMinY > tMaxY) continue;
+            double pMinZ = DeterministicMath.Min(previous.Z, projectile.Position.Z);
+            double pMaxZ = DeterministicMath.Max(previous.Z, projectile.Position.Z);
+            if (pMaxZ < tMinZ || pMinZ > tMaxZ) continue;
+
+            bool hit = false;
+            for (int t = 0; t < _targets.Count; t++)
+            {
+                DamageTarget target = _targets[t];
                 if (!target.Alive)
                 {
                     continue;
@@ -438,8 +495,16 @@ public sealed class WeaponSystem
                 if (target.AirframeDamage is { } airframe && target.HitboxLayout is { } layout)
                 {
                     double broadRadius = layout.BoundingRadiusM;
+                    Vec3 tp = target.Position;
+                    if (pMaxX < tp.X - broadRadius || pMinX > tp.X + broadRadius
+                        || pMaxY < tp.Y - broadRadius || pMinY > tp.Y + broadRadius
+                        || pMaxZ < tp.Z - broadRadius || pMinZ > tp.Z + broadRadius)
+                    {
+                        continue;
+                    }
+
                     double broadDist = DistanceSquaredToSegment(
-                        previous, projectile.Position, target.Position, out _);
+                        previous, projectile.Position, tp, out _);
                     if (broadDist > broadRadius * broadRadius)
                     {
                         continue;
@@ -465,8 +530,16 @@ public sealed class WeaponSystem
                 }
 
                 double radius = target.Radius;
+                Vec3 sTp = target.Position;
+                if (pMaxX < sTp.X - radius || pMinX > sTp.X + radius
+                    || pMaxY < sTp.Y - radius || pMinY > sTp.Y + radius
+                    || pMaxZ < sTp.Z - radius || pMinZ > sTp.Z + radius)
+                {
+                    continue;
+                }
+
                 double distance = DistanceSquaredToSegment(
-                    previous, projectile.Position, target.Position, out Vec3 hitPoint);
+                    previous, projectile.Position, sTp, out Vec3 hitPoint);
                 if (distance <= radius * radius)
                 {
                     target.Health -= projectile.Damage;

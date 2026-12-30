@@ -5,12 +5,13 @@ using IronSkies.FlightModel.World;
 namespace IronSkies.Game.World;
 
 /// <summary>Wraps a terrain source and subtracts river-channel depth from it.</summary>
-public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider, IMappedWater
+public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider, IMappedWater, IGroundSurfaceBounds
 {
     public delegate bool DynamicWaterQuery(
         double eastMeters, double northMeters, out double waterSurfaceMeters);
 
     public DynamicWaterQuery? DynamicWaterSampler { get; set; }
+    public Func<double, double, double>? DynamicWaterUpperBound { get; set; }
 
     private readonly ITerrainSource _base;
     private readonly RiverCarver _carver;
@@ -108,6 +109,11 @@ public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider, IMapp
     public double HeightAt(double eastMeters, double northMeters) =>
         HeightAt(eastMeters, northMeters, 0, out _);
 
+    public double UpperBoundHeightAt(double eastMeters, double northMeters) =>
+        _base is IGroundSurfaceBounds bounds
+            ? bounds.UpperBoundHeightAt(eastMeters, northMeters)
+            : double.PositiveInfinity;
+
     internal double HeightAt(double eastMeters, double northMeters, double bankShoulder, out double raw)
     {
         raw = _base.HeightAt(eastMeters, northMeters);
@@ -146,7 +152,7 @@ public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider, IMapp
     }
 
     private sealed class DetailedGround(CarvedTerrain map, WaterwayData waterways, WaterMask? mask)
-        : IGroundSurface, IWaterSurfaceProvider
+        : IGroundSurface, IWaterSurfaceProvider, IGroundSurfaceBounds
     {
         public bool TryGetWaterSurface(double eastMeters, double northMeters, out double waterSurfaceMeters)
         {
@@ -167,23 +173,71 @@ public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider, IMapp
             return false;
         }
 
+        public double UpperBoundHeightAt(double eastMeters, double northMeters)
+        {
+            double dynUpper = double.NegativeInfinity;
+            if (map.DynamicWaterSampler is not null)
+            {
+                if (map.DynamicWaterUpperBound is not { } dynBound)
+                {
+                    return double.PositiveInfinity;
+                }
+
+                dynUpper = dynBound(eastMeters, northMeters);
+                if (double.IsPositiveInfinity(dynUpper))
+                {
+                    return double.PositiveInfinity;
+                }
+            }
+
+            double baseUpper = map.UpperBoundHeightAt(eastMeters, northMeters);
+            if (!double.IsFinite(baseUpper))
+            {
+                return double.PositiveInfinity;
+            }
+
+            // Carving only lowers terrain; river surface stays within surrounding bank height + conservative margin.
+            double upper = Math.Max(0.0, baseUpper + 30.0);
+            return dynUpper > upper ? dynUpper : upper;
+        }
+
         public double HeightAt(double east, double north)
         {
-            double ground = map.HeightAt(east, north);
-            if (map.DynamicWaterSampler is { } dyn && dyn(east, north, out double dynWater)
-                && double.IsFinite(dynWater))
+            double raw = map.UncarvedHeightAt(east, north);
+            double ground;
+            if (waterways.Covers(east, north))
             {
-                ground = Math.Max(ground, dynWater);
+                double surface = waterways.SurfaceAt(east, north, 0.0, out double distance);
+                if (double.IsFinite(surface))
+                {
+                    ground = distance == 0.0 ? Math.Min(raw, surface - 1.5) : raw;
+                    ground = Math.Max(ground, surface);
+                }
+                else
+                {
+                    ground = raw;
+                }
+
+                if (map.DynamicWaterSampler is { } dyn && dyn(east, north, out double dynWater)
+                    && double.IsFinite(dynWater))
+                {
+                    ground = Math.Max(ground, dynWater);
+                }
+
+                bool sea = waterways.IsInland(east, north)
+                    ? mask?.ClassAt(east, north) == WaterClass.Water
+                    : mask?.IsWater(east, north, raw) == true;
+                return sea ? Math.Max(0.0, ground) : ground;
             }
-            if (!waterways.Covers(east, north))
-                return mask?.IsWater(east, north, ground) == true ? Math.Max(0, ground) : ground;
-            double river = waterways.SurfaceAt(east, north);
-            if (double.IsFinite(river))
-                ground = Math.Max(ground, river);
-            bool sea = waterways.IsInland(east, north)
-                ? mask?.ClassAt(east, north) == WaterClass.Water
-                : mask?.IsWater(east, north, map.UncarvedHeightAt(east, north)) == true;
-            return sea ? Math.Max(0, ground) : ground;
+
+            ground = raw + map._carver.Carve(east, north);
+            if (map.DynamicWaterSampler is { } dyn2 && dyn2(east, north, out double dynWater2)
+                && double.IsFinite(dynWater2))
+            {
+                ground = Math.Max(ground, dynWater2);
+            }
+
+            return mask?.IsWater(east, north, ground) == true ? Math.Max(0.0, ground) : ground;
         }
     }
 }

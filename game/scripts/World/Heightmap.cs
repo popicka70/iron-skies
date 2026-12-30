@@ -47,7 +47,7 @@ public interface ITerrainSource : IGroundSurface
     IReadOnlyList<TerrainLayer> Layers { get; }
 }
 
-public sealed class Heightmap : ITerrainSource
+public sealed class Heightmap : ITerrainSource, IGroundSurfaceBounds
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -161,4 +161,7 @@ public sealed class Heightmap : ITerrainSource
         double top = h01 + (h11 - h01) * tx;
         return bottom + (top - bottom) * ty;
     }
+
+    public double UpperBoundHeightAt(double eastMeters, double northMeters) =>
+        HeightAt(eastMeters, northMeters);
 }

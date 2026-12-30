@@ -634,12 +634,13 @@ public sealed partial class StructureStreamer : Node3D
         {
             if (job.CellRoofInstances is { } cellRoofs)
             {
-                resident.CellRoofInstances ??= new List<MultiMeshInstance3D>?[StructureCell.RoofCount];
+                resident.CellRoofInstances ??= new List<ResidentCellRoof>?[StructureCell.RoofCount];
                 for (int r = 0; r < StructureCell.RoofCount; r++)
                 {
                     if (cellRoofs[r] is { } inst)
                     {
-                        (resident.CellRoofInstances[r] ??= new List<MultiMeshInstance3D>(1)).Add(inst);
+                        (resident.CellRoofInstances[r] ??= new List<ResidentCellRoof>(1)).Add(
+                            new ResidentCellRoof(inst, job.Buffers[r], job.Filled[r], job.CellRoofAabbs![r]));
                     }
                 }
             }
