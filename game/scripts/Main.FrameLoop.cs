@@ -222,7 +222,8 @@ public partial class Main : Node3D
         {
             double normalG = _demoGLoadOverride ?? _sim.Telemetry.LoadFactorG;
             bool inCockpit = _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null;
-            _pilotGVisionOverlay.Step(normalG, delta, inCockpit);
+            bool pilotWounded = _sim.AirframeDamage.Pilot == PilotCondition.Wounded;
+            _pilotGVisionOverlay.Step(normalG, delta, inCockpit, pilotWounded);
         }
 
         if (_sortieDebriefPanel is not null && !GetTree().Paused && !_replaying)

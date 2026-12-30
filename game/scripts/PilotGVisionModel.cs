@@ -85,7 +85,7 @@ public struct PilotGVisionModel
     /// Advances pilot visual physiology by <paramref name="deltaSeconds"/> for the given
     /// aircraft normal load factor <paramref name="normalG"/> (<c>Nz</c>, +1.0 G in level flight).
     /// </summary>
-    public PilotGVisionSample Step(double normalG, double deltaSeconds, bool inCockpit)
+    public PilotGVisionSample Step(double normalG, double deltaSeconds, bool inCockpit, bool pilotWounded = false)
     {
         if (!inCockpit)
         {
@@ -98,15 +98,16 @@ public struct PilotGVisionModel
 
         // Fast-path invariance: at rest within normal flight envelope (or with non-finite G
         // sanitized to 1.0 G), return exact zero with no state mutation.
+        double posOnset = pilotWounded ? PilotGPhysiology.WoundedPositiveGOnset : PositiveGOnset;
         if (_physiology.AtRest
-            && safeG <= PositiveGOnset
+            && safeG <= posOnset
             && safeG >= NegativeGOnset)
         {
             _pulsePhase = 0.0;
             return default;
         }
 
-        _physiology.Step(safeG, dt);
+        _physiology.Step(safeG, dt, pilotWounded);
 
         float pos = (float)_physiology.PositiveDeficit;
         float neg = (float)_physiology.NegativeCongestion;

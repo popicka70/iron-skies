@@ -100,8 +100,9 @@ public sealed class LearnedPilot
         }
 
         Vec3 toTarget = localDisplacement ?? (target.Position - selfState.Position);
+        bool pilotWounded = selfSim.AirframeDamage.Pilot == PilotCondition.Wounded;
         UpdatePerception(in selfState, selfSim.Telemetry.LoadFactorG, toTarget, target.VelocityEnu, dt,
-            sunDirection, lineOfSight);
+            sunDirection, lineOfSight, pilotWounded);
 
         bool tacticalOverride = false;
         PerceivedContact contact = default;
@@ -269,11 +270,12 @@ public sealed class LearnedPilot
         Vec3 targetVelEnu,
         double dt,
         Vec3? sunDirection,
-        ILineOfSightQuery? lineOfSight)
+        ILineOfSightQuery? lineOfSight,
+        bool pilotWounded = false)
     {
         if (Perception is not null)
         {
-            Perception.Update(self, loadFactorG, toTarget, targetVelEnu, dt, sunDirection, lineOfSight);
+            Perception.Update(self, loadFactorG, toTarget, targetVelEnu, dt, sunDirection, lineOfSight, pilotWounded);
             PerceivedContact contact = Perception.Contact;
             Searching = !contact.Known;
             DistanceMeters = contact.Known ? contact.RelativePosition.Length : double.PositiveInfinity;

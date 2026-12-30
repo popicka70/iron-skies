@@ -65,7 +65,8 @@ public sealed class PursuitPilot
     /// <param name="sunDirection">Unit vector toward the sun, own ENU (perception only).</param>
     /// <param name="lineOfSight">Cloud/terrain occlusion (perception only).</param>
     public Controls Compute(AircraftState self, AircraftState target, double dt, Vec3? localDisplacement = null,
-        double loadFactorG = 1.0, Vec3? sunDirection = null, ILineOfSightQuery? lineOfSight = null)
+        double loadFactorG = 1.0, Vec3? sunDirection = null, ILineOfSightQuery? lineOfSight = null,
+        bool pilotWounded = false)
     {
         Vec3 forward = self.Orientation.Rotate(Vec3.UnitX);
         Vec3 right = self.Orientation.Rotate(Vec3.UnitY);
@@ -80,7 +81,7 @@ public sealed class PursuitPilot
         bool inSight = true;
         if (Perception is not null)
         {
-            Perception.Update(self, loadFactorG, toTarget, target.VelocityEnu, dt, sunDirection, lineOfSight);
+            Perception.Update(self, loadFactorG, toTarget, target.VelocityEnu, dt, sunDirection, lineOfSight, pilotWounded);
             PerceivedContact contact = Perception.Contact;
             Searching = !contact.Known;
             if (Searching)
