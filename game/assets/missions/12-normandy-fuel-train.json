@@ -1,0 +1,22 @@
+{
+  "id": "12-normandy-fuel-train",
+  "title": "12 - Normandy Fuel Train Interdiction",
+  "theatre": "normandy-1944",
+  "aircraft": "mosquito-fb6",
+  "weather": "channel-front",
+  "spawn_lat": 49.235,
+  "spawn_lon": -0.395,
+  "altitude_m": 420.0,
+  "heading_deg": 180.0,
+  "bandits": 1,
+  "escorts": 1,
+  "bomber_count": 0,
+  "strike_targets": 4,
+  "strategic_target_kind": "fuel_train",
+  "time_limit_s": 960.0,
+  "briefing": "June 1944: intercept an Axis POL fuel and munitions train steaming south of Caen in a Mosquito FB Mk VI, ignite at least four tank cars, and recover safely.",
+  "objectives": [
+    "StrikeDump",
+    "ReturnToBase"
+  ]
+}

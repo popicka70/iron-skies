@@ -24,9 +24,9 @@ public readonly record struct StrategicComponentRenderItem(
 /// </summary>
 public sealed partial class StrategicFacilityKit : Node3D
 {
-    public const int MaxComponentsPerBatch = 128;
+    public const int MaxComponentsPerBatch = 256;
     private const int FloatsPerInstance = 20; // 3x4 transform + RGBA color + RGBA custom
-    private const int MaxTrackedComponents = 256;
+    private const int MaxTrackedComponents = 512;
     private const int MaxBlastEpicenters = 8;
 
     private struct ComponentAnimState
@@ -61,6 +61,8 @@ public sealed partial class StrategicFacilityKit : Node3D
     private readonly float[] _hallRuinBuf = new float[MaxComponentsPerBatch * FloatsPerInstance];
     private readonly float[] _bunkerIntactBuf = new float[MaxComponentsPerBatch * FloatsPerInstance];
     private readonly float[] _bunkerRuinBuf = new float[MaxComponentsPerBatch * FloatsPerInstance];
+    private readonly float[] _magazineIntactBuf = new float[MaxComponentsPerBatch * FloatsPerInstance];
+    private readonly float[] _magazineRuinBuf = new float[MaxComponentsPerBatch * FloatsPerInstance];
 
     private ShaderMaterial? _material;
     private MultiMeshInstance3D? _tankIntactNode;
@@ -71,6 +73,8 @@ public sealed partial class StrategicFacilityKit : Node3D
     private MultiMeshInstance3D? _hallRuinNode;
     private MultiMeshInstance3D? _bunkerIntactNode;
     private MultiMeshInstance3D? _bunkerRuinNode;
+    private MultiMeshInstance3D? _magazineIntactNode;
+    private MultiMeshInstance3D? _magazineRuinNode;
 
     private RenderOrigin? _origin;
     internal GlobeRender? Globe { get; set; }
@@ -148,11 +152,34 @@ public sealed partial class StrategicFacilityKit : Node3D
         double originN = _origin?.North ?? 0.0;
         GlobeGeodesy.Frame? globeAnchor = Globe is { } g ? g.UnitAt(originE, originN).Basis : null;
 
-        int ti = 0, tr = 0, twi = 0, twr = 0, hi = 0, hr = 0, bi = 0, br = 0;
+        int ti = 0, tr = 0, twi = 0, twr = 0, hi = 0, hr = 0, bi = 0, br = 0, mi = 0, mr = 0;
 
         for (int i = 0; i < items.Length; i++)
         {
             ref readonly StrategicComponentRenderItem item = ref items[i];
+            if (string.Equals(item.ShapeKind, "landmark_zone", StringComparison.Ordinal))
+            {
+                // Authored landmark GLB (e.g. Ploiești Astra Română / Concordia Vega) supplies the 3D shell;
+                // still track stage transitions so BLEVE/collapse FX trigger on destruction.
+                ulong lKey = ComputeComponentKey(in item);
+                ref ComponentAnimState lState = ref GetOrCreateComponentState(lKey, in item);
+                bool lBleve = HasMatchingBleve(item.EastM, item.NorthM, item.RadiusM);
+                if (lBleve) lState.BleveTriggered = true;
+                bool lRuined = item.Stage is StrategicComponentStage.CookOffPending
+                    or StrategicComponentStage.CatastrophicDestroyed || lState.BleveTriggered;
+                bool lWasRuined = lState.LastStage is StrategicComponentStage.CookOffPending
+                    or StrategicComponentStage.CatastrophicDestroyed;
+                if (_hasSyncedComponents && !lWasRuined && lRuined && !lBleve)
+                {
+                    FindNearestBlast(item.EastM, item.NorthM, lKey, out double blastE, out double blastN, out double tntKg);
+                    DestructionFx?.SpawnStrategicFacilityCollapse(
+                        "storage_tank", item.Stage,
+                        item.EastM, item.NorthM, item.AltitudeM, item.RadiusM, item.HeightM, item.HeadingRad,
+                        blastE, blastN, tntKg, lKey);
+                }
+                lState.LastStage = item.Stage;
+                continue;
+            }
             ComputeLocalFrame(
                 item.EastM, item.NorthM, item.AltitudeM,
                 originE, originN, globeAnchor,
@@ -222,9 +249,12 @@ public sealed partial class StrategicFacilityKit : Node3D
                     else if (!ruined && twi < MaxComponentsPerBatch) WriteInstance(_towerIntactBuf, twi++, basis, pos, col, custom);
                     break;
                 case "bunker":
-                case "magazine":
                     if (ruined && br < MaxComponentsPerBatch) WriteInstance(_bunkerRuinBuf, br++, basis, pos, col, custom);
                     else if (!ruined && bi < MaxComponentsPerBatch) WriteInstance(_bunkerIntactBuf, bi++, basis, pos, col, custom);
+                    break;
+                case "magazine":
+                    if (ruined && mr < MaxComponentsPerBatch) WriteInstance(_magazineRuinBuf, mr++, basis, pos, col, custom);
+                    else if (!ruined && mi < MaxComponentsPerBatch) WriteInstance(_magazineIntactBuf, mi++, basis, pos, col, custom);
                     break;
                 default:
                     if (ruined && hr < MaxComponentsPerBatch) WriteInstance(_hallRuinBuf, hr++, basis, pos, col, custom);
@@ -243,7 +273,9 @@ public sealed partial class StrategicFacilityKit : Node3D
         UploadBatch(_hallRuinNode, _hallRuinBuf, hr);
         UploadBatch(_bunkerIntactNode, _bunkerIntactBuf, bi);
         UploadBatch(_bunkerRuinNode, _bunkerRuinBuf, br);
-        VisibleComponentCount = ti + tr + twi + twr + hi + hr + bi + br;
+        UploadBatch(_magazineIntactNode, _magazineIntactBuf, mi);
+        UploadBatch(_magazineRuinNode, _magazineRuinBuf, mr);
+        VisibleComponentCount = ti + tr + twi + twr + hi + hr + bi + br + mi + mr;
     }
 
     public void HideAll()
@@ -256,6 +288,8 @@ public sealed partial class StrategicFacilityKit : Node3D
         UploadBatch(_hallRuinNode, _hallRuinBuf, 0);
         UploadBatch(_bunkerIntactNode, _bunkerIntactBuf, 0);
         UploadBatch(_bunkerRuinNode, _bunkerRuinBuf, 0);
+        UploadBatch(_magazineIntactNode, _magazineIntactBuf, 0);
+        UploadBatch(_magazineRuinNode, _magazineRuinBuf, 0);
     }
 
     private void EnsureResources()
@@ -270,7 +304,7 @@ public sealed partial class StrategicFacilityKit : Node3D
             Shader = GD.Load<Shader>("res://assets/shaders/airfield_prop.gdshader"),
         };
 
-        var bounds = new Aabb(new Vector3(-45_000f, -2_000f, -45_000f), new Vector3(90_000f, 12_000f, 90_000f));
+        var bounds = new Aabb(new Vector3(-65_000f, -3_000f, -65_000f), new Vector3(130_000f, 16_000f, 130_000f));
         _tankIntactNode = CreateBatch("TanksIntact", BuildStorageTankMesh(_material, ruptured: false), bounds);
         _tankRuinNode = CreateBatch("TanksRuptured", BuildStorageTankMesh(_material, ruptured: true), bounds);
         _towerIntactNode = CreateBatch("CrackingTowersIntact", BuildCrackingTowerMesh(_material, ruptured: false), bounds);
@@ -279,6 +313,8 @@ public sealed partial class StrategicFacilityKit : Node3D
         _hallRuinNode = CreateBatch("SawtoothHallsRuptured", BuildSawtoothHallMesh(_material, ruptured: true), bounds);
         _bunkerIntactNode = CreateBatch("BunkersIntact", BuildBunkerMesh(_material, ruptured: false), bounds);
         _bunkerRuinNode = CreateBatch("BunkersSpalled", BuildBunkerMesh(_material, ruptured: true), bounds);
+        _magazineIntactNode = CreateBatch("MagazinesIntact", BuildMagazineMesh(_material, ruptured: false), bounds);
+        _magazineRuinNode = CreateBatch("MagazinesRuined", BuildMagazineMesh(_material, ruptured: true), bounds);
     }
 
     private MultiMeshInstance3D CreateBatch(string name, ArrayMesh mesh, Aabb bounds)
@@ -457,6 +493,14 @@ public sealed partial class StrategicFacilityKit : Node3D
         float h1 = ruptured ? 0.48f : 1.0f;
         AddBox(st, new Vector3(-0.22f, h1 * 0.5f, 0), new Vector3(0.32f, h1, 0.32f), col, 0.55f, 0.65f, 0.0f);
         AddBox(st, new Vector3(0.24f, h1 * 0.38f, 0.1f), new Vector3(0.26f, h1 * 0.76f, 0.26f), col, 0.58f, 0.60f, 0.0f);
+        // Refinery brick flue stack + overhead pipe rack silhouette.
+        float stackH = ruptured ? 0.55f : 1.22f;
+        AddBox(st, new Vector3(-0.46f, stackH * 0.5f, -0.34f), new Vector3(0.14f, stackH, 0.14f),
+            ruptured ? new Color(0.22f, 0.17f, 0.15f, 0.75f) : new Color(0.46f, 0.27f, 0.20f, 0.92f), 0.88f, 0.04f, 0.0f);
+        if (!ruptured)
+        {
+            AddBox(st, new Vector3(0.02f, 0.44f, 0.04f), new Vector3(0.84f, 0.08f, 0.16f), col, 0.62f, 0.55f, 3.0f);
+        }
         AddBox(st, new Vector3(0, 0.12f, 0), new Vector3(1.1f, 0.24f, 0.95f), col, 0.72f, 0.25f, 2.0f);
         st.GenerateNormals();
         ArrayMesh mesh = st.Commit();
@@ -496,6 +540,41 @@ public sealed partial class StrategicFacilityKit : Node3D
         AddBox(st, new Vector3(0, 0.42f, 0), new Vector3(1.75f, 0.84f, 1.25f), concrete, 0.88f, 0.0f, 2.0f);
         float roofH = ruptured ? 0.12f : 0.22f;
         AddBox(st, new Vector3(0, 0.84f + roofH * 0.5f, 0), new Vector3(1.86f, roofH, 1.34f), concrete, 0.90f, 0.0f, 2.0f);
+        st.GenerateNormals();
+        ArrayMesh mesh = st.Commit();
+        mesh.SurfaceSetMaterial(0, mat);
+        return mesh;
+    }
+
+    public static ArrayMesh BuildMagazineMesh(Material mat, bool ruptured)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        Color berm = ruptured ? new Color(0.18f, 0.15f, 0.12f, 0.78f) : new Color(0.31f, 0.34f, 0.24f, 0.92f);
+        Color roof = ruptured ? new Color(0.16f, 0.15f, 0.14f, 0.72f) : new Color(0.45f, 0.44f, 0.41f, 0.95f);
+        Color crates = ruptured ? new Color(0.14f, 0.12f, 0.10f, 0.70f) : new Color(0.42f, 0.35f, 0.23f, 0.95f);
+
+        // Three-sided earth-bermed WW2 blast revetment enclosing the ammunition magazine.
+        float bermH = ruptured ? 0.42f : 0.68f;
+        AddBox(st, new Vector3(0.0f, bermH * 0.5f, -0.78f), new Vector3(1.92f, bermH, 0.36f), berm, 0.94f, 0.0f, 4.0f);
+        AddBox(st, new Vector3(-0.88f, bermH * 0.5f, 0.0f), new Vector3(0.34f, bermH, 1.56f), berm, 0.94f, 0.0f, 4.0f);
+        AddBox(st, new Vector3(0.88f, bermH * 0.5f, 0.0f), new Vector3(0.34f, bermH, 1.56f), berm, 0.94f, 0.0f, 4.0f);
+
+        if (!ruptured)
+        {
+            // Arched corrugated-iron / concrete Nissen magazine + open stacked munitions bay.
+            AddBox(st, new Vector3(-0.08f, 0.46f, -0.08f), new Vector3(1.16f, 0.92f, 0.98f), roof, 0.76f, 0.28f, 3.0f);
+            AddBox(st, new Vector3(-0.08f, 0.96f, -0.08f), new Vector3(0.86f, 0.18f, 0.94f), roof, 0.76f, 0.30f, 3.0f);
+            AddBox(st, new Vector3(0.32f, 0.26f, 0.58f), new Vector3(0.62f, 0.52f, 0.42f), crates, 0.88f, 0.04f, 0.0f);
+            AddBox(st, new Vector3(-0.34f, 0.20f, 0.60f), new Vector3(0.44f, 0.40f, 0.36f), crates, 0.88f, 0.04f, 0.0f);
+        }
+        else
+        {
+            // Blown-open blackened magazine wall stubs & shattered debris mound.
+            AddBox(st, new Vector3(-0.35f, 0.22f, -0.25f), new Vector3(0.55f, 0.44f, 0.48f), roof, 0.94f, 0.18f, 3.0f);
+            AddBox(st, new Vector3(0.28f, 0.16f, 0.12f), new Vector3(0.64f, 0.32f, 0.52f), crates, 0.96f, 0.08f, 0.0f);
+        }
+
         st.GenerateNormals();
         ArrayMesh mesh = st.Commit();
         mesh.SurfaceSetMaterial(0, mat);

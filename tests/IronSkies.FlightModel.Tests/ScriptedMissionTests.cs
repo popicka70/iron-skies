@@ -53,7 +53,7 @@ public sealed class ScriptedMissionTests
     }
 
     [Fact]
-    public void AllTenHistoricalMissionsLoadAndValidateAgainstRealAssets()
+    public void AllHistoricalMissionsLoadAndValidateAgainstRealAssets()
     {
         HashSet<string> aircraftIds = DiscoverValidAircraftIds();
         HashSet<string> weatherIds = DiscoverValidWeatherIds();
@@ -61,9 +61,18 @@ public sealed class ScriptedMissionTests
         ScriptedMissionDefinition[] missions = ScriptedMissionCatalog.LoadFromDirectory(
             MissionsDir, aircraftIds, weatherIds);
 
-        Assert.Equal(10, missions.Length);
+        Assert.Equal(13, missions.Length);
         Assert.Equal("01-normandy-patrol", missions[0].Id);
         Assert.Equal("10-rhine-interception", missions[9].Id);
+        Assert.Equal("11-cherbourg-ammo-depot", missions[10].Id);
+        Assert.Equal("12-normandy-fuel-train", missions[11].Id);
+        Assert.Equal("13-gelsenkirchen-refinery-raid", missions[12].Id);
+
+        Assert.Equal("ammo_depot", missions[10].StrategicTargetKind);
+        Assert.Equal(2002, missions[10].StrategicFacilityId);
+        Assert.Equal("fuel_train", missions[11].StrategicTargetKind);
+        Assert.Equal("oil_refinery", missions[12].StrategicTargetKind);
+        Assert.Equal(2004, missions[12].StrategicFacilityId);
 
         for (int i = 0; i < missions.Length; i++)
         {
@@ -71,6 +80,30 @@ public sealed class ScriptedMissionTests
                 missions[i], aircraftIds, weatherIds);
             Assert.True(validation.IsValid, string.Join("; ", validation.Errors));
         }
+    }
+
+    [Fact]
+    public void ValidateRejectsUnknownStrategicTargetKind()
+    {
+        ScriptedMissionDefinition bad = new()
+        {
+            Id = "bad-strategic-kind",
+            Title = "Bad Strategic Kind",
+            Theatre = "normandy-1944",
+            Aircraft = "spitfire-mk9",
+            Weather = "clear-summer",
+            SpawnLat = 49.25,
+            SpawnLon = -0.35,
+            AltitudeM = 1200.0,
+            HeadingDeg = 90.0,
+            Briefing = "Test.",
+            StrategicTargetKind = "nuclear_silo",
+            Objectives = new List<ScriptedObjectiveKind> { ScriptedObjectiveKind.StrikeDump },
+        };
+
+        MissionValidationResult result = ScriptedMissionCatalog.Validate(bad);
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.Contains("strategic_target_kind", StringComparison.Ordinal));
     }
 
     [Fact]

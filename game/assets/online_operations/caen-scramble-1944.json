@@ -51,7 +51,11 @@
       "airfieldId": "alg-b3-sainte-croix",
       "coalition": "allies",
       "tier": "forward",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 49.33,
         "lon": -0.58,
@@ -62,25 +66,38 @@
       "planeset": [
         {
           "aircraftId": "spitfire-mk9",
-          "allowedLoadouts": ["", "1x45gal-slipper"],
+          "allowedLoadouts": [
+            "",
+            "1x45gal-slipper"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "spitfire-mk14",
-          "allowedLoadouts": ["", "1x45gal-slipper"],
+          "allowedLoadouts": [
+            "",
+            "1x45gal-slipper"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "typhoon-1b",
-          "allowedLoadouts": ["", "2x45gal", "8xRP3"],
+          "allowedLoadouts": [
+            "",
+            "2x45gal",
+            "8xRP3"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "tempest-v",
-          "allowedLoadouts": ["", "2x45gal"],
+          "allowedLoadouts": [
+            "",
+            "2x45gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -90,7 +107,11 @@
       "airfieldId": "alg-a1-saint-pierre-du-mont",
       "coalition": "allies",
       "tier": "forward",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 49.38,
         "lon": -0.82,
@@ -101,25 +122,38 @@
       "planeset": [
         {
           "aircraftId": "p51d-25",
-          "allowedLoadouts": ["", "2x75gal"],
+          "allowedLoadouts": [
+            "",
+            "2x75gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p47d-25",
-          "allowedLoadouts": ["", "1x108gal", "10xHVAR"],
+          "allowedLoadouts": [
+            "",
+            "1x108gal",
+            "10xHVAR"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "spitfire-mk9",
-          "allowedLoadouts": ["", "1x45gal-slipper"],
+          "allowedLoadouts": [
+            "",
+            "1x45gal-slipper"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p38j",
-          "allowedLoadouts": ["", "2x150gal"],
+          "allowedLoadouts": [
+            "",
+            "2x150gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -129,7 +163,11 @@
       "airfieldId": "alg-a8-picauville",
       "coalition": "allies",
       "tier": "forward",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 49.36,
         "lon": -1.12,
@@ -140,25 +178,37 @@
       "planeset": [
         {
           "aircraftId": "p51d-25",
-          "allowedLoadouts": ["", "2x75gal"],
+          "allowedLoadouts": [
+            "",
+            "2x75gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "spitfire-mk14",
-          "allowedLoadouts": ["", "1x45gal-slipper"],
+          "allowedLoadouts": [
+            "",
+            "1x45gal-slipper"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "p47d-25",
-          "allowedLoadouts": ["", "1x108gal"],
+          "allowedLoadouts": [
+            "",
+            "1x108gal"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "mosquito-fb6",
-          "allowedLoadouts": ["", "8xRP3"],
+          "allowedLoadouts": [
+            "",
+            "8xRP3"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -168,7 +218,11 @@
       "airfieldId": "caen-carpiquet",
       "coalition": "axis",
       "tier": "forward",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 49.12,
         "lon": -0.28,
@@ -179,19 +233,29 @@
       "planeset": [
         {
           "aircraftId": "bf109-g6",
-          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "2xwgr21"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-a8",
-          "allowedLoadouts": ["", "1x300l-tank"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf109-k4",
-          "allowedLoadouts": ["", "1x300l-tank"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -201,9 +265,13 @@
       "airfieldId": "beaumont-le-roger",
       "coalition": "axis",
       "tier": "forward",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
-        "lat": 49.10,
+        "lat": 49.1,
         "lon": 0.48,
         "altitudeM": 2700.0,
         "headingDeg": 284.0,
@@ -212,19 +280,29 @@
       "planeset": [
         {
           "aircraftId": "fw190-a8",
-          "allowedLoadouts": ["", "1x300l-tank"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf109-g6",
-          "allowedLoadouts": ["", "1x300l-tank", "2xwgr21"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank",
+            "2xwgr21"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-d9",
-          "allowedLoadouts": ["", "1x300l-tank"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank"
+          ],
           "maxStock": 4,
           "replenishSeconds": 300
         }
@@ -234,7 +312,11 @@
       "airfieldId": "evreux-fauville",
       "coalition": "axis",
       "tier": "tactical",
-      "spawnModes": ["apron", "runway", "air_gate"],
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
       "airSpawnGate": {
         "lat": 49.05,
         "lon": 0.92,
@@ -245,19 +327,28 @@
       "planeset": [
         {
           "aircraftId": "bf109-k4",
-          "allowedLoadouts": ["", "1x300l-tank"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "fw190-a8",
-          "allowedLoadouts": ["", "1x300l-tank"],
+          "allowedLoadouts": [
+            "",
+            "1x300l-tank"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         },
         {
           "aircraftId": "bf110-g4",
-          "allowedLoadouts": ["", "2x300l-tank"],
+          "allowedLoadouts": [
+            "",
+            "2x300l-tank"
+          ],
           "maxStock": -1,
           "replenishSeconds": 0
         }
@@ -273,7 +364,11 @@
       "lat": 49.36,
       "lon": -0.78,
       "radiusKm": 18.0,
-      "airfieldIds": ["alg-b3-sainte-croix", "alg-a1-saint-pierre-du-mont", "alg-a8-picauville"]
+      "airfieldIds": [
+        "alg-b3-sainte-croix",
+        "alg-a1-saint-pierre-du-mont",
+        "alg-a8-picauville"
+      ]
     },
     {
       "id": "caen-orne-corridor",
@@ -283,7 +378,9 @@
       "lat": 49.22,
       "lon": -0.36,
       "radiusKm": 16.0,
-      "airfieldIds": ["caen-carpiquet"]
+      "airfieldIds": [
+        "caen-carpiquet"
+      ]
     },
     {
       "id": "villers-bocage-front",
@@ -313,7 +410,10 @@
       "lat": 49.06,
       "lon": 0.96,
       "radiusKm": 20.0,
-      "airfieldIds": ["beaumont-le-roger", "evreux-fauville"]
+      "airfieldIds": [
+        "beaumont-le-roger",
+        "evreux-fauville"
+      ]
     }
   ],
   "staticTargets": [
@@ -344,6 +444,30 @@
       "sectorId": "caen-orne-corridor",
       "airfieldId": "caen-carpiquet",
       "radiusMeters": 450.0
+    },
+    {
+      "id": "bayeux-allied-ammo-depot",
+      "name": "Bayeux–Port-en-Bessin Allied Forward Ordnance Depot",
+      "kind": "strategic_facility",
+      "coalition": "allies",
+      "facilityId": 2015,
+      "aaaSiteId": 1012,
+      "lat": 49.288,
+      "lon": -0.718,
+      "ticketValue": 140,
+      "sectorId": "bayeux-beachhead"
+    },
+    {
+      "id": "falaise-axis-ammo-depot",
+      "name": "Caen–Falaise Axis Panzer Ammunition Depot",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 2016,
+      "aaaSiteId": 1004,
+      "lat": 49.062,
+      "lon": -0.258,
+      "ticketValue": 140,
+      "sectorId": "caen-orne-corridor"
     }
   ]
 }

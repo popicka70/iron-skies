@@ -11,9 +11,10 @@
   "bandits": 1,
   "escorts": 1,
   "bomber_count": 0,
-  "strike_targets": 3,
+  "strike_targets": 4,
+  "strategic_target_kind": "ammo_depot",
   "time_limit_s": 900.0,
-  "briefing": "Overlord close support: attack the Wehrmacht supply convoy north of Caen in a P-47D-25 Thunderbolt, destroy all three trucks, and land at Carpiquet.",
+  "briefing": "Overlord close support: attack the Wehrmacht forward ammunition depot and supply park north of Caen in a P-47D-25 Thunderbolt, detonate the magazines, and land at Carpiquet.",
   "objectives": [
     "StrikeDump",
     "ReturnToBase"

@@ -116,6 +116,7 @@ public sealed partial class MultiplayerMain : Node3D
         _entityDestructionFx.SetRenderOrigin(_renderOrigin);
         _entityDestructionFx.SetQualityPreset(GameSettings.GraphicsQuality);
         BuildClientAaaPresentation();
+        BuildClientStrategicTargets();
     }
 
     private void BindClientDestructionSyncExplosions(DestructionClientSync sync)
@@ -231,6 +232,7 @@ public sealed partial class MultiplayerMain : Node3D
         SyncBlastLightsToWorldRenderers();
         _targetDestructionAnimator?.Update(delta, camPos, _renderOrigin);
         _entityDestructionFx?.Update(delta, camPos);
+        UpdateClientStrategicTargets(delta);
         UpdateClientAaaPresentation(delta);
         PollAircraftShockwaveBuffet(delta);
     }
@@ -302,6 +304,7 @@ public sealed partial class MultiplayerMain : Node3D
         _targetDestructionAnimator?.SetBlastLights(posRad, colEnergy);
         _entityDestructionFx?.SetBlastLights(posRad, colEnergy);
         _structures?.SetBlastLightsForLandmarks(posRad, colEnergy);
+        _mpStrategicPlumeRenderer?.SetBlastLights(posRad, colEnergy);
         _hadActiveBlastLightsLastFrame = hasLights;
     }
 

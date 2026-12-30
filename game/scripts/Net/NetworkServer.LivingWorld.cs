@@ -48,6 +48,7 @@ public sealed partial class NetworkServer
     private readonly Dictionary<long, uint> _lwAckedRailRev = new();
     private readonly Dictionary<long, ushort> _lwAckedAaaRev = new();
     private readonly Dictionary<long, ushort> _lwAckedHazardRev = new();
+    private readonly HashSet<long> _lwInitialStrategicSent = new();
     private readonly Dictionary<ushort, long> _lwLastAaaAttacker = new();
     private readonly Dictionary<uint, long> _lwLastFacilityAttacker = new();
 
@@ -67,6 +68,7 @@ public sealed partial class NetworkServer
     private readonly StrategicAircraftBlastHazard[] _lwHazardOutScratch = new StrategicAircraftBlastHazard[MaxLivingWorldNetPeers];
     private readonly StrategicComponentNetEntry[] _lwHazardWireScratch = new StrategicComponentNetEntry[32];
     private readonly StrategicCascadeRecord[] _lwCascadeScratch = new StrategicCascadeRecord[16];
+    private readonly StrategicBlastImpulse[] _lwBlastImpulseScratch = new StrategicBlastImpulse[16];
     private readonly TrafficPlayerFocus[] _lwFocusScratch = new TrafficPlayerFocus[MaxLivingWorldNetPeers];
     private readonly (double EastM, double NorthM)[] _lwTrafficPosScratch = new (double EastM, double NorthM)[MaxLivingWorldNetPeers];
     private readonly long[] _lwPlayerPeerIdsScratch = new long[MaxLivingWorldNetPeers];
@@ -281,6 +283,7 @@ public sealed partial class NetworkServer
         _lwAckedRailRev.Clear();
         _lwAckedAaaRev.Clear();
         _lwAckedHazardRev.Clear();
+        _lwInitialStrategicSent.Clear();
         _lwLastAaaAttacker.Clear();
         _lwLastFacilityAttacker.Clear();
         _twPeerLastBytes.Clear();
@@ -302,6 +305,7 @@ public sealed partial class NetworkServer
         _lwAckedRailRev.Remove(peerId);
         _lwAckedAaaRev.Remove(peerId);
         _lwAckedHazardRev.Remove(peerId);
+        _lwInitialStrategicSent.Remove(peerId);
         _trafficWorld?.RemovePeer(peerId);
         _twPeerLastBytes.Remove(peerId);
     }
@@ -670,7 +674,8 @@ public sealed partial class NetworkServer
         // Step authoritative strategic hazards and replicate dirty states + cascade events on Ch 2.
         if (_lwHazards is not null)
         {
-            _lwHazards.Step(dt, 0.0, 0.0, 0.0, _lwHazardPosScratch.AsSpan(0, playerCount), _lwHazardOutScratch, out int hazCount);
+            Vec3 hazWind = ComputeServerAaaSurfaceWindEnu();
+            _lwHazards.Step(dt, hazWind.X, hazWind.Y, 0.0, _lwHazardPosScratch.AsSpan(0, playerCount), _lwHazardOutScratch, out int hazCount);
             for (int i = 0; i < hazCount; i++)
             {
                 ref readonly StrategicAircraftBlastHazard haz = ref _lwHazardOutScratch[i];
@@ -679,6 +684,22 @@ public sealed partial class NetworkServer
                 {
                     LivingWorldCatalogs.ApplyAirframeHazard(
                         _lwPlayersScratch[idx].Sim, haz.NormalizedAirframeDamage, haz.TurbulenceImpulseMs, haz.BlastPosition);
+                }
+            }
+
+            int blastCount = _lwHazards.DrainBlastImpulses(_lwBlastImpulseScratch);
+            for (int i = 0; i < blastCount; i++)
+            {
+                ref readonly StrategicBlastImpulse bi = ref _lwBlastImpulseScratch[i];
+                _lwAaa?.ApplyBlastDamage(bi.Position, bi.RadiusM, bi.EquivalentTntKg);
+                if (_lwRailGraph is not null && _lwRailState is not null)
+                {
+                    _lwRailState.ApplyBlast(_lwRailGraph, bi.Position.X, bi.Position.Y, bi.RadiusM * 0.5, (uint)_simStep);
+                }
+                if (_trafficWorld is not null)
+                {
+                    double dmg01 = DeterministicMath.Clamp(bi.EquivalentTntKg / 180.0, 0.25, 1.0);
+                    _trafficWorld.ApplyAreaDamageLocal(bi.Position.X, bi.Position.Y, bi.RadiusM, dmg01, 0L);
                 }
             }
 
@@ -695,6 +716,7 @@ public sealed partial class NetworkServer
             }
 
             BroadcastDirtyStrategicComponents();
+            SyncInitialStrategicStateToNewPeers(playerCount);
         }
 
         // Broadcast new rail cuts on Channel 2 in MTU-safe chunks.
@@ -813,6 +835,78 @@ public sealed partial class NetworkServer
         if (written == 0) return;
         int bytes = HazardNetProtocol.EncodeStrategicState((uint)_simStep, ++_lwHazardBatchRev, IsGlobe, _lwHazardWireScratch.AsSpan(0, written), _lwCh2Scratch, out _);
         BroadcastLivingWorldBytes(_lwCh2Scratch.AsSpan(0, bytes), LivingWorldChannel2, MultiplayerPeer.TransferModeEnum.Unreliable);
+    }
+
+    private void SyncInitialStrategicStateToNewPeers(int playerCount)
+    {
+        if (_lwHazards is null || _multiplayer is null)
+        {
+            return;
+        }
+
+        for (int p = 0; p < playerCount; p++)
+        {
+            long peerId = _lwPlayerPeerIdsScratch[p];
+            if (!_lwInitialStrategicSent.Add(peerId))
+            {
+                continue;
+            }
+
+            int written = 0;
+            for (int f = 0; f < _lwFacilities.Length; f++)
+            {
+                StrategicFacilitySpec fac = _lwFacilities[f];
+                for (int c = 0; c < fac.Components.Length; c++)
+                {
+                    StrategicComponentStage stage = _lwHazards.GetComponentStage(f, c);
+                    double fireSec = _lwHazards.GetComponentFireTimer(f, c);
+                    bool blevePending = _lwHazards.IsComponentBlevePending(f, c);
+                    if (stage == StrategicComponentStage.Intact && fireSec <= 0.0 && !blevePending)
+                    {
+                        continue;
+                    }
+
+                    byte flags = 0;
+                    if (fireSec > 0.0) flags |= HazardNetProtocol.CompFlagOnFire;
+                    if (blevePending) flags |= HazardNetProtocol.CompFlagBlevePending;
+                    _lwHazardWireScratch[written++] = new StrategicComponentNetEntry(
+                        fac.Id,
+                        (ushort)c,
+                        stage,
+                        HazardNetProtocol.QuantizeUnit01(_lwHazards.GetComponentIntegrity(f, c)),
+                        HazardNetProtocol.QuantizeUnit01(_lwHazards.GetComponentThermalHeat(f, c)),
+                        flags,
+                        (ushort)System.Math.Clamp(fireSec, 0.0, ushort.MaxValue));
+
+                    if (written == _lwHazardWireScratch.Length)
+                    {
+                        int chunkBytes = HazardNetProtocol.EncodeStrategicState(
+                            (uint)_simStep, ++_lwHazardBatchRev, IsGlobe,
+                            _lwHazardWireScratch.AsSpan(0, written), _lwCh2Scratch, out _);
+                        _multiplayer.SendBytes(
+                            _lwCh2Scratch.AsSpan(0, chunkBytes).ToArray(),
+                            (int)peerId,
+                            MultiplayerPeer.TransferModeEnum.Reliable,
+                            LivingWorldChannel2);
+                        _bytesThisSecond += chunkBytes;
+                        written = 0;
+                    }
+                }
+            }
+
+            if (written > 0)
+            {
+                int chunkBytes = HazardNetProtocol.EncodeStrategicState(
+                    (uint)_simStep, ++_lwHazardBatchRev, IsGlobe,
+                    _lwHazardWireScratch.AsSpan(0, written), _lwCh2Scratch, out _);
+                _multiplayer.SendBytes(
+                    _lwCh2Scratch.AsSpan(0, chunkBytes).ToArray(),
+                    (int)peerId,
+                    MultiplayerPeer.TransferModeEnum.Reliable,
+                    LivingWorldChannel2);
+                _bytesThisSecond += chunkBytes;
+            }
+        }
     }
 
     private void SendTrafficWorldPacketToActivePeer(int _, ReadOnlySpan<byte> packet)

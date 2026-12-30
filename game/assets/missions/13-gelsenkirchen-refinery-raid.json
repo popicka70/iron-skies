@@ -1,0 +1,23 @@
+{
+  "id": "13-gelsenkirchen-refinery-raid",
+  "title": "13 - Gelsenkirchen Synthetic Refinery Raid",
+  "theatre": "europe-1944",
+  "aircraft": "b17g",
+  "weather": "clear-summer",
+  "spawn_lat": 51.529,
+  "spawn_lon": 6.965,
+  "altitude_m": 2600.0,
+  "heading_deg": 90.0,
+  "bandits": 2,
+  "escorts": 2,
+  "bomber_count": 0,
+  "strike_targets": 4,
+  "strategic_target_kind": "oil_refinery",
+  "strategic_facility_id": 2004,
+  "time_limit_s": 1800.0,
+  "briefing": "August 1944 Oil Campaign: lead a B-17G strike onto the Gelsenkirchen-Scholven synthetic oil refinery, destroy at least four tank farm or cracking units to raise a smoke column visible across the Ruhr, and return safely.",
+  "objectives": [
+    "StrikeDump",
+    "ReturnToBase"
+  ]
+}

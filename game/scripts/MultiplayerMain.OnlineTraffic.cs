@@ -89,6 +89,7 @@ public sealed partial class MultiplayerMain : Node3D
         _mpVessels.Clear();
         _mpVesselLastPos.Clear();
         _mpLastEntitySeq = 0u;
+        ResetClientStrategicTargets();
         if (_mpOnlineAirMultiMesh is not null)
         {
             MultiMeshBulkUpload.Commit(
@@ -660,6 +661,8 @@ public sealed partial class MultiplayerMain : Node3D
                         EventKind: DetonationEventKind.FuelDeflagration), isEcef: false);
                 break;
         }
+
+        OnClientOnlineTrafficMajorFire(in evt, eastM, northM, altM, domain, archetypeId);
     }
 
     private int AllocateOnlineTrafficSlot(uint actorId32, TrafficDomain domain)

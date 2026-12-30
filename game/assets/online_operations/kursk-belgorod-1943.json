@@ -918,6 +918,30 @@
       "lon": 36.472,
       "ticketValue": 100,
       "sectorId": "kharkiv-poltava-rear"
+    },
+    {
+      "id": "oboyan-soviet-ammo-depot",
+      "name": "Oboyan Voronezh Front Artillery & Bomb Depot",
+      "kind": "strategic_facility",
+      "coalition": "allies",
+      "facilityId": 2024,
+      "aaaSiteId": 1015,
+      "lat": 51.215,
+      "lon": 36.245,
+      "ticketValue": 165,
+      "sectorId": "oboyan-psel-line"
+    },
+    {
+      "id": "tomarovka-axis-ammo-depot",
+      "name": "Tomarovka 4th Panzer Army Ammunition Depot",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 2025,
+      "aaaSiteId": 1016,
+      "lat": 50.655,
+      "lon": 36.245,
+      "ticketValue": 165,
+      "sectorId": "belgorod-salient"
     }
   ],
   "logisticsLinks": [

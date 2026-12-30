@@ -252,4 +252,102 @@ public sealed class StrategicHazardTests
             Assert.Equal(a.GetComponentThermalHeat(0, c), b.GetComponentThermalHeat(0, c));
         }
     }
+
+    [Fact]
+    public void ExpandedFacilitiesIncludeAllTheatreAmmoDepotsAndPloiestiRefineries()
+    {
+        var (_, facilities) = LoadCatalogs();
+        Assert.True(facilities.Count >= 28, $"Expected >= 28 strategic complexes (2001..2028), got {facilities.Count}");
+
+        var all = facilities.Facilities;
+        int ammoDepotCount = 0;
+        bool hasAstraRomana = false;
+        bool hasConcordiaVega = false;
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (all[i].Slug.Contains("ammo-depot", StringComparison.Ordinal)
+                || all[i].Slug.Contains("bomb-depot", StringComparison.Ordinal))
+            {
+                ammoDepotCount++;
+            }
+            if (all[i].Slug == "ploiesti-astra-romana-refinery")
+            {
+                hasAstraRomana = true;
+                Assert.All(all[i].Components, c => Assert.Equal("landmark_zone", c.ShapeKind));
+            }
+            if (all[i].Slug == "ploiesti-concordia-vega-refinery")
+            {
+                hasConcordiaVega = true;
+                Assert.All(all[i].Components, c => Assert.Equal("landmark_zone", c.ShapeKind));
+            }
+        }
+
+        Assert.True(ammoDepotCount >= 13, $"Expected >= 13 theatre ammo depots across European operations, got {ammoDepotCount}");
+        Assert.True(hasAstraRomana);
+        Assert.True(hasConcordiaVega);
+    }
+
+    [Fact]
+    public void WeaponSegmentHit_IgnitesRefineryTankTracksElapsedAndAllocatesZeroBytes()
+    {
+        var (hazards, facilities) = LoadCatalogs();
+        StrategicFacilitySpec refinery = facilities.Facilities[3]; // Gelsenkirchen (2004)
+        var resolver = new StrategicHazardResolver([refinery], [Vec3.Zero], hazards, seed: 55UL);
+
+        // Tank_01 sits at (-75, -28, 0), radius 14 m, height 12 m.
+        var segStart = new Vec3(-110.0, -28.0, 22.0);
+        var segEnd = new Vec3(-65.0, -28.0, 2.0);
+        bool hit = resolver.TryApplyWeaponSegmentHit(
+            segStart, segEnd, caliberMm: 20.0, isIncendiary: true,
+            rawDamage: 500.0, penetrationMmRha: 22.0, out uint hitFac, out int hitComp);
+        Assert.True(hit);
+        Assert.Equal(2004u, hitFac);
+        Assert.Equal(1, hitComp);
+        Assert.Equal(StrategicComponentStage.BurningOrVenting, resolver.GetComponentStage(0, 1));
+
+        Span<StrategicAircraftBlastHazard> ah = stackalloc StrategicAircraftBlastHazard[1];
+        for (int i = 0; i < 10; i++)
+        {
+            resolver.Step(1.0, 0.0, 0.0, 0.0, ReadOnlySpan<Vec3>.Empty, ah, out _);
+        }
+
+        Assert.True(resolver.ActivePlumeCount >= 1);
+        Assert.True(resolver.ActivePlumes[0].ElapsedSeconds >= 9.5);
+        Assert.True(resolver.ActivePlumes[0].FireRadiusM >= 10.0);
+
+        long alloc = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            resolver.TryApplyWeaponSegmentHit(
+                segStart, segEnd, caliberMm: 20.0, isIncendiary: true,
+                rawDamage: 120.0, penetrationMmRha: 22.0, out _, out _);
+        });
+        Assert.Equal(0L, alloc);
+    }
+
+    [Fact]
+    public void FuelTrainConsistTemplate_ProducesMultiTankerConsist()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "game", "assets", "vehicles", "ground_vehicles.json")))
+        {
+            dir = dir.Parent;
+        }
+        Assert.NotNull(dir);
+        var catalog = IronSkies.FlightModel.Vehicles.GroundVehicleCatalog.LoadFromFile(
+            Path.Combine(dir!.FullName, "game", "assets", "vehicles", "trains.json"));
+
+        string[] cars = IronSkies.FlightModel.Traffic.RailConsistTemplates.BuildFuelTrainConsistCars(
+            catalog, isAllied: false);
+
+        Assert.True(cars.Length >= 8);
+        int tankerCount = 0;
+        for (int i = 0; i < cars.Length; i++)
+        {
+            if (cars[i] == "tanker_zas")
+            {
+                tankerCount++;
+            }
+        }
+        Assert.True(tankerCount >= 6, $"Expected >= 6 tanker_zas cars in fuel train consist, got {tankerCount}");
+    }
 }

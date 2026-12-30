@@ -939,6 +939,30 @@
       "lon": -0.7601,
       "ticketValue": 100,
       "sectorId": "southern-england"
+    },
+    {
+      "id": "bayeux-allied-ammo-depot",
+      "name": "Bayeux–Port-en-Bessin Allied Forward Ordnance Depot",
+      "kind": "strategic_facility",
+      "coalition": "allies",
+      "facilityId": 2015,
+      "aaaSiteId": 1012,
+      "lat": 49.288,
+      "lon": -0.718,
+      "ticketValue": 160,
+      "sectorId": "normandy-beachhead"
+    },
+    {
+      "id": "falaise-axis-ammo-depot",
+      "name": "Caen–Falaise Axis Panzer Ammunition Depot",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 2016,
+      "aaaSiteId": 1004,
+      "lat": 49.062,
+      "lon": -0.258,
+      "ticketValue": 160,
+      "sectorId": "caen-sector"
     }
   ],
   "logisticsLinks": [

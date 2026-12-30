@@ -68,6 +68,7 @@ public partial class Main : Node3D
 
         if (_scriptedSession is not null && _scriptedMission is not null)
         {
+            SyncScriptedStrategicMissionTargetStatus();
             int targetsDestroyed = 0;
             for (int i = 0; i < _missionTargets.Count; i++)
             {
@@ -950,6 +951,11 @@ public partial class Main : Node3D
         }
 
         _strikeTrucks.Clear();
+
+        if (TryAddScriptedStrategicMissionTargets(sim))
+        {
+            return;
+        }
 
         if (_scriptedMission is { StrikeTargets: > 0 }
             || (_hasScenarioOverride && _scenario.Id == SingleMissionScenarioId.Strike))

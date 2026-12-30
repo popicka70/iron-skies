@@ -327,6 +327,10 @@ public sealed partial class MultiplayerMain : Node3D
                     StrategicComponentNetEntry e = _mpHazardWireScratch[i];
                     _mpHazardStates[(e.FacilityId, e.ComponentIndex)] = e;
                 }
+                if (count > 0)
+                {
+                    OnClientStrategicStateUpdated();
+                }
 
                 if (batchRev > _mpLastHazardRev)
                 {
@@ -366,6 +370,7 @@ public sealed partial class MultiplayerMain : Node3D
                         evt.Position.X, evt.Position.Y, evt.EquivalentTntKg, evt.Seed);
                 }
             }
+            OnClientStrategicCascadeVisual(in evt);
         }
     }
 }

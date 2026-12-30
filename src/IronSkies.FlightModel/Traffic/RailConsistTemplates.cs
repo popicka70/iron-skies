@@ -14,7 +14,7 @@ public static class RailConsistTemplates
     public static string[] BuildMovingConsistCars(GroundVehicleCatalog catalog, bool isAllied, int variant)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        int v = ((variant % 4) + 4) % 4;
+        int v = ((variant % 5) + 5) % 5;
 
         string? tender = PickFirst(catalog, "tender_br52", "drg_tender_2_2_t26");
         string? box = PickFirst(catalog, "boxcar_g10");
@@ -24,6 +24,11 @@ public static class RailConsistTemplates
         string? coach = PickFirst(catalog, "coach_drg");
         string? ammo = PickFirst(catalog, "ammo_wagon_de", "boxcar_g10");
         string? gun = PickFirst(catalog, "armoured_gun_car_bp42", "armored_gun_car");
+
+        if (v == 4)
+        {
+            return BuildFuelTrainConsistCars(catalog, isAllied);
+        }
 
         string?[] raw;
         if (isAllied)
@@ -50,6 +55,41 @@ public static class RailConsistTemplates
         return CompactIds(raw);
     }
 
+    /// <summary>Dedicated high-value WW2 POL fuel train consist (6–8 tank cars + escort; Spec 0168).</summary>
+    public static string[] BuildFuelTrainConsistCars(GroundVehicleCatalog catalog, bool isAllied)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        string? loco = isAllied
+            ? PickFirst(catalog, "usatc_s160", "lner_a4_wartime", "br52_kriegslok")
+            : PickFirst(catalog, "br52_kriegslok", "br01_express");
+        string? tender = PickFirst(catalog, "tender_br52", "drg_tender_2_2_t26");
+        string? tank = PickFirst(catalog, "tanker_zas", "tankcar_zas");
+        string? flak = PickFirst(catalog, "flak_flatcar_20mm", "flak_flatcar");
+        string? box = PickFirst(catalog, "boxcar_g10");
+        string?[] raw = isAllied
+            ? new[] { loco, tender, box, tank, tank, tank, tank, tank, tank, box }
+            : new[] { loco, tender, flak, tank, tank, tank, tank, tank, tank, tank, flak };
+        return CompactIds(raw);
+    }
+
+    /// <summary>Dedicated WW2 ordnance/ammunition supply train consist (Spec 0168).</summary>
+    public static string[] BuildAmmoTrainConsistCars(GroundVehicleCatalog catalog, bool isAllied)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        string? loco = isAllied
+            ? PickFirst(catalog, "usatc_s160", "lner_a4_wartime", "br52_kriegslok")
+            : PickFirst(catalog, "armoured_loco_bp42", "br52_kriegslok");
+        string? tender = PickFirst(catalog, "tender_br52", "drg_tender_2_2_t26");
+        string? ammo = PickFirst(catalog, "ammo_wagon_de", "boxcar_g10");
+        string? gun = PickFirst(catalog, "armoured_gun_car_bp42", "armored_gun_car");
+        string? flak = PickFirst(catalog, "flak_flatcar_20mm", "flak_flatcar");
+        string? tank = PickFirst(catalog, "tanker_zas", "tankcar_zas");
+        string?[] raw = isAllied
+            ? new[] { loco, tender, ammo, ammo, ammo, tank, ammo, ammo }
+            : new[] { loco, tender, gun, ammo, ammo, tank, ammo, ammo, flak, gun };
+        return CompactIds(raw);
+    }
+
     public static string[] BuildParkedConsistCars(
         GroundVehicleCatalog catalog,
         bool isAllied,
@@ -57,7 +97,7 @@ public static class RailConsistTemplates
         double maxTrackLenM)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        int v = ((variant % 3) + 3) % 3;
+        int v = ((variant % 4) + 4) % 4;
 
         string? tender = PickFirst(catalog, "tender_br52", "drg_tender_2_2_t26");
         string? box = PickFirst(catalog, "boxcar_g10");
@@ -73,12 +113,14 @@ public static class RailConsistTemplates
             {
                 0 => new[] { PickFirst(catalog, "lner_a4_wartime", "usatc_s160", "shunter_steam"), tender, coach, coach, box },
                 1 => new[] { PickFirst(catalog, "shunter_steam", "usatc_s160"), box, flat, tank, box },
+                2 => new[] { PickFirst(catalog, "usatc_s160", "lner_a4_wartime", "shunter_steam"), tender, tank, tank, tank, tank, tank },
                 _ => new[] { PickFirst(catalog, "usatc_s160", "lner_a4_wartime", "shunter_steam"), tender, box, flat, tank },
             }
             : v switch
             {
                 0 => new[] { PickFirst(catalog, "br52_kriegslok", "br01_express"), tender, box, tank, flat },
                 1 => new[] { PickFirst(catalog, "armoured_loco_bp42", "br52_kriegslok"), tender, gun, flak, ammo },
+                2 => new[] { PickFirst(catalog, "br52_kriegslok", "br01_express"), tender, tank, tank, tank, tank, tank, flak },
                 _ => new[] { PickFirst(catalog, "br01_express", "br52_kriegslok"), tender, coach, coach, box },
             };
 

@@ -853,6 +853,30 @@
       "lon": 1.4008,
       "ticketValue": 100,
       "sectorId": "east-anglia-bomber-hub"
+    },
+    {
+      "id": "wesel-rhine-ammo-depot",
+      "name": "Wesel–Rhine Wehrmacht Ammunition Depot",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 2018,
+      "aaaSiteId": 1007,
+      "lat": 51.662,
+      "lon": 6.645,
+      "ticketValue": 180,
+      "sectorId": "rhine-flak-belt"
+    },
+    {
+      "id": "thetford-allied-bomb-depot",
+      "name": "Thetford–East Anglia 8th AF & RAF Bomb Depot",
+      "kind": "strategic_facility",
+      "coalition": "allies",
+      "facilityId": 2028,
+      "aaaSiteId": 0,
+      "lat": 52.385,
+      "lon": 0.725,
+      "ticketValue": 180,
+      "sectorId": "east-anglia-bomber-hub"
     }
   ]
 }

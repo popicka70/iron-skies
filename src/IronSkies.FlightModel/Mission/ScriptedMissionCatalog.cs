@@ -72,6 +72,14 @@ public sealed class ScriptedMissionDefinition
     [JsonPropertyName("strike_targets")]
     public int StrikeTargets { get; set; }
 
+    [JsonPropertyName("strategic_target_kind")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public string? StrategicTargetKind { get; set; }
+
+    [JsonPropertyName("strategic_facility_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int StrategicFacilityId { get; set; }
+
     [JsonPropertyName("time_limit_s")]
     public double TimeLimitS { get; set; } = 900.0;
 
@@ -100,6 +108,8 @@ public sealed class ScriptedMissionDefinition
         Escorts = Escorts,
         BomberCount = BomberCount,
         StrikeTargets = StrikeTargets,
+        StrategicTargetKind = StrategicTargetKind,
+        StrategicFacilityId = StrategicFacilityId,
         TimeLimitS = TimeLimitS,
         Briefing = Briefing,
         Objectives = new List<ScriptedObjectiveKind>(Objectives),
@@ -349,6 +359,17 @@ public static class ScriptedMissionCatalog
         if (!double.IsFinite(mission.TimeLimitS) || mission.TimeLimitS < 0.0 || mission.TimeLimitS > MaxTimeLimitSeconds)
         {
             errors.Add($"time_limit_s must be finite in [0, {MaxTimeLimitSeconds:0}].");
+        }
+
+        if (mission.StrategicFacilityId < 0)
+        {
+            errors.Add("strategic_facility_id must be >= 0.");
+        }
+
+        if (!string.IsNullOrEmpty(mission.StrategicTargetKind)
+            && mission.StrategicTargetKind is not ("ammo_depot" or "oil_refinery" or "fuel_train"))
+        {
+            errors.Add($"Unsupported strategic_target_kind '{mission.StrategicTargetKind}'.");
         }
 
         if (string.IsNullOrWhiteSpace(mission.Briefing))

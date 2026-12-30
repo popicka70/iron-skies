@@ -64,7 +64,9 @@ public readonly record struct StrategicPlumeAnchor(
     double TargetHeightM,
     double RemainingSeconds,
     double Intensity01,
-    uint Seed);
+    uint Seed,
+    double ElapsedSeconds = 0.0,
+    double FireRadiusM = 14.0);
 
 /// <summary>
 /// Standalone zero-allocation strategic hazard and cascade resolver paired alongside
@@ -93,6 +95,7 @@ public sealed class StrategicHazardResolver
         public double Integrity01;
         public double ThermalHeat01;
         public double FireTimerSec;
+        public double FireElapsedSec;
         public double BleveCountdownSec;
         public bool BleveScheduled;
         public StrategicComponentStage Stage;
@@ -190,6 +193,7 @@ public sealed class StrategicHazardResolver
                     Integrity01 = 1.0,
                     ThermalHeat01 = 0.0,
                     FireTimerSec = 0.0,
+                    FireElapsedSec = 0.0,
                     BleveCountdownSec = 0.0,
                     BleveScheduled = false,
                     Stage = StrategicComponentStage.Intact,
@@ -243,6 +247,118 @@ public sealed class StrategicHazardResolver
 
     public double GetComponentFireTimer(int facilityIndex, int componentIndex) =>
         _components[_facilities[facilityIndex].ComponentOffset + componentIndex].FireTimerSec;
+
+    public double GetComponentFireElapsed(int facilityIndex, int componentIndex) =>
+        _components[_facilities[facilityIndex].ComponentOffset + componentIndex].FireElapsedSec;
+
+    public uint GetFacilityId(int facilityIndex) => _facilities[facilityIndex].FacilityId;
+
+    public int GetFacilityComponentCount(int facilityIndex) => _facilities[facilityIndex].ComponentCount;
+
+    public Vec3 GetComponentPosition(int facilityIndex, int componentIndex) =>
+        _components[_facilities[facilityIndex].ComponentOffset + componentIndex].Position;
+
+    public double GetComponentRadius(int facilityIndex, int componentIndex) =>
+        _components[_facilities[facilityIndex].ComponentOffset + componentIndex].RadiusM;
+
+    public double GetComponentHeight(int facilityIndex, int componentIndex) =>
+        _components[_facilities[facilityIndex].ComponentOffset + componentIndex].HeightM;
+
+    /// <summary>
+    /// Sweeps a projectile segment against all active strategic facility components and applies
+    /// cannon/MG incendiary damage to the first intersected component whose profile permits it
+    /// (<c>AllowCannonIncendiary</c>, <c>&gt;= 12.7 mm</c>; bunkers and civil buildings unaffected).
+    /// Zero allocations.
+    /// </summary>
+    public bool TryApplyWeaponSegmentHit(
+        Vec3 segStartEnu,
+        Vec3 segEndEnu,
+        double caliberMm,
+        bool isIncendiary,
+        double rawDamage,
+        double penetrationMmRha,
+        out uint hitFacilityId,
+        out int hitComponentIndex)
+    {
+        hitFacilityId = 0;
+        hitComponentIndex = -1;
+        if (caliberMm < 12.7 || !isIncendiary || rawDamage <= 0.0)
+        {
+            return false;
+        }
+
+        Vec3 d = segEndEnu - segStartEnu;
+        double segLenSq = d.LengthSquared;
+        if (segLenSq <= 1e-9)
+        {
+            return false;
+        }
+
+        double bestT = 2.0;
+        int bestFac = -1;
+        int bestFlat = -1;
+
+        for (int f = 0; f < _facilities.Length; f++)
+        {
+            ref readonly RuntimeFacility fac = ref _facilities[f];
+            for (int c = 0; c < fac.ComponentCount; c++)
+            {
+                int flat = fac.ComponentOffset + c;
+                ref readonly RuntimeComponent comp = ref _components[flat];
+                if (comp.Stage == StrategicComponentStage.CatastrophicDestroyed || !comp.Profile.AllowCannonIncendiary)
+                {
+                    continue;
+                }
+
+                // Vertical cylinder approximation centered on component footprint.
+                Vec3 rel = comp.Position - segStartEnu;
+                double t = DeterministicMath.Clamp(
+                    (rel.X * d.X + rel.Y * d.Y + (rel.Z + comp.HeightM * 0.5) * d.Z) / segLenSq,
+                    0.0,
+                    1.0);
+                double px = segStartEnu.X + d.X * t;
+                double py = segStartEnu.Y + d.Y * t;
+                double pz = segStartEnu.Z + d.Z * t;
+                double dx = px - comp.Position.X;
+                double dy = py - comp.Position.Y;
+                double rad = DeterministicMath.Max(4.0, comp.RadiusM);
+                if (dx * dx + dy * dy > rad * rad)
+                {
+                    continue;
+                }
+
+                if (pz < comp.Position.Z - 2.0 || pz > comp.Position.Z + comp.HeightM + 2.5)
+                {
+                    continue;
+                }
+
+                if (t < bestT)
+                {
+                    bestT = t;
+                    bestFac = f;
+                    bestFlat = flat;
+                }
+            }
+        }
+
+        if (bestFlat < 0)
+        {
+            return false;
+        }
+
+        ref RuntimeComponent hit = ref _components[bestFlat];
+        double eff = HazardPropertyCatalog.EvaluateWeaponEffectiveness(
+            hit.Profile, isCannonOrMg: true, caliberMm, isIncendiary, penetrationMmRha, 0.0, out bool ignite);
+        if (eff <= 0.0)
+        {
+            return false;
+        }
+
+        ApplyDamageCore(ref hit, bestFac, rawDamage * eff, ignite, cascadeDepth: 0);
+        hitFacilityId = hit.FacilityId;
+        hitComponentIndex = hit.ComponentIndex;
+        return true;
+    }
 
     public bool IsComponentDirty(int facilityIndex, int componentIndex) =>
         _components[_facilities[facilityIndex].ComponentOffset + componentIndex].Dirty;
@@ -377,6 +493,7 @@ public sealed class StrategicHazardResolver
                 if (src.FireTimerSec > 0.0)
                 {
                     src.FireTimerSec = DeterministicMath.Max(0.0, src.FireTimerSec - dt);
+                    src.FireElapsedSec += dt;
                     anyBurning = true;
                 }
 
@@ -800,7 +917,9 @@ public sealed class StrategicHazardResolver
                 comp.Profile.PlumeHeightM,
                 comp.FireTimerSec,
                 intensity,
-                comp.Seed);
+                comp.Seed,
+                comp.FireElapsedSec,
+                DeterministicMath.Max(8.0, comp.RadiusM));
         }
     }
 

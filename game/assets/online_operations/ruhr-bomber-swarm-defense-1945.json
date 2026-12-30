@@ -797,6 +797,30 @@
       "lon": 5.3744,
       "ticketValue": 100,
       "sectorId": "brabant-allied-hub"
+    },
+    {
+      "id": "wesel-rhine-ammo-depot",
+      "name": "Wesel–Rhine Wehrmacht Ammunition Depot",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 2018,
+      "aaaSiteId": 1007,
+      "lat": 51.662,
+      "lon": 6.645,
+      "ticketValue": 170,
+      "sectorId": "rhine-arnhem-cologne"
+    },
+    {
+      "id": "eindhoven-allied-ammo-depot",
+      "name": "Brabant–Eindhoven 2nd TAF Forward Ammo Dump",
+      "kind": "strategic_facility",
+      "coalition": "allies",
+      "facilityId": 2019,
+      "aaaSiteId": 1019,
+      "lat": 51.425,
+      "lon": 5.442,
+      "ticketValue": 170,
+      "sectorId": "maas-rhine-bridgehead"
     }
   ]
 }

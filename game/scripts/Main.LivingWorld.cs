@@ -695,6 +695,7 @@ public partial class Main : Node3D
         }
 
         // 5. Strategic hazard cascades, secondary detonations & aircraft blast impulses.
+        DrainLivingWorldVehicleAndTrainHazards();
         if (_strategicResolver is not null)
         {
             double wet = _sessionDamageResolver?.SurfaceWetness01 ?? 0.0;
@@ -726,6 +727,7 @@ public partial class Main : Node3D
                 ref readonly StrategicCascadeRecord cr = ref _stratCascadeScratch[i];
                 _strategicFacilityKit?.NotifyStrategicCascade(
                     cr.Kind, cr.Position.X, cr.Position.Y, cr.Position.Z, cr.EquivalentTntKg);
+                NotifyStrategicCascadePlumeSurge(in cr);
             }
 
             int impCount = _strategicResolver.DrainBlastImpulses(_stratImpulseScratch);
@@ -951,13 +953,15 @@ public partial class Main : Node3D
             _maritimeVesselRenderer.SyncVessels(_vessels, maritimeAlpha, visualDt);
         }
 
-        // Smooth 60-160 FPS update of real cordite flak puffs, daylight muzzle flashes, and curving ballistic tracers.
+        // Smooth 60-160 FPS update of real cordite flak puffs, daylight muzzle flashes, curving tracers,
+        // and developing wind-advected strategic fire & smoke plumes (Spec 0168).
         _flakBurstPoolFx?.UpdateFx(delta);
         if (_aaaBallisticVisuals is not null)
         {
             double aaaExtrap = Math.Clamp(_livingWorldAccumSec + subTickFraction * PhysicsDt, 0.0, LivingWorldSubStepSec);
             _aaaBallisticVisuals.UpdateFx(delta, _aaaModel, aaaExtrap);
         }
+        UpdateStrategicPlumesPerFrame(delta);
 
         StepAirTypePreload();
 
@@ -1069,11 +1073,6 @@ public partial class Main : Node3D
 
             _strategicFacilityKit.UpdateComponents(_stratRenderScratch.AsSpan(0, written));
         }
-
-        if (_strategicPlumeRenderer is not null && _strategicResolver is not null)
-        {
-            _strategicPlumeRenderer.UpdatePlumes(_strategicResolver.ActivePlumes, _livingWorldSimTimeSec);
-        }
     }
 
     private static Vec3 ResolveSiteLocalPosition(AaaSiteSpec site, GlobeNavigation nav)
@@ -1108,6 +1107,7 @@ public partial class Main : Node3D
         _flakBurstPoolFx?.ResetAll();
         _aaaBallisticVisuals?.ResetAll();
         _aaaAudio?.ResetAll();
+        _strategicPlumeRenderer?.ResetAll();
 
         bool hasStaged = IsStagedRoadShowcase() || IsStagedTrainShowcase() || IsStagedMaritimeShowcase();
         if (!hasStaged)
