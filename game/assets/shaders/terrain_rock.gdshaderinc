@@ -170,7 +170,7 @@ void sample_triplanar_rock_arr(
 				? textureGrad(rock_cliff_normal_arr, vec3(uv, layer), du, dv).rg
 				: textureGrad(rock_cliff_normal_tex, uv, du, dv).rg) * 2.0 - 1.0;
 			if (rotate_37) t = ROT37_T * t;
-			pert_out += vec3(0.0, t.y, t.x * (n_base.x >= 0.0 ? 1.0 : -1.0)) * w.x;
+			pert_out += vec3(0.0, t.y, t.x) * w.x;
 		}
 	}
 	if (w.y > 0.025) {
@@ -214,7 +214,7 @@ void sample_triplanar_rock_arr(
 				? textureGrad(rock_cliff_normal_arr, vec3(uv, layer), du, dv).rg
 				: textureGrad(rock_cliff_normal_tex, uv, du, dv).rg) * 2.0 - 1.0;
 			if (rotate_37) t = ROT37_T * t;
-			pert_out += vec3(t.x * (n_base.z >= 0.0 ? 1.0 : -1.0), t.y, 0.0) * w.z;
+			pert_out += vec3(t.x, t.y, 0.0) * w.z;
 		}
 	}
 }
@@ -227,7 +227,7 @@ vec3 sample_triplanar_mega_normal(
 		vec2 t = (rock_atlas_enabled > 0.5
 			? textureGrad(rock_cliff_normal_arr, vec3(pos.zy * scale, layer), dpx.zy * scale, dpy.zy * scale).rg
 			: textureGrad(rock_cliff_normal_tex, pos.zy * scale, dpx.zy * scale, dpy.zy * scale).rg) * 2.0 - 1.0;
-		pert += vec3(0.0, t.y, t.x * (n_base.x >= 0.0 ? 1.0 : -1.0)) * w.x;
+		pert += vec3(0.0, t.y, t.x) * w.x;
 	}
 	if (w.y > 0.04) {
 		vec2 t = (rock_atlas_enabled > 0.5
@@ -239,7 +239,7 @@ vec3 sample_triplanar_mega_normal(
 		vec2 t = (rock_atlas_enabled > 0.5
 			? textureGrad(rock_cliff_normal_arr, vec3(pos.xy * scale, layer), dpx.xy * scale, dpy.xy * scale).rg
 			: textureGrad(rock_cliff_normal_tex, pos.xy * scale, dpx.xy * scale, dpy.xy * scale).rg) * 2.0 - 1.0;
-		pert += vec3(t.x * (n_base.z >= 0.0 ? 1.0 : -1.0), t.y, 0.0) * w.z;
+		pert += vec3(t.x, t.y, 0.0) * w.z;
 	}
 	return pert;
 }
@@ -249,11 +249,10 @@ vec3 sample_triplanar_mega_normal(
 // into direct_sun so Ultra normal-roughness pre-pass drops it automatically).
 void sample_close_cliff_pom(
 	float layer, vec3 rock_pos, vec3 rpx, vec3 rpy, vec3 n_w, vec3 view_ws,
-	float pom_fade, float close_fade, out vec4 close_det, out vec3 close_nrm, out float self_shadow
+	float pom_fade, out vec4 close_det, out vec3 close_nrm, out float self_shadow
 ) {
 	const float S_CLOSE = 1.0 / 12.0;
 	bool use_zy = abs(n_w.x) >= abs(n_w.z);
-	float sign_u = use_zy ? (n_w.x >= 0.0 ? 1.0 : -1.0) : (n_w.z >= 0.0 ? 1.0 : -1.0);
 
 	vec2 uv0 = (use_zy ? rock_pos.zy : rock_pos.xy) * S_CLOSE;
 	vec2 du = (use_zy ? rpx.zy : rpx.xy) * S_CLOSE;
@@ -263,7 +262,8 @@ void sample_close_cliff_pom(
 	self_shadow = 1.0;
 
 	if (pom_fade > 0.01 && rock_pom_enabled > 0.5 && rock_atlas_enabled > 0.5) {
-		vec3 t_u = use_zy ? vec3(0.0, 0.0, sign_u) : vec3(sign_u, 0.0, 0.0);
+		// Unflipped ZY / XY projection: +u is always +Z (on ZY) or +X (on XY), +v is always +Y.
+		vec3 t_u = use_zy ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
 		vec3 t_v = vec3(0.0, 1.0, 0.0);
 		float v_n = max(abs(dot(view_ws, n_w)), 0.34);
 		vec2 p_dir = vec2(dot(view_ws, t_u), dot(view_ws, t_v)) / v_n;
@@ -299,17 +299,12 @@ void sample_close_cliff_pom(
 	if (rock_atlas_enabled > 0.5) {
 		close_det = textureGrad(rock_cliff_detail_arr, vec3(uv_use, layer), du, dv);
 		vec2 t = textureGrad(rock_cliff_normal_arr, vec3(uv_use, layer), du, dv).rg * 2.0 - 1.0;
-		close_nrm = use_zy
-			? vec3(0.0, t.y, t.x * sign_u)
-			: vec3(t.x * sign_u, t.y, 0.0);
+		close_nrm = use_zy ? vec3(0.0, t.y, t.x) : vec3(t.x, t.y, 0.0);
 	} else {
 		close_det = textureGrad(rock_cliff_detail_tex, uv_use, du, dv);
 		vec2 t = textureGrad(rock_cliff_normal_tex, uv_use, du, dv).rg * 2.0 - 1.0;
-		close_nrm = use_zy
-			? vec3(0.0, t.y, t.x * sign_u)
-			: vec3(t.x * sign_u, t.y, 0.0);
+		close_nrm = use_zy ? vec3(0.0, t.y, t.x) : vec3(t.x, t.y, 0.0);
 	}
-	close_nrm *= close_fade;
 }
 
 // Shear-free down-slope chute-aligned scree sampling (V = elev_m runs strictly downhill
@@ -520,8 +515,9 @@ void apply_terrain_rock_and_cliffs(
 	// In Iron Skies, Z = -North -> north-facing slope has n_w.z < 0 -> -n_w.z > 0 -> +250 m lowers snowline.
 	float aspect_offset_m = clamp(-n_w.z, -1.0, 1.0) * 260.0 * smoothstep(0.14, 0.52, effective_sin_slope);
 	float couloir_offset_m = clamp(-ridge_convexity, -0.5, 1.0) * 210.0;
-	float wx_height = ground_height(p_world_pos);
-	float seasonal_old = old_snow(wx_height, p_ragged_base_m + aspect_offset_m + couloir_offset_m);
+	// Use exact pre-curvature orthometric elevation p_elev_m so flat-mode curvature drop past 18.5 km
+	// never melts distant Alpine summit snowcaps.
+	float seasonal_old = old_snow(p_elev_m, p_ragged_base_m + aspect_offset_m + couloir_offset_m);
 	float fresh_snow = p_weather_fresh.z;
 	float raw_wx_snow = max(fresh_snow, seasonal_old);
 
@@ -662,7 +658,7 @@ void apply_terrain_rock_and_cliffs(
 				float pom_shadow = 1.0;
 				vec3 view_ws = normalize(p_cam_pos - p_world_pos);
 				sample_close_cliff_pom(layer0, rock_pos_w, rpx, rpy, n_w, view_ws,
-					pom_fade * rock_w, close_fade, c_det, n_pert_close, pom_shadow);
+					pom_fade * rock_w, c_det, n_pert_close, pom_shadow);
 				det = vec4(
 					mix(det.rgb, 0.56 * det.rgb + 0.44 * c_det.rgb, close_fade * 0.85),
 					max(det.a, c_det.a * close_fade * 0.70));

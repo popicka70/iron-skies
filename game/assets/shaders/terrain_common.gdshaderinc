@@ -156,9 +156,7 @@ varying vec2 source_pos;
 varying vec2 geographic_pos;
 varying vec3 world_normal;
 varying vec4 v_mountain_vtx;
-#ifdef TERRAIN_ROCK_SURFACE
 varying float elev_m;
-#endif
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -340,7 +338,7 @@ void sample_triplanar_rock(
         vec2 dvx = dpy.zy * scale;
         det_out += textureGrad(det_tex, uvx, dux, dvx) * w.x;
         vec2 t = textureGrad(nrm_tex, uvx, dux, dvx).rg * 2.0 - 1.0;
-        pert_out += vec3(0.0, t.y, t.x * (n_base.x >= 0.0 ? 1.0 : -1.0)) * w.x;
+        pert_out += vec3(0.0, t.y, t.x) * w.x;
     }
     if (w.y > 0.025) {
         vec2 uvy = pos.xz * scale;
@@ -356,7 +354,7 @@ void sample_triplanar_rock(
         vec2 dvz = dpy.xy * scale;
         det_out += textureGrad(det_tex, uvz, duz, dvz) * w.z;
         vec2 t = textureGrad(nrm_tex, uvz, duz, dvz).rg * 2.0 - 1.0;
-        pert_out += vec3(t.x * (n_base.z >= 0.0 ? 1.0 : -1.0), t.y, 0.0) * w.z;
+        pert_out += vec3(t.x, t.y, 0.0) * w.z;
     }
 }
 
@@ -378,12 +376,11 @@ void vertex() {
         NORMAL = normalize(NORMAL + CUSTOM1.xyz * m);
         world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     }
-#ifdef TERRAIN_ROCK_SURFACE
-    // Orthometric elevation MSL before visual curvature drop (flat and --globe invariant).
+    // Orthometric elevation MSL before visual curvature drop (flat and --globe invariant,
+    // shared by both rock and lowland terrain for sea_elev_gate and distant old_snow).
     elev_m = globe_grid.z > 0.5
         ? world.y + dot(world, world) / (2.0 * EARTH_RADIUS)
         : world.y;
-#endif
     if (curvature > 0.0) {
         vec2 delta = world.xz - CAMERA_POSITION_WORLD.xz;
         float distance = length(delta);
@@ -769,10 +766,7 @@ void fragment() {
     vec3 water_up_w = globe_grid.z > 0.5
         ? normalize(vec3(world_pos.x / EARTH_RADIUS, 1.0, world_pos.z / EARTH_RADIUS))
         : vec3(0.0, 1.0, 0.0);
-    float water_elev_m = globe_grid.z > 0.5
-        ? world_pos.y + dot(world_pos, world_pos) / (2.0 * EARTH_RADIUS)
-        : world_pos.y;
-    float sea_elev_gate = (1.0 - smoothstep(1.0, 3.5, water_elev_m))
+    float sea_elev_gate = (1.0 - smoothstep(1.0, 3.5, elev_m))
         * smoothstep(0.84, 0.96, dot(water_nw, water_up_w));
     water = max(water * (1.0 - mask_land) * sea_elev_gate, mask_water * sea_elev_gate);
     albedo = mix(albedo, albedo * vec3(0.30, 0.55, 0.75), water * 0.75);
@@ -911,9 +905,7 @@ void fragment() {
                 // so horizontal textures never stretch vertically down sheer fjord/alpine faces.
                 float gd_slope_fade = 1.0 - smoothstep(0.45, 0.70, gd_sin_slope);
                 if (gd_slope_fade > 0.005) {
-                float gd_elev_m = globe_grid.z > 0.5
-                    ? world_pos.y + dot(world_pos, world_pos) / (2.0 * EARTH_RADIUS)
-                    : world_pos.y;
+                float gd_elev_m = elev_m;
                 // geographic_pos.y is -latitude in --globe mode (GlobeRender.cs); negate to get +latitude.
                 float gd_lat = geo_photo
                     ? -geographic_pos.y
@@ -1414,7 +1406,7 @@ void fragment() {
     float weather_puddles = wx_fresh.y;
     float ground_snow = snow_handled > 0.5
         ? 0.0
-        : max(wx_fresh.z, old_snow(ground_height(world_pos), ragged_base_m));
+        : max(wx_fresh.z, old_snow(elev_m, ragged_base_m));
     if (weather_wetness > 0.001 || ground_snow > 0.001) {
         vec3 wx_nw = normalize(world_normal);
         vec3 wx_up = globe_grid.z > 0.5
