@@ -5,10 +5,6 @@ namespace IronSkies.FlightModel.Aircraft;
 
 public sealed partial class AircraftSimulator
 {
-    private double _latchedThrottle;
-    private double _latchedRadiator = 0.5;
-    private double _latchedMixture = 0.8;
-
     private const double MaxWreckSinkMs = 50.0;
     private double _wreckSinkMs;
     private uint _lastProcessedDetachedMask;
@@ -187,64 +183,6 @@ public sealed partial class AircraftSimulator
         return mask;
     }
 
-    private void ApplyDamageEquipmentControls(ref Controls c, out bool hydraulicsFailed, out bool engineControlsStuck)
-    {
-        if (AirframeDamage.IsIntact)
-        {
-            _latchedThrottle = c.Throttle;
-            _latchedRadiator = c.Radiator;
-            _latchedMixture = c.Mixture;
-            hydraulicsFailed = false;
-            engineControlsStuck = false;
-            return;
-        }
-
-        hydraulicsFailed = AirframeDamage.IsEquipmentFailed(EquipmentFailureFlags.Hydraulics);
-        if (hydraulicsFailed)
-        {
-            SetGearHydraulicsIntegrity(0.0);
-        }
-
-        engineControlsStuck = AirframeDamage.IsEquipmentFailed(EquipmentFailureFlags.EngineControls);
-        if (engineControlsStuck)
-        {
-            c = c with
-            {
-                Throttle = _latchedThrottle,
-                Radiator = _latchedRadiator,
-                Mixture = _latchedMixture,
-            };
-        }
-        else
-        {
-            _latchedThrottle = c.Throttle;
-            _latchedRadiator = c.Radiator;
-            _latchedMixture = c.Mixture;
-        }
-
-        if (AllowIrreversibleStructuralFailure && AirframeDamage.IsEquipmentFailed(EquipmentFailureFlags.ControlCables))
-        {
-            if (!AirframeDamage.IsDetached(AirframePartId.ElevatorL)
-                && !AirframeDamage.IsJammed(AirframePartId.ElevatorL)
-                && !AirframeDamage.IsFreeFloating(AirframePartId.ElevatorL))
-            {
-                AirframeDamage.JamPart(AirframePartId.ElevatorL, DeterministicMath.Clamp(c.Elevator, -0.5, 0.5));
-            }
-            if (!AirframeDamage.IsDetached(AirframePartId.ElevatorR)
-                && !AirframeDamage.IsJammed(AirframePartId.ElevatorR)
-                && !AirframeDamage.IsFreeFloating(AirframePartId.ElevatorR))
-            {
-                AirframeDamage.JamPart(AirframePartId.ElevatorR, DeterministicMath.Clamp(c.Elevator, -0.5, 0.5));
-            }
-            if (!AirframeDamage.IsDetached(AirframePartId.Rudder)
-                && !AirframeDamage.IsJammed(AirframePartId.Rudder)
-                && !AirframeDamage.IsFreeFloating(AirframePartId.Rudder))
-            {
-                AirframeDamage.SetFreeFloating(AirframePartId.Rudder);
-            }
-        }
-    }
-
     /// <summary>
     /// Drops a wreck that stopped against a wall or in the treetops straight down to the ground.
     /// Terrain and water impacts already rest on the surface and stay where they are.
@@ -290,29 +228,4 @@ public sealed partial class AircraftSimulator
         && !_engineConfigs[engineIndex].IsDirectThrust
         && (uint)engineIndex < AirframeDamageState.MaxEngines
         && AirframeDamage.IsDetached((AirframePartId)((int)AirframePartId.Propeller0 + engineIndex));
-
-    private void EvaluateControlSurface(
-        AirframePartId part, double command, out double deflection, out double extraDragCd)
-    {
-        if (AirframeDamage.IsDetached(part))
-        {
-            deflection = 0.0;
-            extraDragCd = 0.0025;
-        }
-        else if (AirframeDamage.IsFreeFloating(part))
-        {
-            deflection = 0.08 * DeterministicMath.Sin(_simTime * 19.0 + (int)part * 1.7);
-            extraDragCd = 0.0012;
-        }
-        else if (AirframeDamage.IsJammed(part))
-        {
-            deflection = AirframeDamage.JammedDeflection(part) * AirframeDamage.GetIntegrity(part);
-            extraDragCd = 0.0015 * DeterministicMath.Abs(deflection);
-        }
-        else
-        {
-            deflection = command * AirframeDamage.GetIntegrity(part);
-            extraDragCd = 0.0;
-        }
-    }
 }
