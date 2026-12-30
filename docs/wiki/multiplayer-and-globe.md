@@ -25,6 +25,7 @@ related_adrs:
   - "0062"
   - "0063"
   - "0066"
+  - "0068"
 related_specs:
   - "0018"
   - "0021"
@@ -54,6 +55,7 @@ related_specs:
   - "0143"
   - "0144"
   - "0147"
+  - "0160"
 ---
 
 # Multiplayer & Round-Earth (`--globe`) Boundary
@@ -75,7 +77,7 @@ Rules for authoritative client/server simulation, WGS84 ECEF tangent transforms,
 
 - **MP feature parity (`C`, `F1/F2/F5`, HUD, crosshair, OpenTrack):** Owner expects identical cockpit ergonomics, eye datums, crosshair rules (`ShouldShowFallbackCrosshair`), settings menus, and OpenTrack support in multiplayer as in single-player.
 - **North Africa & Europe `--globe` expansion (spec 0025):** `--globe` automatically activates for North Africa starts and long continental flights (`europe-1944`), using geodetic terrain/imagery tiles and WGS84 surface curvature (`--globe-terrain-check` verifies placement).
-- **Authoritative 32-part airframe damage (`TypeAirframeDamage = 29`, `ADR-0020`):** Event-driven 42-byte reliable wire frames replicate `AirframeDamageState` masks, 4-bit part integrities, pilot state, and fluid leaks whenever `Revision` changes. Remote MP clients set `AllowIrreversibleStructuralFailure = false` and sync `Part_*`/`Stub_*` + pooled debris from server frames.
+- **Authoritative 32-part airframe damage (`TypeAirframeDamage = 29`, `ADR-0020`) & extended damage sync (`TypeAirframeDamageExt = 56`, [ADR-0068](../adr/0068-damage-coupled-flight-dynamics-systems-and-fire.md), [Spec 0160](../specs/0160-damage-multiplayer-sync-blasts-visuals-audio-and-ai.md)):** `TypeAirframeDamage = 29` stays fixed at `44 B` (`<= 45 B` ADR-0020 cap, keeping `NetProtocol.cs` byte-identical at `1,801 / 1,801`), while standalone `DamageExtNetProtocol.cs` adds dirty-flagged `TypeAirframeDamageExt = 56` (`<= 28 B` max: jammed control deflections, thermal wear & leak rates, 7-slot fire classes/continuous intensities, L/R spar temp & fatigue, tank fuel fractions, dead cylinders, windscreen oil, and extinguisher charges) plus `TypeInputSystems = 57` (`10 B`: tank selector/crossfeed, per-engine shutoff/feather, extinguisher triggers). Damage traffic moves off Channel 0 HoL (`TypeAirframeDamage` on Ch2 reliable, `TypeAirframeDamageExt` on Ch1 unreliable) with distance relevance culling, per-tick coalescing (`<= 1.5 KB/s` combined in 64-player combat), and quantized 4-bit fluid-nibble dirty tracking in `AirframeDamageState.TickSystems`. `MultiplayerMain.Reconciliation.cs` wraps replay sub-steps in a zero-alloc damage/propulsion/fuel snapshot-and-restore so packet corrections never double-step leaks, fires, or thermal wear. Remote MP clients keep `AllowIrreversibleStructuralFailure = false` and sync `Part_*`/`Stub_*` + pooled debris from server frames.
 - **Wrecks after a respawn (spec 0071):** the server swaps a dead player's simulator after 5 s, so clients own the wreck from then on (`MultiplayerMain.Wrecks.cs`). The respawn shows up either as a damage frame with `Revision == 0` or as the first snapshot with health above 0; handle both orders.
 - **Snapshots carry velocity and body rates only for the receiver itself:** `remote.Current.Velocity` is always zero. Use `remote.Motion` (`RemoteMotionEstimator`).
 - **Never block the client's main thread after it connects:** the server already flies its aircraft and drops it when it stays silent. Stream spawn content (`_structures.SetFocus` without `immediate`); the server allows 30 s until the first control input (`NetworkServer.Peers.cs`), then ENet's 5 s minimum.
