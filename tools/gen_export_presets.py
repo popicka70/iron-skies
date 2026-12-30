@@ -75,6 +75,8 @@ COMMON_DATA_INCLUDE = (
     "assets/structures/strategic_facilities.json",
     "assets/terrain/cliffs/coastal_cliffs.json",
     "assets/terrain/cliffs/LICENSE",
+    "assets/terrain/rock/mountain_lithology.json",
+    "assets/terrain/rock/LICENSE",
     "assets/traffic/*.json",
     "assets/traffic/maritime_ports.json",
     "assets/traffic/*.isrd",
