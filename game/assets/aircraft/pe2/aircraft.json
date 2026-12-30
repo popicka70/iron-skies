@@ -33,6 +33,7 @@
   "clAileronPerRad": 0.044,
   "clP": -0.76,
   "cnBetaPerRad": 0.145,
+  "finCount": 2,
   "cnRudderPerRad": 0.062,
   "cnR": -0.40,
   "ixxKgM2": 29500.0,

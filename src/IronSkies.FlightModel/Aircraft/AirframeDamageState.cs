@@ -79,7 +79,9 @@ public sealed partial class AirframeDamageState
                 finVolumes++;
             }
         }
-        _finCount = finVolumes >= 2 ? 2 : 1;
+        _finCount = definition.FinCount > 0
+            ? (definition.FinCount >= 2 ? 2 : 1)
+            : (finVolumes >= 2 ? 2 : 1);
 
         if (definition.FuelTanks is { Length: > 0 } tanks && definition.FuelMassKg > 0.0)
         {

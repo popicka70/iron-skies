@@ -632,8 +632,11 @@ public sealed partial class AircraftSimulator
 
         // 3. Decomposed directional stability (no 0.15 floor; twin-fin 1-of-2 survival) + differential-drag yaw.
         double cnbFus = ResolveCnbFuselage(d);
+        bool isFinless = cnbFus > 0.0;
         double effectiveCnBeta = cnbFus + fV * fFreeR * (d.CnBetaPerRad - cnbFus);
-        double effectiveCnR = d.CnR * (0.18 + 0.82 * fV);
+        double effectiveCnR = isFinless
+            ? d.CnR * (0.18 + 0.82 * wingAvgArea)
+            : d.CnR * (0.18 + 0.82 * fV);
         double betaStab = DeterministicMath.Sin(beta) * DeterministicMath.Cos(beta);
 
         yawCoef = effectiveCnBeta * betaStab
@@ -699,7 +702,7 @@ public sealed partial class AircraftSimulator
             EffectiveOswaldEfficiency: s.EffectiveOswald);
     }
 
-    private static double ResolveCmaWingBody(AircraftDefinition d) => DefaultCmaWingBody;
+    private static double ResolveCmaWingBody(AircraftDefinition d) => d.EffectiveCmaWingBody;
 
-    private static double ResolveCnbFuselage(AircraftDefinition d) => DefaultCnbFuselage;
+    private static double ResolveCnbFuselage(AircraftDefinition d) => d.EffectiveCnbFuselage;
 }
