@@ -228,6 +228,10 @@ classify_changed_checks() {  # reads newline-separated paths on stdin; prints ch
       tools/net_smoke_test.sh)
         need_full=1
         ;;
+      game/assets/aircraft/*/damage.json)
+        need_game=1
+        need_python=1
+        ;;
       game/*|art/*|tests/IronSkies.FlightModel.Tests/*)
         need_game=1
         ;;
@@ -597,6 +601,7 @@ gate_python() {  # parallel python unit tests + fleet gun placement & crew stati
     python3 tools/check_side_profile.py || failed="$failed side-profile"
     python3 tools/check_crew_stations.py --require-all || failed="$failed crew-stations"
     python3 tools/check_station_arcs.py || failed="$failed station-arcs"
+    python3 tools/check_damage_data.py || failed="$failed damage-data"
     [ -z "$failed" ] || { echo "FAILED STEPS:$failed"; exit 1; }' || rc=$?
   key="$(last_match "$log" 'Ran [0-9]+ tests')"
   if [ "$rc" -eq 0 ]; then

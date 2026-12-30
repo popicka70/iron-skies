@@ -42,7 +42,8 @@
     {"partId": "ElevatorL", "center": [-13.898, -1.898, 0.279], "halfExtents": [0.479, 1.378, 0.137]},
     {"partId": "ElevatorL", "center": [-13.828, -4.653, 0.159], "halfExtents": [0.353, 1.378, 0.112]},
     {"partId": "GearMainL", "center": [0.55, -3.22, 1.474], "halfExtents": [0.28, 0.22, 0.14]},
-    {"partId": "FuelTankWingL", "center": [0.0, -2.8, 0.963], "halfExtents": [0.45, 0.45, 0.461], "armorMmRha": 1.6, "structuralHp": 128.0, "selfSealing": true}
+    {"partId": "FuelTankWingL", "center": [0.0, -2.8, 0.963], "halfExtents": [0.45, 0.45, 0.461], "armorMmRha": 1.6, "structuralHp": 128.0, "selfSealing": true},
+    {"partId": "FuelTankMain", "armorMmRha": 1.5, "structuralHp": 144.0, "selfSealing": false}
   ],
   "subSystemVolumes": [
     {"partId": "Engine0", "subSystem": "OilCooler", "engineIndex": 0, "center": [2.51, -3.22, 1.423], "halfExtents": [0.22, 0.488, 0.15], "armorMmRha": 1.8, "structuralHp": 28.0},

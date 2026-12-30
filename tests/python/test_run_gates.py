@@ -215,6 +215,7 @@ class RunGatesTests(unittest.TestCase):
             for failing, want in (("run_python_tests", "FAIL exit=1 Ran 3 tests FAILED STEPS: unit-tests"),
                                   ("check_crew", "FAIL exit=1 Ran 3 tests FAILED STEPS: crew-stations"),
                                   ("check_station_arcs", "FAIL exit=1 Ran 3 tests FAILED STEPS: station-arcs"),
+                                  ("check_damage_data", "FAIL exit=1 Ran 3 tests FAILED STEPS: damage-data"),
                                   ("nothing", "PASS Ran 3 tests")):
                 stub.write_text(f'#!/bin/sh\necho "$1"; echo "Ran 3 tests"\ncase "$1" in *{failing}*) exit 1;; esac\n')
                 stub.chmod(0o755)
@@ -222,7 +223,7 @@ class RunGatesTests(unittest.TestCase):
                 script = f'PATH="{tmp}:$PATH"; finish() {{ echo "$@"; }}\n{functions}\ngate_python "{log}"'
                 out = subprocess.run(["bash", "-c", script], cwd=tmp, capture_output=True, text=True)
                 self.assertEqual(out.stdout.strip(), want, out.stderr)
-                self.assertEqual(log.read_text().count("tools/"), 5, "all five steps run")
+                self.assertEqual(log.read_text().count("tools/"), 6, "all six steps run")
 
     def test_linked_terrain_sets_are_ignored_and_sample_regions_are_not(self) -> None:
         # git reads a path that does not exist as a file, which is also how it sees the links of a worktree.
@@ -254,6 +255,10 @@ class RunGatesTests(unittest.TestCase):
         )
         self.assertEqual(
             _classify(["game/scripts/CameraCinemaModel.cs", "tools/capture_showcase_clip.sh"]),
+            ["build", "unittest", "python", "licenses", "docs", "sizes", "timing"],
+        )
+        self.assertEqual(
+            _classify(["game/assets/aircraft/spitfire-mk9/damage.json"]),
             ["build", "unittest", "python", "licenses", "docs", "sizes", "timing"],
         )
 
