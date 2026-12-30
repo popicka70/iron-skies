@@ -470,9 +470,9 @@ public static class AirframeFireModel
         {
             StructuralArchetype.SingleSparMetal => 1.00,
             StructuralArchetype.MultiSparMetal => 1.30,
-            StructuralArchetype.HeavyTrussBomber => 2.75,
-            StructuralArchetype.GeodeticFabric => 2.45,
-            StructuralArchetype.WoodMonocoque => 1.45,
+            StructuralArchetype.HeavyTrussBomber => 2.55,
+            StructuralArchetype.GeodeticFabric => 2.25,
+            StructuralArchetype.WoodMonocoque => 1.40,
             StructuralArchetype.LightAlloy => 0.80,
             StructuralArchetype.EarlyJet => 1.25,
             _ => 1.00,

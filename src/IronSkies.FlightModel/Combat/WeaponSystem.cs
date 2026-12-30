@@ -39,6 +39,7 @@ public sealed class WeaponSystem
     private readonly Stack<Projectile> _projectilePool = new(InitialProjectilePoolCapacity);
     private readonly List<DamageTarget> _targets = new();
     private readonly ProjectileImpactEvent[] _impacts = new ProjectileImpactEvent[MaxImpactEvents];
+    private readonly int[] _cookOffCursor = new int[3];
     private readonly ulong _initialSeed;
     private int _impactCount;
     private long _impactTotal;
@@ -227,6 +228,7 @@ public sealed class WeaponSystem
         _impactCount = 0;
         _impactTotal = 0;
         Array.Clear(_impacts);
+        Array.Clear(_cookOffCursor);
         for (int s = 0; s < _slots.Count; s++)
         {
             Slot slot = _slots[s];
@@ -255,6 +257,80 @@ public sealed class WeaponSystem
     /// <summary>True when slot <paramref name="index"/> fires a loaded cartridge belt from <c>ammunition.json</c>.</summary>
     public bool SlotHasBelt(int index) =>
         (uint)index < (uint)_slots.Count && _slots[index].Belt is not null;
+
+    /// <summary>
+    /// Returns true if any gun slot belonging to ammunition bank <paramref name="bank"/>
+    /// (<c>0</c> = Left wing <c>Y &lt; -0.45</c>, <c>1</c> = Right wing <c>Y &gt; 0.45</c>, <c>2</c> = Nose)
+    /// still carries live rounds (Spec 0159; zero allocations).
+    /// </summary>
+    public bool HasAmmoInBank(int bank)
+    {
+        if ((uint)bank >= 3u)
+        {
+            return false;
+        }
+        for (int i = 0; i < _slots.Count; i++)
+        {
+            if (SlotAmmoBank(_slots[i]) == bank && _slots[i].Ammo > 0)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Detonates and drains one live round from ammunition bank <paramref name="bank"/> (<c>0</c>=L, <c>1</c>=R, <c>2</c>=Nose)
+    /// during thermal cook-off (Spec 0159; zero allocations). Sets <paramref name="isHeavyHe"/> when the cooked-off
+    /// cartridge is a &gt;= 20 mm high-explosive / HEI / Minengeschoss shell capable of sympathetic blast damage.
+    /// </summary>
+    public bool CookOffBankRound(int bank, out bool isHeavyHe)
+    {
+        isHeavyHe = false;
+        if ((uint)bank >= 3u || _slots.Count == 0)
+        {
+            return false;
+        }
+
+        int count = _slots.Count;
+        int start = _cookOffCursor[bank] % count;
+        for (int offset = 0; offset < count; offset++)
+        {
+            int idx = (start + offset) % count;
+            Slot slot = _slots[idx];
+            if (SlotAmmoBank(slot) != bank || slot.Ammo <= 0)
+            {
+                continue;
+            }
+
+            int roundIndex = slot.FiredCount++;
+            slot.Ammo--;
+            _cookOffCursor[bank] = (idx + 1) % count;
+
+            if (slot.Belt is { Rounds.Length: > 0 } belt)
+            {
+                AmmunitionDefinition r = belt.Rounds[(roundIndex + idx) % belt.Rounds.Length];
+                isHeavyHe = r.CaliberMm >= 20.0
+                    && (r.ExplosiveMassKg > 0.0
+                        || r.Kind is AmmunitionKind.HighExplosive
+                            or AmmunitionKind.HighExplosiveIncendiary
+                            or AmmunitionKind.Minengeschoss);
+            }
+            else
+            {
+                isHeavyHe = slot.CaliberMm >= 20.0 && slot.Explosive;
+            }
+            return true;
+        }
+
+        return false;
+    }
+
+    private static int SlotAmmoBank(Slot slot)
+    {
+        double y = slot.Definition.MuzzleOffsetBody.Y;
+        return y < -0.45 ? 0 : (y > 0.45 ? 1 : 2);
+    }
 
     /// <summary>True when at least one installed fixed gun belongs to the machine-gun (Primary) group.</summary>
     public bool HasPrimaryGuns
