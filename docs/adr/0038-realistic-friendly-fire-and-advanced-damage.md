@@ -1,6 +1,6 @@
 # ADR-0038: always-on physical friendly fire, caliber ballistics & advanced airframe damage
 
-- **Status:** Accepted (extends [ADR-0020](0020-inflight-structural-failure-and-damage-model.md))
+- **Status:** Accepted (extends [ADR-0020](0020-inflight-structural-failure-and-damage-model.md); §3–5 refined and extended by [ADR-0068](0068-damage-coupled-flight-dynamics-systems-and-fire.md))
 - **Date:** 2026-12-22
 - **Area:** flight-model, combat, net, rendering, aircraft data, art
 - **Related:** [ADR-0002](0002-flight-model.md), [ADR-0007](0007-csharp-runtime.md),
@@ -62,3 +62,7 @@
 - **Zero regression on intact flight:** All intact aircraft, legacy `Health`-only damage tests, and all 33 takeoff goldens remain bit-identical.
 - **Wire protocol bump:** `NetAirframeDamage` changes from `42` to `44` bytes; multiplayer clients and servers must match the updated layout.
 - **Explicit ADR-0015 separation:** `airframe_damaged.gdshader` is registered as Protected (all rights reserved) while `AirframeDamageVisualModel.cs` and simulation code remain MIT.
+
+## Note (2026-12-30): §3–5 refined by ADR-0068
+
+[ADR-0068](0068-damage-coupled-flight-dynamics-systems-and-fire.md) (Specs [`0156`](../specs/0156-damage-coupled-aerodynamics-and-mass-properties.md)–[`0160`](../specs/0160-damage-multiplayer-sync-blasts-visuals-audio-and-ai.md)) preserves §1–2 (always-on friendly fire and caliber-scaled ballistics), §6 (ADR-0015 protected fracture shader separation), and the `44 B` `TypeAirframeDamage = 29` base frame while refining §3–5 with explicit `coolingType`/prop-governor/radial/jet/rocket thermodynamics, orifice fuel leaks and real tank topology, physical multi-zone fire and thermal spar burn-through, finite historical extinguishers, decomposed strip-delta aerodynamics, and additive `TypeAirframeDamageExt = 56` / `TypeInputSystems = 57` sync.

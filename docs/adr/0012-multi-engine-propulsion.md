@@ -186,3 +186,26 @@ Multiplayer uses a new `TypeInputTrim = 14` rather than widening type 1 or 12:
 The network architecture remains ADR-0004's authoritative/predicted model. A trim axis is
 ordinary pilot input; the server and client use the same data-gated deterministic FDM.
 No trim value is added to snapshots.
+
+## Addendum (2026-12-30, ADR-0068 / Specs 0158–0159): cooling, governor, shutoff & extinguisher metadata
+
+[ADR-0068](0068-damage-coupled-flight-dynamics-systems-and-fire.md) (tracked by
+[Spec 0158](../specs/0158-fluid-leaks-engine-thermals-and-delayed-seizure.md) and
+[Spec 0159](../specs/0159-multi-zone-aircraft-fire-burnthrough-and-countermeasures.md))
+extends `aircraft.json` propulsion entries (both aircraft-level defaults and per-engine
+overrides in `engines[]`) with explicit damage- and systems-coupled metadata:
+
+- **`coolingType`:** `"liquid"` | `"air"` | `"jet"` | `"rocket"` (replaces the fragile
+  `coolantMaxC >= 180` inference that misclassified 10/47 fleet aircraft).
+- **`propGovernorType`:** `"counterweight_hydraulic"` | `"hydromatic_double_acting"` |
+  `"electric"` | `"fixed"` | `"none"` (governs oil-pressure loss behavior vs electrical-loss
+  lock).
+- **`coolantCapPressureKpa` & `fuelType`:** pressurized glycol relief cap pressure and
+  `"avgas100"` / `"j2_kerosene"` / `"hypergolic_rocket"` flammability properties.
+- **`extinguisherType` & `extinguisherCharges`:** finite per-engine / nacelle agent
+  inventory (`"none"`, `"co2"`, `"methyl_bromide"`) and per-engine fuel/ignition shutoff
+  controls (carried over multiplayer via additive `TypeInputSystems = 57`, leaving legacy
+  input packets `1`, `12`, `14`, `15`, and `30` byte-identical).
+
+Absent keys default safely to backward-compatible intact behavior so single- and
+multi-engine intact trajectories and all 33 take-off goldens remain bit-identical.
