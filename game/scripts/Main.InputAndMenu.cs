@@ -464,35 +464,45 @@ public partial class Main : Node3D
 
         bool trimReset = FlightInput.Pressed(FlightAction.TrimReset)
             || HotasInput.JustPressed(HotasButton.TrimReset);
-        double trimElevatorDelta = (FlightInput.Pressed(FlightAction.TrimUp) ? 1.0 : 0.0)
-            - (FlightInput.Pressed(FlightAction.TrimDown) ? 1.0 : 0.0)
-            + (HotasInput.Pressed(HotasButton.TrimUp) ? 1.0 : 0.0)
-            - (HotasInput.Pressed(HotasButton.TrimDown) ? 1.0 : 0.0);
-        double trimAileronDelta =
-            (FlightInput.Pressed(FlightAction.TrimAileronRight) ? 1.0 : 0.0)
-            - (FlightInput.Pressed(FlightAction.TrimAileronLeft) ? 1.0 : 0.0)
-            + (HotasInput.Pressed(HotasButton.TrimAileronRight) ? 1.0 : 0.0)
-            - (HotasInput.Pressed(HotasButton.TrimAileronLeft) ? 1.0 : 0.0);
-        double trimRudderDelta =
-            (FlightInput.Pressed(FlightAction.TrimRudderRight) ? 1.0 : 0.0)
-            - (FlightInput.Pressed(FlightAction.TrimRudderLeft) ? 1.0 : 0.0)
-            + (HotasInput.Pressed(HotasButton.TrimRudderRight) ? 1.0 : 0.0)
-            - (HotasInput.Pressed(HotasButton.TrimRudderLeft) ? 1.0 : 0.0);
-        _trimElevator = trimReset ? 0.0
-            : HotasInput.IsAxisAvailable(HotasAxis.TrimElevator)
-            ? HotasInput.GetAxis(HotasAxis.TrimElevator)
-            : Mathf.Clamp(
-                _trimElevator + trimElevatorDelta * 0.6 * PhysicsDt, -1.0, 1.0);
-        _trimAileron = trimReset ? 0.0
-            : HotasInput.IsAxisAvailable(HotasAxis.TrimAileron)
-            ? HotasInput.GetAxis(HotasAxis.TrimAileron)
-            : Mathf.Clamp(
-                _trimAileron + trimAileronDelta * 0.6 * PhysicsDt, -1.0, 1.0);
-        _trimRudder = trimReset ? 0.0
-            : HotasInput.IsAxisAvailable(HotasAxis.TrimRudder)
-            ? HotasInput.GetAxis(HotasAxis.TrimRudder)
-            : Mathf.Clamp(
-                _trimRudder + trimRudderDelta * 0.6 * PhysicsDt, -1.0, 1.0);
+        double trimElevatorDir = TrimInputModel.CombineDigitalDirection(
+            FlightInput.Pressed(FlightAction.TrimUp),
+            FlightInput.Pressed(FlightAction.TrimDown),
+            HotasInput.Pressed(HotasButton.TrimUp),
+            HotasInput.Pressed(HotasButton.TrimDown));
+        double trimAileronDir = TrimInputModel.CombineDigitalDirection(
+            FlightInput.Pressed(FlightAction.TrimAileronRight),
+            FlightInput.Pressed(FlightAction.TrimAileronLeft),
+            HotasInput.Pressed(HotasButton.TrimAileronRight),
+            HotasInput.Pressed(HotasButton.TrimAileronLeft));
+        double trimRudderDir = TrimInputModel.CombineDigitalDirection(
+            FlightInput.Pressed(FlightAction.TrimRudderRight),
+            FlightInput.Pressed(FlightAction.TrimRudderLeft),
+            HotasInput.Pressed(HotasButton.TrimRudderRight),
+            HotasInput.Pressed(HotasButton.TrimRudderLeft));
+        bool hasElevTrimAxis = HotasInput.IsAxisAvailable(HotasAxis.TrimElevator);
+        bool hasAilTrimAxis = HotasInput.IsAxisAvailable(HotasAxis.TrimAileron);
+        bool hasRudTrimAxis = HotasInput.IsAxisAvailable(HotasAxis.TrimRudder);
+        _trimElevator = TrimInputModel.StepAxis(
+            _trimElevator,
+            trimReset,
+            hasElevTrimAxis,
+            hasElevTrimAxis ? HotasInput.GetAxis(HotasAxis.TrimElevator) : 0.0,
+            trimElevatorDir,
+            PhysicsDt);
+        _trimAileron = TrimInputModel.StepAxis(
+            _trimAileron,
+            trimReset,
+            hasAilTrimAxis,
+            hasAilTrimAxis ? HotasInput.GetAxis(HotasAxis.TrimAileron) : 0.0,
+            trimAileronDir,
+            PhysicsDt);
+        _trimRudder = TrimInputModel.StepAxis(
+            _trimRudder,
+            trimReset,
+            hasRudTrimAxis,
+            hasRudTrimAxis ? HotasInput.GetAxis(HotasAxis.TrimRudder) : 0.0,
+            trimRudderDir,
+            PhysicsDt);
 
         // Axis-calibrated stick shaping (cubic expo for center precision) and airframe-inertia
         // 1-pole smoothing (spec 0023 phase 5 / spec 0133); AI pilots bypass ReadControls completely.
