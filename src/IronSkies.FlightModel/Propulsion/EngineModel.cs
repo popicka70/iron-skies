@@ -14,7 +14,7 @@ namespace IronSkies.FlightModel.Propulsion;
 /// radiator trade-off, boost limits) for the cockpit and for mission design.
 /// One instance is stepped per installed engine (see <see cref="EngineDefinition"/>).
 /// </summary>
-public sealed class EngineModel : IEngineModel
+public sealed partial class EngineModel : IEngineModel
 {
     private readonly EngineDefinition _config;
     private double _rpm;
@@ -27,7 +27,6 @@ public sealed class EngineModel : IEngineModel
     private bool _fuelStarved;
     private bool _ignitionEnabled = true;
     private double _startupRemainingSec;
-    private double _overheatSeconds;
     private double _thermalWear;
     private double _sputterPhase;
     private readonly double _frictionPowerW;
@@ -196,8 +195,9 @@ public sealed class EngineModel : IEngineModel
             || _config.PropellerDiameterM <= 0.0)
         {
             double availablePower = PowerWatts * _config.PropellerEfficiency;
-            return DeterministicMath.Clamp(
+            double thrust = DeterministicMath.Clamp(
                 availablePower / effectiveSpeed, 0.0, _config.MaxStaticThrustN);
+            return _governorEfficiencyScale < 1.0 ? thrust * _governorEfficiencyScale : thrust;
         }
 
         // Schedule path: η(J) at the current rpm, then a smooth blend into the static cap
@@ -216,7 +216,8 @@ public sealed class EngineModel : IEngineModel
             PowerWatts * _config.PropellerEfficiency / StaticBlendLowMs,
             0.0, _config.MaxStaticThrustN);
         double blended = staticCap + (scheduleThrust - staticCap) * t;
-        return DeterministicMath.Clamp(blended, 0.0, staticCap);
+        double clamped = DeterministicMath.Clamp(blended, 0.0, staticCap);
+        return _governorEfficiencyScale < 1.0 ? clamped * _governorEfficiencyScale : clamped;
     }
 
     /// <summary>
@@ -248,11 +249,20 @@ public sealed class EngineModel : IEngineModel
     /// </summary>
     public double IdlingPropellerDragN(double axialSpeedMs, in AtmosphereSample atmosphere)
     {
-        double brakingPowerW = _frictionPowerW - PowerWatts;
-        if (axialSpeedMs <= IdleZeroThrustMs || brakingPowerW <= 0.0 || _discAreaM2 <= 0.0
-            || Seized || Feathered)
+        if (Seized || Feathered || _discAreaM2 <= 0.0)
         {
             return 0.0;
+        }
+
+        double runawayDrag = _propGovernorRunaway && axialSpeedMs > IdleZeroThrustMs
+            ? 0.5 * atmosphere.DensityKgM3 * axialSpeedMs * axialSpeedMs
+                * _discAreaM2 * WindmillDragCoefficient * 0.65
+            : 0.0;
+
+        double brakingPowerW = _frictionPowerW - PowerWatts;
+        if (axialSpeedMs <= IdleZeroThrustMs || brakingPowerW <= 0.0)
+        {
+            return runawayDrag;
         }
 
         double idle = IdleZeroThrustMs / axialSpeedMs;
@@ -260,7 +270,7 @@ public sealed class EngineModel : IEngineModel
             * _discAreaM2 * WindmillDragCoefficient * (1.0 - idle * idle * idle)
             * (brakingPowerW / _frictionPowerW);
         double governedDrag = brakingPowerW / (TurbineEfficiency * axialSpeedMs);
-        return DeterministicMath.Min(finePitchDrag, governedDrag);
+        return DeterministicMath.Min(finePitchDrag, governedDrag) + runawayDrag;
     }
 
     /// <summary>
@@ -295,6 +305,8 @@ public sealed class EngineModel : IEngineModel
         if (Seized || Feathered || fuelStarved || !_ignitionEnabled)
         {
             _startupRemainingSec = 0.0;
+            _propGovernorRunaway = false;
+            _coolantBoiling = false;
             _rpm += (0.0 - _rpm) * rpmBlend;
             if (_rpm < 1.0)
             {
@@ -409,11 +421,15 @@ public sealed class EngineModel : IEngineModel
             }
         }
         double healthFactor = thermalFactor * sputterFactor;
-        if (healthFactor < 1.0)
+        bool electricConstantSpeedHolding = _config.PropGovernorType == PropGovernorType.ElectricVdmOrCurtiss
+            && !_electricalFailed
+            && _thermalWear <= 0.35;
+        if (healthFactor < 1.0 && !electricConstantSpeedHolding)
         {
             targetRpm *= DeterministicMath.Clamp(0.45 + 0.55 * healthFactor, 0.25, 1.0);
         }
 
+        StepPropellerGovernor(throttle, ratedMaxRpm, dt, ref targetRpm);
         _rpm += (targetRpm - _rpm) * rpmBlend;
 
         double maxManifoldPressureInHg =
@@ -432,42 +448,25 @@ public sealed class EngineModel : IEngineModel
                 1.0 - (_boostSeconds - _config.BoostLimitSeconds) / 60.0, 0.40, 1.0)
             : 1.0;
 
-        if (_coolantC > _config.CoolantMaxC)
-        {
-            boostDerate *= DeterministicMath.Clamp(
-                1.0 - (_coolantC - _config.CoolantMaxC) / 30.0, 0.25, 1.0);
-        }
-
-        bool isAirCooled = _config.CoolingType == CoolingType.AirRadial;
-        double cooling = 0.020 + 0.060 * radiatorInput;
-        bool fluidLoss = CoolantLevel < 0.99 || OilLevel < 0.99;
-        double coolantCooling = fluidLoss
-            ? (isAirCooled
-                ? cooling * (0.75 + 0.25 * DeterministicMath.Clamp(CoolantLevel, 0.0, 1.0))
-                : cooling * DeterministicMath.Clamp(CoolantLevel, 0.05, 1.0))
-            : cooling;
-        double oilCooling = fluidLoss
-            ? (0.010 + 0.030 * radiatorInput) * DeterministicMath.Clamp(OilLevel, 0.05, 1.0)
-            : (0.010 + 0.030 * radiatorInput);
+        boostDerate *= ComputeThermalPowerDerate();
+        double deadCylFactor = ComputeDeadCylinderPowerFactor();
 
         double heat;
+        double thermalHeat;
         if (!_config.MixtureLeaningEnabled)
         {
             double mixture = mixtureInput > 0.1 ? 1.0 : 0.0;
             MixturePowerFactor = mixture;
             MixtureFuelScale = mixture > 0.0 ? 1.0 : 0.0;
             double nominalPowerW = maxPowerW * throttle * mixture * boostDerate * PowerScale;
+            if (deadCylFactor < 1.0)
+            {
+                nominalPowerW *= deadCylFactor;
+            }
             PowerWatts = healthFactor < 1.0 ? nominalPowerW * healthFactor : nominalPowerW;
 
             heat = maxPowerW > 0.0 ? nominalPowerW / maxPowerW : 0.0;
-            double coolantHeatScale = isAirCooled ? 0.25 : 1.0;
-            double extraCoolantHeat = fluidLoss && heat > 0.1
-                ? (1.0 - CoolantLevel) * 4.5 * coolantHeatScale * heat : 0.0;
-            double extraOilHeat = fluidLoss && heat > 0.1 ? (1.0 - OilLevel) * 4.0 * heat : 0.0;
-            _coolantC += (4.25 * heat + extraCoolantHeat - coolantCooling * (_coolantC - ambientC)) * dt;
-            _oilC += (2.0 * heat + extraOilHeat - oilCooling * (_oilC - ambientC)) * dt;
-            _coolantC = DeterministicMath.Clamp(_coolantC, ambientC, 250.0);
-            _oilC = DeterministicMath.Clamp(_oilC, ambientC, 200.0);
+            thermalHeat = heat;
 
             FuelBurnKgPerSecond =
                 _config.FuelBurnKgPerSecondAtFullThrottle * (0.05 + 0.95 * heat);
@@ -479,18 +478,14 @@ public sealed class EngineModel : IEngineModel
             MixturePowerFactor = mixEval.PowerFactor;
             MixtureFuelScale = mixEval.FuelScale;
             double nominalPowerW = maxPowerW * throttle * mixEval.PowerFactor * boostDerate * PowerScale;
+            if (deadCylFactor < 1.0)
+            {
+                nominalPowerW *= deadCylFactor;
+            }
             PowerWatts = healthFactor < 1.0 ? nominalPowerW * healthFactor : nominalPowerW;
 
             heat = maxPowerW > 0.0 ? nominalPowerW / maxPowerW : 0.0;
-            double thermalHeat = heat * mixEval.ThermalFactor;
-            double coolantHeatScale = isAirCooled ? 0.25 : 1.0;
-            double extraCoolantHeat = fluidLoss && heat > 0.1
-                ? (1.0 - CoolantLevel) * 4.5 * coolantHeatScale * heat : 0.0;
-            double extraOilHeat = fluidLoss && heat > 0.1 ? (1.0 - OilLevel) * 4.0 * heat : 0.0;
-            _coolantC += (4.25 * thermalHeat + extraCoolantHeat - coolantCooling * (_coolantC - ambientC)) * dt;
-            _oilC += (2.0 * thermalHeat + extraOilHeat - oilCooling * (_oilC - ambientC)) * dt;
-            _coolantC = DeterministicMath.Clamp(_coolantC, ambientC, 250.0);
-            _oilC = DeterministicMath.Clamp(_oilC, ambientC, 200.0);
+            thermalHeat = heat * mixEval.ThermalFactor;
 
             FuelBurnKgPerSecond = mixEval.PowerFactor <= 0.0
                 ? 0.0
@@ -498,42 +493,11 @@ public sealed class EngineModel : IEngineModel
                     * (0.05 + 0.95 * heat) * mixEval.FuelScale;
         }
 
-        double coolantExcess = _coolantC - (_config.CoolantMaxC + 8.0);
-        double oilExcess = _oilC - (_config.OilMaxC + 8.0);
-        bool wearTriggered = fluidLoss
-            ? (coolantExcess > 0.0 || oilExcess > 0.0 || OilLevel < 0.35)
-            : (_coolantC > _config.CoolantMaxC + 20.0 || _oilC > _config.OilMaxC + 48.0);
-        if (wearTriggered)
-        {
-            double load = DeterministicMath.Max(0.08, heat);
-            double coolantWear = coolantExcess > 0.0
-                ? (coolantExcess / 40.0) * (isAirCooled ? 0.008 : 0.045) * load
-                : 0.0;
-            double oilTempWear = oilExcess > 0.0
-                ? (oilExcess / 35.0) * 0.050 * load
-                : 0.0;
-            double oilLevelWear = OilLevel < 0.35
-                ? ((0.35 - OilLevel) / 0.35) * 0.065 * load
-                : 0.0;
-            _thermalWear = DeterministicMath.Clamp(
-                _thermalWear + (coolantWear + oilTempWear + oilLevelWear) * dt, 0.0, 1.0);
-            if (_thermalWear >= 1.0)
-            {
-                _selfSeized = true;
-            }
-        }
-
-        if (fluidLoss && (_coolantC > _config.CoolantMaxC + 25.0 || _oilC > _config.OilMaxC + 25.0 || OilLevel <= 0.05))
-        {
-            _overheatSeconds += dt;
-            if (_overheatSeconds >= 12.0)
-            {
-                _selfSeized = true;
-            }
-        }
+        StepCoolantOilThermalsAndWear(throttle, heat, thermalHeat, radiatorInput, in atmosphere, ambientC, dt);
 
         if (_selfSeized)
         {
+            _propGovernorRunaway = false;
             ManifoldPressureInHg = 0.0;
             PowerWatts = 0.0;
             FuelBurnKgPerSecond = 0.0;

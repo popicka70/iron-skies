@@ -103,6 +103,21 @@ public interface IEngineModel
     /// <summary>Supercharger gear selection mode (automatic crossover or manual override).</summary>
     SuperchargerMode SuperchargerMode { get; set; }
 
+    /// <summary>True when liquid coolant is actively boiling / vapor-locking (Spec 0158).</summary>
+    bool CoolantBoiling => false;
+
+    /// <summary>Current 70/30 water-glycol saturation boiling point (°C, Spec 0158).</summary>
+    double CoolantBoilPointC => 104.5;
+
+    /// <summary>Number of dead/knocked-out cylinders on an air-cooled radial (Spec 0158).</summary>
+    int DeadCylinders => 0;
+
+    /// <summary>Axial turbojet compressor/turbine blade ballistic damage (0..1, Spec 0158).</summary>
+    double BladeDamage => 0.0;
+
+    /// <summary>True while an oil-starved hydromatic propeller governor is in fine-pitch overspeed runaway (Spec 0158).</summary>
+    bool PropGovernorRunaway => false;
+
     /// <summary>
     /// Advances the engine one fixed step. Controls are passed in so the caller can link one
     /// input to all engines or override a single engine without changing the model.
