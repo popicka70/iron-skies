@@ -410,6 +410,14 @@ public sealed partial class AircraftSimulator
             yCp = (effIn * yIn + effOut * yOut) / effSum;
         }
 
+        // Burned-off fabric skin on GeodeticFabric airframes degrades airfoil lift & stall margin without weakening metal lattice (Spec 0159).
+        int fabricSide = innerPart == AirframePartId.WingInnerL ? 0 : 1;
+        double fabricBurn = AirframeDamage.FabricBurnFraction(fabricSide);
+        if (fabricBurn > 0.0)
+        {
+            dSkin = DeterministicMath.Clamp(dSkin + 0.55 * fabricBurn, 0.0, 1.0);
+        }
+
         kA = fArea * (1.0 - SkinLiftSlopeLossFactor * dSkin);
         double stallScale = 1.0 - SkinStallDropFactor * dSkin
             - (outerDetached ? OuterDetachedStallDropFactor : 0.0);

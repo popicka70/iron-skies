@@ -5,6 +5,14 @@
   "aeroTable": "aero.csv",
   "emptyMassKg": 16400.0,
   "fuelMassKg": 8600.0,
+  "intactFuelMassShift": false,
+  "fuelTanks": [
+    {"name": "Bomb-Bay and Center-Section Tanks", "arm": [0.0, 0.0, 0.15], "capacityKg": 4760.0, "drainGroup": 0, "zoneIndex": 0, "selfSealing": false},
+    {"name": "Port Inboard Wing Main", "arm": [0.0, -2.8, 0.0], "capacityKg": 920.0, "drainGroup": 2, "zoneIndex": 1, "selfSealing": true},
+    {"name": "Starboard Inboard Wing Main", "arm": [0.0, 2.8, 0.0], "capacityKg": 920.0, "drainGroup": 2, "zoneIndex": 2, "selfSealing": true},
+    {"name": "Port Mid Wing Main", "arm": [0.0, -4.5, 0.0], "capacityKg": 1000.0, "drainGroup": 1, "zoneIndex": 1, "selfSealing": true},
+    {"name": "Starboard Mid Wing Main", "arm": [0.0, 4.5, 0.0], "capacityKg": 1000.0, "drainGroup": 1, "zoneIndex": 2, "selfSealing": true}
+  ],
   "iceProtection": {
     "wingBoots": true,
     "propellerFluid": true
@@ -70,6 +78,16 @@
   "boostLimitSeconds": 300,
   "coolantMaxC": 120,
   "oilMaxC": 95,
+  "coolingType": "air",
+  "propGovernorType": "hydromatic_double_acting",
+  "coolantCapPressureKpa": 0.0,
+  "cylinderCount": 9,
+  "fuelType": "avgas100",
+  "tractorNoseEngineIndices": [],
+  "extinguisherType": "co2",
+  "extinguisherCharges": 2,
+  "hasUllageInerting": false,
+  "ammoPropellantType": "nitrocellulose",
   "mixtureLeaningEnabled": true,
   "autoMixtureControl": false,
   "engines": [

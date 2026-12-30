@@ -17,6 +17,68 @@ public enum EngineRotation
 }
 
 /// <summary>
+/// Explicit engine cooling &amp; propulsion class (ADR-0012 addendum, ADR-0068, Spec 0158).
+/// Replaces the legacy <c>CoolantMaxC &gt;= 180</c> heuristic that misclassified 10/47 fleet aircraft.
+/// </summary>
+public enum CoolingType : byte
+{
+    /// <summary>Liquid-cooled inline/V/H engine with pressurized 70/30 water-glycol loop (<c>"liquid"</c>).</summary>
+    Liquid = 0,
+
+    /// <summary>Air-cooled radial piston engine with zero liquid coolant loop (<c>"air"</c>).</summary>
+    AirRadial = 1,
+
+    /// <summary>Axial-flow turbojet such as Jumo 004B (<c>"jet"</c>).</summary>
+    AxialJet = 2,
+
+    /// <summary>Liquid-bipropellant rocket motor such as HWK 109-509A-2 (<c>"rocket"</c>).</summary>
+    Rocket = 3,
+}
+
+/// <summary>
+/// Propeller pitch-governor architecture governing oil-pressure loss and electrical failure response (Spec 0158).
+/// </summary>
+public enum PropGovernorType : byte
+{
+    /// <summary>Counterweight hydraulic CSU: oil loss drives blades to full coarse (safe RPM drop).</summary>
+    CounterweightHydraulic = 0,
+
+    /// <summary>Double-acting Hydromatic: oil loss drifts blades fine (overspeed runaway) until electric feather.</summary>
+    HydromaticDoubleActing = 1,
+
+    /// <summary>Electric VDM or Curtiss Electric: immune to oil loss; electrical loss locks blade angle.</summary>
+    ElectricVdmOrCurtiss = 2,
+
+    /// <summary>Fixed-pitch wooden/metal propeller: unaffected by oil or electrical failure.</summary>
+    FixedPitch = 3,
+
+    /// <summary>Non-propeller direct thrust (turbojet or rocket).</summary>
+    None = 4,
+}
+
+/// <summary>Primary fuel chemistry governing orifice density and flammability (Spec 0158 / Spec 0159).</summary>
+public enum FuelType : byte
+{
+    /// <summary>100/130 aviation gasoline (<c>rho = 720 kg/m³</c>, <c>"avgas100"</c>).</summary>
+    Avgas100 = 0,
+
+    /// <summary>J2 diesel/kerosene turbojet fuel (<c>rho = 815 kg/m³</c>, <c>"j2_kerosene"</c>).</summary>
+    J2Kerosene = 1,
+
+    /// <summary>Hypergolic T-Stoff / C-Stoff rocket propellants (<c>"hypergolic_rocket"</c>).</summary>
+    HypergolicRocket = 2,
+}
+
+/// <summary>Liquid-cooling loop breach location governing depressurization and survival timeline (Spec 0158).</summary>
+public enum CoolantBreachType : byte
+{
+    None = 0,
+    Radiator = 1,
+    Header = 2,
+    Jacket = 3,
+}
+
+/// <summary>
 /// One engine/propeller installation. Values are inherited from the aircraft-level
 /// propulsion keys when the aircraft does not declare an <c>engines</c> array; the
 /// loader fills every inherited key so the simulator never needs the aircraft fallback.
@@ -39,6 +101,104 @@ public sealed class EngineDefinition
 
     /// <summary>True for direct-thrust non-propeller engines (turbojet or rocket).</summary>
     public bool IsDirectThrust => IsJet || IsRocket;
+
+    private readonly CoolingType? _coolingType;
+    private readonly PropGovernorType? _propGovernorType;
+    private readonly int? _cylinderCount;
+    private readonly FuelType? _fuelType;
+
+    /// <summary>
+    /// Explicit cooling/propulsion class (Spec 0158). Defaults cleanly from <see cref="Type"/>
+    /// when omitted on synthetic fixtures so legacy callers stay backward-compatible.
+    /// </summary>
+    public CoolingType CoolingType
+    {
+        get => _coolingType ?? (IsJet ? CoolingType.AxialJet : IsRocket ? CoolingType.Rocket : CoolingType.Liquid);
+        init => _coolingType = value;
+    }
+
+    /// <summary>True when <see cref="CoolingType"/> was explicitly supplied.</summary>
+    public bool HasExplicitCoolingType => _coolingType.HasValue;
+
+    /// <summary>Propeller governor failure class (Spec 0158).</summary>
+    public PropGovernorType PropGovernorType
+    {
+        get => _propGovernorType ?? (IsDirectThrust ? PropGovernorType.None : PropGovernorType.CounterweightHydraulic);
+        init => _propGovernorType = value;
+    }
+
+    /// <summary>True when <see cref="PropGovernorType"/> was explicitly supplied.</summary>
+    public bool HasExplicitPropGovernorType => _propGovernorType.HasValue;
+
+    /// <summary>
+    /// Pressurized glycol relief-cap gauge pressure in kPa (e.g. Merlin 175-205 kPa, DB 605 85-110 kPa;
+    /// 0 for non-liquid engines). Liquid engines with 0 default to 135 kPa via <see cref="EffectiveCoolantCapPressureKpa"/>.
+    /// </summary>
+    public double CoolantCapPressureKpa { get; init; }
+
+    /// <summary>Effective relief-cap gauge pressure (kPa) used for pressurized glycol boiling calculations.</summary>
+    public double EffectiveCoolantCapPressureKpa =>
+        CoolingType == CoolingType.Liquid
+            ? (CoolantCapPressureKpa > 0.0 ? CoolantCapPressureKpa : 135.0)
+            : 0.0;
+
+    /// <summary>Cylinder count for piston engines (0 for jets/rockets).</summary>
+    public int CylinderCount
+    {
+        get => _cylinderCount ?? (IsDirectThrust ? 0 : 12);
+        init => _cylinderCount = value;
+    }
+
+    /// <summary>Effective piston cylinder count (guaranteed positive for piston engines).</summary>
+    public int EffectiveCylinderCount => CoolingType switch
+    {
+        CoolingType.AirRadial => CylinderCount > 0 ? CylinderCount : 14,
+        CoolingType.Liquid => CylinderCount > 0 ? CylinderCount : 12,
+        _ => 0,
+    };
+
+    /// <summary>Fuel chemistry governing orifice leak density and flammability (Spec 0158 / Spec 0159).</summary>
+    public FuelType FuelType
+    {
+        get => _fuelType ?? (IsJet ? FuelType.J2Kerosene : IsRocket ? FuelType.HypergolicRocket : FuelType.Avgas100);
+        init => _fuelType = value;
+    }
+
+    /// <summary>True when this engine sits in the nose ahead of the windscreen and sprays oil onto the canopy on oil leaks.</summary>
+    public bool TractorNoseEngine { get; init; }
+
+    public static CoolingType ParseCoolingType(string value, string field) =>
+        value.Trim().ToLowerInvariant() switch
+        {
+            "liquid" => CoolingType.Liquid,
+            "air" or "air_radial" or "airradial" => CoolingType.AirRadial,
+            "jet" or "axial_jet" or "axialjet" => CoolingType.AxialJet,
+            "rocket" => CoolingType.Rocket,
+            _ => throw new InvalidDataException(
+                $"{field} must be 'liquid', 'air', 'jet', or 'rocket' (got '{value}')."),
+        };
+
+    public static PropGovernorType ParsePropGovernorType(string value, string field) =>
+        value.Trim().ToLowerInvariant() switch
+        {
+            "counterweight_hydraulic" or "counterweighthydraulic" => PropGovernorType.CounterweightHydraulic,
+            "hydromatic_double_acting" or "hydromaticdoubleacting" => PropGovernorType.HydromaticDoubleActing,
+            "electric" or "electric_vdm_or_curtiss" or "electricvdmorcurtiss" => PropGovernorType.ElectricVdmOrCurtiss,
+            "fixed" or "fixed_pitch" or "fixedpitch" => PropGovernorType.FixedPitch,
+            "none" => PropGovernorType.None,
+            _ => throw new InvalidDataException(
+                $"{field} must be 'counterweight_hydraulic', 'hydromatic_double_acting', 'electric', 'fixed', or 'none' (got '{value}')."),
+        };
+
+    public static FuelType ParseFuelType(string value, string field) =>
+        value.Trim().ToLowerInvariant() switch
+        {
+            "avgas100" => FuelType.Avgas100,
+            "j2_kerosene" or "j2kerosene" => FuelType.J2Kerosene,
+            "hypergolic_rocket" or "hypergolicrocket" => FuelType.HypergolicRocket,
+            _ => throw new InvalidDataException(
+                $"{field} must be 'avgas100', 'j2_kerosene', or 'hypergolic_rocket' (got '{value}')."),
+        };
 
     /// <summary>Engine/propeller position in body axes (+X forward, +Y right, +Z down), metres from the CoG.</summary>
     public Vec3 PositionBody { get; init; }
@@ -361,6 +521,18 @@ public sealed class EngineDefinition
                         + "ratedPowerW/fullThrottleHeightM/decayExponent/changeoverAltitudeM.");
                 }
             }
+        }
+
+        if (!double.IsFinite(CoolantCapPressureKpa) || CoolantCapPressureKpa < 0.0 || CoolantCapPressureKpa > 400.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: engine '{Id}' coolantCapPressureKpa must be finite and in [0, 400].");
+        }
+
+        if (CylinderCount < 0 || CylinderCount > 36)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: engine '{Id}' cylinderCount must be in [0, 36].");
         }
 
         if (!double.IsFinite(BestPowerMixture) || BestPowerMixture <= 0.0 || BestPowerMixture > 1.0

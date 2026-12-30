@@ -20,8 +20,18 @@ public sealed class AircraftDefinition
     public double FixedPayloadKg { get; init; }
     public FuelTank[]? FuelTanks { get; init; }
 
+    /// <summary>
+    /// Controls whether <see cref="FuelMassModel.At"/> runs on undamaged symmetric flight (default <c>true</c>).
+    /// Newly-tanked Spec 0158 aircraft set <c>false</c> to preserve intact takeoff golden hashes bit-identically
+    /// while still activating per-tank CoG shift on any leak, detachment, or manual asymmetric tank selection.
+    /// </summary>
+    public bool IntactFuelMassShift { get; init; } = true;
+
     /// <summary>Measured hit volumes from the optional <c>damage.json</c>; null keeps the generic layout.</summary>
     public DamageVolumeOverride[]? DamageVolumes { get; init; }
+
+    /// <summary>Optional typed subsystem hit volumes (radiator, coolant header, oil cooler, oil tank) from <c>damage.json</c> (Spec 0158).</summary>
+    public DamageSubSystemVolumeOverride[]? DamageSubSystemVolumes { get; init; }
 
     /// <summary>WW2 airframe structural archetype governing bending, torsion, and fatigue curves (Spec 0157).</summary>
     public StructuralArchetype StructuralArchetype { get; init; } = StructuralArchetype.SingleSparMetal;
@@ -420,6 +430,42 @@ public sealed class AircraftDefinition
     public double CoolantMaxC { get; init; } = 135.0;
     public double OilMaxC { get; init; } = 95.0;
 
+    /// <summary>Explicit aircraft-level cooling/propulsion class inherited by engines (Spec 0158).</summary>
+    public CoolingType? CoolingType { get; init; }
+
+    /// <summary>Explicit aircraft-level propeller governor class inherited by engines (Spec 0158).</summary>
+    public PropGovernorType? PropGovernorType { get; init; }
+
+    /// <summary>Pressurized glycol cap relief pressure in kPa for liquid-cooled engines (Spec 0158).</summary>
+    public double CoolantCapPressureKpa { get; init; }
+
+    /// <summary>Cylinder count per engine inherited by piston engines (Spec 0158).</summary>
+    public int? CylinderCount { get; init; }
+
+    /// <summary>Primary fuel chemistry inherited by engines and fuel-leak physics (Spec 0158).</summary>
+    public FuelType? FuelType { get; init; }
+
+    /// <summary>Historical chemical engine-bay extinguisher type (Spec 0159; defaults to <see cref="ExtinguisherType.None"/>).</summary>
+    public ExtinguisherType ExtinguisherType { get; init; } = ExtinguisherType.None;
+
+    /// <summary>Finite chemical extinguisher bottles installed per engine (Spec 0159; default 0).</summary>
+    public int ExtinguisherCharges { get; init; }
+
+    /// <summary>True on late Soviet aircraft equipped with exhaust-gas tank ullage inerting (-85% ullage blast risk; Spec 0159).</summary>
+    public bool HasUllageInerting { get; init; }
+
+    /// <summary>Ammunition propellant chemistry governing cook-off threshold (Spec 0159; default nitrocellulose 185 °C).</summary>
+    public AmmoPropellantType AmmoPropellantType { get; init; } = AmmoPropellantType.Nitrocellulose;
+
+    /// <summary>True on Lavochkin delta-drevesina wood-monocoque airframes (1.5× slower pyrolysis; Spec 0159).</summary>
+    public bool DeltaDrevesina { get; init; }
+
+    /// <summary>
+    /// Engine indices positioned in the nose ahead of the windscreen that spray oil onto the canopy on oil leaks
+    /// (empty array explicitly marks mid-engine / wing-mounted / jet / rocket types; Spec 0158).
+    /// </summary>
+    public int[]? TractorNoseEngineIndices { get; init; }
+
     public double TakeoffPowerW { get; init; }
     public double TakeoffRpm { get; init; }
     public double TakeoffManifoldPressureInHg { get; init; }
@@ -536,6 +582,14 @@ public sealed class AircraftDefinition
                 BoostLimitSeconds = BoostLimitSeconds,
                 CoolantMaxC = CoolantMaxC,
                 OilMaxC = OilMaxC,
+                CoolingType = CoolingType ?? (CoolantMaxC >= 180.0 ? Aircraft.CoolingType.AirRadial : Aircraft.CoolingType.Liquid),
+                PropGovernorType = PropGovernorType ?? Aircraft.PropGovernorType.CounterweightHydraulic,
+                CoolantCapPressureKpa = CoolantCapPressureKpa,
+                CylinderCount = CylinderCount ?? 12,
+                FuelType = FuelType ?? Aircraft.FuelType.Avgas100,
+                TractorNoseEngine = TractorNoseEngineIndices is not null
+                    ? Array.IndexOf(TractorNoseEngineIndices, 0) >= 0
+                    : true,
                 EnginePower = EnginePower,
                 SuperchargerGears = SuperchargerGears,
                 TakeoffPowerW = TakeoffPowerW,
@@ -738,6 +792,12 @@ public sealed class AircraftDefinition
                 $"{Id}: finCount must be 0 (auto), 1, or 2.");
         }
 
+        if (ExtinguisherCharges < 0 || ExtinguisherCharges > 8)
+        {
+            throw new InvalidOperationException(
+                $"{Id}: extinguisherCharges must be in [0, 8].");
+        }
+
         if (CableRedundancy is { } cr
             && (cr.Length != 3 || cr[0] < 1 || cr[0] > 4 || cr[1] < 1 || cr[1] > 4 || cr[2] < 1 || cr[2] > 4))
         {
@@ -872,6 +932,25 @@ public sealed record CanopyVisibility(
     double? DownwardLimitForwardDeg = null,
     double? DownwardLimitSideDeg = null);
 
+/// <summary>Pilot fuel-tank selector setting (Spec 0158).</summary>
+public enum FuelSelectorMode : byte
+{
+    /// <summary>Automatic / all intact non-isolated tanks in drain-group order (default).</summary>
+    All = 0,
+
+    /// <summary>Center / fuselage main tank(s) only (zone 0).</summary>
+    Main = 1,
+
+    /// <summary>Port wing tank(s) only (zone 1).</summary>
+    WingL = 2,
+
+    /// <summary>Starboard wing tank(s) only (zone 2).</summary>
+    WingR = 3,
+
+    /// <summary>Crossfeed: draw evenly across all remaining non-empty internal tanks.</summary>
+    Crossfeed = 4,
+}
+
 /// <summary>Normalised pilot inputs, −1…+1 (throttle 0…+1).</summary>
 public readonly record struct Controls(
     double Elevator = 0.0,
@@ -894,8 +973,15 @@ public readonly record struct Controls(
     double BrakeRight = 0.0,
     bool TailwheelLock = false,
     bool FireRockets = false,
-    WeaponFireMask FireMask = WeaponFireMask.All)
+    WeaponFireMask FireMask = WeaponFireMask.All,
+    FuelSelectorMode FuelSelector = FuelSelectorMode.All,
+    byte FuelShutoffMask = 0,
+    byte BoostPumpMask = 0x07,
+    byte EngineExtinguishMask = 0)
 {
+    /// <summary>Default boost-pump mask with all 3 internal fuel-zone pumps enabled (bits 0..2).</summary>
+    public const byte BoostPumpAllOn = 0x07;
+
     // Explicit values: `new()` on a struct runs the zeroing constructor and would
     // ignore the primary constructor's optional defaults (e.g. gear down).
     public static readonly Controls Neutral = new(GearDown: 1.0);
@@ -921,5 +1007,9 @@ public readonly record struct Controls(
         DeterministicMath.Clamp(BrakeRight, 0.0, 1.0),
         TailwheelLock,
         FireRockets,
-        FireMask);
+        FireMask,
+        FuelSelector,
+        FuelShutoffMask,
+        BoostPumpMask,
+        EngineExtinguishMask);
 }

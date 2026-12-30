@@ -5,6 +5,11 @@
   "aeroTable": "aero.csv",
   "emptyMassKg": 3490.0,
   "fuelMassKg": 780.0,
+  "intactFuelMassShift": false,
+  "fuelTanks": [
+    {"name": "Forward Fuselage", "arm": [0.42, 0.0, 0.0], "capacityKg": 390.0, "drainGroup": 0, "zoneIndex": 0, "selfSealing": true},
+    {"name": "Rear Fuselage", "arm": [-0.42, 0.0, 0.0], "capacityKg": 390.0, "drainGroup": 0, "zoneIndex": 0, "selfSealing": true}
+  ],
   "wingAreaM2": 18.3,
   "wingSpanM": 10.5,
   "meanChordM": 1.743,
@@ -88,6 +93,16 @@
   "boostLimitSeconds": 180,
   "coolantMaxC": 120,
   "oilMaxC": 90,
+  "coolingType": "liquid",
+  "propGovernorType": "electric",
+  "coolantCapPressureKpa": 110.0,
+  "cylinderCount": 12,
+  "fuelType": "avgas100",
+  "tractorNoseEngineIndices": [0],
+  "extinguisherType": "none",
+  "extinguisherCharges": 0,
+  "hasUllageInerting": false,
+  "ammoPropellantType": "nitrocellulose",
   "mixtureLeaningEnabled": true,
   "autoMixtureControl": true,
   "trim": {

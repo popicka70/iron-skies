@@ -12,6 +12,13 @@
   "emptyMassKg": 4600.0,
   "fuelMassKg": 1700.0,
   "fixedPayloadKg": 612.0,
+  "intactFuelMassShift": false,
+  "fuelTanks": [
+    {"name": "Port Inner Wing J2", "arm": [0.27, -2.1, 0.0], "capacityKg": 550.0, "drainGroup": 0, "zoneIndex": 1, "selfSealing": true},
+    {"name": "Starboard Inner Wing J2", "arm": [0.27, 2.1, 0.0], "capacityKg": 550.0, "drainGroup": 0, "zoneIndex": 2, "selfSealing": true},
+    {"name": "Port Outer Wing J2", "arm": [-0.495, -3.45, 0.0], "capacityKg": 300.0, "drainGroup": 0, "zoneIndex": 1, "selfSealing": true},
+    {"name": "Starboard Outer Wing J2", "arm": [-0.495, 3.45, 0.0], "capacityKg": 300.0, "drainGroup": 0, "zoneIndex": 2, "selfSealing": true}
+  ],
   "wingAreaM2": 50.2,
   "wingSpanM": 16.76,
   "meanChordM": 3.00,
@@ -68,6 +75,16 @@
   "boostLimitSeconds": 300,
   "coolantMaxC": 150,
   "oilMaxC": 120,
+  "coolingType": "jet",
+  "propGovernorType": "none",
+  "coolantCapPressureKpa": 0.0,
+  "cylinderCount": 0,
+  "fuelType": "j2_kerosene",
+  "tractorNoseEngineIndices": [],
+  "extinguisherType": "co2",
+  "extinguisherCharges": 1,
+  "hasUllageInerting": false,
+  "ammoPropellantType": "nitrocellulose",
   "engines": [
     {
       "id": "left",

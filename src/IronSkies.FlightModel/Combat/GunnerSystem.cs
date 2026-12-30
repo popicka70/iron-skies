@@ -779,7 +779,7 @@ public sealed partial class GunnerSystem
                 if (!BallisticHitResolver.ResolveProjectileHit(
                     previous, p.Position, _scratchProjectile,
                     target.Position, target.Orientation, layout, airframe,
-                    ref _hitRandom, out Vec3 impactWorld))
+                    ref _hitRandom, out Vec3 impactWorld, target.Stores))
                 {
                     continue;
                 }

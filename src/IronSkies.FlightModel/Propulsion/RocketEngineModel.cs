@@ -33,6 +33,7 @@ public sealed class RocketEngineModel : IEngineModel
     private double _chamberFraction;
     private double _rpm;
     private bool _externalSeized;
+    private bool _hypergolicCutoff;
     private bool _fuelStarved;
 
     public RocketEngineModel(EngineDefinition config)
@@ -58,24 +59,34 @@ public sealed class RocketEngineModel : IEngineModel
 
     public bool Seized
     {
-        get => _externalSeized;
+        get => _externalSeized || _hypergolicCutoff;
         set => _externalSeized = value;
+    }
+
+    /// <summary>
+    /// True once simultaneous/cross-breach T-Stoff &amp; C-Stoff mixing has caused hypergolic
+    /// chamber cutoff (Spec 0158). Cuts chamber thrust and fuel flow immediately.
+    /// </summary>
+    public bool HypergolicCutoff
+    {
+        get => _hypergolicCutoff;
+        set => _hypergolicCutoff = value;
     }
 
     public bool Feathered { get; set; }
     public bool Windmilling => false;
     public bool IsJet => false;
     public bool IsRocket => true;
-    public bool SelfSeized => false;
+    public bool SelfSeized => _hypergolicCutoff;
     public bool FlamedOut => false;
-    public double ThermalWear => 0.0;
+    public double ThermalWear => _hypergolicCutoff ? 1.0 : 0.0;
     public double OilPressurePsi => 0.0;
     public bool FuelStarved => _fuelStarved;
     public bool IgnitionEnabled { get; set; } = true;
     public bool IsStarting => false;
     public int SuperchargerStageIndex => 0;
     public SuperchargerStage ActiveSuperchargerStage => SuperchargerStage.None;
-    public double MixturePowerFactor => _chamberFraction > CutoffEpsilon && !_externalSeized ? 1.0 : 0.0;
+    public double MixturePowerFactor => _chamberFraction > CutoffEpsilon && !Seized ? 1.0 : 0.0;
     public double MixtureFuelScale => 1.0;
     public bool IsAutoMixture => true;
     public bool IsMixtureLeaningEnabled => false;
@@ -101,7 +112,8 @@ public sealed class RocketEngineModel : IEngineModel
         double throttle = DeterministicMath.Clamp(throttleInput, 0.0, 1.0);
         double cutoff = _config.RocketCutoffThrottle;
         _fuelStarved = fuelKg <= 0.0;
-        bool active = IgnitionEnabled && !_fuelStarved && mixtureInput > 0.1 && !_externalSeized && throttle >= cutoff;
+        bool seized = _externalSeized || _hypergolicCutoff;
+        bool active = IgnitionEnabled && !_fuelStarved && mixtureInput > 0.1 && !seized && throttle >= cutoff;
 
         if (active)
         {
@@ -120,7 +132,7 @@ public sealed class RocketEngineModel : IEngineModel
         {
             double alpha = dt / (ShutdownTauSeconds + dt);
             _chamberFraction *= (1.0 - alpha);
-            if (_chamberFraction < CutoffEpsilon || _externalSeized || fuelKg <= 0.0)
+            if (_chamberFraction < CutoffEpsilon || seized || fuelKg <= 0.0)
             {
                 _chamberFraction = 0.0;
                 _rpm = 0.0;
@@ -137,7 +149,7 @@ public sealed class RocketEngineModel : IEngineModel
     public double ThrustN(double airspeedMs, in AtmosphereSample atmosphere)
     {
         _ = airspeedMs;
-        if (_externalSeized || _chamberFraction <= CutoffEpsilon)
+        if (_externalSeized || _hypergolicCutoff || _chamberFraction <= CutoffEpsilon)
         {
             return 0.0;
         }

@@ -26,7 +26,13 @@
     {"partId": "Engine1", "center": [2.33, 3.78, 0.516], "halfExtents": [0.85, 0.726, 0.825], "armorMmRha": 7.5, "structuralHp": 169.0},
     {"partId": "Engine2", "center": [1.72, -7.72, 0.341], "halfExtents": [0.53, 0.73, 0.832], "armorMmRha": 7.5, "structuralHp": 169.0},
     {"partId": "Engine3", "center": [1.72, 7.72, 0.341], "halfExtents": [0.53, 0.73, 0.832], "armorMmRha": 7.5, "structuralHp": 169.0},
-    {"partId": "FuelTankWingR", "center": [-0.374, 5.18, 0.347], "halfExtents": [0.45, 1.4, 0.429], "armorMmRha": 1.6, "structuralHp": 128.0, "selfSealing": true},
+    {"partId": "Propeller0", "center": [3.32, -3.78, 0.516], "halfExtents": [0.14, 0.42, 0.42]},
+    {"partId": "Propeller1", "center": [3.32, 3.78, 0.516], "halfExtents": [0.14, 0.42, 0.42]},
+    {"partId": "Propeller2", "center": [2.39, -7.72, 0.341], "halfExtents": [0.14, 0.42, 0.42]},
+    {"partId": "Propeller3", "center": [2.39, 7.72, 0.341], "halfExtents": [0.14, 0.42, 0.42]},
+    {"partId": "GearMainR", "center": [0.8, 3.78, 0.893], "halfExtents": [0.28, 0.22, 0.14]},
+    {"partId": "GearTailOrNose", "center": [-11.96, 0.0, 1.32], "halfExtents": [0.22, 0.14, 0.16]},
+    {"partId": "FuelTankWingR", "center": [0.0, 2.35, 0.494], "halfExtents": [0.45, 0.45, 0.442], "armorMmRha": 1.6, "structuralHp": 128.0, "selfSealing": true},
     {"partId": "WingInnerL", "center": [-0.726, -4.343, 0.387], "halfExtents": [2.205, 3.436, 0.586], "armorMmRha": 2.8, "structuralHp": 533.6},
     {"partId": "WingOuterL", "center": [-0.898, -9.12, -0.029], "halfExtents": [1.697, 1.341, 0.367], "armorMmRha": 2.2, "structuralHp": 349.6},
     {"partId": "WingOuterL", "center": [-0.813, -11.803, -0.33], "halfExtents": [1.131, 1.341, 0.284], "armorMmRha": 2.2, "structuralHp": 349.6},
@@ -37,7 +43,18 @@
     {"partId": "FlapL", "center": [-2.913, -3.035, 0.483], "halfExtents": [0.411, 2.195, 0.22]},
     {"partId": "FlapL", "center": [-2.758, -7.425, 0.161], "halfExtents": [0.441, 2.195, 0.315]},
     {"partId": "ElevatorL", "center": [-11.787, -2.323, -1.04], "halfExtents": [0.641, 2.287, 0.104]},
-    {"partId": "FuelTankWingL", "center": [-0.374, -5.18, 0.347], "halfExtents": [0.45, 1.4, 0.429], "armorMmRha": 1.6, "structuralHp": 128.0, "selfSealing": true}
+    {"partId": "GearMainL", "center": [0.8, -3.78, 0.893], "halfExtents": [0.28, 0.22, 0.14]},
+    {"partId": "FuelTankWingL", "center": [0.0, -2.35, 0.494], "halfExtents": [0.45, 0.45, 0.442], "armorMmRha": 1.6, "structuralHp": 128.0, "selfSealing": true}
+  ],
+  "subSystemVolumes": [
+    {"partId": "Engine0", "subSystem": "OilCooler", "engineIndex": 0, "center": [2.713, -3.78, 0.829], "halfExtents": [0.22, 0.472, 0.15], "armorMmRha": 1.8, "structuralHp": 28.0},
+    {"partId": "Engine0", "subSystem": "OilTank", "engineIndex": 0, "center": [1.82, -3.78, 0.581], "halfExtents": [0.22, 0.45, 0.453], "armorMmRha": 2.5, "structuralHp": 35.0},
+    {"partId": "Engine1", "subSystem": "OilCooler", "engineIndex": 1, "center": [2.713, 3.78, 0.829], "halfExtents": [0.22, 0.472, 0.15], "armorMmRha": 1.8, "structuralHp": 28.0},
+    {"partId": "Engine1", "subSystem": "OilTank", "engineIndex": 1, "center": [1.82, 3.78, 0.582], "halfExtents": [0.22, 0.45, 0.454], "armorMmRha": 2.5, "structuralHp": 35.0},
+    {"partId": "Engine2", "subSystem": "OilCooler", "engineIndex": 2, "center": [1.959, -7.72, 0.657], "halfExtents": [0.22, 0.474, 0.15], "armorMmRha": 1.8, "structuralHp": 28.0},
+    {"partId": "Engine2", "subSystem": "OilTank", "engineIndex": 2, "center": [1.402, -7.72, 0.407], "halfExtents": [0.22, 0.452, 0.458], "armorMmRha": 2.5, "structuralHp": 35.0},
+    {"partId": "Engine3", "subSystem": "OilCooler", "engineIndex": 3, "center": [1.959, 7.72, 0.657], "halfExtents": [0.22, 0.474, 0.15], "armorMmRha": 1.8, "structuralHp": 28.0},
+    {"partId": "Engine3", "subSystem": "OilTank", "engineIndex": 3, "center": [1.402, 7.72, 0.407], "halfExtents": [0.22, 0.452, 0.458], "armorMmRha": 2.5, "structuralHp": 35.0}
   ],
   "wires": [
     {"end": [-10.85, 4.51, -2.515], "path": [[-0.25, 0.0, -1.72], [-5.8, 2.15, -1.98], [-10.85, 4.51, -2.515]]},

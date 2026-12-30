@@ -96,7 +96,7 @@ public enum StructuralArchetype : byte
     EarlyJet = 6,
 }
 
-/// <summary>Zero-allocation deterministic simulation event bitflags for FX, audio, HUD, and MP (Spec 0157).</summary>
+/// <summary>Zero-allocation deterministic simulation event bitflags for FX, audio, HUD, and MP (Specs 0157–0159).</summary>
 [Flags]
 public enum AirframeDamageEventFlags : uint
 {
@@ -104,6 +104,20 @@ public enum AirframeDamageEventFlags : uint
     SparYieldCrack = 1u << 0,
     FlutterOnset = 1u << 1,
     CableSnapped = 1u << 2,
+    CoolantDepressurized = 1u << 3,
+    CoolantFlashBoil = 1u << 4,
+    OilPressureCritical = 1u << 5,
+    PropGovernorRunaway = 1u << 6,
+    CylinderKnockedOut = 1u << 7,
+    CompressorSurgeDamage = 1u << 8,
+    HypergolicDeflagration = 1u << 9,
+    TailpipeFireIgnite = 1u << 10,
+    FuelTankUllageExplosion = 1u << 11,
+    FireIgnited = 1u << 12,
+    FireExtinguishedByBlowout = 1u << 13,
+    FireExtinguishedByAgent = 1u << 14,
+    FirewallBreached = 1u << 15,
+    AmmoCookOff = 1u << 16,
 }
 
 /// <summary>

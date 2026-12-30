@@ -7,11 +7,7 @@
   "fuelMassKg": 296.0,
   "fixedPayloadKg": 294.0,
   "fuelTanks": [
-    {
-      "name": "Main",
-      "arm": [-0.45, 0.0, 0.3],
-      "capacityKg": 296.0
-    }
+    {"name": "Main", "arm": [-0.45, 0.0, 0.3], "capacityKg": 296.0, "drainGroup": 0, "zoneIndex": 0, "selfSealing": true}
   ],
   "wingAreaM2": 16.05,
   "wingSpanM": 9.92,
@@ -79,6 +75,16 @@
   "boostLimitSeconds": 300,
   "coolantMaxC": 120,
   "oilMaxC": 95,
+  "coolingType": "liquid",
+  "propGovernorType": "electric",
+  "coolantCapPressureKpa": 95.0,
+  "cylinderCount": 12,
+  "fuelType": "avgas100",
+  "tractorNoseEngineIndices": [0],
+  "extinguisherType": "none",
+  "extinguisherCharges": 0,
+  "hasUllageInerting": false,
+  "ammoPropellantType": "nitrocellulose",
   "mixtureLeaningEnabled": true,
   "autoMixtureControl": true,
   "trim": {

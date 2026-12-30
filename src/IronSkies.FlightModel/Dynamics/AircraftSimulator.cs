@@ -278,10 +278,15 @@ public sealed partial class AircraftSimulator
         }
     }
 
-    /// <summary>Feathers (or un-feathers) one propeller.</summary>
+    /// <summary>Feathers (or un-feathers) one propeller (respecting electric feather-pump loss on hydromatic props).</summary>
     public void SetEngineFeathered(int index, bool feathered)
     {
-        _engineModels[ClampEngineIndex(index)].Feathered = feathered;
+        int idx = ClampEngineIndex(index);
+        if (feathered && !CanFeatherEngine(idx))
+        {
+            return;
+        }
+        _engineModels[idx].Feathered = feathered;
     }
 
     /// <summary>Marks one engine as failed (test/AI hook); damage can also seize it.</summary>
@@ -298,7 +303,7 @@ public sealed partial class AircraftSimulator
         for (int i = 0; i < _engineModels.Length; i++)
         {
             double damage = Damage.EngineDamageAt(i);
-            if (!_engineModels[i].Feathered && damage > bestDamage)
+            if (!_engineModels[i].Feathered && CanFeatherEngine(i) && damage > bestDamage)
             {
                 bestDamage = damage;
                 best = i;
@@ -467,6 +472,15 @@ public sealed partial class AircraftSimulator
         AirframeDamage = new AirframeDamageState(_engineModels.Length);
         AirframeDamage.SetFuelCapacityKg(definition.FuelMassKg);
         AirframeDamage.ConfigureAircraftTopology(definition, HitboxLayout);
+        AirframeDamage.HasWeaponSystemBound = true;
+        AirframeDamage.SyncFuelFromTotalKg(State.FuelKg);
+        AtmosphereSample initAtm = Isa.Sample(State.AltitudeMeters);
+        AirframeDamage.AmbientPressureKpa = initAtm.PressurePa * 0.001;
+        AirframeDamage.AmbientTempC = initAtm.TemperatureK - 273.15;
+        if (State.AltitudeMeters >= 3500.0)
+        {
+            AirframeDamage.FuelTemperatureC = initAtm.TemperatureK - 273.15;
+        }
         _airframeMassProperties = new AirframeMassProperties(definition, HitboxLayout);
         InitializeDamageTopology(definition, HitboxLayout);
         _fuelMassModel = definition.FuelTanks is null ? null : new FuelMassModel(definition);
@@ -528,21 +542,15 @@ public sealed partial class AircraftSimulator
         }
 
         AircraftDefinition d = Definition;
+        AtmosphereSample preAtm = Isa.Sample(environment?.GeopotentialAltitude ?? State.AltitudeMeters);
+        ApplyPreStepFuelControls(in c, dt, preAtm.TemperatureK - 273.15);
         ApplyDamageEquipmentControls(ref c, out bool hydraulicsFailed);
+        StepFireSystemsPreStep(in c, dt, in preAtm);
         if (!AirframeDamage.IsIntact)
         {
             if (AirframeDamage.IsPilotKilled)
             {
                 c = c with { Elevator = 0.0, Aileron = 0.0, Rudder = 0.0 };
-            }
-
-            AirframeDamage.TickSystems(dt, c.Extinguish, State.FuelKg);
-            double leakKgS = AirframeDamage.EffectiveFuelLeakKgPerSecond(State.FuelKg);
-            if (leakKgS > 0.0 && State.FuelKg > 0.0)
-            {
-                double leaked = DeterministicMath.Min(State.FuelKg, leakKgS * dt);
-                State.FuelKg -= leaked;
-                State.MassKg = RecomputeTotalMassKg();
             }
 
             ProcessDetachmentChanges(State.Orientation, State.Position, State.VelocityEnu, combatFrame);
@@ -672,8 +680,9 @@ public sealed partial class AircraftSimulator
         Vec3 airVelocityBody = vBody - q.InverseRotate(WindVelocityEnu + gustEnu);
         double airspeed = airVelocityBody.Length;
         StepIcing(airspeed, dt);
-        AtmosphereSample atm = Isa.Sample(environment?.GeopotentialAltitude ?? State.AltitudeMeters);
-        double usableFuelKg = ComputeUsableFuelKgForEngine();
+        AtmosphereSample atm = preAtm;
+        double engineEasMs = airspeed * DeterministicMath.Sqrt(DeterministicMath.Max(0.0, atm.DensityRatio));
+        SyncEnginesPreStep(engineEasMs, in atm);
         for (int i = 0; i < _engineModels.Length; i++)
         {
             if (IsEngineDetached(i))
@@ -682,9 +691,11 @@ public sealed partial class AircraftSimulator
                 continue;
             }
 
+            double usableFuelKg = ComputeUsableFuelKgForEngine(i, in c);
             ResolveEngineStepControls(i, in c, out double throttle, out double mixture, out double radiator);
             _engineModels[i].Step(throttle, mixture, radiator, atm, dt, usableFuelKg);
         }
+        SyncEnginesPostStep();
 
         double alpha = 0.0;
         double beta = 0.0;
@@ -1213,8 +1224,13 @@ public sealed partial class AircraftSimulator
         _weapons.DisabledSlotMask = AirframeDamage.IsIntact ? 0UL : ComputeDisabledWeaponSlotsMask();
         _weapons.Step(c.Fire && !Crashed, State.Orientation, State.Position, State.VelocityEnu,
             _ground, dt, combatFrame, WindVelocityEnu, c.FireMask);
+        double prevStoresMass = _stores.AttachedMassKg;
         _stores.Step(c.Release && !Crashed, c.Jettison && !Crashed, State.Orientation, State.Position,
             State.VelocityEnu, _ground, dt, combatFrame, WindVelocityEnu, c.FireRockets && !Crashed);
+        if (_stores.AttachedMassKg != prevStoresMass)
+        {
+            State.MassKg = RecomputeTotalMassKg();
+        }
 
         // Weapon recoil: the fired projectiles carry momentum forward, so the airframe is
         // pushed back and, for an off-centre gun, yawed/rolled (spec 0012 step 4).
@@ -1242,6 +1258,11 @@ public sealed partial class AircraftSimulator
         }
 
         double loadFactor = State.MassKg > 0.0 ? lift / (State.MassKg * gravityMagnitude) : 0.0;
+        if (!AirframeDamage.IsIntact)
+        {
+            AirframeDamage.LeakLoadFactorG = onGround ? 1.0 : loadFactor;
+            AirframeDamage.StepWindscreenOil(dt, easMs);
+        }
         Telemetry = new FlightTelemetry(
             alpha, beta, mach, loadFactor, thrust, qbar, airspeed, atm.DensityKgM3, onGround,
             buffetIntensity);
@@ -1386,10 +1407,16 @@ public sealed partial class AircraftSimulator
             return;
         }
 
-        // Drop tanks feed the engines first (spec 0011 S5 goal 3); the main tank covers
-        // the remainder. The drop-tank fuel is part of the attached store mass.
-        double fromStores = _stores.ConsumeFuel(burn);
+        // Drop tanks feed the engines first when connected (spec 0011 S5 goal 3); internal tanks
+        // cover the remainder following the active FuelSelectorMode and drain-group order (Spec 0158).
+        bool dropUsable = _lastFuelSelector is FuelSelectorMode.All or FuelSelectorMode.Crossfeed
+            && (AirframeDamage.IsIntact || !AirframeDamage.IsEquipmentFailed(EquipmentFailureFlags.FuelTransfer));
+        double fromStores = dropUsable ? _stores.ConsumeFuel(burn) : 0.0;
         double fromMain = burn - fromStores;
+        if (fromMain > 0.0)
+        {
+            AirframeDamage.ConsumeFuelFromTanks(fromMain, _lastFuelSelector);
+        }
         State.FuelKg = DeterministicMath.Clamp(State.FuelKg - fromMain, 0.0, Definition.FuelMassKg);
         State.MassKg = RecomputeTotalMassKg();
     }

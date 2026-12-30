@@ -313,6 +313,7 @@ public partial class Main : Node3D
             Static = false,
             AirframeDamage = sim.AirframeDamage,
             HitboxLayout = sim.HitboxLayout,
+            Stores = sim.Stores,
         };
         if (def.EngineCount > 1)
         {

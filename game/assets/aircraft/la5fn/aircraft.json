@@ -7,36 +7,9 @@
   "fuelMassKg": 340.0,
   "fixedPayloadKg": 320.0,
   "fuelTanks": [
-    {
-      "name": "CenterWing",
-      "arm": [
-        0.10,
-        0.0,
-        0.24
-      ],
-      "capacityKg": 120.0,
-      "drainGroup": 1
-    },
-    {
-      "name": "PortWing",
-      "arm": [
-        0.05,
-        -1.15,
-        0.22
-      ],
-      "capacityKg": 110.0,
-      "drainGroup": 0
-    },
-    {
-      "name": "StarboardWing",
-      "arm": [
-        0.05,
-        1.15,
-        0.22
-      ],
-      "capacityKg": 110.0,
-      "drainGroup": 0
-    }
+    {"name": "CenterWing", "arm": [0.1, 0.0, 0.24], "capacityKg": 120.0, "drainGroup": 1, "zoneIndex": 0, "selfSealing": true},
+    {"name": "PortWing", "arm": [0.05, -1.15, 0.22], "capacityKg": 110.0, "drainGroup": 0, "zoneIndex": 1, "selfSealing": true},
+    {"name": "StarboardWing", "arm": [0.05, 1.15, 0.22], "capacityKg": 110.0, "drainGroup": 0, "zoneIndex": 2, "selfSealing": true}
   ],
   "wingAreaM2": 17.5,
   "wingSpanM": 9.8,
@@ -107,6 +80,17 @@
   "boostLimitSeconds": 600,
   "coolantMaxC": 215,
   "oilMaxC": 95,
+  "coolingType": "air",
+  "propGovernorType": "counterweight_hydraulic",
+  "coolantCapPressureKpa": 0.0,
+  "cylinderCount": 14,
+  "fuelType": "avgas100",
+  "tractorNoseEngineIndices": [0],
+  "extinguisherType": "none",
+  "extinguisherCharges": 0,
+  "hasUllageInerting": true,
+  "ammoPropellantType": "nitrocellulose",
+  "deltaDrevesina": true,
   "mixtureLeaningEnabled": true,
   "autoMixtureControl": true,
   "trim": {

@@ -20,6 +20,9 @@
     {"partId": "FuselageRear", "center": [-2.778, -0.002, 0.118], "halfExtents": [1.986, 0.502, 0.758], "armorMmRha": 1.2, "structuralHp": 130.0},
     {"partId": "Cockpit", "center": [-0.125, 0.0, -0.335], "halfExtents": [0.625, 0.42, 0.515], "armorMmRha": 9.5, "structuralHp": 70.0},
     {"partId": "Engine0", "center": [1.603, 0.0, 0.012], "halfExtents": [0.83, 0.396, 0.379], "armorMmRha": 6.0, "structuralHp": 100.0},
+    {"partId": "Propeller0", "center": [2.573, 0.0, 0.012], "halfExtents": [0.14, 0.42, 0.42]},
+    {"partId": "GearMainR", "center": [0.87, 1.62, 0.543], "halfExtents": [0.28, 0.22, 0.14]},
+    {"partId": "GearTailOrNose", "center": [-4.38, 0.0, 0.816], "halfExtents": [0.22, 0.14, 0.16]},
     {"partId": "FuelTankWingR", "center": [0.12, 1.05, 0.444], "halfExtents": [0.45, 0.45, 0.144], "armorMmRha": 1.2, "structuralHp": 40.0, "selfSealing": true},
     {"partId": "WingInnerL", "center": [0.202, -1.507, 0.421], "halfExtents": [0.984, 0.879, 0.202], "armorMmRha": 1.5, "structuralHp": 133.4},
     {"partId": "WingOuterL", "center": [0.047, -3.004, 0.279], "halfExtents": [0.803, 0.617, 0.154], "armorMmRha": 1.2, "structuralHp": 87.4},
@@ -30,7 +33,14 @@
     {"partId": "FlapL", "center": [-0.952, -1.079, 0.483], "halfExtents": [0.323, 0.481, 0.099]},
     {"partId": "FlapL", "center": [-0.749, -2.041, 0.392], "halfExtents": [0.294, 0.481, 0.095]},
     {"partId": "ElevatorL", "center": [-4.683, -0.845, -0.357], "halfExtents": [0.267, 0.779, 0.059]},
+    {"partId": "GearMainL", "center": [0.87, -1.62, 0.543], "halfExtents": [0.28, 0.22, 0.14]},
     {"partId": "FuelTankWingL", "center": [0.12, -1.05, 0.444], "halfExtents": [0.45, 0.45, 0.144], "armorMmRha": 1.2, "structuralHp": 40.0, "selfSealing": true}
+  ],
+  "subSystemVolumes": [
+    {"partId": "Engine0", "subSystem": "Radiator", "engineIndex": 0, "center": [1.23, 0.0, 0.334], "halfExtents": [0.332, 0.285, 0.14], "armorMmRha": 1.2, "structuralHp": 25.0},
+    {"partId": "Engine0", "subSystem": "CoolantHeader", "engineIndex": 0, "center": [1.894, 0.0, -0.177], "halfExtents": [0.2, 0.218, 0.14], "armorMmRha": 2.0, "structuralHp": 30.0},
+    {"partId": "Engine0", "subSystem": "OilCooler", "engineIndex": 0, "center": [1.728, 0.0, 0.239], "halfExtents": [0.24, 0.218, 0.12], "armorMmRha": 1.5, "structuralHp": 25.0},
+    {"partId": "Engine0", "subSystem": "OilTank", "engineIndex": 0, "center": [1.064, 0.0, 0.043], "halfExtents": [0.22, 0.246, 0.208], "armorMmRha": 2.5, "structuralHp": 35.0}
   ],
   "wires": [
     {"end": [-4.52, 0.0, -1.579], "path": [[-1.425, 0.0, -1.285], [-2.973, 0.0, -1.414], [-4.52, 0.0, -1.579]]},

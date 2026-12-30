@@ -165,6 +165,9 @@ public sealed class DamageTarget
     public AirframeDamageState? AirframeDamage { get; set; }
     public AirframeHitboxLayout? HitboxLayout { get; set; }
 
+    /// <summary>Optional external store system so runtime-attached drop tanks expose real hitboxes (Spec 0158).</summary>
+    public StoreSystem? Stores { get; set; }
+
     public double Radius = 4.0;
     public double MaxHealth = 100.0;
     public double Health = 100.0;

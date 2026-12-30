@@ -59,6 +59,8 @@ public sealed partial class StoreSystem
                     dropped++;
                 }
                 s.FuelRemainingKg = 0.0;
+                s.DropTankLeakAreaCm2 = 0.0;
+                s.DropTankBurning = false;
             }
         }
         finally
@@ -67,6 +69,116 @@ public sealed partial class StoreSystem
         }
 
         return dropped;
+    }
+
+    /// <summary>
+    /// Queries the active body-axis OBB of external drop-tank station <paramref name="stationIndex"/>
+    /// so <see cref="BallisticHitResolver"/> can puncture/ignite carried drop tanks (Spec 0158). Zero allocations.
+    /// </summary>
+    public bool TryGetActiveDropTankVolume(
+        int stationIndex, out Vec3 centerBody, out Vec3 halfExtentsBody, out double fuelRemainingKg)
+    {
+        if ((uint)stationIndex >= (uint)_stations.Count)
+        {
+            centerBody = Vec3.Zero;
+            halfExtentsBody = Vec3.Zero;
+            fuelRemainingKg = 0.0;
+            return false;
+        }
+
+        Station s = _stations[stationIndex];
+        if (s.Remaining <= 0 || s.Internal || !s.Store.IsDropTank)
+        {
+            centerBody = Vec3.Zero;
+            halfExtentsBody = Vec3.Zero;
+            fuelRemainingKg = 0.0;
+            return false;
+        }
+
+        double len = s.Store.EffectiveVisualLengthM > 0.2 ? s.Store.EffectiveVisualLengthM : 2.1;
+        double dia = s.Store.EffectiveVisualDiameterM > 0.1 ? s.Store.EffectiveVisualDiameterM : 0.50;
+        centerBody = s.PositionBody;
+        halfExtentsBody = new Vec3(len * 0.5, dia * 0.5, dia * 0.5);
+        fuelRemainingKg = s.FuelRemainingKg;
+        return true;
+    }
+
+    /// <summary>Punctures an attached external drop tank (unprotected: never self-seals, Spec 0158).</summary>
+    public bool PunctureDropTankStation(
+        int stationIndex, double holeAreaCm2, bool incendiary, ref DeterministicRandom rng)
+    {
+        if ((uint)stationIndex >= (uint)_stations.Count || holeAreaCm2 <= 0.0)
+        {
+            return false;
+        }
+
+        Station s = _stations[stationIndex];
+        if (s.Remaining <= 0 || s.Internal || !s.Store.IsDropTank)
+        {
+            return false;
+        }
+
+        s.DropTankLeakAreaCm2 = DeterministicMath.Clamp(s.DropTankLeakAreaCm2 + holeAreaCm2, 0.0, 35.0);
+        if (s.FuelRemainingKg > 0.0 && (incendiary ? rng.NextDouble() < 0.45 : rng.NextDouble() < 0.08))
+        {
+            s.DropTankBurning = true;
+        }
+        return true;
+    }
+
+    /// <summary>Active puncture area (cm²) on drop-tank station <paramref name="stationIndex"/>.</summary>
+    public double DropTankLeakAreaCm2At(int stationIndex) =>
+        (uint)stationIndex < (uint)_stations.Count ? _stations[stationIndex].DropTankLeakAreaCm2 : 0.0;
+
+    /// <summary>True when attached drop-tank station <paramref name="stationIndex"/> is burning.</summary>
+    public bool IsDropTankBurningAt(int stationIndex) =>
+        (uint)stationIndex < (uint)_stations.Count
+        && _stations[stationIndex].Remaining > 0
+        && _stations[stationIndex].DropTankBurning;
+
+    private void TickDropTankLeaks(double dt)
+    {
+        if (dt <= 0.0)
+        {
+            return;
+        }
+
+        for (int i = 0; i < _stations.Count; i++)
+        {
+            Station s = _stations[i];
+            if (s.Remaining <= 0 || !s.Store.IsDropTank)
+            {
+                s.DropTankLeakAreaCm2 = 0.0;
+                s.DropTankBurning = false;
+                continue;
+            }
+            if (s.FuelRemainingKg <= 0.0)
+            {
+                s.DropTankBurning = false;
+                continue;
+            }
+            if (s.DropTankLeakAreaCm2 <= 0.0 && !s.DropTankBurning)
+            {
+                continue;
+            }
+
+            double cap = DeterministicMath.Max(1.0, s.Store.FuelCapacityKg * s.Remaining);
+            double fill = DeterministicMath.Clamp(s.FuelRemainingKg / cap, 0.05, 1.0);
+            double pGrav = AirframeDamageState.DensityAvgasKgM3 * AirframeDamageState.GravityAccelMs2 * 0.40 * fill;
+            double leakKgS = s.DropTankLeakAreaCm2 > 0.0
+                ? AirframeDamageState.FuelOrificeCd * (s.DropTankLeakAreaCm2 * 1e-4)
+                    * DeterministicMath.Sqrt(2.0 * AirframeDamageState.DensityAvgasKgM3 * pGrav)
+                : 0.0;
+            if (s.DropTankBurning)
+            {
+                leakKgS += 1.5;
+            }
+            s.FuelRemainingKg = DeterministicMath.Max(0.0, s.FuelRemainingKg - leakKgS * dt);
+            if (s.FuelRemainingKg <= 0.0)
+            {
+                s.DropTankBurning = false;
+            }
+        }
     }
 
     /// <summary>

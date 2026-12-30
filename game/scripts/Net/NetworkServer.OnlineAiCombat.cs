@@ -656,6 +656,7 @@ public sealed partial class NetworkServer
                 aiViewOfHuman.Reset();
                 aiViewOfHuman.AirframeDamage = human.Sim.AirframeDamage;
                 aiViewOfHuman.HitboxLayout = human.Sim.HitboxLayout;
+                aiViewOfHuman.Stores = human.Sim.Stores;
             }
         }
     }
@@ -674,7 +675,7 @@ public sealed partial class NetworkServer
         var target = new DamageTarget
         {
             Position = pos, Radius = 6.0, MaxHealth = def.StructuralHealth, Health = def.StructuralHealth,
-            Static = false, AirframeDamage = sim.AirframeDamage, HitboxLayout = sim.HitboxLayout,
+            Static = false, AirframeDamage = sim.AirframeDamage, HitboxLayout = sim.HitboxLayout, Stores = sim.Stores,
         };
         if (def.EngineCount > 1) target.ConfigureEngines(def.EngineUnits);
         return target;

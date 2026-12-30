@@ -78,6 +78,8 @@ public sealed class JetEngineModel : IEngineModel
     private double _egtC;
     private double _abuseSeconds;
     private double _thermalWear;
+    private double _bladeDamage;
+    private AirframeDamageEventFlags _pendingEvents;
     private double _relightTimer;
     private double _airspeed;      // last airspeed seen by ThrustN (one step lag, for relight)
     private bool _hasAirspeed;
@@ -115,6 +117,25 @@ public sealed class JetEngineModel : IEngineModel
     public double PowerScale { get; set; } = 1.0;
     public double CoolantLevel { get; set; } = 1.0;
     public double OilLevel { get; set; } = 1.0;
+
+    /// <summary>Compressor/turbine ballistic blade damage (0..1, Spec 0158).</summary>
+    public double BladeDamage
+    {
+        get => _bladeDamage;
+        set => _bladeDamage = double.IsFinite(value) ? DeterministicMath.Clamp(value, 0.0, 1.0) : 0.0;
+    }
+
+    /// <summary>Effective throttle-advance surge margin degraded by blade damage: <c>rate_0 * (1 - 0.75 * D_blade)</c>.</summary>
+    public double EffectiveSurgeThrottleRatePerSec =>
+        _config.JetFlameoutThrottleRatePerSec * (1.0 - 0.75 * _bladeDamage);
+
+    /// <summary>Consumes deterministic propulsion damage events raised during the last step (Spec 0158/0159).</summary>
+    public AirframeDamageEventFlags ConsumePendingEvents()
+    {
+        AirframeDamageEventFlags flags = _pendingEvents;
+        _pendingEvents = AirframeDamageEventFlags.None;
+        return flags;
+    }
 
     private bool _externalSeized;
     public bool Seized
@@ -221,12 +242,17 @@ public sealed class JetEngineModel : IEngineModel
         bool runwaySafe = _hasAirspeed
             && _airspeed < RunwaySafetySpeedMs
             && altitude <= RelightMaxAltitudeM;
-        bool fastAdvance = !runwaySafe && rate > _config.JetFlameoutThrottleRatePerSec;
-        bool dangerZone = _rpm < StallRpmThreshold || altitude > StallAltitudeThreshold;
+        double surgeRateLimit = EffectiveSurgeThrottleRatePerSec;
+        bool fastAdvance = !runwaySafe && rate > surgeRateLimit;
+        bool dangerZone = _rpm < StallRpmThreshold || altitude > StallAltitudeThreshold || _bladeDamage > 0.20;
         if (fastAdvance && dangerZone && !_flamedOut && !_selfSeized && hasFuel)
         {
             _flamedOut = true;
             _relightTimer = 0.0;
+            if (_bladeDamage > 0.0)
+            {
+                _pendingEvents |= AirframeDamageEventFlags.CompressorSurgeDamage | AirframeDamageEventFlags.TailpipeFireIgnite;
+            }
         }
 
         // --- abuse (over-temperature / overspeed) seizes through the existing hook ---
@@ -315,21 +341,35 @@ public sealed class JetEngineModel : IEngineModel
         double thermalLoad = 0.85 * spoolFrac + 0.15 * throttle;
         double oilDeficit = OilLevel < 0.99 ? DeterministicMath.Clamp(1.0 - OilLevel, 0.0, 1.0) : 0.0;
         double bearingHeatC = oilDeficit > 0.0 ? oilDeficit * (140.0 + 180.0 * thermalLoad) : 0.0;
+        double bladeHeatC = _bladeDamage > 0.0 ? 180.0 * _bladeDamage + 160.0 * _thermalWear * throttle : 0.0;
         double egtTarget = IdleEgtC
             + (MaxEgtC - IdleEgtC) * (0.65 * thermalLoad + 0.35 * thermalLoad * thermalLoad)
-            + bearingHeatC;
+            + bearingHeatC
+            + bladeHeatC;
         _egtC += (egtTarget - _egtC) * DeterministicMath.Clamp(dt / EgtTauSeconds, 0.0, 1.0);
 
-        if (oilDeficit > 0.0 || _egtC > MaxEgtC + 20.0)
+        bool tinidurCreepActive = _bladeDamage > 0.0 && _egtC > MaxContinuousEgtC;
+        if (oilDeficit > 0.0 || _egtC > MaxEgtC + 20.0 || tinidurCreepActive)
         {
             double egtExcess = DeterministicMath.Max(0.0, _egtC - (MaxEgtC + 20.0));
             double load = DeterministicMath.Max(0.10, thermalLoad);
             double oilRate = oilDeficit * (oilDeficit > 0.65 ? 0.075 : 0.025);
-            double wearRate = (oilRate + egtExcess / 250.0 * 0.05) * load;
+            double creepRate = 0.0;
+            if (tinidurCreepActive)
+            {
+                // Nonlinear Tinidur turbine creep ∝ (EGT - 750)^2 -> rotor burst in 15-60 s (Spec 0158).
+                double over750 = _egtC - MaxContinuousEgtC;
+                creepRate = 3.2e-6 * over750 * over750;
+            }
+            double wearRate = (oilRate + egtExcess / 250.0 * 0.05) * load + creepRate;
             _thermalWear = DeterministicMath.Clamp(_thermalWear + wearRate * dt, 0.0, 1.0);
             if (_thermalWear >= 1.0)
             {
                 _selfSeized = true;
+                if (tinidurCreepActive || _bladeDamage > 0.0)
+                {
+                    _pendingEvents |= AirframeDamageEventFlags.CompressorSurgeDamage | AirframeDamageEventFlags.TailpipeFireIgnite;
+                }
                 FuelBurnKgPerSecond = 0.0;
                 return;
             }
@@ -392,7 +432,10 @@ public sealed class JetEngineModel : IEngineModel
         double wearScale = _thermalWear > 0.0
             ? DeterministicMath.Clamp(1.0 - 0.70 * _thermalWear, 0.25, 1.0)
             : 1.0;
-        return staticThrust * altitudeFactor * machFactor * PowerScale * wearScale;
+        double bladeScale = _bladeDamage > 0.0
+            ? DeterministicMath.Clamp(1.0 - 0.85 * _bladeDamage, 0.05, 1.0)
+            : 1.0;
+        return staticThrust * altitudeFactor * machFactor * PowerScale * wearScale * bladeScale;
     }
 
     private void SpoolToward(double targetRpm, double dt, bool allowBelowWindmill = false)

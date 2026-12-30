@@ -3,8 +3,19 @@ using IronSkies.FlightModel.Math;
 namespace IronSkies.FlightModel.Aircraft;
 
 /// <summary>Internal fuel loading at the fixed airframe datum; equal drain groups feed proportionally.</summary>
-public readonly record struct FuelTank(string Name, Vec3 ArmBody, double CapacityKg,
-    double InitialKg, int DrainGroup);
+public readonly record struct FuelTank(
+    string Name,
+    Vec3 ArmBody,
+    double CapacityKg,
+    double InitialKg,
+    int DrainGroup,
+    int ZoneIndex = -1,
+    bool SelfSealing = true,
+    bool Unprotected = false)
+{
+    /// <summary>True when this tank carries self-sealing rubber lining (false for unprotected or drop tanks).</summary>
+    public bool EffectiveSelfSealing => SelfSealing && !Unprotected;
+}
 
 internal readonly record struct FuelMassProperties(Vec3 CenterBody, InertiaTensor Inertia);
 
@@ -83,6 +94,9 @@ internal sealed class FuelMassModel
 {
     private readonly record struct Group(double InitialKg, Vec3 FirstMoment, InertiaTensor Inertia);
     private readonly Group[] _reverseDrainOrder;
+    private readonly Vec3[] _tankArms;
+    private readonly double[] _tankInitialKg;
+    private readonly double[] _tankCapacityKg;
     private readonly double _fixedMass;
     private readonly double _initialFuel;
     private readonly InertiaTensor _referenceInertia;
@@ -98,17 +112,24 @@ internal sealed class FuelMassModel
             || _initialFuel <= 0.0 || definition.FuelTanks is not { Length: > 0 } tanks)
             throw new InvalidOperationException($"{definition.Id}: fuel tanks require positive fixed and fuel masses.");
 
+        _tankArms = new Vec3[tanks.Length];
+        _tankInitialKg = new double[tanks.Length];
+        _tankCapacityKg = new double[tanks.Length];
         var groups = new SortedDictionary<int, Group>();
         double sum = 0;
         Vec3 firstMoment = Vec3.Zero;
         InertiaTensor fixedInertia = _referenceInertia;
-        foreach (FuelTank tank in tanks)
+        for (int i = 0; i < tanks.Length; i++)
         {
+            FuelTank tank = tanks[i];
             if (string.IsNullOrWhiteSpace(tank.Name) || !double.IsFinite(tank.ArmBody.LengthSquared)
                 || !double.IsFinite(tank.CapacityKg) || tank.CapacityKg <= 0.0
                 || !double.IsFinite(tank.InitialKg) || tank.InitialKg < 0.0
                 || tank.InitialKg > tank.CapacityKg || tank.DrainGroup < 0)
                 throw new InvalidOperationException($"{definition.Id}: invalid fuel tank '{tank.Name}'.");
+            _tankArms[i] = tank.ArmBody;
+            _tankInitialKg[i] = tank.InitialKg;
+            _tankCapacityKg[i] = tank.CapacityKg;
             if (tank.InitialKg == 0.0)
                 continue;
             groups.TryGetValue(tank.DrainGroup, out Group group);
@@ -147,5 +168,52 @@ internal sealed class FuelMassModel
         }
         Vec3 center = firstMoment / mass;
         return new FuelMassProperties(center, inertia + InertiaTensor.PointMass(-mass, center));
+    }
+
+    /// <summary>
+    /// Computes exact CoG shift and Steiner-translated inertia tensor from per-tank fuel masses
+    /// (zero allocations, Spec 0158). Handles asymmetric wing-tank leaks, battle drain, and manual
+    /// fuel tank selection with SPD Cholesky safety projection.
+    /// </summary>
+    public FuelMassProperties AtPerTank(ReadOnlySpan<double> tankFuelKg)
+    {
+        double totalFuel = 0.0;
+        Vec3 firstMoment = Vec3.Zero;
+        InertiaTensor inertia = _referenceInertia;
+        bool anyDelta = false;
+        for (int i = 0; i < _tankArms.Length; i++)
+        {
+            double curKg = i < tankFuelKg.Length
+                ? DeterministicMath.Clamp(tankFuelKg[i], 0.0, _tankCapacityKg[i])
+                : _tankInitialKg[i];
+            totalFuel += curKg;
+            double deltaKg = curKg - _tankInitialKg[i];
+            if (deltaKg != 0.0)
+            {
+                anyDelta = true;
+                firstMoment += _tankArms[i] * deltaKg;
+                inertia += InertiaTensor.PointMass(deltaKg, _tankArms[i]);
+            }
+        }
+
+        if (!anyDelta)
+        {
+            return new FuelMassProperties(Vec3.Zero, _referenceInertia);
+        }
+
+        double mass = DeterministicMath.Max(1.0, _fixedMass + totalFuel);
+        Vec3 center = firstMoment / mass;
+        InertiaTensor shifted = inertia + InertiaTensor.PointMass(-mass, center);
+        if (!shifted.HasCholeskyMargin(1e-3))
+        {
+            Vec3 minDiag = _referenceInertia.Diagonal * 0.25;
+            Vec3 clampedDiag = new(
+                DeterministicMath.Max(DeterministicMath.Max(1.0, minDiag.X), shifted.Diagonal.X),
+                DeterministicMath.Max(DeterministicMath.Max(1.0, minDiag.Y), shifted.Diagonal.Y),
+                DeterministicMath.Max(DeterministicMath.Max(1.0, minDiag.Z), shifted.Diagonal.Z));
+            shifted = AirframeMassProperties.ProjectToSpdCone(clampedDiag, shifted.Products);
+        }
+
+        return new FuelMassProperties(center, shifted);
     }
 }

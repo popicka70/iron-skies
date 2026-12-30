@@ -25,7 +25,8 @@ public static class BallisticHitResolver
         AirframeHitboxLayout layout,
         AirframeDamageState state,
         ref DeterministicRandom rng,
-        out Vec3 firstImpactWorld)
+        out Vec3 firstImpactWorld,
+        StoreSystem? stores = null)
     {
         Vec3 localA = targetOrientation.InverseRotate(worldSegStart - targetPosition);
         Vec3 localB = targetOrientation.InverseRotate(worldSegEnd - targetPosition);
@@ -145,14 +146,28 @@ public static class BallisticHitResolver
             double kineticDamage = (projectile.Damage * caliberKineticMult * keFactor)
                 / DeterministicMath.Max(15.0, vol.StructuralHp);
             bool directIncendiary = projectile.Incendiary || projectile.Kind == AmmunitionKind.Incendiary;
+            bool isTracer = projectile.TracerColor != TracerColorKind.None;
             ApplyDirectVolumeDamage(
                 vol, kineticDamage, caliberMm, isExplosiveHit: false,
-                effectScale: 1.0, directIncendiary, state, ref rng,
+                effectScale: 1.0, directIncendiary, projectile.Kind, isTracer, state, ref rng,
                 ref struckControlRunMask, bestLocalHit, finHalf);
             if (penBudgetMm <= 0.1)
             {
                 break;
             }
+        }
+
+        // Typed internal subsystem volumes (Radiator, CoolantHeader, OilCooler, OilTank) without widening 32-part mask.
+        ResolveSubSystemKineticPass(
+            localA, localB, segDir, projectile, caliberMm, caliberKineticMult, keFactor, isExplosive,
+            layout.SubSystemVolumes, state, ref rng, ref penBudgetMm, ref anyHit, ref bestT, ref bestLocalHit);
+
+        // Runtime-active external drop tanks queried directly from StoreSystem (unprotected; never self-seal).
+        if (stores is not null)
+        {
+            ResolveDropTankKineticPass(
+                localA, localB, projectile, caliberMm, isExplosive,
+                stores, ref rng, ref anyHit, ref bestT, ref bestLocalHit);
         }
 
         if (!anyHit)
@@ -204,8 +219,46 @@ public static class BallisticHitResolver
                 ApplyDirectVolumeDamage(
                     vol, partLoss, caliberMm, isExplosiveHit: true,
                     effectScale: DeterministicMath.Clamp(falloff, 0.25, 1.0),
-                    blastIncendiary, state, ref rng,
-                    ref struckControlRunMask, bestLocalHit, blastFinHalf);
+                    blastIncendiary, projectile.Kind, projectile.TracerColor != TracerColorKind.None,
+                    state, ref rng, ref struckControlRunMask, bestLocalHit, blastFinHalf);
+            }
+
+            // Explosive blast reach onto typed propulsion/fluid subsystem volumes and external drop tanks.
+            for (int i = 0; i < layout.SubSystemVolumes.Length; i++)
+            {
+                DamagePartVolume sub = layout.SubSystemVolumes[i];
+                if (state.IsDetached(sub.PartId))
+                {
+                    continue;
+                }
+                double dist = DistanceToAabb(bestLocalHit, sub.CenterBody, sub.HalfExtentsBody);
+                if (dist > blastRadius)
+                {
+                    continue;
+                }
+                double falloff = 1.0 - dist / blastRadius;
+                double subLoss = (blastStrength * falloff) / DeterministicMath.Max(15.0, sub.StructuralHp);
+                ApplySubSystemDamage(sub, subLoss, caliberMm, isExplosiveHit: true,
+                    DeterministicMath.Clamp(falloff, 0.25, 1.0), blastIncendiary, state, ref rng);
+            }
+
+            if (stores is not null)
+            {
+                int stationCount = stores.StationCount;
+                for (int s = 0; s < stationCount; s++)
+                {
+                    if (!stores.TryGetActiveDropTankVolume(s, out Vec3 cBody, out Vec3 hBody, out _))
+                    {
+                        continue;
+                    }
+                    double dist = DistanceToAabb(bestLocalHit, cBody, hBody);
+                    if (dist > blastRadius)
+                    {
+                        continue;
+                    }
+                    double falloff = DeterministicMath.Clamp(1.0 - dist / blastRadius, 0.25, 1.0);
+                    stores.PunctureDropTankStation(s, TankPunctureAreaCm2(caliberMm, true) * falloff, blastIncendiary, ref rng);
+                }
             }
 
             // SAPHE also leaves minor residual direct hit on entry volume.
@@ -217,7 +270,8 @@ public static class BallisticHitResolver
                     : -1;
                 ApplyDirectVolumeDamage(
                     firstHitVol, 0.12, caliberMm, isExplosiveHit: true,
-                    effectScale: 1.0, incendiary: true, state, ref rng,
+                    effectScale: 1.0, incendiary: true, projectile.Kind,
+                    projectile.TracerColor != TracerColorKind.None, state, ref rng,
                     ref struckControlRunMask, bestLocalHit, firstFinHalf);
             }
         }
@@ -347,6 +401,8 @@ public static class BallisticHitResolver
         bool isExplosiveHit,
         double effectScale,
         bool incendiary,
+        AmmunitionKind projectileKind,
+        bool isTracer,
         AirframeDamageState state,
         ref DeterministicRandom rng,
         ref int struckControlRunMask,
@@ -388,10 +444,54 @@ public static class BallisticHitResolver
             {
                 int engIdx = (int)vol.PartId - (int)AirframePartId.Engine0;
                 double leak = EngineFluidLeakPerSecond(caliberMm, isExplosiveHit) * effectScale;
-                state.DamageEngineFluid(engIdx, leak, leak * 0.9);
-                if (incendiary && normalizedLoss > 0.18 && rng.NextDouble() < 0.25)
+                CoolingType cooling = state.EngineCoolingTypeAt(engIdx);
+                if (cooling == CoolingType.Liquid)
                 {
-                    state.IgniteEngine(engIdx, isExplosiveHit ? 0.55 : 0.40);
+                    state.DamageEngineCoolantSite(engIdx, CoolantBreachType.Jacket, leak);
+                    state.DamageEngineOilSite(engIdx, pressurizedCooler: true, leak * 0.65);
+                }
+                else if (cooling == CoolingType.AirRadial)
+                {
+                    // Air-cooled radial: zero liquid coolant loop! Cylinder knock-out + baffle degradation + crankcase oil.
+                    int deadCount = (isExplosiveHit && caliberMm >= 18.0 && normalizedLoss > 0.25) ? 2 : 1;
+                    if (normalizedLoss >= 0.06 || isExplosiveHit)
+                    {
+                        state.KnockOutCylinder(engIdx, deadCount);
+                    }
+                    state.DamageEngineBaffles(engIdx, DeterministicMath.Clamp(normalizedLoss * 0.90, 0.05, 0.55));
+                    if (normalizedLoss >= 0.14 || isExplosiveHit)
+                    {
+                        state.DamageEngineOilSite(engIdx, pressurizedCooler: false, leak * 0.45);
+                    }
+                }
+                else if (cooling == CoolingType.AxialJet)
+                {
+                    // Axial turbojet (Jumo 004B): compressor/turbine blade damage + bearing oil + tailpipe fire hook.
+                    double bladeLoss = DeterministicMath.Clamp(normalizedLoss * (isExplosiveHit ? 1.45 : 1.05), 0.06, 0.65);
+                    state.DamageJetBlades(engIdx, bladeLoss);
+                    state.DamageEngineOilSite(engIdx, pressurizedCooler: true, leak * 0.50);
+                    if (incendiary || (isExplosiveHit && normalizedLoss > 0.18))
+                    {
+                        state.RaiseEvent(AirframeDamageEventFlags.TailpipeFireIgnite);
+                        state.IgniteEngine(engIdx, isExplosiveHit ? 0.60 : 0.45, FireClass.Tailpipe);
+                    }
+                }
+                else if (cooling == CoolingType.Rocket)
+                {
+                    // Hypergolic rocket chamber / turbopump breach: severe hit mixes residual T-Stoff & C-Stoff.
+                    if (normalizedLoss > 0.22 || isExplosiveHit || incendiary)
+                    {
+                        state.CheckHypergolicReactivity(forceCrossBreach: true);
+                    }
+                }
+
+                if (cooling != CoolingType.AxialJet && cooling != CoolingType.Rocket
+                    && incendiary && normalizedLoss > 0.18 && rng.NextDouble() < 0.25)
+                {
+                    FireClass engFireClass = isExplosiveHit && caliberMm >= 18.0
+                        ? FireClass.PressurizedFuelLine
+                        : FireClass.EngineOilFuel;
+                    state.IgniteEngine(engIdx, isExplosiveHit ? 0.55 : 0.40, engFireClass);
                 }
                 if (normalizedLoss > 0.45 || (isExplosiveHit && normalizedLoss > 0.28))
                 {
@@ -399,20 +499,58 @@ public static class BallisticHitResolver
                 }
                 break;
             }
+            case AirframePartId.Propeller0:
+            case AirframePartId.Propeller1:
+            case AirframePartId.Propeller2:
+            case AirframePartId.Propeller3:
+            {
+                int engIdx = (int)vol.PartId - (int)AirframePartId.Propeller0;
+                if (normalizedLoss > 0.25)
+                {
+                    state.DamagePart((AirframePartId)((int)AirframePartId.Engine0 + engIdx), normalizedLoss * 0.20);
+                }
+                break;
+            }
+            case AirframePartId.GearMainL:
+            case AirframePartId.GearMainR:
+            case AirframePartId.GearTailOrNose:
+                if (normalizedLoss > 0.35 || (isExplosiveHit && normalizedLoss > 0.22))
+                {
+                    state.FailEquipment(EquipmentFailureFlags.Hydraulics);
+                }
+                break;
             case AirframePartId.FuelTankMain:
                 state.PunctureTank(
                     0, TankPunctureAreaCm2(caliberMm, isExplosiveHit) * effectScale,
-                    vol.SelfSealing, incendiary, ref rng);
+                    vol.SelfSealing, incendiary, ref rng,
+                    blastTear: isExplosiveHit && caliberMm >= 18.0,
+                    pressurizedLine: false,
+                    caliberMm: caliberMm,
+                    projectileKind: projectileKind,
+                    isTracer: isTracer,
+                    isExplosiveHit: isExplosiveHit);
                 break;
             case AirframePartId.FuelTankWingL:
                 state.PunctureTank(
                     1, TankPunctureAreaCm2(caliberMm, isExplosiveHit) * effectScale,
-                    vol.SelfSealing, incendiary, ref rng);
+                    vol.SelfSealing, incendiary, ref rng,
+                    blastTear: isExplosiveHit && caliberMm >= 18.0,
+                    pressurizedLine: false,
+                    caliberMm: caliberMm,
+                    projectileKind: projectileKind,
+                    isTracer: isTracer,
+                    isExplosiveHit: isExplosiveHit);
                 break;
             case AirframePartId.FuelTankWingR:
                 state.PunctureTank(
                     2, TankPunctureAreaCm2(caliberMm, isExplosiveHit) * effectScale,
-                    vol.SelfSealing, incendiary, ref rng);
+                    vol.SelfSealing, incendiary, ref rng,
+                    blastTear: isExplosiveHit && caliberMm >= 18.0,
+                    pressurizedLine: false,
+                    caliberMm: caliberMm,
+                    projectileKind: projectileKind,
+                    isTracer: isTracer,
+                    isExplosiveHit: isExplosiveHit);
                 break;
             case AirframePartId.Cockpit:
                 if (normalizedLoss > 0.18)
@@ -658,6 +796,169 @@ public static class BallisticHitResolver
             return roll < jamCut ? ControlLinkageState.Jammed : ControlLinkageState.Restricted;
         }
         return ControlLinkageState.Restricted;
+    }
+
+    private static void ResolveSubSystemKineticPass(
+        Vec3 localA,
+        Vec3 localB,
+        Vec3 segDir,
+        Projectile projectile,
+        double caliberMm,
+        double caliberKineticMult,
+        double keFactor,
+        bool isExplosive,
+        DamagePartVolume[] subVolumes,
+        AirframeDamageState state,
+        ref DeterministicRandom rng,
+        ref double penBudgetMm,
+        ref bool anyHit,
+        ref double bestT,
+        ref Vec3 bestLocalHit)
+    {
+        if (subVolumes.Length == 0)
+        {
+            return;
+        }
+
+        double subPen = DeterministicMath.Max(penBudgetMm, projectile.PenetrationMmRha * keFactor * 0.65);
+        bool directIncendiary = projectile.Incendiary || projectile.Kind == AmmunitionKind.Incendiary;
+        for (int i = 0; i < subVolumes.Length; i++)
+        {
+            DamagePartVolume sub = subVolumes[i];
+            if (state.IsDetached(sub.PartId))
+            {
+                continue;
+            }
+            if (!IntersectSegmentAabb(localA, localB, sub.CenterBody, sub.HalfExtentsBody, out double tEnter, out Vec3 normalLocal))
+            {
+                continue;
+            }
+
+            if (tEnter < bestT)
+            {
+                bestT = tEnter;
+                bestLocalHit = localA + (localB - localA) * tEnter;
+            }
+            anyHit = true;
+
+            if (isExplosive && projectile.Kind != AmmunitionKind.SemiArmorPiercingIncendiary)
+            {
+                continue;
+            }
+
+            double cosTheta = DeterministicMath.Abs(segDir.Dot(normalLocal));
+            double effectiveArmor = sub.ArmorMmRha / DeterministicMath.Max(0.25, cosTheta);
+            if (subPen < effectiveArmor)
+            {
+                continue;
+            }
+            subPen = DeterministicMath.Max(0.0, subPen - effectiveArmor);
+            double loss = (projectile.Damage * caliberKineticMult * keFactor) / DeterministicMath.Max(15.0, sub.StructuralHp);
+            ApplySubSystemDamage(sub, loss, caliberMm, isExplosiveHit: false, 1.0, directIncendiary, state, ref rng);
+        }
+    }
+
+    private static void ResolveDropTankKineticPass(
+        Vec3 localA,
+        Vec3 localB,
+        Projectile projectile,
+        double caliberMm,
+        bool isExplosive,
+        StoreSystem stores,
+        ref DeterministicRandom rng,
+        ref bool anyHit,
+        ref double bestT,
+        ref Vec3 bestLocalHit)
+    {
+        int stationCount = stores.StationCount;
+        bool directIncendiary = projectile.Incendiary || projectile.Kind == AmmunitionKind.Incendiary;
+        for (int s = 0; s < stationCount; s++)
+        {
+            if (!stores.TryGetActiveDropTankVolume(s, out Vec3 cBody, out Vec3 hBody, out _))
+            {
+                continue;
+            }
+            if (!IntersectSegmentAabb(localA, localB, cBody, hBody, out double tEnter, out _))
+            {
+                continue;
+            }
+            if (tEnter < bestT)
+            {
+                bestT = tEnter;
+                bestLocalHit = localA + (localB - localA) * tEnter;
+            }
+            anyHit = true;
+            if (!isExplosive || projectile.Kind == AmmunitionKind.SemiArmorPiercingIncendiary)
+            {
+                stores.PunctureDropTankStation(s, TankPunctureAreaCm2(caliberMm, false), directIncendiary, ref rng);
+            }
+        }
+    }
+
+    private static void ApplySubSystemDamage(
+        in DamagePartVolume sub,
+        double normalizedLoss,
+        double caliberMm,
+        bool isExplosiveHit,
+        double effectScale,
+        bool incendiary,
+        AirframeDamageState state,
+        ref DeterministicRandom rng)
+    {
+        if (normalizedLoss <= 0.0)
+        {
+            return;
+        }
+
+        int engIdx = sub.SubSystemIndex >= 0
+            ? sub.SubSystemIndex
+            : (sub.PartId is >= AirframePartId.Engine0 and <= AirframePartId.Engine3
+                ? (int)sub.PartId - (int)AirframePartId.Engine0
+                : 0);
+
+        switch (sub.SubSystem)
+        {
+            case DamageSubSystem.Radiator:
+            {
+                // Spec 0158 drain timelines: .303/.50 -> 60-180 s (0.006-0.016/s), 20 mm -> 15-45 s (0.025-0.065/s).
+                double rate = caliberMm <= 8.5
+                    ? 0.0075
+                    : caliberMm <= 14.0
+                        ? 0.014
+                        : isExplosiveHit ? 0.045 : 0.032;
+                state.DamageEngineCoolantSite(engIdx, CoolantBreachType.Radiator, rate * effectScale);
+                break;
+            }
+            case DamageSubSystem.CoolantHeader:
+            {
+                // Spec 0158 drain timeline: 20-60 s + immediate vapor lock.
+                double rate = caliberMm <= 8.5 ? 0.018 : caliberMm <= 14.0 ? 0.030 : 0.050;
+                state.DamageEngineCoolantSite(engIdx, CoolantBreachType.Header, rate * effectScale);
+                break;
+            }
+            case DamageSubSystem.OilCooler:
+            {
+                // Spec 0158 pressurized cooler/gallery: 20-90 s drain.
+                double rate = caliberMm <= 8.5 ? 0.014 : caliberMm <= 14.0 ? 0.026 : 0.048;
+                state.DamageEngineOilSite(engIdx, pressurizedCooler: true, rate * effectScale);
+                if (incendiary && rng.NextDouble() < 0.22)
+                {
+                    state.IgniteEngine(engIdx, 0.38, FireClass.EngineOilFuel);
+                }
+                break;
+            }
+            case DamageSubSystem.OilTank:
+            {
+                // Spec 0158 gravity oil tank: 90-300 s drain.
+                double rate = caliberMm <= 8.5 ? 0.0045 : caliberMm <= 14.0 ? 0.0075 : 0.012;
+                state.DamageEngineOilSite(engIdx, pressurizedCooler: false, rate * effectScale);
+                if (incendiary && rng.NextDouble() < 0.20)
+                {
+                    state.IgniteEngine(engIdx, 0.35, FireClass.EngineOilFuel);
+                }
+                break;
+            }
+        }
     }
 
     private static bool IntersectSegmentAabb(

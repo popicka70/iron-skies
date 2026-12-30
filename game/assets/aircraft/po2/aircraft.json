@@ -7,15 +7,7 @@
   "fuelMassKg": 90.0,
   "fixedPayloadKg": 170.0,
   "fuelTanks": [
-    {
-      "name": "Center Fuselage",
-      "arm": [
-        0.55,
-        0.0,
-        -0.12
-      ],
-      "capacityKg": 90.0
-    }
+    {"name": "Center Fuselage", "arm": [0.55, 0.0, -0.12], "capacityKg": 90.0, "drainGroup": 0, "zoneIndex": 0, "selfSealing": false}
   ],
   "wingAreaM2": 33.15,
   "wingSpanM": 11.4,
@@ -90,6 +82,16 @@
   "boostLimitSeconds": 600,
   "coolantMaxC": 235,
   "oilMaxC": 95,
+  "coolingType": "air",
+  "propGovernorType": "fixed",
+  "coolantCapPressureKpa": 0.0,
+  "cylinderCount": 5,
+  "fuelType": "avgas100",
+  "tractorNoseEngineIndices": [0],
+  "extinguisherType": "none",
+  "extinguisherCharges": 0,
+  "hasUllageInerting": false,
+  "ammoPropellantType": "nitrocellulose",
   "mixtureLeaningEnabled": true,
   "autoMixtureControl": false,
   "trim": {

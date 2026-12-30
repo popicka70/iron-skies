@@ -312,6 +312,7 @@ public partial class Main : Node3D
         _playerTarget.Health = _definition.StructuralHealth;
         _playerTarget.AirframeDamage = _sim.AirframeDamage;
         _playerTarget.HitboxLayout = _sim.HitboxLayout;
+        _playerTarget.Stores = _sim.Stores;
         _playerDown = false;
         _downTimer = 0.0;
         _globeFlight?.ResetPoseFromGrid(_sim.State);
@@ -411,6 +412,7 @@ public partial class Main : Node3D
             Static = false,
             AirframeDamage = ffVictim.AirframeDamage,
             HitboxLayout = ffVictim.HitboxLayout,
+            Stores = ffVictim.Stores,
         };
         ffShooter.AddTarget(ffTarget);
         Controls fireLevel = new(Throttle: 0.75, GearDown: 0.0, Flaps: 0.0, Mixture: 0.85, Fire: true);

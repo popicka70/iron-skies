@@ -6,49 +6,10 @@
   "emptyMassKg": 3466.0,
   "fuelMassKg": 408.0,
   "fuelTanks": [
-    {
-      "name": "Fuselage (above landing reserve)",
-      "arm": [
-        -1.5,
-        0.0,
-        0.0
-      ],
-      "capacityKg": 163.3,
-      "initialKg": 40.8,
-      "drainGroup": 0
-    },
-    {
-      "name": "Left wing",
-      "arm": [
-        -0.12,
-        -1.55,
-        0.3
-      ],
-      "capacityKg": 250.4,
-      "initialKg": 149.6,
-      "drainGroup": 1
-    },
-    {
-      "name": "Right wing",
-      "arm": [
-        -0.12,
-        1.55,
-        0.3
-      ],
-      "capacityKg": 250.4,
-      "initialKg": 149.6,
-      "drainGroup": 1
-    },
-    {
-      "name": "Fuselage (landing reserve)",
-      "arm": [
-        -1.5,
-        0.0,
-        0.0
-      ],
-      "capacityKg": 68.0,
-      "drainGroup": 2
-    }
+    {"name": "Fuselage (above landing reserve)", "arm": [-1.5, 0.0, 0.0], "capacityKg": 163.3, "initialKg": 40.8, "drainGroup": 0, "zoneIndex": 0, "selfSealing": true},
+    {"name": "Left wing", "arm": [-0.12, -1.55, 0.3], "capacityKg": 250.4, "initialKg": 149.6, "drainGroup": 1, "zoneIndex": 1, "selfSealing": true},
+    {"name": "Right wing", "arm": [-0.12, 1.55, 0.3], "capacityKg": 250.4, "initialKg": 149.6, "drainGroup": 1, "zoneIndex": 2, "selfSealing": true},
+    {"name": "Fuselage (landing reserve)", "arm": [-1.5, 0.0, 0.0], "capacityKg": 68.0, "drainGroup": 2, "zoneIndex": 0, "selfSealing": true}
   ],
   "wingAreaM2": 21.83,
   "wingSpanM": 11.28,
@@ -133,6 +94,16 @@
   "boostLimitSeconds": 300,
   "coolantMaxC": 150,
   "oilMaxC": 95,
+  "coolingType": "liquid",
+  "propGovernorType": "hydromatic_double_acting",
+  "coolantCapPressureKpa": 205.0,
+  "cylinderCount": 12,
+  "fuelType": "avgas100",
+  "tractorNoseEngineIndices": [0],
+  "extinguisherType": "none",
+  "extinguisherCharges": 0,
+  "hasUllageInerting": false,
+  "ammoPropellantType": "nitrocellulose",
   "mixtureLeaningEnabled": true,
   "autoMixtureControl": true,
   "trim": {
