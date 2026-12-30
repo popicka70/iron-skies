@@ -134,14 +134,18 @@ public sealed class AaaProjectilePool
         byte seed)
     {
         int chosen = -1;
-        for (int probe = 0; probe < MaxProjectiles; probe++)
+        if (_activeCount < MaxProjectiles)
         {
-            int idx = (_spawnCursor + probe) & (MaxProjectiles - 1);
-            if (!_hot[idx].Active)
+            for (int probe = 0; probe < MaxProjectiles; probe++)
             {
-                chosen = idx;
-                _spawnCursor = (idx + 1) & (MaxProjectiles - 1);
-                break;
+                int idx = (_spawnCursor + probe) & (MaxProjectiles - 1);
+                if (!_hot[idx].Active)
+                {
+                    chosen = idx;
+                    _spawnCursor = (idx + 1) & (MaxProjectiles - 1);
+                    _activeCount++;
+                    break;
+                }
             }
         }
 
@@ -149,10 +153,6 @@ public sealed class AaaProjectilePool
         {
             chosen = _spawnCursor;
             _spawnCursor = (_spawnCursor + 1) & (MaxProjectiles - 1);
-        }
-        else
-        {
-            _activeCount++;
         }
 
         bool isHeavy = kind is AaaProjectileKind.HeavyTimed or AaaProjectileKind.HeavyVt;

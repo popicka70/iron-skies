@@ -562,6 +562,16 @@ public sealed partial class NetworkServer
         if (_lwAaa is not null && playerCount > 0)
         {
             _lwAaa.Step(dt, _lwAaaTargetScratch.AsSpan(0, aaaTargetCount), 35.0, AiCloudSight(), Vec3.Zero);
+            _lwAaa.StepMobileMounts(
+                dt,
+                _lwCatalogs?.Vehicles,
+                groundVehicles: null,
+                _lwTrains,
+                vessels: null,
+                _lwAaaTargetScratch.AsSpan(0, aaaTargetCount),
+                35.0,
+                AiCloudSight(),
+                Vec3.Zero);
 
             int dmgCount = _lwAaa.DrainDamageEvents(_lwAaaDmgScratch);
             for (int i = 0; i < dmgCount; i++)
