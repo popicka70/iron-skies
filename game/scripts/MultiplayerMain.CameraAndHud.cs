@@ -538,11 +538,27 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         bool dead = _localSim.Health <= 0.0;
-        _message.Visible = _hudVisible && dead;
-        if (dead)
+        if (_hudVisible && dead)
         {
+            _message.Visible = true;
+            _message.Size = new Vector2(640.0f, 44.0f);
+            _message.Position = new Vector2((viewport.X - 640.0f) * 0.5f, viewport.Y * 0.46f);
             _message.Text = LocalizationService.Tr("hud.banner.shot_down_respawning");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(GameSettings.CurrentPalette.Danger));
+        }
+        else if (_hudVisible && TryFormatActiveOperationDebriefBanner(out string debriefBanner))
+        {
+            float hudScale = Mathf.Clamp(GameSettings.HudScale, 0.8f, 1.6f);
+            float bannerW = MathF.Min(viewport.X - 40.0f, 1080.0f);
+            _message.Visible = true;
+            _message.Size = new Vector2(bannerW, 44.0f);
+            _message.Position = new Vector2((viewport.X - bannerW) * 0.5f, 84.0f * hudScale);
+            _message.Text = debriefBanner;
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(GameSettings.CurrentPalette.Caution));
+        }
+        else
+        {
+            _message.Visible = false;
         }
     }
 

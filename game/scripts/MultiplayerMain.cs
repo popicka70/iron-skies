@@ -714,6 +714,8 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (_localSim is null)
         {
+            _accumulator = 0.0;
+            _subStepsSinceLastInputSend = 0;
             return;
         }
 
@@ -723,17 +725,15 @@ public sealed partial class MultiplayerMain : Node3D
                 ? new Controls(Throttle: 0.0, GearDown: 1.0, Brake: 1.0, Mixture: 0.9)
                 : new Controls(Throttle: 0.6, GearDown: 0.0, Mixture: 0.9);
             Controls effectiveAiControls = TestControls(aiControls);
-            _accumulator += delta;
-            int headlessSteps = 0;
-            while (_accumulator >= PhysicsDt && headlessSteps < 8)
+            int headlessBudget = NetStepClock.ConsumeStepBudget(
+                ref _accumulator, delta, PhysicsDt, maxStepsPerFrame: 8);
+            for (int headlessStep = 0; headlessStep < headlessBudget; headlessStep++)
             {
                 if (_subStepsSinceLastInputSend == 0)
                 {
                     ApplyLocalWeatherSimOnly();
                 }
                 StepLocal(effectiveAiControls);
-                _accumulator -= PhysicsDt;
-                headlessSteps++;
                 _subStepsSinceLastInputSend++;
                 if (_globe || _destructionNetTest)
                     _tick++;
@@ -772,9 +772,10 @@ public sealed partial class MultiplayerMain : Node3D
         Controls appliedControls = _mpAssistedControls is { } assisted
             ? controls with { Elevator = assisted.Elevator, Aileron = assisted.Aileron, Rudder = assisted.Rudder }
             : controls;
-        _accumulator += delta;
+        int stepBudget = NetStepClock.ConsumeStepBudget(
+            ref _accumulator, delta, PhysicsDt, maxStepsPerFrame: 8);
         int steps = 0;
-        if (_accumulator >= PhysicsDt && _remoteTargets.Count > 0)
+        if (stepBudget > 0 && _remoteTargets.Count > 0)
         {
             double targetEvalNow = RemotePoseClockSeconds();
             foreach ((byte id, DamageTarget target) in _remoteTargets)
@@ -788,7 +789,7 @@ public sealed partial class MultiplayerMain : Node3D
                 }
             }
         }
-        while (_accumulator >= PhysicsDt && steps < 8)
+        for (int stepIdx = 0; stepIdx < stepBudget; stepIdx++)
         {
             BeginRenderPoseTick();
             if (_subStepsSinceLastInputSend == 0)
@@ -798,7 +799,6 @@ public sealed partial class MultiplayerMain : Node3D
             appliedControls = ApplyMpFlightAssist(FilterMpCrewFlightControls(controls));
             StepLocal(appliedControls);
             StepMpCrewLocal();
-            _accumulator -= PhysicsDt;
             _tick++;
             steps++;
             _subStepsSinceLastInputSend++;
@@ -988,6 +988,10 @@ public sealed partial class MultiplayerMain : Node3D
             }
         }
 
+        // Advance online traffic & ops state before ADR-0024 visibility submission so promoted
+        // online air traffic AircraftVisual transforms match the current frame with zero 1-frame lag.
+        TickOnlineOpsClient(delta);
+
         _fleetContrails?.BeginFrame(
             delta,
             _renderOrigin,
@@ -1017,6 +1021,7 @@ public sealed partial class MultiplayerMain : Node3D
                 _playerVisual);
         }
         UpdateRemotes(delta);
+        SubmitOnlineTrafficAirVisibilityFx();
         UpdateWrecks(delta);
         _fleetContrails?.EndFrame();
         _aircraftVisibility?.EndFrame();
@@ -1087,6 +1092,7 @@ public sealed partial class MultiplayerMain : Node3D
                 remote.PendingVisual = null;
             }
         }
+        DisposeOnlineTrafficAirVisualsOnExit();
         AircraftVisual.CancelAsyncPreloads();
         _headTrackingReceiver.Dispose();
         _terrain?.SetVolumetricCloudBuffer(null, false);

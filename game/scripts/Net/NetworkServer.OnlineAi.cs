@@ -214,7 +214,12 @@ public sealed partial class NetworkServer
                 _onlineTasksDirty = true;
             }
 
-            DrainOnlineTaskQueues();
+            bool canSpawnAir = budget.TotalCombatCap > 0;
+            DrainOnlineTaskQueues(allowAirSpawns: canSpawnAir);
+            if (!canSpawnAir)
+            {
+                _onlineTaskGenerator.RequeueActiveAirTaskSpawns();
+            }
 
             bool hardOverload = _onlineAiEmaTickMs > OnlineAiScaler.HardOverloadTickMs;
             bool fastTimers = OnlineOpsConfig?.FastTestTimers ?? false;
