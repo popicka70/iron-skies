@@ -1,9 +1,18 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "aircraftId": "po2",
+  "aircraftRole": "bomber",
   "defaultCamouflage": "vvs-night-witch",
   "defaultMarkings": "vvs-1943",
   "defaultImmatriculation": "vvs-white-27",
+  "allowedMarkings": [
+    "vvs-1943",
+    "vvs-1941",
+    "polish-1944",
+    "czechoslovak-1945",
+    "slovak-snp-1944",
+    "none"
+  ],
   "camouflages": [
     {
       "id": "vvs-amt11-12-grey",
@@ -22,7 +31,8 @@
       "baseSpinnerHex": "#B63228",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "vvs-amt4-6-green-black",
@@ -155,7 +165,8 @@
       "baseSpinnerHex": "#596872",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "vvs-steppe-summer",
@@ -212,7 +223,8 @@
       "baseSpinnerHex": "#B63228",
       "isBareMetal": true,
       "roughnessBias": -0.18,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "original-baked",

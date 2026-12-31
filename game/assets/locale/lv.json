@@ -1375,6 +1375,8 @@
     "livery.color.red": "Sarkana",
     "livery.color.green": "Zaļa",
     "livery.color.blue": "Zila",
-    "livery.reset": "Atiestatīt"
+    "livery.reset": "Atiestatīt",
+    "livery.historical_filter": "Tikai vēsturiskas kombinācijas",
+    "livery.historical_filter_tooltip": "Ierobežot pazīšanas zīmes, kamuflāžas un borta numurus līdz vēsturiski atbilstošām izvēlētās lidmašīnas kombinācijām."
   }
 }

@@ -1375,6 +1375,8 @@
     "livery.color.red": "Чырвоны",
     "livery.color.green": "Зялёны",
     "livery.color.blue": "Сіні",
-    "livery.reset": "Скінуць"
+    "livery.reset": "Скінуць",
+    "livery.historical_filter": "Толькі гістарычныя спалучэнні",
+    "livery.historical_filter_tooltip": "Абмежаваць апазнавальныя знакі, камуфляжы і бартавыя нумары гістарычна абгрунтаванымі спалучэннямі для абранага самалёта."
   }
 }

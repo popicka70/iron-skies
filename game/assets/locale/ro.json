@@ -1375,6 +1375,8 @@
     "livery.color.red": "Roșu",
     "livery.color.green": "Verde",
     "livery.color.blue": "Albastru",
-    "livery.reset": "Resetează implicit"
+    "livery.reset": "Resetează implicit",
+    "livery.historical_filter": "Doar combinații istorice",
+    "livery.historical_filter_tooltip": "Limitează însemnele naționale, camuflajele și înmatriculările la combinații istoric potrivite pentru aeronava selectată."
   }
 }

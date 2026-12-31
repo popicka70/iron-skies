@@ -1375,6 +1375,8 @@
     "livery.color.red": "Rød",
     "livery.color.green": "Grønn",
     "livery.color.blue": "Blå",
-    "livery.reset": "Tilbakestill"
+    "livery.reset": "Tilbakestill",
+    "livery.historical_filter": "Kun historiske kombinasjoner",
+    "livery.historical_filter_tooltip": "Begrens nasjonalitetsmerker, kamuflasjer og kjennetegn til historisk riktige kombinasjoner for det valgte flyet."
   }
 }

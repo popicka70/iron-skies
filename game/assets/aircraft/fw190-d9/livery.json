@@ -1,9 +1,14 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "aircraftId": "fw190-d9",
+  "aircraftRole": "fighter",
   "defaultCamouflage": "lw-rlm-81-82-76",
   "defaultMarkings": "luftwaffe-1944",
   "defaultImmatriculation": "lw-red-4-rv",
+  "allowedMarkings": [
+    "luftwaffe-1944",
+    "none"
+  ],
   "camouflages": [
     {
       "id": "lw-rlm-74-75-76",
@@ -60,7 +65,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "lw-rlm-02-71-65",
@@ -79,7 +85,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "lw-rlm-81-82-76",
@@ -136,7 +143,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "lw-night-rlm-22",
@@ -155,7 +163,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.1,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "lw-trop-spotted",
@@ -174,7 +183,8 @@
       "baseSpinnerHex": "#C8C4BA",
       "isBareMetal": false,
       "roughnessBias": 0.05,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "lw-trop-sand",
@@ -193,7 +203,8 @@
       "baseSpinnerHex": "#C8C4BA",
       "isBareMetal": false,
       "roughnessBias": 0.06,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "lw-maritime-72-73",
@@ -212,7 +223,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "lw-winter-whitewash",

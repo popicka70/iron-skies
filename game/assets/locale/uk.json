@@ -1375,6 +1375,8 @@
     "livery.color.red": "Червоний",
     "livery.color.green": "Зелений",
     "livery.color.blue": "Синій",
-    "livery.reset": "Скинути"
+    "livery.reset": "Скинути",
+    "livery.historical_filter": "Лише історичні поєднання",
+    "livery.historical_filter_tooltip": "Обмежити розпізнавальні знаки, камуфляжі та бортові номери історично доречними поєднаннями для обраного літака."
   }
 }

@@ -1375,6 +1375,8 @@
     "livery.color.red": "Красный",
     "livery.color.green": "Зелёный",
     "livery.color.blue": "Синий",
-    "livery.reset": "Сбросить"
+    "livery.reset": "Сбросить",
+    "livery.historical_filter": "Только исторические сочетания",
+    "livery.historical_filter_tooltip": "Ограничить опознавательные знаки, камуфляж и бортовые номера исторически достоверными сочетаниями для выбранного самолёта."
   }
 }

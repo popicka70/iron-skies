@@ -1,9 +1,14 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "aircraftId": "sopwith-camel",
+  "aircraftRole": "ww1-fighter",
   "defaultCamouflage": "ww1-rfc-pc10-linen",
   "defaultMarkings": "ww1-rfc-1917",
   "defaultImmatriculation": "none",
+  "allowedMarkings": [
+    "ww1-rfc-1917",
+    "none"
+  ],
   "camouflages": [
     {
       "id": "ww1-rfc-pc10-linen",
@@ -41,7 +46,8 @@
       "baseSpinnerHex": "#2A2D30",
       "isBareMetal": true,
       "roughnessBias": -0.06,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "ww1-rnas-black-flight",
@@ -60,7 +66,8 @@
       "baseSpinnerHex": "#1A1B1D",
       "isBareMetal": false,
       "roughnessBias": 0.08,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "ww1-escadrille-cigognes",
@@ -79,7 +86,8 @@
       "baseSpinnerHex": "#8E2420",
       "isBareMetal": false,
       "roughnessBias": 0.06,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "ww1-lafayette-escadrille",
@@ -98,7 +106,8 @@
       "baseSpinnerHex": "#3E482D",
       "isBareMetal": false,
       "roughnessBias": 0.08,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "ww1-camel-209sqn-brown",
@@ -193,7 +202,8 @@
       "baseSpinnerHex": "#3E482C",
       "isBareMetal": false,
       "roughnessBias": 0.08,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "ww1-rnas-shipboard-grey",

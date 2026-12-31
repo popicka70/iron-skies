@@ -1,9 +1,18 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "aircraftId": "a20g",
+  "aircraftRole": "bomber",
   "defaultCamouflage": "usaaf-olive-drab",
   "defaultMarkings": "usaaf-1944",
   "defaultImmatriculation": "usaaf-lg-w-bomber",
+  "allowedMarkings": [
+    "usaaf-1944",
+    "usaaf-1942",
+    "raf-1944",
+    "vvs-1943",
+    "free-french-1944",
+    "none"
+  ],
   "camouflages": [
     {
       "id": "usaaf-nmf-standard",
@@ -41,7 +50,12 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": true,
       "roughnessBias": -0.2,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "usaaf-1944",
+        "raf-1944",
+        "free-french-1944"
+      ]
     },
     {
       "id": "usaaf-nmf-red-tail-group",
@@ -60,7 +74,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": true,
       "roughnessBias": -0.2,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "usaaf-nmf-yellow-tail-group",
@@ -79,7 +94,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": true,
       "roughnessBias": -0.2,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "usaaf-olive-drab",
@@ -117,7 +133,12 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.04,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "usaaf-1944",
+        "raf-1944",
+        "free-french-1944"
+      ]
     },
     {
       "id": "usaaf-od-medium-green",
@@ -174,7 +195,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.12,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "usaaf-pacific-sea-grey",
@@ -193,7 +215,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "usaaf-vvs-lend-lease",
@@ -212,7 +235,10 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "vvs-1943"
+      ]
     },
     {
       "id": "usaaf-winter-whitewash",

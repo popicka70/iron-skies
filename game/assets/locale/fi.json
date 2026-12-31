@@ -1375,6 +1375,8 @@
     "livery.color.red": "Punainen",
     "livery.color.green": "Vihreä",
     "livery.color.blue": "Sininen",
-    "livery.reset": "Palauta oletus"
+    "livery.reset": "Palauta oletus",
+    "livery.historical_filter": "Vain historialliset yhdistelmät",
+    "livery.historical_filter_tooltip": "Rajaa kansallisuustunnukset, naamioinnit ja tunnukset historiallisesti sopiviin yhdistelmiin valitulle koneelle."
   }
 }

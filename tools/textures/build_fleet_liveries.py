@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate geometry-verified modular 3-layer livery.json manifests for all 47 aircraft (Spec 0179 / ADR-0073).
+"""Generate geometry-verified modular 3-layer livery.json manifests for all 52 aircraft (Specs 0179 & 0180 / ADR-0073).
 
 Protected project-original generator (ADR-0015). All rights reserved — never label CC BY.
 
@@ -24,9 +24,16 @@ import json
 import math
 import pathlib
 import struct
+import sys
 from typing import Any
 
 import numpy as np
+
+_THIS_DIR = pathlib.Path(__file__).resolve().parent
+if str(_THIS_DIR) not in sys.path:
+    sys.path.insert(0, str(_THIS_DIR))
+
+from fleet_livery_rules import HISTORICAL_RULES, apply_historical_metadata
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 AIRCRAFT_ROOT = REPO_ROOT / "game" / "assets" / "aircraft"
@@ -848,13 +855,17 @@ def compute_placement(aircraft_id: str, aircraft_dir: pathlib.Path) -> dict[str,
 
 
 def update_bf109_manifest(aid: str) -> None:
-    """Append original-baked option cleanly to existing Bf 109 livery.json without losing bespoke PNGs."""
+    """Append original-baked option and Spec 0180 historical rules to existing Bf 109 livery.json."""
     path = AIRCRAFT_ROOT / aid / "livery.json"
     data = json.loads(path.read_text())
     camos = data.get("camouflages", [])
     if not any(c.get("id") == "original-baked" for c in camos):
         camos.append(_original_baked_entry())
-        data["camouflages"] = camos
+    role, allowed_markings, annotated_camos = apply_historical_metadata(aid, camos)
+    data["schemaVersion"] = 2
+    data["aircraftRole"] = role
+    data["allowedMarkings"] = allowed_markings
+    data["camouflages"] = annotated_camos
     # Ensure airframe bounds are populated for consistency
     pl = data.setdefault("placement", {})
     pl.setdefault("finAbsXCenter", 0.0)
@@ -876,31 +887,34 @@ def main() -> None:
         missing = sorted(found_ids - expected_ids)
         extra = sorted(expected_ids - found_ids)
         raise SystemExit(f"Fleet mismatch! missing_profiles={missing} extra_profiles={extra}")
+    if set(HISTORICAL_RULES.keys()) != expected_ids:
+        raise SystemExit(f"HISTORICAL_RULES mismatch: {sorted(expected_ids ^ set(HISTORICAL_RULES.keys()))}")
 
     for aid in sorted(BF109_IDS):
         update_bf109_manifest(aid)
-        print(f"  [bf109] {aid:16s} preserved 12 bespoke BC7 PNGs + original-baked")
+        print(f"  [bf109] {aid:16s} preserved 12 bespoke BC7 PNGs + original-baked + historical metadata")
 
     for aid in sorted(AIRCRAFT_PROFILES.keys()):
         camos, def_camo, def_mark, def_immat = AIRCRAFT_PROFILES[aid]
+        role, allowed_markings, annotated_camos = apply_historical_metadata(aid, camos)
         placement = compute_placement(aid, AIRCRAFT_ROOT / aid)
         manifest = {
-            "schemaVersion": 1,
+            "schemaVersion": 2,
             "aircraftId": aid,
+            "aircraftRole": role,
             "defaultCamouflage": def_camo,
             "defaultMarkings": def_mark,
             "defaultImmatriculation": def_immat,
-            "camouflages": camos,
+            "allowedMarkings": allowed_markings,
+            "camouflages": annotated_camos,
             "placement": placement,
         }
         out_path = AIRCRAFT_ROOT / aid / "livery.json"
         out_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
         print(
-            f"  [fleet] {aid:16s} camos={len(camos):2d} "
+            f"  [fleet] {aid:16s} role={role:13s} marks={len(allowed_markings):2d} camos={len(annotated_camos):2d} "
             f"wing=({placement['wingAbsX']:.2f},{placement['wingZ']:.2f},sz={placement['wingUpperSize']:.2f}) "
-            f"fuse=({placement['fuseZ']:.2f},y={placement['fuseY']:.2f},sz={placement['fuseSize']:.2f}) "
-            f"finX={placement['finAbsXCenter']:.2f} finZ=[{placement['finZMin']:.2f},{placement['finZMax']:.2f}] "
-            f"sp={placement['spinnerZTip']:.2f}..{placement['spinnerZBack']:.2f}"
+            f"fuse=({placement['fuseZ']:.2f},y={placement['fuseY']:.2f},sz={placement['fuseSize']:.2f})"
         )
 
     print(f"DONE: Generated/updated {len(dirs)}/{len(expected_ids)} aircraft livery.json manifests.")

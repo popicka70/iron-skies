@@ -1,9 +1,14 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "aircraftId": "fokker-dr1",
+  "aircraftRole": "ww1-fighter",
   "defaultCamouflage": "ww1-richthofen-crimson",
   "defaultMarkings": "ww1-german-1917",
   "defaultImmatriculation": "none",
+  "allowedMarkings": [
+    "ww1-german-1917",
+    "none"
+  ],
   "camouflages": [
     {
       "id": "ww1-richthofen-crimson",
@@ -117,7 +122,8 @@
       "baseSpinnerHex": "#2B6B38",
       "isBareMetal": false,
       "roughnessBias": -0.04,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "ww1-jasta18-rabens",
@@ -174,7 +180,8 @@
       "baseSpinnerHex": "#4A4E38",
       "isBareMetal": false,
       "roughnessBias": -0.02,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "ww1-lozenge-5color",

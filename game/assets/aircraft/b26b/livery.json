@@ -1,9 +1,17 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "aircraftId": "b26b",
+  "aircraftRole": "bomber",
   "defaultCamouflage": "usaaf-od-dday",
   "defaultMarkings": "usaaf-1944",
   "defaultImmatriculation": "usaaf-lg-w-bomber",
+  "allowedMarkings": [
+    "usaaf-1944",
+    "usaaf-1942",
+    "raf-1944",
+    "free-french-1944",
+    "none"
+  ],
   "camouflages": [
     {
       "id": "usaaf-nmf-standard",
@@ -174,7 +182,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.12,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "usaaf-pacific-sea-grey",
@@ -193,7 +202,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "usaaf-vvs-lend-lease",
@@ -212,7 +222,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "usaaf-winter-whitewash",
@@ -231,7 +242,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.1,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "original-baked",

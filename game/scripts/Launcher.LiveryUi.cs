@@ -10,10 +10,11 @@ public sealed partial class Launcher : Control
     private sealed class LiveryPickerGroup
     {
         public required Control Container;
-        public required Label CamoLabel;
-        public required OptionButton CamoOption;
+        public required CheckBox HistoricalFilterCheck;
         public required Label MarkingsLabel;
         public required OptionButton MarkingsOption;
+        public required Label CamoLabel;
+        public required OptionButton CamoOption;
         public required Label ImmatLabel;
         public required OptionButton ImmatOption;
         public required Control CustomRow;
@@ -39,9 +40,37 @@ public sealed partial class Launcher : Control
         float controlH = compact ? 28.0f : 30.0f;
         int fontSize = compact ? 13 : 13;
 
-        (Label camoLabel, OptionButton camoOpt) = CreateLiveryDropdown(row, "livery.camouflage", controlH, fontSize, compact);
         (Label markLabel, OptionButton markOpt) = CreateLiveryDropdown(row, "livery.markings", controlH, fontSize, compact);
+        (Label camoLabel, OptionButton camoOpt) = CreateLiveryDropdown(row, "livery.camouflage", controlH, fontSize, compact);
         (Label immatLabel, OptionButton immatOpt) = CreateLiveryDropdown(row, "livery.immatriculation", controlH, fontSize, compact);
+
+        var filterCheck = new CheckBox
+        {
+            Text = LocalizationService.Tr("livery.historical_filter"),
+            TooltipText = LocalizationService.Tr("livery.historical_filter_tooltip"),
+            ButtonPressed = GameSettings.LiveryHistoricalFilter,
+            CustomMinimumSize = new Vector2(0.0f, compact ? 22.0f : controlH),
+        };
+        if (compact) RegisterFontScale(filterCheck, 12);
+        else filterCheck.AddThemeFontSizeOverride("font_size", 12);
+        filterCheck.AddThemeColorOverride("font_color", new Color(0.84f, 0.90f, 0.84f));
+
+        if (compact)
+        {
+            var filterRow = new HBoxContainer();
+            filterRow.AddChild(filterCheck);
+            outer.AddChild(filterRow);
+        }
+        else
+        {
+            var filterCol = new VBoxContainer();
+            filterCol.AddThemeConstantOverride("separation", 2);
+            var spacer = new Label { Text = " " };
+            spacer.AddThemeFontSizeOverride("font_size", 12);
+            filterCol.AddChild(spacer);
+            filterCol.AddChild(filterCheck);
+            row.AddChild(filterCol);
+        }
 
         var customRow = new HBoxContainer { Visible = false };
         customRow.AddThemeConstantOverride("separation", 8);
@@ -80,6 +109,9 @@ public sealed partial class Launcher : Control
         var colorOpt = new OptionButton
         {
             CustomMinimumSize = new Vector2(124.0f, controlH),
+            FitToLongestItem = false,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
         };
         if (compact) RegisterFontScale(colorOpt, fontSize);
         else colorOpt.AddThemeFontSizeOverride("font_size", fontSize);
@@ -88,10 +120,11 @@ public sealed partial class Launcher : Control
         var group = new LiveryPickerGroup
         {
             Container = outer,
-            CamoLabel = camoLabel,
-            CamoOption = camoOpt,
+            HistoricalFilterCheck = filterCheck,
             MarkingsLabel = markLabel,
             MarkingsOption = markOpt,
+            CamoLabel = camoLabel,
+            CamoOption = camoOpt,
             ImmatLabel = immatLabel,
             ImmatOption = immatOpt,
             CustomRow = customRow,
@@ -102,15 +135,29 @@ public sealed partial class Launcher : Control
         };
         _liveryGroups.Add(group);
 
-        camoOpt.ItemSelected += idx =>
+        filterCheck.Toggled += pressed =>
         {
             if (_syncingLiveryPickers) return;
-            UpdatePlayerLivery(sel => sel with { CamouflageId = camoOpt.GetItemMetadata((int)idx).AsString() });
+            GameSettings.LiveryHistoricalFilter = pressed;
+            string aid = GameSettings.PlayerAircraft;
+            if (pressed
+                && AircraftLiveryRuntime.TryCoerce(aid, GameSettings.GetAircraftLivery(aid), historicalOnly: true, out AircraftLiverySelection coerced))
+            {
+                GameSettings.SetAircraftLivery(aid, coerced);
+            }
+
+            GameSettings.Save();
+            SyncLiveryPickers();
         };
         markOpt.ItemSelected += idx =>
         {
             if (_syncingLiveryPickers) return;
             UpdatePlayerLivery(sel => sel with { MarkingsId = markOpt.GetItemMetadata((int)idx).AsString() });
+        };
+        camoOpt.ItemSelected += idx =>
+        {
+            if (_syncingLiveryPickers) return;
+            UpdatePlayerLivery(sel => sel with { CamouflageId = camoOpt.GetItemMetadata((int)idx).AsString() });
         };
         immatOpt.ItemSelected += idx =>
         {
@@ -150,6 +197,7 @@ public sealed partial class Launcher : Control
         {
             CustomMinimumSize = new Vector2(0.0f, height),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            FitToLongestItem = false,
             ClipText = true,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
         };
@@ -162,12 +210,22 @@ public sealed partial class Launcher : Control
     private void UpdatePlayerLivery(Func<AircraftLiverySelection, AircraftLiverySelection> mutator)
     {
         string aircraftId = GameSettings.PlayerAircraft;
-        if (!AircraftLiveryRuntime.TryResolve(aircraftId, GameSettings.GetAircraftLivery(aircraftId), out ResolvedAircraftLivery current))
+        bool historicalOnly = GameSettings.LiveryHistoricalFilter;
+        AircraftLiverySelection baseSel = AircraftLiveryRuntime.TryCoerce(
+            aircraftId, GameSettings.GetAircraftLivery(aircraftId), historicalOnly, out AircraftLiverySelection coercedBase)
+            ? coercedBase
+            : GameSettings.GetAircraftLivery(aircraftId);
+        if (!AircraftLiveryRuntime.TryResolve(aircraftId, baseSel, out ResolvedAircraftLivery current))
         {
             return;
         }
 
         AircraftLiverySelection updated = mutator(current.Selection);
+        if (AircraftLiveryRuntime.TryCoerce(aircraftId, updated, historicalOnly, out AircraftLiverySelection coercedNext))
+        {
+            updated = coercedNext;
+        }
+
         GameSettings.SetAircraftLivery(aircraftId, updated);
         GameSettings.Save();
         SyncLiveryPickers();
@@ -181,9 +239,14 @@ public sealed partial class Launcher : Control
         }
 
         string aircraftId = GameSettings.PlayerAircraft;
+        bool historicalOnly = GameSettings.LiveryHistoricalFilter;
+        AircraftLiverySelection effective = AircraftLiveryRuntime.TryCoerce(
+            aircraftId, GameSettings.GetAircraftLivery(aircraftId), historicalOnly, out AircraftLiverySelection coerced)
+            ? coerced
+            : GameSettings.GetAircraftLivery(aircraftId);
         ResolvedAircraftLivery? resolved = null;
-        bool supported = AircraftLiveryRuntime.TryGetConfig(aircraftId, out AircraftLiveryConfig cfg)
-            && AircraftLiveryRuntime.TryResolve(aircraftId, GameSettings.GetAircraftLivery(aircraftId), out resolved);
+        bool supported = AircraftLiveryRuntime.TryGetConfig(aircraftId, out _)
+            && AircraftLiveryRuntime.TryResolve(aircraftId, effective, out resolved);
 
         _syncingLiveryPickers = true;
         try
@@ -200,16 +263,20 @@ public sealed partial class Launcher : Control
 
             AircraftLiveryCatalog catalog = AircraftLiveryRuntime.Catalog;
             AircraftLiverySelection sel = resolved!.Selection;
+            IReadOnlyList<LiveryMarkingsEntry> allowedMarkings = catalog.GetAllowedMarkings(aircraftId, historicalOnly);
+            IReadOnlyList<LiveryCamouflageEntry> allowedCamos = catalog.GetAllowedCamouflages(aircraftId, sel.MarkingsId, historicalOnly);
+            IReadOnlyList<LiveryImmatriculationEntry> allowedImmats = catalog.GetAllowedImmatriculations(aircraftId, sel.MarkingsId, historicalOnly);
             bool isCustom = string.Equals(sel.ImmatriculationId, AircraftLiverySelection.CustomImmatriculationId, StringComparison.Ordinal);
 
             for (int g = 0; g < _liveryGroups.Count; g++)
             {
                 LiveryPickerGroup group = _liveryGroups[g];
                 group.Container.Visible = true;
+                group.HistoricalFilterCheck.ButtonPressed = historicalOnly;
 
-                PopulateLiveryOption(group.CamoOption, cfg!.Camouflages, c => (c.Id, c.DisplayName), sel.CamouflageId);
-                PopulateLiveryOption(group.MarkingsOption, catalog.Markings, m => (m.Id, m.DisplayName), sel.MarkingsId);
-                PopulateLiveryOption(group.ImmatOption, catalog.Immatriculations, i => (i.Id, i.DisplayName), sel.ImmatriculationId);
+                PopulateLiveryOption(group.MarkingsOption, allowedMarkings, m => (m.Id, m.DisplayName), sel.MarkingsId);
+                PopulateLiveryOption(group.CamoOption, allowedCamos, c => (c.Id, c.DisplayName), sel.CamouflageId);
+                PopulateLiveryOption(group.ImmatOption, allowedImmats, i => (i.Id, i.DisplayName), sel.ImmatriculationId);
 
                 group.CustomRow.Visible = isCustom;
                 if (!string.Equals(group.CustomCodeInput.Text, sel.CustomCode, StringComparison.Ordinal))
@@ -231,6 +298,8 @@ public sealed partial class Launcher : Control
         for (int g = 0; g < _liveryGroups.Count; g++)
         {
             LiveryPickerGroup group = _liveryGroups[g];
+            group.HistoricalFilterCheck.Text = LocalizationService.Tr("livery.historical_filter");
+            group.HistoricalFilterCheck.TooltipText = LocalizationService.Tr("livery.historical_filter_tooltip");
             group.CamoLabel.Text = LocalizationService.Tr("livery.camouflage");
             group.MarkingsLabel.Text = LocalizationService.Tr("livery.markings");
             group.ImmatLabel.Text = LocalizationService.Tr("livery.immatriculation");

@@ -1,9 +1,18 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "aircraftId": "ju87d",
+  "aircraftRole": "bomber",
   "defaultCamouflage": "lw-rlm-70-71-65",
   "defaultMarkings": "luftwaffe-1941",
   "defaultImmatriculation": "lw-bomber-a1-af",
+  "allowedMarkings": [
+    "luftwaffe-1941",
+    "luftwaffe-1944",
+    "hungarian-mkhl",
+    "romanian-arr",
+    "slovak-svz-1941",
+    "none"
+  ],
   "camouflages": [
     {
       "id": "lw-rlm-74-75-76",
@@ -79,7 +88,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "lw-rlm-81-82-76",
@@ -136,7 +146,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "lw-night-rlm-22",
@@ -174,7 +185,11 @@
       "baseSpinnerHex": "#C8C4BA",
       "isBareMetal": false,
       "roughnessBias": 0.05,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "luftwaffe-1941",
+        "luftwaffe-1944"
+      ]
     },
     {
       "id": "lw-trop-sand",
@@ -193,7 +208,11 @@
       "baseSpinnerHex": "#C8C4BA",
       "isBareMetal": false,
       "roughnessBias": 0.06,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "luftwaffe-1941",
+        "luftwaffe-1944"
+      ]
     },
     {
       "id": "lw-maritime-72-73",
@@ -250,7 +269,8 @@
       "baseSpinnerHex": "#202424",
       "isBareMetal": true,
       "roughnessBias": -0.18,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "original-baked",

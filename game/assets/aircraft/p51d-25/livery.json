@@ -1,9 +1,18 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "aircraftId": "p51d-25",
+  "aircraftRole": "fighter",
   "defaultCamouflage": "usaaf-nmf-standard",
   "defaultMarkings": "usaaf-1944",
   "defaultImmatriculation": "usaaf-g4-c",
+  "allowedMarkings": [
+    "usaaf-1944",
+    "raf-1944",
+    "polish-1944",
+    "free-french-1944",
+    "swiss-1944",
+    "none"
+  ],
   "camouflages": [
     {
       "id": "usaaf-nmf-standard",
@@ -41,7 +50,13 @@
       "baseSpinnerHex": "#B83228",
       "isBareMetal": true,
       "roughnessBias": -0.2,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "usaaf-1944",
+        "raf-1944",
+        "polish-1944",
+        "free-french-1944"
+      ]
     },
     {
       "id": "usaaf-nmf-red-tails",
@@ -60,7 +75,10 @@
       "baseSpinnerHex": "#B62D24",
       "isBareMetal": true,
       "roughnessBias": -0.2,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "usaaf-1944"
+      ]
     },
     {
       "id": "usaaf-nmf-yellow-nose",
@@ -79,7 +97,10 @@
       "baseSpinnerHex": "#CCA022",
       "isBareMetal": true,
       "roughnessBias": -0.2,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "usaaf-1944"
+      ]
     },
     {
       "id": "usaaf-nmf-blue-nose",
@@ -98,7 +119,10 @@
       "baseSpinnerHex": "#244E8C",
       "isBareMetal": true,
       "roughnessBias": -0.2,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "usaaf-1944"
+      ]
     },
     {
       "id": "usaaf-olive-drab",
@@ -136,7 +160,13 @@
       "baseSpinnerHex": "#D2D0C8",
       "isBareMetal": false,
       "roughnessBias": 0.04,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "usaaf-1944",
+        "raf-1944",
+        "polish-1944",
+        "free-french-1944"
+      ]
     },
     {
       "id": "usaaf-od-medium-green",
@@ -155,7 +185,8 @@
       "baseSpinnerHex": "#4C5037",
       "isBareMetal": false,
       "roughnessBias": 0.04,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "usaaf-mto-desert",
@@ -174,7 +205,8 @@
       "baseSpinnerHex": "#A88D66",
       "isBareMetal": false,
       "roughnessBias": 0.06,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "usaaf-raf-day-fighter",
@@ -193,7 +225,12 @@
       "baseSpinnerHex": "#B6C3AA",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "raf-1944",
+        "polish-1944",
+        "free-french-1944"
+      ]
     },
     {
       "id": "usaaf-vvs-lend-lease",
@@ -212,7 +249,8 @@
       "baseSpinnerHex": "#B63228",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "usaaf-winter-whitewash",

@@ -1375,6 +1375,8 @@
     "livery.color.red": "E kuqe",
     "livery.color.green": "E gjelbër",
     "livery.color.blue": "Blu",
-    "livery.reset": "Rivendos parazgjedhjen"
+    "livery.reset": "Rivendos parazgjedhjen",
+    "livery.historical_filter": "Vetëm kombinime historike",
+    "livery.historical_filter_tooltip": "Kufizo shenjat kombëtare, kamuflazhet dhe kodet në kombinime historikisht të sakta për avionin e zgjedhur."
   }
 }

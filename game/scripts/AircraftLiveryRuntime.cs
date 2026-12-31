@@ -83,6 +83,23 @@ public static class AircraftLiveryRuntime
         return s_catalog.TryResolve(aircraftId, selection, out resolved);
     }
 
+    public static bool TryCoerce(
+        string aircraftId,
+        AircraftLiverySelection selection,
+        bool historicalOnly,
+        out AircraftLiverySelection coerced)
+    {
+        EnsureAircraftLoaded(aircraftId);
+        if (!s_catalog.HasAircraft(aircraftId))
+        {
+            coerced = selection.Normalized();
+            return false;
+        }
+
+        coerced = s_catalog.CoerceSelection(aircraftId, selection, historicalOnly);
+        return true;
+    }
+
     public static ShaderMaterial GetOrCreateLiveryMaterial(
         ShaderMaterial baseAirframeMaterial,
         ResolvedAircraftLivery resolved)

@@ -1375,6 +1375,8 @@
     "livery.color.red": "Raudona",
     "livery.color.green": "Žalia",
     "livery.color.blue": "Mėlyna",
-    "livery.reset": "Atstatyti numatytuosius"
+    "livery.reset": "Atstatyti numatytuosius",
+    "livery.historical_filter": "Tik istoriniai deriniai",
+    "livery.historical_filter_tooltip": "Apriboti skiriamuosius ženklus, kamufliažus ir borto numerius istoriškai pagrįstais pasirinkto lėktuvo deriniais."
   }
 }

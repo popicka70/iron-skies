@@ -1375,6 +1375,8 @@
     "livery.color.red": "Червен",
     "livery.color.green": "Зелен",
     "livery.color.blue": "Син",
-    "livery.reset": "По подразбиране"
+    "livery.reset": "По подразбиране",
+    "livery.historical_filter": "Само исторически комбинации",
+    "livery.historical_filter_tooltip": "Ограничава националните знаци, камуфлажите и бордните номера до исторически достоверни комбинации за избрания самолет."
   }
 }

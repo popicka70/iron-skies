@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Net;
@@ -305,6 +308,159 @@ public sealed class AircraftLiveryTests
             out ResolvedAircraftLivery orig));
         Assert.True(orig.Camouflage.UseOriginalTexture);
         Assert.Equal("", orig.Camouflage.TextureFile);
+    }
+
+    [Fact]
+    public void HistoricalFilterRestrictsShippedFleetAndCoercesWithoutDeadEnds()
+    {
+        AircraftLiveryCatalog cat = LoadShippedCatalog(out List<string> aircraftIds);
+        Assert.True(aircraftIds.Count >= 52, $"Expected >= 52 shipped aircraft, found {aircraftIds.Count}");
+
+        // 1. Every shipped aircraft's default selection must satisfy the historical filter,
+        //    and every allowed marking must have >= 1 valid camo and >= 1 valid immatriculation.
+        foreach (string ac in aircraftIds)
+        {
+            Assert.True(cat.TryGetAircraft(ac, out AircraftLiveryConfig cfg));
+            Assert.True(
+                cat.IsSelectionHistoricallyValid(ac, cfg.DefaultSelection),
+                $"{ac}: default selection {cfg.DefaultSelection} failed historical filter");
+            Assert.Equal(cfg.DefaultSelection, cat.CoerceSelection(ac, AircraftLiverySelection.Empty, historicalOnly: true));
+
+            IReadOnlyList<LiveryMarkingsEntry> allowedMarks = cat.GetAllowedMarkings(ac, historicalOnly: true);
+            Assert.True(allowedMarks.Count >= 2, $"{ac} should allow at least primary nation + none");
+            Assert.Contains(allowedMarks, m => m.Id == "none");
+
+            foreach (LiveryMarkingsEntry mark in allowedMarks)
+            {
+                IReadOnlyList<LiveryCamouflageEntry> camos = cat.GetAllowedCamouflages(ac, mark.Id, historicalOnly: true);
+                IReadOnlyList<LiveryImmatriculationEntry> immats = cat.GetAllowedImmatriculations(ac, mark.Id, historicalOnly: true);
+                Assert.True(camos.Count >= 1, $"{ac}/{mark.Id} produced 0 allowed camouflages");
+                Assert.True(immats.Count >= 1, $"{ac}/{mark.Id} produced 0 allowed immatriculations");
+            }
+        }
+
+        // 2. Bf 109 G-6: allows Axis/Slovak/Export operators, hides RAF/USAAF/VVS/WW1;
+        //    switching from Luftwaffe Desert Sand to Slovak SNP coerces both camo and immatriculation.
+        IReadOnlyList<LiveryMarkingsEntry> g6Marks = cat.GetAllowedMarkings("bf109-g6", historicalOnly: true);
+        Assert.Contains(g6Marks, m => m.Id == "luftwaffe-1944");
+        Assert.Contains(g6Marks, m => m.Id == "slovak-snp-1944");
+        Assert.Contains(g6Marks, m => m.Id == "swiss-1944");
+        Assert.DoesNotContain(g6Marks, m => m.Id == "raf-1944");
+        Assert.DoesNotContain(g6Marks, m => m.Id == "usaaf-1944");
+        Assert.DoesNotContain(g6Marks, m => m.Id == "ww1-german-1917");
+
+        IReadOnlyList<LiveryCamouflageEntry> g6SnpCamos = cat.GetAllowedCamouflages("bf109-g6", "slovak-snp-1944", historicalOnly: true);
+        Assert.Contains(g6SnpCamos, c => c.Id == "rlm-74-75-76-heavy-mottle");
+        Assert.Contains(g6SnpCamos, c => c.Id == "winter-whitewash");
+        Assert.DoesNotContain(g6SnpCamos, c => c.Id == "rlm-79-78-sand");
+        Assert.DoesNotContain(g6SnpCamos, c => c.Id == "rlm-02-71-65-bof");
+
+        IReadOnlyList<LiveryImmatriculationEntry> g6SnpImmats = cat.GetAllowedImmatriculations("bf109-g6", "slovak-snp-1944", historicalOnly: true);
+        Assert.Contains(g6SnpImmats, i => i.Id == "snp-white-2-bozik");
+        Assert.Contains(g6SnpImmats, i => i.Id == "none");
+        Assert.Contains(g6SnpImmats, i => i.Id == "custom");
+        Assert.DoesNotContain(g6SnpImmats, i => i.Id == "lw-yellow-7-ii");
+        Assert.DoesNotContain(g6SnpImmats, i => i.Id == "raf-du-n-cz312");
+
+        AircraftLiverySelection coercedSnp = cat.CoerceSelection(
+            "bf109-g6",
+            new AircraftLiverySelection("rlm-79-78-sand", "slovak-snp-1944", "lw-yellow-7-ii"),
+            historicalOnly: true);
+        Assert.Equal("slovak-snp-1944", coercedSnp.MarkingsId);
+        Assert.Equal("rlm-74-75-76-standard", coercedSnp.CamouflageId);
+        Assert.Equal("snp-white-2-bozik", coercedSnp.ImmatriculationId);
+
+        // Explicit "none" and "custom" immatriculations are preserved across valid marking switches.
+        AircraftLiverySelection keptNone = cat.CoerceSelection(
+            "bf109-g6",
+            new AircraftLiverySelection("rlm-74-75-76-standard", "slovak-snp-1944", "none"),
+            historicalOnly: true);
+        Assert.Equal("none", keptNone.ImmatriculationId);
+
+        AircraftLiverySelection keptCustom = cat.CoerceSelection(
+            "bf109-g6",
+            new AircraftLiverySelection("rlm-74-75-76-standard", "slovak-snp-1944", "custom", "SK-44", "white"),
+            historicalOnly: true);
+        Assert.Equal("custom", keptCustom.ImmatriculationId);
+        Assert.Equal("SK-44", keptCustom.CustomCode);
+
+        // 3. Spitfire Mk IX: excludes Luftwaffe/WW1, 1940 BoB camo, and bomber/Mosquito codes.
+        Assert.DoesNotContain(cat.GetAllowedMarkings("spitfire-mk9", true), m => m.Id == "luftwaffe-1944");
+        Assert.DoesNotContain(cat.GetAllowedCamouflages("spitfire-mk9", "raf-1944", true), c => c.Id == "raf-bob-temperate");
+        IReadOnlyList<LiveryImmatriculationEntry> spitImmats = cat.GetAllowedImmatriculations("spitfire-mk9", "raf-1944", true);
+        Assert.Contains(spitImmats, i => i.Id == "raf-du-n-cz312");
+        Assert.DoesNotContain(spitImmats, i => i.Id == "raf-po-s-bomber");
+        Assert.DoesNotContain(spitImmats, i => i.Id == "raf-eg-f");
+
+        // 4. P-39Q Lend-Lease: VVS markings unlock VVS Lend-Lease camo + VVS codes; USAAF hides VVS Lend-Lease camo.
+        Assert.DoesNotContain(cat.GetAllowedCamouflages("p39q", "usaaf-1944", true), c => c.Id == "usaaf-vvs-lend-lease");
+        Assert.Contains(cat.GetAllowedCamouflages("p39q", "vvs-1943", true), c => c.Id == "usaaf-vvs-lend-lease");
+        AircraftLiverySelection coercedVvsP39 = cat.CoerceSelection(
+            "p39q",
+            new AircraftLiverySelection("usaaf-olive-drab", "vvs-1943", "usaaf-vf-t"),
+            historicalOnly: true);
+        Assert.Equal("vvs-white-14", coercedVvsP39.ImmatriculationId);
+
+        // 5. WW1 isolation & Ho 229 flying-wing rule.
+        IReadOnlyList<LiveryMarkingsEntry> dr1Marks = cat.GetAllowedMarkings("fokker-dr1", true);
+        Assert.Equal(2, dr1Marks.Count);
+        Assert.Contains(dr1Marks, m => m.Id == "ww1-german-1917");
+        Assert.Contains(cat.GetAllowedImmatriculations("fokker-dr1", "ww1-german-1917", true), i => i.Id == "ww1-jasta11-425");
+        Assert.DoesNotContain(cat.GetAllowedCamouflages("nieuport-17", "ww1-french-1916", true), c => c.Id == "ww1-camel-209sqn-brown");
+
+        IReadOnlyList<LiveryImmatriculationEntry> ho229Immats = cat.GetAllowedImmatriculations("ho229-v3", "luftwaffe-1944", true);
+        Assert.Single(ho229Immats);
+        Assert.Equal("none", ho229Immats[0].Id);
+
+        // 6. Unfiltered mode (historicalOnly: false) unlocks the complete catalog freely.
+        Assert.Equal(cat.Markings.Count, cat.GetAllowedMarkings("bf109-g6", historicalOnly: false).Count);
+        Assert.Equal(cat.Immatriculations.Count, cat.GetAllowedImmatriculations("ho229-v3", "luftwaffe-1944", historicalOnly: false).Count);
+        Assert.True(cat.TryGetAircraft("bf109-g6", out AircraftLiveryConfig g6Cfg));
+        Assert.Equal(g6Cfg.Camouflages.Count, cat.GetAllowedCamouflages("bf109-g6", "slovak-snp-1944", historicalOnly: false).Count);
+        AircraftLiverySelection sandbox = cat.CoerceSelection(
+            "spitfire-mk9",
+            new AircraftLiverySelection("raf-bob-temperate", "luftwaffe-1944", "lw-yellow-7-ii"),
+            historicalOnly: false);
+        Assert.Equal("raf-bob-temperate", sandbox.CamouflageId);
+        Assert.Equal("luftwaffe-1944", sandbox.MarkingsId);
+        Assert.Equal("lw-yellow-7-ii", sandbox.ImmatriculationId);
+    }
+
+    private static AircraftLiveryCatalog LoadShippedCatalog(out List<string> aircraftIds)
+    {
+        string? dir = AppContext.BaseDirectory;
+        string? repoRoot = null;
+        while (!string.IsNullOrEmpty(dir))
+        {
+            if (File.Exists(Path.Combine(dir, "game", "assets", "liveries", "markings.json")))
+            {
+                repoRoot = dir;
+                break;
+            }
+
+            dir = Directory.GetParent(dir)?.FullName;
+        }
+
+        Assert.NotNull(repoRoot);
+        string liveriesDir = Path.Combine(repoRoot!, "game", "assets", "liveries");
+        var cat = new AircraftLiveryCatalog();
+        cat.LoadMarkingsJson(File.ReadAllText(Path.Combine(liveriesDir, "markings.json")));
+        cat.LoadImmatriculationsJson(File.ReadAllText(Path.Combine(liveriesDir, "immatriculations.json")));
+
+        aircraftIds = new List<string>();
+        string acRoot = Path.Combine(repoRoot!, "game", "assets", "aircraft");
+        foreach (string acDir in Directory.GetDirectories(acRoot).OrderBy(p => p, StringComparer.Ordinal))
+        {
+            string liveryPath = Path.Combine(acDir, "livery.json");
+            if (File.Exists(liveryPath))
+            {
+                string id = Path.GetFileName(acDir);
+                cat.LoadAircraftLiveryJson(id, File.ReadAllText(liveryPath));
+                aircraftIds.Add(id);
+            }
+        }
+
+        return cat;
     }
 
     private static int CountOpaquePixels(byte[] rgba, int y0, int y1)

@@ -1375,6 +1375,8 @@
     "livery.color.red": "Rosso",
     "livery.color.green": "Verde",
     "livery.color.blue": "Blu",
-    "livery.reset": "Ripristina predefiniti"
+    "livery.reset": "Ripristina predefiniti",
+    "livery.historical_filter": "Solo combinazioni storiche",
+    "livery.historical_filter_tooltip": "Limita insegne, mimetiche e codici di reparto alle combinazioni storicamente coerenti per l'aereo selezionato."
   }
 }

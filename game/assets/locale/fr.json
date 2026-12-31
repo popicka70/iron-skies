@@ -1375,6 +1375,8 @@
     "livery.color.red": "Rouge",
     "livery.color.green": "Vert",
     "livery.color.blue": "Bleu",
-    "livery.reset": "Réinitialiser"
+    "livery.reset": "Réinitialiser",
+    "livery.historical_filter": "Combinaisons historiques uniquement",
+    "livery.historical_filter_tooltip": "Limiter les cocardes, camouflages et immatriculations aux combinaisons historiquement cohérentes pour l'appareil choisi."
   }
 }

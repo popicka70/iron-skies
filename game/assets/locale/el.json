@@ -1375,6 +1375,8 @@
     "livery.color.red": "Κόκκινο",
     "livery.color.green": "Πράσινο",
     "livery.color.blue": "Μπλε",
-    "livery.reset": "Επαναφορά"
+    "livery.reset": "Επαναφορά",
+    "livery.historical_filter": "Μόνο ιστορικοί συνδυασμοί",
+    "livery.historical_filter_tooltip": "Περιορισμός εθνόσημων, παραλλαγών και κωδικών σε ιστορικά εύλογους συνδυασμούς για το επιλεγμένο αεροσκάφος."
   }
 }

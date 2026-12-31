@@ -202,7 +202,9 @@ public sealed record LiveryCamouflageEntry(
     double PatternSoftness = 0.08,
     double MottleStrength = 0.0,
     string ExtraTrim = "none",
-    bool UseOriginalTexture = false);
+    bool UseOriginalTexture = false,
+    bool HistoricalForAircraft = true,
+    IReadOnlyList<string>? AllowedMarkings = null);
 
 public sealed record LiveryMarkingsEntry(
     string Id,
@@ -233,7 +235,10 @@ public sealed record LiveryImmatriculationEntry(
     LiveryColorRgb NoseAccentColor,
     string SpinnerStyle,
     LiveryColorRgb SpinnerColor,
-    bool IsCustom = false);
+    bool IsCustom = false,
+    IReadOnlyList<string>? CompatibleMarkings = null,
+    IReadOnlyList<string>? CompatibleRoles = null,
+    IReadOnlyList<string>? CompatibleAircraft = null);
 
 /// <summary>
 /// Aircraft-root rest-pose Godot coordinates (+X right, +Y up, -Z forward) for GPU livery projection.
@@ -286,7 +291,9 @@ public sealed record AircraftLiveryConfig(
     string AircraftId,
     AircraftLiverySelection DefaultSelection,
     IReadOnlyList<LiveryCamouflageEntry> Camouflages,
-    AircraftLiveryPlacement Placement);
+    AircraftLiveryPlacement Placement,
+    string AircraftRole = "fighter",
+    IReadOnlyList<string>? AllowedMarkings = null);
 
 public sealed record ResolvedAircraftLivery(
     string AircraftId,
@@ -409,7 +416,10 @@ public sealed class AircraftLiveryCatalog
                 NoseAccentColor: LiveryColorRgb.FromHex(GetString(el, "noseAccentHex", ""), LiveryColorRgb.White),
                 SpinnerStyle: GetString(el, "spinnerStyle", "default").Trim().ToLowerInvariant(),
                 SpinnerColor: LiveryColorRgb.FromHex(GetString(el, "spinnerHex", ""), LiveryColorRgb.Rlm70),
-                IsCustom: GetBool(el, "isCustom", id == AircraftLiverySelection.CustomImmatriculationId));
+                IsCustom: GetBool(el, "isCustom", id == AircraftLiverySelection.CustomImmatriculationId),
+                CompatibleMarkings: GetIdList(el, "compatibleMarkings"),
+                CompatibleRoles: GetIdList(el, "compatibleRoles"),
+                CompatibleAircraft: GetIdList(el, "compatibleAircraft"));
             _immatriculations.Add(entry);
             _immatriculationsById[id] = entry;
         }
@@ -455,13 +465,22 @@ public sealed class AircraftLiveryCatalog
                     PatternSoftness: System.Math.Clamp(GetDouble(el, "patternSoftness", 0.08), 0.015, 0.35),
                     MottleStrength: System.Math.Clamp(GetDouble(el, "mottleStrength", 0.0), 0.0, 1.5),
                     ExtraTrim: GetString(el, "extraTrim", "none").Trim().ToLowerInvariant(),
-                    UseOriginalTexture: useOriginal));
+                    UseOriginalTexture: useOriginal,
+                    HistoricalForAircraft: GetBool(el, "historicalForAircraft", true),
+                    AllowedMarkings: GetIdList(el, "allowedMarkings")));
             }
         }
 
         string defCamo = AircraftLiverySelection.SanitizeId(GetString(root, "defaultCamouflage", camos.Count > 0 ? camos[0].Id : ""));
         string defMarkings = AircraftLiverySelection.SanitizeId(GetString(root, "defaultMarkings", "luftwaffe-1944"));
         string defImmat = AircraftLiverySelection.SanitizeId(GetString(root, "defaultImmatriculation", "none"));
+        string aircraftRole = AircraftLiverySelection.SanitizeId(GetString(root, "aircraftRole", "fighter"));
+        if (aircraftRole.Length == 0)
+        {
+            aircraftRole = "fighter";
+        }
+
+        IReadOnlyList<string> allowedMarkings = GetIdList(root, "allowedMarkings");
 
         JsonElement p = root.TryGetProperty("placement", out JsonElement pEl) ? pEl : root;
         var placement = new AircraftLiveryPlacement(
@@ -512,9 +531,280 @@ public sealed class AircraftLiveryCatalog
             AircraftId: id,
             DefaultSelection: new AircraftLiverySelection(defCamo, defMarkings, defImmat),
             Camouflages: camos,
-            Placement: placement);
+            Placement: placement,
+            AircraftRole: aircraftRole,
+            AllowedMarkings: allowedMarkings);
         _aircraft[id] = config;
         return config;
+    }
+
+    /// <summary>
+    /// Returns national markings available for <paramref name="aircraftId"/>. When
+    /// <paramref name="historicalOnly"/> is true (default), filters to historically meaningful
+    /// operators declared by the aircraft manifest (preserving manifest priority order).
+    /// </summary>
+    public IReadOnlyList<LiveryMarkingsEntry> GetAllowedMarkings(string aircraftId, bool historicalOnly)
+    {
+        if (!historicalOnly
+            || !TryGetAircraft(aircraftId, out AircraftLiveryConfig cfg)
+            || cfg.AllowedMarkings is null
+            || cfg.AllowedMarkings.Count == 0)
+        {
+            return _markings;
+        }
+
+        var filtered = new List<LiveryMarkingsEntry>(cfg.AllowedMarkings.Count);
+        for (int i = 0; i < cfg.AllowedMarkings.Count; i++)
+        {
+            if (_markingsById.TryGetValue(cfg.AllowedMarkings[i], out LiveryMarkingsEntry? entry))
+            {
+                filtered.Add(entry);
+            }
+        }
+
+        return filtered.Count > 0 ? filtered : _markings;
+    }
+
+    /// <summary>
+    /// Returns camouflages available for <paramref name="aircraftId"/> under <paramref name="markingsId"/>.
+    /// When <paramref name="historicalOnly"/> is true, hides variant-excluded schemes and schemes restricted
+    /// to incompatible national markings. Selecting <c>"none"</c> (unmarked) exposes all historically valid
+    /// schemes for the aircraft to avoid dead-ends.
+    /// </summary>
+    public IReadOnlyList<LiveryCamouflageEntry> GetAllowedCamouflages(
+        string aircraftId,
+        string? markingsId,
+        bool historicalOnly)
+    {
+        if (!TryGetAircraft(aircraftId, out AircraftLiveryConfig cfg))
+        {
+            return Array.Empty<LiveryCamouflageEntry>();
+        }
+
+        if (!historicalOnly)
+        {
+            return cfg.Camouflages;
+        }
+
+        string markId = AircraftLiverySelection.SanitizeId(markingsId);
+        if (markId.Length == 0)
+        {
+            markId = cfg.DefaultSelection.MarkingsId;
+        }
+
+        bool isUnmarked = string.Equals(markId, AircraftLiverySelection.NoneId, StringComparison.Ordinal);
+        var filtered = new List<LiveryCamouflageEntry>(cfg.Camouflages.Count);
+        for (int i = 0; i < cfg.Camouflages.Count; i++)
+        {
+            LiveryCamouflageEntry camo = cfg.Camouflages[i];
+            if (!camo.HistoricalForAircraft)
+            {
+                continue;
+            }
+
+            if (isUnmarked
+                || camo.AllowedMarkings is null
+                || camo.AllowedMarkings.Count == 0
+                || ContainsId(camo.AllowedMarkings, markId))
+            {
+                filtered.Add(camo);
+            }
+        }
+
+        return filtered.Count > 0 ? filtered : cfg.Camouflages;
+    }
+
+    /// <summary>
+    /// Returns immatriculation presets available for <paramref name="aircraftId"/> under
+    /// <paramref name="markingsId"/>. When <paramref name="historicalOnly"/> is true, filters
+    /// curated presets by compatible markings, aircraft role, and optional aircraft list,
+    /// while always keeping <c>"none"</c> (and <c>"custom"</c> whenever fuselage or fin markings
+    /// are supported on the airframe).
+    /// </summary>
+    public IReadOnlyList<LiveryImmatriculationEntry> GetAllowedImmatriculations(
+        string aircraftId,
+        string? markingsId,
+        bool historicalOnly)
+    {
+        if (!historicalOnly || !TryGetAircraft(aircraftId, out AircraftLiveryConfig cfg))
+        {
+            return _immatriculations;
+        }
+
+        string markId = AircraftLiverySelection.SanitizeId(markingsId);
+        if (markId.Length == 0)
+        {
+            markId = cfg.DefaultSelection.MarkingsId;
+        }
+
+        bool isUnmarked = string.Equals(markId, AircraftLiverySelection.NoneId, StringComparison.Ordinal);
+        bool canCarryText = cfg.Placement.AllowFuselageMarkings || cfg.Placement.AllowFinMarkings;
+        string role = string.IsNullOrEmpty(cfg.AircraftRole) ? "fighter" : cfg.AircraftRole;
+
+        var filtered = new List<LiveryImmatriculationEntry>(_immatriculations.Count);
+        for (int i = 0; i < _immatriculations.Count; i++)
+        {
+            LiveryImmatriculationEntry im = _immatriculations[i];
+            if (string.Equals(im.Id, AircraftLiverySelection.NoneId, StringComparison.Ordinal))
+            {
+                filtered.Add(im);
+                continue;
+            }
+
+            if (!canCarryText)
+            {
+                continue;
+            }
+
+            if (im.IsCustom)
+            {
+                filtered.Add(im);
+                continue;
+            }
+
+            if (isUnmarked)
+            {
+                continue;
+            }
+
+            if (im.CompatibleMarkings is not null
+                && im.CompatibleMarkings.Count > 0
+                && !ContainsId(im.CompatibleMarkings, markId))
+            {
+                continue;
+            }
+
+            if (im.CompatibleRoles is not null
+                && im.CompatibleRoles.Count > 0
+                && !ContainsId(im.CompatibleRoles, role))
+            {
+                continue;
+            }
+
+            if (im.CompatibleAircraft is not null
+                && im.CompatibleAircraft.Count > 0
+                && !ContainsId(im.CompatibleAircraft, cfg.AircraftId))
+            {
+                continue;
+            }
+
+            filtered.Add(im);
+        }
+
+        return filtered.Count > 0 ? filtered : _immatriculations;
+    }
+
+    /// <summary>
+    /// Checks whether <paramref name="selection"/> satisfies all historical combination filters
+    /// for <paramref name="aircraftId"/>.
+    /// </summary>
+    public bool IsSelectionHistoricallyValid(string aircraftId, AircraftLiverySelection selection)
+    {
+        if (!TryGetAircraft(aircraftId, out _))
+        {
+            return false;
+        }
+
+        AircraftLiverySelection req = selection.Normalized();
+        IReadOnlyList<LiveryMarkingsEntry> marks = GetAllowedMarkings(aircraftId, historicalOnly: true);
+        if (!ContainsMarkings(marks, req.MarkingsId))
+        {
+            return false;
+        }
+
+        IReadOnlyList<LiveryCamouflageEntry> camos = GetAllowedCamouflages(aircraftId, req.MarkingsId, historicalOnly: true);
+        if (FindCamo(camos, req.CamouflageId) is null)
+        {
+            return false;
+        }
+
+        IReadOnlyList<LiveryImmatriculationEntry> immats = GetAllowedImmatriculations(aircraftId, req.MarkingsId, historicalOnly: true);
+        return ContainsImmat(immats, req.ImmatriculationId);
+    }
+
+    /// <summary>
+    /// Coerces <paramref name="requested"/> so every layer is valid for <paramref name="aircraftId"/>.
+    /// When <paramref name="historicalOnly"/> is true, invalid markings, camouflages, and
+    /// immatriculations are cleanly promoted to historically compatible choices (preferring
+    /// aircraft defaults or the first curated preset for a newly selected air force, while
+    /// preserving explicit <c>"none"</c> or <c>"custom"</c> choices).
+    /// </summary>
+    public AircraftLiverySelection CoerceSelection(
+        string aircraftId,
+        AircraftLiverySelection requested,
+        bool historicalOnly)
+    {
+        AircraftLiverySelection req = requested.Normalized();
+        if (!TryGetAircraft(aircraftId, out AircraftLiveryConfig cfg) || cfg.Camouflages.Count == 0)
+        {
+            return req;
+        }
+
+        if (!historicalOnly)
+        {
+            return TryResolve(aircraftId, req, out ResolvedAircraftLivery raw) ? raw.Selection : req;
+        }
+
+        // 1. Markings filtered by aircraft.
+        IReadOnlyList<LiveryMarkingsEntry> allowedMarks = GetAllowedMarkings(aircraftId, historicalOnly: true);
+        string markId = req.MarkingsId.Length > 0 ? req.MarkingsId : cfg.DefaultSelection.MarkingsId;
+        if (!ContainsMarkings(allowedMarks, markId))
+        {
+            markId = ContainsMarkings(allowedMarks, cfg.DefaultSelection.MarkingsId)
+                ? cfg.DefaultSelection.MarkingsId
+                : (allowedMarks.Count > 0 ? allowedMarks[0].Id : AircraftLiverySelection.NoneId);
+        }
+
+        // 2. Camouflage filtered by (aircraft, markings).
+        IReadOnlyList<LiveryCamouflageEntry> allowedCamos = GetAllowedCamouflages(aircraftId, markId, historicalOnly: true);
+        string camoId = req.CamouflageId.Length > 0 ? req.CamouflageId : cfg.DefaultSelection.CamouflageId;
+        if (FindCamo(allowedCamos, camoId) is null)
+        {
+            camoId = FindCamo(allowedCamos, cfg.DefaultSelection.CamouflageId) is not null
+                ? cfg.DefaultSelection.CamouflageId
+                : (allowedCamos.Count > 0 ? allowedCamos[0].Id : cfg.Camouflages[0].Id);
+        }
+
+        // 3. Immatriculation filtered by (aircraft, markings).
+        IReadOnlyList<LiveryImmatriculationEntry> allowedImmats = GetAllowedImmatriculations(aircraftId, markId, historicalOnly: true);
+        string immatId = req.ImmatriculationId.Length > 0 ? req.ImmatriculationId : cfg.DefaultSelection.ImmatriculationId;
+        if (!ContainsImmat(allowedImmats, immatId))
+        {
+            if (string.Equals(markId, cfg.DefaultSelection.MarkingsId, StringComparison.Ordinal)
+                && ContainsImmat(allowedImmats, cfg.DefaultSelection.ImmatriculationId))
+            {
+                immatId = cfg.DefaultSelection.ImmatriculationId;
+            }
+            else
+            {
+                // Promote to the first curated historical preset for the chosen markings when available;
+                // otherwise fall back cleanly to "none".
+                string? firstCurated = null;
+                string? noneEntry = null;
+                for (int i = 0; i < allowedImmats.Count; i++)
+                {
+                    LiveryImmatriculationEntry entry = allowedImmats[i];
+                    if (string.Equals(entry.Id, AircraftLiverySelection.NoneId, StringComparison.Ordinal))
+                    {
+                        noneEntry = entry.Id;
+                    }
+                    else if (!entry.IsCustom && firstCurated is null)
+                    {
+                        firstCurated = entry.Id;
+                    }
+                }
+
+                immatId = firstCurated ?? noneEntry ?? (allowedImmats.Count > 0 ? allowedImmats[0].Id : AircraftLiverySelection.NoneId);
+            }
+        }
+
+        bool isCustom = string.Equals(immatId, AircraftLiverySelection.CustomImmatriculationId, StringComparison.Ordinal);
+        return new AircraftLiverySelection(
+            CamouflageId: camoId,
+            MarkingsId: markId,
+            ImmatriculationId: immatId,
+            CustomCode: isCustom ? req.CustomCode : "",
+            CustomColor: isCustom ? req.CustomColor : "white");
     }
 
     public bool TryResolve(
@@ -655,6 +945,76 @@ public sealed class AircraftLiveryCatalog
         el.TryGetProperty(prop, out JsonElement v) && v.ValueKind == JsonValueKind.Number
             ? v.GetDouble()
             : fallback;
+
+    private static bool ContainsId(IReadOnlyList<string> list, string id)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (string.Equals(list[i], id, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ContainsMarkings(IReadOnlyList<LiveryMarkingsEntry> list, string id)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (string.Equals(list[i].Id, id, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ContainsImmat(IReadOnlyList<LiveryImmatriculationEntry> list, string id)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (string.Equals(list[i].Id, id, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static IReadOnlyList<string> GetIdList(JsonElement el, string prop)
+    {
+        if (!el.TryGetProperty(prop, out JsonElement arr) || arr.ValueKind != JsonValueKind.Array)
+        {
+            return Array.Empty<string>();
+        }
+
+        List<string>? list = null;
+        foreach (JsonElement item in arr.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String)
+            {
+                continue;
+            }
+
+            string clean = AircraftLiverySelection.SanitizeId(item.GetString());
+            if (clean.Length == 0)
+            {
+                continue;
+            }
+
+            list ??= new List<string>();
+            if (!ContainsId(list, clean))
+            {
+                list.Add(clean);
+            }
+        }
+
+        return list is not null ? list : Array.Empty<string>();
+    }
 
     private static int GetInt(JsonElement el, string prop, int fallback) =>
         el.TryGetProperty(prop, out JsonElement v) && v.ValueKind == JsonValueKind.Number
