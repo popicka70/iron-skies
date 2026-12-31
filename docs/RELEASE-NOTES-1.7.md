@@ -1,13 +1,48 @@
 # Iron Skies 1.7 Release Notes
 
-**Version:** `1.7.0` (`v1.7.0`, 2026-12-31)
+**Version:** `1.7.1` (`v1.7.1`, 2026-12-31)
 
 Iron Skies is a free, open-code WW2 combat flight simulator for Linux (x86-64) and
 Windows (x86-64), built on Godot 4.7 and .NET 10.
 
 ---
 
-## What's New in 1.7.0 (since 1.6.1)
+## What's New in 1.7.1 (since 1.7.0)
+
+> **World packs (`world-pck-2026.12.19`) are unchanged** — existing players keep their
+> `packs/*.pck` directory untouched and only need to update the thin base binary (zero
+> ~32 GiB terrain re-download).
+>
+> **Multiplayer protocol compatibility:** `WeatherNetProtocol.Version` (`9`),
+> `GlobeNetProtocol.Version` (`1`), `DestructionNetProtocol.ProtocolVersion` (`1`),
+> `DamageExtNetProtocol`, and `AaaNetProtocol` wire formats are unchanged from `1.7.0`;
+> `1.7.1` clients and servers remain 100% wire-compatible with `1.7.0`.
+
+- **Readable Daylight Cockpit Aiming Tracers Across All Calibers (PR #252):**
+  - **Sustained daylight aiming streaks (`7.7–37 mm`):** Fixed daylight gunfire tracers
+    collapsing into faint 1–2 px specks beyond ~150 m when viewed from the cockpit.
+    `TracerVisualModel` now raises retinal-persistence streak exposure (`0.024 → 0.042 s`,
+    clamped behind the muzzle), strengthens 1080p-normalized pixel floors (`2.25–5.08 px`
+    day / `2.36–5.32 px` night) and HDR drive (`3.60–6.75×`) with deepened AgX-safe
+    national pyrotechnic primaries (`Red`, `YellowWhite`, `Orange`, `Green`,
+    `RedHeadlight`), and lengthens daylight pyrotechnic smoke trails (`0.18–0.42 s`) while
+    preserving strict monotonic caliber separation and muted `DimGlimmspur` night embers.
+  - **Optical streak & smoke shader overhaul (`tracer_streak.gdshader`, `tracer_smoke.gdshader`):**
+    Softens far distance taper to `220–900 m` (`1.0 → 0.68`) with a pinpoint incandescent
+    filament (`1.36×`) inside a vividly saturated chromatic glow (`0.82×`, zero hard cutout
+    edge) and balanced cockpit boreline elongation. Smoke trails add matching distance taper
+    (`200–900 m`), slender `0.58×` pixel scaling, and dual sunlit/shaded contrast shading so
+    daylight trajectories remain readable against both bright clouds/haze and dark terrain
+    while vanishing naturally at night.
+  - **Regression coverage:** Added `DaylightCockpitAimingReadability_RetainsNonSubpixelCoreAndSmokeAtCombatRange`
+    in `TracerVisualModelTests.cs` and verified visually across `spitfire-mk9`,
+    `hurricane-mk2b`, `p51d-25`, `bf109-g6`, `bf109-k4` (30 mm), and `bf110-g4` (*Glimmspur*).
+- **Automated Windows & Linux installers:**
+  - Updated `IronSkies-Setup-win-x64.exe` and `iron-skies-setup-linux.sh` to `v1.7.1`.
+
+---
+
+## Previously in 1.7.0 (since 1.6.1)
 
 > **World packs (`world-pck-2026.12.19`) are unchanged** — existing players keep their
 > `packs/*.pck` directory untouched and only need to update the thin base binary (zero
@@ -99,7 +134,7 @@ Windows (x86-64), built on Godot 4.7 and .NET 10.
 
 ## Installation (Automated Setup & Modular World Packs — ADR-0028)
 
-> **Upgrading from `v1.0.x`–`v1.6.x`?** World pack release **`world-pck-2026.12.19` is
+> **Upgrading from `v1.0.x`–`v1.7.0`?** World pack release **`world-pck-2026.12.19` is
 > unchanged**. Existing players keep their `packs/*.pck` directory untouched and only need
 > to update the thin base binary (no ~32 GiB world re-download).
 
@@ -126,17 +161,17 @@ Each platform release ships Normandy + all 47 aircraft and automatically mounts 
 exact same world content release (`world-pck-2026.12.19`, 27 packs, all `< 1.8 GiB`):
 
 - **Linux desktop (full Europe & North Africa):**
-  1. Extract `iron-skies-1.7.0-linux-x86_64.tar.gz`.
+  1. Extract `iron-skies-1.7.1-linux-x86_64.tar.gz`.
   2. Run `./install-world-packs.sh` (~31.6 GiB download, ~37.0 GiB installed in `packs/`,
      SHA-256 verified and resumable; skip if copying an existing `packs/` folder).
   3. Launch with `./iron-skies.sh`.
 - **Windows desktop (full Europe & North Africa):**
-  1. Extract `iron-skies-1.7.0-windows-x86_64.zip`.
+  1. Extract `iron-skies-1.7.1-windows-x86_64.zip`.
   2. Double-click `install-world-packs.cmd` (or run `install-world-packs.ps1` — built-in
      PowerShell/.NET, zero extra installs needed; skip if copying an existing `packs/`).
   3. Launch with `iron-skies.cmd`.
 - **Linux dedicated server (full Europe & North Africa collision/sim world):**
-  1. Extract `iron-skies-1.7.0-server-linux-x86_64.tar.gz`.
+  1. Extract `iron-skies-1.7.1-server-linux-x86_64.tar.gz`.
   2. Run `./install-world-packs.sh` (auto-selects `--profile server`: 16 sim packs,
      ~18.2 GiB download, skipping client-only visual packs).
   3. Start with `./iron-skies-server.sh --headless -- --server --port 7777` (see
@@ -151,14 +186,14 @@ shared directory.)*
 ## Verification & Smoke Gates
 
 - `./tools/run_gates.sh` (full 15-check release gate: `build`, `unittest` + `timing`
-  — **5,376** `.NET` `IronSkies.FlightModel.Tests` passing, `python` — **1,110** Python
+  — **5,377** `.NET` `IronSkies.FlightModel.Tests` passing, `python` — **1,110** Python
   unit tests plus fleet gun-placement, side-profile, crew-station, station-arc &
   damage-data gates, `licenses`, `docs`, `sizes`, `takeoffs`, `mission`, `formation`,
   `strike`, `gunner`, `destruction`, `net`, `alloc`)
 - `./tools/diagnostics_smoke_test.sh` (offline diagnostic bundle scrubbing, local HTTP
-  manifest checks for `1.7.0`, and 10,000-step deterministic simulation soak)
+  manifest checks for `1.7.1`, and 10,000-step deterministic simulation soak)
 - `dotnet test tools/installer/IronSkies.Installer.Tests -c Release` (**14** `.NET`
-  installer tests; **5,390** `.NET` tests total) and
+  installer tests; **5,391** `.NET` tests total) and
   `python3 -m unittest tests/python/test_linux_installer.py` (**4** Linux installer tests)
 - `python3 tools/gen_export_presets.py --check`, `python3 tools/check_docs.py`,
   `python3 tools/check_licenses.py`, `python3 tools/check_file_sizes.py`, and
