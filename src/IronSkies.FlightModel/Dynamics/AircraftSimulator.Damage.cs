@@ -413,8 +413,28 @@ public sealed partial class AircraftSimulator
     }
 
     /// <summary>
-    /// Captures all cumulative damage, engine thermal/wear, and fuel state into a preallocated
-    /// <see cref="AirframeAndPropulsionSnapshot"/> (0 B alloc) before predicted reconciliation replay (Spec 0160).
+    /// Aligns local predicted engine RPM(s) with an authoritative network welcome or pre-input
+    /// snapshot so airborne spawns do not start with a multi-second torque/slipstream mismatch.
+    /// Zero heap allocations.
+    /// </summary>
+    public void SyncNetworkEngineRpm(double averageRpm, ReadOnlySpan<double> perEngineRpm = default)
+    {
+        for (int i = 0; i < _engineModels.Length; i++)
+        {
+            double rpm = i < perEngineRpm.Length && perEngineRpm[i] > 0.0
+                ? perEngineRpm[i]
+                : averageRpm;
+            if (double.IsFinite(rpm) && rpm > 0.0)
+            {
+                _engineModels[i].SyncRpmForNetwork(rpm);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Captures all cumulative damage, engine thermal/wear, turbulence RNG, actuator, and fuel
+    /// state into a preallocated <see cref="AirframeAndPropulsionSnapshot"/> (0 B alloc) before
+    /// predicted reconciliation replay (Spec 0160).
     /// </summary>
     public void CaptureAirframeAndPropulsionSnapshot(AirframeAndPropulsionSnapshot snapshot)
     {
@@ -437,6 +457,11 @@ public sealed partial class AircraftSimulator
         snapshot.LastProcessedDetachedMask = _lastProcessedDetachedMask;
         snapshot.LastFuelSelector = _lastFuelSelector;
         snapshot.HasUsedCustomFuelSelector = _hasUsedCustomFuelSelector;
+        snapshot.Turbulence = _turbulence;
+        snapshot.SimTime = _simTime;
+        snapshot.FlapPosition = _flapPosition;
+        snapshot.GearPosition = _gearPosition;
+        snapshot.LastThrust = _lastThrust;
     }
 
     /// <summary>
@@ -463,6 +488,11 @@ public sealed partial class AircraftSimulator
         _lastProcessedDetachedMask = snapshot.LastProcessedDetachedMask;
         _lastFuelSelector = snapshot.LastFuelSelector;
         _hasUsedCustomFuelSelector = snapshot.HasUsedCustomFuelSelector;
+        _turbulence = snapshot.Turbulence;
+        _simTime = snapshot.SimTime;
+        _flapPosition = snapshot.FlapPosition;
+        _gearPosition = snapshot.GearPosition;
+        _lastThrust = snapshot.LastThrust;
     }
 }
 
@@ -480,6 +510,7 @@ public sealed class AirframeAndPropulsionSnapshot
     public readonly double[] DropTankLeakCm2 = new double[StoreSystem.MaxDropTankSnapshotStations];
     public readonly bool[] DropTankBurning = new bool[StoreSystem.MaxDropTankSnapshotStations];
     public DamageModelSnapshot LegacyDamage;
+    internal Atmosphere.DrydenTurbulence Turbulence;
     public int EngineCount;
     public int DropTankStationCount;
     public double FuelKg;
@@ -491,6 +522,10 @@ public sealed class AirframeAndPropulsionSnapshot
     public uint LastProcessedDetachedMask;
     public FuelSelectorMode LastFuelSelector;
     public bool HasUsedCustomFuelSelector;
+    public double SimTime;
+    public double FlapPosition;
+    public double GearPosition;
+    public double LastThrust;
 
     public void Capture(AircraftSimulator sim) => sim.CaptureAirframeAndPropulsionSnapshot(this);
     public void Restore(AircraftSimulator sim) => sim.RestoreAirframeAndPropulsionSnapshot(this);

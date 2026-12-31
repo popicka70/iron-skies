@@ -398,14 +398,18 @@ public sealed partial class MultiplayerMain : Node3D
     /// </summary>
     private AircraftState CreateLocalSimulator(byte playerId, NetPlayerState state)
     {
+        bool onlineOps = _client is { IsOnlineOpsSession: true };
+        LocalReconciliationPolicy.ResolveInitialFuelAndMass(
+            _definition, onlineOps, _client?.ActiveSortieFuelFraction ?? 1.0,
+            out double initialFuelKg, out double initialMassKg);
         var localState = new AircraftState
         {
             Position = _renderOrigin.Globe?.GridAt(GlobeGeodesy.FromEcef(state.Position)) ?? state.Position,
             VelocityEnu = state.Velocity,
             Orientation = state.Orientation,
             AngularVelocityBody = state.AngularVelocity,
-            MassKg = _definition.MassKg,
-            FuelKg = _definition.FuelMassKg,
+            MassKg = initialMassKg,
+            FuelKg = initialFuelKg,
         };
 
         if (_globe)
@@ -425,6 +429,9 @@ public sealed partial class MultiplayerMain : Node3D
             AllowIrreversibleStructuralFailure = false,
         };
         _localSim.SetGearAndFlaps(state.Gear, 0.0);
+        _localSim.SyncNetworkEngineRpm(state.Rpm, state.EngineRpm);
+        if (onlineOps && _client is { ActiveSortieConvergenceMeters: > 0.0 })
+            _localSim.Weapons.SetConvergence(_client.ActiveSortieConvergenceMeters);
         double spawnAgl = _localGlobe is not null
             ? _localGlobe.HeightAboveGround
             : localState.Position.Z - _ground.HeightAt(localState.Position.X, localState.Position.Y);
@@ -444,9 +451,10 @@ public sealed partial class MultiplayerMain : Node3D
         }
         else
         {
-            _throttle = 0.6;
+            _throttle = onlineOps ? 0.75 : 0.6;
             _groundThrottleLatch.Disarm();
         }
+        if (onlineOps) _mixture = 0.9;
         _flightAssist.Reset();
         _mpAssistedControls = null;
         if (_globe)

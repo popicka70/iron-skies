@@ -104,6 +104,14 @@ public sealed class JetEngineModel : IEngineModel
 
     public string Id => _config.Id;
     public double Rpm => _rpm;
+
+    public void SyncRpmForNetwork(double rpm)
+    {
+        if (double.IsFinite(rpm) && rpm > 0.0)
+        {
+            _rpm = DeterministicMath.Clamp(rpm, 0.0, _config.MaxRpm * 1.15);
+        }
+    }
     public double ManifoldPressureInHg => 0.0;
     public double CoolantC => 0.0;
     public double OilC => 0.0;

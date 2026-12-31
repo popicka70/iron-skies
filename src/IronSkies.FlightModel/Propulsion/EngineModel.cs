@@ -50,6 +50,14 @@ public sealed partial class EngineModel : IEngineModel
 
     public string Id => _config.Id;
     public double Rpm => _rpm;
+
+    public void SyncRpmForNetwork(double rpm)
+    {
+        if (double.IsFinite(rpm) && rpm > 0.0)
+        {
+            _rpm = DeterministicMath.Clamp(rpm, 0.0, _config.MaxRpm * 1.15);
+        }
+    }
     public double ManifoldPressureInHg { get; private set; }
     public double CoolantC => _coolantC;
     public double OilC => _oilC;
