@@ -18,7 +18,7 @@ usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 [ $# -ge 1 ] && [ "${1#-}" = "$1" ] || usage
 OUT="$1"; shift
 NETS=(); BOTS=1; SECONDS_RUN=25; WARMUP=5; EXTRA=""
-OPERATION="normandy-breakout"
+OPERATION="normandy-breakout-1944"
 SORTIE="allies|alg-b3-sainte-croix|air_gate|spitfire-mk9||0.75"
 BOT_SORTIE="axis|caen-carpiquet|air_gate|bf109-g6||0.75"
 while [ $# -gt 0 ]; do
@@ -64,7 +64,16 @@ for net in "${NETS[@]}"; do
   (XDG_DATA_HOME="$OUT/xdg-server" pin "$SERVER_CPUS" stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
     --server --port "$PORT" --discovery-port 0 --operation "$OPERATION" --traffic-density medium --globe --net-measure \
     >"$server_log" 2>&1 9>&-) & PIDS+=($!)
-  for _ in $(seq 240); do grep -q '\[online-tasks\] phase=init' "$server_log" 2>/dev/null && break; sleep 0.25; done
+  ready=0
+  for _ in $(seq 240); do
+    grep -q '\[online-tasks\] phase=init' "$server_log" 2>/dev/null && { ready=1; break; }
+    kill -0 "${PIDS[0]}" 2>/dev/null || break
+    sleep 0.25
+  done
+  if [ "$ready" = 0 ]; then
+    echo "== $net: FAILED, the server did not start: $(grep -m1 ERROR "$server_log")" >&2
+    STATUS=1; stop_all; continue
+  fi
   target="$PORT"
   if [ "$net" != lan ]; then
     target=$((PORT + 1))
@@ -88,6 +97,8 @@ for net in "${NETS[@]}"; do
   stop_all
   if [ -s "$OUT/$net.csv" ] && grep -q 'sortie_accepted' "$OUT/$net.log"; then
     echo "== $net: $(grep -a '^\[mp-pacing-summary\]' "$OUT/$net.log" | tail -1)"
+    grep -ao 'avgTick=[0-9.]*' "$server_log" | cut -d= -f2 | sort -n |
+      awk '{ t[NR] = $1 } END { if (NR) printf "   server tick: median %.1f ms, longest second %.1f ms (33.3 ms allowed)\n", t[int((NR + 1) / 2)], t[NR] }'
   else
     echo "== $net: FAILED, see $OUT/$net.log" >&2; STATUS=1
   fi
