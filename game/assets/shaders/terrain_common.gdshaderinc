@@ -778,13 +778,20 @@ void fragment() {
         NORMAL = normalize(NORMAL + slope);
     }
     if (water > 0.01) {
-        vec2 p = world_pos.xz;
-        float h1 = value_noise(p * 0.015 + vec2(TIME * 0.020, 0.0));
-        float h2 = value_noise(p * 0.037 - vec2(0.0, TIME * 0.017));
-        vec2 grad = vec2(h1 - h2, h2 - h1) * water_wave_strength;
+        // Non-harmonic rotated multi-scale wave gradients with organic wind-patch modulation
+        // (replaces the old 45-degree h1-h2 crease on fallback terrain water).
+        const mat2 W_ROT1 = mat2(vec2(0.9335804, 0.3583679), vec2(-0.3583679, 0.9335804));
+        const mat2 W_ROT2 = mat2(vec2(0.8386706, -0.5446390), vec2(0.5446390, 0.8386706));
+        vec2 pw = source_pos;
+        vec3 wn1 = crown_noise(W_ROT1 * (pw * 0.013) + vec2(TIME * 0.022, -TIME * 0.014));
+        vec3 wn2 = crown_noise(W_ROT2 * (pw * 0.031) + vec2(-TIME * 0.018, TIME * 0.026));
+        float wpatch = 0.55 + 0.90 * value_noise(W_ROT1 * (pw * 0.0024) + vec2(7.3, 19.1));
+        vec2 g1 = transpose(W_ROT1) * wn1.yz;
+        vec2 g2 = transpose(W_ROT2) * wn2.yz;
+        vec2 grad = (g1 * 0.65 + g2 * 0.55) * (water_wave_strength * wpatch);
         vec3 water_normal = normalize(world_normal + vec3(grad.x, 0.0, grad.y));
         NORMAL = normalize((VIEW_MATRIX * vec4(water_normal, 0.0)).xyz);
-        ROUGHNESS = mix(ROUGHNESS, 0.06, water);
+        ROUGHNESS = mix(ROUGHNESS, 0.07, water);
         SPECULAR = mix(SPECULAR, 0.65, water);
     }
 
@@ -871,13 +878,45 @@ void fragment() {
     albedo = mix(albedo, plan, plan_w);
     float plan_green = smoothstep(0.0, 0.03, plan.g - max(plan.r, plan.b) * 0.96) * plan_w;
 
+    // Sample the mapped river/lake footprint once before ground detail & farmland fields
+    // so underwater lake beds never draw procedural crop rectangles or hedgerows.
+    float river_channel = 0.0;
+    vec3 river_to_camera = CAMERA_POSITION_WORLD - world_pos;
+    float river_horizontal = length(river_to_camera.xz);
+    if (river_mask_enabled) {
+        vec2 map_pos = (source_pos + river_mask_origin) * vec2(1.0, -1.0) / 32000.0;
+        vec2 grad_x = dFdx(map_pos) * (512.0 / 520.0);
+        vec2 grad_y = dFdy(map_pos) * (512.0 / 520.0);
+        vec2 page = floor(map_pos);
+        vec2 page_offset = page - river_mask_first_page;
+        if (all(greaterThanEqual(page_offset, vec2(0.0))) && all(lessThan(page_offset, vec2(14.0)))) {
+            ivec2 slot = ivec2(mod(page, vec2(14.0)));
+            if (texelFetch(river_mask_lookup, slot, 0).r > 0.5) {
+                vec2 page_uv = (fract(map_pos) * 512.0 + 4.0) / 520.0;
+                vec3 bank_uv = vec3(page_uv, float(slot.x + slot.y * 14));
+                river_channel = textureGrad(river_mask_pages, bank_uv, grad_x, grad_y).r;
+                if (river_horizontal > 12000.0 && river_channel > 0.0 && river_channel < 0.64) {
+                    // A roughly one-pixel footprint along the foreshortened
+                    // axis, capped at 125 m on either bank. The shared apron
+                    // covers both taps even at a page edge.
+                    vec2 major = dot(grad_x, grad_x) > dot(grad_y, grad_y) ? grad_x : grad_y;
+                    vec2 spread = major * min(0.55, (125.0 / 32500.0) / max(length(major), 0.000001));
+                    float side_a = textureGrad(river_mask_pages, bank_uv + vec3(spread, 0.0), grad_x, grad_y).r;
+                    float side_b = textureGrad(river_mask_pages, bank_uv - vec3(spread, 0.0), grad_x, grad_y).r;
+                    river_channel = max(river_channel, max(side_a, side_b) * 0.58
+                        * smoothstep(12000.0, 24000.0, river_horizontal));
+                }
+            }
+        }
+    }
+
     // European summer biome micro-detail atlas (ADR-0025 / Spec 0043 + 0045):
     // 3-octave world-locked sampling (6.4 m close, 32 m near, 136.5 m mid) out to 5.5 km
     // (normals to 3.2 km), plus a 1-tap 682.7 m rotated midground macro breakup (1.2-14 km)
     // with urban lot slices (8, 9), road verges (7), and rotated per-parcel arable furrows.
     float gd_roughness = 0.90;
     float gd_rough_w = 0.0;
-    if (ground_detail_enabled > 0.5 && crown_grain < 0.99 && water < 0.95 && canopy_edge <= 0.90) {
+    if (ground_detail_enabled > 0.5 && crown_grain < 0.99 && water < 0.95 && river_channel < 0.88 && canopy_edge <= 0.90) {
         vec3 gd_to_cam = world_pos - CAMERA_POSITION_WORLD;
         float gd_cam_dist2 = dot(gd_to_cam, gd_to_cam);
         if (gd_cam_dist2 < 196000000.0) {
@@ -1023,6 +1062,7 @@ void fragment() {
                     * (1.0 - smoothstep(0.07, 0.22, town))
                     * (1.0 - smoothstep(0.10, 0.22, canopy_edge))
                     * (1.0 - smoothstep(0.02, 0.12, water))
+                    * (1.0 - smoothstep(0.18, 0.52, river_channel))
                     * (1.0 - smoothstep(0.17, 0.26, gd_sin_slope))
                     * (1.0 - smoothstep(520.0, 720.0, gd_elev_m))
                     * (1.0 - clamp(w6 * 1.4, 0.0, 1.0))
@@ -1267,6 +1307,7 @@ void fragment() {
                     float bl_w = smoothstep(3800.0, 9500.0, bl_dist)
                         * (1.0 - smoothstep(32000.0, 50000.0, bl_dist))
                         * (1.0 - smoothstep(0.05, 0.85, water))
+                        * (1.0 - smoothstep(0.25, 0.65, river_channel))
                         * (1.0 - crown_grain * 0.80);
                     albedo = mix(albedo, baked_col, bl_w);
                 }
@@ -1274,82 +1315,71 @@ void fragment() {
         }
     }
 
-    // Sample the pack's bank footprint on the actual terrain surface, so it
+    // Apply the pack's bank footprint sampled above on the actual terrain surface, so it
     // cannot float over, or be buried by, the coarser curved far mesh.
-    if (river_mask_enabled) {
-        vec2 map_pos = (source_pos + river_mask_origin) * vec2(1.0, -1.0) / 32000.0;
-        vec2 grad_x = dFdx(map_pos) * (512.0 / 520.0);
-        vec2 grad_y = dFdy(map_pos) * (512.0 / 520.0);
-        vec2 page = floor(map_pos);
-        vec2 page_offset = page - river_mask_first_page;
-        if (all(greaterThanEqual(page_offset, vec2(0.0))) && all(lessThan(page_offset, vec2(14.0)))) {
-            ivec2 slot = ivec2(mod(page, vec2(14.0)));
-            if (texelFetch(river_mask_lookup, slot, 0).r > 0.5) {
-                vec2 page_uv = (fract(map_pos) * 512.0 + 4.0) / 520.0;
-                vec3 bank_uv = vec3(page_uv, float(slot.x + slot.y * 14));
-                float channel = textureGrad(river_mask_pages, bank_uv, grad_x, grad_y).r;
-                vec3 to_camera = CAMERA_POSITION_WORLD - world_pos;
-                float horizontal = length(to_camera.xz);
-                float far_blend = smoothstep(4000.0, 7800.0, horizontal);
-                if (horizontal > 12000.0 && channel > 0.0 && channel < 0.64) {
-                    // A roughly one-pixel footprint along the foreshortened
-                    // axis, capped at 125 m on either bank. The shared apron
-                    // covers both taps even at a page edge.
-                    vec2 major = dot(grad_x, grad_x) > dot(grad_y, grad_y) ? grad_x : grad_y;
-                    vec2 spread = major * min(0.55, (125.0 / 32500.0) / max(length(major), 0.000001));
-                    float side_a = textureGrad(river_mask_pages, bank_uv + vec3(spread, 0.0), grad_x, grad_y).r;
-                    float side_b = textureGrad(river_mask_pages, bank_uv - vec3(spread, 0.0), grad_x, grad_y).r;
-                    channel = max(channel, max(side_a, side_b) * 0.58
-                        * smoothstep(12000.0, 24000.0, horizontal));
-                }
-                if (channel > 0.0) {
-                    // Damp wet-bank soil rim along river/reservoir edges inside 3.2 km.
-                    if (horizontal < 3200.0 && channel < 0.85) {
-                        float wet_bank = smoothstep(0.01, 0.28, channel)
-                            * (1.0 - smoothstep(0.45, 0.85, channel))
-                            * (1.0 - smoothstep(1600.0, 3200.0, horizontal));
-                        albedo = mix(albedo, albedo * vec3(0.66, 0.64, 0.58), wet_bank * 0.55);
-                        ROUGHNESS = mix(ROUGHNESS, 0.42, wet_bank * 0.65);
-                    }
-                    // The near underlay shades only dark, non-green-dominant
-                    // photo pixels near a mapped bank, not the adjacent fields.
-                    float photo_luma = dot(photo, vec3(0.299, 0.587, 0.114));
-                    float photo_water = (1.0 - smoothstep(0.045, 0.11, photo_luma))
-                        * (1.0 - smoothstep(0.012, 0.044, photo.g - photo.b));
-                    if (far_blend < 1.0) {
-                        albedo = mix(albedo, vec3(grey) * vec3(0.63, 0.76, 0.80),
-                            photo_water * smoothstep(0.02, 0.35, channel) * 0.45 * (1.0 - far_blend));
-                    }
-                    float floor_weight = smoothstep(20000.0, 36000.0, horizontal);
-                    // Pale, warm imagery (exposed sediment, fields) can sit at
-                    // the same brightness as the fogged sheen. Keep a cooler
-                    // hue and a little more partial coverage there, without
-                    // expanding into texels with no mapped water.
-                    float pale = smoothstep(0.035, 0.13, photo_luma)
-                        * smoothstep(0.005, 0.048, photo.r - photo.b) * floor_weight;
-                    float pixel_coverage = max(sqrt(channel),
-                        (0.68 * floor_weight + 0.12 * pale) * smoothstep(0.006, 0.036, channel));
-                    float amount = far_blend * pixel_coverage;
-                    vec3 view_dir = normalize(to_camera);
-                    vec3 up = globe_grid.z > 0.5
-                        ? normalize(vec3(world_pos.x / EARTH_RADIUS, 1.0, world_pos.z / EARTH_RADIUS))
-                        : normalize(vec3(-to_camera.x * curvature / EARTH_RADIUS,
-                            1.0, -to_camera.z * curvature / EARTH_RADIUS));
-                    float reflectance = river_fresnel(dot(up, view_dir));
-                    vec3 reflected = reflect(-view_dir, up);
-                    // Integrate unresolved ripples into a broad glint rather than
-                    // aliasing the near normal maps across subpixel channels.
-                    vec3 half_vector = normalize(view_dir + sun_direction);
-                    float glint = pow(max(dot(up, half_vector), 0.0), 32.0) * 0.26;
-                    vec3 body = vec3(0.018, 0.042, 0.049) + vec3(photo_luma * 0.06);
-                    albedo = mix(albedo, body * (1.0 - reflectance), amount);
-                    vec3 sky = river_sky(reflected) * (1.0 + 0.10 * floor_weight)
-                        * mix(vec3(1.0), vec3(0.84, 1.02, 1.18), max(pale, floor_weight * 0.40));
-                    EMISSION = amount * (sky * reflectance * mix(0.85, 1.00, floor_weight)
-                        + sun_color * glint * sun_energy);
-                    ROUGHNESS = mix(ROUGHNESS, 0.45, amount);
-                }
-            }
+    if (river_channel > 0.0) {
+        float channel = river_channel;
+        vec3 to_camera = river_to_camera;
+        float horizontal = river_horizontal;
+        float far_blend = smoothstep(4000.0, 7800.0, horizontal);
+        // Damp wet-bank soil rim along river/reservoir edges inside 3.2 km.
+        if (horizontal < 3200.0 && channel < 0.85) {
+            float wet_bank = smoothstep(0.01, 0.28, channel)
+                * (1.0 - smoothstep(0.45, 0.85, channel))
+                * (1.0 - smoothstep(1600.0, 3200.0, horizontal));
+            albedo = mix(albedo, albedo * vec3(0.66, 0.64, 0.58), wet_bank * 0.55);
+            ROUGHNESS = mix(ROUGHNESS, 0.42, wet_bank * 0.65);
+        }
+        // The near underlay shades only dark, non-green-dominant
+        // photo pixels near a mapped bank, not the adjacent fields.
+        float photo_luma = dot(photo, vec3(0.299, 0.587, 0.114));
+        float photo_water = (1.0 - smoothstep(0.045, 0.11, photo_luma))
+            * (1.0 - smoothstep(0.012, 0.044, photo.g - photo.b));
+        if (far_blend < 1.0) {
+            albedo = mix(albedo, vec3(grey) * vec3(0.63, 0.76, 0.80),
+                photo_water * smoothstep(0.02, 0.35, channel) * 0.45 * (1.0 - far_blend));
+        }
+        float floor_weight = smoothstep(20000.0, 36000.0, horizontal);
+        // Pale, warm imagery (exposed sediment, fields) can sit at
+        // the same brightness as the fogged sheen. Keep a cooler
+        // hue and a little more partial coverage there, without
+        // expanding into texels with no mapped water.
+        float pale = smoothstep(0.035, 0.13, photo_luma)
+            * smoothstep(0.005, 0.048, photo.r - photo.b) * floor_weight;
+        float pixel_coverage = max(sqrt(channel),
+            (0.68 * floor_weight + 0.12 * pale) * smoothstep(0.006, 0.036, channel));
+        float amount = far_blend * pixel_coverage;
+        if (amount > 0.001) {
+            vec3 view_dir = normalize(to_camera);
+            vec3 up = globe_grid.z > 0.5
+                ? normalize(vec3(world_pos.x / EARTH_RADIUS, 1.0, world_pos.z / EARTH_RADIUS))
+                : normalize(vec3(-to_camera.x * curvature / EARTH_RADIUS,
+                    1.0, -to_camera.z * curvature / EARTH_RADIUS));
+            // Subtle organic wind-gust & calm-slick patches on distant lakes so the 4.5-7.8 km
+            // transition from river.gdshader never collapses into a uniform flat mirror sheet.
+            const mat2 FW_ROT = mat2(vec2(0.7986355, 0.6018150), vec2(-0.6018150, 0.7986355));
+            vec2 fp = source_pos + river_mask_origin;
+            float fw_s = value_noise(fp * 0.00078 + vec2(4.2, 9.7));
+            float fw_g = value_noise(FW_ROT * (fp * 0.0021 + vec2(fw_s - 0.5) * 1.4) + vec2(17.1, 3.3));
+            float fw_patch = clamp(fw_g * 0.65 + fw_s * 0.35, 0.0, 1.0);
+            float fw_lake = smoothstep(0.65, 0.96, channel);
+            vec3 fw_n = normalize(up + vec3((fw_g - 0.5), 0.0, (fw_s - 0.5)) * (0.060 * fw_lake));
+            float reflectance = river_fresnel(dot(fw_n, view_dir));
+            vec3 reflected = reflect(-view_dir, fw_n);
+            // Integrate unresolved ripples into a broad glint rather than
+            // aliasing the near normal maps across subpixel channels.
+            vec3 half_vector = normalize(view_dir + sun_direction);
+            float glint = pow(max(dot(fw_n, half_vector), 0.0), mix(40.0, 24.0, fw_patch)) * 0.26;
+            vec3 body = mix(vec3(0.011, 0.034, 0.054), vec3(0.019, 0.048, 0.060), fw_patch)
+                + vec3(photo_luma * 0.04);
+            body *= mix(1.0, mix(1.10, 0.87, fw_patch), fw_lake * 0.82);
+            albedo = mix(albedo, body * (1.0 - reflectance), amount);
+            vec3 sky = river_sky(reflected) * (1.0 + 0.10 * floor_weight)
+                * mix(vec3(1.0), vec3(0.84, 1.02, 1.18), max(pale, floor_weight * 0.40))
+                * mix(1.0, mix(1.08, 0.88, fw_patch), fw_lake * 0.82);
+            EMISSION = amount * (sky * reflectance * mix(0.85, 1.00, floor_weight)
+                + sun_color * glint * sun_energy);
+            ROUGHNESS = mix(ROUGHNESS, 0.45, amount);
         }
     }
 

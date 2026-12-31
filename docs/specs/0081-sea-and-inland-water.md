@@ -1,7 +1,7 @@
 # 0081 — Sea and inland water
 
 **Status:** proposed
-**Updated:** 2026-12-23
+**Updated:** 2026-12-31
 **Area:** water, rendering, maritime
 
 > **Related:** [ADR-0040](../adr/0040-photoreal-rendering-architecture.md) step P5,
@@ -16,9 +16,13 @@ believable sun path and colour from 50 m to 8,000 m height.
 
 ## Current state
 
-- `water_plane.gdshader` (585 lines) and `river.gdshader` (481 lines) use tuned wave strength and their
-  own sky colours. Cloud shadows are a tint.
-- In overcast views, rivers appear brighter than everything around them.
+- `water_plane.gdshader` and `river.gdshader` now sample `512²` directional 2D IFFT wave normal maps
+  (`WaterNormalSpectrumModel.cs` / `WaterNormals.cs`) through stochastic simplex wave-patch cascades
+  and organic wind-gust/calm-slick fields (`water_surface_common.gdshaderinc`), with energy-conserving
+  distance-adaptive roughness, 2D-warped whitecaps, and `river_mask_pages` lakebed field suppression
+  in `terrain_common.gdshaderinc` (eliminating sea/lake carpet tiling and underwater farmland bleed).
+- Full dynamic compute-generated sea spectra, regional water colour data, and unified overcast sky
+  lighting (P5 steps below) remain open.
 - Ship wakes, splashes, floods and shoreline surf exist and must keep working.
 
 ## Requirements and constraints
@@ -65,4 +69,8 @@ Everything; not started.
 
 ## Changelog
 
+- 2026-12-31 — Replaced periodic value-noise tiling on sea and lakes with `512²` 2D IFFT directional
+  wave spectra (`WaterNormalSpectrumModel`), stochastic simplex cascades + cat's-paw wind-gust/slick
+  fields (`water_surface_common.gdshaderinc`), energy-conserving distance roughness, and lakebed
+  farmland-field suppression in `terrain_common.gdshaderinc`.
 - 2026-12-23 — Proposed.

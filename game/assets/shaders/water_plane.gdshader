@@ -55,6 +55,7 @@ uniform float wave_scale_b = 0.014;
 uniform float wave_strength = 0.22;
 uniform float surface_alpha = 0.93;
 uniform float shore_fade_depth = 1.4;
+uniform vec2 sea_render_origin = vec2(0.0);
 
 // Night moonlight glitter path & storm rain surface effects (spec 0014).
 // All active gains default to 0.0 so calm clear midday renders stay bit-identical.
@@ -69,9 +70,12 @@ uniform float rain_ripple_time = 0.0;
 
 #include "direct_sun.gdshaderinc"
 #include "volumetric_cloud_overlay.gdshaderinc"
+#include "water_surface_common.gdshaderinc"
 
 varying vec3 world_pos;
 varying vec2 source_pos;
+varying vec2 local_wave_pos;
+varying vec2 origin_wave_pos;
 
 float sea_hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -217,6 +221,8 @@ void vertex() {
     }
     world_pos = world;
     source_pos = globe_grid.z > 0.5 ? UV + globe_grid.xy : world.xz;
+    local_wave_pos = globe_grid.z > 0.5 ? UV : world.xz;
+    origin_wave_pos = globe_grid.z > 0.5 ? globe_grid.xy : sea_render_origin;
 }
 
 uniform bool lod_debug = false;
@@ -244,38 +250,81 @@ void fragment() {
     vec2 flow = normalize(wind_dir + vec2(1e-5, 0.0));
     vec2 across = vec2(-flow.y, flow.x);
     float drift = max(wind_speed, 1.0) * 0.28;
-    vec2 p = world_pos.xz;
-    vec2 p_sea = globe_grid.z > 0.5 ? source_pos : world_pos.xz;
+    // Compute continuous world-XZ screen derivatives once in uniform control flow for textureGrad.
+    vec2 dpdx = dFdx(local_wave_pos);
+    vec2 dpdy = dFdy(local_wave_pos);
+    vec2 p_sea = local_wave_pos + origin_wave_pos;
     float camera_distance = length(CAMERA_POSITION_WORLD - world_pos);
 
     float wind_norm = clamp(wind_speed / 16.0, 0.0, 1.0);
-    float swell_noise = (wind_speed > 3.0 && camera_distance < 24000.0)
-        ? sea_noise(p_sea * 0.0045 - flow * (TIME * 0.012))
-        : 0.5 + 0.5 * sin(world_pos.x * 0.0009 + world_pos.z * 0.0013);
-    vec2 uv_warp = (wind_speed > 3.0 && camera_distance < 18000.0)
-        ? vec2(swell_noise - 0.5, sea_noise(p_sea * 0.0061 + vec2(17.3, 9.7)) - 0.5) * (0.28 * wind_norm)
-        : vec2(0.0);
+    vec2 macro_swirl;
+    vec4 wp = ws_wind_patches(p_sea, across, flow, TIME, wind_speed, macro_swirl);
+    float gust_amp = wp.x;
+    float calm_slick = wp.y;
+    float wave_group = wp.z;
+    float body_mottle = wp.w;
+    float swell_noise = clamp((wave_group - 0.55) / 0.91, 0.0, 1.0);
 
-    vec2 uv_a = vec2(dot(p, across), dot(p, flow) - TIME * drift) * wave_scale_a + uv_warp * 0.45;
-    vec2 flow_b = normalize(flow + across * 0.55);
-    vec2 across_b = vec2(-flow_b.y, flow_b.x);
-    vec2 uv_b = vec2(dot(p, across_b), dot(p, flow_b) - TIME * drift * 0.7)
-        * wave_scale_b + uv_warp;
-    vec3 n_a = texture(normal_a, uv_a).xyz * 2.0 - 1.0;
-    vec3 n_b = texture(normal_b, uv_b).xyz * 2.0 - 1.0;
+    // Non-harmonic rotated cross-wind bases so wave cascades never beat into a square grid.
+    vec2 flow_1 = normalize(flow + across * 0.34);
+    vec2 across_1 = vec2(-flow_1.y, flow_1.x);
+    vec2 flow_2 = normalize(flow - across * 0.51);
+    vec2 across_2 = vec2(-flow_2.y, flow_2.x);
+    vec2 flow_3 = normalize(flow + across * 0.78);
+    vec2 across_3 = vec2(-flow_3.y, flow_3.x);
 
-    float swell = wind_speed > 3.0
-        ? (0.68 + 0.56 * swell_noise)
-        : (0.75 + 0.35 * sin(world_pos.x * 0.0009 + world_pos.z * 0.0013));
-    float strength = wave_strength * swell
-        * (0.45 + 0.55 * clamp(wind_speed / 8.0, 0.0, 1.0));
+    // Distance-banded 4-cascade stochastic wave synthesis (fine chop -> medium wind waves
+    // -> broad cross-swell -> long macro ocean undulation). Cascades 0 and 3 are disjoint
+    // in range so every fragment samples at most 3 cascades (<= 9 cached L1/L2 taps).
+    float w0 = 1.0 - smoothstep(380.0, 1150.0, camera_distance);
+    float w1 = 1.0 - smoothstep(2800.0, 10500.0, camera_distance);
+    float w2 = mix(0.52, 1.0, smoothstep(140.0, 850.0, camera_distance))
+        * (1.0 - smoothstep(15000.0, 38000.0, camera_distance));
+    float w3 = smoothstep(1350.0, 3400.0, camera_distance)
+        * (1.0 - smoothstep(26000.0, 68000.0, camera_distance));
+
+    vec2 warp_near = macro_swirl * 11.0;
+    vec2 warp_broad = macro_swirl * 30.0;
+    vec2 slope_c0 = vec2(0.0);
+    vec2 slope_c1 = vec2(0.0);
+    vec2 slope_c2 = vec2(0.0);
+    vec2 slope_c3 = vec2(0.0);
+
+    if (w0 > 0.005) {
+        slope_c0 = ws_sample_stochastic(
+            normal_a, local_wave_pos + warp_near, origin_wave_pos, dpdx, dpdy,
+            across, flow, 23.0, 64.0, TIME * drift * 1.10, 0.36, 1.7);
+    }
+    if (w1 > 0.005) {
+        slope_c1 = ws_sample_stochastic(
+            normal_a, local_wave_pos + warp_near * 1.6, origin_wave_pos, dpdx, dpdy,
+            across_1, flow_1, 71.0, 192.0, TIME * drift * 0.78, 0.42, 13.3);
+    }
+    if (w2 > 0.005) {
+        slope_c2 = ws_sample_stochastic(
+            normal_b, local_wave_pos + warp_broad, origin_wave_pos, dpdx, dpdy,
+            across_2, flow_2, 223.0, 512.0, TIME * drift * 0.52, 0.52, 29.9);
+    }
+    if (w3 > 0.005) {
+        slope_c3 = ws_sample_stochastic(
+            normal_b, local_wave_pos + warp_broad * 1.6, origin_wave_pos, dpdx, dpdy,
+            across_3, flow_3, 661.0, 1280.0, TIME * drift * 0.30, 0.62, 53.1);
+    }
+
+    // Wind gusts & calm slicks modulate fine/medium chop strongly while subtle long swells
+    // persist underneath without creating pillowy macro domes at high altitude.
+    float chop_mod = gust_amp * mix(1.0, 0.34, calm_slick);
+    float swell_mod = mix(0.72, 1.20, swell_noise) * mix(1.0, 0.76, calm_slick);
+    float strength = wave_strength
+        * (0.48 + 0.52 * clamp(wind_speed / 8.0, 0.0, 1.0));
     if (storm_darkening > 0.001) {
         strength *= 1.0 + 0.28 * storm_darkening;
     }
-    vec2 slope = (n_a.xy * 1.2 + n_b.xy) * strength;
-    vec2 world_slope = vec2(
-        across.x * slope.x + flow.x * slope.y,
-        across.y * slope.x + flow.y * slope.y);
+
+    vec2 raw_chop = slope_c0 * (0.98 * w0) + slope_c1 * (0.90 * w1);
+    vec2 raw_swell = slope_c2 * (0.56 * w2) + slope_c3 * (0.22 * w3);
+    vec2 world_slope = (raw_chop * chop_mod + raw_swell * swell_mod) * strength;
+
     float rain_crown = 0.0;
     if (rain_dimple_strength > 0.001 && camera_distance < 2200.0) {
         vec3 dimples = sea_rain_dimples(p_sea, camera_distance, rain_ripple_time);
@@ -297,11 +346,15 @@ void fragment() {
         water_depth = max(0.0, scene_depth + VERTEX.z);
     }
 
-    // Deep sea is a dark blue-green; the shelf turns greener and lighter.
-    vec3 body = vec3(0.016, 0.055, 0.080);
+    // Deep sea is a dark blue-green with organic multi-scale current/turbidity mottling;
+    // the coastal shelf turns greener and lighter, and choppy wind-gust patches read slightly deeper.
+    vec3 deep_cool = vec3(0.013, 0.049, 0.075);
+    vec3 deep_warm = vec3(0.021, 0.064, 0.084);
+    vec3 body = mix(deep_cool, deep_warm, body_mottle);
     float shallow = 1.0 - smoothstep(0.3, 9.0, water_depth);
     body = mix(body, vec3(0.055, 0.115, 0.105), shallow * 0.75);
-    body *= 0.94 + 0.12 * sin(world_pos.x * 0.0007 + world_pos.z * 0.0011);
+    float gust_shade = mix(1.06, 0.91, clamp((gust_amp - 0.46) / 1.10, 0.0, 1.0));
+    body *= mix(gust_shade, 1.05, calm_slick * 0.65);
     if (storm_darkening > 0.001) {
         vec3 storm_deep = vec3(0.010, 0.026, 0.035);
         vec3 storm_shallow = vec3(0.028, 0.050, 0.052);
@@ -310,15 +363,30 @@ void fragment() {
     }
 
     vec3 reflected = reflect(-view_dir, n);
-    vec3 reflection = sky_reflection(reflected) * fresnel;
+    // Rougher wind-gust patches scatter sky reflection slightly higher toward zenith; calm slicks
+    // stay sleek and mirror-like, giving real aerial sea patch contrast away from the sun path too.
+    float patch_rough = clamp((gust_amp - 0.46) / 1.10, 0.0, 1.0) * (1.0 - calm_slick * 0.75);
+    vec3 refl_dir = normalize(mix(reflected, normalize(vec3(reflected.x, max(reflected.y, 0.0) + 0.14, reflected.z)),
+        patch_rough * 0.20 * (0.35 + 0.65 * wind_norm)));
+    vec3 reflection = sky_reflection(refl_dir) * fresnel * mix(1.03, 0.93, patch_rough * 0.60);
 
     vec3 light = normalize(sun_direction);
     vec3 half_vector = normalize(view_dir + light);
-    float rough = mix(0.07, 0.22, clamp(wind_speed / 14.0, 0.0, 1.0));
+    // Energy-conserving distance-adaptive Toksvig roughness: unresolved sub-pixel chop
+    // broadens the sun path gently while scaling peak brightness by (rough_base / rough)^2
+    // so high-altitude sun glare never washes out into milky white or dark leopard spots.
+    float rough_base = mix(0.070, 0.22, clamp(wind_speed / 14.0, 0.0, 1.0));
+    float unresolved_var = (1.0 - w0) * 0.30 + (1.0 - w1) * 0.45;
+    float gust_rough_scale = mix(0.88, 1.18, patch_rough) * mix(1.0, 0.78, calm_slick);
+    float rough = clamp(
+        rough_base * gust_rough_scale + unresolved_var * mix(0.025, 0.070, wind_norm),
+        0.052, 0.32);
     float power = 2.0 / (rough * rough) - 2.0;
-    float glint = pow(max(dot(n, half_vector), 0.0), power);
+    float ndh_sun = max(dot(n, half_vector), 0.0);
+    float energy_norm = clamp((rough_base * rough_base) / max(rough * rough, 1e-4), 0.35, 1.35);
+    float glint = pow(ndh_sun, power) * energy_norm;
     glint *= (0.3 + 0.7 * fresnel) * (0.35 + 0.65 * clamp(wind_speed / 8.0, 0.0, 1.0));
-    vec3 glint_colour = sun_color * glint * sun_energy * 3.6;
+    vec3 glint_colour = sun_color * glint * sun_energy * 3.5;
 
     // Night moonlit specular glitter path (GGX facets over rolling sea swells).
     // Strictly zero when moon_glint_gain <= 0.001 so daytime water stays bit-identical.
@@ -329,10 +397,7 @@ void fragment() {
         float m_above = smoothstep(-0.01, 0.04, m_dir.y);
         if (m_above > 0.001) {
             float facet_near = 1.0 - smoothstep(1400.0, 12000.0, camera_distance);
-            vec2 moon_detail = (n_a.xy * 0.075 + n_b.xy * 0.055) * (0.45 + 0.55 * facet_near);
-            vec2 moon_wslope = world_slope * mix(1.0, 1.30, facet_near)
-                + vec2(across.x * moon_detail.x + flow.x * moon_detail.y,
-                       across.y * moon_detail.x + flow.y * moon_detail.y);
+            vec2 moon_wslope = world_slope * mix(1.05, 1.40, facet_near);
             vec3 n_moon = normalize(vec3(moon_wslope.x, 1.0, moon_wslope.y));
             vec3 h_moon = normalize(view_dir + m_dir);
             float ndh_m = max(dot(n_moon, h_moon), 0.0);
@@ -352,7 +417,7 @@ void fragment() {
 
             // Narrow corridor gate keeps shadowed ocean outside the glitter path dark.
             float corridor = smoothstep(mix(0.90, 0.83, wind_norm), 0.985, h_moon.y);
-            float facet_crest = 0.58 + 0.58 * clamp(length(n_a.xy) * 0.95 + length(n_b.xy) * 0.65, 0.0, 1.0);
+            float facet_crest = 0.58 + 0.58 * clamp(length(raw_chop) * 0.85 + length(raw_swell) * 0.65, 0.0, 1.0);
             float wave_breakup = (0.36 + 0.84 * clamp(swell_noise, 0.0, 1.0)) * facet_crest;
             float dist_fade = (1.0 - smoothstep(13000.0, 38000.0, camera_distance))
                 * smoothstep(0.008, 0.045, abs(view_dir.y));
@@ -405,21 +470,26 @@ void fragment() {
             * smoothstep(0.35, 1.35, vertical_depth);
         float wc_detail = 1.0 - smoothstep(650.0, 2600.0, camera_distance);
         vec2 p_w = vec2(dot(p_sea, across), dot(p_sea, flow) - TIME * drift * 0.85);
-        float gust = sea_noise(p_sea * 0.0055 - flow * (TIME * 0.015));
-        vec2 slope_wc = mix(n_b.xy * 1.35, n_a.xy * 1.15 + n_b.xy, wc_detail);
-        float raw_steep = length(slope_wc) * (0.75 + 0.45 * swell_noise);
-        float crest_warp = sea_noise(p_w * vec2(0.014, 0.022));
-        float crest_noise = sea_noise(p_w * vec2(0.024, 0.088) + vec2(crest_warp * 1.8, -crest_warp * 1.2));
-        float streak_noise = sea_noise(p_w * vec2(0.11, 0.016) + vec2(0.0, crest_warp * 1.5));
-        float foam_tex = mix(0.62, sea_noise(p_sea * 0.26 + flow * (TIME * 0.12)), wc_detail);
+        // 2D curved domain warp on BOTH axes so gale whitecaps & spindrift meander organically
+        // inside gust patches instead of lining up as straight parallel scratches.
+        vec2 wc_warp = vec2(
+            ws_fbm2(p_w * vec2(0.011, 0.015) + macro_swirl * 1.4),
+            ws_fbm2(p_w * vec2(0.015, 0.011) + vec2(17.3, 9.1) - macro_swirl * 1.2)
+        ) - 0.5;
+        vec2 slope_wc = raw_chop * (0.65 * wc_detail + 0.35) + raw_swell * 0.95;
+        float raw_steep = length(slope_wc) * (0.65 + 0.50 * wave_group);
+        float crest_noise = ws_fbm2(p_w * vec2(0.022, 0.068) + wc_warp * vec2(2.6, 2.2));
+        float streak_noise = ws_fbm2(p_w * vec2(0.072, 0.018) + wc_warp * vec2(3.1, 2.0) + macro_swirl * 2.2);
+        float foam_tex = mix(0.60, ws_fbm2(p_sea * 0.24 + flow * (TIME * 0.12) + wc_warp * 1.5), wc_detail);
 
-        float crest_field = raw_steep * 0.48 + crest_noise * 0.56 + gust * 0.34;
+        float gust_wc = clamp((gust_amp - 0.46) / 1.10, 0.0, 1.0) * (1.0 - calm_slick * 0.85);
+        float crest_field = raw_steep * 0.52 + crest_noise * 0.54 + gust_wc * 0.38;
         float thresh = mix(1.06, 0.78, wc_wind);
         float soft_band = mix(0.38, 0.24, wc_detail);
         float crest_foam = smoothstep(thresh, thresh + soft_band, crest_field)
-            * smoothstep(0.24, 0.72, foam_tex + 0.24);
-        float spindrift = smoothstep(thresh - 0.06, thresh + soft_band + 0.06, crest_field * 0.72 + streak_noise * 0.48)
-            * (0.42 * wc_wind) * smoothstep(0.28, 0.76, foam_tex);
+            * smoothstep(0.24, 0.72, foam_tex + 0.22);
+        float spindrift = smoothstep(thresh - 0.04, thresh + soft_band + 0.08, crest_field * 0.66 + streak_noise * 0.46)
+            * (0.34 * wc_wind * (0.45 + 0.75 * gust_wc)) * smoothstep(0.30, 0.78, foam_tex);
         whitecap_foam = clamp((crest_foam + spindrift) * wc_wind * wc_dist, 0.0, 0.90);
     }
 
