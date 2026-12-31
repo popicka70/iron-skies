@@ -39,6 +39,7 @@ public sealed partial class Launcher : Control
 
         // Aircraft + loadout pickers (same source & persistence path as Settings).
         BuildSinglePlayerAircraftAndTheatreRow(content);
+        BuildLiveryRow(content, compact: false);
 
         // Month + Weather preset + Time-of-Day picker + condition summary.
         BuildSinglePlayerWeatherAndTimeRow(content);

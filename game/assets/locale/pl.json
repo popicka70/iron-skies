@@ -1361,6 +1361,20 @@
     "navmap.sym.bomber.title": "Formacja bombowców",
     "navmap.sym.bomber.desc": "Wielosilnikowy bombowiec lub formacja z kursem lotu.",
     "navmap.sym.bandit.title": "Myśliwiec wroga",
-    "navmap.sym.bandit.desc": "Wykryty myśliwiec przeciwnika w scenariuszu dla jednego gracza."
+    "navmap.sym.bandit.desc": "Wykryty myśliwiec przeciwnika w scenariuszu dla jednego gracza.",
+    "livery.section": "Malowanie",
+    "livery.camouflage": "Kamuflaż",
+    "livery.markings": "Znaki przynależności",
+    "livery.immatriculation": "Oznaczenie taktyczne",
+    "livery.custom_code": "Własny kod",
+    "livery.custom_code_placeholder": "np. SK-44",
+    "livery.custom_color": "Kolor kodu",
+    "livery.color.white": "Biały",
+    "livery.color.yellow": "Żółty",
+    "livery.color.black": "Czarny",
+    "livery.color.red": "Czerwony",
+    "livery.color.green": "Zielony",
+    "livery.color.blue": "Niebieski",
+    "livery.reset": "Przywróć domyślne"
   }
 }

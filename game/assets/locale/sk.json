@@ -1361,6 +1361,20 @@
     "navmap.sym.bomber.title": "Formácia bombardérov",
     "navmap.sym.bomber.desc": "Viacmotorový bombardér alebo zväz s vyznačeným kurzom.",
     "navmap.sym.bandit.title": "Nepriateľský stíhač",
-    "navmap.sym.bandit.desc": "Detegovaný nepriateľský stíhač v samostatnej misii."
+    "navmap.sym.bandit.desc": "Detegovaný nepriateľský stíhač v samostatnej misii.",
+    "livery.section": "Kamufláž a znaky",
+    "livery.camouflage": "Kamufláž",
+    "livery.markings": "Výsostné znaky",
+    "livery.immatriculation": "Imatrikulácia",
+    "livery.custom_code": "Vlastný kód",
+    "livery.custom_code_placeholder": "napr. SK-44",
+    "livery.custom_color": "Farba kódu",
+    "livery.color.white": "Biela",
+    "livery.color.yellow": "Žltá",
+    "livery.color.black": "Čierna",
+    "livery.color.red": "Červená",
+    "livery.color.green": "Zelená",
+    "livery.color.blue": "Modrá",
+    "livery.reset": "Obnoviť predvolené"
   }
 }

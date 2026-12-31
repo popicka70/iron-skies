@@ -78,6 +78,7 @@ public sealed partial class Launcher : Control
 
         BuildOnlineOidcSection(body);
         BuildOnlineAircraftRow(body);
+        BuildLiveryRow(body, compact: true);
         BuildOnlineServerBrowserSection(body);
         BuildOnlineDirectConnectSection(body);
 

@@ -182,6 +182,9 @@ public sealed partial class MultiplayerMain : Node3D
             aircraftType == 1
                 ? new Color(0.42f, 0.44f, 0.42f)
                 : new Color(0.20f, 0.27f, 0.17f));
+        AircraftLiverySelection sortieLivery = GameSettings.GetEffectiveLivery(_definition.Id);
+        _playerVisual.ApplyLivery(sortieLivery);
+        _client?.SendLocalLivery(sortieLivery);
         _playerVisual.SetContrailsEnabled(!_noContrails);
         _playerVisual.Visible = false;
         if (DisplayServer.GetName() != "headless" && !HasFlag("--no-warmup"))

@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "markings": [
+    {
+      "id": "slovak-snp-1944",
+      "displayName": "Slovak National Uprising (1944 SNP)",
+      "nation": "Slovakia (SNP)",
+      "era": "1944",
+      "atlas": "slovak-snp-1944.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": true,
+      "overpaintHex": "#464E46",
+      "overpaintStrength": 0.36
+    },
+    {
+      "id": "slovak-svz-1941",
+      "displayName": "Slovak Air Force (SVZ 1941-1944)",
+      "nation": "Slovakia (SVZ)",
+      "era": "1941-1944",
+      "atlas": "slovak-svz-1941.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": false
+    },
+    {
+      "id": "slovak-svz-1939",
+      "displayName": "Slovak Air Force (SVZ 1939-1940)",
+      "nation": "Slovakia (SVZ)",
+      "era": "1939-1940",
+      "atlas": "slovak-svz-1939.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": false
+    },
+    {
+      "id": "luftwaffe-1944",
+      "displayName": "Luftwaffe (1944 Late-War)",
+      "nation": "Germany",
+      "era": "1944-1945",
+      "atlas": "luftwaffe-1944.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": false
+    },
+    {
+      "id": "luftwaffe-1941",
+      "displayName": "Luftwaffe (1941-1943 Mid-War)",
+      "nation": "Germany",
+      "era": "1941-1943",
+      "atlas": "luftwaffe-1941.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": false
+    },
+    {
+      "id": "hungarian-mkhl",
+      "displayName": "Royal Hungarian Air Force (MKHL)",
+      "nation": "Hungary",
+      "era": "1942-1945",
+      "atlas": "hungarian-mkhl.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": true
+    },
+    {
+      "id": "romanian-arr",
+      "displayName": "Royal Romanian Air Force (ARR)",
+      "nation": "Romania",
+      "era": "1941-1944",
+      "atlas": "romanian-arr.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": true
+    },
+    {
+      "id": "swiss-1944",
+      "displayName": "Swiss Air Force (1944 Neutrality)",
+      "nation": "Switzerland",
+      "era": "1944",
+      "atlas": "swiss-1944.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": true
+    },
+    {
+      "id": "czechoslovak-1945",
+      "displayName": "Czechoslovak Air Force (1945)",
+      "nation": "Czechoslovakia",
+      "era": "1945",
+      "atlas": "czechoslovak-1945.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": false
+    },
+    {
+      "id": "none",
+      "displayName": "None / Unmarked",
+      "nation": "None",
+      "era": "",
+      "atlas": "",
+      "wingUpper": false,
+      "wingLower": false,
+      "fuselage": false,
+      "finRudder": false
+    }
+  ]
+}

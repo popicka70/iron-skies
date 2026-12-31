@@ -1361,6 +1361,20 @@
     "navmap.sym.bomber.title": "Bomber Formation",
     "navmap.sym.bomber.desc": "Multi-engine bomber aircraft or formation heading.",
     "navmap.sym.bandit.title": "Hostile Fighter",
-    "navmap.sym.bandit.desc": "Detected enemy fighter contact in single-player scenarios."
+    "navmap.sym.bandit.desc": "Detected enemy fighter contact in single-player scenarios.",
+    "livery.section": "Livery",
+    "livery.camouflage": "Camouflage",
+    "livery.markings": "National markings",
+    "livery.immatriculation": "Immatriculation",
+    "livery.custom_code": "Custom code",
+    "livery.custom_code_placeholder": "e.g. SK-44",
+    "livery.custom_color": "Code colour",
+    "livery.color.white": "White",
+    "livery.color.yellow": "Yellow",
+    "livery.color.black": "Black",
+    "livery.color.red": "Red",
+    "livery.color.green": "Green",
+    "livery.color.blue": "Blue",
+    "livery.reset": "Reset default"
   }
 }

@@ -96,6 +96,7 @@ public sealed partial class Launcher : Control
             PopulateLoadoutOption(_loadoutOption, loadouts, selectedLoadout);
             PopulateLoadoutOption(_singleLoadoutOption, loadouts, selectedLoadout);
             PopulateLoadoutOption(_onlineLoadoutOption, loadouts, selectedLoadout);
+            SyncLiveryPickers();
         }
         finally
         {
@@ -668,6 +669,7 @@ public sealed partial class Launcher : Control
             if (_mainSettingsButton is not null) _mainSettingsButton.Text = LocalizationService.Tr("menu.settings");
             if (_mainQuitButton is not null) _mainQuitButton.Text = LocalizationService.Tr("menu.quit");
             ApplyOnlineLocalizedTexts();
+            ApplyLiveryLocalizedTexts();
 
             if (_singleTitleLabel is not null) _singleTitleLabel.Text = LocalizationService.Tr("single.title");
             if (_singleAircraftLabel is not null) _singleAircraftLabel.Text = LocalizationService.Tr("single.aircraft");

@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Godot;
+using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Net;
@@ -25,6 +27,54 @@ public static class GameSettings
     public static FrameRateCapSetting FrameRateCap { get; set; } = DisplayPacingModel.DefaultFrameRateCap;
     public static string PlayerAircraft { get; set; } = "spitfire-mk9";
     public static string PlayerLoadout { get; set; } = "";
+    private static readonly Dictionary<string, AircraftLiverySelection> s_aircraftLiveries = new(StringComparer.Ordinal);
+    private static AircraftLiverySelection s_cliLiveryOverride = AircraftLiverySelection.Empty;
+
+    public static AircraftLiverySelection GetAircraftLivery(string aircraftId) =>
+        !string.IsNullOrEmpty(aircraftId) && s_aircraftLiveries.TryGetValue(aircraftId, out AircraftLiverySelection sel)
+            ? sel
+            : AircraftLiverySelection.Empty;
+
+    public static void SetAircraftLivery(string aircraftId, AircraftLiverySelection selection)
+    {
+        if (string.IsNullOrEmpty(aircraftId))
+        {
+            return;
+        }
+
+        AircraftLiverySelection norm = selection.Normalized();
+        if (norm.IsEmpty)
+        {
+            s_aircraftLiveries.Remove(aircraftId);
+        }
+        else
+        {
+            s_aircraftLiveries[aircraftId] = norm;
+        }
+    }
+
+    /// <summary>
+    /// Returns the persisted livery for <paramref name="aircraftId"/> overlaid with any
+    /// non-persisted CLI overrides (<c>--camo</c>, <c>--markings</c>, <c>--immatriculation</c>).
+    /// </summary>
+    public static AircraftLiverySelection GetEffectiveLivery(string aircraftId)
+    {
+        AircraftLiverySelection saved = GetAircraftLivery(aircraftId);
+        AircraftLiverySelection ov = s_cliLiveryOverride;
+        if (ov.IsEmpty)
+        {
+            return saved;
+        }
+
+        return new AircraftLiverySelection(
+            CamouflageId: ov.CamouflageId.Length > 0 ? ov.CamouflageId : saved.CamouflageId,
+            MarkingsId: ov.MarkingsId.Length > 0 ? ov.MarkingsId : saved.MarkingsId,
+            ImmatriculationId: ov.ImmatriculationId.Length > 0 ? ov.ImmatriculationId : saved.ImmatriculationId,
+            CustomCode: ov.CustomCode.Length > 0 ? ov.CustomCode : saved.CustomCode,
+            CustomColor: !string.IsNullOrEmpty(ov.CustomColor) && ov.CustomCode.Length > 0
+                ? ov.CustomColor
+                : saved.CustomColor);
+    }
     public static string Theatre { get; set; } = "normandy-1944";
     public static string StartLocation { get; set; } = "airfield";
     public static int WeatherMonth { get; set; } = WeatherPresetHelper.DefaultContinentalMonth;
@@ -232,6 +282,19 @@ public static class GameSettings
         CrashReportingEnabled = (bool)config.GetValue("diagnostics", "crash_reporting_enabled", false);
         AutoUpdateCheckEnabled = (bool)config.GetValue("diagnostics", "auto_update_check_enabled", false);
 
+        s_aircraftLiveries.Clear();
+        if (config.HasSection("livery"))
+        {
+            foreach (string key in config.GetSectionKeys("livery"))
+            {
+                string rawLivery = config.GetValue("livery", key, "").AsString();
+                if (AircraftLiverySelection.TryParseConfigString(rawLivery, out AircraftLiverySelection parsedLivery))
+                {
+                    s_aircraftLiveries[AircraftLiverySelection.SanitizeId(key)] = parsedLivery;
+                }
+            }
+        }
+
         FlightInput.Load(config);
         HotasInput.Load(config);
     }
@@ -333,6 +396,14 @@ public static class GameSettings
         config.SetValue("network", "oidc_display_name", SanitizeOptionalCallsign(OidcDisplayName));
         config.SetValue("diagnostics", "crash_reporting_enabled", CrashReportingEnabled);
         config.SetValue("diagnostics", "auto_update_check_enabled", AutoUpdateCheckEnabled);
+
+        foreach (KeyValuePair<string, AircraftLiverySelection> kv in s_aircraftLiveries)
+        {
+            if (!string.IsNullOrEmpty(kv.Key) && !kv.Value.IsEmpty)
+            {
+                config.SetValue("livery", kv.Key, kv.Value.ToConfigString());
+            }
+        }
 
         FlightInput.Save(config);
         HotasInput.Save(config);
@@ -507,6 +578,33 @@ public static class GameSettings
                      && int.TryParse(args[++i], NumberStyles.Integer, CultureInfo.InvariantCulture, out int wm))
             {
                 WeatherMonth = WeatherPresetHelper.ClampMonthSetting(wm);
+            }
+            else if (arg is "--camo" or "--gallery-camo" && i + 1 < args.Length)
+            {
+                s_cliLiveryOverride = s_cliLiveryOverride with { CamouflageId = AircraftLiverySelection.SanitizeId(args[++i]) };
+            }
+            else if (arg is "--markings" or "--gallery-markings" && i + 1 < args.Length)
+            {
+                s_cliLiveryOverride = s_cliLiveryOverride with { MarkingsId = AircraftLiverySelection.SanitizeId(args[++i]) };
+            }
+            else if (arg is "--immatriculation" or "--gallery-immatriculation" && i + 1 < args.Length)
+            {
+                s_cliLiveryOverride = s_cliLiveryOverride with { ImmatriculationId = AircraftLiverySelection.SanitizeId(args[++i]) };
+            }
+            else if (arg is "--immat-code" or "--gallery-immat-code" && i + 1 < args.Length)
+            {
+                s_cliLiveryOverride = s_cliLiveryOverride with
+                {
+                    ImmatriculationId = AircraftLiverySelection.CustomImmatriculationId,
+                    CustomCode = AircraftLiverySelection.SanitizeCustomCode(args[++i]),
+                };
+            }
+            else if (arg is "--immat-color" or "--gallery-immat-color" && i + 1 < args.Length)
+            {
+                s_cliLiveryOverride = s_cliLiveryOverride with
+                {
+                    CustomColor = AircraftLiverySelection.SanitizeCustomColor(args[++i]),
+                };
             }
         }
     }

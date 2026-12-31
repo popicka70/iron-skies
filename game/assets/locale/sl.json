@@ -1361,6 +1361,20 @@
     "navmap.sym.bomber.title": "Formacija bombnikov",
     "navmap.sym.bomber.desc": "Večmotorni bombnik ali skupina z označenim kursom.",
     "navmap.sym.bandit.title": "Sovražni lovec",
-    "navmap.sym.bandit.desc": "Zaznan sovražni lovec v samostojni misiji."
+    "navmap.sym.bandit.desc": "Zaznan sovražni lovec v samostojni misiji.",
+    "livery.section": "Poslikava",
+    "livery.camouflage": "Kamuflaža",
+    "livery.markings": "Državne oznake",
+    "livery.immatriculation": "Registracija",
+    "livery.custom_code": "Lastna koda",
+    "livery.custom_code_placeholder": "npr. SK-44",
+    "livery.custom_color": "Barva kode",
+    "livery.color.white": "Bela",
+    "livery.color.yellow": "Rumena",
+    "livery.color.black": "Črna",
+    "livery.color.red": "Rdeča",
+    "livery.color.green": "Zelena",
+    "livery.color.blue": "Modra",
+    "livery.reset": "Ponastavi privzeto"
   }
 }

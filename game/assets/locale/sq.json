@@ -1361,6 +1361,20 @@
     "navmap.sym.bomber.title": "Formacion bombarduesish",
     "navmap.sym.bomber.desc": "Bombardues me shumë motorë ose formacion me kursin e tij.",
     "navmap.sym.bandit.title": "Gjuajtës armik",
-    "navmap.sym.bandit.desc": "Kontakt gjuajtësi armik në misione për një lojtar."
+    "navmap.sym.bandit.desc": "Kontakt gjuajtësi armik në misione për një lojtar.",
+    "livery.section": "Ngjyrosja",
+    "livery.camouflage": "Kamuflazh",
+    "livery.markings": "Shenjat kombëtare",
+    "livery.immatriculation": "Regjistrimi",
+    "livery.custom_code": "Kod i personalizuar",
+    "livery.custom_code_placeholder": "p.sh. SK-44",
+    "livery.custom_color": "Ngjyra e kodit",
+    "livery.color.white": "E bardhë",
+    "livery.color.yellow": "E verdhë",
+    "livery.color.black": "E zezë",
+    "livery.color.red": "E kuqe",
+    "livery.color.green": "E gjelbër",
+    "livery.color.blue": "Blu",
+    "livery.reset": "Rivendos parazgjedhjen"
   }
 }

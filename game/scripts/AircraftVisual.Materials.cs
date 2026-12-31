@@ -44,7 +44,11 @@ public sealed partial class AircraftVisual : Node3D
     private Vector4 _instanceWearVec = new(1.0f, 0.0f, 0.0f, 0.0f);
     private float _exteriorWetnessOverride;
     private readonly List<MeshInstance3D> _exteriorPbrMeshes = new();
+    private readonly List<(MeshInstance3D Mesh, int SurfaceIndex, ShaderMaterial BaseMaterial)> _airframeLiverySlots = new();
     private readonly Dictionary<MeshInstance3D, Material?[]> _savedCutawayOverrides = new();
+    private AircraftLiverySelection _activeLiverySelection = AircraftLiverySelection.Empty;
+
+    public AircraftLiverySelection ActiveLiverySelection => _activeLiverySelection;
 
     private static Shader? EnsureExteriorPbrShader() =>
         s_exteriorPbrShader ??= ResourceLoader.Load<Shader>(ExteriorPbrShaderPath);
@@ -341,9 +345,55 @@ public sealed partial class AircraftVisual : Node3D
     /// Collects all exterior PBR meshes after static-surface merging and binds per-instance
     /// wear seed and local-frame placement uniforms (zero per-frame allocations).
     /// </summary>
+    /// <summary>
+    /// Applies a 3-layer modular livery (ADR-0073 / Spec 0178) to all LOD0/1/2 airframe-skin
+    /// surfaces without rebuilding geometry. Safe to call before or after adding to the tree,
+    /// and safe to call repeatedly for live showroom switching in the Gallery.
+    /// </summary>
+    public void ApplyLivery(AircraftLiverySelection selection)
+    {
+        _activeLiverySelection = selection;
+        if (string.IsNullOrEmpty(_aircraftId) || _airframeLiverySlots.Count == 0)
+        {
+            return;
+        }
+
+        if (!AircraftLiveryRuntime.TryResolve(_aircraftId, selection, out ResolvedAircraftLivery resolved))
+        {
+            return;
+        }
+
+        // If damage fracture materials are installed, restore intact overrides first so livery swaps cleanly.
+        bool hadDamage = _fractureMaterialsInstalled;
+        if (hadDamage)
+        {
+            RestoreOriginalMaterials();
+        }
+
+        for (int i = 0; i < _airframeLiverySlots.Count; i++)
+        {
+            (MeshInstance3D mi, int surfaceIndex, ShaderMaterial baseMat) = _airframeLiverySlots[i];
+            if (!IsInstanceValid(mi) || !IsInstanceValid(baseMat))
+            {
+                continue;
+            }
+
+            ShaderMaterial liveryMat = AircraftLiveryRuntime.GetOrCreateLiveryMaterial(baseMat, resolved);
+            if (surfaceIndex < 0)
+            {
+                mi.MaterialOverride = liveryMat;
+            }
+            else
+            {
+                mi.SetSurfaceOverrideMaterial(surfaceIndex, liveryMat);
+            }
+        }
+    }
+
     private void FinalizeExteriorPbrInstances()
     {
         _exteriorPbrMeshes.Clear();
+        _airframeLiverySlots.Clear();
         if (_model is not null)
         {
             CollectExteriorPbrMeshes(_model, _model);
@@ -355,6 +405,10 @@ public sealed partial class AircraftVisual : Node3D
         }
 
         PushInstanceWearToMeshes();
+        if (!_activeLiverySelection.IsEmpty || AircraftLiveryRuntime.HasLiverySupport(_aircraftId))
+        {
+            ApplyLivery(_activeLiverySelection);
+        }
     }
 
     private void CollectExteriorPbrMeshes(Node node, Node3D lodRoot)
@@ -368,6 +422,7 @@ public sealed partial class AircraftVisual : Node3D
         if (node is MeshInstance3D { Mesh: not null } mi && UsesExteriorPbrMaterial(mi))
         {
             _exteriorPbrMeshes.Add(mi);
+            RecordAirframeLiverySlots(mi);
             Transform3D toRoot = TransformBelow(mi, lodRoot);
             if (!toRoot.IsEqualApprox(Transform3D.Identity))
             {
@@ -382,6 +437,39 @@ public sealed partial class AircraftVisual : Node3D
         {
             CollectExteriorPbrMeshes(node.GetChild(i), lodRoot);
         }
+    }
+
+    private void RecordAirframeLiverySlots(MeshInstance3D mi)
+    {
+        if (mi.MaterialOverride is ShaderMaterial ov
+            && IsExteriorPbrShader(ov.Shader)
+            && IsAirframeSkinShaderMaterial(ov))
+        {
+            _airframeLiverySlots.Add((mi, -1, ov));
+            return;
+        }
+
+        if (mi.Mesh is null)
+        {
+            return;
+        }
+
+        int count = mi.Mesh.GetSurfaceCount();
+        for (int s = 0; s < count; s++)
+        {
+            if (mi.GetActiveMaterial(s) is ShaderMaterial sm
+                && IsExteriorPbrShader(sm.Shader)
+                && IsAirframeSkinShaderMaterial(sm))
+            {
+                _airframeLiverySlots.Add((mi, s, sm));
+            }
+        }
+    }
+
+    private static bool IsAirframeSkinShaderMaterial(ShaderMaterial sm)
+    {
+        Variant mode = sm.GetShaderParameter(MatParamMaterialMode);
+        return mode.VariantType == Variant.Type.Int && mode.AsInt32() == 0;
     }
 
     private static bool UsesExteriorPbrMaterial(MeshInstance3D mi)

@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "aircraftId": "bf109-f2",
+  "defaultCamouflage": "rlm-70-71-65-early",
+  "defaultMarkings": "luftwaffe-1941",
+  "defaultImmatriculation": "lw-black-1-i",
+  "camouflages": [
+    {
+      "id": "rlm-74-75-76-standard",
+      "displayName": "RLM 74/75/76 European Day Fighter",
+      "era": "1943-1944",
+      "texture": "rlm-74-75-76-standard.png",
+      "baseSpinnerHex": "#181E1A",
+      "isBareMetal": false,
+      "roughnessBias": 0.0
+    },
+    {
+      "id": "rlm-74-75-76-heavy-mottle",
+      "displayName": "RLM 74/75/76 Heavy Carpathian / Eastern Mottle",
+      "era": "1943-1944",
+      "texture": "rlm-74-75-76-heavy-mottle.png",
+      "baseSpinnerHex": "#181E1A",
+      "isBareMetal": false,
+      "roughnessBias": 0.0
+    },
+    {
+      "id": "rlm-70-71-65-early",
+      "displayName": "RLM 70/71/65 Early-War Dark Splinter",
+      "era": "1940-1941",
+      "texture": "rlm-70-71-65-early.png",
+      "baseSpinnerHex": "#181E1A",
+      "isBareMetal": false,
+      "roughnessBias": 0.0
+    },
+    {
+      "id": "rlm-02-71-65-bof",
+      "displayName": "RLM 02/71/65 Battle of France / Early Eastern",
+      "era": "1940-1941",
+      "texture": "rlm-02-71-65-bof.png",
+      "baseSpinnerHex": "#181E1A",
+      "isBareMetal": false,
+      "roughnessBias": 0.0
+    },
+    {
+      "id": "rlm-79-80-78-trop",
+      "displayName": "RLM 79/80/78 Mediterranean Trop Spotted",
+      "era": "1942-1943",
+      "texture": "rlm-79-80-78-trop.png",
+      "baseSpinnerHex": "#C8C4BA",
+      "isBareMetal": false,
+      "roughnessBias": 0.05
+    },
+    {
+      "id": "rlm-79-78-sand",
+      "displayName": "RLM 79/78 Desert Sand Clean",
+      "era": "1941-1943",
+      "texture": "rlm-79-78-sand.png",
+      "baseSpinnerHex": "#C8C4BA",
+      "isBareMetal": false,
+      "roughnessBias": 0.06
+    },
+    {
+      "id": "rlm-81-82-76-late",
+      "displayName": "RLM 81/82/76 Late-War Reich Defense",
+      "era": "1944-1945",
+      "texture": "rlm-81-82-76-late.png",
+      "baseSpinnerHex": "#181E1A",
+      "isBareMetal": false,
+      "roughnessBias": 0.0
+    },
+    {
+      "id": "rlm-81-83-76-forest",
+      "displayName": "RLM 81/83/76 Late-War Dark Forest",
+      "era": "1944-1945",
+      "texture": "rlm-81-83-76-forest.png",
+      "baseSpinnerHex": "#181E1A",
+      "isBareMetal": false,
+      "roughnessBias": 0.0
+    },
+    {
+      "id": "winter-whitewash",
+      "displayName": "Winter Whitewash (Carpathians / Eastern Front)",
+      "era": "1943-1945",
+      "texture": "winter-whitewash.png",
+      "baseSpinnerHex": "#C8CAC6",
+      "isBareMetal": false,
+      "roughnessBias": 0.1
+    },
+    {
+      "id": "rlm-76-75-high-alt",
+      "displayName": "RLM 76/75 High-Altitude Pale Low-Vis",
+      "era": "1944",
+      "texture": "rlm-76-75-high-alt.png",
+      "baseSpinnerHex": "#181E1A",
+      "isBareMetal": false,
+      "roughnessBias": 0.0
+    },
+    {
+      "id": "night-rlm-22-75",
+      "displayName": "RLM 22/75 Wilde Sau Night Fighter",
+      "era": "1943-1944",
+      "texture": "night-rlm-22-75.png",
+      "baseSpinnerHex": "#181E1A",
+      "isBareMetal": false,
+      "roughnessBias": 0.1
+    },
+    {
+      "id": "bare-metal-factory",
+      "displayName": "Factory Natural Alclad / Unpainted Metal",
+      "era": "1944-1945",
+      "texture": "bare-metal-factory.png",
+      "baseSpinnerHex": "#202424",
+      "isBareMetal": true,
+      "roughnessBias": -0.2
+    }
+  ],
+  "placement": {
+    "wingAbsX": 3.25,
+    "wingZ": -0.76,
+    "wingUpperSize": 0.88,
+    "wingLowerSize": 0.9,
+    "wingAbsXMin": 1.85,
+    "wingAbsXMax": 4.75,
+    "wingZMin": -1.55,
+    "wingZMax": 0.2,
+    "fuseZ": 2.35,
+    "fuseY": 0.09,
+    "fuseSize": 0.72,
+    "fuseAbsXMax": 0.48,
+    "finZMin": 4.7,
+    "finZMax": 5.38,
+    "finYMin": 0.24,
+    "finYMax": 1.54,
+    "finAbsXMax": 0.16,
+    "immatZMin": 0.75,
+    "immatZMax": 4.15,
+    "immatYMin": -0.34,
+    "immatYMax": 0.56,
+    "finSerialZMin": 4.16,
+    "finSerialZMax": 4.66,
+    "finSerialYMin": 0.98,
+    "finSerialYMax": 1.22,
+    "bandZMin": 3.52,
+    "bandZMax": 3.94,
+    "noseZMin": -3.04,
+    "noseZMax": -1.45,
+    "noseLowerYMax": 0.04,
+    "spinnerZTip": -3.591,
+    "spinnerZBack": -3.022,
+    "spinnerCenterY": 0.06
+  }
+}

@@ -1361,6 +1361,20 @@
     "navmap.sym.bomber.title": "Bomberverband",
     "navmap.sym.bomber.desc": "Mehrmotoriger Bomber oder Verband mit Flugrichtung.",
     "navmap.sym.bandit.title": "Feindjäger",
-    "navmap.sym.bandit.desc": "Erfasster feindlicher Jäger im Einzelspielereinsatz."
+    "navmap.sym.bandit.desc": "Erfasster feindlicher Jäger im Einzelspielereinsatz.",
+    "livery.section": "Tarnanstrich",
+    "livery.camouflage": "Tarnung",
+    "livery.markings": "Hoheitszeichen",
+    "livery.immatriculation": "Kennung",
+    "livery.custom_code": "Eigene Kennung",
+    "livery.custom_code_placeholder": "z.B. SK-44",
+    "livery.custom_color": "Kennungsfarbe",
+    "livery.color.white": "Weiß",
+    "livery.color.yellow": "Gelb",
+    "livery.color.black": "Schwarz",
+    "livery.color.red": "Rot",
+    "livery.color.green": "Grün",
+    "livery.color.blue": "Blau",
+    "livery.reset": "Standard wiederherstellen"
   }
 }

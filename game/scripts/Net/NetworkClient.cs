@@ -44,6 +44,9 @@ public sealed partial class NetworkClient : Node
     /// <summary>Server authoritative extended quantized damage &amp; fire delta (type 56, Ch1 unreliable, Spec 0160).</summary>
     public event Action<NetAirframeDamageExt>? AirframeDamageExtReceived;
 
+    /// <summary>Server relayed player modular livery selection (type 59, Ch0 reliable, ADR-0073 / Spec 0178).</summary>
+    public event Action<byte, AircraftLiverySelection>? PlayerLiveryReceived;
+
     public bool Connected { get; private set; }
     public bool Failed { get; private set; }
     public bool Joined { get; private set; }
@@ -54,6 +57,7 @@ public sealed partial class NetworkClient : Node
     private SceneMultiplayer _multiplayer = null!;
     private string _password = string.Empty;
     private string _callsign = string.Empty;
+    private AircraftLiverySelection _localLivery = AircraftLiverySelection.Empty;
     private byte _aircraftType;
     private bool _authFailed;
     private uint _sequence;
@@ -76,7 +80,7 @@ public sealed partial class NetworkClient : Node
 
     public void Start(
         string address, int port, string? password = null, byte aircraftType = 0,
-        string? callsign = null)
+        string? callsign = null, AircraftLiverySelection? livery = null)
     {
         Address = address;
         Port = port;
@@ -85,6 +89,7 @@ public sealed partial class NetworkClient : Node
         _callsign = NetAccessControl.TryNormalizeCallsign(effectiveCallsign, out string normalizedCallsign)
             ? normalizedCallsign
             : string.Empty;
+        _localLivery = livery?.Normalized() ?? AircraftLiverySelection.Empty;
         _aircraftType = aircraftType;
         InitOidcForStart(callsign);
         InitOnlineOpsForStart();
@@ -380,6 +385,19 @@ public sealed partial class NetworkClient : Node
             DestructionNetProtocol.DestructionChannel);
     }
 
+    public void SendLocalLivery(AircraftLiverySelection selection)
+    {
+        _localLivery = selection.Normalized();
+        if (!Connected || _multiplayer is null || _localLivery.IsEmpty)
+        {
+            return;
+        }
+
+        _multiplayer.SendBytes(
+            NetProtocol.EncodePlayerLivery(0, _localLivery), 1,
+            MultiplayerPeer.TransferModeEnum.Reliable, 0);
+    }
+
     private void OnConnected()
     {
         Connected = true;
@@ -387,6 +405,13 @@ public sealed partial class NetworkClient : Node
         {
             _multiplayer.SendBytes(
                 NetProtocol.EncodeCallsign(_callsign), 1,
+                MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        }
+
+        if (!_localLivery.IsEmpty)
+        {
+            _multiplayer.SendBytes(
+                NetProtocol.EncodePlayerLivery(0, _localLivery), 1,
                 MultiplayerPeer.TransferModeEnum.Reliable, 0);
         }
 
@@ -518,6 +543,11 @@ public sealed partial class NetworkClient : Node
             case DamageExtNetProtocol.TypeAirframeDamageExt when DamageExtNetProtocol.TryDecodeAirframeDamageExt(
                 packet, out NetAirframeDamageExt airframeDamageExt):
                 AirframeDamageExtReceived?.Invoke(airframeDamageExt);
+                break;
+
+            case NetProtocol.TypePlayerLivery when NetProtocol.TryDecodePlayerLivery(
+                packet, out byte liveryPlayerId, out AircraftLiverySelection liverySelection):
+                PlayerLiveryReceived?.Invoke(liveryPlayerId, liverySelection);
                 break;
 
             case NetProtocol.TypeGunnerFire when NetProtocol.TryDecodeGunnerFire(
