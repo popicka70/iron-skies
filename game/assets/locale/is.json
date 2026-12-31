@@ -1375,6 +1375,8 @@
     "livery.color.red": "Rauður",
     "livery.color.green": "Grænn",
     "livery.color.blue": "Blár",
-    "livery.reset": "Endurstilla"
+    "livery.reset": "Endurstilla",
+    "livery.historical_filter": "Aðeins sögulegar samsetningar",
+    "livery.historical_filter_tooltip": "Takmarka þjóðernismerki, feluliti og einkennisstafi við sögulega viðeigandi samsetningar fyrir valda flugvél."
   }
 }

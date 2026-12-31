@@ -1375,6 +1375,8 @@
     "livery.color.red": "Rot",
     "livery.color.green": "Grün",
     "livery.color.blue": "Blau",
-    "livery.reset": "Standard wiederherstellen"
+    "livery.reset": "Standard wiederherstellen",
+    "livery.historical_filter": "Nur historische Kombinationen",
+    "livery.historical_filter_tooltip": "Hoheitszeichen, Tarnungen und Kennungen auf historisch sinnvolle Kombinationen für das gewählte Flugzeug beschränken."
   }
 }

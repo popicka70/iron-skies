@@ -1,9 +1,16 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "aircraftId": "yak9",
+  "aircraftRole": "fighter",
   "defaultCamouflage": "vvs-amt11-12-grey",
   "defaultMarkings": "vvs-1943",
   "defaultImmatriculation": "vvs-white-14",
+  "allowedMarkings": [
+    "vvs-1943",
+    "polish-1944",
+    "free-french-1944",
+    "none"
+  ],
   "camouflages": [
     {
       "id": "vvs-amt11-12-grey",
@@ -79,7 +86,8 @@
       "baseSpinnerHex": "#435334",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "vvs-winter-whitewash",
@@ -136,7 +144,8 @@
       "baseSpinnerHex": "#1A1B1E",
       "isBareMetal": false,
       "roughnessBias": 0.1,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "vvs-naval-grey",

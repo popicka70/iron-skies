@@ -1375,6 +1375,8 @@
     "livery.color.red": "Rojo",
     "livery.color.green": "Verde",
     "livery.color.blue": "Azul",
-    "livery.reset": "Restablecer"
+    "livery.reset": "Restablecer",
+    "livery.historical_filter": "Solo combinaciones históricas",
+    "livery.historical_filter_tooltip": "Limitar las insignias, camuflajes e matrículas a combinaciones históricamente coherentes para el avión seleccionado."
   }
 }

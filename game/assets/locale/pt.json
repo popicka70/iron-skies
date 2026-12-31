@@ -1375,6 +1375,8 @@
     "livery.color.red": "Vermelho",
     "livery.color.green": "Verde",
     "livery.color.blue": "Azul",
-    "livery.reset": "Repor padrão"
+    "livery.reset": "Repor padrão",
+    "livery.historical_filter": "Apenas combinações históricas",
+    "livery.historical_filter_tooltip": "Limitar insígnias, camuflagens e matrículas a combinações historicamente coerentes para a aeronave selecionada."
   }
 }

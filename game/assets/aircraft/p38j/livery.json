@@ -1,9 +1,16 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "aircraftId": "p38j",
+  "aircraftRole": "heavy-fighter",
   "defaultCamouflage": "usaaf-nmf-standard",
   "defaultMarkings": "usaaf-1944",
   "defaultImmatriculation": "usaaf-ki-s",
+  "allowedMarkings": [
+    "usaaf-1944",
+    "usaaf-1942",
+    "free-french-1944",
+    "none"
+  ],
   "camouflages": [
     {
       "id": "usaaf-nmf-standard",
@@ -41,7 +48,11 @@
       "baseSpinnerHex": "#B83228",
       "isBareMetal": true,
       "roughnessBias": -0.2,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "usaaf-1944",
+        "free-french-1944"
+      ]
     },
     {
       "id": "usaaf-nmf-red-tails",
@@ -60,7 +71,8 @@
       "baseSpinnerHex": "#B62D24",
       "isBareMetal": true,
       "roughnessBias": -0.2,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "usaaf-nmf-yellow-nose",
@@ -79,7 +91,8 @@
       "baseSpinnerHex": "#CCA022",
       "isBareMetal": true,
       "roughnessBias": -0.2,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "usaaf-nmf-blue-nose",
@@ -98,7 +111,8 @@
       "baseSpinnerHex": "#244E8C",
       "isBareMetal": true,
       "roughnessBias": -0.2,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "usaaf-olive-drab",
@@ -136,7 +150,11 @@
       "baseSpinnerHex": "#D2D0C8",
       "isBareMetal": false,
       "roughnessBias": 0.04,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "usaaf-1944",
+        "free-french-1944"
+      ]
     },
     {
       "id": "usaaf-od-medium-green",
@@ -193,7 +211,8 @@
       "baseSpinnerHex": "#B6C3AA",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "usaaf-vvs-lend-lease",
@@ -212,7 +231,8 @@
       "baseSpinnerHex": "#B63228",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "usaaf-winter-whitewash",

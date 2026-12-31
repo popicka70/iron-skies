@@ -1375,6 +1375,8 @@
     "livery.color.red": "Црвена",
     "livery.color.green": "Зелена",
     "livery.color.blue": "Плава",
-    "livery.reset": "Врати подразумевано"
+    "livery.reset": "Врати подразумевано",
+    "livery.historical_filter": "Само историјске комбинације",
+    "livery.historical_filter_tooltip": "Ограничи ознаке, камуфлаже и евиденцијске бројеве на историјски смислене комбинације за изабрани авион."
   }
 }

@@ -1375,6 +1375,8 @@
     "livery.color.red": "Punane",
     "livery.color.green": "Roheline",
     "livery.color.blue": "Sinine",
-    "livery.reset": "Taasta vaikesäte"
+    "livery.reset": "Taasta vaikesäte",
+    "livery.historical_filter": "Ainult ajaloolised kombinatsioonid",
+    "livery.historical_filter_tooltip": "Piira eraldusmärgid, kamuflaažid ja pardanumbrid valitud lennuki ajalooliselt sobivate kombinatsioonidega."
   }
 }

@@ -1,9 +1,18 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "aircraftId": "spitfire-mk2a",
+  "aircraftRole": "fighter",
   "defaultCamouflage": "raf-bob-temperate",
   "defaultMarkings": "raf-1940",
   "defaultImmatriculation": "raf-zd-b",
+  "allowedMarkings": [
+    "raf-1940",
+    "raf-1944",
+    "polish-1944",
+    "czechoslovak-1945",
+    "free-french-1944",
+    "none"
+  ],
   "camouflages": [
     {
       "id": "raf-day-fighter",
@@ -41,7 +50,8 @@
       "baseSpinnerHex": "#B6C3AA",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "raf-day-fighter-dday-lower",
@@ -60,7 +70,8 @@
       "baseSpinnerHex": "#B6C3AA",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "raf-bob-temperate",
@@ -98,7 +109,8 @@
       "baseSpinnerHex": "#9E3028",
       "isBareMetal": false,
       "roughnessBias": 0.05,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "raf-mediterranean-sicily",
@@ -117,7 +129,8 @@
       "baseSpinnerHex": "#9E3028",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "raf-pru-blue",
@@ -193,7 +206,8 @@
       "baseSpinnerHex": "#D0D2CC",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "raf-winter-whitewash",
@@ -212,7 +226,8 @@
       "baseSpinnerHex": "#C8CAC6",
       "isBareMetal": false,
       "roughnessBias": 0.1,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "raf-high-speed-silver",
@@ -231,7 +246,8 @@
       "baseSpinnerHex": "#A8B0B6",
       "isBareMetal": true,
       "roughnessBias": -0.18,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "original-baked",

@@ -1,9 +1,21 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "aircraftId": "ju52-3m",
+  "aircraftRole": "bomber",
   "defaultCamouflage": "lw-rlm-70-71-65",
   "defaultMarkings": "luftwaffe-1941",
   "defaultImmatriculation": "lw-bomber-a1-af",
+  "allowedMarkings": [
+    "luftwaffe-1941",
+    "luftwaffe-1944",
+    "slovak-svz-1941",
+    "slovak-svz-1939",
+    "hungarian-mkhl",
+    "romanian-arr",
+    "swiss-1944",
+    "free-french-1944",
+    "none"
+  ],
   "camouflages": [
     {
       "id": "lw-rlm-74-75-76",
@@ -98,7 +110,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "lw-rlm-81-83-76",
@@ -117,7 +130,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "lw-nachtjaeger-squiggle",
@@ -136,7 +150,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "lw-night-rlm-22",
@@ -174,7 +189,11 @@
       "baseSpinnerHex": "#C8C4BA",
       "isBareMetal": false,
       "roughnessBias": 0.05,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "luftwaffe-1941",
+        "luftwaffe-1944"
+      ]
     },
     {
       "id": "lw-trop-sand",
@@ -193,7 +212,11 @@
       "baseSpinnerHex": "#C8C4BA",
       "isBareMetal": false,
       "roughnessBias": 0.06,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "luftwaffe-1941",
+        "luftwaffe-1944"
+      ]
     },
     {
       "id": "lw-maritime-72-73",

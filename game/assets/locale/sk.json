@@ -1375,6 +1375,8 @@
     "livery.color.red": "Červená",
     "livery.color.green": "Zelená",
     "livery.color.blue": "Modrá",
-    "livery.reset": "Obnoviť predvolené"
+    "livery.reset": "Obnoviť predvolené",
+    "livery.historical_filter": "Len historické kombinácie",
+    "livery.historical_filter_tooltip": "Obmedziť výsostné znaky, kamufláže a imatrikulácie na historicky zmysluplné kombinácie pre zvolené lietadlo."
   }
 }

@@ -1375,6 +1375,8 @@
     "livery.color.red": "Red",
     "livery.color.green": "Green",
     "livery.color.blue": "Blue",
-    "livery.reset": "Reset default"
+    "livery.reset": "Reset default",
+    "livery.historical_filter": "Historical combinations only",
+    "livery.historical_filter_tooltip": "Limit markings, camouflages, and immatriculations to historically meaningful combinations for the selected aircraft."
   }
 }

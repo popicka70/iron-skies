@@ -1375,6 +1375,8 @@
     "livery.color.red": "Rood",
     "livery.color.green": "Groen",
     "livery.color.blue": "Blauw",
-    "livery.reset": "Standaard herstellen"
+    "livery.reset": "Standaard herstellen",
+    "livery.historical_filter": "Alleen historische combinaties",
+    "livery.historical_filter_tooltip": "Beperk herkenningstekens, camouflages en registraties tot historisch passende combinaties voor het gekozen vliegtuig."
   }
 }

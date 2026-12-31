@@ -1375,6 +1375,8 @@
     "livery.color.red": "Crvena",
     "livery.color.green": "Zelena",
     "livery.color.blue": "Plava",
-    "livery.reset": "Vrati zadano"
+    "livery.reset": "Vrati zadano",
+    "livery.historical_filter": "Samo povijesne kombinacije",
+    "livery.historical_filter_tooltip": "Ograniči oznake, kamuflaže i registracije na povijesno smislene kombinacije za odabrani zrakoplov."
   }
 }

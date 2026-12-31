@@ -1,4 +1,4 @@
-"""Validation tests for fleet-wide modular livery manifests, markings, and shaders (ADR-0073 / Specs 0178 & 0179)."""
+"""Validation tests for fleet-wide modular livery manifests, markings, filtering, and shaders (ADR-0073 / Specs 0178–0180)."""
 
 from __future__ import annotations
 
@@ -26,6 +26,14 @@ VALID_PATTERNS = {
     "winter_whitewash",
     "night_bomber",
     "nachtjaeger_squiggle",
+}
+
+VALID_ROLES = {
+    "fighter",
+    "heavy-fighter",
+    "bomber",
+    "ww1-fighter",
+    "flying-wing",
 }
 
 VALID_TRIMS = {
@@ -92,9 +100,108 @@ class LiveryAssetsTests(unittest.TestCase):
         for req in (
             "snp-white-2-bozik", "svz-white-7", "raf-du-n-cz312", "raf-rf-d-pl303",
             "raf-po-s-bomber", "usaaf-g4-c", "usaaf-lg-w-bomber", "vvs-white-14",
-            "vvs-normandie-6", "lw-yellow-7-ii", "lw-bomber-a1-af", "none", "custom",
+            "vvs-normandie-6", "lw-yellow-7-ii", "lw-bomber-a1-af",
+            "romanian-yellow-4", "finnish-mt452", "italian-51-4",
+            "ww1-jasta11-425", "ww1-rfc-b6213", "ww1-spa3-2",
+            "none", "custom",
         ):
             self.assertIn(req, ids)
+
+    def test_all_52_fleet_aircraft_historical_filtering_has_no_dead_ends_or_orphans(self) -> None:
+        markings_list = json.loads((LIVERIES_DIR / "markings.json").read_text(encoding="utf-8"))["markings"]
+        immat_list = json.loads((LIVERIES_DIR / "immatriculations.json").read_text(encoding="utf-8"))["immatriculations"]
+        markings_ids = {m["id"] for m in markings_list}
+
+        aircraft_dirs = sorted(
+            p for p in AIRCRAFT_DIR.iterdir()
+            if p.is_dir() and (p / "aircraft.json").is_file()
+        )
+        aircraft_ids = {p.name for p in aircraft_dirs}
+        self.assertGreaterEqual(len(aircraft_dirs), 52)
+
+        # Validate all compatibility ID references in immatriculations.json.
+        for im in immat_list:
+            for mk in im.get("compatibleMarkings", []):
+                self.assertIn(mk, markings_ids, f"immat {im['id']} references unknown marking {mk!r}")
+            for role in im.get("compatibleRoles", []):
+                self.assertIn(role, VALID_ROLES, f"immat {im['id']} references unknown role {role!r}")
+            for ac in im.get("compatibleAircraft", []):
+                self.assertIn(ac, aircraft_ids, f"immat {im['id']} references unknown aircraft {ac!r}")
+
+        reached_markings: set[str] = set()
+        reached_immats: set[str] = set()
+
+        for d in aircraft_dirs:
+            ac = d.name
+            cfg = json.loads((d / "livery.json").read_text(encoding="utf-8"))
+            role = cfg.get("aircraftRole", "")
+            self.assertIn(role, VALID_ROLES, f"{ac} invalid aircraftRole {role!r}")
+
+            allowed_marks = cfg.get("allowedMarkings", [])
+            self.assertGreaterEqual(len(allowed_marks), 2, f"{ac} allowedMarkings must have >= 2 entries")
+            self.assertEqual(len(allowed_marks), len(set(allowed_marks)), f"{ac} duplicate allowedMarkings")
+            for mk in allowed_marks:
+                self.assertIn(mk, markings_ids, f"{ac} allowedMarkings references unknown {mk!r}")
+            self.assertIn(cfg["defaultMarkings"], allowed_marks, f"{ac} defaultMarkings excluded by historical filter")
+            self.assertIn("none", allowed_marks, f"{ac} allowedMarkings must include 'none'")
+
+            pl = cfg["placement"]
+            can_carry_text = bool(pl.get("allowFuselageMarkings", True) or pl.get("allowFinMarkings", True))
+
+            def _allowed_camos(mark_id: str) -> list[str]:
+                res: list[str] = []
+                for c in cfg["camouflages"]:
+                    if not c.get("historicalForAircraft", True):
+                        continue
+                    cm = c.get("allowedMarkings", [])
+                    if mark_id == "none" or not cm or mark_id in cm:
+                        res.append(c["id"])
+                return res
+
+            def _allowed_immats(mark_id: str) -> list[str]:
+                res: list[str] = []
+                for im in immat_list:
+                    iid = im["id"]
+                    if iid == "none":
+                        res.append(iid)
+                        continue
+                    if not can_carry_text:
+                        continue
+                    if im.get("isCustom", False):
+                        res.append(iid)
+                        continue
+                    if mark_id == "none":
+                        continue
+                    cm = im.get("compatibleMarkings", [])
+                    if cm and mark_id not in cm:
+                        continue
+                    cr = im.get("compatibleRoles", [])
+                    if cr and role not in cr:
+                        continue
+                    ca = im.get("compatibleAircraft", [])
+                    if ca and ac not in ca:
+                        continue
+                    res.append(iid)
+                return res
+
+            # Default selection must pass historical filter.
+            def_m = cfg["defaultMarkings"]
+            self.assertIn(cfg["defaultCamouflage"], _allowed_camos(def_m), f"{ac} defaultCamouflage fails historical filter")
+            self.assertIn(cfg["defaultImmatriculation"], _allowed_immats(def_m), f"{ac} defaultImmatriculation fails historical filter")
+
+            # Every allowed marking must yield >= 1 camo and >= 1 immatriculation (zero dead-ends).
+            for mk in allowed_marks:
+                reached_markings.add(mk)
+                camos_ok = _allowed_camos(mk)
+                immats_ok = _allowed_immats(mk)
+                self.assertGreaterEqual(len(camos_ok), 1, f"{ac}/{mk} has 0 valid camouflages")
+                self.assertGreaterEqual(len(immats_ok), 1, f"{ac}/{mk} has 0 valid immatriculations")
+                reached_immats.update(immats_ok)
+
+        # Every marking and immatriculation must be reachable under historical filtering (zero orphans).
+        self.assertEqual(reached_markings, markings_ids, f"Orphaned markings: {sorted(markings_ids - reached_markings)}")
+        all_immat_ids = {im["id"] for im in immat_list}
+        self.assertEqual(reached_immats, all_immat_ids, f"Orphaned immatriculations: {sorted(all_immat_ids - reached_immats)}")
 
     def test_all_47_fleet_aircraft_have_valid_livery_manifests(self) -> None:
         markings_ids = {m["id"] for m in json.loads((LIVERIES_DIR / "markings.json").read_text(encoding="utf-8"))["markings"]}

@@ -1375,6 +1375,8 @@
     "livery.color.red": "Rdeča",
     "livery.color.green": "Zelena",
     "livery.color.blue": "Modra",
-    "livery.reset": "Ponastavi privzeto"
+    "livery.reset": "Ponastavi privzeto",
+    "livery.historical_filter": "Samo zgodovinske kombinacije",
+    "livery.historical_filter_tooltip": "Omeji oznake, kamuflaže in registracije na zgodovinsko smiselne kombinacije za izbrano letalo."
   }
 }

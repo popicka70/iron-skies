@@ -1,9 +1,15 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "aircraftId": "lancaster-b1",
+  "aircraftRole": "bomber",
   "defaultCamouflage": "raf-night-bomber",
   "defaultMarkings": "raf-1944",
   "defaultImmatriculation": "raf-po-s-bomber",
+  "allowedMarkings": [
+    "raf-1944",
+    "polish-1944",
+    "none"
+  ],
   "camouflages": [
     {
       "id": "raf-night-bomber",
@@ -79,7 +85,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.08,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "raf-tiger-force",
@@ -117,7 +124,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "raf-pathfinder-dark",
@@ -155,7 +163,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "raf-winter-whitewash",
@@ -174,7 +183,8 @@
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
       "roughnessBias": 0.1,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "raf-postwar-silver",

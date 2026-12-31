@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "aircraftId": "bf109-g6",
   "defaultCamouflage": "rlm-74-75-76-standard",
   "defaultMarkings": "luftwaffe-1944",
@@ -39,7 +39,8 @@
       "texture": "rlm-02-71-65-bof.png",
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
-      "roughnessBias": 0.0
+      "roughnessBias": 0.0,
+      "historicalForAircraft": false
     },
     {
       "id": "rlm-79-80-78-trop",
@@ -48,7 +49,11 @@
       "texture": "rlm-79-80-78-trop.png",
       "baseSpinnerHex": "#C8C4BA",
       "isBareMetal": false,
-      "roughnessBias": 0.05
+      "roughnessBias": 0.05,
+      "allowedMarkings": [
+        "luftwaffe-1941",
+        "luftwaffe-1944"
+      ]
     },
     {
       "id": "rlm-79-78-sand",
@@ -57,7 +62,11 @@
       "texture": "rlm-79-78-sand.png",
       "baseSpinnerHex": "#C8C4BA",
       "isBareMetal": false,
-      "roughnessBias": 0.06
+      "roughnessBias": 0.06,
+      "allowedMarkings": [
+        "luftwaffe-1941",
+        "luftwaffe-1944"
+      ]
     },
     {
       "id": "rlm-81-82-76-late",
@@ -102,7 +111,11 @@
       "texture": "night-rlm-22-75.png",
       "baseSpinnerHex": "#181E1A",
       "isBareMetal": false,
-      "roughnessBias": 0.1
+      "roughnessBias": 0.1,
+      "allowedMarkings": [
+        "luftwaffe-1944",
+        "luftwaffe-1941"
+      ]
     },
     {
       "id": "bare-metal-factory",
@@ -167,5 +180,18 @@
     "airframeNoseZ": -3.6,
     "airframeTailZ": 5.38,
     "airframeWingY": -0.1
-  }
+  },
+  "aircraftRole": "fighter",
+  "allowedMarkings": [
+    "luftwaffe-1944",
+    "luftwaffe-1941",
+    "slovak-snp-1944",
+    "slovak-svz-1941",
+    "czechoslovak-1945",
+    "hungarian-mkhl",
+    "romanian-arr",
+    "finnish-1945",
+    "swiss-1944",
+    "none"
+  ]
 }

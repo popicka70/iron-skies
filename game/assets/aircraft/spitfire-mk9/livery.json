@@ -1,9 +1,20 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "aircraftId": "spitfire-mk9",
+  "aircraftRole": "fighter",
   "defaultCamouflage": "raf-day-fighter",
   "defaultMarkings": "raf-1944",
   "defaultImmatriculation": "raf-du-n-cz312",
+  "allowedMarkings": [
+    "raf-1944",
+    "usaaf-1944",
+    "vvs-1943",
+    "czechoslovak-1945",
+    "polish-1944",
+    "free-french-1944",
+    "italian-anr",
+    "none"
+  ],
   "camouflages": [
     {
       "id": "raf-day-fighter",
@@ -41,7 +52,13 @@
       "baseSpinnerHex": "#B6C3AA",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "raf-1944",
+        "polish-1944",
+        "czechoslovak-1945",
+        "free-french-1944"
+      ]
     },
     {
       "id": "raf-day-fighter-dday-lower",
@@ -60,7 +77,13 @@
       "baseSpinnerHex": "#B6C3AA",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "raf-1944",
+        "polish-1944",
+        "czechoslovak-1945",
+        "free-french-1944"
+      ]
     },
     {
       "id": "raf-bob-temperate",
@@ -79,7 +102,8 @@
       "baseSpinnerHex": "#1B1E1C",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "raf-desert-mto",
@@ -98,7 +122,14 @@
       "baseSpinnerHex": "#9E3028",
       "isBareMetal": false,
       "roughnessBias": 0.05,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "raf-1944",
+        "usaaf-1944",
+        "polish-1944",
+        "free-french-1944",
+        "italian-anr"
+      ]
     },
     {
       "id": "raf-mediterranean-sicily",
@@ -117,7 +148,14 @@
       "baseSpinnerHex": "#9E3028",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "raf-1944",
+        "usaaf-1944",
+        "polish-1944",
+        "free-french-1944",
+        "italian-anr"
+      ]
     },
     {
       "id": "raf-pru-blue",
@@ -193,7 +231,10 @@
       "baseSpinnerHex": "#D0D2CC",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "raf-1944"
+      ]
     },
     {
       "id": "raf-winter-whitewash",
@@ -212,7 +253,11 @@
       "baseSpinnerHex": "#C8CAC6",
       "isBareMetal": false,
       "roughnessBias": 0.1,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "vvs-1943",
+        "raf-1944"
+      ]
     },
     {
       "id": "raf-high-speed-silver",

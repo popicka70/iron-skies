@@ -1375,6 +1375,8 @@
     "livery.color.red": "Czerwony",
     "livery.color.green": "Zielony",
     "livery.color.blue": "Niebieski",
-    "livery.reset": "Przywróć domyślne"
+    "livery.reset": "Przywróć domyślne",
+    "livery.historical_filter": "Tylko historyczne kombinacje",
+    "livery.historical_filter_tooltip": "Ogranicz oznaczenia, kamuflaże i znaki taktyczne do historycznie poprawnych kombinacji dla wybranego samolotu."
   }
 }

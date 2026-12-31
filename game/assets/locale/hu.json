@@ -1375,6 +1375,8 @@
     "livery.color.red": "Piros",
     "livery.color.green": "Zöld",
     "livery.color.blue": "Kék",
-    "livery.reset": "Alapértelmezett"
+    "livery.reset": "Alapértelmezett",
+    "livery.historical_filter": "Csak történelmi kombinációk",
+    "livery.historical_filter_tooltip": "A felségjelek, álcafestések és lajstromjelek szűrése a kiválasztott repülőgép történelmileg hiteles kombinációira."
   }
 }

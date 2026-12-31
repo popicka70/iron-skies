@@ -1,9 +1,14 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "aircraftId": "albatros-dva",
+  "aircraftRole": "ww1-fighter",
   "defaultCamouflage": "ww1-albatros-plywood-mauve",
   "defaultMarkings": "ww1-german-1917",
   "defaultImmatriculation": "none",
+  "allowedMarkings": [
+    "ww1-german-1917",
+    "none"
+  ],
   "camouflages": [
     {
       "id": "ww1-richthofen-crimson",
@@ -41,7 +46,8 @@
       "baseSpinnerHex": "#4B5636",
       "isBareMetal": false,
       "roughnessBias": 0.08,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "ww1-jasta11-lothar",
@@ -98,7 +104,8 @@
       "baseSpinnerHex": "#CCA224",
       "isBareMetal": false,
       "roughnessBias": 0.08,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "ww1-jasta5-green-tail",

@@ -1,9 +1,15 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "aircraftId": "sopwith-triplane",
+  "aircraftRole": "ww1-fighter",
   "defaultCamouflage": "ww1-rfc-pc10-linen",
   "defaultMarkings": "ww1-rfc-1917",
   "defaultImmatriculation": "none",
+  "allowedMarkings": [
+    "ww1-rfc-1917",
+    "ww1-french-1916",
+    "none"
+  ],
   "camouflages": [
     {
       "id": "ww1-rfc-pc10-linen",
@@ -41,7 +47,8 @@
       "baseSpinnerHex": "#2A2D30",
       "isBareMetal": true,
       "roughnessBias": -0.06,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "ww1-rnas-black-flight",
@@ -60,7 +67,10 @@
       "baseSpinnerHex": "#1A1B1D",
       "isBareMetal": false,
       "roughnessBias": 0.08,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "ww1-rfc-1917"
+      ]
     },
     {
       "id": "ww1-escadrille-cigognes",
@@ -79,7 +89,8 @@
       "baseSpinnerHex": "#8E2420",
       "isBareMetal": false,
       "roughnessBias": 0.06,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "ww1-lafayette-escadrille",
@@ -98,7 +109,8 @@
       "baseSpinnerHex": "#3E482D",
       "isBareMetal": false,
       "roughnessBias": 0.08,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "ww1-camel-209sqn-brown",
@@ -117,7 +129,8 @@
       "baseSpinnerHex": "#9A2622",
       "isBareMetal": false,
       "roughnessBias": 0.08,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "ww1-camel-43sqn-white-tail",
@@ -136,7 +149,8 @@
       "baseSpinnerHex": "#D2D0C8",
       "isBareMetal": false,
       "roughnessBias": 0.08,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "ww1-camel-night-comic",
@@ -155,7 +169,8 @@
       "baseSpinnerHex": "#181A18",
       "isBareMetal": false,
       "roughnessBias": 0.1,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "ww1-rfc-pc12-red-brown",
@@ -174,7 +189,10 @@
       "baseSpinnerHex": "#58392A",
       "isBareMetal": false,
       "roughnessBias": 0.08,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "ww1-rfc-1917"
+      ]
     },
     {
       "id": "ww1-french-5color-camo",
@@ -193,7 +211,8 @@
       "baseSpinnerHex": "#3E482C",
       "isBareMetal": false,
       "roughnessBias": 0.08,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "ww1-rnas-shipboard-grey",
@@ -212,7 +231,10 @@
       "baseSpinnerHex": "#5B6369",
       "isBareMetal": false,
       "roughnessBias": 0.04,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "allowedMarkings": [
+        "ww1-rfc-1917"
+      ]
     },
     {
       "id": "ww1-entente-winter-whitewash",

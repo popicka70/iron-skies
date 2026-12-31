@@ -8,8 +8,9 @@ namespace IronSkies.Game;
 public sealed partial class Gallery : Node3D
 {
     private PanelContainer? _liveryCard;
-    private OptionButton? _galleryCamoOption;
+    private CheckBox? _galleryHistoricalFilterCheck;
     private OptionButton? _galleryMarkingsOption;
+    private OptionButton? _galleryCamoOption;
     private OptionButton? _galleryImmatOption;
     private Control? _galleryCustomRow;
     private LineEdit? _galleryCustomCodeInput;
@@ -38,13 +39,26 @@ public sealed partial class Gallery : Node3D
         _liveryCard = card;
 
         var vbox = new VBoxContainer();
-        vbox.AddThemeConstantOverride("separation", 5);
+        vbox.AddThemeConstantOverride("separation", 4);
         card.AddChild(vbox);
 
         vbox.AddChild(CreateSectionHeader(LocalizationService.Tr("livery.section")));
 
-        _galleryCamoOption = AddGalleryLiveryDropdown(vbox, LocalizationService.Tr("livery.camouflage"));
+        _galleryHistoricalFilterCheck = new CheckBox
+        {
+            Text = LocalizationService.Tr("livery.historical_filter"),
+            TooltipText = LocalizationService.Tr("livery.historical_filter_tooltip"),
+            ButtonPressed = GameSettings.LiveryHistoricalFilter,
+            ClipText = true,
+            CustomMinimumSize = new Vector2(0.0f, 22.0f),
+        };
+        _galleryHistoricalFilterCheck.AddThemeFontSizeOverride("font_size", 11);
+        _galleryHistoricalFilterCheck.AddThemeColorOverride("font_color", new Color(0.84f, 0.90f, 0.84f));
+        _galleryHistoricalFilterCheck.Toggled += OnGalleryHistoricalFilterToggled;
+        vbox.AddChild(_galleryHistoricalFilterCheck);
+
         _galleryMarkingsOption = AddGalleryLiveryDropdown(vbox, LocalizationService.Tr("livery.markings"));
+        _galleryCamoOption = AddGalleryLiveryDropdown(vbox, LocalizationService.Tr("livery.camouflage"));
         _galleryImmatOption = AddGalleryLiveryDropdown(vbox, LocalizationService.Tr("livery.immatriculation"));
 
         var customRow = new HBoxContainer { Visible = false };
@@ -65,6 +79,9 @@ public sealed partial class Gallery : Node3D
         _galleryCustomColorOption = new OptionButton
         {
             CustomMinimumSize = new Vector2(96.0f, 26.0f),
+            FitToLongestItem = false,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
         };
         _galleryCustomColorOption.AddThemeFontSizeOverride("font_size", 12);
         customRow.AddChild(_galleryCustomColorOption);
@@ -78,15 +95,15 @@ public sealed partial class Gallery : Node3D
         resetBtn.Pressed += OnGalleryLiveryReset;
         vbox.AddChild(resetBtn);
 
-        _galleryCamoOption.ItemSelected += idx =>
-        {
-            if (_syncingGalleryLivery) return;
-            UpdateGalleryLivery(sel => sel with { CamouflageId = _galleryCamoOption.GetItemMetadata((int)idx).AsString() });
-        };
         _galleryMarkingsOption.ItemSelected += idx =>
         {
             if (_syncingGalleryLivery) return;
             UpdateGalleryLivery(sel => sel with { MarkingsId = _galleryMarkingsOption.GetItemMetadata((int)idx).AsString() });
+        };
+        _galleryCamoOption.ItemSelected += idx =>
+        {
+            if (_syncingGalleryLivery) return;
+            UpdateGalleryLivery(sel => sel with { CamouflageId = _galleryCamoOption.GetItemMetadata((int)idx).AsString() });
         };
         _galleryImmatOption.ItemSelected += idx =>
         {
@@ -120,6 +137,7 @@ public sealed partial class Gallery : Node3D
         {
             CustomMinimumSize = new Vector2(0.0f, 26.0f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            FitToLongestItem = false,
             ClipText = true,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
         };
@@ -130,17 +148,26 @@ public sealed partial class Gallery : Node3D
 
     private void ApplyAndSyncGalleryLivery(string aircraftId)
     {
+        bool historicalOnly = GameSettings.LiveryHistoricalFilter
+            && !(_batchMode || GameSettings.HasCliLiveryOverride);
         AircraftLiverySelection effective = GameSettings.GetEffectiveLivery(aircraftId);
+        if (historicalOnly
+            && AircraftLiveryRuntime.TryCoerce(aircraftId, effective, historicalOnly: true, out AircraftLiverySelection coerced))
+        {
+            effective = coerced;
+        }
+
         _visual?.ApplyLivery(effective);
 
-        if (_liveryCard is null || _galleryCamoOption is null || _galleryMarkingsOption is null
+        if (_liveryCard is null || _galleryHistoricalFilterCheck is null
+            || _galleryCamoOption is null || _galleryMarkingsOption is null
             || _galleryImmatOption is null || _galleryCustomRow is null
             || _galleryCustomCodeInput is null || _galleryCustomColorOption is null)
         {
             return;
         }
 
-        if (!AircraftLiveryRuntime.TryGetConfig(aircraftId, out AircraftLiveryConfig cfg)
+        if (!AircraftLiveryRuntime.TryGetConfig(aircraftId, out _)
             || !AircraftLiveryRuntime.TryResolve(aircraftId, effective, out ResolvedAircraftLivery resolved))
         {
             _liveryCard.Visible = false;
@@ -151,12 +178,17 @@ public sealed partial class Gallery : Node3D
         try
         {
             _liveryCard.Visible = true;
+            _galleryHistoricalFilterCheck.ButtonPressed = GameSettings.LiveryHistoricalFilter;
             AircraftLiveryCatalog catalog = AircraftLiveryRuntime.Catalog;
             AircraftLiverySelection sel = resolved.Selection;
 
-            PopulateGalleryOption(_galleryCamoOption, cfg.Camouflages, c => (c.Id, c.DisplayName), sel.CamouflageId);
-            PopulateGalleryOption(_galleryMarkingsOption, catalog.Markings, m => (m.Id, m.DisplayName), sel.MarkingsId);
-            PopulateGalleryOption(_galleryImmatOption, catalog.Immatriculations, i => (i.Id, i.DisplayName), sel.ImmatriculationId);
+            IReadOnlyList<LiveryMarkingsEntry> allowedMarkings = catalog.GetAllowedMarkings(aircraftId, historicalOnly);
+            IReadOnlyList<LiveryCamouflageEntry> allowedCamos = catalog.GetAllowedCamouflages(aircraftId, sel.MarkingsId, historicalOnly);
+            IReadOnlyList<LiveryImmatriculationEntry> allowedImmats = catalog.GetAllowedImmatriculations(aircraftId, sel.MarkingsId, historicalOnly);
+
+            PopulateGalleryOption(_galleryMarkingsOption, allowedMarkings, m => (m.Id, m.DisplayName), sel.MarkingsId);
+            PopulateGalleryOption(_galleryCamoOption, allowedCamos, c => (c.Id, c.DisplayName), sel.CamouflageId);
+            PopulateGalleryOption(_galleryImmatOption, allowedImmats, i => (i.Id, i.DisplayName), sel.ImmatriculationId);
 
             bool isCustom = string.Equals(sel.ImmatriculationId, AircraftLiverySelection.CustomImmatriculationId, StringComparison.Ordinal);
             _galleryCustomRow.Visible = isCustom;
@@ -189,9 +221,33 @@ public sealed partial class Gallery : Node3D
         }
     }
 
+    private void OnGalleryHistoricalFilterToggled(bool pressed)
+    {
+        if (_syncingGalleryLivery)
+        {
+            return;
+        }
+
+        GameSettings.LiveryHistoricalFilter = pressed;
+        string aircraftId = Aircraft[_aircraftIndex].Id;
+        if (!_batchMode)
+        {
+            if (pressed
+                && AircraftLiveryRuntime.TryCoerce(aircraftId, GameSettings.GetAircraftLivery(aircraftId), historicalOnly: true, out AircraftLiverySelection coerced))
+            {
+                GameSettings.SetAircraftLivery(aircraftId, coerced);
+            }
+
+            GameSettings.Save();
+        }
+
+        ApplyAndSyncGalleryLivery(aircraftId);
+    }
+
     private void UpdateGalleryLivery(Func<AircraftLiverySelection, AircraftLiverySelection> mutator)
     {
         string aircraftId = Aircraft[_aircraftIndex].Id;
+        bool historicalOnly = GameSettings.LiveryHistoricalFilter;
         AircraftLiverySelection current = _visual?.ActiveLiverySelection ?? GameSettings.GetEffectiveLivery(aircraftId);
         if (!AircraftLiveryRuntime.TryResolve(aircraftId, current, out ResolvedAircraftLivery resolved))
         {
@@ -199,6 +255,12 @@ public sealed partial class Gallery : Node3D
         }
 
         AircraftLiverySelection next = mutator(resolved.Selection);
+        if (historicalOnly
+            && AircraftLiveryRuntime.TryCoerce(aircraftId, next, historicalOnly: true, out AircraftLiverySelection coerced))
+        {
+            next = coerced;
+        }
+
         _visual?.ApplyLivery(next);
         if (!_batchMode)
         {

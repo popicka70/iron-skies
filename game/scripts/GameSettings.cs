@@ -27,8 +27,17 @@ public static class GameSettings
     public static FrameRateCapSetting FrameRateCap { get; set; } = DisplayPacingModel.DefaultFrameRateCap;
     public static string PlayerAircraft { get; set; } = "spitfire-mk9";
     public static string PlayerLoadout { get; set; } = "";
+    private const string LiveryHistoricalFilterKey = "historical_filter";
+    /// <summary>
+    /// When true (default), livery pickers and non-CLI effective liveries filter national markings,
+    /// camouflages, and immatriculations to historically meaningful combinations for the selected aircraft
+    /// (Spec 0180 / ADR-0073).
+    /// </summary>
+    public static bool LiveryHistoricalFilter { get; set; } = true;
     private static readonly Dictionary<string, AircraftLiverySelection> s_aircraftLiveries = new(StringComparer.Ordinal);
     private static AircraftLiverySelection s_cliLiveryOverride = AircraftLiverySelection.Empty;
+
+    public static bool HasCliLiveryOverride => !s_cliLiveryOverride.IsEmpty;
 
     public static AircraftLiverySelection GetAircraftLivery(string aircraftId) =>
         !string.IsNullOrEmpty(aircraftId) && s_aircraftLiveries.TryGetValue(aircraftId, out AircraftLiverySelection sel)
@@ -56,6 +65,8 @@ public static class GameSettings
     /// <summary>
     /// Returns the persisted livery for <paramref name="aircraftId"/> overlaid with any
     /// non-persisted CLI overrides (<c>--camo</c>, <c>--markings</c>, <c>--immatriculation</c>).
+    /// When <see cref="LiveryHistoricalFilter"/> is enabled and no CLI livery override is active,
+    /// incompatible persisted selections are coerced to historically meaningful combinations.
     /// </summary>
     public static AircraftLiverySelection GetEffectiveLivery(string aircraftId)
     {
@@ -63,6 +74,12 @@ public static class GameSettings
         AircraftLiverySelection ov = s_cliLiveryOverride;
         if (ov.IsEmpty)
         {
+            if (LiveryHistoricalFilter
+                && AircraftLiveryRuntime.TryCoerce(aircraftId, saved, historicalOnly: true, out AircraftLiverySelection coerced))
+            {
+                return coerced;
+            }
+
             return saved;
         }
 
@@ -282,11 +299,18 @@ public static class GameSettings
         CrashReportingEnabled = (bool)config.GetValue("diagnostics", "crash_reporting_enabled", false);
         AutoUpdateCheckEnabled = (bool)config.GetValue("diagnostics", "auto_update_check_enabled", false);
 
+        LiveryHistoricalFilter = true;
         s_aircraftLiveries.Clear();
         if (config.HasSection("livery"))
         {
+            LiveryHistoricalFilter = config.GetValue("livery", LiveryHistoricalFilterKey, true).AsBool();
             foreach (string key in config.GetSectionKeys("livery"))
             {
+                if (string.Equals(key, LiveryHistoricalFilterKey, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
                 string rawLivery = config.GetValue("livery", key, "").AsString();
                 if (AircraftLiverySelection.TryParseConfigString(rawLivery, out AircraftLiverySelection parsedLivery))
                 {
@@ -397,6 +421,7 @@ public static class GameSettings
         config.SetValue("diagnostics", "crash_reporting_enabled", CrashReportingEnabled);
         config.SetValue("diagnostics", "auto_update_check_enabled", AutoUpdateCheckEnabled);
 
+        config.SetValue("livery", LiveryHistoricalFilterKey, LiveryHistoricalFilter);
         foreach (KeyValuePair<string, AircraftLiverySelection> kv in s_aircraftLiveries)
         {
             if (!string.IsNullOrEmpty(kv.Key) && !kv.Value.IsEmpty)
@@ -605,6 +630,14 @@ public static class GameSettings
                 {
                     CustomColor = AircraftLiverySelection.SanitizeCustomColor(args[++i]),
                 };
+            }
+            else if (arg is "--livery-all" or "--no-livery-historical-filter")
+            {
+                LiveryHistoricalFilter = false;
+            }
+            else if (arg == "--livery-historical-only")
+            {
+                LiveryHistoricalFilter = true;
             }
         }
     }

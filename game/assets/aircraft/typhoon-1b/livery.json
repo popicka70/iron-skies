@@ -1,9 +1,14 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "aircraftId": "typhoon-1b",
+  "aircraftRole": "fighter",
   "defaultCamouflage": "raf-day-fighter-dday",
   "defaultMarkings": "raf-1944",
   "defaultImmatriculation": "raf-je-j",
+  "allowedMarkings": [
+    "raf-1944",
+    "none"
+  ],
   "camouflages": [
     {
       "id": "raf-day-fighter",
@@ -79,7 +84,8 @@
       "baseSpinnerHex": "#1B1E1C",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "raf-desert-mto",
@@ -98,7 +104,8 @@
       "baseSpinnerHex": "#9E3028",
       "isBareMetal": false,
       "roughnessBias": 0.05,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "raf-mediterranean-sicily",
@@ -117,7 +124,8 @@
       "baseSpinnerHex": "#9E3028",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "raf-pru-blue",
@@ -136,7 +144,8 @@
       "baseSpinnerHex": "#536E86",
       "isBareMetal": false,
       "roughnessBias": -0.06,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "raf-coastal-white",
@@ -193,7 +202,8 @@
       "baseSpinnerHex": "#D0D2CC",
       "isBareMetal": false,
       "roughnessBias": 0.0,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "raf-winter-whitewash",
@@ -212,7 +222,8 @@
       "baseSpinnerHex": "#C8CAC6",
       "isBareMetal": false,
       "roughnessBias": 0.1,
-      "useOriginalTexture": false
+      "useOriginalTexture": false,
+      "historicalForAircraft": false
     },
     {
       "id": "raf-high-speed-silver",
