@@ -392,7 +392,7 @@ public sealed partial class CombatVisual
                             tail,
                             smokeTail,
                             sample.SmokeWidthMeters,
-                            sample.MinPixels * 0.85f,
+                            sample.MinPixels * 0.58f,
                             (tr.Phase + 0.19f) % 1.0f,
                             sample.SmokeOpacity,
                             ref smokeCount);
@@ -552,7 +552,7 @@ public sealed partial class CombatVisual
                     tail,
                     smokeTail,
                     sample.SmokeWidthMeters,
-                    sample.MinPixels * 0.85f,
+                    sample.MinPixels * 0.58f,
                     (phase + 0.19f) % 1.0f,
                     sample.SmokeOpacity,
                     ref smokeCount);
