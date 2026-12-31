@@ -257,10 +257,10 @@ public sealed partial class StructureStreamer : Node3D
                         VisibilityRangeEndMargin = 200.0f,
                         Visible = true,
                     };
-                    instance.SetInstanceShaderParameter("fade", fade);
+                    instance.SetInstanceShaderParameter(ParamFade, fade);
                     if (!network && job.Decoded.Request.Kind == Kind.Block)
                     {
-                        instance.SetInstanceShaderParameter("merged_block", true);
+                        instance.SetInstanceShaderParameter(ParamMergedBlock, true);
                         job.BlockMeshInstances?.Add(instance);
                     }
                     if (!network && job.Decoded.Request.Kind == Kind.Cell && job.ExtrudedInstances is not null)
@@ -355,10 +355,10 @@ public sealed partial class StructureStreamer : Node3D
                     VisibilityRangeEndMargin = 200.0f,
                     Visible = false,
                 };
-                instance.SetInstanceShaderParameter("fade", fade);
+                instance.SetInstanceShaderParameter(ParamFade, fade);
                 if (!network && job.Decoded.Request.Kind == Kind.Block)
                 {
-                    instance.SetInstanceShaderParameter("merged_block", true);
+                    instance.SetInstanceShaderParameter(ParamMergedBlock, true);
                     job.BlockMeshInstances?.Add(instance);
                 }
                 if (!network && job.Decoded.Request.Kind == Kind.Cell && job.ExtrudedInstances is not null)

@@ -94,7 +94,7 @@ public sealed partial class AircraftVisual : Node3D
 
         void Walk(Node3D node, Transform3D parentXform)
         {
-            string nName = node.Name.ToString();
+            string nName = node.NameText();
             if (nName.StartsWith("PropDisc_", StringComparison.Ordinal)
                 || nName.StartsWith("Gear", StringComparison.Ordinal)
                 || nName.StartsWith("Needle", StringComparison.Ordinal)
@@ -177,7 +177,7 @@ public sealed partial class AircraftVisual : Node3D
             {
                 continue;
             }
-            if (!FleetExhaustAndPropModel.IsPropellerBladeNodeName(mi.Name))
+            if (!FleetExhaustAndPropModel.IsPropellerBladeNodeName(mi.NameText()))
             {
                 continue;
             }

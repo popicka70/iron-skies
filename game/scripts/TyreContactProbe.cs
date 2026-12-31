@@ -100,9 +100,10 @@ internal static class TyreContactProbe
             output.Add(instance);
         }
 
-        foreach (Node child in node.GetChildren())
+        int count = node.GetChildCount();
+        for (int i = 0; i < count; i++)
         {
-            CollectMeshes(child, output);
+            CollectMeshes(node.GetChild(i), output);
         }
     }
 

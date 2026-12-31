@@ -197,6 +197,7 @@ public sealed partial class OpticalFinishCompositorEffect : CompositorEffect
 
     public override void _RenderCallback(int effectCallbackType, RenderData renderData)
     {
+        FrameWrappers.Begin(renderData);
         if (!Enabled
             || _disposed
             || s_globalForceDisabled != 0

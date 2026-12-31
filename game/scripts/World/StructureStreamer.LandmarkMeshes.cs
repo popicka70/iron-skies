@@ -476,7 +476,7 @@ public sealed partial class StructureStreamer : Node3D
         MeshRelease.SetArray(arrays, Mesh.ArrayType.Normal, normals.ToArray());
         MeshRelease.SetArray(arrays, Mesh.ArrayType.Index, indices.ToArray());
         var arrayMesh = new ArrayMesh();
-        arrayMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        MeshRelease.AddSurface(arrayMesh, arrays);
         var instance = new MeshInstance3D
         {
             Name = "Skirt",
@@ -630,7 +630,7 @@ public sealed partial class StructureStreamer : Node3D
 
         for (int i = 0; i < prewarmMats.Count; i++)
         {
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            MeshRelease.AddSurface(mesh, arrays);
             mesh.SurfaceSetMaterial(i, prewarmMats[i]);
         }
 
@@ -806,7 +806,7 @@ public sealed partial class StructureStreamer : Node3D
         MeshRelease.SetArray(arrays, Mesh.ArrayType.TexUV2, mesh.Uv2.ToArray());
         MeshRelease.SetArray(arrays, Mesh.ArrayType.Color, mesh.Colors.ToArray());
         var arrayMesh = new ArrayMesh();
-        arrayMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        MeshRelease.AddSurface(arrayMesh, arrays);
         var instance = new MeshInstance3D
         {
             Name = name,
@@ -820,7 +820,7 @@ public sealed partial class StructureStreamer : Node3D
             VisibilityRangeEnd = rangeEnd,
             VisibilityRangeEndMargin = 200.0f,
         };
-        instance.SetInstanceShaderParameter("fade", fade);
+        instance.SetInstanceShaderParameter(ParamFade, fade);
         node.AddChild(instance);
         return instance;
     }

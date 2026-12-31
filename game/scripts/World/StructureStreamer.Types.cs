@@ -453,7 +453,6 @@ public sealed partial class StructureStreamer : Node3D
         public int[]?[]? FurnitureParentRecords { get; init; }
         public RoadsideBlockData? RoadsideBlock { get; init; }
         public RoadsideExclusionIndex? RoadsideCell { get; init; }
-        public NetworkPolishPlan? Polish { get; init; }
         public byte[]? GroundMaskMips { get; set; }
         public string? Error { get; init; }
     }

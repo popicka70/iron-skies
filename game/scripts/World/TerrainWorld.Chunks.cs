@@ -511,6 +511,9 @@ public sealed partial class TerrainWorld : Node3D
         ApplyChunkData(data);
     }
 
+    private static readonly StringName ParamRockChunkEnable = new("rock_chunk_enable");
+    private static readonly StringName ParamCurvature = new("curvature");
+
     private void ApplyChunkData(BuiltChunkData data)
     {
         Vector2I key = data.Key;
@@ -533,8 +536,8 @@ public sealed partial class TerrainWorld : Node3D
             chunk.Lod = lod;
             chunk.Node.MaterialOverride = chunkMaterial;
             chunk.Node.GIMode = GeometryInstance3D.GIModeEnum.Disabled;
-            chunk.Node.SetInstanceShaderParameter("rock_chunk_enable", hasRockPotential ? 1.0f : 0.0f);
-            chunk.Node.SetInstanceShaderParameter("curvature", chunkCurvature);
+            chunk.Node.SetInstanceShaderParameter(ParamRockChunkEnable, hasRockPotential ? 1.0f : 0.0f);
+            chunk.Node.SetInstanceShaderParameter(ParamCurvature, chunkCurvature);
             if (_lodDebug == 1)
                 SetChunkLodTint(chunk.Node, lod);
             chunk.Node.CastShadow = castShadow;
@@ -550,8 +553,8 @@ public sealed partial class TerrainWorld : Node3D
         node.CastShadow = castShadow;
         node.Position = new Vector3(0.0f, ChunkLiftMeters, 0.0f);
         node.Visible = true;
-        node.SetInstanceShaderParameter("rock_chunk_enable", hasRockPotential ? 1.0f : 0.0f);
-        node.SetInstanceShaderParameter("curvature", chunkCurvature);
+        node.SetInstanceShaderParameter(ParamRockChunkEnable, hasRockPotential ? 1.0f : 0.0f);
+        node.SetInstanceShaderParameter(ParamCurvature, chunkCurvature);
         if (node.GetParent() is null)
             AddChild(node);
         Globe?.Place(node, east + ChunkSizeMeters / 2.0, north + ChunkSizeMeters / 2.0,

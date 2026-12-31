@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
+using IronSkies.FlightModel.World;
 using FileAccess = Godot.FileAccess;
 
 namespace IronSkies.Game.World;
@@ -22,9 +23,10 @@ internal sealed class WaterwayData
     {
         private const int BinSize = 250;
         private const int BinsPerSide = TileSize / BinSize;
-        private readonly List<int>?[] _bins = new List<int>?[BinsPerSide * BinsPerSide];
-        /// <summary>Bounds per triangle, a hair wide, to skip most of a bin without touching vertices.</summary>
-        private readonly Bounds[] _bounds;
+        /// <summary>
+        /// Triangles by bin. Their bounds are a hair wide, to skip most of a bin without touching vertices.
+        /// </summary>
+        private readonly BucketTable<Bounds> _bins;
 
         private readonly record struct Bounds(float West, float East, float South, float North)
         {
@@ -44,23 +46,22 @@ internal sealed class WaterwayData
         {
             Vertices = vertices;
             Indices = indices;
-            _bounds = new Bounds[indices.Length / 3];
+            BucketTable<Bounds>.Builder bins = BucketTable<Bounds>.Builder.ForThisThread(0);
             for (int i = 0; i < indices.Length; i += 3)
             {
                 Vector3 a = vertices[indices[i]], b = vertices[indices[i + 1]],
                     c = vertices[indices[i + 2]];
                 const float slack = 0.01f;
-                _bounds[i / 3] = new Bounds(
+                var bounds = new Bounds(
                     Math.Min(a.X, Math.Min(b.X, c.X)) - slack, Math.Max(a.X, Math.Max(b.X, c.X)) + slack,
                     -Math.Max(a.Z, Math.Max(b.Z, c.Z)) - slack, -Math.Min(a.Z, Math.Min(b.Z, c.Z)) + slack);
                 int minX = Bin(Math.Min(a.X, Math.Min(b.X, c.X)) - MaxBankShoulder);
                 int maxX = Bin(Math.Max(a.X, Math.Max(b.X, c.X)) + MaxBankShoulder);
                 int minY = Bin(-Math.Max(a.Z, Math.Max(b.Z, c.Z)) - MaxBankShoulder);
                 int maxY = Bin(-Math.Min(a.Z, Math.Min(b.Z, c.Z)) + MaxBankShoulder);
-                for (int y = minY; y <= maxY; y++)
-                for (int x = minX; x <= maxX; x++)
-                    (_bins[y * BinsPerSide + x] ??= new List<int>()).Add(i);
+                bins.Add(bounds, minX, maxX, minY, maxY);
             }
+            _bins = bins.Build(BinsPerSide);
         }
 
         private static int Bin(double metres) =>
@@ -68,15 +69,13 @@ internal sealed class WaterwayData
 
         internal double SurfaceAt(double east, double north, ref double nearest)
         {
-            List<int>? list = _bins[Bin(north) * BinsPerSide + Bin(east)];
-            if (list is null)
-                return double.NaN;
             double height = double.NaN;
             double best = nearest;
-            foreach (int i in list)
+            foreach (int triangle in _bins.ItemsIn(Bin(north) * BinsPerSide + Bin(east)))
             {
-                if (_bounds[i / 3].DistanceSquared(east, north) > best)
+                if (_bins.Items[triangle].DistanceSquared(east, north) > best)
                     continue;
+                int i = triangle * 3;
                 Vector3 a = Vertices[Indices[i]], b = Vertices[Indices[i + 1]],
                     c = Vertices[Indices[i + 2]];
                 double dx = east - a.X, dn = north + a.Z;
@@ -123,11 +122,9 @@ internal sealed class WaterwayData
             for (int y = Bin(minNorth); y <= Bin(maxNorth); y++)
             for (int x = Bin(minEast); x <= Bin(maxEast); x++)
             {
-                if (_bins[y * BinsPerSide + x] is not { } list)
-                    continue;
-                foreach (int i in list)
+                foreach (int triangle in _bins.ItemsIn(y * BinsPerSide + x))
                 {
-                    Bounds b = _bounds[i / 3];
+                    Bounds b = _bins.Items[triangle];
                     if (b.West <= maxEast && b.East >= minEast && b.South <= maxNorth && b.North >= minNorth)
                         return true;
                 }
@@ -139,11 +136,9 @@ internal sealed class WaterwayData
         {
             if (east < 0.0 || east >= TileSize || north < 0.0 || north >= TileSize)
                 return false;
-            List<int>? list = _bins[Bin(north) * BinsPerSide + Bin(east)];
-            if (list is null)
-                return false;
-            foreach (int i in list)
+            foreach (int triangle in _bins.ItemsIn(Bin(north) * BinsPerSide + Bin(east)))
             {
+                int i = triangle * 3;
                 Vector3 a = Vertices[Indices[i]], b = Vertices[Indices[i + 1]],
                     c = Vertices[Indices[i + 2]];
                 double dx = east - a.X, dn = north + a.Z;

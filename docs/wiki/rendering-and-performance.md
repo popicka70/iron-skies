@@ -81,6 +81,7 @@ related_specs:
   - "0166"
   - "0167"
   - "0173"
+  - "0174"
 ---
 
 # Rendering, Frame Pacing & London High Budgets
@@ -115,6 +116,8 @@ Streaming, GPU Early-Z, shader material consolidation, and GC-elimination rules 
 - **Per-aircraft work multiplies by traffic and 240 Hz (spec 0111):** 10 us per aircraft and tick is about 0.5 ms of a 60 Hz frame with 14 aircraft. A globe-to-map conversion costs about 1 us, so test the cheap bound first (`IObstacleField.MayHitWithin`), and take no lock on the ground-height path.
 - **Large pictures go up in slices (`SlicedTexture.cs`, spec 0173):** the card waits for all uploads of a frame before it draws, so moving a 4096 x 4096 upload to a worker still leaves a frame of 20 ms. Create every texture above 4 MB that loads in flight with `SlicedTexture.Create` on a worker; on the main thread wait for it only through `SlicedTexture.Finish`.
 - **Ask before you read far ground (spec 0173):** `HeightAt` far from the aircraft reads an 8 km water tile or a height tile from disk (5-10 ms). New code that places something in the distance calls `GroundReadyNear` first and tries again later, or does the whole query on a worker. The tile caches drop what is unused the longest.
+- **Small objects and engine wrappers make the garbage collector stop the game (spec 0174):** only objects below 85 KB fill Gen0, so large vertex arrays do not matter, but one `List` per grid bucket does: use `BucketTable`. The pause grows with the C# wrappers that wait for their finalizer. In code that runs per frame or per streamed tile: parameter names are `static readonly StringName` (a string literal makes a new wrapper at each call), `using` for `Variant`, `Array` and `RefCounted` results, `MeshRelease.AddSurface` in place of `AddSurfaceFromArrays`, and each `_RenderCallback` begins with `FrameWrappers.Begin(renderData)`. Never dispose `renderData` in the callback itself: the effects of a frame share the wrapper. Read a node name once, with `NameText()`. Find the code with `tools/alloc_stacks.py`.
+- **Never `Mesh.GetFaces` in flight (spec 0174):** it waits for the GPU at each surface and builds a search tree, 27-38 ms for an aircraft. Take the surfaces from `MeshReadback` and do the geometry on a worker. Fly 45 s or longer online: the first aircraft of a new type often comes late.
 - **No first-call compile in flight (`JitWarmup.cs`, spec 0173):** all methods compile at launch, so `jit_ms` in a trace must stay near 0. Methods of generic types are the exception. A new effect still needs its shader in the prewarm: the trace log prints `PipelineCompilations...` when one compiles in flight.
 - **A long frame without a cause:** read the `[span]` lines in the log of a `--pacing-trace` run (every named main-thread step of 2 ms or more; wrap new steps in `PerfTrace.Span`), then look at `cpu_queue_ms` in the pacing trace. It is the time the main thread waited for a CPU core because other programs (builds, `opentrack`) held them. Never measure frame times while another session builds.
 - **Ground photorealism Milestone A (ADR-0025 / spec 0043):** `AtmosphericFogModel` (double-only core) starts clear aerial perspective at `<= 1.5 km` (`Curve = 1.55`, `SkyAffect = 0.12`, `AerialPerspective = 0.84`), `SkyAtmosphereModel.ComputeAmbientLight{Color,Energy}` lifts outdoor shadow fill when GI/SSIL is off, `Medium`/`High`/`Ultra` standardize on `AgX`, `terrain_common.gdshaderinc` runs 3-octave (`6.4/32/136.5 m` out to `5.5 km`, normals `3.2 km`) + `682.7 m` rotated midground macro breakup (`1.4–14 km`) + damp water banks, and `river.gdshader` removes the hard `0.10` shore alpha floor (`3608×2030` London `High` sideways `gpu50 = 6.67 ms`, `143.5 fps`, `0` Gen1/Gen2).
@@ -192,4 +195,5 @@ Streaming, GPU Early-Z, shader material consolidation, and GC-elimination rules 
 - London `High` (`--perf-trace` / telemetry) confirms zero stalls/hitches and `render-gpu p50 <= 4–5 ms`.
 - `tools/photoreal_review.sh capture <dir>` before and after any visible change (24 views, ~35 min on `Ultra`; `--set`, `--only`).
 - `tools/online_pacing_bench.sh <out-dir>` for the same online, over a good, a normal and a bad network.
+- `tools/alloc_stacks.py <run.nettrace> --csv <trace.csv>` names the code behind garbage collections; its header has the flags for the run.
 - `tools/pacing_bench.sh <out-dir>` (default matrix, `Ultra` and `High`, ~30 min) for anything that can change frame pacing; compare with `tools/pacing_report.py --table`.

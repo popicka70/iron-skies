@@ -163,7 +163,7 @@ public sealed partial class RiverNetwork : Node3D
         arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
 
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        MeshRelease.AddSurface(mesh, arrays);
 
         if (material is null)
         {
@@ -236,7 +236,7 @@ public sealed partial class RiverNetwork : Node3D
             var mesh = new ArrayMesh();
             var format = (Mesh.ArrayFormat)((ulong)Mesh.ArrayCustomFormat.RgbFloat
                 << (int)Mesh.ArrayFormat.FormatCustom1Shift);
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: format);
+            MeshRelease.AddSurface(mesh, arrays, format);
             var node = new MeshInstance3D
             {
                 Name = $"River_{key.X}_{key.Y}", Mesh = mesh, MaterialOverride = material,

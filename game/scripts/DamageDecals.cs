@@ -95,21 +95,21 @@ public sealed partial class DamageDecals : Node3D
         string aircraftId, Node3D model, AirframeDamageVisualModel.FractureBounds bounds, AirframeHitboxLayout? layout)
     {
         if (s_skinCache.TryGetValue(aircraftId, out Task<SkinData>? cached)) return cached;
-        var triangles = new List<float>(200_000);
-        CollectSkin(model, Transform3D.Identity, triangles);
-        float[] soup = triangles.ToArray();
-        Task<SkinData> work = Task.Run(() => MeasureSkin(aircraftId, soup, in bounds, layout));
+        var parts = new List<(MeshSurfaceData Surface, Transform3D Pose)>(64);
+        CollectSkin(model, Transform3D.Identity, parts);
+        Task<SkinData> work = Task.Run(() => MeasureSkin(aircraftId, parts, in bounds, layout));
         s_skinCache[aircraftId] = work;
         return work;
     }
 
     /// <summary>Pure geometry, no engine objects: safe on a worker. A failure costs the holes, not the game.</summary>
     private static SkinData MeasureSkin(
-        string aircraftId, float[] soup, in AirframeDamageVisualModel.FractureBounds bounds, AirframeHitboxLayout? layout)
+        string aircraftId, List<(MeshSurfaceData Surface, Transform3D Pose)> parts,
+        in AirframeDamageVisualModel.FractureBounds bounds, AirframeHitboxLayout? layout)
     {
         try
         {
-            return MeasureSkinCore(soup, in bounds, layout);
+            return MeasureSkinCore(TrianglesOf(parts), in bounds, layout);
         }
         catch (Exception e)
         {
@@ -139,30 +139,62 @@ public sealed partial class DamageDecals : Node3D
         return new SkinData(anchors, stubs);
     }
 
-    private static void CollectSkin(Node node, Transform3D parent, List<float> triangles)
+    /// <summary>
+    /// Lists the parts of the fixed skin. Not with <c>Mesh.GetFaces</c>: it waits for the GPU at each part and builds
+    /// a search tree, together 27 to 38 ms in the frame in which a new type joins. A preload has the surfaces already.
+    /// </summary>
+    private static void CollectSkin(Node node, Transform3D parent, List<(MeshSurfaceData Surface, Transform3D Pose)> parts)
     {
-        string name = node.Name.ToString();
+        string name = node.NameText();
         foreach (string token in s_notFixedSkin)
         {
             if (name.Contains(token, StringComparison.Ordinal)) return;
         }
 
         Transform3D pose = node is Node3D n3d ? parent * n3d.Transform : parent;
-        if (node is MeshInstance3D { Mesh: { } mesh })
+        if (node is MeshInstance3D { Mesh: ArrayMesh mesh })
         {
-            // Godot winds front faces clockwise; the sampler wants them counter-clockwise.
-            Vector3[] faces = mesh.GetFaces();
-            for (int i = 0; i + 2 < faces.Length; i += 3)
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
             {
-                Append(triangles, pose * faces[i]);
-                Append(triangles, pose * faces[i + 2]);
-                Append(triangles, pose * faces[i + 1]);
+                if (mesh.SurfaceGetPrimitiveType(s) == Mesh.PrimitiveType.Triangles)
+                {
+                    parts.Add((MeshReadback.Read(mesh, s), pose));
+                }
             }
         }
 
         int count = node.GetChildCount();
-        for (int i = 0; i < count; i++) CollectSkin(node.GetChild(i), pose, triangles);
+        for (int i = 0; i < count; i++) CollectSkin(node.GetChild(i), pose, parts);
     }
+
+    private static float[] TrianglesOf(List<(MeshSurfaceData Surface, Transform3D Pose)> parts)
+    {
+        var triangles = new List<float>(200_000);
+        foreach ((MeshSurfaceData surface, Transform3D pose) in parts)
+        {
+            Vector3[] vertices = surface.Vertices;
+            int[] indices = surface.Indices;
+            int corners = indices.Length > 0 ? indices.Length : vertices.Length;
+            // Rounded like GetFaces, so that the choice between equally good places stays the same.
+            Vector3 Corner(int i)
+            {
+                Vector3 v = vertices[indices.Length > 0 ? indices[i] : i];
+                return pose * new Vector3(Rounded(v.X), Rounded(v.Y), Rounded(v.Z));
+            }
+
+            for (int i = 0; i + 2 < corners; i += 3)
+            {
+                // Godot winds front faces clockwise; the sampler wants them counter-clockwise.
+                Append(triangles, Corner(i));
+                Append(triangles, Corner(i + 2));
+                Append(triangles, Corner(i + 1));
+            }
+        }
+
+        return triangles.ToArray();
+    }
+
+    private static float Rounded(float metres) => (float)Mathf.Snapped(metres, (double)0.0001f);
 
     private static void Append(List<float> triangles, Vector3 v)
     {

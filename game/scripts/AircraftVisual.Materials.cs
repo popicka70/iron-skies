@@ -359,7 +359,7 @@ public sealed partial class AircraftVisual : Node3D
 
     private void CollectExteriorPbrMeshes(Node node, Node3D lodRoot)
     {
-        string name = node.Name.ToString();
+        string name = node.NameText();
         if (IsExcludedDamageShaderSubtree(name))
         {
             return;

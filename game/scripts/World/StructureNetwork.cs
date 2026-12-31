@@ -193,7 +193,7 @@ public sealed class NetMesh
         MeshRelease.SetArray(arrays, Mesh.ArrayType.TexUV2, Uv2.ToArray());
         MeshRelease.SetArray(arrays, Mesh.ArrayType.Color, Colors.ToArray());
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        MeshRelease.AddSurface(mesh, arrays);
         return mesh;
     }
 }

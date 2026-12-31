@@ -806,7 +806,7 @@ public sealed partial class AircraftVisual : Node3D
     {
         if (node is Node3D n3d)
         {
-            string name = n3d.Name.ToString();
+            string name = n3d.NameText();
             if (name.StartsWith("Station_", StringComparison.Ordinal)
                 && name.EndsWith("_Root", StringComparison.Ordinal)
                 && name.Length > 13)
@@ -874,7 +874,7 @@ public sealed partial class AircraftVisual : Node3D
     {
         if (node is Node3D n3d)
         {
-            string name = n3d.Name.ToString();
+            string name = n3d.NameText();
             if (TryStripPrefix(name, "ExteriorTurretYaw_", out string yawId))
             {
                 GetOrCreateExteriorStationNodes(yawId).TurretYaws.Add(n3d);
@@ -908,14 +908,13 @@ public sealed partial class AircraftVisual : Node3D
         for (int i = 0; i < childCount; i++) WalkExteriorCrewNodes(node.GetChild(i));
     }
 
-    private bool IsProtectedCrewStationExteriorNode(MeshInstance3D mesh)
+    private bool IsProtectedCrewStationExteriorNode(MeshInstance3D mesh, string name)
     {
         if (_protectedCrewStationExteriorNodes.Contains(mesh))
         {
             return true;
         }
 
-        string name = mesh.Name.ToString();
         return name.StartsWith("ExteriorTurretYaw_", StringComparison.Ordinal)
             || name.StartsWith("ExteriorTurretPitch_", StringComparison.Ordinal)
             || name.StartsWith("ExteriorHideCap_", StringComparison.Ordinal)

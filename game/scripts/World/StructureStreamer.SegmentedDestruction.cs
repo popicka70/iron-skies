@@ -320,7 +320,7 @@ public sealed partial class StructureStreamer
                     VisibilityRangeEndMargin = 200.0f,
                     Visible = true,
                 };
-                dedicated.SetInstanceShaderParameter("fade", networkFade);
+                dedicated.SetInstanceShaderParameter(ParamFade, networkFade);
                 resident.Node.AddChild(dedicated);
                 resident.TrackedGeometries.Add(new TrackedGeometry(
                     dedicated, VisibilityGroup.CellNetwork, size, 0.0f,

@@ -15,6 +15,8 @@ public sealed partial class StructureStreamer : Node3D
     private const double EpicenterMinMatchRadiusM = 180.0;
     private const float BlockMaskBlendDurationSec = 1.2f;
 
+    private static readonly StringName ParamFade = new("fade");
+    private static readonly StringName ParamMergedBlock = new("merged_block");
     private static readonly StringName ParamHasPrevDamageMask = new("has_prev_damage_mask");
     private static readonly StringName ParamPrevBlockDamageMask = new("prev_block_damage_mask");
     private static readonly StringName ParamBlockDamageBlend = new("block_damage_blend");

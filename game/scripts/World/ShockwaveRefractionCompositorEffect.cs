@@ -230,6 +230,7 @@ public sealed partial class ShockwaveRefractionCompositorEffect : CompositorEffe
 
     public override void _RenderCallback(int effectCallbackType, RenderData renderData)
     {
+        FrameWrappers.Begin(renderData);
         if (!Enabled
             || _disposed
             || _useSpatialFallback
@@ -259,7 +260,7 @@ public sealed partial class ShockwaveRefractionCompositorEffect : CompositorEffe
 
         if (renderData is not RenderDataRD rdData
             || rdData.GetRenderSceneBuffers() is not RenderSceneBuffersRD sceneBuffers
-            || rdData.GetRenderSceneData() is not RenderSceneDataRD sceneData)
+            || FrameWrappers.SceneOf(rdData) is not { } sceneData)
         {
             return;
         }

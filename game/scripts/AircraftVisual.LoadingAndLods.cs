@@ -149,7 +149,7 @@ public sealed partial class AircraftVisual : Node3D
         {
             if (node.GetChild(i) is Node3D child)
             {
-                MergeNode(child, lodLevel, path + "/" + child.Name);
+                MergeNode(child, lodLevel, path + "/" + child.NameText());
             }
         }
 
@@ -170,7 +170,8 @@ public sealed partial class AircraftVisual : Node3D
 
             // Keep the animated contract nodes, tracked prop blades (so cuffs never merge
             // into visible spinner/hub meshes), and runtime prop discs separate.
-            if (HullSkinModel.ContractNodes.Contains(mesh.Name) || mesh == _twinSkin || _lightningCanopyFittings.Contains(mesh)
+            string name = mesh.NameText();
+            if (HullSkinModel.ContractNodes.Contains(name) || mesh == _twinSkin || _lightningCanopyFittings.Contains(mesh)
                 || _ar234NoseFittings.Contains(mesh) || _b26bHiddenFittings.Contains(mesh) || _ju88HiddenFittings.Contains(mesh)
                 || _he111HiddenFittings.Contains(mesh)
                 || IsHe111Cutaway(mesh) || _c47HiddenFittings.Contains(mesh) || IsC47Cutaway(mesh)
@@ -180,9 +181,9 @@ public sealed partial class AircraftVisual : Node3D
                 || _halifaxHiddenFittings.Contains(mesh) || IsHalifaxCutaway(mesh)
                 || _ju52HiddenFittings.Contains(mesh) || IsJu52Cutaway(mesh)
                 || IsBombBayCutaway(mesh)
-                || IsProtectedCrewStationExteriorNode(mesh)
+                || IsProtectedCrewStationExteriorNode(mesh, name)
                 || _propBladeNodeSet.Contains(mesh)
-                || mesh.Name.ToString().StartsWith("PropDisc_", StringComparison.Ordinal))
+                || name.StartsWith("PropDisc_", StringComparison.Ordinal))
             {
                 continue;
             }
@@ -540,7 +541,7 @@ public sealed partial class AircraftVisual : Node3D
         {
             foreach (Node child in _canopy?.GetParent().GetChildren() ?? [])
             {
-                string name = child.Name;
+                string name = child.NameText();
                 if (child is Node3D fitting && (name.StartsWith("CanopyFrame", StringComparison.Ordinal)
                     || name is "CanopyRailL" or "CanopyRailR" or "ExteriorGlass"))
                 {
@@ -708,7 +709,7 @@ public sealed partial class AircraftVisual : Node3D
             }
             else if (anySurfaceCanopyGlass
                 && string.Equals(_aircraftId, "spitfire-mk9", StringComparison.Ordinal)
-                && string.Equals(meshInstance.Name, "CanopyFrameLegacy", StringComparison.Ordinal))
+                && string.Equals(meshInstance.NameText(), "CanopyFrameLegacy", StringComparison.Ordinal))
             {
                 // Preserve exact Spitfire LF Mk IX legacy shadow-casting parity.
                 meshInstance.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
@@ -734,7 +735,7 @@ public sealed partial class AircraftVisual : Node3D
             }
             if (mesh.GetActiveMaterial(0) is Material material)
             {
-                _lodMaterials[mesh.Name] = material;
+                _lodMaterials[mesh.NameText()] = material;
                 if (material.ResourceName.Contains("airframe", StringComparison.OrdinalIgnoreCase))
                 {
                     _airframeMaterial = material;
@@ -765,7 +766,7 @@ public sealed partial class AircraftVisual : Node3D
                 var blades = new List<Node3D>();
                 foreach (Node child in prop.GetChildren())
                 {
-                    if (child is Node3D child3D && FleetExhaustAndPropModel.IsPropellerBladeNodeName(child3D.Name))
+                    if (child is Node3D child3D && FleetExhaustAndPropModel.IsPropellerBladeNodeName(child3D.NameText()))
                     {
                         blades.Add(child3D);
                         _propBladeNodeSet.Add(child3D);
@@ -823,7 +824,7 @@ public sealed partial class AircraftVisual : Node3D
             {
                 continue;
             }
-            Material? material = _lodMaterials.TryGetValue(mesh.Name, out Material? cached)
+            Material? material = _lodMaterials.TryGetValue(mesh.NameText(), out Material? cached)
                 ? cached : _airframeMaterial;
             if (material is not null)
             {
@@ -942,7 +943,7 @@ public sealed partial class AircraftVisual : Node3D
         {
             if (node is GeometryInstance3D instance)
             {
-                float end = FleetExhaustAndPropModel.ResolveLod0MeshVisibilityEndM(node.Name);
+                float end = FleetExhaustAndPropModel.ResolveLod0MeshVisibilityEndM(node.NameText());
                 ApplyLodRange(instance, 0.0f, end);
             }
         }

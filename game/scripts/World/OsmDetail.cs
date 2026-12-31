@@ -1334,7 +1334,7 @@ public sealed partial class OsmDetail : Node3D
             arrays[(int)Mesh.ArrayType.Vertex] = vertices;
             arrays[(int)Mesh.ArrayType.Normal] = normals;
             mesh = new ArrayMesh();
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            MeshRelease.AddSurface(mesh, arrays);
         }
         else
             mesh = tool.Commit();

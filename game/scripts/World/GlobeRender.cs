@@ -118,6 +118,8 @@ internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
         Apply(node, placement);
     }
 
+    private static readonly StringName ParamGlobeGrid = new("globe_grid");
+
     private void Apply(Node3D node, Placement p)
     {
         Frame local = p.Unit.Basis;
@@ -127,7 +129,7 @@ internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
             position -= basis * new Vector3((float)p.East, 0, (float)-p.North);
         node.GlobalTransform = new Transform3D(p.ModelBasis is { } model ? basis * model : basis, position);
         if (p.GridUv && node is MeshInstance3D mesh)
-            mesh.SetInstanceShaderParameter("globe_grid",
+            mesh.SetInstanceShaderParameter(ParamGlobeGrid,
                 new Vector3((float)(p.East - _east), (float)(_north - p.North), 1));
     }
 

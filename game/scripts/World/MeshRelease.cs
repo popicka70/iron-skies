@@ -26,6 +26,14 @@ internal static class MeshRelease
         }
     }
 
+    // The engine only reads these. Left out, the C# call creates both anew and leaves them to a finalizer.
+    private static readonly Godot.Collections.Array<Godot.Collections.Array> NoBlendShapes = [];
+    private static readonly Godot.Collections.Dictionary NoLods = [];
+
+    /// <summary>Adds one triangle surface from <paramref name="arrays"/>.</summary>
+    internal static void AddSurface(ArrayMesh mesh, Godot.Collections.Array arrays, Mesh.ArrayFormat flags = 0) =>
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, NoBlendShapes, NoLods, flags);
+
     /// <summary>Adds one triangle surface from raw buffers and drops their temporary native copies.</summary>
     internal static void AddRawSurface(ArrayMesh mesh, RenderingServer.ArrayFormat format,
         Variant vertexData, Variant attributeData, int vertexCount, Aabb bounds)

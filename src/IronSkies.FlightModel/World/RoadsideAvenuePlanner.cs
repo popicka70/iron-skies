@@ -71,9 +71,9 @@ public sealed class RoadsideExclusionIndex
     private readonly int _urbanCols;
     private readonly int _bucketCols;
     private readonly bool[] _urbanCells;
-    private readonly List<Aabb>?[] _buildingBuckets;
-    private readonly List<LineSeg>?[] _roadBuckets;
-    private readonly List<LineSeg>?[] _bridgeBuckets;
+    private readonly BucketTable<Aabb> _buildings;
+    private readonly BucketTable<LineSeg> _roads;
+    private readonly BucketTable<LineSeg> _bridges;
 
     private RoadsideExclusionIndex(
         double originEast,
@@ -82,9 +82,9 @@ public sealed class RoadsideExclusionIndex
         int urbanCols,
         int bucketCols,
         bool[] urbanCells,
-        List<Aabb>?[] buildingBuckets,
-        List<LineSeg>?[] roadBuckets,
-        List<LineSeg>?[] bridgeBuckets)
+        BucketTable<Aabb> buildings,
+        BucketTable<LineSeg> roads,
+        BucketTable<LineSeg> bridges)
     {
         _originEast = originEast;
         _originNorth = originNorth;
@@ -92,9 +92,9 @@ public sealed class RoadsideExclusionIndex
         _urbanCols = urbanCols;
         _bucketCols = bucketCols;
         _urbanCells = urbanCells;
-        _buildingBuckets = buildingBuckets;
-        _roadBuckets = roadBuckets;
-        _bridgeBuckets = bridgeBuckets;
+        _buildings = buildings;
+        _roads = roads;
+        _bridges = bridges;
     }
 
     public bool Contains(double east, double north) =>
@@ -115,15 +115,9 @@ public sealed class RoadsideExclusionIndex
 
     public bool IsNearBuilding(double east, double north)
     {
-        int idx = BucketIndex(east, north);
-        if (idx < 0 || _buildingBuckets[idx] is not { } list)
+        foreach (int item in _buildings.ItemsIn(BucketIndex(east, north)))
         {
-            return false;
-        }
-
-        for (int i = 0; i < list.Count; i++)
-        {
-            if (list[i].Contains(east, north))
+            if (_buildings.Items[item].Contains(east, north))
             {
                 return true;
             }
@@ -134,15 +128,9 @@ public sealed class RoadsideExclusionIndex
 
     public bool IsNearBridge(double east, double north)
     {
-        int idx = BucketIndex(east, north);
-        if (idx < 0 || _bridgeBuckets[idx] is not { } list)
+        foreach (int item in _bridges.ItemsIn(BucketIndex(east, north)))
         {
-            return false;
-        }
-
-        for (int i = 0; i < list.Count; i++)
-        {
-            LineSeg s = list[i];
+            ref readonly LineSeg s = ref _bridges.Items[item];
             if (DistanceSquaredToSegment(east, north, s.Ax, s.Ay, s.Bx, s.By) <= s.ClearanceSq)
             {
                 return true;
@@ -154,15 +142,9 @@ public sealed class RoadsideExclusionIndex
 
     public bool IsOnRoadOrRail(double east, double north, int excludedLineIndex = -1)
     {
-        int idx = BucketIndex(east, north);
-        if (idx < 0 || _roadBuckets[idx] is not { } list)
+        foreach (int item in _roads.ItemsIn(BucketIndex(east, north)))
         {
-            return false;
-        }
-
-        for (int i = 0; i < list.Count; i++)
-        {
-            LineSeg s = list[i];
+            ref readonly LineSeg s = ref _roads.Items[item];
             if (s.LineIndex == excludedLineIndex)
             {
                 continue;
@@ -210,9 +192,9 @@ public sealed class RoadsideExclusionIndex
         int bucketCols = System.Math.Max(1, (int)System.Math.Ceiling(tileSize / BucketSizeMeters));
         var urbanCounts = new int[urbanCols * urbanCols];
         var urbanCells = new bool[urbanCols * urbanCols];
-        var buildingBuckets = new List<Aabb>?[bucketCols * bucketCols];
-        var roadBuckets = new List<LineSeg>?[bucketCols * bucketCols];
-        var bridgeBuckets = new List<LineSeg>?[bucketCols * bucketCols];
+        BucketTable<Aabb>.Builder buildings = BucketTable<Aabb>.Builder.ForThisThread(0);
+        BucketTable<LineSeg>.Builder roads = BucketTable<LineSeg>.Builder.ForThisThread(0);
+        BucketTable<LineSeg>.Builder bridges = BucketTable<LineSeg>.Builder.ForThisThread(1);
 
         foreach (StructureCell.Record rec in data.Records)
         {
@@ -223,7 +205,7 @@ public sealed class RoadsideExclusionIndex
             var box = new Aabb(
                 (float)(e - halfSpan), (float)(n - halfSpan),
                 (float)(e + halfSpan), (float)(n + halfSpan));
-            AddAabb(buildingBuckets, originEast, originNorth, bucketCols, box);
+            AddAabb(buildings, originEast, originNorth, bucketCols, box);
             CountUrban(urbanCounts, originEast, originNorth, urbanCols, e, n);
         }
 
@@ -251,7 +233,7 @@ public sealed class RoadsideExclusionIndex
             var box = new Aabb(
                 (float)(minE - buildingClearanceMeters), (float)(minN - buildingClearanceMeters),
                 (float)(maxE + buildingClearanceMeters), (float)(maxN + buildingClearanceMeters));
-            AddAabb(buildingBuckets, originEast, originNorth, bucketCols, box);
+            AddAabb(buildings, originEast, originNorth, bucketCols, box);
             CountUrban(urbanCounts, originEast, originNorth, urbanCols,
                 0.5 * (minE + maxE), 0.5 * (minN + maxN));
         }
@@ -311,11 +293,11 @@ public sealed class RoadsideExclusionIndex
                     continue;
                 }
 
-                AddSegment(roadBuckets, originEast, originNorth, bucketCols,
+                AddSegment(roads, originEast, originNorth, bucketCols,
                     new LineSeg(ax, ay, bx, by, roadClearance, lineIdx), roadClearance);
                 if (isBridge)
                 {
-                    AddSegment(bridgeBuckets, originEast, originNorth, bucketCols,
+                    AddSegment(bridges, originEast, originNorth, bucketCols,
                         new LineSeg(ax, ay, bx, by, bridgeClearanceMeters, lineIdx), bridgeClearanceMeters);
                 }
             }
@@ -323,7 +305,7 @@ public sealed class RoadsideExclusionIndex
 
         return new RoadsideExclusionIndex(
             originEast, originNorth, tileSize, urbanCols, bucketCols,
-            urbanCells, buildingBuckets, roadBuckets, bridgeBuckets);
+            urbanCells, buildings.Build(bucketCols), roads.Build(bucketCols), bridges.Build(bucketCols));
     }
 
     private static void CountUrban(
@@ -338,24 +320,17 @@ public sealed class RoadsideExclusionIndex
     }
 
     private static void AddAabb(
-        List<Aabb>?[] buckets, double originEast, double originNorth, int bucketCols, in Aabb box)
+        BucketTable<Aabb>.Builder buckets, double originEast, double originNorth, int bucketCols, in Aabb box)
     {
         int x0 = System.Math.Clamp((int)System.Math.Floor((box.MinE - originEast) / BucketSizeMeters), 0, bucketCols - 1);
         int x1 = System.Math.Clamp((int)System.Math.Floor((box.MaxE - originEast) / BucketSizeMeters), 0, bucketCols - 1);
         int y0 = System.Math.Clamp((int)System.Math.Floor((box.MinN - originNorth) / BucketSizeMeters), 0, bucketCols - 1);
         int y1 = System.Math.Clamp((int)System.Math.Floor((box.MaxN - originNorth) / BucketSizeMeters), 0, bucketCols - 1);
-        for (int y = y0; y <= y1; y++)
-        {
-            for (int x = x0; x <= x1; x++)
-            {
-                int idx = y * bucketCols + x;
-                (buckets[idx] ??= new List<Aabb>(4)).Add(box);
-            }
-        }
+        buckets.Add(box, x0, x1, y0, y1);
     }
 
     private static void AddSegment(
-        List<LineSeg>?[] buckets, double originEast, double originNorth, int bucketCols,
+        BucketTable<LineSeg>.Builder buckets, double originEast, double originNorth, int bucketCols,
         in LineSeg seg, double pad)
     {
         double minE = System.Math.Min(seg.Ax, seg.Bx) - pad;
@@ -366,14 +341,7 @@ public sealed class RoadsideExclusionIndex
         int x1 = System.Math.Clamp((int)System.Math.Floor((maxE - originEast) / BucketSizeMeters), 0, bucketCols - 1);
         int y0 = System.Math.Clamp((int)System.Math.Floor((minN - originNorth) / BucketSizeMeters), 0, bucketCols - 1);
         int y1 = System.Math.Clamp((int)System.Math.Floor((maxN - originNorth) / BucketSizeMeters), 0, bucketCols - 1);
-        for (int y = y0; y <= y1; y++)
-        {
-            for (int x = x0; x <= x1; x++)
-            {
-                int idx = y * bucketCols + x;
-                (buckets[idx] ??= new List<LineSeg>(4)).Add(seg);
-            }
-        }
+        buckets.Add(seg, x0, x1, y0, y1);
     }
 
     internal static double DistanceSquaredToSegment(
@@ -429,6 +397,9 @@ public static class RoadsideAvenuePlanner
     public const byte KindBroadleaf = 1;
     public const byte KindHedgerow = 2;
 
+    [ThreadStatic]
+    private static List<RoadsideTreeCandidate>? t_candidates;
+
     private enum AvenueMode : byte
     {
         None = 0,
@@ -473,7 +444,8 @@ public static class RoadsideAvenuePlanner
             urbanCellThreshold: 6,
             urbanNeighborhoodThreshold: 22);
 
-        var candidates = new List<RoadsideTreeCandidate>(256);
+        List<RoadsideTreeCandidate> candidates = t_candidates ??= new List<RoadsideTreeCandidate>(1024);
+        candidates.Clear();
         var segments = new List<(double Ax, double Ay, double Bx, double By, double StartAlong, double Length)>(32);
 
         for (int lineIdx = 0; lineIdx < data.Lines.Length; lineIdx++)

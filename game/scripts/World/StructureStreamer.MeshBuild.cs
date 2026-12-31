@@ -851,7 +851,7 @@ public sealed partial class StructureStreamer : Node3D
                     VisibilityRangeEnd = rangeEnd,
                     VisibilityRangeEndMargin = 200.0f,
                 };
-                instance.SetInstanceShaderParameter("fade", fade);
+                instance.SetInstanceShaderParameter(ParamFade, fade);
                 node.AddChild(instance);
                 job.TrackedGeometries.Add(new TrackedGeometry(
                     instance, buildingGroup, size, roofBeginHalfDiag,

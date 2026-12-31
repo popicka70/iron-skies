@@ -9,6 +9,8 @@ namespace IronSkies.Game;
 /// <summary>Render-only sensors and material bindings for the Tempest V Gyro Gunsight fit.</summary>
 internal sealed class TempestCockpit : IShowcaseHeroCockpit
 {
+    private static readonly StringName HorizonPitchParam = "pitch";
+    private static readonly StringName HorizonRollParam = "roll";
     private static readonly double[] AirspeedMarks = [40, 80, 120, 160, 200, 240, 280, 320, 360, 400, 440, 480];
     private static readonly float[] AirspeedAngles = [-144, -129, -110, -82, -51, -19, 13, 44, 75, 103, 128, 150];
     private const double FeetPerMeter = 3.280839895;
@@ -254,8 +256,8 @@ internal sealed class TempestCockpit : IShowcaseHeroCockpit
             SetAngle("CompassCard", -heading);
             float pitch = Mathf.Asin(Mathf.Clamp(-basis.Z.Y, -1, 1));
             float roll = Mathf.Atan2(-basis.X.Y, basis.Y.Y);
-            _horizon.SetShaderParameter("pitch", Mathf.Clamp(pitch * 1.35f, -0.8f, 0.8f));
-            _horizon.SetShaderParameter("roll", roll);
+            _horizon.SetShaderParameter(HorizonPitchParam, Mathf.Clamp(pitch * 1.35f, -0.8f, 0.8f));
+            _horizon.SetShaderParameter(HorizonRollParam, roll);
             SetAngle("NeedleTurn", Linear(sim.State.AngularVelocityBody.Z, -0.10472, 0.10472, -45, 45));
 
             // Sideslip angle is only a proxy for a ball's lateral specific force.

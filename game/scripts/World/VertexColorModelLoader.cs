@@ -199,7 +199,7 @@ internal static class VertexColorModelLoader
         }
 
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        MeshRelease.AddSurface(mesh, arrays);
         return new Model(mesh, data.Roughness, data.Metallic);
     }
 }
