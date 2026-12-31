@@ -41,16 +41,18 @@ void vertex() {
 	float meters_per_px = (2.0 * w_clip) / (proj_y * max(1.0, VIEWPORT_SIZE.y));
 	float ref_scale = max(1.0, VIEWPORT_SIZE.y / 1080.0);
 	float dist_m = max(1.0, -end_view.z);
-	float dist_taper = mix(1.0, 0.48, smoothstep(120.0, 600.0, dist_m));
+	// Hold full cockpit readability through the 0-220 m close zone and taper smoothly to 0.68x
+	// at 900 m so mid/far-range deflection bursts remain crisp glowing needles rather than 1-px dust.
+	float dist_taper = mix(1.0, 0.68, smoothstep(220.0, 900.0, dist_m));
 
 	float px_min = max(0.5, INSTANCE_CUSTOM.r);
 	float halo_mult = clamp(INSTANCE_CUSTOM.b, 0.5, 3.2);
 	float core_width = max(world_width, px_min * dist_taper * ref_scale * meters_per_px);
-	// Tight optical halo envelope preserves sleek needle proportions and strong caliber separation.
-	float ribbon_width = core_width * (1.22 + 0.24 * halo_mult);
+	// Optical halo envelope preserves sleek needle proportions and strong caliber separation.
+	float ribbon_width = core_width * (1.22 + 0.22 * halo_mult);
 
-	// Modest end-on axial capsule keeps cockpit fire readable as crisp darts without distant balls.
-	float axial_pad = ribbon_width * mix(0.48, 0.06, smoothstep(0.0, 0.35, foreshorten));
+	// Modest end-on axial elongation keeps boreline cockpit fire crisp without fat teardrop blobs.
+	float axial_pad = ribbon_width * mix(0.62, 0.08, smoothstep(0.0, 0.30, foreshorten));
 	vec3 final_view = end_view
 		+ along_dir * ((UV.x - 0.5) * 2.0 * axial_pad)
 		+ right_dir * (VERTEX.x * ribbon_width);
@@ -66,11 +68,11 @@ void fragment() {
 	float hdr_mult = max(0.05, v_custom.g);
 	float phase = v_custom.a;
 
-	// Sleek needle silhouette: rounded burning head tapering cleanly into an incandescent tail.
-	float nose_len = mix(0.10, 0.22, end_on);
+	// Sleek burning comet needle: crisp rounded tip tapering gracefully into a fiery tail.
+	float nose_len = mix(0.07, 0.16, end_on);
 	float nose_t = clamp(along / max(0.02, nose_len), 0.0, 1.0);
 	float nose_round = sqrt(nose_t * (2.0 - nose_t));
-	float tail_taper = mix(1.0, 0.28, smoothstep(nose_len * 0.70, 1.0, along));
+	float tail_taper = mix(1.0, 0.26, smoothstep(0.14, 1.0, along));
 	float half_w = max(0.01, nose_round * tail_taper);
 
 	float dist_norm = across / half_w;
@@ -78,27 +80,34 @@ void fragment() {
 		discard;
 	}
 
-	float along_env = smoothstep(0.0, mix(0.035, 0.14, end_on), along)
-		* smoothstep(1.0, mix(0.06, 0.16, end_on), along);
+	// Hold luminous streak body down the bolt while tapering smoothly to a sharp glowing tip/tail.
+	float head_in = smoothstep(0.0, mix(0.022, 0.08, end_on), along);
+	float tail_out = smoothstep(1.0, mix(0.12, 0.24, end_on), along);
+	float along_env = head_in * tail_out;
 
-	// Crisp incandescent core + saturated chromatic halo readable against bright blue daylight sky.
-	float core = exp(-dist_norm * dist_norm * 4.2) * smoothstep(0.90, 0.04, along) * along_env;
-	float halo = pow(1.0 - dist_norm, 1.85) * along_env;
+	// Smooth optical profile: intense pinpoint filament inside a vividly saturated chromatic glow.
+	// Zero hard flat cutout edge (prevents cartoonish candy-corn teardrops while blocking sky washout).
+	float core = exp(-dist_norm * dist_norm * 6.8) * smoothstep(0.92, 0.10, along) * head_in;
+	float glow = exp(-dist_norm * dist_norm * 2.1) * along_env;
+	float halo = pow(1.0 - dist_norm, 1.55) * along_env;
 
 	float spark = 0.94 + 0.06 * sin(along * 26.0 + phase * 6.2831853);
-	float alpha = clamp((core * 1.00 + halo * 0.76) * spark * v_color.a, 0.0, 0.98);
+	float alpha = clamp((core * 0.95 + glow * 0.88 + halo * 0.28) * spark * v_color.a, 0.0, 0.98);
 	if (alpha <= 0.004) {
 		discard;
 	}
 
-	// Keep linear HDR in AgX's vivid chromatic range so red stays crimson and orange stays amber
-	// instead of washing out to peach/cream; add subtle warm lift only at the pinpoint core center.
-	float hot_core = smoothstep(0.55, 0.98, core) * smoothstep(0.95, 2.60, hdr_mult);
-	vec3 halo_col = v_color.rgb * (1.06 * hdr_mult);
-	vec3 core_tint = mix(v_color.rgb * 1.18, v_color.rgb * 1.10 + vec3(0.18, 0.09, 0.01), hot_core);
-	vec3 core_col = core_tint * (1.28 * hdr_mult);
+	// Two-zone AgX-resilient HDR color:
+	// - Saturated chromatic fire glow (0.82 * hdr_mult) carries pure crimson, amber, gold, and
+	//   emerald hues cleanly against pale horizon haze and bright clouds.
+	// - Pinpoint incandescent center filament (1.36 * hdr_mult) adds crisp luminance pop & bloom
+	//   only along the narrow spine so tracers read as fiery light rather than opaque cream blobs.
+	float hot_core = smoothstep(0.52, 0.96, core) * smoothstep(0.95, 2.80, hdr_mult);
+	vec3 halo_col = v_color.rgb * (0.82 * hdr_mult);
+	vec3 core_tint = mix(v_color.rgb * 1.12, v_color.rgb * 0.98 + vec3(0.32, 0.24, 0.09), hot_core);
+	vec3 core_col = core_tint * (1.36 * hdr_mult);
 
-	float core_weight = clamp(core / max(0.02, core + halo * 0.52), 0.0, 1.0);
+	float core_weight = smoothstep(0.24, 0.86, core);
 	ALBEDO = mix(halo_col, core_col, core_weight);
 	ALPHA = alpha;
 }

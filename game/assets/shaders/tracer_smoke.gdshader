@@ -31,17 +31,19 @@ void vertex() {
 	vec3 along_dir = foreshorten > 1e-4 ? (seg_screen / foreshorten) : vec3(0.0, 1.0, 0.0);
 	vec3 right_dir = normalize(cross(along_dir, view_dir));
 
-	// 1080p-normalized screen-space floor matching tracer_streak.gdshader.
+	// 1080p-normalized screen-space floor matching tracer_streak.gdshader with gentle far taper.
 	vec4 clip_pos = PROJECTION_MATRIX * vec4(end_view, 1.0);
 	float w_clip = max(0.05, clip_pos.w);
 	float proj_y = max(0.25, abs(PROJECTION_MATRIX[1][1]));
 	float meters_per_px = (2.0 * w_clip) / (proj_y * max(1.0, VIEWPORT_SIZE.y));
 	float ref_scale = max(1.0, VIEWPORT_SIZE.y / 1080.0);
+	float dist_m = max(1.0, -end_view.z);
+	float dist_taper = mix(1.0, 0.65, smoothstep(200.0, 900.0, dist_m));
 
 	float px_min = max(0.6, INSTANCE_CUSTOM.r);
 	// Ribbon expands gently as smoke disperses from head (UV.x = 0) to tail (UV.x = 1).
 	float disperse = mix(0.85, 1.55, UV.x);
-	float target_width = max(world_width * disperse, px_min * ref_scale * meters_per_px);
+	float target_width = max(world_width * disperse, px_min * dist_taper * ref_scale * meters_per_px);
 
 	float axial_pad = target_width * mix(0.75, 0.10, smoothstep(0.0, 0.35, foreshorten));
 	VERTEX = end_view
@@ -59,20 +61,23 @@ void fragment() {
 	float along = UV.x;
 	float across = abs(UV.y - 0.5) * 2.0;
 	float edge = smoothstep(1.0, 0.14, across);
-	float tail_dissolve = smoothstep(1.0, 0.08, along) * smoothstep(0.0, 0.04, along);
-	float puff = 0.78 + 0.22 * sin(along * 20.0 + v_custom.b * 6.2831853);
+	float tail_dissolve = smoothstep(1.0, 0.14, along) * smoothstep(0.0, 0.03, along);
+	float puff = 0.80 + 0.20 * sin(along * 20.0 + v_custom.b * 6.2831853);
 
 	float night = clamp(night_factor, 0.0, 1.0);
-	float alpha = clamp(edge * tail_dissolve * puff * v_custom.a, 0.0, mix(0.34, 0.10, night));
+	float alpha = clamp(edge * tail_dissolve * puff * v_custom.a, 0.0, mix(0.48, 0.08, night));
 	if (alpha <= 0.004) {
 		discard;
 	}
 
-	// Sun-lit grey-white wisps in daylight; dim dark silhouette at night (never glowing grey at midnight).
-	vec3 sun_term = sun_color * clamp(sun_energy / 1.4, 0.15, 1.10) * mix(1.0, 0.18, night);
-	vec3 sky_term = sky_horizon * mix(0.48, 0.12, night);
-	vec3 lit_col = vec3(0.88, 0.87, 0.84) * (sun_term * 0.78 + sky_term * 0.55);
-	vec3 shadow_col = vec3(0.42, 0.44, 0.48) * (mix(0.55, 0.12, night) + sky_term * 0.65);
-	ALBEDO = mix(shadow_col, lit_col, smoothstep(0.15, 0.85, v_sun_lit));
+	// Sun-lit pyrotechnic smoke with a slightly denser shadowed underside so daylight trails
+	// remain readable against both dark terrain/blue sky and bright pale horizon/clouds;
+	// dim dark silhouette at night (never glowing grey at midnight).
+	vec3 sun_term = sun_color * clamp(sun_energy / 1.4, 0.15, 1.10) * mix(1.0, 0.16, night);
+	vec3 sky_term = sky_horizon * mix(0.44, 0.10, night);
+	vec3 lit_col = vec3(0.84, 0.83, 0.80) * (sun_term * 0.74 + sky_term * 0.50);
+	vec3 shadow_col = vec3(0.28, 0.31, 0.36) * (mix(0.50, 0.10, night) + sky_term * 0.58);
+	float core_shade = mix(1.0, 0.82, smoothstep(0.65, 0.0, across) * (1.0 - night));
+	ALBEDO = mix(shadow_col, lit_col, smoothstep(0.18, 0.85, v_sun_lit)) * core_shade;
 	ALPHA = alpha;
 }
