@@ -66,10 +66,58 @@ public sealed class CrewStationControlModelTests
                 CrewStationRole.Pilot, bombsightInteractive: false, pointerOverSchematic: false));
         }
 
-        // Once LMB is released, normal pilot mouse fire resumes cleanly.
+        // Even after releasing LMB, pilot forward weapons NEVER fire on mouse click (ADR-0071 / Spec 0170);
+        // LMB outside gunner positions is reserved exclusively for clickable UI.
         model.UpdatePointerButtonState(lmbCurrentlyDown: false);
-        Assert.True(model.CanFirePilotMouseWeapons(
+        Assert.False(model.IsMouseFireLatched);
+        Assert.False(model.CanFirePilotMouseWeapons(
             CrewStationRole.Pilot, bombsightInteractive: false, pointerOverSchematic: false));
+        Assert.True(model.CanFirePilotKeyboardWeapons(CrewStationRole.Pilot));
+    }
+
+    [Fact]
+    public void NonGunnerRoles_NeverFireWeaponsOnLeftClick_WhileKeyboardAndRmbCameraLookWork()
+    {
+        var model = new CrewStationControlModel();
+        model.UpdatePointerButtonState(lmbCurrentlyDown: false);
+
+        foreach (CrewStationRole role in Enum.GetValues<CrewStationRole>())
+        {
+            Assert.False(model.CanFirePilotMouseWeapons(
+                role, bombsightInteractive: false, pointerOverSchematic: false));
+            Assert.False(model.CanFirePilotMouseWeapons(
+                role, bombsightInteractive: true, pointerOverSchematic: false));
+            Assert.False(model.CanFirePilotMouseWeapons(
+                role, bombsightInteractive: false, pointerOverSchematic: true));
+        }
+
+        // Pilot keeps visible cursor for UI until RMB is held for camera look/orbit.
+        Assert.False(model.ShouldCaptureMouse(
+            CrewStationRole.Pilot, uiModalOpen: false, fullScreenBombsightActive: false,
+            bombsightRmbPanning: false, rmbHeld: false, mmbHeld: false));
+        Assert.True(model.ShouldCaptureMouse(
+            CrewStationRole.Pilot, uiModalOpen: false, fullScreenBombsightActive: false,
+            bombsightRmbPanning: false, rmbHeld: true, mmbHeld: false));
+        Assert.True(model.CanFirePilotKeyboardWeapons(CrewStationRole.Pilot));
+
+        // Modal Large Map keeps cursor visible and inhibits gunner firing even in WeaponControl.
+        model.OnStationEntered(CrewStationRole.Gunner, fromSchematicClick: false);
+        Assert.False(model.ShouldCaptureMouse(
+            CrewStationRole.Gunner, uiModalOpen: true, fullScreenBombsightActive: false,
+            bombsightRmbPanning: false, rmbHeld: false, mmbHeld: false));
+        Assert.False(model.CanFireGunnerMouseWeapons(
+            CrewStationRole.Gunner, pointerOverSchematic: false, mouseCaptured: true, uiModalOpen: true));
+        Assert.False(model.CanFireGunnerKeyboardWeapons(CrewStationRole.Gunner, uiModalOpen: true));
+        Assert.False(model.CanAdsGunner(CrewStationRole.Gunner, uiModalOpen: true));
+
+        // Closing Large Map while LMB is still held latches gunner fire until button release.
+        model.OnUiOverlayClosed(lmbCurrentlyDown: true);
+        Assert.True(model.IsMouseFireLatched);
+        Assert.False(model.CanFireGunnerMouseWeapons(
+            CrewStationRole.Gunner, pointerOverSchematic: false, mouseCaptured: true, uiModalOpen: false));
+        model.UpdatePointerButtonState(lmbCurrentlyDown: false);
+        Assert.True(model.CanFireGunnerMouseWeapons(
+            CrewStationRole.Gunner, pointerOverSchematic: false, mouseCaptured: true, uiModalOpen: false));
     }
 
     [Fact]

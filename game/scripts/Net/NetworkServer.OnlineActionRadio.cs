@@ -97,17 +97,11 @@ public sealed partial class NetworkServer
         _onlineActionRadioDirector?.NotifyCoalitionRadioDelivered(coalitionId);
     }
 
-    private bool IsPeerAirborneForRelativeGci(long peerId, out double latDeg, out double lonDeg)
+    private bool IsPeerSpawnedForRelativeGci(long peerId, out double latDeg, out double lonDeg)
     {
         latDeg = 0.0;
         lonDeg = 0.0;
         if (!_players.TryGetValue(peerId, out ServerPlayer? player) || player.Sim.Destroyed || player.Sim.Health <= 0.0)
-            return false;
-
-        bool airGateSpawn = _onlineLobbyPeers.TryGetValue(peerId, out OnlineLobbyPeer? lobby) && lobby.AirborneSpawn;
-        double aglM = ComputePlayerAglMeters(player);
-        double speedMs = player.Sim.State.VelocityEnu.Length;
-        if (!airGateSpawn && aglM < OnlineActionRadioDirector.MinAirborneAglMeters && speedMs < OnlineActionRadioDirector.MinAirborneSpeedMs)
             return false;
 
         GetPlayerGeodetic(player, out latDeg, out lonDeg);

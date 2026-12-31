@@ -427,7 +427,7 @@ public partial class Main : Node3D
             _hud.Visible = HudMessagePolicy.ShouldShowLegacyTelemetryText(_hudVisible, _debugHudTextVisible);
             _keyLegend.Visible = _hudVisible && _cameraMode == CameraMode.Cockpit;
             UpdateEnginePanelVisibility();
-            Input.MouseMode = Input.MouseModeEnum.Captured;
+            SyncMouseModeForActiveView();
         }
     }
 

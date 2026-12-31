@@ -322,7 +322,7 @@ public sealed class OnlineActionRadioDirector
                 ref readonly GciDetectedRaid r = ref _raidsScratch[bestRaidIdx];
                 OnlineGciDirector.ComputePlayerRelativeBearingAndRange(
                     pilot.Lat, pilot.Lon, r.CentroidLat, r.CentroidLon, 5, 1, out ushort brg, out ushort rng);
-                string sectorId = ResolveNearestSectorId(r.CentroidLat, r.CentroidLon, r.SectorId);
+                string sectorId = ResolveNearestSectorId(r.CentroidLat, r.CentroidLon, r.SectorId, keepAirfieldId: false);
                 broadcast = new OnlineGciBroadcast(
                     pilot.CoalitionId,
                     r.HasBombers ? OnlineGciCalloutKind.BomberRaid : OnlineGciCalloutKind.ActionVector,
@@ -373,7 +373,7 @@ public sealed class OnlineActionRadioDirector
         byte size = (byte)(nearbyCount > 255 ? 255 : nearbyCount);
         OnlineGciDirector.ComputePlayerRelativeBearingAndRange(
             pilot.Lat, pilot.Lon, target.Lat, target.Lon, 15, 5, out ushort obsBrg, out ushort obsRng);
-        string sec = ResolveNearestSectorId(target.Lat, target.Lon, string.Empty);
+        string sec = ResolveNearestSectorId(target.Lat, target.Lon, string.Empty, keepAirfieldId: false);
         broadcast = new OnlineGciBroadcast(
             pilot.CoalitionId,
             anyBomber ? OnlineGciCalloutKind.BomberRaid : OnlineGciCalloutKind.ActionVector,
@@ -414,7 +414,9 @@ public sealed class OnlineActionRadioDirector
         ref readonly ActionRadioObjectiveCandidate picked = ref objectives[bestIdx];
         OnlineGciDirector.ComputePlayerRelativeBearingAndRange(
             pilot.Lat, pilot.Lon, picked.Lat, picked.Lon, 5, 1, out ushort brg, out ushort rng);
-        string sectorId = ResolveNearestSectorId(picked.Lat, picked.Lon, picked.SectorId);
+        string sectorId = ResolveNearestSectorId(
+            picked.Lat, picked.Lon, picked.SectorId,
+            keepAirfieldId: desiredKind == OnlineGciCalloutKind.SupplyVector);
         broadcast = new OnlineGciBroadcast(
             pilot.CoalitionId,
             desiredKind,
@@ -480,11 +482,10 @@ public sealed class OnlineActionRadioDirector
         return false;
     }
 
-    private string ResolveNearestSectorId(double lat, double lon, string preferredSectorId)
+    private string ResolveNearestSectorId(double lat, double lon, string preferredSectorId, bool keepAirfieldId)
     {
-        if (!string.IsNullOrWhiteSpace(preferredSectorId)
-            && (_operation.FindSectorIndex(preferredSectorId) >= 0
-                || _operation.FindAirfieldIndex(preferredSectorId) >= 0))
+        if (keepAirfieldId && !string.IsNullOrWhiteSpace(preferredSectorId)
+            && _operation.FindAirfieldIndex(preferredSectorId) >= 0)
             return preferredSectorId;
         if (_operation.Sectors.Length == 0) return preferredSectorId ?? string.Empty;
 

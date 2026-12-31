@@ -313,14 +313,18 @@ public partial class Main : Node3D
             }
             _prevGunnerReloadKey = reloadKey;
 
-            bool pointerOverSchematic = IsPointerOverCrewSchematic();
+            bool pointerOverSchematic = IsPointerOverCrewSchematic()
+                || (_kneeboardPanel is { IsPointerOverPanel: true });
+            bool uiModalOpen = _kneeboardPanel is { IsLargeOpen: true }
+                || (_inGameMenu is { IsOpen: true })
+                || (_sortieDebriefPanel is { IsOpen: true });
             bool mouseCaptured = Input.MouseMode == Input.MouseModeEnum.Captured;
             bool canMouseFire = _crewControl.CanFireGunnerMouseWeapons(
-                CrewStationRole.Gunner, pointerOverSchematic, mouseCaptured);
-            bool canKeyFire = _crewControl.CanFireGunnerKeyboardWeapons(CrewStationRole.Gunner);
+                CrewStationRole.Gunner, pointerOverSchematic, mouseCaptured, uiModalOpen);
+            bool canKeyFire = _crewControl.CanFireGunnerKeyboardWeapons(CrewStationRole.Gunner, uiModalOpen);
             bool trigger = (canMouseFire && lmbDown)
                 || (canKeyFire && (FlightInput.Pressed(FlightAction.Fire) || HotasInput.Pressed(HotasButton.Fire)));
-            bool canAds = _crewControl.CanAdsGunner(CrewStationRole.Gunner);
+            bool canAds = _crewControl.CanAdsGunner(CrewStationRole.Gunner, uiModalOpen);
             _gunnerTriggerHeld = trigger;
             _gunnerZoomed = canAds && (_cliCaptureStationAds || Input.IsMouseButtonPressed(MouseButton.Right));
             _gunnerFreeLookHeld = canAds && Input.IsMouseButtonPressed(MouseButton.Middle);
@@ -954,7 +958,8 @@ public partial class Main : Node3D
         bool uiModalOpen = GetTree().Paused
             || (_inGameMenu is { IsOpen: true })
             || (_sortieDebriefPanel is { IsOpen: true })
-            || (_mapEditor is { IsEditing: true });
+            || (_mapEditor is { IsEditing: true })
+            || (_kneeboardPanel is { IsLargeOpen: true });
         bool capture = _crewControl.ShouldCaptureMouse(
             CurrentCrewStationRole(),
             uiModalOpen,

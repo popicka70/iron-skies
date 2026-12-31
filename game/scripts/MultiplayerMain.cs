@@ -1099,6 +1099,16 @@ public sealed partial class MultiplayerMain : Node3D
         _volumetricClouds?.DisposeGpuResources();
     }
 
+    public override void _Notification(int what)
+    {
+        // Never leave the desktop cursor captured if the window loses focus mid-orbit or in gunner mode (Spec 0170).
+        if (!_serverMode && !_headlessClient
+            && (what == NotificationApplicationFocusOut || what == NotificationWMWindowFocusOut))
+        {
+            Input.MouseMode = Input.MouseModeEnum.Visible;
+        }
+    }
+
     private static Vec3 Lerp(Vec3 a, Vec3 b, double t) => a + (b - a) * t;
 
     private static string? ReadOption(string name)

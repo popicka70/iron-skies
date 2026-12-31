@@ -209,6 +209,10 @@ public sealed partial class MultiplayerMain : Node3D
         {
             _radioFeedPanel.Visible = false;
         }
+        if (_mpKneeboardPanel is not null)
+        {
+            _mpKneeboardPanel.Visible = false;
+        }
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GD.Print($"[menu] multiplayer opened paused={GetTree().Paused} " +
                  "controlsHeld=True");
@@ -708,6 +712,13 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (IsInGameMenuEvent(@event))
         {
+            if (_mpKneeboardPanel is { IsLargeOpen: true })
+            {
+                _mpKneeboardPanel.CloseLarge();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
             if (!_inGameMenu.IsOpen)
             {
                 _inGameMenu.Open();
@@ -717,13 +728,29 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        if (IsOnlineOpsUiOpen())
+        if (IsOnlineOpsUiOpen() || _mpKneeboardPanel is { IsLargeOpen: true })
         {
             return;
         }
 
-        if (@event is InputEventMouseButton button && button.Pressed)
+        if (@event is InputEventMouseButton button)
         {
+            if (button.ButtonIndex == MouseButton.Right && _cameraMode != CameraMode.Gunner)
+            {
+                // Capture while holding RMB for unbounded cockpit look (1:1 parity with Main.InputAndMenu.cs);
+                // releasing RMB returns immediately to visible OS pointer for clickable UI (ADR-0071 / Spec 0170).
+                Input.MouseMode = button.Pressed
+                    ? Input.MouseModeEnum.Captured
+                    : Input.MouseModeEnum.Visible;
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
+            if (!button.Pressed)
+            {
+                return;
+            }
+
             if (_cameraMode == CameraMode.Chase)
             {
                 if (button.ButtonIndex == MouseButton.WheelUp)

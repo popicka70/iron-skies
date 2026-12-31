@@ -16,6 +16,7 @@ using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Mission;
 using IronSkies.FlightModel.Replay;
 using IronSkies.FlightModel.World;
+using IronSkies.Game.Map;
 using IronSkies.Game.World;
 
 namespace IronSkies.Game;
@@ -108,12 +109,17 @@ public partial class Main : Node3D
     private HudEnginePanel _enginePanel = null!;
     private HudTelemetryGraphPanel _telemetryGraphPanel = null!;
     private HudVisualCaptionsPanel _visualCaptionsPanel = null!;
-    private KneeboardMapPanel? _kneeboardPanel;
+    private NavigationChartPanel? _kneeboardPanel;
     private bool _kneeboardOpen;
     private bool _prevKneeboardKey;
     private bool _prevKneeboardZoomInKey;
     private bool _prevKneeboardZoomOutKey;
     private int _kneeboardInitialZoom = -1;
+    private NavMapDisplayMode _navMapInitialMode = NavMapDisplayMode.Hidden;
+    private bool _navMapInitialLegend;
+    private bool _navMapInitialRadioTab;
+    private double _navMapInitialZoomKm = -1.0;
+    private string? _navMapOnlineDemoOp;
     private readonly SortieDebriefModel _sortieDebriefModel = new();
     private SortieDebriefPanel? _sortieDebriefPanel;
     private SortieDebriefDemoMode _demoDebriefMode = SortieDebriefDemoMode.None;
@@ -705,6 +711,8 @@ public partial class Main : Node3D
     private string? _demoStrafeImpactsMode;
     private readonly DemoStrafeImpactSpec[] _demoStrafeScratch = new DemoStrafeImpactSpec[16];
     private WaterMask? _waterMask;
+    private RiverData? _riverData;
+    private string _terrainDirectory = string.Empty;
     private string? _recordAudioPath;
     private double _recordAudioSeconds = 7.0;
     private string? _demoAudioSequence;

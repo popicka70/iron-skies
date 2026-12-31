@@ -82,13 +82,20 @@ following inputs are reserved, fixed, or constrained by OS/hardware layers and
   dead-key or `AltGr` Unicode glyphs (`AltGr` reports `Ctrl+Alt` on Windows).
 - **Fixed camera, HUD, map, seat, and crew-jump hotkeys:** `F1`–`F5` (direct camera
   views), `H` (HUD toggle), `F9` (engine HUD), `F10` (telemetry graphs), `F11` (debug
-  HUD text), `M` (map / kneeboard, plus `=`/`-`/`Kp+`/`Kp-` map zoom while open),
-  `PageUp`/`PageDown` (cockpit seat height), `Home` (alternate cockpit view recenter
-  alongside rebindable `LookCenter` / `Kp5`), and `1`–`0` (direct multi-crew station
-  jump while occupying a crew station) are fixed hotkeys not listed in Key Bindings.
-- **Mouse buttons and mouse axes:** Left/Right/Middle mouse buttons and the scroll
-  wheel are dedicated to firing/UI interaction, orbit/look/ADS zoom, and FOV/turret
-  aiming and cannot be mapped in Key Bindings or Joystick / HOTAS.
+  HUD text), `M` (Compact military navigation kneeboard), `Shift+M` (Large interactive
+  military topographic map with `LMB` pan, wheel zoom, layer filters, ruler, `?` Pictogram
+  Legend, and `Radio & Ops` log; `Esc` closes it before opening the pause menu, and
+  `=`/`-`/`Kp+`/`Kp-` zoom either map), `PageUp`/`PageDown` (cockpit seat height), `Home`
+  (alternate cockpit view recenter alongside rebindable `LookCenter` / `Kp5`), and `1`–`0`
+  (direct multi-crew station jump while occupying a crew station) are fixed hotkeys not
+  listed in Key Bindings.
+- **Mouse buttons and mouse axes:** Left mouse click (`LMB`) controls clickable in-flight
+  UI everywhere (maps, legend, bombsight, crew schematic) and **never fires weapons outside
+  an active defensive Gunner station (`WeaponControl`)** — forward pilot weapons fire via
+  keyboard (`Space`, `Ctrl+1`/`Ctrl+2`, `Shift+Space`, `T`) or HOTAS bindings. Right mouse
+  drag (`RMB`) controls camera look/orbit (or Gunner ADS sight zoom), `MMB` controls gunner
+  free-look, and the scroll wheel zooms maps/bombsights or cycles turret mounts. Mouse
+  buttons/axes cannot be mapped in Key Bindings or Joystick / HOTAS.
 - **Parked/unipolar levers as digital buttons:** Continuous levers that rest at an
   endpoint (throttles, rotary sliders) are intentionally ignored by digital button
   capture so they never misfire — bind them under **Continuous Axes** instead.

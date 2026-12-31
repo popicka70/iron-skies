@@ -290,8 +290,8 @@ public sealed partial class MultiplayerMain : Node3D
                     _mpCrewDirty = true;
                     return true;
                 }
-                if (button.ButtonIndex == MouseButton.Middle) { if (!_mpCrewControl.CanAdsGunner(CrewStationRole.Gunner)) return false; _mpGunnerFreeLookHeld = button.Pressed; return true; }
-                if (button.ButtonIndex == MouseButton.Right) { if (!_mpCrewControl.CanAdsGunner(CrewStationRole.Gunner)) return false; _mpGunnerAds = button.Pressed; _mpCrewDirty = true; return true; }
+                if (button.ButtonIndex == MouseButton.Middle) { if (!_mpCrewControl.CanAdsGunner(CrewStationRole.Gunner, _mpKneeboardPanel is { IsLargeOpen: true })) return false; _mpGunnerFreeLookHeld = button.Pressed; return true; }
+                if (button.ButtonIndex == MouseButton.Right) { if (!_mpCrewControl.CanAdsGunner(CrewStationRole.Gunner, _mpKneeboardPanel is { IsLargeOpen: true })) return false; _mpGunnerAds = button.Pressed; _mpCrewDirty = true; return true; }
                 if (button.Pressed && button.ButtonIndex == MouseButton.WheelUp && _mpCrewControl.IsOperatingGunnerWeapon(CrewStationRole.Gunner)) { CycleMpGunnerMount(-1, in _lastControls); return true; }
                 if (button.Pressed && button.ButtonIndex == MouseButton.WheelDown && _mpCrewControl.IsOperatingGunnerWeapon(CrewStationRole.Gunner)) { CycleMpGunnerMount(+1, in _lastControls); return true; }
             }
@@ -318,7 +318,10 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        bool uiModalOpen = GetTree().Paused || (_inGameMenu is { IsOpen: true }) || IsOnlineOpsUiOpen();
+        bool uiModalOpen = GetTree().Paused
+            || (_inGameMenu is { IsOpen: true })
+            || IsOnlineOpsUiOpen()
+            || (_mpKneeboardPanel is { IsLargeOpen: true });
         bool capture = _mpCrewControl.ShouldCaptureMouse(
             CurrentMpCrewStationRole(),
             uiModalOpen,

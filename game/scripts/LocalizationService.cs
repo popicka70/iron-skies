@@ -188,6 +188,8 @@ public static class LocalizationService
 
     public static string Tr(string key, object? arg0, object? arg1) => Catalog.Format(key, arg0, arg1);
 
+    public static string TrArgs(string key, object?[] args) => Catalog.Format(key, args);
+
     public static string TrFormat(string key, params object?[] args) => Catalog.Format(key, args);
 
     public static string TrForLocale(string? localeCode, string key, params object?[] args) =>

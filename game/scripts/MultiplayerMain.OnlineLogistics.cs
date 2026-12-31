@@ -32,7 +32,7 @@ public sealed partial class MultiplayerMain : Node3D
         _logisticsLogCooldownS = 0.0;
         _logisticsAnimRefreshAccum = 0.0;
         _readyRoomPanel?.UpdateLogistics(null);
-        _mpKneeboardPanel?.SetOnlineLogisticsOverlay(null, _client?.LatestBriefing?.Airfields);
+        _mpKneeboardPanel?.SetOnlineLogisticsOverlay(null);
     }
 
     private void TickOnlineLogisticsClient(double delta)
@@ -100,7 +100,7 @@ public sealed partial class MultiplayerMain : Node3D
         if (!_headlessClient)
         {
             _readyRoomPanel?.UpdateLogistics(packet);
-            _mpKneeboardPanel?.SetOnlineLogisticsOverlay(packet, _client?.LatestBriefing?.Airfields);
+            _mpKneeboardPanel?.SetOnlineLogisticsOverlay(packet);
 
             if (previous is not null && _localSim is not null)
             {

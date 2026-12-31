@@ -365,13 +365,17 @@ public sealed partial class MultiplayerMain : Node3D
             }
             _prevMpGunnerReloadKey = reloadKey;
 
-            bool overSchematic = IsMpPointerOverCrewSchematic();
+            bool overSchematic = IsMpPointerOverCrewSchematic()
+                || (_mpKneeboardPanel is { IsPointerOverPanel: true });
+            bool uiModalOpen = _mpKneeboardPanel is { IsLargeOpen: true }
+                || (_inGameMenu is { IsOpen: true })
+                || IsOnlineOpsUiOpen();
             bool mouseCaptured = Input.MouseMode == Input.MouseModeEnum.Captured;
-            bool canMouseFire = _mpCrewControl.CanFireGunnerMouseWeapons(CrewStationRole.Gunner, overSchematic, mouseCaptured);
-            bool canKeyFire = _mpCrewControl.CanFireGunnerKeyboardWeapons(CrewStationRole.Gunner);
+            bool canMouseFire = _mpCrewControl.CanFireGunnerMouseWeapons(CrewStationRole.Gunner, overSchematic, mouseCaptured, uiModalOpen);
+            bool canKeyFire = _mpCrewControl.CanFireGunnerKeyboardWeapons(CrewStationRole.Gunner, uiModalOpen);
             bool trigger = (canMouseFire && lmbDown)
                 || (canKeyFire && (FlightInput.Pressed(FlightAction.Fire) || HotasInput.Pressed(HotasButton.Fire)));
-            bool canAds = _mpCrewControl.CanAdsGunner(CrewStationRole.Gunner);
+            bool canAds = _mpCrewControl.CanAdsGunner(CrewStationRole.Gunner, uiModalOpen);
             _mpGunnerTriggerHeld = trigger;
             _mpGunnerAds = canAds && Input.IsMouseButtonPressed(MouseButton.Right);
             _mpGunnerFreeLookHeld = canAds && Input.IsMouseButtonPressed(MouseButton.Middle);

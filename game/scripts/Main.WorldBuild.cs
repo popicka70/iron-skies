@@ -501,6 +501,8 @@ public partial class Main : Node3D
         Airfield.RegisterCatalog(resolvedAirfields, airfieldCatalog);
         RiverData riverData = RiverData.Load(
             "res://assets/water/europe-rivers.json", osmPath, _heightmap);
+        _riverData = riverData;
+        _terrainDirectory = directory;
         if (riverData.Lines.Count > 0 || riverData.Waterways is not null)
         {
             _heightmap = new CarvedTerrain(

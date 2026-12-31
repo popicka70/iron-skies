@@ -689,14 +689,17 @@ public partial class Main : Node3D
             && _crewControl.IsMouseFireLatched
             && !_crewControl.CanFirePilotMouseWeapons(CrewStationRole.Pilot, bombsightInteractive: false, pointerOverSchematic: false);
         _crewControl.UpdatePointerButtonState(false);
+        // ADR-0071 / Spec 0170: Pilot forward weapons NEVER fire on LMB even after releasing the button.
+        bool pilotLmbAlwaysSafe = !_crewControl.CanFirePilotMouseWeapons(
+            CrewStationRole.Pilot, bombsightInteractive: false, pointerOverSchematic: false);
 
         int shotsAfter = _playerGunner.MountFiredCount(topMount);
         bool zeroAccidentalShots = shotsAfter == shotsBefore;
 
         bool pass = enteredSafe && alwaysVisGunner && schematicVisibleInGunner
             && stayedSafeOnSecondClick && grabSafe && freshFireAllowed
-            && alwaysVisBomb && pilotClickLatched && zeroAccidentalShots;
-        detail = $"enteredSafe={enteredSafe} alwaysVis={alwaysVisGunner}/{schematicVisibleInGunner}/{alwaysVisBomb} secondSafe={stayedSafeOnSecondClick} grabSafe={grabSafe} freshFire={freshFireAllowed} pilotLatch={pilotClickLatched} zeroShots={zeroAccidentalShots}";
+            && alwaysVisBomb && pilotClickLatched && pilotLmbAlwaysSafe && zeroAccidentalShots;
+        detail = $"enteredSafe={enteredSafe} alwaysVis={alwaysVisGunner}/{schematicVisibleInGunner}/{alwaysVisBomb} secondSafe={stayedSafeOnSecondClick} grabSafe={grabSafe} freshFire={freshFireAllowed} pilotLatch={pilotClickLatched} pilotLmbSafe={pilotLmbAlwaysSafe} zeroShots={zeroAccidentalShots}";
         return pass;
     }
 

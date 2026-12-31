@@ -542,11 +542,12 @@ internal sealed partial class OnlineBriefingMapCanvas : Control
     }
 }
 
-/// <summary>Coarse fading radar GCI sector alert for kneeboard and briefing map (ADR-0063 / Spec 0128; zero GPS pins).</summary>
+/// <summary>Coarse fading radar GCI sector alert for kneeboard and briefing map (ADR-0063 / Spec 0128 / Spec 0172; zero GPS pins).</summary>
 public readonly record struct OnlineGciSectorAlert(
     string SectorId, string SectorName, double SectorLat, double SectorLon, double SectorRadiusKm,
     OnlineGciCalloutKind Kind, ushort BearingDeg, ushort RangeKm, byte AltitudeAngels, byte HeadingOctant,
-    byte ContactSize, double RemainingSeconds, double MaxDurationSeconds)
+    byte ContactSize, double RemainingSeconds, double MaxDurationSeconds,
+    double ReportedLat = 0.0, double ReportedLon = 0.0, bool HasReportedPoint = false)
 {
     public double Intensity01 => MaxDurationSeconds > 1e-3 ? Math.Clamp(RemainingSeconds / MaxDurationSeconds, 0.0, 1.0) : 0.0;
 }

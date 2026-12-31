@@ -252,6 +252,25 @@ public partial class Main : Node3D
         {
             _kneeboardInitialZoom = Math.Clamp(kneeboardZoom, 0, KneeboardMapModel.ZoomScaleCount - 1);
         }
+        string? navMapModeOpt = ReadUserOption("--nav-map-mode");
+        if (string.Equals(navMapModeOpt, "large", StringComparison.OrdinalIgnoreCase))
+        {
+            _navMapInitialMode = NavMapDisplayMode.Large;
+            _kneeboardOpen = true;
+        }
+        else if (string.Equals(navMapModeOpt, "compact", StringComparison.OrdinalIgnoreCase) || _kneeboardOpen)
+        {
+            _navMapInitialMode = NavMapDisplayMode.Compact;
+            _kneeboardOpen = true;
+        }
+        _navMapInitialLegend = HasUserFlag("--nav-map-legend");
+        _navMapInitialRadioTab = HasUserFlag("--nav-map-radio");
+        if (double.TryParse(ReadUserOption("--nav-map-zoom"), NumberStyles.Float, CultureInfo.InvariantCulture, out double navZoomKm)
+            && navZoomKm >= 5.0 && navZoomKm <= 500.0)
+        {
+            _navMapInitialZoomKm = navZoomKm;
+        }
+        _navMapOnlineDemoOp = ReadUserOption("--nav-map-online-demo");
         _missionTest = HasUserFlag("--mission-test") || HasUserFlag("--hunt-test");
         _strikeShotsDir = ReadUserOption("--strike-shots");
         _strikeSmokeShots = HasUserFlag("--strike-smoke-shots");

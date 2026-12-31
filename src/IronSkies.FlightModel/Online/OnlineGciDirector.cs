@@ -154,6 +154,7 @@ public sealed class OnlineGciDirector
         public int RaidCursor;
     }
 
+    private readonly OperationDefinition? _operation;
     private readonly double _minIntervalS;
     private readonly double _maxIntervalS;
     private readonly TrackedRadarSlot[] _trackedRadars = new TrackedRadarSlot[MaxRadars];
@@ -176,6 +177,7 @@ public sealed class OnlineGciDirector
         double maxBroadcastIntervalSeconds = DefaultMaxBroadcastIntervalSeconds,
         ulong seed = 0x0128_6C10UL)
     {
+        _operation = operation;
         _minIntervalS = double.IsFinite(minBroadcastIntervalSeconds) && minBroadcastIntervalSeconds > 0.0
             ? minBroadcastIntervalSeconds
             : DefaultMinBroadcastIntervalSeconds;
@@ -675,6 +677,10 @@ public sealed class OnlineGciDirector
                 ? OnlineGciCalloutKind.BomberRaid
                 : OnlineGciCalloutKind.BanditVector;
 
+            // Spec 0172: tag the raid with the operation sector nearest to the actual enemy centroid,
+            // NOT the home sector of the distant EWR radar station that detected it.
+            string raidSectorId = ResolveNearestSectorIdForCentroid(centroidLat, centroidLon, refRadar.SectorId ?? string.Empty);
+
             _detectedRaids[baseOffset + raidCount++] = new GciDetectedRaid(
                 coalitionId,
                 calloutKind,
@@ -684,7 +690,7 @@ public sealed class OnlineGciDirector
                 HeadingToOctant(meanHdgDeg),
                 clampedSize,
                 raidSize,
-                refRadar.SectorId ?? string.Empty,
+                raidSectorId,
                 refRadar.SiteId < 0 ? 0 : refRadar.SiteId,
                 hasBombers,
                 centroidLat,
@@ -693,6 +699,26 @@ public sealed class OnlineGciDirector
         }
 
         return raidCount;
+    }
+
+    private string ResolveNearestSectorIdForCentroid(double lat, double lon, string fallbackSectorId)
+    {
+        if (_operation is null || _operation.Sectors.Length == 0)
+            return fallbackSectorId;
+
+        int best = 0;
+        double bestDist = double.MaxValue;
+        for (int i = 0; i < _operation.Sectors.Length; i++)
+        {
+            double d = SpawnSlotManager.HorizontalDistanceMeters(lat, lon, _operation.Sectors[i].Lat, _operation.Sectors[i].Lon);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                best = i;
+            }
+        }
+
+        return _operation.Sectors[best].Id;
     }
 
     private int PickHighestPriorityRaid(int baseOffset, int raidCount, int cursor)

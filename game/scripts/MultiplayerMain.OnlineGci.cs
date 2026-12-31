@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using System.Globalization;
 using Godot;
 using IronSkies.FlightModel.Control;
+using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.Online;
+using IronSkies.FlightModel.World;
+using IronSkies.Game.World;
 
 namespace IronSkies.Game;
 
@@ -50,6 +53,7 @@ public sealed partial class MultiplayerMain : Node3D
     {
         _onlineGciAlerts.Clear();
         _radioFeedPanel?.Clear();
+        _mpKneeboardPanel?.ClearRadioLog();
         _readyRoomPanel?.UpdateGciAlerts(_onlineGciAlerts);
         _mpKneeboardPanel?.SetOnlineOperationOverlay(
             _client?.LatestFrontline, _client?.LatestObjectives, _client?.ActiveSortieCoalition, _onlineGciAlerts);
@@ -134,6 +138,18 @@ public sealed partial class MultiplayerMain : Node3D
 
         RadioCommsEntry radioEntry = EmitLocalizedGciRadio(kind, packet, sectorName);
 
+        // Compute static WW2 grease-pencil reported zone from quantized radio bearing & range when spawned.
+        bool hasReportedPoint = false;
+        double reportedLat = sectorLat;
+        double reportedLon = sectorLon;
+        if (kind != OnlineGciCalloutKind.RadarLost && _localGlobe is { } lg && packet.RangeKm > 0)
+        {
+            double pilotLat = lg.PositionMsl.Latitude / GlobeGeodesy.Degrees;
+            double pilotLon = lg.PositionMsl.Longitude / GlobeGeodesy.Degrees;
+            hasReportedPoint = OnlineRadioGuidanceFormatter.TryProjectReportedPoint(
+                pilotLat, pilotLon, packet.BearingDeg, packet.RangeKm, out reportedLat, out reportedLon);
+        }
+
         if (!_headlessClient)
         {
             if (_localSim is not null && !string.IsNullOrWhiteSpace(radioEntry.FormattedText))
@@ -148,6 +164,21 @@ public sealed partial class MultiplayerMain : Node3D
                 {
                     ShowHeadTrackStatus(radioEntry.FormattedText, 7.5);
                 }
+
+                double focusLat = hasReportedPoint ? reportedLat : sectorLat;
+                double focusLon = hasReportedPoint ? reportedLon : sectorLon;
+                _mpKneeboardPanel?.PushRadioLogEntry(new NavRadioLogEntry(
+                    _tick * PhysicsDt,
+                    tag,
+                    radioEntry.FormattedText,
+                    kind,
+                    sectorId,
+                    sectorName,
+                    focusLat,
+                    focusLon,
+                    hasGeo || hasReportedPoint,
+                    packet.BearingDeg,
+                    packet.RangeKm));
             }
 
             if (!TryPlayGciVoiceClip(radioEntry.VoiceClipPath))
@@ -156,7 +187,7 @@ public sealed partial class MultiplayerMain : Node3D
             }
         }
 
-        if (hasGeo)
+        if (hasGeo || hasReportedPoint)
         {
             double duration = kind == OnlineGciCalloutKind.RadarLost
                 ? DefaultGciRadarLostAlertSeconds
@@ -174,7 +205,10 @@ public sealed partial class MultiplayerMain : Node3D
                 packet.HeadingOctant,
                 packet.ContactSize,
                 duration,
-                duration);
+                duration,
+                reportedLat,
+                reportedLon,
+                hasReportedPoint);
             UpsertGciSectorAlert(in alert);
             PushGciAlertsToOverlays();
         }
@@ -248,8 +282,23 @@ public sealed partial class MultiplayerMain : Node3D
         string sectorName)
     {
         double simTime = _localSim is not null ? _tick * PhysicsDt : _gciClockSeconds;
-        string brgStr = string.Create(CultureInfo.InvariantCulture, $"{packet.BearingDeg:000}");
+        bool hasLivePilot = _localSim is not null;
+        double pilotHeadingDeg = 0.0;
+        double pilotAltM = 0.0;
+        if (_localSim is not null)
+        {
+            pilotHeadingDeg = _localGlobe is { } gf
+                ? HudCompassModel.WrapDegrees(gf.TrueHeading / GlobeGeodesy.Degrees)
+                : HudCompassModel.HeadingDegreesFromEnuOrientation(_localSim.State.Orientation);
+            pilotAltM = _localSim.State.AltitudeMeters;
+        }
+
+        string steerStr = OnlineRadioGuidanceFormatter.FormatSteerToken(
+            packet.BearingDeg, pilotHeadingDeg, hasLivePilot, static (k, a) => LocalizationService.TrArgs(k, a));
+        string altStr = OnlineRadioGuidanceFormatter.FormatAltitudeToken(
+            packet.AltitudeAngels, pilotAltM, hasLivePilot, static (k, a) => LocalizationService.TrArgs(k, a));
         string rngStr = packet.RangeKm.ToString(CultureInfo.InvariantCulture);
+
         switch (kind)
         {
             case OnlineGciCalloutKind.BanditVector:
@@ -257,9 +306,9 @@ public sealed partial class MultiplayerMain : Node3D
                     simTime,
                     RadioMessageId.GciBanditVector,
                     FormatGciRaidSize(packet.ContactSize),
-                    brgStr,
+                    steerStr,
                     rngStr,
-                    packet.AltitudeAngels.ToString(CultureInfo.InvariantCulture),
+                    altStr,
                     FormatGciHeadingOctant(packet.HeadingOctant),
                     sectorName);
 
@@ -268,9 +317,9 @@ public sealed partial class MultiplayerMain : Node3D
                     simTime,
                     RadioMessageId.GciBomberRaid,
                     FormatGciRaidSize(packet.ContactSize),
-                    brgStr,
+                    steerStr,
                     rngStr,
-                    packet.AltitudeAngels.ToString(CultureInfo.InvariantCulture),
+                    altStr,
                     FormatGciHeadingOctant(packet.HeadingOctant),
                     sectorName);
 
@@ -279,20 +328,20 @@ public sealed partial class MultiplayerMain : Node3D
                     simTime,
                     RadioMessageId.GciActionVector,
                     FormatGciRaidSize(packet.ContactSize),
-                    brgStr,
+                    steerStr,
                     rngStr,
-                    packet.AltitudeAngels.ToString(CultureInfo.InvariantCulture),
+                    altStr,
                     FormatGciHeadingOctant(packet.HeadingOctant),
                     sectorName);
 
             case OnlineGciCalloutKind.StrikeVector:
-                return RadioCommsService.Emit(simTime, RadioMessageId.GciStrikeVector, brgStr, rngStr, sectorName);
+                return RadioCommsService.Emit(simTime, RadioMessageId.GciStrikeVector, steerStr, rngStr, sectorName);
 
             case OnlineGciCalloutKind.SupplyVector:
-                return RadioCommsService.Emit(simTime, RadioMessageId.GciSupplyVector, brgStr, rngStr, sectorName);
+                return RadioCommsService.Emit(simTime, RadioMessageId.GciSupplyVector, steerStr, rngStr, sectorName);
 
             case OnlineGciCalloutKind.PatrolVector:
-                return RadioCommsService.Emit(simTime, RadioMessageId.GciPatrolVector, brgStr, rngStr, sectorName);
+                return RadioCommsService.Emit(simTime, RadioMessageId.GciPatrolVector, steerStr, rngStr, sectorName);
 
             case OnlineGciCalloutKind.RadarLost:
                 return RadioCommsService.Emit(simTime, RadioMessageId.GciRadarLost, sectorName);
