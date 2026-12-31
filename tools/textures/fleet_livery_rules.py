@@ -1,4 +1,4 @@
-"""Curated WW1 & WW2 historical livery compatibility rules for all 52 aircraft (Spec 0180 / ADR-0073).
+"""Curated WW1 & WW2 historical livery compatibility rules for all 52 aircraft (Specs 0180 & 0181 / ADR-0073).
 
 Protected project-original data module (ADR-0015). All rights reserved.
 
@@ -16,55 +16,86 @@ from __future__ import annotations
 
 from typing import Any
 
+# Common WW1 Entente exclusion helpers so each type keeps strictly authentic schemes.
+_CAMEL_ONLY_CAMOS = [
+    "ww1-camel-209sqn-brown", "ww1-camel-43sqn-white-tail", "ww1-camel-barker-italy",
+    "ww1-camel-45sqn-zebra", "ww1-camel-checker-nose", "ww1-camel-148usas-red",
+    "ww1-camel-night-comic", "ww1-camel-nivo-dazzle", "ww1-camel-2f1-navy-deck",
+]
+_TRIPLANE_ONLY_CAMOS = [
+    "ww1-rnas-black-flight", "ww1-rnas-red-flight", "ww1-rnas-blue-flight",
+    "ww1-rnas-1naval-white", "ww1-rnas-8naval-checker", "ww1-triplane-dunkirk-maritime",
+]
+_NIEUPORT_ONLY_CAMOS = [
+    "ww1-nieuport-aluminum-dope", "ww1-french-clear-linen", "ww1-escadrille-cigognes",
+    "ww1-nieuport-guynemer-yellow", "ww1-nieuport-nungesser-silver", "ww1-lafayette-escadrille",
+    "ww1-nieuport-field-dapple", "ww1-french-5color-camo",
+    "ww1-rfc-ball-red-nose", "ww1-rfc-bishop-blue-nose",
+]
+
+# Luftwaffe fighter-only field mods excluded from bombers.
+_LW_FIGHTER_ONLY_CAMOS = [
+    "lw-checker-nose-jg1", "lw-jv44-papagei-red-belly", "lw-jg400-red-kraftei",
+    "lw-reich-defense-high-vis",
+]
+
 HISTORICAL_RULES: dict[str, dict[str, Any]] = {
     # --- WW1 Central Powers (2) ---
     "fokker-dr1": {
         "role": "ww1-fighter",
         "allowedMarkings": ["ww1-german-1917", "none"],
-        "excludedCamos": ["ww1-albatros-plywood-mauve", "ww1-jasta5-green-tail"],
+        "excludedCamos": [
+            "ww1-albatros-plywood-mauve", "ww1-albatros-plywood-lozenge",
+            "ww1-jasta5-green-tail", "ww1-jasta5-stropp-lozenge",
+            "ww1-jasta37-udet-black-white", "ww1-kuk-austro-swirl",
+        ],
     },
     "albatros-dva": {
         "role": "ww1-fighter",
         "allowedMarkings": ["ww1-german-1917", "none"],
-        "excludedCamos": ["ww1-fokker-streaked-olive", "ww1-jasta10-voss-olive"],
+        "excludedCamos": [
+            "ww1-fokker-streaked-olive", "ww1-jasta10-voss-olive",
+            "ww1-jasta2-kempf-streaked", "ww1-jasta4-udet-lo",
+            "ww1-jasta6-kirschstein-zebra", "ww1-jasta19-gottsche-yellow",
+        ],
     },
     # --- WW1 Entente (3) ---
     "nieuport-17": {
         "role": "ww1-fighter",
         "allowedMarkings": ["ww1-french-1916", "ww1-rfc-1917", "none"],
-        "excludedCamos": [
-            "ww1-rnas-black-flight", "ww1-camel-209sqn-brown",
-            "ww1-camel-43sqn-white-tail", "ww1-camel-night-comic", "ww1-rnas-shipboard-grey",
-        ],
+        "excludedCamos": _TRIPLANE_ONLY_CAMOS + _CAMEL_ONLY_CAMOS + ["ww1-rnas-shipboard-grey"],
         "camoMarkings": {
             "ww1-escadrille-cigognes": ["ww1-french-1916"],
+            "ww1-nieuport-guynemer-yellow": ["ww1-french-1916"],
+            "ww1-nieuport-nungesser-silver": ["ww1-french-1916"],
             "ww1-lafayette-escadrille": ["ww1-french-1916"],
+            "ww1-nieuport-field-dapple": ["ww1-french-1916"],
             "ww1-french-5color-camo": ["ww1-french-1916"],
             "ww1-rfc-pc10-linen": ["ww1-rfc-1917"],
             "ww1-rfc-pc12-red-brown": ["ww1-rfc-1917"],
+            "ww1-rfc-ball-red-nose": ["ww1-rfc-1917"],
+            "ww1-rfc-bishop-blue-nose": ["ww1-rfc-1917"],
         },
     },
     "sopwith-triplane": {
         "role": "ww1-fighter",
         "allowedMarkings": ["ww1-rfc-1917", "ww1-french-1916", "none"],
-        "excludedCamos": [
-            "ww1-nieuport-aluminum-dope", "ww1-escadrille-cigognes", "ww1-lafayette-escadrille",
-            "ww1-camel-209sqn-brown", "ww1-camel-43sqn-white-tail", "ww1-camel-night-comic",
-            "ww1-french-5color-camo",
-        ],
+        "excludedCamos": _NIEUPORT_ONLY_CAMOS + _CAMEL_ONLY_CAMOS,
         "camoMarkings": {
             "ww1-rnas-black-flight": ["ww1-rfc-1917"],
+            "ww1-rnas-red-flight": ["ww1-rfc-1917"],
+            "ww1-rnas-blue-flight": ["ww1-rfc-1917"],
+            "ww1-rnas-1naval-white": ["ww1-rfc-1917"],
+            "ww1-rnas-8naval-checker": ["ww1-rfc-1917"],
             "ww1-rnas-shipboard-grey": ["ww1-rfc-1917"],
             "ww1-rfc-pc12-red-brown": ["ww1-rfc-1917"],
+            "ww1-triplane-dunkirk-maritime": ["ww1-french-1916", "ww1-rfc-1917"],
         },
     },
     "sopwith-camel": {
         "role": "ww1-fighter",
         "allowedMarkings": ["ww1-rfc-1917", "none"],
-        "excludedCamos": [
-            "ww1-nieuport-aluminum-dope", "ww1-rnas-black-flight", "ww1-escadrille-cigognes",
-            "ww1-lafayette-escadrille", "ww1-french-5color-camo",
-        ],
+        "excludedCamos": _NIEUPORT_ONLY_CAMOS + _TRIPLANE_ONLY_CAMOS,
     },
     # --- Bf 109 Family (3) ---
     "bf109-f2": {
@@ -73,10 +104,14 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
             "luftwaffe-1941", "luftwaffe-1944", "slovak-svz-1941", "slovak-svz-1939",
             "hungarian-mkhl", "romanian-arr", "none",
         ],
-        "excludedCamos": ["rlm-81-82-76-late", "rlm-81-83-76-forest", "night-rlm-22-75"],
+        "excludedCamos": [
+            "rlm-81-82-76-late", "rlm-81-83-76-forest", "night-rlm-22-75",
+            "lw-late-field-patchwork", "lw-late-rlm82-83-mottle", "lw-reich-defense-high-vis",
+        ],
         "camoMarkings": {
             "rlm-79-80-78-trop": ["luftwaffe-1941", "luftwaffe-1944"],
             "rlm-79-78-sand": ["luftwaffe-1941", "luftwaffe-1944"],
+            "lw-checker-nose-jg1": ["luftwaffe-1941", "luftwaffe-1944"],
         },
     },
     "bf109-g6": {
@@ -90,6 +125,8 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
             "rlm-79-80-78-trop": ["luftwaffe-1941", "luftwaffe-1944"],
             "rlm-79-78-sand": ["luftwaffe-1941", "luftwaffe-1944"],
             "night-rlm-22-75": ["luftwaffe-1944", "luftwaffe-1941"],
+            "lw-checker-nose-jg1": ["luftwaffe-1944", "luftwaffe-1941"],
+            "lw-reich-defense-high-vis": ["luftwaffe-1944"],
         },
     },
     "bf109-k4": {
@@ -97,16 +134,20 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
         "allowedMarkings": ["luftwaffe-1944", "czechoslovak-1945", "none"],
         "excludedCamos": [
             "rlm-70-71-65-early", "rlm-02-71-65-bof",
-            "rlm-79-80-78-trop", "rlm-79-78-sand", "night-rlm-22-75",
+            "rlm-79-80-78-trop", "rlm-79-78-sand", "night-rlm-22-75", "lw-checker-nose-jg1",
         ],
+        "camoMarkings": {
+            "lw-reich-defense-high-vis": ["luftwaffe-1944"],
+        },
     },
     # --- RAF Fighters (7) ---
     "spitfire-mk2a": {
         "role": "fighter",
         "allowedMarkings": ["raf-1940", "raf-1944", "polish-1944", "czechoslovak-1945", "free-french-1944", "none"],
         "excludedCamos": [
-            "raf-day-fighter-dday", "raf-day-fighter-dday-lower", "raf-seac-jungle",
-            "raf-desert-mto", "raf-mediterranean-sicily", "raf-winter-whitewash", "raf-high-speed-silver",
+            "raf-day-fighter-dday", "raf-day-fighter-dday-lower", "raf-2taf-field-checker",
+            "raf-2taf-low-level-olive", "raf-seac-jungle", "raf-desert-mto",
+            "raf-mediterranean-sicily", "raf-winter-whitewash", "raf-high-speed-silver",
         ],
     },
     "spitfire-mk9": {
@@ -115,12 +156,14 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
             "raf-1944", "usaaf-1944", "vvs-1943", "czechoslovak-1945",
             "polish-1944", "free-french-1944", "italian-anr", "none",
         ],
-        "excludedCamos": ["raf-bob-temperate"],
+        "excludedCamos": ["raf-bob-temperate", "raf-bob-black-white-belly", "raf-bob-yellow-nose", "raf-night-turbinlite-black"],
         "camoMarkings": {
             "raf-day-fighter-dday": ["raf-1944", "polish-1944", "czechoslovak-1945", "free-french-1944"],
             "raf-day-fighter-dday-lower": ["raf-1944", "polish-1944", "czechoslovak-1945", "free-french-1944"],
+            "raf-2taf-field-checker": ["raf-1944", "polish-1944", "czechoslovak-1945", "free-french-1944"],
             "raf-desert-mto": ["raf-1944", "usaaf-1944", "polish-1944", "free-french-1944", "italian-anr"],
             "raf-mediterranean-sicily": ["raf-1944", "usaaf-1944", "polish-1944", "free-french-1944", "italian-anr"],
+            "raf-malta-blue-overpaint": ["raf-1944", "polish-1944", "free-french-1944"],
             "raf-winter-whitewash": ["vvs-1943", "raf-1944"],
             "raf-seac-jungle": ["raf-1944"],
         },
@@ -128,7 +171,11 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
     "spitfire-mk14": {
         "role": "fighter",
         "allowedMarkings": ["raf-1944", "polish-1944", "free-french-1944", "none"],
-        "excludedCamos": ["raf-bob-temperate", "raf-desert-mto", "raf-mediterranean-sicily", "raf-winter-whitewash"],
+        "excludedCamos": [
+            "raf-bob-temperate", "raf-bob-black-white-belly", "raf-bob-yellow-nose",
+            "raf-malta-blue-overpaint", "raf-desert-mto", "raf-mediterranean-sicily",
+            "raf-night-turbinlite-black", "raf-winter-whitewash",
+        ],
     },
     "hurricane-mk2b": {
         "role": "fighter",
@@ -136,11 +183,15 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
             "raf-1940", "raf-1944", "vvs-1941", "vvs-1943",
             "polish-1944", "czechoslovak-1945", "free-french-1944", "none",
         ],
-        "excludedCamos": ["raf-day-fighter-dday", "raf-day-fighter-dday-lower", "raf-pru-blue", "raf-high-speed-silver"],
+        "excludedCamos": [
+            "raf-day-fighter-dday", "raf-day-fighter-dday-lower", "raf-2taf-field-checker",
+            "raf-2taf-low-level-olive", "raf-pru-blue", "raf-high-speed-silver",
+        ],
         "camoMarkings": {
             "raf-winter-whitewash": ["vvs-1941", "vvs-1943", "raf-1940", "raf-1944"],
             "raf-desert-mto": ["raf-1940", "raf-1944", "free-french-1944", "polish-1944"],
             "raf-mediterranean-sicily": ["raf-1940", "raf-1944", "free-french-1944", "polish-1944"],
+            "raf-malta-blue-overpaint": ["raf-1940", "raf-1944", "free-french-1944"],
             "raf-seac-jungle": ["raf-1940", "raf-1944"],
         },
     },
@@ -148,22 +199,27 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
         "role": "fighter",
         "allowedMarkings": ["raf-1944", "none"],
         "excludedCamos": [
-            "raf-bob-temperate", "raf-desert-mto", "raf-mediterranean-sicily",
-            "raf-pru-blue", "raf-seac-jungle", "raf-winter-whitewash",
+            "raf-bob-temperate", "raf-bob-black-white-belly", "raf-bob-yellow-nose",
+            "raf-malta-blue-overpaint", "raf-desert-mto", "raf-mediterranean-sicily",
+            "raf-pru-blue", "raf-night-turbinlite-black", "raf-seac-jungle", "raf-winter-whitewash",
         ],
     },
     "tempest-v": {
         "role": "fighter",
         "allowedMarkings": ["raf-1944", "free-french-1944", "none"],
         "excludedCamos": [
-            "raf-bob-temperate", "raf-desert-mto", "raf-mediterranean-sicily",
-            "raf-pru-blue", "raf-seac-jungle", "raf-winter-whitewash",
+            "raf-bob-temperate", "raf-bob-black-white-belly", "raf-bob-yellow-nose",
+            "raf-malta-blue-overpaint", "raf-desert-mto", "raf-mediterranean-sicily",
+            "raf-pru-blue", "raf-night-turbinlite-black", "raf-seac-jungle", "raf-winter-whitewash",
         ],
     },
     "mosquito-fb6": {
         "role": "heavy-fighter",
         "allowedMarkings": ["raf-1944", "czechoslovak-1945", "polish-1944", "free-french-1944", "none"],
-        "excludedCamos": ["raf-bob-temperate", "raf-desert-mto", "raf-winter-whitewash"],
+        "excludedCamos": [
+            "raf-bob-temperate", "raf-bob-black-white-belly", "raf-bob-yellow-nose",
+            "raf-desert-mto", "raf-winter-whitewash",
+        ],
     },
     # --- RAF Bombers (3) ---
     "lancaster-b1": {
@@ -185,12 +241,17 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
     "p51d-25": {
         "role": "fighter",
         "allowedMarkings": ["usaaf-1944", "raf-1944", "polish-1944", "free-french-1944", "swiss-1944", "none"],
-        "excludedCamos": ["usaaf-mto-desert", "usaaf-vvs-lend-lease", "usaaf-od-medium-green"],
+        "excludedCamos": [
+            "usaaf-mto-desert", "usaaf-vvs-lend-lease", "usaaf-vvs-pokryshkin-silver",
+            "usaaf-od-medium-green", "usaaf-pacific-jungle-green",
+        ],
         "camoMarkings": {
             "usaaf-raf-day-fighter": ["raf-1944", "polish-1944", "free-french-1944"],
             "usaaf-nmf-red-tails": ["usaaf-1944"],
             "usaaf-nmf-yellow-nose": ["usaaf-1944"],
             "usaaf-nmf-blue-nose": ["usaaf-1944"],
+            "usaaf-nmf-checker-nose": ["usaaf-1944"],
+            "usaaf-od-checker-nose": ["usaaf-1944"],
             "usaaf-nmf-dday": ["usaaf-1944", "raf-1944", "polish-1944", "free-french-1944"],
             "usaaf-od-dday": ["usaaf-1944", "raf-1944", "polish-1944", "free-french-1944"],
         },
@@ -202,6 +263,9 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
         "camoMarkings": {
             "usaaf-raf-day-fighter": ["raf-1944", "free-french-1944"],
             "usaaf-vvs-lend-lease": ["vvs-1943"],
+            "usaaf-vvs-pokryshkin-silver": ["vvs-1943"],
+            "usaaf-nmf-checker-nose": ["usaaf-1944"],
+            "usaaf-od-checker-nose": ["usaaf-1944"],
             "usaaf-nmf-dday": ["usaaf-1944", "raf-1944", "free-french-1944"],
             "usaaf-od-dday": ["usaaf-1944", "raf-1944", "free-french-1944"],
         },
@@ -210,9 +274,10 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
         "role": "fighter",
         "allowedMarkings": ["usaaf-1942", "usaaf-1944", "none"],
         "excludedCamos": [
-            "usaaf-nmf-standard", "usaaf-nmf-dday", "usaaf-nmf-red-tails",
-            "usaaf-nmf-yellow-nose", "usaaf-nmf-blue-nose", "usaaf-od-dday",
-            "usaaf-mto-desert", "usaaf-raf-day-fighter", "usaaf-vvs-lend-lease", "usaaf-winter-whitewash",
+            "usaaf-nmf-standard", "usaaf-nmf-dday", "usaaf-nmf-checker-nose",
+            "usaaf-nmf-red-tails", "usaaf-nmf-yellow-nose", "usaaf-nmf-blue-nose",
+            "usaaf-od-dday", "usaaf-mto-desert", "usaaf-raf-day-fighter",
+            "usaaf-vvs-lend-lease", "usaaf-vvs-pokryshkin-silver",
         ],
     },
     "p38j": {
@@ -220,7 +285,8 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
         "allowedMarkings": ["usaaf-1944", "usaaf-1942", "free-french-1944", "none"],
         "excludedCamos": [
             "usaaf-nmf-red-tails", "usaaf-nmf-yellow-nose", "usaaf-nmf-blue-nose",
-            "usaaf-raf-day-fighter", "usaaf-vvs-lend-lease",
+            "usaaf-od-checker-nose", "usaaf-raf-day-fighter",
+            "usaaf-vvs-lend-lease", "usaaf-vvs-pokryshkin-silver",
         ],
         "camoMarkings": {
             "usaaf-nmf-dday": ["usaaf-1944", "free-french-1944"],
@@ -231,11 +297,13 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
         "role": "fighter",
         "allowedMarkings": ["usaaf-1944", "usaaf-1942", "vvs-1943", "vvs-1941", "free-french-1944", "italian-anr", "none"],
         "excludedCamos": [
-            "usaaf-nmf-standard", "usaaf-nmf-dday", "usaaf-nmf-red-tails",
-            "usaaf-nmf-yellow-nose", "usaaf-nmf-blue-nose", "usaaf-od-dday", "usaaf-raf-day-fighter",
+            "usaaf-nmf-standard", "usaaf-nmf-dday", "usaaf-nmf-checker-nose",
+            "usaaf-nmf-red-tails", "usaaf-nmf-yellow-nose", "usaaf-nmf-blue-nose",
+            "usaaf-od-checker-nose", "usaaf-od-dday", "usaaf-raf-day-fighter",
         ],
         "camoMarkings": {
             "usaaf-vvs-lend-lease": ["vvs-1943", "vvs-1941"],
+            "usaaf-vvs-pokryshkin-silver": ["vvs-1943", "vvs-1941"],
             "usaaf-winter-whitewash": ["vvs-1943", "vvs-1941"],
             "usaaf-mto-desert": ["usaaf-1942", "usaaf-1944", "free-french-1944", "italian-anr"],
         },
@@ -301,41 +369,57 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
     "fw190-a8": {
         "role": "fighter",
         "allowedMarkings": ["luftwaffe-1944", "hungarian-mkhl", "free-french-1944", "none"],
-        "excludedCamos": ["lw-rlm-02-71-65", "lw-trop-spotted", "lw-trop-sand", "lw-maritime-72-73", "lw-nachtjaeger-squiggle"],
+        "excludedCamos": [
+            "lw-rlm-02-71-65", "lw-jv44-papagei-red-belly", "lw-jg400-red-kraftei",
+            "lw-trop-spotted", "lw-trop-sand", "lw-maritime-72-73", "lw-nachtjaeger-squiggle",
+        ],
+        "camoMarkings": {
+            "lw-checker-nose-jg1": ["luftwaffe-1944"],
+            "lw-reich-defense-high-vis": ["luftwaffe-1944"],
+        },
     },
     "fw190-d9": {
         "role": "fighter",
         "allowedMarkings": ["luftwaffe-1944", "none"],
         "excludedCamos": [
-            "lw-rlm-70-71-65", "lw-rlm-02-71-65", "lw-nachtjaeger-squiggle",
-            "lw-night-rlm-22", "lw-trop-spotted", "lw-trop-sand", "lw-maritime-72-73",
+            "lw-rlm-70-71-65", "lw-rlm-02-71-65", "lw-jg400-red-kraftei",
+            "lw-nachtjaeger-squiggle", "lw-night-rlm-22",
+            "lw-trop-spotted", "lw-trop-sand", "lw-maritime-72-73",
         ],
     },
     "bf110-g4": {
         "role": "heavy-fighter",
         "allowedMarkings": ["luftwaffe-1944", "luftwaffe-1941", "hungarian-mkhl", "none"],
-        "excludedCamos": ["lw-rlm-02-71-65", "lw-trop-spotted", "lw-trop-sand", "lw-maritime-72-73", "lw-bare-metal"],
+        "excludedCamos": _LW_FIGHTER_ONLY_CAMOS + [
+            "lw-rlm-02-71-65", "lw-trop-spotted", "lw-trop-sand", "lw-maritime-72-73", "lw-bare-metal",
+        ],
     },
     "me262-a1a": {
         "role": "fighter",
         "allowedMarkings": ["luftwaffe-1944", "czechoslovak-1945", "none"],
         "excludedCamos": [
-            "lw-rlm-70-71-65", "lw-rlm-02-71-65", "lw-trop-spotted",
-            "lw-trop-sand", "lw-maritime-72-73", "lw-winter-whitewash", "lw-night-rlm-22",
+            "lw-rlm-70-71-65", "lw-rlm-02-71-65", "lw-checker-nose-jg1",
+            "lw-trop-spotted", "lw-trop-sand", "lw-maritime-72-73",
+            "lw-winter-whitewash", "lw-night-rlm-22",
         ],
+        "camoMarkings": {
+            "lw-jv44-papagei-red-belly": ["luftwaffe-1944"],
+            "lw-jg400-red-kraftei": ["luftwaffe-1944"],
+        },
     },
     "me163-b1a": {
         "role": "fighter",
         "allowedMarkings": ["luftwaffe-1944", "none"],
         "excludedCamos": [
-            "lw-rlm-70-71-65", "lw-rlm-02-71-65", "lw-nachtjaeger-squiggle",
-            "lw-night-rlm-22", "lw-trop-spotted", "lw-trop-sand", "lw-maritime-72-73", "lw-winter-whitewash",
+            "lw-rlm-70-71-65", "lw-rlm-02-71-65", "lw-checker-nose-jg1", "lw-jv44-papagei-red-belly",
+            "lw-nachtjaeger-squiggle", "lw-night-rlm-22", "lw-trop-spotted", "lw-trop-sand",
+            "lw-maritime-72-73", "lw-winter-whitewash",
         ],
     },
     "ho229-v3": {
         "role": "flying-wing",
         "allowedMarkings": ["luftwaffe-1944", "none"],
-        "excludedCamos": [
+        "excludedCamos": _LW_FIGHTER_ONLY_CAMOS + [
             "lw-rlm-70-71-65", "lw-rlm-02-71-65", "lw-nachtjaeger-squiggle",
             "lw-night-rlm-22", "lw-trop-spotted", "lw-trop-sand", "lw-maritime-72-73", "lw-winter-whitewash",
         ],
@@ -343,7 +427,7 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
     "ju87d": {
         "role": "bomber",
         "allowedMarkings": ["luftwaffe-1941", "luftwaffe-1944", "hungarian-mkhl", "romanian-arr", "slovak-svz-1941", "none"],
-        "excludedCamos": ["lw-rlm-02-71-65", "lw-nachtjaeger-squiggle", "lw-bare-metal"],
+        "excludedCamos": _LW_FIGHTER_ONLY_CAMOS + ["lw-rlm-02-71-65", "lw-nachtjaeger-squiggle", "lw-bare-metal", "lw-late-field-patchwork"],
         "camoMarkings": {
             "lw-trop-spotted": ["luftwaffe-1941", "luftwaffe-1944"],
             "lw-trop-sand": ["luftwaffe-1941", "luftwaffe-1944"],
@@ -352,7 +436,9 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
     "hs129": {
         "role": "heavy-fighter",
         "allowedMarkings": ["luftwaffe-1944", "luftwaffe-1941", "romanian-arr", "hungarian-mkhl", "none"],
-        "excludedCamos": ["lw-rlm-02-71-65", "lw-nachtjaeger-squiggle", "lw-night-rlm-22", "lw-maritime-72-73", "lw-bare-metal"],
+        "excludedCamos": _LW_FIGHTER_ONLY_CAMOS + [
+            "lw-rlm-02-71-65", "lw-nachtjaeger-squiggle", "lw-night-rlm-22", "lw-maritime-72-73", "lw-bare-metal",
+        ],
         "camoMarkings": {
             "lw-trop-spotted": ["luftwaffe-1941", "luftwaffe-1944"],
             "lw-trop-sand": ["luftwaffe-1941", "luftwaffe-1944"],
@@ -361,7 +447,7 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
     "ju88-a4": {
         "role": "bomber",
         "allowedMarkings": ["luftwaffe-1941", "luftwaffe-1944", "finnish-1945", "hungarian-mkhl", "romanian-arr", "none"],
-        "excludedCamos": ["lw-rlm-02-71-65", "lw-bare-metal"],
+        "excludedCamos": _LW_FIGHTER_ONLY_CAMOS + ["lw-rlm-02-71-65", "lw-bare-metal"],
         "camoMarkings": {
             "lw-trop-spotted": ["luftwaffe-1941", "luftwaffe-1944"],
             "lw-trop-sand": ["luftwaffe-1941", "luftwaffe-1944"],
@@ -371,7 +457,7 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
     "he111-h16": {
         "role": "bomber",
         "allowedMarkings": ["luftwaffe-1941", "luftwaffe-1944", "romanian-arr", "hungarian-mkhl", "slovak-svz-1941", "slovak-svz-1939", "none"],
-        "excludedCamos": ["lw-rlm-02-71-65", "lw-nachtjaeger-squiggle", "lw-bare-metal"],
+        "excludedCamos": _LW_FIGHTER_ONLY_CAMOS + ["lw-rlm-02-71-65", "lw-nachtjaeger-squiggle", "lw-bare-metal"],
         "camoMarkings": {
             "lw-trop-spotted": ["luftwaffe-1941", "luftwaffe-1944"],
             "lw-trop-sand": ["luftwaffe-1941", "luftwaffe-1944"],
@@ -381,7 +467,7 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
     "ar234-b2": {
         "role": "bomber",
         "allowedMarkings": ["luftwaffe-1944", "none"],
-        "excludedCamos": [
+        "excludedCamos": _LW_FIGHTER_ONLY_CAMOS + [
             "lw-rlm-70-71-65", "lw-rlm-02-71-65", "lw-trop-spotted",
             "lw-trop-sand", "lw-maritime-72-73", "lw-winter-whitewash", "lw-bare-metal",
         ],
@@ -392,7 +478,7 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
             "luftwaffe-1941", "luftwaffe-1944", "slovak-svz-1941", "slovak-svz-1939",
             "hungarian-mkhl", "romanian-arr", "swiss-1944", "free-french-1944", "none",
         ],
-        "excludedCamos": ["lw-nachtjaeger-squiggle", "lw-rlm-81-82-76", "lw-rlm-81-83-76"],
+        "excludedCamos": _LW_FIGHTER_ONLY_CAMOS + ["lw-nachtjaeger-squiggle", "lw-rlm-81-82-76", "lw-rlm-81-83-76", "lw-late-rlm82-83-mottle"],
         "camoMarkings": {
             "lw-trop-spotted": ["luftwaffe-1941", "luftwaffe-1944"],
             "lw-trop-sand": ["luftwaffe-1941", "luftwaffe-1944"],
@@ -403,21 +489,33 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
         "role": "fighter",
         "allowedMarkings": ["vvs-1941", "vvs-1943", "polish-1944", "free-french-1944", "none"],
         "excludedCamos": ["vvs-night-witch", "vvs-czechoslovak-carpathian"],
+        "camoMarkings": {
+            "vvs-normandie-tricolour-field": ["vvs-1943", "vvs-1941", "free-french-1944"],
+        },
     },
     "yak3": {
         "role": "fighter",
         "allowedMarkings": ["vvs-1943", "free-french-1944", "none"],
-        "excludedCamos": ["vvs-a24m-solid-green", "vvs-night-witch", "vvs-steppe-summer", "vvs-czechoslovak-carpathian"],
+        "excludedCamos": [
+            "vvs-a24m-solid-green", "vvs-khalkhin-gol-olive", "vvs-field-summer-dapple",
+            "vvs-night-witch", "vvs-steppe-summer", "vvs-czechoslovak-carpathian",
+        ],
+        "camoMarkings": {
+            "vvs-normandie-tricolour-field": ["vvs-1943", "free-french-1944"],
+        },
     },
     "yak9": {
         "role": "fighter",
         "allowedMarkings": ["vvs-1943", "polish-1944", "free-french-1944", "none"],
-        "excludedCamos": ["vvs-a24m-solid-green", "vvs-night-witch"],
+        "excludedCamos": ["vvs-a24m-solid-green", "vvs-khalkhin-gol-olive", "vvs-night-witch"],
+        "camoMarkings": {
+            "vvs-normandie-tricolour-field": ["vvs-1943", "free-french-1944"],
+        },
     },
     "la5fn": {
         "role": "fighter",
         "allowedMarkings": ["vvs-1943", "czechoslovak-1945", "slovak-snp-1944", "none"],
-        "excludedCamos": ["vvs-a24m-solid-green", "vvs-night-witch"],
+        "excludedCamos": ["vvs-a24m-solid-green", "vvs-khalkhin-gol-olive", "vvs-night-witch", "vvs-normandie-tricolour-field"],
         "camoMarkings": {
             "vvs-czechoslovak-carpathian": ["czechoslovak-1945", "slovak-snp-1944", "vvs-1943"],
         },
@@ -425,7 +523,10 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
     "la7": {
         "role": "fighter",
         "allowedMarkings": ["vvs-1943", "czechoslovak-1945", "none"],
-        "excludedCamos": ["vvs-a24m-solid-green", "vvs-night-witch", "vvs-steppe-summer"],
+        "excludedCamos": [
+            "vvs-a24m-solid-green", "vvs-khalkhin-gol-olive", "vvs-field-summer-dapple",
+            "vvs-night-witch", "vvs-steppe-summer", "vvs-normandie-tricolour-field",
+        ],
         "camoMarkings": {
             "vvs-czechoslovak-carpathian": ["czechoslovak-1945", "vvs-1943"],
         },
@@ -434,34 +535,47 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
         "role": "fighter",
         "allowedMarkings": ["vvs-1941", "vvs-1943", "none"],
         "excludedCamos": [
-            "vvs-amt11-12-grey", "vvs-nkap-3tone", "vvs-night-witch",
-            "vvs-czechoslovak-carpathian", "vvs-postwar-silver",
+            "vvs-amt11-12-grey", "vvs-late-amt11-worn-field", "vvs-nkap-3tone",
+            "vvs-night-witch", "vvs-normandie-tricolour-field", "vvs-czechoslovak-carpathian",
+            "vvs-postwar-silver",
         ],
     },
     "il2m3": {
         "role": "bomber",
         "allowedMarkings": ["vvs-1943", "vvs-1941", "czechoslovak-1945", "polish-1944", "none"],
-        "excludedCamos": ["vvs-amt11-12-grey", "vvs-night-witch", "vvs-postwar-silver"],
+        "excludedCamos": [
+            "vvs-amt11-12-grey", "vvs-late-amt11-worn-field", "vvs-khalkhin-gol-olive",
+            "vvs-night-witch", "vvs-normandie-tricolour-field", "vvs-postwar-silver",
+        ],
     },
     "pe2": {
         "role": "bomber",
         "allowedMarkings": ["vvs-1943", "vvs-1941", "czechoslovak-1945", "polish-1944", "finnish-1945", "none"],
-        "excludedCamos": ["vvs-night-witch", "vvs-postwar-silver"],
+        "excludedCamos": ["vvs-khalkhin-gol-olive", "vvs-night-witch", "vvs-normandie-tricolour-field", "vvs-postwar-silver"],
     },
     "tu2": {
         "role": "bomber",
         "allowedMarkings": ["vvs-1943", "polish-1944", "none"],
-        "excludedCamos": ["vvs-a24m-solid-green", "vvs-night-witch", "vvs-steppe-summer", "vvs-czechoslovak-carpathian"],
+        "excludedCamos": [
+            "vvs-a24m-solid-green", "vvs-khalkhin-gol-olive", "vvs-night-witch",
+            "vvs-normandie-tricolour-field", "vvs-steppe-summer", "vvs-czechoslovak-carpathian",
+        ],
     },
     "il4": {
         "role": "bomber",
         "allowedMarkings": ["vvs-1943", "vvs-1941", "finnish-1945", "none"],
-        "excludedCamos": ["vvs-amt11-12-grey", "vvs-czechoslovak-carpathian", "vvs-postwar-silver"],
+        "excludedCamos": [
+            "vvs-amt11-12-grey", "vvs-late-amt11-worn-field", "vvs-khalkhin-gol-olive",
+            "vvs-normandie-tricolour-field", "vvs-czechoslovak-carpathian", "vvs-postwar-silver",
+        ],
     },
     "po2": {
         "role": "bomber",
         "allowedMarkings": ["vvs-1943", "vvs-1941", "polish-1944", "czechoslovak-1945", "slovak-snp-1944", "none"],
-        "excludedCamos": ["vvs-amt11-12-grey", "vvs-naval-grey", "vvs-postwar-silver"],
+        "excludedCamos": [
+            "vvs-amt11-12-grey", "vvs-late-amt11-worn-field", "vvs-normandie-tricolour-field",
+            "vvs-naval-grey", "vvs-postwar-silver",
+        ],
     },
 }
 
