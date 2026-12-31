@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "Το {0} χρησιμοποιείται ήδη από {1} — πατήστε ξανά για εκχώρηση εδώ (Esc ακυρώνει)",
     "settings.keys.reassigned": "Εκχωρήθηκε {0} (αφαιρέθηκε από {1})",
     "input.action.engine_start_stop": "Εκκίνηση / σβήσιμο κινητήρα",
+    "input.action.blip_switch": "Διακόπτης στιγμιαίας διακοπής περιστροφικού κινητήρα",
     "input.action.fire_machine_guns": "Πυρ πολυβόλων",
     "input.action.fire_cannons": "Πυρ πυροβόλων",
     "input.action.fire_rockets": "Εκτόξευση ρουκετών",

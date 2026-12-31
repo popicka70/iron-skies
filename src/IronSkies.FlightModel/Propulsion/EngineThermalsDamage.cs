@@ -439,6 +439,7 @@ public sealed partial class EngineModel
             PropGovernorRunaway = _propGovernorRunaway,
             OilPressureCriticalRaised = _oilPressureCriticalRaised,
             PropGovernorRunawayRaised = _propGovernorRunawayRaised,
+            BlipCut = _blipCut,
             PendingEvents = (uint)_pendingEvents,
         };
     }
@@ -469,6 +470,7 @@ public sealed partial class EngineModel
         _propGovernorRunaway = snapshot.PropGovernorRunaway;
         _oilPressureCriticalRaised = snapshot.OilPressureCriticalRaised;
         _propGovernorRunawayRaised = snapshot.PropGovernorRunawayRaised;
+        _blipCut = snapshot.BlipCut;
         _pendingEvents = (AirframeDamageEventFlags)snapshot.PendingEvents;
     }
 }

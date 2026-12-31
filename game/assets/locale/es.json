@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} ya lo usa {1} — pulsa de nuevo para reasignarlo aquí (Esc cancela)",
     "settings.keys.reassigned": "Asignado {0} (quitado de {1})",
     "input.action.engine_start_stop": "Arrancar / apagar motor",
+    "input.action.blip_switch": "Interruptor momentáneo (motor rotativo)",
     "input.action.fire_machine_guns": "Disparar ametralladoras",
     "input.action.fire_cannons": "Disparar cañones",
     "input.action.fire_rockets": "Lanzar cohetes",

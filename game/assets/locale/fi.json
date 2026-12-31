@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} on jo toiminnolla {1} — paina uudelleen siirtääksesi tänne (Esc peruuttaa)",
     "settings.keys.reassigned": "Määritetty {0} (poistettu toiminnolta {1})",
     "input.action.engine_start_stop": "Käynnistä / sammuta moottori",
+    "input.action.blip_switch": "Pyörivän moottorin sytytyskatkaisin",
     "input.action.fire_machine_guns": "Ammu konekivääreillä",
     "input.action.fire_cannons": "Ammu tykeillä",
     "input.action.fire_rockets": "Laukaise raketit",

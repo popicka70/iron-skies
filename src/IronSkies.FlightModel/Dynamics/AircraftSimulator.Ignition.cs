@@ -44,6 +44,27 @@ public sealed partial class AircraftSimulator
     public bool EngineStartingAt(int index) =>
         _engineModels[ClampEngineIndex(index)].IsStarting;
 
+    /// <summary>True when this aircraft carries at least one WW1 rotary engine (ADR-0072).</summary>
+    public bool HasRotaryEngines
+    {
+        get
+        {
+            for (int i = 0; i < _engineConfigs.Length; i++)
+            {
+                if (_engineConfigs[i].IsRotary)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>True while engine <paramref name="index"/> has its rotary blip switch held (ignition momentarily grounded).</summary>
+    public bool EngineBlipCutAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].BlipCut;
+
     /// <summary>Enables or disables ignition across all non-seized engines (Spec 0132).</summary>
     public void SetEngineIgnition(bool enabled)
     {

@@ -2,7 +2,14 @@ using System;
 
 namespace IronSkies.FlightModel.Combat;
 
-/// <summary>Historical WW2 operating nationality of a playable/AI aircraft.</summary>
+/// <summary>Historical aviation era of a playable/AI aircraft (ADR-0072).</summary>
+public enum AircraftEra : byte
+{
+    Ww2 = 0,
+    Ww1 = 1,
+}
+
+/// <summary>Historical operating nationality of a playable/AI aircraft.</summary>
 public enum AircraftNationality : byte
 {
     Unknown = 0,
@@ -10,17 +17,60 @@ public enum AircraftNationality : byte
     UnitedKingdom = 2,
     UnitedStates = 3,
     SovietUnion = 4,
+    France = 5,
 }
 
 /// <summary>
-/// Canonical engine-free, zero-allocation mapping from aircraft ID to historical WW2
-/// nationality and <see cref="AaaFaction"/> (Axis vs. Allied). Shared across Single Player
-/// (<c>Main.LivingWorld</c>, <c>Main.WorldBuild</c>), Multiplayer (<c>NetworkServer</c>),
-/// and AAA hostility checks so aircraft always keep their historical side.
+/// Canonical engine-free, zero-allocation mapping from aircraft ID to historical era,
+/// nationality, and <see cref="AaaFaction"/> (Axis/Central Powers vs. Allied/Entente).
+/// Shared across Single Player (<c>Main.LivingWorld</c>, <c>Main.WorldBuild</c>),
+/// Multiplayer (<c>NetworkServer</c>), and AAA hostility checks so aircraft always keep
+/// their historical side.
 /// </summary>
 public static class AircraftFactionResolver
 {
-    /// <summary>Returns the historical WW2 nationality for <paramref name="aircraftId"/>.</summary>
+    /// <summary>Returns the historical era (<see cref="AircraftEra.Ww1"/> or <see cref="AircraftEra.Ww2"/>) for <paramref name="aircraftId"/>.</summary>
+    public static AircraftEra ResolveEra(string? aircraftId)
+    {
+        if (string.IsNullOrWhiteSpace(aircraftId))
+        {
+            return AircraftEra.Ww2;
+        }
+
+        string id = aircraftId.Trim();
+        if (id.Equals("fokker-dr1", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("albatros-dva", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("nieuport-17", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("sopwith-triplane", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("sopwith-camel", StringComparison.OrdinalIgnoreCase))
+        {
+            return AircraftEra.Ww1;
+        }
+
+        return AircraftEra.Ww2;
+    }
+
+    /// <summary>Returns true when <paramref name="aircraftId"/> belongs to the WW1 (1914–1918) roster.</summary>
+    public static bool IsWw1Aircraft(string? aircraftId) =>
+        ResolveEra(aircraftId) == AircraftEra.Ww1;
+
+    /// <summary>Parses an <c>era</c> string from <c>aircraft.json</c> (defaults to <see cref="AircraftEra.Ww2"/>).</summary>
+    public static AircraftEra ParseEra(string? era)
+    {
+        if (string.IsNullOrWhiteSpace(era))
+        {
+            return AircraftEra.Ww2;
+        }
+
+        return era.Trim().ToLowerInvariant() switch
+        {
+            "ww2" => AircraftEra.Ww2,
+            "ww1" => AircraftEra.Ww1,
+            _ => throw new InvalidDataException($"Unknown aircraft era '{era}' (expected 'ww2' or 'ww1')."),
+        };
+    }
+
+    /// <summary>Returns the historical nationality for <paramref name="aircraftId"/>.</summary>
     public static AircraftNationality ResolveNationality(string? aircraftId)
     {
         if (string.IsNullOrWhiteSpace(aircraftId))
@@ -30,10 +80,12 @@ public static class AircraftFactionResolver
 
         string id = aircraftId.Trim();
         if (id.Equals("ar234-b2", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("albatros-dva", StringComparison.OrdinalIgnoreCase)
             || id.Equals("bf109-f2", StringComparison.OrdinalIgnoreCase)
             || id.Equals("bf109-g6", StringComparison.OrdinalIgnoreCase)
             || id.Equals("bf109-k4", StringComparison.OrdinalIgnoreCase)
             || id.Equals("bf110-g4", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("fokker-dr1", StringComparison.OrdinalIgnoreCase)
             || id.Equals("fw190-a8", StringComparison.OrdinalIgnoreCase)
             || id.Equals("fw190-d9", StringComparison.OrdinalIgnoreCase)
             || id.Equals("he111-h16", StringComparison.OrdinalIgnoreCase)
@@ -52,6 +104,8 @@ public static class AircraftFactionResolver
             || id.Equals("hurricane-mk2b", StringComparison.OrdinalIgnoreCase)
             || id.Equals("lancaster-b1", StringComparison.OrdinalIgnoreCase)
             || id.Equals("mosquito-fb6", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("sopwith-camel", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("sopwith-triplane", StringComparison.OrdinalIgnoreCase)
             || id.Equals("spitfire-mk2a", StringComparison.OrdinalIgnoreCase)
             || id.Equals("spitfire-mk9", StringComparison.OrdinalIgnoreCase)
             || id.Equals("spitfire-mk14", StringComparison.OrdinalIgnoreCase)
@@ -60,6 +114,11 @@ public static class AircraftFactionResolver
             || id.Equals("wellington-bx", StringComparison.OrdinalIgnoreCase))
         {
             return AircraftNationality.UnitedKingdom;
+        }
+
+        if (id.Equals("nieuport-17", StringComparison.OrdinalIgnoreCase))
+        {
+            return AircraftNationality.France;
         }
 
         if (id.Equals("a20g", StringComparison.OrdinalIgnoreCase)
@@ -95,11 +154,11 @@ public static class AircraftFactionResolver
         return AircraftNationality.Unknown;
     }
 
-    /// <summary>Returns true when <paramref name="aircraftId"/> is a historical Axis aircraft.</summary>
+    /// <summary>Returns true when <paramref name="aircraftId"/> is a historical Axis (WW2) or Central Powers (WW1) aircraft.</summary>
     public static bool IsAxisAircraft(string? aircraftId) =>
         ResolveNationality(aircraftId) == AircraftNationality.Germany;
 
-    /// <summary>Resolves the historical WW2 <see cref="AaaFaction"/> for <paramref name="aircraftId"/>.</summary>
+    /// <summary>Resolves the historical <see cref="AaaFaction"/> for <paramref name="aircraftId"/>.</summary>
     public static AaaFaction ResolveAaaFaction(string? aircraftId) =>
         IsAxisAircraft(aircraftId) ? AaaFaction.Axis : AaaFaction.Allied;
 

@@ -3,6 +3,20 @@ using IronSkies.FlightModel.Math;
 namespace IronSkies.FlightModel.Aircraft;
 
 /// <summary>
+/// Structural role of a landing-gear leg (ADR-0072 / Spec 0175).
+/// <see cref="Auto"/> preserves pre-WW1 inference from <see cref="GearLeg.Braked"/> bit-identically;
+/// explicit <see cref="Main"/>/<see cref="Tail"/>/<see cref="Nose"/> decouples brakeless WW1
+/// main wheels and wooden tail skids from braking capability.
+/// </summary>
+public enum GearLegRole : byte
+{
+    Auto = 0,
+    Main = 1,
+    Tail = 2,
+    Nose = 3,
+}
+
+/// <summary>
 /// One landing-gear leg. <see cref="ContactBody"/> is the wheel contact point in body
 /// coordinates at full extension (+X forward, +Y right, +Z down, origin at the CoG).
 /// The extended wheel's signed depth into the local terrain plane determines
@@ -23,6 +37,15 @@ public sealed class GearLeg
     public double LateralFriction { get; init; } = 0.90;
 
     public bool Braked { get; init; } = true;
+
+    /// <summary>Structural role decoupling main-gear classification from wheel brakes (ADR-0072).</summary>
+    public GearLegRole Role { get; init; } = GearLegRole.Auto;
+
+    /// <summary>True when this leg is a main load-bearing wheel leg (preserves legacy <see cref="Braked"/> when <see cref="GearLegRole.Auto"/>).</summary>
+    public bool IsMainLeg => Role == GearLegRole.Main || (Role == GearLegRole.Auto && Braked);
+
+    /// <summary>True for a non-rolling wooden/steel WW1 tail skid whose sliding friction is preserved across surface materials.</summary>
+    public bool IsTailSkid { get; init; }
 
     /// <summary>Rudder input steers this nose or tail wheel while it is loaded.</summary>
     public bool Steerable { get; init; }

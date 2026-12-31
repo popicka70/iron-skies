@@ -309,7 +309,9 @@ public sealed partial class AircraftSimulator
                 }
                 else
                 {
-                    rollingFriction = surfProps.RollingFriction;
+                    rollingFriction = leg.IsTailSkid
+                        ? DeterministicMath.Max(leg.RollingFriction, surfProps.RollingFriction * 2.5)
+                        : surfProps.RollingFriction;
                     brakeCoeff = 0.60 * surfProps.BrakingScale;
                     legLateralFriction *= surfProps.LateralScale;
                     if (surfProps.SoftSinkFactor > 0.0 && isMoving)
@@ -356,10 +358,10 @@ public sealed partial class AircraftSimulator
                         + engagement * leg.DampingNsPerMeter * effectiveRateForLoad;
                 double strutSideLoadN = DeterministicMath.Abs(cornering) * legLateralFriction * strutLoadN * scale;
                 // Stationary / low-speed tail-drop settling (e.g. CreateOnGround spawn) must not
-                // collapse a tailwheel.
-                bool isLowSpeedTailSettle = !leg.Braked && horizSpeedSq < 64.0 && effectiveCgSink < 4.0;
+                // collapse a tailwheel or tail skid.
+                bool isLowSpeedTailSettle = !leg.IsMainLeg && horizSpeedSq < 64.0 && effectiveCgSink < 4.0;
                 bool catastrophicSlam = diveWithGearDown
-                    || (leg.Braked && (strutLoadN >= lim.UltimateLoadN * CatastrophicGearUltimateFactor
+                    || (leg.IsMainLeg && (strutLoadN >= lim.UltimateLoadN * CatastrophicGearUltimateFactor
                         || (effectiveRateForLoad >= CatastrophicGearSinkRateMs && penetration > 0.04 * travel)))
                     || (effectiveCgSink >= CatastrophicGearSinkRateMs && penetration > 0.04 * travel);
                 if (catastrophicSlam)
@@ -376,7 +378,7 @@ public sealed partial class AircraftSimulator
                         && strutLoadN > lim.StaticShareN * 0.5;
                     bool overSideUlt = (strutSideLoadN >= lim.SideUltimateLoadN && DeterministicMath.Abs(vLateral) > 8.0)
                         || (DeterministicMath.Abs(vLateral) > 16.0 && strutLoadN > lim.LimitLoadN * 0.75);
-                    bool overVertUlt = leg.Braked
+                    bool overVertUlt = leg.IsMainLeg
                         ? ((strutLoadN >= lim.UltimateLoadN && (effectiveRateForLoad >= 4.8 || effectiveCgSink >= 4.8))
                             || strutLoadN >= lim.UltimateLoadN * 1.25
                             || (penetration > 1.35 * travel && effectiveRateForLoad >= 5.5))
@@ -384,7 +386,7 @@ public sealed partial class AircraftSimulator
                     if (overVertUlt || overSideUlt || overVle)
                     {
                         CollapseGearLeg(legIndex);
-                        double collapseLoss = Definition.StructuralHealth * (leg.Braked ? 0.14 : 0.08);
+                        double collapseLoss = Definition.StructuralHealth * (leg.IsMainLeg ? 0.14 : 0.08);
                         Health = DeterministicMath.Max(0.0, Health - collapseLoss);
                         _groundContactDamage += collapseLoss;
                         Damage.Update(Health, Definition.StructuralHealth, GroundContactDamage);

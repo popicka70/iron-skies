@@ -26,6 +26,7 @@ public sealed partial class EngineModel : IEngineModel
     private bool _selfSeized;
     private bool _fuelStarved;
     private bool _ignitionEnabled = true;
+    private bool _blipCut;
     private double _startupRemainingSec;
     private double _thermalWear;
     private double _sputterPhase;
@@ -93,6 +94,16 @@ public sealed partial class EngineModel : IEngineModel
 
     /// <summary>Piston engines are never the rocket model.</summary>
     public bool IsRocket => false;
+
+    /// <summary>True for WW1 air-cooled rotary engines supporting blip-switch ignition cuts (ADR-0072).</summary>
+    public bool IsRotary => _config.IsRotary;
+
+    /// <summary>True while the pilot holds the rotary blip switch, momentarily grounding magneto ignition.</summary>
+    public bool BlipCut
+    {
+        get => _config.IsRotary && _blipCut;
+        set => _blipCut = _config.IsRotary && value;
+    }
 
     /// <summary>True once coolant or oil loss caused fatal thermal seizure (ADR-0020).</summary>
     public bool SelfSeized => _selfSeized;
@@ -332,6 +343,34 @@ public sealed partial class EngineModel : IEngineModel
             return;
         }
 
+        // WW1 rotary blip switch (coupe-contact, ADR-0072): instantaneously cuts magneto ignition
+        // while letting the heavy spinning crankcase coast smoothly against airflow/windmilling,
+        // and catches immediately on release without triggering a WW2 electric starter sequence.
+        if (_config.IsRotary && _blipCut)
+        {
+            _startupRemainingSec = 0.0;
+            double windmillTargetRpm = _hasFlightContext
+                ? DeterministicMath.Clamp(_iasMs * 11.5, 0.0, _config.MaxRpm * 0.65)
+                : 0.0;
+            double rotaryCoastTau = DeterministicMath.Max(1.6, _config.RpmLagSeconds * 1.4);
+            double coastBlend = DeterministicMath.Clamp(dt / rotaryCoastTau, 0.0, 1.0);
+            _rpm += (windmillTargetRpm - _rpm) * coastBlend;
+            if (_rpm < 1.0)
+            {
+                _rpm = 0.0;
+            }
+            ManifoldPressureInHg = 0.0;
+            PowerWatts = 0.0;
+            FuelBurnKgPerSecond = 0.0;
+            MixturePowerFactor = 0.0;
+            MixtureFuelScale = 0.0;
+            _coolantC += (0.0 - 0.025 * (_coolantC - ambientC)) * dt;
+            _oilC += (0.0 - 0.012 * (_oilC - ambientC)) * dt;
+            _coolantC = DeterministicMath.Clamp(_coolantC, ambientC, 250.0);
+            _oilC = DeterministicMath.Clamp(_oilC, ambientC, 200.0);
+            return;
+        }
+
         if (_startupRemainingSec > 0.0)
         {
             double elapsed = StartupDurationSeconds - _startupRemainingSec;
@@ -502,6 +541,13 @@ public sealed partial class EngineModel : IEngineModel
         }
 
         StepCoolantOilThermalsAndWear(throttle, heat, thermalHeat, radiatorInput, in atmosphere, ambientC, dt);
+
+        // Total-loss castor oil lubrication on WW1 rotaries (~2.75 h endurance at full RPM; ADR-0072).
+        if (_config.IsRotary && !_selfSeized && _rpm > 50.0 && _config.MaxRpm > 0.0)
+        {
+            double oilDrain = 0.00010 * DeterministicMath.Clamp(_rpm / _config.MaxRpm, 0.15, 1.15) * dt;
+            OilLevel = DeterministicMath.Max(0.0, OilLevel - oilDrain);
+        }
 
         if (_selfSeized)
         {

@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} on juba määratud tegevusele {1} — vajuta uuesti ümbermääramiseks (Esc tühistab)",
     "settings.keys.reassigned": "Määratud {0} (eemaldatud tegevuselt {1})",
     "input.action.engine_start_stop": "Käivita / seiska mootor",
+    "input.action.blip_switch": "Rootormootori süütekatkesti",
     "input.action.fire_machine_guns": "Tulista kuulipildujatest",
     "input.action.fire_cannons": "Tulista kahuritest",
     "input.action.fire_rockets": "Lase rakette",

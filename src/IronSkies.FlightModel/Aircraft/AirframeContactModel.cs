@@ -105,7 +105,7 @@ public sealed class AirframeContactModel
         double halfSpan = d.WingSpanM * 0.5;
         double boundingRadius = DeterministicMath.Max(halfSpan, length * 0.65) + 3.0;
 
-        // Classify landing gear into main (braked) and auxiliary (tail or nose) legs.
+        // Classify landing gear into main and auxiliary (tail or nose) legs.
         int mainCount = 0;
         double sumMainX = 0.0;
         double sumMainY = 0.0;
@@ -114,7 +114,7 @@ public sealed class AirframeContactModel
         for (int i = 0; i < d.GearLegs.Length; i++)
         {
             GearLeg leg = d.GearLegs[i];
-            if (leg.Braked)
+            if (leg.IsMainLeg)
             {
                 mainCount++;
                 sumMainX += leg.ContactBody.X;
@@ -148,7 +148,7 @@ public sealed class AirframeContactModel
         for (int i = 0; i < d.GearLegs.Length; i++)
         {
             GearLeg leg = d.GearLegs[i];
-            if (!leg.Braked)
+            if (!leg.IsMainLeg)
             {
                 if (leg.ContactBody.X > mainX + 0.5)
                 {
@@ -334,7 +334,7 @@ public sealed class AirframeContactModel
         for (int i = 0; i < d.GearLegs.Length; i++)
         {
             GearLeg leg = d.GearLegs[i];
-            double staticShareN = leg.Braked ? defaultMainShareN : defaultAuxShareN;
+            double staticShareN = leg.IsMainLeg ? defaultMainShareN : defaultAuxShareN;
 
             double limitN;
             double ultN;
@@ -354,7 +354,7 @@ public sealed class AirframeContactModel
                 // Auxiliary (tail/nose) wheels experience large local pitch-settling rates
                 // (omega_y * arm) during normal three-point landings and ground spawns; give
                 // them an appropriate margin so normal tail drops never collapse the tailwheel.
-                double auxScale = leg.Braked ? 1.0 : 2.5;
+                double auxScale = leg.IsMainLeg ? 1.0 : 2.5;
                 limitN = DeterministicMath.Max(limitDashpot * auxScale, staticShareN * 3.2 * auxScale);
                 ultN = DeterministicMath.Max(ultDashpot * auxScale,
                     DeterministicMath.Max(limitN * 1.45, staticShareN * 5.0 * auxScale));

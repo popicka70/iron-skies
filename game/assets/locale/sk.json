@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} už používa akcia {1} — stlačte znova pre presunutie sem (Esc zruší)",
     "settings.keys.reassigned": "Priradené {0} (odobraté z {1})",
     "input.action.engine_start_stop": "Naštartovať / vypnúť motor",
+    "input.action.blip_switch": "Prerušovač zapaľovania (rotačný motor)",
     "input.action.fire_machine_guns": "Strieľať z guľometov",
     "input.action.fire_cannons": "Strieľať z kanónov",
     "input.action.fire_rockets": "Odpáliť rakety",

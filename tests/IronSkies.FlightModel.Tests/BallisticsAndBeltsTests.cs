@@ -16,8 +16,8 @@ public sealed class BallisticsAndBeltsTests
     public void AmmunitionCatalogue_LoadsAllCartridgesAndBelts()
     {
         AmmunitionCatalogue catalogue = LoadCatalogue();
-        Assert.Equal(55, catalogue.AmmunitionCount);
-        Assert.Equal(22, catalogue.BeltCount);
+        Assert.Equal(60, catalogue.AmmunitionCount);
+        Assert.Equal(25, catalogue.BeltCount);
 
         Assert.True(catalogue.TryGetBelt("raf-hispano-1944", out BeltDefinition hispano));
         Assert.Equal(4, hispano.Rounds.Length);
@@ -114,6 +114,21 @@ public sealed class BallisticsAndBeltsTests
         Assert.Equal(37.0, bk37.Rounds[0].CaliberMm);
         Assert.True(bk37.Rounds[0].PenetrationMmRha >= 130.0);
         Assert.True(bk37.Rounds[2].SelfDestructSeconds > 2.5);
+
+        // WW1 (ADR-0072 / Spec 0175) cartridges & belts
+        Assert.True(catalogue.TryGetBelt("imperial-792-lmg0815", out BeltDefinition lmg0815));
+        Assert.Equal(5, lmg0815.Rounds.Length);
+        Assert.Equal(7.92, lmg0815.Rounds[0].CaliberMm);
+        Assert.Equal(TracerColorKind.YellowWhite, lmg0815.Rounds[4].TracerColor);
+
+        Assert.True(catalogue.TryGetBelt("entente-303-vickers-ww1", out BeltDefinition vickersWw1));
+        Assert.Equal(5, vickersWw1.Rounds.Length);
+        Assert.Equal(7.7, vickersWw1.Rounds[0].CaliberMm);
+        Assert.True(vickersWw1.Rounds[2].Incendiary);
+
+        Assert.True(catalogue.TryGetBelt("entente-303-lewis-ww1", out BeltDefinition lewisWw1));
+        Assert.Equal(4, lewisWw1.Rounds.Length);
+        Assert.Equal(7.7, lewisWw1.Rounds[0].CaliberMm);
     }
 
     [Fact]
