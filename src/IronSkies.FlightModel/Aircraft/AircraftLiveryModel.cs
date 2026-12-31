@@ -192,7 +192,17 @@ public sealed record LiveryCamouflageEntry(
     string TextureFile,
     LiveryColorRgb BaseSpinnerColor,
     bool IsBareMetal = false,
-    double RoughnessBias = 0.0);
+    double RoughnessBias = 0.0,
+    string Pattern = "texture",
+    LiveryColorRgb ColorA = default,
+    LiveryColorRgb ColorB = default,
+    LiveryColorRgb LowerColor = default,
+    LiveryColorRgb AccentColor = default,
+    double DemarcationHeight = 0.0,
+    double PatternSoftness = 0.08,
+    double MottleStrength = 0.0,
+    string ExtraTrim = "none",
+    bool UseOriginalTexture = false);
 
 public sealed record LiveryMarkingsEntry(
     string Id,
@@ -261,7 +271,16 @@ public readonly record struct AircraftLiveryPlacement(
     double NoseLowerYMax,
     double SpinnerZTip,
     double SpinnerZBack,
-    double SpinnerCenterY);
+    double SpinnerCenterY,
+    double FinAbsXCenter = 0.0,
+    double FuseAbsXCenter = 0.0,
+    bool AllowFuselageMarkings = true,
+    bool AllowFinMarkings = true,
+    double AirframeHalfSpan = 5.0,
+    double AirframeNoseZ = -3.6,
+    double AirframeTailZ = 5.4,
+    double AirframeWingY = -0.35,
+    bool IsMultiWing = false);
 
 public sealed record AircraftLiveryConfig(
     string AircraftId,
@@ -414,14 +433,29 @@ public sealed class AircraftLiveryCatalog
                     continue;
                 }
 
+                bool useOriginal = GetBool(el, "useOriginalTexture", false);
+                string pattern = GetString(el, "pattern", useOriginal ? "original" : "texture").Trim().ToLowerInvariant();
+                string defaultTex = (useOriginal || !string.Equals(pattern, "texture", StringComparison.Ordinal))
+                    ? ""
+                    : $"{cid}.png";
                 camos.Add(new LiveryCamouflageEntry(
                     Id: cid,
                     DisplayName: GetString(el, "displayName", cid),
                     Era: GetString(el, "era", ""),
-                    TextureFile: GetString(el, "texture", $"{cid}.png"),
+                    TextureFile: GetString(el, "texture", defaultTex),
                     BaseSpinnerColor: LiveryColorRgb.FromHex(GetString(el, "baseSpinnerHex", "#181E1A"), LiveryColorRgb.Rlm70),
                     IsBareMetal: GetBool(el, "isBareMetal", false),
-                    RoughnessBias: System.Math.Clamp(GetDouble(el, "roughnessBias", 0.0), -0.30, 0.30)));
+                    RoughnessBias: System.Math.Clamp(GetDouble(el, "roughnessBias", 0.0), -0.30, 0.30),
+                    Pattern: pattern,
+                    ColorA: LiveryColorRgb.FromHex(GetString(el, "colorAHex", "#424D3C"), new LiveryColorRgb(0.26, 0.30, 0.24)),
+                    ColorB: LiveryColorRgb.FromHex(GetString(el, "colorBHex", "#5A625B"), new LiveryColorRgb(0.35, 0.38, 0.36)),
+                    LowerColor: LiveryColorRgb.FromHex(GetString(el, "lowerHex", "#8B999E"), new LiveryColorRgb(0.55, 0.60, 0.62)),
+                    AccentColor: LiveryColorRgb.FromHex(GetString(el, "accentHex", "#C4BA5A"), new LiveryColorRgb(0.77, 0.73, 0.35)),
+                    DemarcationHeight: System.Math.Clamp(GetDouble(el, "demarcationHeight", 0.0), -0.60, 0.85),
+                    PatternSoftness: System.Math.Clamp(GetDouble(el, "patternSoftness", 0.08), 0.015, 0.35),
+                    MottleStrength: System.Math.Clamp(GetDouble(el, "mottleStrength", 0.0), 0.0, 1.5),
+                    ExtraTrim: GetString(el, "extraTrim", "none").Trim().ToLowerInvariant(),
+                    UseOriginalTexture: useOriginal));
             }
         }
 
@@ -463,7 +497,16 @@ public sealed class AircraftLiveryCatalog
             NoseLowerYMax: GetDouble(p, "noseLowerYMax", 0.04),
             SpinnerZTip: GetDouble(p, "spinnerZTip", -3.596),
             SpinnerZBack: GetDouble(p, "spinnerZBack", -3.026),
-            SpinnerCenterY: GetDouble(p, "spinnerCenterY", 0.06));
+            SpinnerCenterY: GetDouble(p, "spinnerCenterY", 0.06),
+            FinAbsXCenter: GetDouble(p, "finAbsXCenter", 0.0),
+            FuseAbsXCenter: GetDouble(p, "fuseAbsXCenter", 0.0),
+            AllowFuselageMarkings: GetBool(p, "allowFuselageMarkings", true),
+            AllowFinMarkings: GetBool(p, "allowFinMarkings", true),
+            AirframeHalfSpan: GetDouble(p, "airframeHalfSpan", 5.0),
+            AirframeNoseZ: GetDouble(p, "airframeNoseZ", -3.6),
+            AirframeTailZ: GetDouble(p, "airframeTailZ", 5.4),
+            AirframeWingY: GetDouble(p, "airframeWingY", -0.35),
+            IsMultiWing: GetBool(p, "isMultiWing", false));
 
         var config = new AircraftLiveryConfig(
             AircraftId: id,

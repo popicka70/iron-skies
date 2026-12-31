@@ -224,6 +224,89 @@ public sealed class AircraftLiveryTests
         Assert.False(NetProtocol.TryDecodePlayerLivery(bad, out _, out _));
     }
 
+    [Fact]
+    public void ProceduralFleetCamoTwinFinAndOriginalBakedResolveCleanly()
+    {
+        const string lancasterJson = """
+        {
+          "aircraftId": "lancaster-b1",
+          "defaultCamouflage": "raf-night-bomber",
+          "defaultMarkings": "luftwaffe-1944",
+          "defaultImmatriculation": "lw-yellow-7-ii",
+          "camouflages": [
+            {
+              "id": "raf-night-bomber",
+              "displayName": "Bomber Command Night",
+              "era": "1941-1945",
+              "pattern": "night_bomber",
+              "colorAHex": "#3D4933",
+              "colorBHex": "#64533C",
+              "lowerHex": "#1A1B1E",
+              "demarcationHeight": 0.38,
+              "patternSoftness": 0.08,
+              "extraTrim": "dday-lower"
+            },
+            {
+              "id": "original-baked",
+              "displayName": "Original Shipped 4K Paint",
+              "pattern": "original",
+              "useOriginalTexture": true
+            }
+          ],
+          "placement": {
+            "wingAbsX": 11.36,
+            "wingZ": 0.64,
+            "finAbsXCenter": 5.03,
+            "fuseAbsXCenter": 0.0,
+            "allowFuselageMarkings": true,
+            "allowFinMarkings": true,
+            "airframeHalfSpan": 15.55,
+            "airframeNoseZ": -6.64,
+            "airframeTailZ": 12.91,
+            "airframeWingY": 0.45,
+            "spinnerZTip": 0.0,
+            "spinnerZBack": 0.0
+          }
+        }
+        """;
+
+        AircraftLiveryCatalog cat = BuildSampleCatalog();
+        cat.LoadAircraftLiveryJson("lancaster-b1", lancasterJson);
+
+        Assert.True(cat.TryResolve("lancaster-b1", AircraftLiverySelection.Empty, out ResolvedAircraftLivery night));
+        Assert.Equal("raf-night-bomber", night.Camouflage.Id);
+        Assert.Equal("night_bomber", night.Camouflage.Pattern);
+        Assert.Equal("dday-lower", night.Camouflage.ExtraTrim);
+        Assert.Equal("", night.Camouflage.TextureFile);
+        Assert.False(night.Camouflage.UseOriginalTexture);
+        Assert.Equal(5.03, night.Placement.FinAbsXCenter, 3);
+        Assert.Equal(15.55, night.Placement.AirframeHalfSpan, 3);
+
+        // Night bomber fin serial renders light ink (high luminance) instead of black-on-black.
+        Assert.True(AircraftLiveryGlyphRasterizer.TryRasterize(night, out byte[] rgba));
+        int brightFinPx = 0;
+        for (int y = 400; y < 512; y++)
+        {
+            int row = y * AircraftLiveryGlyphRasterizer.StripWidth;
+            for (int x = 0; x < AircraftLiveryGlyphRasterizer.StripWidth; x++)
+            {
+                int idx = (row + x) * 4;
+                if (rgba[idx + 3] > 200 && rgba[idx] > 170)
+                {
+                    brightFinPx++;
+                }
+            }
+        }
+        Assert.True(brightFinPx > 300, $"Night-bomber fin serial should render bright ink (got {brightFinPx} px)");
+
+        // Original baked resolves with UseOriginalTexture == true and empty texture file.
+        Assert.True(cat.TryResolve("lancaster-b1",
+            new AircraftLiverySelection("original-baked", "none", "none"),
+            out ResolvedAircraftLivery orig));
+        Assert.True(orig.Camouflage.UseOriginalTexture);
+        Assert.Equal("", orig.Camouflage.TextureFile);
+    }
+
     private static int CountOpaquePixels(byte[] rgba, int y0, int y1)
     {
         int count = 0;

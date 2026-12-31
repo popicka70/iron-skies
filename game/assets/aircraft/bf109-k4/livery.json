@@ -112,6 +112,17 @@
       "baseSpinnerHex": "#202424",
       "isBareMetal": true,
       "roughnessBias": -0.2
+    },
+    {
+      "id": "original-baked",
+      "displayName": "Original Shipped 4K Paint",
+      "era": "Factory",
+      "pattern": "original",
+      "useOriginalTexture": true,
+      "texture": "",
+      "baseSpinnerHex": "#181E1A",
+      "isBareMetal": false,
+      "roughnessBias": 0.0
     }
   ],
   "placement": {
@@ -147,6 +158,14 @@
     "noseLowerYMax": 0.04,
     "spinnerZTip": -3.596,
     "spinnerZBack": -3.026,
-    "spinnerCenterY": 0.06
+    "spinnerCenterY": 0.06,
+    "finAbsXCenter": 0.0,
+    "fuseAbsXCenter": 0.0,
+    "allowFuselageMarkings": true,
+    "allowFinMarkings": true,
+    "airframeHalfSpan": 4.96,
+    "airframeNoseZ": -3.6,
+    "airframeTailZ": 5.38,
+    "airframeWingY": -0.1
   }
 }

@@ -140,7 +140,8 @@ public static class AircraftLiveryGlyphRasterizer
             // Fin Werknummer uses matte black or off-white contrasting stencil with subtle 1 px outline.
             LiveryColorRgb finFill = LiveryColorRgb.Black;
             LiveryColorRgb finOut = LiveryColorRgb.White;
-            if (resolved.Camouflage.Id.StartsWith("night-", StringComparison.Ordinal))
+            if (resolved.Camouflage.Id.Contains("night", StringComparison.Ordinal)
+                || string.Equals(resolved.Camouflage.Pattern, "night_bomber", StringComparison.Ordinal))
             {
                 finFill = LiveryColorRgb.White;
                 finOut = LiveryColorRgb.Black;
