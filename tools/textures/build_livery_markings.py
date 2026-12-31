@@ -51,6 +51,7 @@ FRENCH_RED = (182, 36, 36, 255)
 ITALIAN_GREEN = (42, 118, 62, 255)
 ITALIAN_RED = (178, 38, 38, 255)
 FINNISH_BLUE = (34, 92, 168, 255)
+IJN_RED = (166, 26, 28, 255)
 
 SS = 2
 QUAD = 512
@@ -468,6 +469,21 @@ def draw_czechoslovak_roundel() -> Image.Image:
     return _finish_quad(img)
 
 
+def draw_ijn_hinomaru(with_white_border: bool = False) -> Image.Image:
+    """Imperial Japanese Navy Air Service Hinomaru (1941 plain crimson disc / 1943 white-bordered)."""
+    img, draw, s = _new_quad()
+    c = s * 0.5
+    if with_white_border:
+        r_outer = s * 0.455
+        r_red = s * 0.388
+        draw.ellipse([c - r_outer, c - r_outer, c + r_outer, c + r_outer], fill=WHITE)
+        draw.ellipse([c - r_red, c - r_red, c + r_red, c + r_red], fill=IJN_RED)
+    else:
+        r_red = s * 0.445
+        draw.ellipse([c - r_red, c - r_red, c + r_red, c + r_red], fill=IJN_RED)
+    return _finish_quad(img)
+
+
 def compose_atlas(q0: Image.Image | None, q1: Image.Image | None, q2: Image.Image | None, q3: Image.Image | None) -> Image.Image:
     atlas = Image.new("RGBA", (QUAD * 2, QUAD * 2), (0, 0, 0, 0))
     if q0 is not None:
@@ -517,6 +533,8 @@ def main() -> None:
     swiss_sq = draw_swiss_cross(square_bg=True)
     swiss_rud = draw_swiss_cross(square_bg=False)
     cz_roundel = draw_czechoslovak_roundel()
+    ijn_41 = draw_ijn_hinomaru(with_white_border=False)
+    ijn_43 = draw_ijn_hinomaru(with_white_border=True)
 
     atlases: dict[str, Image.Image] = {
         "raf-1944": compose_atlas(raf_b, raf_c, raf_c1, raf_fin44),
@@ -533,6 +551,8 @@ def main() -> None:
         "free-french-1944": compose_atlas(fr_roundel, fr_roundel, fr_roundel, fr_rudder),
         "luftwaffe-1944": compose_atlas(lw_outline, lw_solid, lw_solid, None),
         "luftwaffe-1941": compose_atlas(lw_early, lw_early, lw_early, None),
+        "ijn-1941": compose_atlas(ijn_41, ijn_41, ijn_41, None),
+        "ijn-1943": compose_atlas(ijn_43, ijn_41, ijn_43, None),
         "ww1-german-1917": compose_atlas(ww1_iron, ww1_iron, ww1_iron, None),
         "ww1-rfc-1917": compose_atlas(ww1_rfc, ww1_rfc, ww1_rfc, ww1_rfc_rud),
         "ww1-french-1916": compose_atlas(fr_roundel, fr_roundel, fr_roundel, fr_rudder),
@@ -565,6 +585,8 @@ def main() -> None:
             {"id": "free-french-1944", "displayName": "Free French Air Force (FAFL)", "nation": "France", "era": "1942-1945", "atlas": "free-french-1944.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
             {"id": "luftwaffe-1944", "displayName": "Luftwaffe (1944 Late-War)", "nation": "Germany", "era": "1944-1945", "atlas": "luftwaffe-1944.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
             {"id": "luftwaffe-1941", "displayName": "Luftwaffe (1941-1943 Mid-War)", "nation": "Germany", "era": "1941-1943", "atlas": "luftwaffe-1941.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
+            {"id": "ijn-1941", "displayName": "Imperial Japanese Navy (1941-1942 Hinomaru)", "nation": "Japan", "era": "1941-1942", "atlas": "ijn-1941.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
+            {"id": "ijn-1943", "displayName": "Imperial Japanese Navy (1943-1945 White-Bordered)", "nation": "Japan", "era": "1943-1945", "atlas": "ijn-1943.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
             {"id": "ww1-german-1917", "displayName": "Luftstreitkräfte (WW1 1917 Eisernes Kreuz)", "nation": "German Empire (WW1)", "era": "1914-1918", "atlas": "ww1-german-1917.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
             {"id": "ww1-rfc-1917", "displayName": "RFC / RNAS (WW1 1916-1918 Type A Roundel)", "nation": "United Kingdom (WW1)", "era": "1914-1918", "atlas": "ww1-rfc-1917.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
             {"id": "ww1-french-1916", "displayName": "Aéronautique Militaire (WW1 1916-1918 Cocarde)", "nation": "France (WW1)", "era": "1914-1918", "atlas": "ww1-french-1916.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
@@ -613,6 +635,12 @@ def main() -> None:
             {"id": "lw-red-4-rv", "displayName": "Red 4 — Reich Defense Band", "era": "1944", "leadingText": "4", "trailingText": "-", "finSerial": "441082", "textColorHex": "#B63228", "outlineColorHex": "#D4D2C8", "outlineWidthPx": 3, "fuselageBandStyle": "solid", "fuselageBandHex": "#B63228", "noseAccentStyle": "none", "spinnerStyle": "white-spiral", "spinnerHex": "#181E1A", "compatibleMarkings": ["luftwaffe-1944"], "compatibleRoles": ["fighter"]},
             {"id": "lw-chevron-stab", "displayName": "Black Chevron <+ — Geschwaderstab", "era": "1943-44", "leadingText": "<", "trailingText": "-", "finSerial": "140219", "textColorHex": "#1B1C1E", "outlineColorHex": "#D4D2C8", "outlineWidthPx": 3, "fuselageBandStyle": "solid", "fuselageBandHex": "#D4D2C8", "noseAccentStyle": "none", "spinnerStyle": "white-spiral", "spinnerHex": "#181E1A", "compatibleMarkings": ["luftwaffe-1944", "luftwaffe-1941"], "compatibleRoles": ["fighter", "heavy-fighter"]},
             {"id": "lw-bomber-a1-af", "displayName": "Luftwaffe A1+AF — KG 53 Bomber Code", "era": "1942-44", "leadingText": "A1", "trailingText": "AF", "finSerial": "161420", "textColorHex": "#1B1C1E", "outlineColorHex": "#D4D2C8", "outlineWidthPx": 2, "fuselageBandStyle": "solid", "fuselageBandHex": "#CCA024", "noseAccentStyle": "none", "spinnerStyle": "default", "spinnerHex": "#181E1A", "compatibleMarkings": ["luftwaffe-1944", "luftwaffe-1941"], "compatibleRoles": ["bomber", "heavy-fighter"]},
+            {"id": "lw-bomber-f8-ap", "displayName": "Luftwaffe F8+AP — 6./KG 40 Maritime (He 177)", "era": "1944", "leadingText": "F8", "trailingText": "AP", "finSerial": "535550", "textColorHex": "#1B1C1E", "outlineColorHex": "#D4D2C8", "outlineWidthPx": 2, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "default", "spinnerHex": "#282E26", "compatibleMarkings": ["luftwaffe-1944", "luftwaffe-1941"], "compatibleRoles": ["bomber"], "compatibleAircraft": ["he177", "he111-h16", "ju88-a4"]},
+            {"id": "lw-bomber-6n-dn", "displayName": "Luftwaffe 6N+DN — II./KG 100 (He 177)", "era": "1944", "leadingText": "6N", "trailingText": "DN", "finSerial": "332215", "textColorHex": "#1B1C1E", "outlineColorHex": "#D4D2C8", "outlineWidthPx": 2, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "default", "spinnerHex": "#282E26", "compatibleMarkings": ["luftwaffe-1944", "luftwaffe-1941"], "compatibleRoles": ["bomber"], "compatibleAircraft": ["he177", "he111-h16"]},
+            # --- Imperial Japanese Navy Air Service ---
+            {"id": "ijn-ai-101", "displayName": "IJN AI-101 — IJN Carrier Akagi (1st Air Fleet)", "era": "1941-42 IJN", "leadingText": "", "trailingText": "", "finSerial": "AI-101", "textColorHex": "#1B1C1E", "outlineColorHex": "#D4D2C8", "outlineWidthPx": 0, "fuselageBandStyle": "solid", "fuselageBandHex": "#A61A1C", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#B8BEC4", "compatibleMarkings": ["ijn-1941", "ijn-1943"], "compatibleRoles": ["fighter"], "compatibleAircraft": ["a6m2"]},
+            {"id": "ijn-bii-124", "displayName": "IJN BII-124 — IJN Carrier Hiryu (2nd CarDiv)", "era": "1941-42 IJN", "leadingText": "", "trailingText": "", "finSerial": "BII-124", "textColorHex": "#1B1C1E", "outlineColorHex": "#D4D2C8", "outlineWidthPx": 0, "fuselageBandStyle": "solid", "fuselageBandHex": "#264688", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#B8BEC4", "compatibleMarkings": ["ijn-1941", "ijn-1943"], "compatibleRoles": ["fighter"], "compatibleAircraft": ["a6m2"]},
+            {"id": "ijn-v-103", "displayName": "IJN V-103 — Tainan Kokutai (Lae / Rabaul)", "era": "1942-43 IJN", "leadingText": "", "trailingText": "", "finSerial": "V-103", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 1, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#B8BEC4", "compatibleMarkings": ["ijn-1941", "ijn-1943"], "compatibleRoles": ["fighter"], "compatibleAircraft": ["a6m2"]},
             # --- Other European WW2 ---
             {"id": "hungarian-v8", "displayName": "MKHL V.8+24 — 101. Puma Group", "era": "1944", "leadingText": "V.8", "trailingText": "24", "finSerial": "", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "solid", "fuselageBandHex": "#CCA024", "noseAccentStyle": "full-nose", "noseAccentHex": "#CCA024", "spinnerStyle": "solid", "spinnerHex": "#181E1A", "compatibleMarkings": ["hungarian-mkhl"], "compatibleRoles": ["fighter", "heavy-fighter", "bomber"]},
             {"id": "romanian-yellow-4", "displayName": "ARR Yellow 4 — Grupul 7 Vânătoare", "era": "1943-44", "leadingText": "4", "trailingText": "", "finSerial": "", "textColorHex": "#D8AA22", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "solid", "fuselageBandHex": "#D8AA22", "noseAccentStyle": "lower-cowl", "noseAccentHex": "#D8AA22", "spinnerStyle": "default", "spinnerHex": "#181E1A", "compatibleMarkings": ["romanian-arr"], "compatibleRoles": ["fighter", "heavy-fighter", "bomber"]},

@@ -1,0 +1,20 @@
+Heinkel He 177 A-5 Greif (`he177`) — Asset Provenance & License Notice
+======================================================================
+
+Exterior Base Mesh Adaptation (CC0 1.0 Public Domain):
+  - Source donor: "Heinkel He 177 A-5 Greif — TS439" by mgg8 ("airmuseums")
+  - Canonical URL: https://airmuseums.co.uk/models/aircraft/heinkel-he-177-greif.glb
+  - Sketchfab reference: https://sketchfab.com/3d-models/heinkel-he-177-a-5-greif-ts439-2d0ef69a0fdc401ba41d78cad6ae1c85
+  - Donor license: CC0 1.0 Universal (Public Domain Dedication)
+  - All bundled donor materials, textures, and UVs were stripped prior to
+    adaptation into the Iron Skies datum and articulated hierarchy.
+
+Iron Skies Original Derivative & Project-Original Artwork (All Rights Reserved — ADR-0015):
+  - All 4K PBR exterior textures (`he177_paint_albedo.png`, `he177_camo_normal.png`,
+    `he177_camo_orm.png`, `he177_camo_ao.png`), hero 3D cockpit (`he177_cockpit.glb`,
+    `he177_cockpit_parts.json`), 3D crew & defensive gunner stations (`he177_stations.glb`),
+    procedural undercarriage/propeller/exhaust/gun detail, `imposter.png`, and single-asset
+    builder scripts (`tools/blender/build_he177*.py`) are 100% original Iron Skies
+    artwork governed by `LICENSE-ASSETS.md` (Protected — ADR-0015).
+  - Historical Luftwaffe camouflage depicts 6./KG 40 maritime Atlantic markings with
+    generic Balkenkreuz insignia only (strictly zero banned political emblems).

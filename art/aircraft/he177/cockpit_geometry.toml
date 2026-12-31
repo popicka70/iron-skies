@@ -1,0 +1,71 @@
+aircraft = "he177"
+
+[exterior]
+canopy_objects = ["Canopy"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "WindscreenFrame"]
+
+[glazing]
+objects = ["ArmourPane", "HoodPane"]
+mount_pairs = [["ArmourPane", "HoodPane"]]
+
+[frames]
+objects = ["Inner *"]
+materials = ["*Frame*"]
+excluded_objects = ["CabinShadow*"]
+
+[floating]
+detail_objects = [
+    "*rivet*", "*screw*", "*slot*", "*ferrule*", "Cable gland*", "Needle*",
+    "*glass*", "Sight", "Lotfe", "BombSwitch", "Gear", "Power", "Trim",
+    "Flap", "Electrical", "Radio", "OxygenValve", "Magneto", "Warning",
+    "KursLamps", "Kurs warning*", "Lubber*", "Pointer*", "Altimeter*",
+    "*placard*", "*dial*", "*toggle*", "*button*", "*guard*", "*lamp*", "SlipBall"
+]
+whitelist = { "ReflectorPane*" = "hidden unarmed-bomber optical reference quad at pilot sightline", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
+
+[skin]
+intrusion_objects = ["FuselageFront", "FuselageCenter"]
+intrusion_box = { min_m = [-0.66, 6.84, -0.88], max_m = [0.66, 7.55, 0.64] }
+inside_boxes = [
+  { min_m = [-0.81, 6.42, -0.55], max_m = [0.81, 6.62, -0.35] },
+]
+penetration_exceptions = { "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
+
+[pilot]
+eye_m = [-0.280, 6.980, 0.220]
+windscreen_bow_z_m = 0.560
+reflector_objects = ["ReflectorPane"]
+frame_materials = ["*Frame*"]
+panel_materials = ["*Crackle*", "*Blind*"]
+
+[see_through]
+# Fully glazed stepless bomber nose with no forward engine cowl deck.
+deck_objects = []
+require_extended_heads = true
+
+[bar_ends]
+gate = true
+bars = ["Inner *"]
+not_a_support = ["*shadow*"]
+
+# Measured cockpit stations of the Heinkel He 177 A-5 Greif (x right, y forward, z up, metres; Spec 0183).
+# Sources: He 177 A-5 Flugzeug-Handbuch / RAE TS439 cockpit layout & standard Luftwaffe 80/100 mm bezels.
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [-0.280, 0.020], y_mid = [6.980, 0.035], z_mid = [0.220, 0.025], source = "He 177 A-5 Handbuch" },
+  { name = "Airspeed dial (Fahrtmesser)", objects = ["Airspeed dial"], x_mid = [-0.455, 0.020], y_mid = [7.272, 0.030], z_mid = [-0.008, 0.025], source = "He 177 A-5 Handbuch" },
+  { name = "Altitude dial (Höhenmesser)", objects = ["Altitude dial"], x_mid = [-0.455, 0.020], y_mid = [7.232, 0.030], z_mid = [-0.100, 0.025], source = "He 177 A-5 Handbuch" },
+  { name = "Horizon dial (Wendehorizont)", objects = ["Horizon dial"], x_mid = [-0.312, 0.020], y_mid = [7.272, 0.030], z_mid = [-0.008, 0.025], source = "He 177 A-5 Handbuch" },
+  { name = "Direction dial (Tochterkompass)", objects = ["Direction dial"], x_mid = [-0.312, 0.020], y_mid = [7.226, 0.030], z_mid = [-0.112, 0.025], source = "He 177 A-5 Handbuch" },
+  { name = "Climb dial (Variometer)", objects = ["Climb dial"], x_mid = [-0.170, 0.020], y_mid = [7.275, 0.030], z_mid = [0.000, 0.025], source = "He 177 A-5 Handbuch" },
+  { name = "Starboard Motorengerätetafel", objects = ["Motorengeraetetafel"], x_mid = [0.470, 0.035], y_mid = [7.100, 0.035], z_mid = [-0.200, 0.030], source = "He 177 A-5 Handbuch" },
+  { name = "Twin DB 610 tachometers", objects = ["RpmLeft dial", "RpmRight dial"], y_mid = [7.110, 0.045], z_mid = [-0.130, 0.035], source = "He 177 A-5 Handbuch" },
+  { name = "Twin DB 610 manifold pressure", objects = ["BoostLeft dial", "BoostRight dial"], y_mid = [7.110, 0.045], z_mid = [-0.198, 0.035], source = "He 177 A-5 Handbuch" },
+  { name = "Twin DB 610 coolant gauges", objects = ["CoolantLeft dial", "CoolantRight dial"], y_mid = [7.110, 0.045], z_mid = [-0.268, 0.035], source = "He 177 A-5 Handbuch" },
+  { name = "Throw-over Heinkel U-yoke", objects = ["Heinkel ribbed U-yoke"], x_mid = [-0.280, 0.025], y_mid = [7.102, 0.040], z_mid = [-0.180, 0.045], source = "He 177 A-5 Handbuch" },
+  { name = "Pilot cast rudder pedals", objects = ["Cast rudder pedal *"], x_mid = [-0.280, 0.025], y_mid = [7.251, 0.045], z_mid = [-0.710, 0.035], source = "He 177 A-5 Handbuch" },
+  { name = "Port DB 610 power quadrant", objects = ["Port power quadrant housing"], x_mid = [-0.620, 0.045], y_mid = [6.780, 0.040], z_mid = [-0.340, 0.035], source = "He 177 A-5 Handbuch" },
+  { name = "Elevated port pilot seat pan", objects = ["Pilot seat pan"], x_mid = [-0.280, 0.025], y_mid = [6.900, 0.045], z_mid = [-0.500, 0.035], source = "He 177 A-5 Handbuch" },
+  { name = "Pilot seat headrest", objects = ["Pilot seat headrest"], x_mid = [-0.280, 0.025], y_mid = [6.698, 0.045], z_mid = [0.020, 0.035], source = "He 177 A-5 Handbuch" },
+  { name = "Glazed nose Lotfe 7H bombsight", objects = ["Lotfe 7H head"], x_mid = [0.220, 0.040], y_mid = [7.300, 0.050], z_mid = [-0.580, 0.040], source = "He 177 A-5 Handbuch" },
+]

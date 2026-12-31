@@ -16,8 +16,8 @@ public sealed class BallisticsAndBeltsTests
     public void AmmunitionCatalogue_LoadsAllCartridgesAndBelts()
     {
         AmmunitionCatalogue catalogue = LoadCatalogue();
-        Assert.Equal(60, catalogue.AmmunitionCount);
-        Assert.Equal(25, catalogue.BeltCount);
+        Assert.Equal(66, catalogue.AmmunitionCount);
+        Assert.Equal(27, catalogue.BeltCount);
 
         Assert.True(catalogue.TryGetBelt("raf-hispano-1944", out BeltDefinition hispano));
         Assert.Equal(4, hispano.Rounds.Length);
@@ -129,6 +129,19 @@ public sealed class BallisticsAndBeltsTests
         Assert.True(catalogue.TryGetBelt("entente-303-lewis-ww1", out BeltDefinition lewisWw1));
         Assert.Equal(4, lewisWw1.Rounds.Length);
         Assert.Equal(7.7, lewisWw1.Rounds[0].CaliberMm);
+
+        // Imperial Japanese Navy (Spec 0181) cartridges & belts
+        Assert.True(catalogue.TryGetBelt("ijn-77-type97", out BeltDefinition ijn77));
+        Assert.Equal(5, ijn77.Rounds.Length);
+        Assert.Equal(7.7, ijn77.Rounds[0].CaliberMm);
+        Assert.Equal(TracerColorKind.Red, ijn77.Rounds[4].TracerColor);
+
+        Assert.True(catalogue.TryGetBelt("ijn-20-type99-mk1", out BeltDefinition ijn20));
+        Assert.Equal(4, ijn20.Rounds.Length);
+        Assert.Equal(20.0, ijn20.Rounds[0].CaliberMm);
+        Assert.Equal(AmmunitionKind.HighExplosiveIncendiary, ijn20.Rounds[0].Kind);
+        Assert.True(ijn20.Rounds[0].ExplosiveMassKg > 0.008);
+        Assert.Equal(TracerColorKind.Red, ijn20.Rounds[3].TracerColor);
     }
 
     [Fact]

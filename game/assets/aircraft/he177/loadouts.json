@@ -1,0 +1,85 @@
+{
+  "loadouts": [
+    {
+      "name": "12xsc500",
+      "releaseMode": "salvo",
+      "source": "He 177 A-5 standard maximum internal bomb load: 12 x SC 500 (6,000 kg total) across forward, center, and aft bomb bays (He 177 A-5 Flugzeug-Handbuch).",
+      "stations": [
+        {"store": "sc-500", "count": 1, "position": [2.25, -0.34, 0.85], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-fwd", "orientation": "horizontal"},
+        {"store": "sc-500", "count": 1, "position": [2.25,  0.34, 0.85], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-fwd", "orientation": "horizontal"},
+        {"store": "sc-500", "count": 1, "position": [2.25, -0.34, 0.35], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-fwd", "orientation": "horizontal"},
+        {"store": "sc-500", "count": 1, "position": [2.25,  0.34, 0.35], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-fwd", "orientation": "horizontal"},
+        {"store": "sc-500", "count": 1, "position": [0.15, -0.34, 0.85], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-mid", "orientation": "horizontal"},
+        {"store": "sc-500", "count": 1, "position": [0.15,  0.34, 0.85], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-mid", "orientation": "horizontal"},
+        {"store": "sc-500", "count": 1, "position": [0.15, -0.34, 0.35], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-mid", "orientation": "horizontal"},
+        {"store": "sc-500", "count": 1, "position": [0.15,  0.34, 0.35], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-mid", "orientation": "horizontal"},
+        {"store": "sc-500", "count": 1, "position": [-1.95, -0.34, 0.85], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-aft", "orientation": "horizontal"},
+        {"store": "sc-500", "count": 1, "position": [-1.95,  0.34, 0.85], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-aft", "orientation": "horizontal"},
+        {"store": "sc-500", "count": 1, "position": [-1.95, -0.34, 0.35], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-aft", "orientation": "horizontal"},
+        {"store": "sc-500", "count": 1, "position": [-1.95,  0.34, 0.35], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-aft", "orientation": "horizontal"}
+      ]
+    },
+    {
+      "name": "16xsc250",
+      "releaseMode": "salvo",
+      "source": "He 177 A-5 area-saturation internal load: 16 x SC 250 (4,000 kg total) in horizontal bomb-bay racks.",
+      "stations": [
+        {"store": "sc-250", "count": 1, "position": [2.45, -0.38, 0.88], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-fwd", "orientation": "horizontal"},
+        {"store": "sc-250", "count": 1, "position": [2.45,  0.38, 0.88], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-fwd", "orientation": "horizontal"},
+        {"store": "sc-250", "count": 1, "position": [2.45, -0.38, 0.44], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-fwd", "orientation": "horizontal"},
+        {"store": "sc-250", "count": 1, "position": [2.45,  0.38, 0.44], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-fwd", "orientation": "horizontal"},
+        {"store": "sc-250", "count": 1, "position": [0.85, -0.38, 0.88], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-mid", "orientation": "horizontal"},
+        {"store": "sc-250", "count": 1, "position": [0.85,  0.38, 0.88], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-mid", "orientation": "horizontal"},
+        {"store": "sc-250", "count": 1, "position": [0.85, -0.38, 0.44], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-mid", "orientation": "horizontal"},
+        {"store": "sc-250", "count": 1, "position": [0.85,  0.38, 0.44], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-mid", "orientation": "horizontal"},
+        {"store": "sc-250", "count": 1, "position": [-0.75, -0.38, 0.88], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-mid", "orientation": "horizontal"},
+        {"store": "sc-250", "count": 1, "position": [-0.75,  0.38, 0.88], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-mid", "orientation": "horizontal"},
+        {"store": "sc-250", "count": 1, "position": [-0.75, -0.38, 0.44], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-mid", "orientation": "horizontal"},
+        {"store": "sc-250", "count": 1, "position": [-0.75,  0.38, 0.44], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-mid", "orientation": "horizontal"},
+        {"store": "sc-250", "count": 1, "position": [-2.35, -0.38, 0.88], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-aft", "orientation": "horizontal"},
+        {"store": "sc-250", "count": 1, "position": [-2.35,  0.38, 0.88], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-aft", "orientation": "horizontal"},
+        {"store": "sc-250", "count": 1, "position": [-2.35, -0.38, 0.44], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-aft", "orientation": "horizontal"},
+        {"store": "sc-250", "count": 1, "position": [-2.35,  0.38, 0.44], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-aft", "orientation": "horizontal"}
+      ]
+    },
+    {
+      "name": "6xsc1000",
+      "releaseMode": "pairs",
+      "source": "He 177 A-5 heavy strategic load: 6 x SC 1000 'Hermann' (6,000 kg total) stowed horizontally in the 3 fuselage bomb bays.",
+      "stations": [
+        {"store": "sc-1000", "count": 1, "position": [2.25, -0.36, 0.72], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-fwd", "orientation": "horizontal"},
+        {"store": "sc-1000", "count": 1, "position": [2.25,  0.36, 0.72], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-fwd", "orientation": "horizontal"},
+        {"store": "sc-1000", "count": 1, "position": [0.15, -0.36, 0.72], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-mid", "orientation": "horizontal"},
+        {"store": "sc-1000", "count": 1, "position": [0.15,  0.36, 0.72], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-mid", "orientation": "horizontal"},
+        {"store": "sc-1000", "count": 1, "position": [-1.95, -0.36, 0.72], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-aft", "orientation": "horizontal"},
+        {"store": "sc-1000", "count": 1, "position": [-1.95,  0.36, 0.72], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-aft", "orientation": "horizontal"}
+      ]
+    },
+    {
+      "name": "2xsc1800+4xsc500",
+      "releaseMode": "pairs",
+      "source": "He 177 A-5 Operation Steinbock heavy mixed load: 2 x SC 1800 'Satan' (3,600 kg) + 4 x SC 500 (2,000 kg) = 5,600 kg internal.",
+      "stations": [
+        {"store": "sc-1800", "count": 1, "position": [1.80, -0.36, 0.72], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-fwd", "orientation": "horizontal"},
+        {"store": "sc-1800", "count": 1, "position": [1.80,  0.36, 0.72], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-fwd", "orientation": "horizontal"},
+        {"store": "sc-500",  "count": 1, "position": [-1.65, -0.34, 0.85], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-aft", "orientation": "horizontal"},
+        {"store": "sc-500",  "count": 1, "position": [-1.65,  0.34, 0.85], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-aft", "orientation": "horizontal"},
+        {"store": "sc-500",  "count": 1, "position": [-1.65, -0.34, 0.35], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-aft", "orientation": "horizontal"},
+        {"store": "sc-500",  "count": 1, "position": [-1.65,  0.34, 0.35], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-aft", "orientation": "horizontal"}
+      ]
+    },
+    {
+      "name": "2xpc1000+4xsc500",
+      "releaseMode": "pairs",
+      "source": "He 177 A-5 KG 40 maritime anti-shipping load: 2 x PC 1000 'Esau' AP bombs + 4 x SC 500 HE bombs = 4,000 kg internal.",
+      "stations": [
+        {"store": "pc-1000", "count": 1, "position": [1.80, -0.36, 0.72], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-fwd", "orientation": "horizontal"},
+        {"store": "pc-1000", "count": 1, "position": [1.80,  0.36, 0.72], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-fwd", "orientation": "horizontal"},
+        {"store": "sc-500",  "count": 1, "position": [-1.65, -0.34, 0.85], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-aft", "orientation": "horizontal"},
+        {"store": "sc-500",  "count": 1, "position": [-1.65,  0.34, 0.85], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-aft", "orientation": "horizontal"},
+        {"store": "sc-500",  "count": 1, "position": [-1.65, -0.34, 0.35], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-aft", "orientation": "horizontal"},
+        {"store": "sc-500",  "count": 1, "position": [-1.65,  0.34, 0.35], "internal": true, "rackStyle": "pvc-1006", "bayGroup": "bay-aft", "orientation": "horizontal"}
+      ]
+    }
+  ]
+}

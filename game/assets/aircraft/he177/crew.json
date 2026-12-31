@@ -1,0 +1,71 @@
+{
+  "stations": [
+    {
+      "id": "pilot",
+      "kind": "pilot",
+      "crewMemberId": "crew_pilot",
+      "requiresLeavingPilotSeat": false,
+      "planformNormPos": [0.40, 0.12],
+      "isOpenSlipstream": false,
+      "usesSharedCockpit": true
+    },
+    {
+      "id": "bombardier",
+      "kind": "bombardier",
+      "crewMemberId": "crew_observer",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.58, 0.09],
+      "isOpenSlipstream": false,
+      "eyeBody": [6.85, 0.24, 0.46],
+      "usesSharedCockpit": false
+    },
+    {
+      "id": "nose",
+      "kind": "gunner",
+      "crewMemberId": "crew_observer",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.56, 0.06],
+      "isOpenSlipstream": false
+    },
+    {
+      "id": "ventral_fwd",
+      "kind": "gunner",
+      "crewMemberId": "crew_observer",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.50, 0.16],
+      "isOpenSlipstream": false
+    },
+    {
+      "id": "ventral_aft",
+      "kind": "gunner",
+      "crewMemberId": "crew_engineer",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.50, 0.28],
+      "isOpenSlipstream": false
+    },
+    {
+      "id": "dorsal_fwd",
+      "kind": "gunner",
+      "crewMemberId": "crew_radio_op",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.50, 0.20],
+      "isOpenSlipstream": false
+    },
+    {
+      "id": "dorsal_aft",
+      "kind": "gunner",
+      "crewMemberId": "crew_dorsal",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.50, 0.58],
+      "isOpenSlipstream": false
+    },
+    {
+      "id": "tail",
+      "kind": "gunner",
+      "crewMemberId": "crew_tail",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.50, 0.94],
+      "isOpenSlipstream": false
+    }
+  ]
+}

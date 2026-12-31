@@ -1019,6 +1019,108 @@
       "selfDestructS": 0.0,
       "damageScale": 0.92,
       "source": "British .303 Sparklet / SPG Mk II white-yellow tracer (10.8 g, ~744 m/s, ~0.85 s burn; WW1 RFC/RNAS)."
+    },
+    {
+      "id": "77-type97-ball",
+      "caliberMm": 7.7,
+      "massKg": 0.0113,
+      "dragFactorM2PerKg": 0.00168,
+      "kind": "ball",
+      "penetrationMmRha": 6.5,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": false,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.0,
+      "source": "IJN 7.7x56mmR Type 97 Ordinary Ball (11.3 g, 750 m/s; Vickers-derived .303 rimmed navy aircraft cartridge)."
+    },
+    {
+      "id": "77-type97-api",
+      "caliberMm": 7.7,
+      "massKg": 0.0110,
+      "dragFactorM2PerKg": 0.00172,
+      "kind": "api",
+      "penetrationMmRha": 10.5,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.08,
+      "source": "IJN 7.7x56mmR Type 97 Armor-Piercing Incendiary (11.0 g, ~755 m/s; hardened steel core + incendiary composition)."
+    },
+    {
+      "id": "77-type97-tracer",
+      "caliberMm": 7.7,
+      "massKg": 0.0108,
+      "dragFactorM2PerKg": 0.00175,
+      "kind": "ball",
+      "penetrationMmRha": 5.5,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "red",
+      "tracerIgnitionDelayS": 0.020,
+      "tracerBurnS": 1.20,
+      "selfDestructS": 0.0,
+      "damageScale": 0.95,
+      "source": "IJN 7.7x56mmR Type 97 red-orange aircraft tracer (10.8 g, 750 m/s, ~1.2 s burn; US Navy CINCPAC-CINCPOA Japanese Ammunition tables)."
+    },
+    {
+      "id": "20mm-type99-hef",
+      "caliberMm": 20.0,
+      "massKg": 0.128,
+      "dragFactorM2PerKg": 0.00124,
+      "kind": "hei",
+      "penetrationMmRha": 8.0,
+      "explosiveMassKg": 0.0095,
+      "blastRadiusM": 0.95,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 4.5,
+      "damageScale": 1.12,
+      "source": "IJN 20x72mmRB Type 99 Model 1 HEF/HEI shell (128 g, 600 m/s, ~9.5 g PETN/RDX + incendiary; Oerlikon FF-derived A6M2 wing cannon)."
+    },
+    {
+      "id": "20mm-type99-api",
+      "caliberMm": 20.0,
+      "massKg": 0.130,
+      "dragFactorM2PerKg": 0.00118,
+      "kind": "api",
+      "penetrationMmRha": 18.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.0,
+      "source": "IJN 20x72mmRB Type 99 Model 1 Type 1 AP-I shell (130 g, 600 m/s, ~18 mm RHA at 100 m; US Navy OP 1667 Japanese Explosive Ordnance)."
+    },
+    {
+      "id": "20mm-type99-heit",
+      "caliberMm": 20.0,
+      "massKg": 0.127,
+      "dragFactorM2PerKg": 0.00126,
+      "kind": "hei",
+      "penetrationMmRha": 7.0,
+      "explosiveMassKg": 0.0065,
+      "blastRadiusM": 0.80,
+      "incendiary": true,
+      "tracerColor": "red",
+      "tracerIgnitionDelayS": 0.025,
+      "tracerBurnS": 2.40,
+      "selfDestructS": 3.8,
+      "damageScale": 1.05,
+      "source": "IJN 20x72mmRB Type 99 Model 1 HE-T self-destroying tracer shell (127 g, 600 m/s, ~6.5 g HE filler, red-orange trace)."
     }
   ],
   "belts": [
@@ -1146,6 +1248,16 @@
       "id": "entente-303-lewis-ww1",
       "rounds": [ "303-ball", "303-buckingham-ww1", "303-ball", "303-spg-tracer-ww1" ],
       "source": "Entente 1917-1918 .303 Lewis Mk II/III 97-rd drum mix (2x Mk VII Ball, 1x Buckingham I, 1x SPG Tracer)."
+    },
+    {
+      "id": "ijn-77-type97",
+      "rounds": [ "77-type97-ball", "77-type97-api", "77-type97-ball", "77-type97-api", "77-type97-tracer" ],
+      "source": "Imperial Japanese Navy 7.7 mm Type 97 synchronized cowl MG belt (2x Ball, 2x AP-I, 1x Red Tracer; 1941-42 IJN carrier fighter practice)."
+    },
+    {
+      "id": "ijn-20-type99-mk1",
+      "rounds": [ "20mm-type99-hef", "20mm-type99-hef", "20mm-type99-api", "20mm-type99-heit" ],
+      "source": "Imperial Japanese Navy 20 mm Type 99 Model 1 60-rd drum mix (2x HEF/HEI, 1x AP-I, 1x HE-T SD; A6M2 Model 21)."
     }
   ]
 }

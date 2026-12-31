@@ -35,7 +35,7 @@ public class HullSkinModelTests
     public void EveryPaintedPartOfEveryAircraftIsLinedOrMoves()
     {
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(Path.Combine(AppContext.BaseDirectory, "aircraft"));
-        Assert.Equal(52, catalog.Length);
+        Assert.Equal(54, catalog.Length);
 
         var skipped = new List<string>();
         foreach (AircraftCatalogEntry entry in catalog)

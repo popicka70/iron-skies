@@ -7,6 +7,11 @@
       "tick": 8309,
       "hash": "DADF14FA0F97BC38"
     },
+    "a6m2": {
+      "distance_m": 612.0,
+      "tick": 5542,
+      "hash": "9402012EB886EB32"
+    },
     "ar234-b2": {
       "distance_m": 1186.0,
       "tick": 10858,
@@ -76,6 +81,11 @@
       "distance_m": 1084.0,
       "tick": 7493,
       "hash": "C61FBF077A70A69C"
+    },
+    "he177": {
+      "distance_m": 1179.0,
+      "tick": 7440,
+      "hash": "8ACA5C1BE6C2F116"
     },
     "ho229-v3": {
       "distance_m": 862.0,

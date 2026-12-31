@@ -80,6 +80,12 @@ public static partial class FleetExhaustAndPropModel
             case "tu2":
                 profile = new(true, 2, 3, 1.900f, 0.130f, 0.0f, 0.6875f, 2500.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false);
                 return true;
+            case "a6m2":
+                profile = new(true, 1, 3, 1.450f, 0.118f, 0.0f, 0.6875f, 2550.0f, new(0.68f, 0.70f, 0.72f), new(0.82f, 0.18f, 0.16f), 0.72f, false);
+                return true;
+            case "he177":
+                profile = new(true, 2, 4, 2.250f, 0.175f, 0.0f, 0.417f, 2800.0f, LuftwaffeRlm70BladeColor, LuftwaffeWornTipColor, 0.20f, false);
+                return true;
             default:
                 profile = default;
                 return false;
@@ -187,6 +193,14 @@ public static partial class FleetExhaustAndPropModel
             case "tu2":
                 profile = new(true, ExhaustTopology.RadialCollectorRing, 2, 180.0f, 450.0f, 2500.0f,
                     RadialFlameCore, RadialFlameTip, 0.90f, 1.10f, false, 0.90f, PistonSmokeDark, PistonSmokeLight, 3.7f);
+                return true;
+            case "a6m2":
+                profile = new(true, ExhaustTopology.RadialCollectorRing, 1, 180.0f, 450.0f, 2550.0f,
+                    RadialFlameCore, RadialFlameTip, 0.88f, 1.05f, false, 0.90f, PistonSmokeDark, PistonSmokeLight, 3.5f);
+                return true;
+            case "he177":
+                profile = new(true, ExhaustTopology.InlineEjectorBanks, 2, 180.0f, 500.0f, 2800.0f,
+                    InlineAmberCore, InlineAmberTip, 1.15f, 1.15f, false, 1.15f, PistonSmokeDark, PistonSmokeLight, 3.8f);
                 return true;
             default:
                 profile = default;
@@ -298,6 +312,15 @@ public static partial class FleetExhaustAndPropModel
             case "tu2":
                 hubs[0] = new(-2.615f, -0.108f, -3.005f);
                 hubs[1] = new(2.615f, -0.108f, -3.005f);
+                count = 2;
+                return true;
+            case "a6m2":
+                hubs[0] = new(0.0f, 0.0f, -2.5404f);
+                count = 1;
+                return true;
+            case "he177":
+                hubs[0] = new(-3.620f, 0.0f, -3.550f);
+                hubs[1] = new(3.620f, 0.0f, -3.550f);
                 count = 2;
                 return true;
             default:
@@ -534,6 +557,24 @@ public static partial class FleetExhaustAndPropModel
                     lengthM: 0.56f, startHalfW: 0.032f, endHalfW: 0.088f, smokeScale: 1.0f,
                     ref emitterCounter, dst, count);
                 return true;
+            case "a6m2":
+                // Nakajima Sakae 12 14-cylinder twin-row radial lower-flank collector pipes.
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 1,
+                    xFront: 0.440f, xAft: 0.440f, yFront: -0.440f, yAft: -0.440f,
+                    zFront: 1.42f, zAft: 1.42f,
+                    outwardDirX: 0.18f, dirY: -0.05f,
+                    lengthM: 0.54f, startHalfW: 0.048f, endHalfW: 0.115f, smokeScale: 0.95f,
+                    ref emitterCounter, dst, count);
+                return true;
+            case "he177":
+                // Coupled 24-cylinder DB 610 twin-bank shrouded ejector rows on both nacelle flanks.
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
+                    xFront: 0.680f, xAft: 0.680f, yFront: -0.090f, yAft: -0.090f,
+                    zFront: 1.10f, zAft: 2.30f,
+                    outwardDirX: 0.18f, dirY: -0.04f,
+                    lengthM: 0.68f, startHalfW: 0.036f, endHalfW: 0.105f, smokeScale: 1.12f,
+                    ref emitterCounter, dst, count);
+                return true;
             default:
                 return false;
         }
@@ -638,6 +679,14 @@ public static partial class FleetExhaustAndPropModel
             case "tu2":
                 anchors = new(new(-9.380f, 0.632f, 0.323f), new(9.380f, 0.632f, 0.323f), new(0.0f, 0.013f, 9.330f),
                     new(-4.100f, 0.120f, -1.050f), 0.038f, 0.64f, -11.0f, 195.0f, 32.0f);
+                return true;
+            case "a6m2":
+                anchors = new(new(-5.980f, 0.400f, -0.350f), new(5.980f, 0.400f, -0.350f), new(0.0f, 0.300f, 5.800f),
+                    new(-2.400f, -0.180f, -0.950f), 0.031f, 0.52f, -11.0f, 172.0f, 32.0f);
+                return true;
+            case "he177":
+                anchors = new(new(-15.680f, 0.650f, 0.080f), new(15.680f, 0.650f, 0.080f), new(0.0f, 0.610f, 14.040f),
+                    new(-5.600f, -0.100f, -2.050f), 0.048f, 0.78f, -10.5f, 215.0f, 34.0f);
                 return true;
             default:
                 anchors = default;

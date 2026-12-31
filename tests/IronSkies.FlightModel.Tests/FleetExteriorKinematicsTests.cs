@@ -110,7 +110,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(52, catalog.Length);
+        Assert.Equal(54, catalog.Length);
 
         Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior("spitfire-mk9"));
         Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior(""));
@@ -140,7 +140,7 @@ public class FleetExteriorKinematicsTests
             }
         }
 
-        Assert.Equal(51, fleetCount);
+        Assert.Equal(53, fleetCount);
     }
 
     [Fact]
@@ -148,7 +148,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(52, catalog.Length);
+        Assert.Equal(54, catalog.Length);
 
         var expectedTwinTail = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -655,7 +655,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(52, catalog.Length);
+        Assert.Equal(54, catalog.Length);
 
         // Verify Wellington bomb-bay runtime wiring scans and cuts FuselageCenter/FuselageRear.
         string bombBayPath = Path.Combine(RepoRoot(), "game", "scripts", "AircraftVisual.BombBay.cs");
@@ -711,7 +711,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(52, catalog.Length);
+        Assert.Equal(54, catalog.Length);
 
         foreach (AircraftCatalogEntry entry in catalog)
         {

@@ -1,0 +1,82 @@
+aircraft = "a6m2"
+
+[exterior]
+canopy_objects = ["Canopy", "CanopyHoodGlass", "RearCanopyGlass"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "ExteriorStatic", "ExteriorGearBay_wheel_well", "Fin", "Rudder", "Canopy", "CanopyHoodGlass", "RearCanopyGlass", "CanopyHoodFrame", "WindscreenFrame", "RearCanopyFrame"]
+
+[glazing]
+# Multi-framed unarmoured greenhouse Plexiglas canopy (ArmourPane = windscreen bay, HoodPane = sliding hood + rear).
+objects = ["HoodPane", "ArmourPane"]
+
+[frames]
+objects = ["Inner *"]
+materials = ["*Frame*"]
+excluded_objects = ["CabinShadow*"]
+
+[floating]
+detail_objects = ["*rivet*", "*screw*", "*bolt*", "*slot*", "*nut*", "*washer*", "*clamp*", "*placard*", "*dial*", "*toggle*", "*button*", "*guard*", "*cap*", "Needle*", "*glass*", "Type", "ThrottleQuad", "Trim", "Flap", "Gear", "Weapons", "Radio", "Electrical", "OxygenValve"]
+whitelist = { "ReflectorPane*" = "Type 98 optical combiner carried by twin side fork brackets and corner ear clips", "GaugeGlazing*" = "gauge cover glass mounted to instrument bezels", "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting" }
+
+[skin]
+intrusion_objects = ["FuselageFront", "FuselageRear", "ExteriorStatic"]
+intrusion_box = { min_m = [-0.42, -1.78, -0.22], max_m = [0.42, 0.72, 0.98] }
+penetration_exceptions = { "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting", "* shadow" = "shadow-only canopy frame proxy, not a physical fitting" }
+
+[pilot]
+eye_m = [0.0, -0.320, 0.790]
+windscreen_bow_z_m = 0.927
+reflector_objects = ["ReflectorPane"]
+frame_materials = ["*Frame*"]
+panel_materials = ["*Crackle*", "*Blind*"]
+
+[controls]
+column_objects = ["ControlColumn"]
+require_control_column = true
+
+[see_through]
+deck_objects = ["Forward cowl glare deck"]
+require_extended_heads = true
+
+[bar_ends]
+gate = true
+bars = ["Inner *"]
+not_a_support = ["*shadow*"]
+
+# Measured cockpit stations of the Mitsubishi A6M2 Model 21 Zero (Nakajima Sakae 12, 1941)
+# in the frame of the model (x right, y forward, z up, metres; Spec 0181 / Spec 0139).
+# Sources (independent primary engineering reports & museum photos; zero reference-photos/ committed):
+#   TAIC  US Navy Technical Air Intelligence Center / NACA Akutan Zero engineering report (1942-43,
+#         Public Domain): Mitsubishi Interior Green aluminum cockpit shell, lightened drilled bucket
+#         seat with zero pilot armour, unarmoured multi-framed greenhouse canopy, centered Type 98
+#         optical reflector gunsight, IJN knots ASI + metric altimeter + mmHg boost + CHT radial
+#         panel, port throttle/prop/mixture quadrant, starboard Type 96 Mk 1 radio & aft Type 98 D/F loop.
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, y_mid = [-0.320, 0.040], z_mid = [0.790, 0.030], source = "TAIC" },
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.172, 0.018], y_mid = [0.356, 0.025], z_mid = [0.540, 0.018], source = "TAIC" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.086, 0.018], y_mid = [0.355, 0.025], z_mid = [0.542, 0.018], source = "TAIC" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [0.000, 0.018], y_mid = [0.355, 0.025], z_mid = [0.542, 0.018], source = "TAIC" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [0.086, 0.018], y_mid = [0.355, 0.025], z_mid = [0.542, 0.018], source = "TAIC" },
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [0.172, 0.018], y_mid = [0.356, 0.025], z_mid = [0.540, 0.018], source = "TAIC" },
+  { name = "gear indicator housing", objects = ["Gear indicator housing"], x_mid = [-0.178, 0.020], y_mid = [0.354, 0.025], z_mid = [0.466, 0.020], source = "TAIC" },
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.086, 0.018], y_mid = [0.355, 0.025], z_mid = [0.466, 0.018], source = "TAIC" },
+  { name = "TurnBank dial", objects = ["TurnBank dial"], x_mid = [0.000, 0.018], y_mid = [0.355, 0.025], z_mid = [0.466, 0.018], source = "TAIC" },
+  { name = "SlipBall", objects = ["SlipBall"], x_mid = [0.000, 0.018], y_mid = [0.341, 0.025], z_mid = [0.451, 0.018], source = "TAIC" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.086, 0.018], y_mid = [0.355, 0.025], z_mid = [0.466, 0.018], source = "TAIC" },
+  { name = "Compass dial", objects = ["Compass dial"], x_mid = [0.172, 0.018], y_mid = [0.356, 0.025], z_mid = [0.466, 0.018], source = "TAIC" },
+  { name = "Boost dial", objects = ["Boost dial"], x_mid = [-0.086, 0.018], y_mid = [0.356, 0.025], z_mid = [0.390, 0.018], source = "TAIC" },
+  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [0.000, 0.018], y_mid = [0.356, 0.025], z_mid = [0.390, 0.018], source = "TAIC" },
+  { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [0.086, 0.018], y_mid = [0.356, 0.025], z_mid = [0.390, 0.018], source = "TAIC" },
+  { name = "Coolant/CHT dial", objects = ["Coolant dial"], x_mid = [0.172, 0.018], y_mid = [0.356, 0.025], z_mid = [0.390, 0.018], source = "TAIC" },
+  { name = "main instrument panel", objects = ["Main instrument panel"], x_size = [0.508, 0.025], y_mid = [0.360, 0.025], z_max = [0.606, 0.020], z_min = [0.325, 0.025], source = "TAIC" },
+  { name = "Type 98 optical housing", objects = ["Type 98 optical housing"], y_mid = [0.270, 0.030], z_mid = [0.695, 0.025], source = "TAIC" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_size = [0.070, 0.015], y_mid = [0.255, 0.030], z_mid = [0.790, 0.015], source = "TAIC" },
+  { name = "windscreen bow", objects = ["Inner Windscreen"], y_mid = [0.200, 0.025], z_max = [0.927, 0.025], source = "TAIC" },
+  { name = "IJN stick grip", objects = ["IJN stick grip body"], x_mid = [0.000, 0.025], y_mid = [-0.148, 0.055], z_max = [0.425, 0.040], source = "TAIC" },
+  { name = "rudder pedals", objects = ["IJN cast rudder pedal *"], x_size = [0.412, 0.045], y_mid = [0.415, 0.055], z_mid = [0.075, 0.045], source = "TAIC" },
+  { name = "cockpit floor", objects = ["Cockpit floor pan"], z_min = [-0.072, 0.045], source = "TAIC" },
+  { name = "seat base frame", objects = ["Pilot seat base frame"], y_mid = [-0.440, 0.055], z_min = [-0.026, 0.045], source = "TAIC" },
+  { name = "Sakae 12 throttle quadrant", objects = ["Sakae 12 quadrant housing"], x_mid = [-0.275, 0.035], y_mid = [-0.060, 0.055], z_mid = [0.235, 0.035], source = "TAIC" },
+  { name = "Type 96 radio receiver", objects = ["Type 96 radio receiver"], x_mid = [0.260, 0.035], y_mid = [0.080, 0.055], z_mid = [0.235, 0.035], source = "TAIC" },
+  { name = "Type 98 DF loop antenna", objects = ["DF loop outer ring"], x_mid = [0.000, 0.020], y_mid = [-1.160, 0.040], z_mid = [0.650, 0.035], source = "TAIC" },
+]

@@ -146,11 +146,11 @@ public sealed class PropTorqueRollCalibrationTests
             .Where(d => File.Exists(Path.Combine(d, "aircraft.json")))
             .OrderBy(d => d, StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(52, dirs.Length);
+        Assert.Equal(54, dirs.Length);
 
         var singlePropIds = new HashSet<string>(StringComparer.Ordinal)
         {
-            "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "ju87d", "p39q", "p47b", "p47d-25",
+            "a6m2", "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "ju87d", "p39q", "p47b", "p47d-25",
             "p51d-25", "hurricane-mk2b", "il2m3", "la5fn", "la7", "po2", "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel", "yak1", "yak9", "yak3", "i16", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "tempest-v", "typhoon-1b",
         };
         var multiSameHandIds = new HashSet<string>(StringComparer.Ordinal)
@@ -160,7 +160,7 @@ public sealed class PropTorqueRollCalibrationTests
         };
         var unrecoveredIds = new HashSet<string>(StringComparer.Ordinal)
         {
-            "ar234-b2", "ho229-v3", "hs129", "me163-b1a", "me262-a1a", "p38j",
+            "ar234-b2", "he177", "ho229-v3", "hs129", "me163-b1a", "me262-a1a", "p38j",
         };
 
         foreach (string dir in dirs)

@@ -28,6 +28,7 @@ FREE_AIMS = {
     "bf110-g4": {"rear": 489},
     "halifax-b3": {"nose": 176, "dorsal": 1235, "tail": 793},
     "he111-h16": {"nose": 86, "dorsal": 414, "ventral": 257, "waist_l": 145, "waist_r": 145},
+    "he177": {"nose": 105, "ventral_fwd": 54, "ventral_aft": 220, "dorsal_fwd": 1100, "dorsal_aft": 1110, "tail": 274},
     "il2m3": {"rear": 238},
     "il4": {"nose": 316, "dorsal": 564, "ventral": 172},
     "ju52-3m": {"dorsal": 1225},

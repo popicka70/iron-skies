@@ -414,10 +414,10 @@ public static class SpitfireCockpitMotionModel
         "nieuport-17", "sopwith-triplane", "sopwith-camel",
         // USAAF (11)
         "p51d-25", "p47b", "p47d-25", "p38j", "p39q", "a20g", "b25j", "b26b", "b17g", "b24j", "c47",
-        // Luftwaffe / Imperial German Air Service (17)
+        // Luftwaffe / Imperial German Air Service (18) + IJN (1)
         "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "bf110-g4",
-        "hs129", "ju87d", "ju88-a4", "he111-h16", "ju52-3m", "me262-a1a", "ar234-b2", "ho229-v3", "me163-b1a",
-        "fokker-dr1", "albatros-dva",
+        "hs129", "ju87d", "ju88-a4", "he111-h16", "he177", "ju52-3m", "me262-a1a", "ar234-b2", "ho229-v3", "me163-b1a",
+        "fokker-dr1", "albatros-dva", "a6m2",
         // VVS (11 — il2m3 listed above)
         "la5fn", "la7", "yak1", "yak9", "yak3", "i16", "pe2", "po2", "tu2", "il4",
     ];
@@ -560,8 +560,8 @@ public static class SpitfireCockpitMotionModel
                 or "b17g" or "b24j" or "c47"
                 => CockpitLightingNation.UsaAf,
             "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
-                or "hs129" or "ju87d" or "ju88-a4" or "he111-h16" or "ju52-3m" or "me262-a1a" or "ar234-b2" or "ho229-v3" or "me163-b1a"
-                or "fokker-dr1" or "albatros-dva"
+                or "hs129" or "ju87d" or "ju88-a4" or "he111-h16" or "he177" or "ju52-3m" or "me262-a1a" or "ar234-b2" or "ho229-v3" or "me163-b1a"
+                or "fokker-dr1" or "albatros-dva" or "a6m2"
                 => CockpitLightingNation.Luftwaffe,
             "la5fn" or "la7" or "yak1" or "yak9" or "yak3" or "i16" or "il2m3" or "pe2" or "po2" or "tu2" or "il4"
                 => CockpitLightingNation.Vvs,
@@ -672,6 +672,8 @@ public static class SpitfireCockpitMotionModel
             "pe2" => (0.000f, 1.045f, -2.080f),
             "il4" => (0.000f, 1.380f, -0.920f),
             "tu2" => (0.000f, 0.855f, -2.240f),
+            "a6m2" => (0.000f, 0.790f, 0.320f),
+            "he177" => (-0.280f, 0.220f, -6.980f),
             _ => (0.0f, 0.720f, 0.05f),
         };
 
@@ -759,6 +761,7 @@ public static class SpitfireCockpitMotionModel
             case "yak9":
             case "yak3":
             case "i16":
+            case "a6m2":
             case "il2m3":
                 return new CockpitLightPlacement(
                     BounceX: 0.0f, BounceY: ey + 0.075f, BounceZ: ez + 0.12f, BounceRange: 1.55f,
@@ -841,6 +844,7 @@ public static class SpitfireCockpitMotionModel
             case "b24j":
             case "lancaster-b1":
             case "halifax-b3":
+            case "he177":
             case "c47":
             case "ju52-3m":
             {

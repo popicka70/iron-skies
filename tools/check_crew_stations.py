@@ -45,7 +45,7 @@ import numpy as np
 REPO_ROOT = Path(__file__).resolve().parents[1]
 AIRCRAFT_REL = Path("game/assets/aircraft")
 
-HEAVY_BOMBERS = frozenset({"b17g", "b24j", "lancaster-b1", "halifax-b3"})
+HEAVY_BOMBERS = frozenset({"b17g", "b24j", "he177", "lancaster-b1", "halifax-b3"})
 MEDIUM_MULTICREW = frozenset({"b25j", "b26b", "wellington-bx", "he111-h16", "ju88-a4", "ju52-3m", "c47", "pe2", "tu2", "il4"})
 SMALL_MULTICREW = frozenset({"a20g", "bf110-g4", "mosquito-fb6"})
 SHARED_COCKPIT_ONLY_MULTICREW = frozenset({"mosquito-fb6"})

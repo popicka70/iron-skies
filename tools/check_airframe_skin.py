@@ -34,7 +34,7 @@ LIMITS_CM2 = {a: 150.0 for a in ("la5fn", "yak3", "yak9", "il2m3", "pe2", "p39q"
 LIMITS_CM2 |= dict.fromkeys((
     "b24j", "bf109-g6", "fw190-a8", "fw190-d9", "he111-h16", "hs129", "hurricane-mk2b", "i16", "il4", "ju52-3m",
     "ju87d", "lancaster-b1", "mosquito-fb6", "p47b", "p47d-25", "p51d-25", "tempest-v", "typhoon-1b",
-    "wellington-bx",
+    "wellington-bx", "a6m2", "he177",
 ), MIN_PATCH_CM2)
 SKIP = ("Needle", "Cockpit", "Fallback", "Propeller", "Prop")
 DTYPE = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}

@@ -1,0 +1,45 @@
+Iron Skies Mitsubishi A6M2 Model 21 Zero model and textures
+===========================================================
+
+Combined provenance notice (CC BY 4.0 adapted mesh + Protected ADR-0015 textures & hero cockpit):
+-------------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC BY 4.0):
+   The 3D exterior mesh geometry in `a6m2_lod0.glb`, `a6m2_lod1.glb`,
+   `a6m2_lod2.glb`, and `art/aircraft/a6m2/a6m2.blend` is adapted from:
+
+     "Mitsubishi A6M2 ZERO - zeke" (`mitsubishi_a6m2_zero_-_zeke.glb`) by Savinien B. (`SavinienBerault`)
+     Source: Sketchfab `d701787b75fa4c979792b0c0c14221e2`
+     Raw GLB SHA-256 prefix: `050cad164c8cee4f`
+     Licence: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+
+   Attribution: "Exterior mesh adapted from 'Mitsubishi A6M2 ZERO - zeke' by Savinien B.
+   (Sketchfab d701787b75fa4c979792b0c0c14221e2) under Creative Commons Attribution
+   4.0 (CC BY 4.0)."
+
+   Summary of modifications made by Iron Skies (`tools/blender/build_a6m2.py`):
+   stripped all 5 bundled materials, 11 embedded PNG textures, source UVs, raw
+   interior meshes, and static centerline drop tank; levelled +12.34 deg from
+   ground stance and oriented to the Iron Skies Blender frame (+Y nose, +X
+   starboard, +Z up, CoG origin); scaled to exact 12.00 m span x 9.06 m length
+   and 2.90 m 3-blade Sumitomo-Hamilton propeller diameter; built procedural
+   Nakajima NK1C Sakae 12 14-cylinder twin-row radial, Type 97 cowling guns,
+   protruding Type 99 20 mm wing cannons, carrier arresting tailhook, Aotake
+   wheel-well recesses, greenhouse canopy framing (`Canopy`, `CanopyHood`,
+   `RearCanopy*`), plane-bisected zero-pivot control surfaces (`AileronL/R`,
+   `FlapL/R`, `ElevatorL/R`, `Rudder`), articulated main and tail undercarriage,
+   and repacked into an original 4K UV atlas.
+
+2. Original 4K procedural PBR textures and skin builder (Protected — ADR-0015):
+   `a6m2_paint_albedo.png`, `a6m2_camo_normal.png`, `a6m2_camo_orm.png`,
+   `a6m2_camo_ao.png`, `imposter.png`, and `tools/blender/build_a6m2_skin.py`
+   are 100% original Iron Skies assets and are **Protected** (all rights reserved;
+   see `LICENSE-ASSETS.md` per ADR-0015). Skin artwork depicts a December 1941
+   IJN Akagi (`AI-101`) A6M2 Model 21 in Mitsubishi J3 Ameiro with Q1 Blue-Black
+   cowling and early-war unbordered crimson Hinomaru.
+
+3. Hero Cockpit (`a6m2_cockpit.glb`, Protected — ADR-0015):
+   `a6m2_cockpit.glb`, `a6m2_cockpit_parts.json`,
+   `art/aircraft/a6m2/cockpit_geometry.toml`, and
+   `tools/blender/build_a6m2_cockpit.py` are **Protected** (all rights reserved;
+   see `LICENSE-ASSETS.md` per ADR-0015).
