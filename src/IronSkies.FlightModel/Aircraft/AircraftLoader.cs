@@ -72,6 +72,8 @@ public static class AircraftLoader
                     RollingFriction = leg.RollingFriction,
                     LateralFriction = leg.LateralFriction,
                     Braked = leg.Braked,
+                    Role = ParseGearLegRole(leg.Role),
+                    IsTailSkid = leg.IsTailSkid,
                     Steerable = leg.Steerable,
                     Retractable = leg.Retractable ?? true,
                     ReboundDampingMultiplier = leg.ReboundDampingMultiplier ?? 1.0,
@@ -203,6 +205,10 @@ public static class AircraftLoader
         {
             Id = Require(dto.Id, "id"),
             DisplayName = Require(dto.DisplayName, "displayName"),
+            Era = string.IsNullOrWhiteSpace(dto.Era)
+                ? AircraftFactionResolver.ResolveEra(dto.Id)
+                : AircraftFactionResolver.ParseEra(dto.Era),
+            IsRotary = dto.IsRotary,
             EmptyMassKg = dto.EmptyMassKg,
             FuelMassKg = dto.FuelMassKg,
             FixedPayloadKg = dto.FixedPayloadKg,
@@ -449,6 +455,16 @@ public static class AircraftLoader
         _ => WheelMode.Legacy,
     };
 
+    private static GearLegRole ParseGearLegRole(string? role) => role?.Trim().ToLowerInvariant() switch
+    {
+        null or "" or "auto" => GearLegRole.Auto,
+        "main" => GearLegRole.Main,
+        "tail" => GearLegRole.Tail,
+        "nose" => GearLegRole.Nose,
+        _ => throw new InvalidDataException(
+            $"gear.role must be 'auto', 'main', 'tail', or 'nose' (got '{role}')."),
+    };
+
     private static PropellerEfficiencySchedule? ParseSchedule(double[][]? rows, string field)
     {
         if (rows is not { Length: > 0 })
@@ -548,6 +564,7 @@ public static class AircraftLoader
             {
                 Id = string.IsNullOrWhiteSpace(engine.Id) ? $"engine-{i + 1}" : engine.Id,
                 Type = engineType,
+                IsRotary = engine.IsRotary ?? dto.IsRotary,
                 CoolingType = coolingType,
                 PropGovernorType = propGovernorType,
                 CoolantCapPressureKpa = engine.CoolantCapPressureKpa ?? dto.CoolantCapPressureKpa ?? 0.0,
@@ -843,6 +860,8 @@ internal sealed class AircraftDto
     public double CoolantMaxC { get; init; } = 135.0;
     public double OilMaxC { get; init; } = 95.0;
     public string? CoolingType { get; init; }
+    public bool IsRotary { get; init; }
+    public string? Era { get; init; }
     public string? PropGovernorType { get; init; }
     public double? CoolantCapPressureKpa { get; init; }
     public int? CylinderCount { get; init; }
@@ -917,6 +936,7 @@ internal sealed class EngineDto
 {
     public string? Id { get; init; }
     public string? Type { get; init; }
+    public bool? IsRotary { get; init; }
     public string? CoolingType { get; init; }
     public string? PropGovernorType { get; init; }
     public double? CoolantCapPressureKpa { get; init; }
@@ -1015,6 +1035,8 @@ internal sealed class GearDto
     public double RollingFriction { get; init; } = 0.03;
     public double LateralFriction { get; init; } = 0.90;
     public bool Braked { get; init; } = true;
+    public string? Role { get; init; }
+    public bool IsTailSkid { get; init; }
     public bool Steerable { get; init; }
     public bool? Retractable { get; init; }
     public double? ReboundDampingMultiplier { get; init; }

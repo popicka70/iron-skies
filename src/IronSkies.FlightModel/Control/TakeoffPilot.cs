@@ -208,7 +208,7 @@ public sealed class TakeoffPilot
         int mainCount = 0;
         foreach (GearLeg leg in definition.GearLegs)
         {
-            if (leg.Braked)
+            if (leg.IsMainLeg)
             {
                 sumMainX += leg.ContactBody.X;
                 sumMainZ += leg.ContactBody.Z;
@@ -222,7 +222,7 @@ public sealed class TakeoffPilot
         foreach (GearLeg leg in definition.GearLegs)
         {
             if (leg.Steerable
-                && !leg.Braked
+                && !leg.IsMainLeg
                 && leg.ContactBody.X > mainX
                 && (nose is null || leg.ContactBody.X > nose.ContactBody.X))
             {

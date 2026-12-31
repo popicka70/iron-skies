@@ -605,7 +605,7 @@ public sealed partial class AirTrafficPilot
             {
                 maxZ = leg.ContactBody.Z;
             }
-            if (leg.Braked)
+            if (leg.IsMainLeg)
             {
                 sumMainX += leg.ContactBody.X;
                 sumMainZ += leg.ContactBody.Z;
@@ -626,14 +626,14 @@ public sealed partial class AirTrafficPilot
         for (int i = 0; i < d.GearLegs.Length; i++)
         {
             GearLeg leg = d.GearLegs[i];
-            if (!leg.Braked && leg.ContactBody.X > mainX + 0.3)
+            if (!leg.IsMainLeg && leg.ContactBody.X > mainX + 0.3)
             {
                 if (nose is null || leg.ContactBody.X > nose.ContactBody.X)
                 {
                     nose = leg;
                 }
             }
-            else if (!leg.Braked && leg.ContactBody.X < mainX - 0.3)
+            else if (!leg.IsMainLeg && leg.ContactBody.X < mainX - 0.3)
             {
                 if (tail is null || leg.ContactBody.X < tail.ContactBody.X)
                 {

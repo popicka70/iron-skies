@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} уже используется для «{1}» — нажмите ещё раз для переназначения (Esc — отмена)",
     "settings.keys.reassigned": "Назначено {0} (снято с «{1}»)",
     "input.action.engine_start_stop": "Запуск / остановка двигателя",
+    "input.action.blip_switch": "Прерыватель зажигания (ротативный двигатель)",
     "input.action.fire_machine_guns": "Огонь из пулемётов",
     "input.action.fire_cannons": "Огонь из пушек",
     "input.action.fire_rockets": "Пуск ракет",

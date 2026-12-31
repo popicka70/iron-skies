@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} jau priskirta veiksmui {1} — paspauskite dar kartą, kad perkeltumėte (Esc atšaukia)",
     "settings.keys.reassigned": "Priskirta {0} (nuimta nuo {1})",
     "input.action.engine_start_stop": "Užvesti / išjungti variklį",
+    "input.action.blip_switch": "Rotacinio variklio uždegimo pertraukiklis",
     "input.action.fire_machine_guns": "Šaudyti kulkosvaidžiais",
     "input.action.fire_cannons": "Šaudyti pabūklais",
     "input.action.fire_rockets": "Paleisti raketas",

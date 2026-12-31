@@ -14,6 +14,12 @@ public sealed class AircraftDefinition
     public required string Id { get; init; }
     public required string DisplayName { get; init; }
 
+    /// <summary>Historical aviation era (<see cref="AircraftEra.Ww2"/> default, <see cref="AircraftEra.Ww1"/> for 1914–1918; ADR-0072).</summary>
+    public AircraftEra Era { get; init; } = AircraftEra.Ww2;
+
+    /// <summary>True when the single synthesized engine is a WW1 air-cooled rotary (ADR-0072).</summary>
+    public bool IsRotary { get; init; }
+
     // Mass and geometry
     public double EmptyMassKg { get; init; } = 3000.0;
     public double FuelMassKg { get; init; } = 400.0;
@@ -562,6 +568,7 @@ public sealed class AircraftDefinition
             new EngineDefinition
             {
                 Id = "engine-1",
+                IsRotary = IsRotary,
                 PositionBody = Vec3.Zero,
                 ThrustAxisBody = ApplyThrustCant(Vec3.UnitX, EngineSideCantDeg, EngineDownThrustDeg),
                 Rotation = Rotation,
@@ -977,7 +984,8 @@ public readonly record struct Controls(
     FuelSelectorMode FuelSelector = FuelSelectorMode.All,
     byte FuelShutoffMask = 0,
     byte BoostPumpMask = 0x07,
-    byte EngineExtinguishMask = 0)
+    byte EngineExtinguishMask = 0,
+    bool BlipSwitch = false)
 {
     /// <summary>Default boost-pump mask with all 3 internal fuel-zone pumps enabled (bits 0..2).</summary>
     public const byte BoostPumpAllOn = 0x07;
@@ -1011,5 +1019,6 @@ public readonly record struct Controls(
         FuelSelector,
         FuelShutoffMask,
         BoostPumpMask,
-        EngineExtinguishMask);
+        EngineExtinguishMask,
+        BlipSwitch);
 }

@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} përdoret tashmë nga {1} — shtypni sërish për ta ricaktuar këtu (Esc anulon)",
     "settings.keys.reassigned": "Caktuar {0} (hequr nga {1})",
     "input.action.engine_start_stop": "Ndiz / fik motorin",
+    "input.action.blip_switch": "Çelësi i ndërprerjes së motorit rrotullues",
     "input.action.fire_machine_guns": "Gjuaj me mitralozë",
     "input.action.fire_cannons": "Gjuaj me topa",
     "input.action.fire_rockets": "Gjuaj raketa",

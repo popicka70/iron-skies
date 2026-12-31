@@ -934,6 +934,91 @@
       "selfDestructS": 3.20,
       "damageScale": 1.45,
       "source": "Luftwaffe 37x263mmB BK 3.7 Sprgr. 18 L'spur Zerleger HEI-T (645 g, ~29 g PETN/wax fill, ~820 m/s, ~3.2 s self-destruct; L.Dv. 4000)."
+    },
+    {
+      "id": "792-s-patrone",
+      "caliberMm": 7.92,
+      "massKg": 0.0100,
+      "dragFactorM2PerKg": 0.00175,
+      "kind": "ball",
+      "penetrationMmRha": 6.5,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": false,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 0.90,
+      "source": "Imperial German 7.92x57mm Mauser S-Patrone pointed ball (10.0 g / 154 gr, ~878 m/s; WW1 lMG 08/15)."
+    },
+    {
+      "id": "792-smk-ww1",
+      "caliberMm": 7.92,
+      "massKg": 0.0115,
+      "dragFactorM2PerKg": 0.00155,
+      "kind": "ap",
+      "penetrationMmRha": 10.5,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": false,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.00,
+      "source": "Imperial German 7.92x57mm S.m.K. hardened steel-core AP (11.5 g, ~785 m/s; WW1 lMG 08/15)."
+    },
+    {
+      "id": "792-phosphor-ww1",
+      "caliberMm": 7.92,
+      "massKg": 0.0105,
+      "dragFactorM2PerKg": 0.00168,
+      "kind": "i",
+      "penetrationMmRha": 5.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "yellow_white",
+      "tracerIgnitionDelayS": 0.025,
+      "tracerBurnS": 1.10,
+      "selfDestructS": 0.0,
+      "damageScale": 1.12,
+      "source": "Imperial German 7.92x57mm Leuchtspur / Brandgeschoss phosphorus incendiary-tracer (10.5 g, ~820 m/s; WW1 lMG 08/15)."
+    },
+    {
+      "id": "303-buckingham-ww1",
+      "caliberMm": 7.7,
+      "massKg": 0.0106,
+      "dragFactorM2PerKg": 0.00168,
+      "kind": "i",
+      "penetrationMmRha": 5.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.15,
+      "source": "British .303 Mk VII Buckingham phosphorus incendiary (10.6 g, ~744 m/s; WW1 RFC/RNAS Vickers & Lewis)."
+    },
+    {
+      "id": "303-spg-tracer-ww1",
+      "caliberMm": 7.7,
+      "massKg": 0.0108,
+      "dragFactorM2PerKg": 0.00170,
+      "kind": "ball",
+      "penetrationMmRha": 5.5,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "yellow_white",
+      "tracerIgnitionDelayS": 0.025,
+      "tracerBurnS": 0.85,
+      "selfDestructS": 0.0,
+      "damageScale": 0.92,
+      "source": "British .303 Sparklet / SPG Mk II white-yellow tracer (10.8 g, ~744 m/s, ~0.85 s burn; WW1 RFC/RNAS)."
     }
   ],
   "belts": [
@@ -1046,6 +1131,21 @@
       "id": "lw-bk37-at",
       "rounds": [ "37mm-bk37-pzgr40-apcr", "37mm-bk37-pzgr40-apcr", "37mm-bk37-sprgr-heit" ],
       "source": "Luftwaffe 37 mm BK 3.7 Ju 87 G anti-tank clip mix (2x Pzgr. 40 tungsten APCR, 1x Sprgr. 18 HEI-T; L.Dv. 4000)."
+    },
+    {
+      "id": "imperial-792-lmg0815",
+      "rounds": [ "792-s-patrone", "792-s-patrone", "792-smk-ww1", "792-s-patrone", "792-phosphor-ww1" ],
+      "source": "Imperial German 1917-1918 7.92 mm lMG 08/15 Spandau combat belt (3x S-Patrone, 1x S.m.K. AP, 1x Phosphor L'spur)."
+    },
+    {
+      "id": "entente-303-vickers-ww1",
+      "rounds": [ "303-ball", "303-ball", "303-buckingham-ww1", "303-ball", "303-spg-tracer-ww1" ],
+      "source": "Entente 1917-1918 .303 Vickers Mk I fighter belt (3x Mk VII Ball, 1x Buckingham I, 1x SPG Tracer)."
+    },
+    {
+      "id": "entente-303-lewis-ww1",
+      "rounds": [ "303-ball", "303-buckingham-ww1", "303-ball", "303-spg-tracer-ww1" ],
+      "source": "Entente 1917-1918 .303 Lewis Mk II/III 97-rd drum mix (2x Mk VII Ball, 1x Buckingham I, 1x SPG Tracer)."
     }
   ]
 }

@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} уже використовується для «{1}» — натисніть ще раз для перепризначення (Esc — скасувати)",
     "settings.keys.reassigned": "Призначено {0} (знято з «{1}»)",
     "input.action.engine_start_stop": "Запуск / зупинка двигуна",
+    "input.action.blip_switch": "Переривач запалювання (ротативний двигун)",
     "input.action.fire_machine_guns": "Вогонь із кулеметів",
     "input.action.fire_cannons": "Вогонь із гармат",
     "input.action.fire_rockets": "Пуск ракет",

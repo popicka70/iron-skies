@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} est déjà utilisé par {1} — appuyez à nouveau pour réaffecter ici (Échap annule)",
     "settings.keys.reassigned": "Affecté {0} (retiré de {1})",
     "input.action.engine_start_stop": "Démarrer / couper le moteur",
+    "input.action.blip_switch": "Coupe-contact (moteur rotatif)",
     "input.action.fire_machine_guns": "Tirer aux mitrailleuses",
     "input.action.fire_cannons": "Tirer aux canons",
     "input.action.fire_rockets": "Tirer les roquettes",

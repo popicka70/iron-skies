@@ -243,7 +243,8 @@ public static partial class SpitfireAudioMath
         double turbBlades = 61.0;
         if (soundData is { Length: > 0 } && soundData[0] is { } sd)
         {
-            isRadial = sd.Layout.StartsWith("radial", StringComparison.OrdinalIgnoreCase);
+            isRadial = sd.Layout.StartsWith("radial", StringComparison.OrdinalIgnoreCase)
+                || sd.Layout.StartsWith("rotary", StringComparison.OrdinalIgnoreCase);
             if (sd.IsJet)
             {
                 compBlades = sd.CompressorBlades > 0 ? sd.CompressorBlades : 32.0;

@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} jest już używane przez {1} — naciśnij ponownie, aby przypisać tutaj (Esc anuluje)",
     "settings.keys.reassigned": "Przypisano {0} (usunięto z {1})",
     "input.action.engine_start_stop": "Uruchom / wyłącz silnik",
+    "input.action.blip_switch": "Przerywacz zapłonu (silnik rotacyjny)",
     "input.action.fire_machine_guns": "Ogień z karabinów maszynowych",
     "input.action.fire_cannons": "Ogień z działek",
     "input.action.fire_rockets": "Odpal rakiety",

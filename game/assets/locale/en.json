@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} is already used by {1} — press again to reassign here (Esc cancels)",
     "settings.keys.reassigned": "Assigned {0} (cleared from {1})",
     "input.action.engine_start_stop": "Engine start / stop",
+    "input.action.blip_switch": "Rotary blip switch",
     "input.action.fire_machine_guns": "Fire machine guns",
     "input.action.fire_cannons": "Fire cannons",
     "input.action.fire_rockets": "Fire rockets",

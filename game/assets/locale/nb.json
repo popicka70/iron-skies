@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} brukes allerede av {1} — trykk igjen for å flytte hit (Esc avbryter)",
     "settings.keys.reassigned": "Tildelt {0} (fjernet fra {1})",
     "input.action.engine_start_stop": "Start / stopp motor",
+    "input.action.blip_switch": "Tenningsbryter (rotasjonsmotor)",
     "input.action.fire_machine_guns": "Skyt med maskingevær",
     "input.action.fire_cannons": "Skyt med kanoner",
     "input.action.fire_rockets": "Avfyr raketter",

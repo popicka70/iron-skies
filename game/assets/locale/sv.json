@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} används redan av {1} — tryck igen för att flytta hit (Esc avbryter)",
     "settings.keys.reassigned": "Tilldelad {0} (rensad från {1})",
     "input.action.engine_start_stop": "Starta / stäng av motor",
+    "input.action.blip_switch": "Tändningsbrytare (rotationsmotor)",
     "input.action.fire_machine_guns": "Skjut med kulsprutor",
     "input.action.fire_cannons": "Skjut med automatkanoner",
     "input.action.fire_rockets": "Avfyra raketer",

@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} wordt al gebruikt door {1} — druk nogmaals om hier toe te wijzen (Esc annuleert)",
     "settings.keys.reassigned": "Toegewezen: {0} (gewist bij {1})",
     "input.action.engine_start_stop": "Motor starten / stoppen",
+    "input.action.blip_switch": "Ontstekingsonderbreker (rotatiemotor)",
     "input.action.fire_machine_guns": "Machinegeweren vuren",
     "input.action.fire_cannons": "Kanonnen vuren",
     "input.action.fire_rockets": "Raketten afvuren",

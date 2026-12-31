@@ -1,6 +1,6 @@
 # Spec 0178 — Bf 109 Modular Camouflage, National Markings & Immatriculation
 
-- **Status:** active
+- **Status:** done
 - **ADR:** [ADR-0073](../adr/0073-modular-aircraft-livery-markings-and-immatriculation.md)
 - **Scope:** Engine-free livery catalog/rasterizer (`IronSkies.FlightModel`), `airframe_pbr_core.gdshaderinc`, `AircraftVisual`, `GameSettings`, `Launcher` (Single Player & Online), `Gallery`, `Main`, `MultiplayerMain` (`TypePlayerLivery = 59`), 29-locale UI parity, and initial Bf 109 family (`bf109-g6`, `bf109-f2`, `bf109-k4`) camouflage, national marking, and immatriculation libraries.
 
@@ -79,5 +79,5 @@ Defined in `game/assets/liveries/immatriculations.json` and rasterized determini
   - Independent pickers in Single Player (`Launcher.SinglePlayerUi.cs` / `Launcher.LiveryUi.cs`), Online (`Launcher.OnlineUi.cs`), and live 3D Gallery (`Gallery.LiveryUi.cs` + `--gallery-camo`/`--gallery-markings`/`--gallery-immatriculation`).
   - `NetworkClient` / `NetworkServer.Livery.cs` / `MultiplayerMain.Livery.cs` `TypePlayerLivery = 59` peer sync.
   - 29-locale parity across all `game/assets/locale/*.json` (`1,372` keys, `0` missing glyphs).
-- [ ] **P5 — Verification, Visual Review & Docs:**
+- [x] **P5 — Verification, Visual Review & Docs:**
   - Mandatory Godot `--import`, BC7 texture check, Gallery verification snapshots (Slovak SNP 1944 Bf 109 G-6 port/starboard/top/UI, Slovak SVZ winter whitewash, Trop desert + Luftwaffe Yellow 7, Bare Metal + Czechoslovak + Custom `SK-44`, Bf 109 F-2 Hungarian, Bf 109 K-4 Swiss port/starboard, and Launcher SP UI inspected), `dotnet test`, Python tests, `tools/run_gates.sh`, L2 wiki update (`docs/wiki/aircraft-pipeline.md`), PR merge & checkout rebuild.

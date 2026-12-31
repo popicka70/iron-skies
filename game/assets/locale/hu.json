@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "A(z) {0} már a(z) {1} művelethez van rendelve — nyomja meg újra az áthelyezéshez (Esc mégse)",
     "settings.keys.reassigned": "Hozzárendelve: {0} (törölve innen: {1})",
     "input.action.engine_start_stop": "Motor indítása / leállítása",
+    "input.action.blip_switch": "Forgómotor gyújtásmegszakító",
     "input.action.fire_machine_guns": "Géppuskák tüzelése",
     "input.action.fire_cannons": "Gépágyúk tüzelése",
     "input.action.fire_rockets": "Rakéták indítása",

@@ -571,7 +571,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             double load = maxMap > 12 && _soundData[0] is { IsDirectThrust: false }
                 ? Math.Clamp((manifold - 12) / (maxMap - 12), 0, 1)
                 : throttle;
-            bool burning = sim.EngineIgnitionEnabledAt(0) && !sim.EngineStartingAt(0)
+            bool burning = sim.EngineIgnitionEnabledAt(0) && !sim.EngineStartingAt(0) && !sim.EngineBlipCutAt(0)
                 && !sim.EngineFailedAt(0) && !sim.EngineFlamedOutAt(0)
                 && !sim.EngineWindmillingAt(0) && sim.State.FuelKg > 0;
 
@@ -636,7 +636,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
                 ? Math.Clamp((manifold - 12) / (maxMap - 12), 0, 1)
                 : throttle;
             bool failed = sim.EngineFailedAt(i);
-            bool burning = sim.EngineIgnitionEnabledAt(i) && !sim.EngineStartingAt(i)
+            bool burning = sim.EngineIgnitionEnabledAt(i) && !sim.EngineStartingAt(i) && !sim.EngineBlipCutAt(i)
                 && !failed && !sim.EngineFlamedOutAt(i)
                 && !sim.EngineWindmillingAt(i) && sim.State.FuelKg > 0;
             bool feathered = sim.EngineFeatheredAt(i);
@@ -775,7 +775,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
                 double load = maxMap > 12 && _soundData![i] is { IsDirectThrust: false }
                     ? Math.Clamp((manifold - 12) / (maxMap - 12), 0, 1)
                     : throttle;
-                bool burning = sim.EngineIgnitionEnabledAt(i) && !sim.EngineStartingAt(i)
+                bool burning = sim.EngineIgnitionEnabledAt(i) && !sim.EngineStartingAt(i) && !sim.EngineBlipCutAt(i)
                     && !sim.EngineFailedAt(i) && !sim.EngineFlamedOutAt(i)
                     && !sim.EngineWindmillingAt(i) && sim.State.FuelKg > 0;
                 inputs[i] = new EngineSoundInput(sim.EngineRpmAt(i), load, sim.Damage.EngineDamageAt(i),

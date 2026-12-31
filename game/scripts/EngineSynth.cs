@@ -155,7 +155,8 @@ internal sealed class EngineSynth
                 _roarAreaScale = Math.Sqrt(OutletArea(data) / 0.012);
                 _blowdown = data.Exhaust switch
                 {
-                    "stubs" => data.Layout.StartsWith("radial", StringComparison.Ordinal) ? 1.05 : 1.85,
+                    "stubs" => (data.Layout.StartsWith("radial", StringComparison.Ordinal)
+                        || data.Layout.StartsWith("rotary", StringComparison.Ordinal)) ? 1.05 : 1.85,
                     "collector" => 0.55, "dampers" => 0.38, _ => 0.18,
                 };
             }
