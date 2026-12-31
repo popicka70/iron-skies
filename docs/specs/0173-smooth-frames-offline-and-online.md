@@ -76,6 +76,5 @@ stays as it is; `High` gives 72 % more frames.
 
 ## Remaining work
 
-- Garbage collections of 2-7 ms every few seconds. Over London about 60 % of the allocations come from
-  `structures-io` (3 MB/s), most of them vertex arrays; Godot needs arrays of the exact length, so a pool by
-  length is the likely way. Recorded in the [roadmap](../ROADMAP.md).
+- Garbage collections of 2-7 ms every few seconds: done in [spec 0174](0174-shorter-garbage-collections-in-flight.md).
+  The idea noted here before, a pool of vertex arrays by length, was wrong: large arrays do not cause them.
