@@ -421,6 +421,12 @@ public sealed partial class TerrainWorld : Node3D
         return null;
     }
 
+    private void ApplySeaOrigin(ShaderMaterial material)
+    {
+        material.SetShaderParameter(ParamSeaRenderOrigin, new Vector2(
+            (float)(_renderOrigin?.East ?? 0), (float)-(_renderOrigin?.North ?? 0)));
+    }
+
     private void ApplyRiverOrigin(ShaderMaterial material)
     {
         material.SetShaderParameter(ParamRiverRenderOrigin, new Vector2(
@@ -743,7 +749,10 @@ public sealed partial class TerrainWorld : Node3D
         if (_seaNode?.MaterialOverride is ShaderMaterial seaMaterial)
             ApplyWaterMask(seaMaterial, isSea: true);
         if (_seaMaterial is not null)
+        {
             ApplyWaterOrtho(_seaMaterial);
+            ApplySeaOrigin(_seaMaterial);
+        }
         if (_riverMaterial is not null)
         {
             ApplyWaterOrtho(_riverMaterial);
@@ -788,6 +797,7 @@ public sealed partial class TerrainWorld : Node3D
         ApplyWaterEnvironment(shaderMaterial);
         ApplySeaVolumetricCloudUniforms(shaderMaterial);
         ApplyWaterOrtho(shaderMaterial);
+        ApplySeaOrigin(shaderMaterial);
         UpdateWaterNightAndWeather(force: true);
         // Curvature matches the far terrain in the default mode. The legacy
         // diagnostic keeps the old flat sea so before/after captures differ

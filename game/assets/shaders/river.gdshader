@@ -25,6 +25,7 @@ uniform float ortho_fade_end = 22000.0;
 #include "river_light.gdshaderinc"
 #include "direct_sun.gdshaderinc"
 #include "volumetric_cloud_overlay.gdshaderinc"
+#include "water_surface_common.gdshaderinc"
 
 
 uniform vec2 wind_dir = vec2(-0.707, 0.707);
@@ -153,43 +154,118 @@ void fragment() {
     vec2 flow = UV2;
     float flow_length = length(flow);
     if (flow_length < 0.01) {
-        flow = wind_dir;
+        flow = normalize(wind_dir + vec2(1e-5, 0.0));
     } else {
         flow /= flow_length;
     }
+    vec2 wind_flow = normalize(wind_dir + vec2(1e-5, 0.0));
+    vec2 wind_across = vec2(-wind_flow.y, wind_flow.x);
     float width = max(UV.x, 1.0);
     float speed = max(UV.y, 0.0);
-    // Slow turbidity variation so a long reach is not one flat colour.
-    vec2 p = globe_source ? source_pos : world_pos.xz + river_render_origin;
-    float tint = 0.5 + 0.5 * value_noise(p * 0.0035);
 
-    // Keep the texture frame fixed while flow varies across the bank. Rotating
-    // the world coordinates by the local flow made ripples jump at triangles.
-    vec2 drift = UV2 * 0.75 + wind_dir * wind_speed * 0.08;
+    vec2 p_local = globe_source ? source_pos : world_pos.xz;
+    vec2 p_origin = globe_source ? vec2(0.0) : river_render_origin;
+    vec2 p = p_local + p_origin;
+    // Continuous screen-space derivatives in uniform control flow for textureGrad.
+    vec2 dpdx = dFdx(p_local);
+    vec2 dpdy = dFdy(p_local);
+    float camera_distance = length(CAMERA_POSITION_WORLD - world_pos);
+
+    vec2 macro_swirl;
+    vec4 wp = ws_wind_patches(p, wind_across, wind_flow, TIME, wind_speed, macro_swirl);
+    float gust_amp = wp.x;
+    float calm_slick = wp.y;
+    float wave_group = wp.z;
+    float body_mottle = wp.w;
+    float tint = 0.25 + 0.75 * body_mottle;
+
+    float bank_distance = min(bank_edges.x, min(bank_edges.y, bank_edges.z));
+    float lake_factor = smoothstep(55.0, 240.0, width) * (1.0 - smoothstep(0.18, 0.65, speed));
+    float wind_norm = clamp(wind_speed / 14.0, 0.0, 1.0);
+
+    // Advection phases (shared with flowing-river foam below).
+    vec2 drift = UV2 * 0.75 + wind_flow * wind_speed * 0.08;
     float phase_a = fract(TIME / 6.0);
     float phase_b = fract(phase_a + 0.5);
     float flow_blend = 1.0 - abs(2.0 * phase_a - 1.0);
-    vec2 base = p - (6.0 * phase_a) * drift;
-    vec2 uv_b = (p - (6.0 * phase_b) * (drift * 0.65 + wind_dir * 0.12)) * ripple_scale_b;
-    vec3 n_b = texture(normal_b, uv_b).xyz * 2.0 - 1.0;
 
-    // Two staggered advected layers crossfade at their resets, so a varying
-    // velocity field cannot accumulate minutes of distortion. The swell stays
-    // wind-driven underneath them.
-    vec2 uv_a = base * ripple_scale_a;
-    vec3 n_a = texture(normal_a, uv_a).xyz * 2.0 - 1.0;
-    vec2 uv_c = (p - TIME * wind_dir * 0.12) * ripple_scale_a * 0.16;
-    vec3 n_c = texture(normal_a, uv_c).xyz * 2.0 - 1.0;
+    // Flowing-river ripple synthesis (non-harmonic rotated layers + organic swirl warp so
+    // reaches never form rigid world-axis corduroy stripes).
+    vec2 river_slope = vec2(0.0);
+    if (lake_factor < 0.995) {
+        vec2 base_a = p - (6.0 * phase_a) * drift + macro_swirl * 3.5;
+        vec2 base_b = p - (6.0 * phase_b) * (drift * 0.65 + wind_flow * 0.12) - macro_swirl * 4.5;
+        vec2 uv_a = base_a * ripple_scale_a;
+        vec2 uv_b = (WS_ROT37 * base_b) * ripple_scale_b;
+        vec2 flow_c = normalize(wind_flow - wind_across * 0.62);
+        vec2 across_c = vec2(-flow_c.y, flow_c.x);
+        vec2 base_c = p - TIME * wind_flow * 0.12 + macro_swirl * 8.0;
+        vec2 uv_c = vec2(dot(base_c, across_c), dot(base_c, flow_c)) * (ripple_scale_a * 0.145);
 
-    float strength = ripple_strength * mix(1.35, 0.75, smoothstep(30.0, 220.0, width))
-        * (0.65 + 0.35 * clamp(wind_speed / 6.0, 0.0, 1.0))
-        * (0.55 + 0.9 * tint);
-    if (storm_darkening > 0.001) {
-        strength *= 1.0 + 0.20 * storm_darkening;
+        vec2 n_a = textureGrad(normal_a, uv_a, dpdx * ripple_scale_a, dpdy * ripple_scale_a).xy * 2.0 - 1.0;
+        vec2 n_b_raw = textureGrad(normal_b, uv_b,
+            (WS_ROT37 * dpdx) * ripple_scale_b, (WS_ROT37 * dpdy) * ripple_scale_b).xy * 2.0 - 1.0;
+        vec2 n_b = transpose(WS_ROT37) * n_b_raw;
+        vec2 n_c_raw = textureGrad(normal_a, uv_c,
+            vec2(dot(dpdx, across_c), dot(dpdx, flow_c)) * (ripple_scale_a * 0.145),
+            vec2(dot(dpdy, across_c), dot(dpdy, flow_c)) * (ripple_scale_a * 0.145)).xy * 2.0 - 1.0;
+        vec2 n_c = across_c * n_c_raw.x + flow_c * n_c_raw.y;
+
+        float r_strength = ripple_strength * mix(1.30, 0.72, smoothstep(30.0, 220.0, width))
+            * (0.62 + 0.38 * clamp(wind_speed / 6.0, 0.0, 1.0))
+            * (0.58 + 0.72 * body_mottle) * mix(1.0, 0.55, calm_slick * 0.5);
+        river_slope = (mix(n_b, n_a, flow_blend) * 1.45 + n_c * 0.85) * r_strength;
+        river_slope -= flow * dot(river_slope, flow) * (0.25 * smoothstep(0.1, 0.8, speed));
     }
-    vec2 slope = (mix(n_b.xy, n_a.xy, flow_blend) * 1.55 + n_c.xy * 0.85) * strength;
-    slope -= flow * dot(slope, flow) * (0.25 * smoothstep(0.1, 0.8, speed));
-    float camera_distance = length(CAMERA_POSITION_WORLD - world_pos);
+
+    // Wide-lake stochastic multi-scale wind-wave synthesis: completely eliminates carpet tiling
+    // across lakes (Lake Garda, Geneva, Constance, Balaton, Loch Ness) with organic wind-gust
+    // cat's-paws, calm glossy slicks, and leeward shore wind-shelter damping.
+    vec2 lake_slope = vec2(0.0);
+    float l_w0 = 0.0;
+    float l_w1 = 0.0;
+    if (lake_factor > 0.005) {
+        float lake_drift = max(wind_speed, 0.8) * 0.22;
+        vec2 l_flow1 = normalize(wind_flow + wind_across * 0.37);
+        vec2 l_across1 = vec2(-l_flow1.y, l_flow1.x);
+        vec2 l_flow2 = normalize(wind_flow - wind_across * 0.55);
+        vec2 l_across2 = vec2(-l_flow2.y, l_flow2.x);
+
+        l_w0 = 1.0 - smoothstep(260.0, 1050.0, camera_distance);
+        l_w1 = 1.0 - smoothstep(1800.0, 6200.0, camera_distance);
+        float l_w2 = mix(0.45, 1.0, smoothstep(120.0, 700.0, camera_distance));
+
+        vec2 s0 = vec2(0.0);
+        vec2 s1 = vec2(0.0);
+        if (l_w0 > 0.005) {
+            s0 = ws_sample_stochastic(
+                normal_a, p_local + macro_swirl * 7.5, p_origin, dpdx, dpdy,
+                wind_across, wind_flow, 14.0, 40.0, TIME * lake_drift * 1.05, 0.38, 3.1);
+        }
+        if (l_w1 > 0.005) {
+            s1 = ws_sample_stochastic(
+                normal_a, p_local + macro_swirl * 14.0, p_origin, dpdx, dpdy,
+                l_across1, l_flow1, 47.0, 128.0, TIME * lake_drift * 0.72, 0.44, 19.7);
+        }
+        vec2 s2 = ws_sample_stochastic(
+            normal_b, p_local + macro_swirl * 28.0, p_origin, dpdx, dpdy,
+            l_across2, l_flow2, 163.0, 384.0, TIME * lake_drift * 0.45, 0.55, 41.3);
+
+        // Sheltered coves and near-bank strips are calmer and glassier than open mid-lake fetch.
+        float shelter = mapped_surface
+            ? mix(0.35, 1.0, smoothstep(1.0, 14.0, bank_distance) * smoothstep(45.0, 320.0, width))
+            : 1.0;
+        float chop_mod = gust_amp * mix(1.0, 0.24, calm_slick) * shelter;
+        float swell_mod = wave_group * mix(1.0, 0.62, calm_slick) * mix(0.55, 1.0, shelter);
+        float lake_strength = 0.20 * (0.42 + 0.58 * clamp(wind_speed / 8.0, 0.0, 1.0));
+        lake_slope = ((s0 * (0.95 * l_w0) + s1 * (0.88 * l_w1)) * chop_mod
+            + s2 * (0.68 * l_w2) * swell_mod) * lake_strength;
+    }
+
+    vec2 slope = mix(river_slope, lake_slope, lake_factor);
+    if (storm_darkening > 0.001) {
+        slope *= 1.0 + 0.22 * storm_darkening;
+    }
     float rain_crown = 0.0;
     if (rain_dimple_strength > 0.001 && camera_distance < 2200.0) {
         vec3 dimples = river_rain_dimples(p, camera_distance, rain_ripple_time);
@@ -223,10 +299,11 @@ void fragment() {
 
     float wide = smoothstep(18.0, 180.0, width);
     vec3 narrow_colour = vec3(0.020, 0.040, 0.027); // green-brown, turbid
-    vec3 broad_colour = vec3(0.009, 0.030, 0.042);  // blue-green, clearer
-    vec3 body = mix(narrow_colour, broad_colour, wide);
-    body *= 0.88 + 0.24 * tint;
-    float bank_distance = min(bank_edges.x, min(bank_edges.y, bank_edges.z));
+    vec3 broad_colour = mix(vec3(0.009, 0.030, 0.042), vec3(0.014, 0.040, 0.048), body_mottle);
+    vec3 lake_deep = mix(vec3(0.010, 0.033, 0.056), vec3(0.017, 0.047, 0.062), body_mottle);
+    vec3 body = mix(narrow_colour, mix(broad_colour, lake_deep, lake_factor), wide);
+    float patch_rough = clamp((gust_amp - 0.46) / 1.10, 0.0, 1.0) * (1.0 - calm_slick * 0.78);
+    body *= mix(1.0, mix(1.07, 0.89, patch_rough), lake_factor * 0.85);
     float natural_shore = mapped_surface
         ? 1.0 - smoothstep(0.0, clamp(width * 0.08, 0.65, 3.0), bank_distance) : 0.0;
     // The interpolated edge distances describe only real natural banks, not
@@ -236,7 +313,13 @@ void fragment() {
 
     float shore_n = value_noise(p * 0.28);
     float reed_patch = value_noise(p * 0.09) * 0.60 + shore_n * 0.40;
-    float eff_depth = max(0.0, bank_depth + (shore_n - 0.5) * 0.22);
+    // Surface-derived DEMs sit only ~0.5-1.5 m below wide lakes/rivers; synthesize realistic
+    // bathymetric depth away from real mapped banks so open lakes stay deep and opaque while
+    // keeping soft translucent shorelines right next to the bank.
+    float bank_bed_depth = mapped_surface
+        ? smoothstep(0.6, 12.0, bank_distance) * mix(0.65, 5.2, wide)
+        : 0.0;
+    float eff_depth = max(0.0, max(bank_depth, bank_bed_depth) + (shore_n - 0.5) * 0.22);
     // Beer-Lambert exponential absorption across shallow sand/silt shelves into deep water.
     vec3 absorb = exp(-eff_depth * vec3(1.05, 0.50, 0.36));
     body *= mix(1.0, 0.72, 1.0 - absorb.b);
@@ -252,17 +335,28 @@ void fragment() {
     float wind_chop = smoothstep(30.0, 220.0, width) * 0.35;
 
     vec3 reflected = reflect(-view_dir, world_normal_mapped);
-    vec3 reflection = river_sky(reflected) * fresnel;
+    vec3 refl_dir = normalize(mix(reflected,
+        normalize(vec3(reflected.x, max(reflected.y, 0.0) + 0.16, reflected.z)),
+        lake_factor * patch_rough * 0.26 * (0.40 + 0.60 * wind_norm)));
+    vec3 reflection = river_sky(refl_dir) * fresnel
+        * mix(1.0, mix(1.08, 0.88, patch_rough * 0.78), lake_factor);
 
-    // Dual-lobe wind-rippled specular glint (sparkle highlight + broad satin sheen).
+    // Dual-lobe wind-rippled specular glint with energy-conserving distance-adaptive roughness
+    // on lakes so sun paths stay crisp and natural without carpet shimmer or milky washout.
     vec3 light = normalize(sun_direction);
     vec3 half_vector = normalize(view_dir + light);
-    float rough = mix(0.055, 0.16, clamp(wind_speed / 12.0, 0.0, 1.0));
+    float rough_base = mix(0.055, 0.16, clamp(wind_speed / 12.0, 0.0, 1.0));
+    float unresolved_lake = lake_factor * ((1.0 - l_w0) * 0.30 + (1.0 - l_w1) * 0.40);
+    float gust_r_scale = mix(1.0, mix(0.86, 1.20, patch_rough) * mix(1.0, 0.76, calm_slick), lake_factor);
+    float rough = clamp(
+        rough_base * gust_r_scale + unresolved_lake * mix(0.025, 0.065, wind_norm),
+        0.045, 0.28);
     float power = 2.0 / (rough * rough) - 2.0;
     float ndh = max(dot(world_normal_mapped, half_vector), 0.0);
-    float glint = pow(ndh, power * 1.45) * 0.55
+    float energy_norm = mix(1.0, clamp((rough_base * rough_base) / max(rough * rough, 1e-4), 0.38, 1.35), lake_factor);
+    float glint = (pow(ndh, power * 1.45) * 0.55
         + pow(ndh, power * 0.65) * 0.45
-        + pow(ndh, 24.0) * 0.10;
+        + pow(ndh, 24.0) * 0.08) * energy_norm;
     // One sun lobe, with Fresnel at the reflecting facet. A second hard
     // sun disc in the sky term used to wash out whole bends near the glint.
     glint *= river_fresnel(dot(view_dir, half_vector)) * (0.4 + wind_chop);
@@ -419,9 +513,15 @@ void fragment() {
     float edge_feather = smoothstep(0.0, 0.14, eff_depth);
     float alpha = surface_alpha * shore * edge_feather * (1.0 - 0.35 * natural_shore);
     alpha = max(alpha, river_foam * 0.72 * smoothstep(0.02, 0.12, eff_depth));
-    // Still water reflects more sky and reads slightly more transparent.
+    // Open lake/broad-river interiors away from natural banks turn fully opaque so submerged
+    // terrain triangles never bleed through, while keeping soft feathered banks at the shore.
+    float deep_opaque = mapped_surface
+        ? smoothstep(1.6, 3.8, eff_depth) * smoothstep(1.5, 8.0, bank_distance) * wide
+        : 0.0;
+    alpha = mix(alpha, 1.0, deep_opaque);
+    // Still water reflects more sky and reads slightly more transparent near edges.
     float geometry = fade_to_bank_mask ? 1.0 - smoothstep(4500.0, 7800.0, horizontal) : 1.0;
-    ALPHA = clamp(alpha * mix(0.94, 1.0, fresnel) * geometry * bank_coverage, 0.0, 1.0);
+    ALPHA = clamp(alpha * mix(0.94, 1.0, max(fresnel, deep_opaque)) * geometry * bank_coverage, 0.0, 1.0);
     if (lod_debug) {
         ALBEDO = vec3(0.0);
         EMISSION = vec3(0.03, 0.15, 0.95);

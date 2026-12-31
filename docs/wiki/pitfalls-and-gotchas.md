@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-30
+updated: 2026-12-31
 covers:
   - "tools/**"
   - "game/scripts/**"
@@ -113,6 +113,7 @@ Hard-won debugging lessons so agents never repeat the same mistakes. Delete a bu
 - **Close lock fds across `dotnet` / MSBuild servers (`flock -o`):** Plain `flock /tmp/iron-skies-gate.lock` leaks the lock file descriptor to the persistent `VBCSCompiler` / MSBuild background server, stalling subsequent lanes for up to 10 minutes. `tools/run_gates.sh` already serializes heavy cross-worktree gates automatically with `DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER=1 flock -o /tmp/iron-skies-gate-runner.lock` (no external lock wrapper needed); for standalone locked `dotnet` commands, use `DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER=1 flock -o <lock> ...` (or `--disable-build-servers`).
 - **Verify `check_crew_stations.py --require-all` on every multi-crew aircraft before integration:** Run `python3 tools/check_crew_stations.py --require-all` before queueing any multi-crew aircraft branch so `*_stations.glb`, camera mounts, and `CrewManifest` bindings are validated with `0` pending warnings before merge.
 - **`Free()` (never `QueueFree()`) orphan C# `Node`s before `GetTree().Quit()` in `_Ready()` (`MergeTest.cs`):** Calling `QueueFree()` on `Node` instances never added to the `SceneTree` leaves their C# bindings alive when `_Ready()` exits immediately via `GetTree().Quit()`, aborting Godot 4.7.2 Mono shutdown with `FATAL: Condition "csharp_lang && !csharp_lang->script_bindings.is_empty()" is true` (`exit=134`). Always call `.Free()` on unparented test nodes before quitting.
+- **Godot `.gdshaderinc` parameter names cannot shadow shader `uniform`s (`water_surface_common.gdshaderinc`):** Naming a helper function parameter the same as any `uniform` declared in an including `.gdshader` (e.g., `float wind_speed`) fails compilation with `SHADER ERROR: Redefinition of 'wind_speed'`, and Godot continues running with a broken fallback material without returning a non-zero exit code. Always prefix `.gdshaderinc` parameter names uniquely and grep capture logs for `SHADER ERROR|Shader compilation failed` after every shader change.
 
 ## Key Entry Points
 
