@@ -135,6 +135,7 @@ public sealed partial class TerrainWorld : Node3D
     private static readonly StringName ParamWindDir = new("wind_dir");
     private static readonly StringName ParamWindSpeed = new("wind_speed");
     private static readonly StringName ParamTerrainFocus = new("terrain_focus");
+    private static readonly StringName ParamSeaRenderOrigin = new("sea_render_origin");
     private static readonly StringName ParamRiverRenderOrigin = new("river_render_origin");
     private static readonly StringName ParamAirfieldOrthoTex = new("airfield_ortho_tex");
     private static readonly StringName ParamAirfieldOrthoRect = new("airfield_ortho_rect");

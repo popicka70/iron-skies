@@ -100,6 +100,7 @@
     <Compile Include="..\..\game\scripts\World\AuroraSkyModel.cs" Link="AuroraSkyModel.cs" />
     <Compile Include="..\..\game\scripts\World\CloudLightingModel.cs" Link="CloudLightingModel.cs" />
     <Compile Include="..\..\game\scripts\World\WheelContactShadowModel.cs" Link="WheelContactShadowModel.cs" />
+    <Compile Include="..\..\game\scripts\World\WaterNormalSpectrumModel.cs" Link="WaterNormalSpectrumModel.cs" />
     <Compile Include="..\..\game\scripts\World\WaterWeatherAndNightModel.cs" Link="WaterWeatherAndNightModel.cs" />
     <Compile Include="..\..\game\scripts\World\WeatherPresetHelper.cs" Link="WeatherPresetHelper.cs" />
     <Compile Include="..\..\game\scripts\World\WeatherAudioSynth.cs" Link="WeatherAudioSynth.cs" />
