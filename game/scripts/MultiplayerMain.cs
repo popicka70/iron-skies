@@ -853,6 +853,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void UpdateWorldStreamerFocus()
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("streamer-focus");
         if (_localSim is null || _lastFocusUpdateTick == _tick)
         {
             return;
@@ -919,13 +920,14 @@ public sealed partial class MultiplayerMain : Node3D
         // there: terrain chunks (UpdateChunks stops below 0.5 ms remaining),
         // structures, forests, OSM and water streaming starve for the whole session.
         StreamBudget.BeginFrame();
+        PerfTrace.BeginFrame();
         if (_localSim is not null)
         {
             UpdateMpObstaclesOncePerFrame();
         }
         if (!_headlessClient && _localSim is not null)
         {
-            TickMpPostLoadCollection(delta);
+            using (PerfTrace.Span("post-load-gc")) TickMpPostLoadCollection(delta);
             UpdateMpViewRangeAndWindOncePerFrame(delta);
             UpdateWorldStreamerFocus();
         }
@@ -953,8 +955,8 @@ public sealed partial class MultiplayerMain : Node3D
             DecayLocalRenderErrorSmoothers(visualDelta);
             UpdateRenderOrigin();
             _playerVisual.GlobalTransform = EvaluateLocalRenderTransform();
-            _playerVisual.UpdateFrom(_localSim, visualDelta, _lastAppliedControls, relativeHumidity: relHumidity);
-            _playerVisual.UpdateGroundContact(_ground, _renderOrigin, _localSim.State.Position, _localSim.GearPosition);
+            using (PerfTrace.Span("player-visual")) _playerVisual.UpdateFrom(_localSim, visualDelta, _lastAppliedControls, relativeHumidity: relHumidity);
+            using (PerfTrace.Span("ground-contact")) _playerVisual.UpdateGroundContact(_ground, _renderOrigin, _localSim.State.Position, _localSim.GearPosition);
             _storeVisual?.Update(
                 _localSim, _playerVisual.GlobalTransform, _renderOrigin, visualDelta,
                 _storeHud.StationRemaining);
@@ -968,8 +970,8 @@ public sealed partial class MultiplayerMain : Node3D
                 _playerSmoke.Update(_localSim.Damage.Smoke, _localSim.Damage.Fire);
             }
             bool interiorStation = IsInInteriorCrewStation();
-            UpdateMpCrewAudioAndPresentation(visualDelta);
-            _audio.UpdateFrom(_localSim, _throttle, interiorStation);
+            using (PerfTrace.Span("crew-audio")) UpdateMpCrewAudioAndPresentation(visualDelta);
+            using (PerfTrace.Span("audio")) _audio.UpdateFrom(_localSim, _throttle, interiorStation);
             _detonationAudio?.UpdateListener(
                 _camera.GlobalPosition,
                 _camera.GlobalTransform.Basis.X,
@@ -981,7 +983,7 @@ public sealed partial class MultiplayerMain : Node3D
                 _camera.GlobalPosition.DistanceTo(_playerVisual.GlobalPosition), _definition.WingSpanM);
             if (_weatherReceived)
             {
-                _weatherVisual?.Update(
+                using (PerfTrace.Span("weather")) _weatherVisual?.Update(
                     _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
                     _weatherSessionSeed, WeatherTimeSec, visualDelta, _camera,
                     interiorStation, _playerVisual.CanopyOpenFraction);
@@ -1018,8 +1020,8 @@ public sealed partial class MultiplayerMain : Node3D
         }
         UpdateRemotes(delta);
         UpdateWrecks(delta);
-        _fleetContrails?.EndFrame();
-        _aircraftVisibility?.EndFrame();
+        using (PerfTrace.Span("contrails")) _fleetContrails?.EndFrame();
+        using (PerfTrace.Span("visibility-fx")) _aircraftVisibility?.EndFrame();
         RemoveStaleRemotes();
 
         if (_localSim is not null)

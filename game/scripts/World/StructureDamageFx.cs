@@ -191,6 +191,7 @@ public sealed partial class StructureDamageFx : Node3D
 
     public override void _Process(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("structure-fx");
         UpdateFx(delta);
     }
 

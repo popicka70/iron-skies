@@ -350,6 +350,7 @@ public sealed class PacingTrace
         }
 
         _sampler(ref _sample);
+        ReportPipelineCompilations(now);
         int gc0 = GC.CollectionCount(0);
         int gc1 = GC.CollectionCount(1);
         int gc2 = GC.CollectionCount(2);
@@ -427,6 +428,7 @@ public sealed class PacingTrace
         {
             _phase = Phase.Recording;
             _windowStartTs = now;
+            PerfTrace.StartSpanClock(now);
             // Wall clock of t_ms = 0, so the report can test whether spikes lock to the system
             // clock's seconds (a periodic source outside this process).
             _windowStartUnixMs = (DateTime.UtcNow - DateTime.UnixEpoch).TotalMilliseconds;
@@ -455,6 +457,31 @@ public sealed class PacingTrace
         if (finish)
         {
             Finish();
+        }
+    }
+
+    private static readonly Performance.Monitor[] s_pipelineMonitors =
+    [
+        Performance.Monitor.PipelineCompilationsCanvas, Performance.Monitor.PipelineCompilationsMesh,
+        Performance.Monitor.PipelineCompilationsSurface, Performance.Monitor.PipelineCompilationsDraw,
+        Performance.Monitor.PipelineCompilationsSpecialization,
+    ];
+
+    private readonly double[] _pipelines = new double[s_pipelineMonitors.Length];
+
+    /// <summary>Prints a line when the renderer compiled a pipeline: a new material or effect in flight.</summary>
+    private void ReportPipelineCompilations(long now)
+    {
+        for (int i = 0; i < s_pipelineMonitors.Length; i++)
+        {
+            double count = Performance.GetMonitor(s_pipelineMonitors[i]);
+            if (_phase == Phase.Recording && count > _pipelines[i])
+            {
+                GD.Print(FormattableString.Invariant(
+                    $"[span] t={(now - _windowStartTs) * _msPerTimestamp / 1000.0:F2}s {s_pipelineMonitors[i]} +{count - _pipelines[i]:F0}"));
+            }
+
+            _pipelines[i] = count;
         }
     }
 

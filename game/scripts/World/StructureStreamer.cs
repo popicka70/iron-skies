@@ -714,6 +714,7 @@ public sealed partial class StructureStreamer : Node3D
 
     public override void _Process(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("structures");
         if (!_enabled)
         {
             return;

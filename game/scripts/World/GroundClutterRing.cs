@@ -241,6 +241,7 @@ public sealed partial class GroundClutterRing : Node3D
 
     public override void _Process(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("clutter");
         TickWind(delta);
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         bool committed = CommitCompletedWorkerBuild();

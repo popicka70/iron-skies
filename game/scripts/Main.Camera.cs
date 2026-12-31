@@ -201,6 +201,7 @@ public partial class Main : Node3D
     /// </summary>
     private void UpdateRenderOrigin(bool force = false)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("render-origin");
         bool changed = _renderOrigin.Update(
             _sim.State.Position.X, _sim.State.Position.Y);
         if (!changed && !force)
@@ -225,6 +226,7 @@ public partial class Main : Node3D
 
     private void UpdateCamera(double delta = 0.0)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("camera");
         UpdateHeadTrackStatusOverlay(delta);
 
         bool inBombBayView = _cameraMode == CameraMode.BombBay

@@ -235,6 +235,7 @@ public partial class Main : Node3D
 
     private void UpdateExplosionsAndDestructionVisuals(double delta, double relHumidity)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("explosions");
         if (_detonationFx is null)
         {
             return;

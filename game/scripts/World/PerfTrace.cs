@@ -47,7 +47,78 @@ public static class PerfTrace
     /// <summary>Set by <see cref="PacingTrace"/> (<c>--pacing-trace</c>) so the per-subsystem
     /// streaming time is accumulated for its per-frame record.</summary>
     internal static bool Pacing { get; set; }
+
+    /// <summary>A named block longer than this is printed while a pacing trace runs.</summary>
+    private const double SpanReportMilliseconds = 2.0;
+
+    private static long s_spanClockStart;
     private static readonly List<double[]> StageFrames = new();
+
+    /// <summary>Starts the clock of the <c>[span]</c> lines, so that they match <c>t_ms</c> in the CSV.</summary>
+    internal static void StartSpanClock(long timestamp) => s_spanClockStart = timestamp;
+
+    /// <summary>
+    /// Times a block of main-thread work: <c>using var span = PerfTrace.Span("osm");</c>. While a pacing
+    /// trace runs, a block longer than <see cref="SpanReportMilliseconds"/> prints one <c>[span]</c> line,
+    /// so a spike in the CSV gets a name. Without a trace the cost is one bool check.
+    /// </summary>
+    internal static MainSpan Span(string name) => new(name, Pacing);
+
+    /// <summary>
+    /// Times a disk read that should never happen on the main thread. Silent on worker threads, where the
+    /// same read is correct.
+    /// </summary>
+    internal static MainSpan LoadSpan(string name) =>
+        new(name, Pacing && OS.GetThreadCallerId() == OS.GetMainThreadId());
+
+    /// <summary>Times the handling of one received network packet, named by its type byte.</summary>
+    internal static MainSpan PacketSpan(byte type) => new(Pacing ? s_packetNames[type] : "", Pacing);
+
+    private static readonly string[] s_packetNames = BuildPacketNames();
+
+    private static string[] BuildPacketNames()
+    {
+        var names = new string[256];
+        for (int i = 0; i < names.Length; i++)
+        {
+            names[i] = FormattableString.Invariant($"packet-{i}");
+        }
+
+        return names;
+    }
+
+    internal readonly ref struct MainSpan
+    {
+        private readonly string _name;
+        private readonly long _start;
+        private readonly long _allocated;
+
+        internal MainSpan(string name, bool active)
+        {
+            _name = name;
+            _start = active ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+            _allocated = active ? GC.GetAllocatedBytesForCurrentThread() : 0;
+        }
+
+        public void Dispose()
+        {
+            if (_start == 0)
+            {
+                return;
+            }
+
+            double spent = System.Diagnostics.Stopwatch.GetElapsedTime(_start).TotalMilliseconds;
+            if (spent >= SpanReportMilliseconds)
+            {
+                double at = s_spanClockStart == 0
+                    ? -1.0
+                    : System.Diagnostics.Stopwatch.GetElapsedTime(s_spanClockStart).TotalSeconds;
+                long kilobytes = (GC.GetAllocatedBytesForCurrentThread() - _allocated) / 1024;
+                GD.Print(FormattableString.Invariant(
+                    $"[span] t={at:F2}s {_name} {spent:F1} ms alloc={kilobytes} KB"));
+            }
+        }
+    }
 
     internal static void SampleGlobeStages(Rid viewport)
     {

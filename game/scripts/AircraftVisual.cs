@@ -373,6 +373,12 @@ public sealed partial class AircraftVisual : Node3D
     /// </summary>
     private const int BuildStageCount = 7;
 
+    private static readonly string[] BuildStageNames =
+    [
+        "aircraft-stage-0", "aircraft-stage-1", "aircraft-stage-2", "aircraft-stage-3",
+        "aircraft-stage-4", "aircraft-stage-5", "aircraft-stage-6",
+    ];
+
     private FleetCombatFxModel.AirframeFxBounds _buildFxBounds;
 
     /// <summary>Loads and binds the model. False when this type has none.</summary>

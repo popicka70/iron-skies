@@ -103,6 +103,7 @@ public sealed partial class MultiplayerMain : Node3D
     /// </summary>
     private void UpdateRenderOrigin(bool force = false)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("render-origin");
         if (_localSim is null)
         {
             return;
@@ -143,6 +144,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void UpdateCamera(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("camera");
         _flightAssist.UpdateIndicator(_hudVisible, _localSim is not null, _visualCaptionsPanel);
         if (_headTrackStatusLabel is not null && _visualCaptionsPanel is not null && _headTrackStatusRemaining > 0.0)
         {
@@ -362,6 +364,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void UpdateHud()
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("hud");
         _hudText.Clear();
         _hudText.Append("Iron Skies — Multiplayer\n");
         _hudText.Append("Theatre   ").Append(_map.Meta.Name).Append('\n');
