@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.Online;
 
@@ -39,6 +40,8 @@ public sealed partial class NetworkClient
     public string ActiveSortieAircraftId { get; private set; } = string.Empty;
     public string ActiveSortieLoadout { get; private set; } = string.Empty;
     public SpawnKind ActiveSortieSpawnKind { get; private set; } = SpawnKind.RunwayThreshold;
+    public double ActiveSortieFuelFraction { get; private set; } = 1.0;
+    public double ActiveSortieConvergenceMeters { get; private set; } = 250.0;
 
     public long LocalPeerId => _multiplayer is not null && Connected ? _multiplayer.GetUniqueId() : 0L;
 
@@ -48,6 +51,8 @@ public sealed partial class NetworkClient
     private string _pendingAircraftId = string.Empty;
     private string _pendingLoadout = string.Empty;
     private SpawnKind _pendingSpawnKind = SpawnKind.RunwayThreshold;
+    private double _pendingFuelFraction = 1.0;
+    private double _pendingConvergenceMeters = 250.0;
     private bool _inActiveSortieFlight;
 
     private bool _isHeadlessClientArg;
@@ -107,6 +112,13 @@ public sealed partial class NetworkClient
         _pendingAircraftId = (aircraftId ?? string.Empty).Trim();
         _pendingLoadout = (loadoutName ?? string.Empty).Trim();
         _pendingSpawnKind = spawnKind;
+        _pendingFuelFraction = DeterministicMath.Clamp(
+            double.IsFinite(fuelFraction) ? fuelFraction : 1.0,
+            OnlineMissionDirector.MinFuelFraction,
+            OnlineMissionDirector.MaxFuelFraction);
+        _pendingConvergenceMeters = double.IsFinite(convergenceMeters) && convergenceMeters > 0.0
+            ? convergenceMeters
+            : 250.0;
 
         SendSortieRequest(new OnlineSortieRequestPacket(
             SortieRequestAction.Spawn,
@@ -291,12 +303,16 @@ public sealed partial class NetworkClient
         ActiveSortieAircraftId = string.Empty;
         ActiveSortieLoadout = string.Empty;
         ActiveSortieSpawnKind = SpawnKind.RunwayThreshold;
+        ActiveSortieFuelFraction = 1.0;
+        ActiveSortieConvergenceMeters = 250.0;
         _lastLoggedOperationId = string.Empty;
         _pendingCoalition = string.Empty;
         _pendingAirfieldId = string.Empty;
         _pendingAircraftId = string.Empty;
         _pendingLoadout = string.Empty;
         _pendingSpawnKind = SpawnKind.RunwayThreshold;
+        _pendingFuelFraction = 1.0;
+        _pendingConvergenceMeters = 250.0;
         _inActiveSortieFlight = false;
         _cliSortieSent = false;
         _cliSortieResultLogged = false;
@@ -465,6 +481,8 @@ public sealed partial class NetworkClient
                     ActiveSortieAircraftId = _pendingAircraftId;
                     ActiveSortieLoadout = _pendingLoadout;
                     ActiveSortieSpawnKind = _pendingSpawnKind;
+                    ActiveSortieFuelFraction = _pendingFuelFraction;
+                    ActiveSortieConvergenceMeters = _pendingConvergenceMeters;
                     _holdGroundIdleForHeadlessSortie = _isHeadlessClientArg
                         && _pendingSpawnKind is SpawnKind.ApronPad or SpawnKind.RunwayThreshold;
                     _cliSortieResultLogged = true;

@@ -1,6 +1,7 @@
 using System;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Online;
 
 namespace IronSkies.FlightModel.Net;
 
@@ -187,6 +188,17 @@ public enum ReconciliationAction : byte
 }
 
 /// <summary>
+/// Handling for snapshots that arrive with <c>AckInputSequence == 0</c> from a modern ADR-0066
+/// server before the client's first input packet has been processed.
+/// </summary>
+public enum PreInputReconciliationAction : byte
+{
+    Normal = 0,
+    AdoptAuthoritativePose = 1,
+    WaitForFirstAck = 2,
+}
+
+/// <summary>
 /// Pure, deterministic reconciliation decision thresholds and pose-error math (ADR-0066 Pillar 2).
 /// </summary>
 public static class LocalReconciliationPolicy
@@ -198,6 +210,56 @@ public static class LocalReconciliationPolicy
     public const double SmoothingTauSeconds = 0.12;
     public const double LegacyOneWayLatencyFallbackSeconds = 0.035;
     public const double MaxOneWayLatencySeconds = 0.25;
+
+    /// <summary>
+    /// Resolves the initial internal fuel and airframe mass (excluding attached external stores,
+    /// which <see cref="AircraftSimulator"/> adds on construction) so Online Operations clients
+    /// match the server's exact <c>FuelFraction</c>, total weight, and tank CoG arm on spawn.
+    /// </summary>
+    public static void ResolveInitialFuelAndMass(
+        AircraftDefinition definition,
+        bool isOnlineOpsSession,
+        double requestedFuelFraction,
+        out double fuelKg,
+        out double massKg)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        if (!isOnlineOpsSession)
+        {
+            fuelKg = definition.FuelMassKg;
+            massKg = definition.MassKg;
+            return;
+        }
+
+        double safeFraction = double.IsFinite(requestedFuelFraction) ? requestedFuelFraction : 1.0;
+        double clamped = DeterministicMath.Clamp(
+            safeFraction,
+            OnlineMissionDirector.MinFuelFraction,
+            OnlineMissionDirector.MaxFuelFraction);
+        fuelKg = definition.FuelMassKg * clamped;
+        massKg = definition.ZeroFuelMassKg + fuelKg;
+    }
+
+    /// <summary>
+    /// Distinguishes genuine legacy servers (<c>hasHighPrecisionSelfPose == false</c>) from modern
+    /// servers that simply have not yet received the client's first input packet (<c>ack == 0</c>)
+    /// while the client finished loading spawn visuals.
+    /// </summary>
+    public static PreInputReconciliationAction ClassifyPreInputSnapshot(
+        uint ackInputSequence,
+        bool hasHighPrecisionSelfPose,
+        uint lastProcessedAckSequence,
+        int bufferedPredictionCount)
+    {
+        if (ackInputSequence != 0 || !hasHighPrecisionSelfPose || lastProcessedAckSequence != 0)
+        {
+            return PreInputReconciliationAction.Normal;
+        }
+
+        return bufferedPredictionCount == 0
+            ? PreInputReconciliationAction.AdoptAuthoritativePose
+            : PreInputReconciliationAction.WaitForFirstAck;
+    }
 
     public static ReconciliationAction Evaluate(
         Vec3 predictedPosition,

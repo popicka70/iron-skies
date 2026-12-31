@@ -94,12 +94,28 @@ public sealed partial class MultiplayerMain
         Vec3 authAngVel = snapshot.HasHighPrecisionSelfPose ? snapshot.SelfExactAngularVelocity : server.AngularVelocity;
 
         uint ackSeq = snapshot.AckInputSequence;
-        if (ackSeq > 0 && ackSeq <= _lastProcessedAckSequence)
+        PreInputReconciliationAction preInputAction = LocalReconciliationPolicy.ClassifyPreInputSnapshot(
+            ackSeq, snapshot.HasHighPrecisionSelfPose, _lastProcessedAckSequence, _predictionBuffer.Count);
+        if (preInputAction == PreInputReconciliationAction.AdoptAuthoritativePose)
         {
-            // Server re-acknowledged an already-reconciled input sequence (e.g. a server tick ran
-            // before the next 30 Hz input packet arrived, or an older snapshot arrived out of order).
-            // Never drop into the legacy latency-blending path (which corrupts local physics);
-            // only intervene if true divergence breaches the hard-snap safety threshold.
+            // Server has not yet received our first control frame (e.g. client finished spawn warmup
+            // after Welcome). Adopt the authoritative pose and RPM cleanly instead of blending with
+            // LegacySmooth and triggering a large HardSnap once seq=1 is acknowledged.
+            SetLocalPhysicsPose(authPos, authVel, authOri, authAngVel);
+            _localSim.SyncNetworkEngineRpm(server.Rpm, server.EngineRpm);
+            _gridErrorSmoother.Reset();
+            _ecefErrorSmoother.Reset();
+            ResetRenderPoseTrackToCurrent();
+            _reconcileDeadbandCount++;
+        }
+        else if (preInputAction == PreInputReconciliationAction.WaitForFirstAck
+            || (ackSeq > 0 && ackSeq <= _lastProcessedAckSequence))
+        {
+            // Server has not yet processed our first buffered input (modern server) or re-acknowledged
+            // an already-reconciled input sequence (e.g. a server tick ran before the next 30 Hz input
+            // packet arrived, or an older snapshot arrived out of order). Never drop into the legacy
+            // latency-blending path (which corrupts local physics); only intervene if true divergence
+            // breaches the hard-snap safety threshold.
             double oneWayLat = _hasEstimatedRtt
                 ? Math.Clamp(_estimatedRttSeconds * 0.5, 0.0, LocalReconciliationPolicy.MaxOneWayLatencySeconds)
                 : LocalReconciliationPolicy.LegacyOneWayLatencyFallbackSeconds;
@@ -327,6 +343,11 @@ public sealed partial class MultiplayerMain
             state.Orientation = ori;
             state.AngularVelocityBody = angVel;
         }
+
+        // Clear filtered d(alpha)/dt history explicitly because GlobeFlight.Step calls ReframePose
+        // before AircraftSimulator.Step, which would otherwise mask the non-physical pose jump and
+        // inject a spurious CmAlphaDot pitch-damping impulse on the first replayed substep.
+        _localSim.ResetAlphaDotState();
     }
 
     private void CaptureCurrentVisualPose(double alpha, out Vec3 visPos, out Quat visOri)

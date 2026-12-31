@@ -230,4 +230,88 @@ public sealed class ReconciliationDamageTests
 
         Assert.Equal(0L, allocated);
     }
+
+    [Fact]
+    public void ReconciliationReplay_PreservesTurbulenceStreamActuatorsAndClearsAlphaDotAcrossReframePose()
+    {
+        AircraftDefinition p47 = Load("p47d-25");
+        const ulong gustSeed = 0x51A7_BEEF_1234UL;
+        var server = new AircraftSimulator(p47, AircraftState.CreateAirborne(p47, 1500.0, 130.0), randomSeed: gustSeed)
+        {
+            TurbulenceIntensity = 0.25,
+            AllowIrreversibleStructuralFailure = false,
+        };
+        var client = new AircraftSimulator(p47, AircraftState.CreateAirborne(p47, 1500.0, 130.0), randomSeed: gustSeed)
+        {
+            TurbulenceIntensity = 0.25,
+            AllowIrreversibleStructuralFailure = false,
+        };
+
+        var snap = new AirframeAndPropulsionSnapshot();
+        var controls = new Controls(Throttle: 0.75, Flaps: 0.5, GearDown: 0.0, Mixture: 0.9);
+        Controls replayControls = LocalReconciliationPolicy.StripCombatSideEffects(in controls);
+
+        for (int i = 0; i < 20; i++)
+        {
+            for (int s = 0; s < 8; s++)
+            {
+                server.Step(controls, Dt);
+                client.Step(controls, Dt);
+            }
+
+            // Capture cumulative non-kinematic state (including DrydenTurbulence, SimTime, Flaps/Gear,
+            // LastThrust), replay 16 substeps from the same state, then restore and reset pose cleanly.
+            Vec3 savedPos = client.State.Position;
+            Vec3 savedVel = client.State.VelocityEnu;
+            Quat savedOri = client.State.Orientation;
+            Vec3 savedOmega = client.State.AngularVelocityBody;
+
+            snap.Capture(client);
+            for (int r = 0; r < 16; r++)
+            {
+                client.Step(replayControls, Dt);
+            }
+            snap.Restore(client);
+
+            client.ReframePose(savedPos, savedVel, savedOri);
+            client.State.AngularVelocityBody = savedOmega;
+            client.ResetAlphaDotState();
+            server.ResetAlphaDotState();
+        }
+
+        // Flap/gear actuators and gust RNG stream were not double-stepped across 20 replays.
+        Assert.Equal(server.FlapPosition, client.FlapPosition, 12);
+        Assert.Equal(server.GearPosition, client.GearPosition, 12);
+        Assert.True((client.State.Position - server.State.Position).Length < 1e-9);
+        Assert.True(LocalReconciliationPolicy.ComputeAngleRad(client.State.Orientation, server.State.Orientation) < 1e-9);
+
+        // Verify ResetAlphaDotState prevents spurious CmAlphaDot pitch impulse across GlobeFlight ReframePose jumps.
+        var withReset = new AircraftSimulator(p47, AircraftState.CreateAirborne(p47, 1500.0, 140.0));
+        var withoutReset = new AircraftSimulator(p47, AircraftState.CreateAirborne(p47, 1500.0, 140.0));
+        var steady = new Controls(Throttle: 0.75, GearDown: 0.0, Mixture: 0.9);
+        for (int s = 0; s < 16; s++)
+        {
+            withReset.Step(steady, Dt);
+            withoutReset.Step(steady, Dt);
+        }
+
+        // Pitch the aircraft body axis (+Y right) by 0.12 rad via ReframePose (as GlobeFlight.Step does).
+        Quat jumpedOri = (withReset.State.Orientation * Quat.FromAxisAngle(Vec3.UnitY, 0.12)).Normalized();
+        Vec3 jumpedPos = withReset.State.Position;
+        Vec3 jumpedVel = withReset.State.VelocityEnu;
+        withReset.ReframePose(jumpedPos, jumpedVel, jumpedOri);
+        withReset.State.AngularVelocityBody = Vec3.Zero;
+        withReset.ResetAlphaDotState();
+        withoutReset.ReframePose(jumpedPos, jumpedVel, jumpedOri);
+        withoutReset.State.AngularVelocityBody = Vec3.Zero;
+
+        withReset.Step(steady, Dt);
+        withoutReset.Step(steady, Dt);
+
+        // Without ResetAlphaDotState, ReframePose masks the non-physical alpha jump so rawAlphaDot = dAlpha / dt
+        // injects a spurious CmAlphaDot pitch-rate kick on the very first replayed substep.
+        double pitchRateDelta = DeterministicMath.Abs(withoutReset.State.AngularVelocityBody.Y - withReset.State.AngularVelocityBody.Y);
+        Assert.True(pitchRateDelta > 0.002,
+            $"Expected ReframePose without ResetAlphaDotState to inject spurious CmAlphaDot impulse, got diff={pitchRateDelta:F6}.");
+    }
 }

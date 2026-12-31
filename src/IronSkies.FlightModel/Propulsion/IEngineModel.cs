@@ -164,6 +164,9 @@ public interface IEngineModel
         OilLevel = snapshot.OilLevel;
         Seized = snapshot.ExternalSeized;
     }
+
+    /// <summary>Aligns engine RPM with an authoritative network spawn/pre-input snapshot without allocation.</summary>
+    void SyncRpmForNetwork(double rpm) { }
 }
 
 /// <summary>

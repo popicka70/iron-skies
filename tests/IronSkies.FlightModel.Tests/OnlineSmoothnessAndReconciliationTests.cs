@@ -519,6 +519,173 @@ public sealed class OnlineSmoothnessAndReconciliationTests
         Assert.Equal(0, trainSim.FindConsistIndex(50020UL));
     }
 
+    // -------------------------------------------------------------------------
+    // Online Ops Fuel/CG Parity, Pre-Input Handshake & Engine RPM Sync
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public void OnlineOpsInitialFuelAndMass_EliminatesP47DAndFleetPitchSawtooth()
+    {
+        // Regression test for owner-reported online P-47D rapid nose-up / nose-down pitch
+        // oscillation: Online Ops Ready Room defaults to 80% fuel (and allows 30%..100%),
+        // shifting P-47D-25's CG +5.1 cm forward via its -2.5 m aft auxiliary tank. Hardcoding
+        // 100% fuel on the client caused ~2.2 Hz 0.5° pitch-replay sawtooth oscillations.
+        string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
+        AircraftDefinition p47 = AircraftLoader.LoadFromDirectory(Path.Combine(aircraftRoot, "p47d-25"));
+        const double dt = 1.0 / 240.0;
+        var cruise = new Controls(Throttle: 0.75, GearDown: 0.0, Radiator: 0.5, Mixture: 0.9);
+
+        foreach (double fuelFraction in new[] { 0.80, 0.50 })
+        {
+            AircraftState serverState = AircraftState.CreateAirborne(p47, 1500.0, 130.0);
+            serverState.FuelKg = p47.FuelMassKg * fuelFraction;
+            serverState.MassKg = p47.ZeroFuelMassKg + serverState.FuelKg;
+            var serverSim = new AircraftSimulator(p47, serverState);
+
+            // Fixed client: resolves initial fuel and mass identically to Online Ops server.
+            LocalReconciliationPolicy.ResolveInitialFuelAndMass(
+                p47, isOnlineOpsSession: true, fuelFraction, out double fixedFuelKg, out double fixedMassKg);
+            AircraftState fixedState = AircraftState.CreateAirborne(p47, 1500.0, 130.0);
+            fixedState.FuelKg = fixedFuelKg;
+            fixedState.MassKg = fixedMassKg;
+            var fixedClient = new AircraftSimulator(p47, fixedState);
+
+            // Control (old buggy client): hardcoded 100% fuel despite server's partial fuel load.
+            AircraftState buggyState = AircraftState.CreateAirborne(p47, 1500.0, 130.0);
+            var buggyClient = new AircraftSimulator(p47, buggyState);
+
+            int fixedReplays = 0;
+            int buggyReplays = 0;
+            double maxFixedAngDeg = 0.0;
+            for (int tick = 0; tick < 150; tick++) // 5 seconds @ 30 Hz
+            {
+                for (int s = 0; s < 8; s++)
+                {
+                    serverSim.Step(cruise, dt);
+                    fixedClient.Step(cruise, dt);
+                    buggyClient.Step(cruise, dt);
+                }
+
+                ReconciliationAction fixedAct = LocalReconciliationPolicy.Evaluate(
+                    fixedClient.State.Position, fixedClient.State.Orientation,
+                    serverSim.State.Position, serverSim.State.Orientation,
+                    hasAcknowledgedHistory: true, out _, out double fixedAngRad);
+                maxFixedAngDeg = System.Math.Max(maxFixedAngDeg, fixedAngRad * (180.0 / System.Math.PI));
+                if (fixedAct != ReconciliationAction.DeadbandIgnore)
+                {
+                    fixedReplays++;
+                }
+
+                ReconciliationAction buggyAct = LocalReconciliationPolicy.Evaluate(
+                    buggyClient.State.Position, buggyClient.State.Orientation,
+                    serverSim.State.Position, serverSim.State.Orientation,
+                    hasAcknowledgedHistory: true, out _, out _);
+                if (buggyAct != ReconciliationAction.DeadbandIgnore)
+                {
+                    buggyReplays++;
+                    // Simulate client replay snapping physics pose back to server while keeping 100% fuel.
+                    buggyClient.State.Position = serverSim.State.Position;
+                    buggyClient.State.VelocityEnu = serverSim.State.VelocityEnu;
+                    buggyClient.State.Orientation = serverSim.State.Orientation;
+                    buggyClient.State.AngularVelocityBody = serverSim.State.AngularVelocityBody;
+                }
+            }
+
+            // Old state MUST fail: mismatched fuel produces continuous pitch-oscillation replays.
+            Assert.True(buggyReplays >= 4,
+                $"Expected >= 4 pitch-sawtooth replays on old 100%-fuel client at {fuelFraction:P0} server fuel, got {buggyReplays}.");
+            // Fixed state MUST have zero replays and near-zero angle divergence.
+            Assert.Equal(0, fixedReplays);
+            Assert.True(maxFixedAngDeg < 1e-4, $"Expected < 1e-4 deg drift at {fuelFraction:P0} fuel, got {maxFixedAngDeg:F6} deg.");
+        }
+
+        // Fleet-wide check across every installed aircraft: Online Ops fuel clamps cleanly and
+        // non-OnlineOps keeps full fuel.
+        foreach (string dir in Directory.GetDirectories(aircraftRoot))
+        {
+            if (!File.Exists(Path.Combine(dir, "aircraft.json"))) continue;
+            AircraftDefinition def = AircraftLoader.LoadFromDirectory(dir);
+            LocalReconciliationPolicy.ResolveInitialFuelAndMass(
+                def, isOnlineOpsSession: true, 0.80, out double f80, out double m80);
+            Assert.Equal(def.FuelMassKg * 0.80, f80, 9);
+            Assert.Equal(def.ZeroFuelMassKg + f80, m80, 9);
+
+            LocalReconciliationPolicy.ResolveInitialFuelAndMass(
+                def, isOnlineOpsSession: true, 0.05, out double fMin, out _);
+            Assert.Equal(def.FuelMassKg * OnlineMissionDirector.MinFuelFraction, fMin, 9);
+
+            LocalReconciliationPolicy.ResolveInitialFuelAndMass(
+                def, isOnlineOpsSession: true, double.NaN, out double fNan, out _);
+            Assert.Equal(def.FuelMassKg, fNan, 9);
+
+            LocalReconciliationPolicy.ResolveInitialFuelAndMass(
+                def, isOnlineOpsSession: false, 0.50, out double fLegacy, out double mLegacy);
+            Assert.Equal(def.FuelMassKg, fLegacy, 9);
+            Assert.Equal(def.MassKg, mLegacy, 9);
+        }
+    }
+
+    [Fact]
+    public void ClassifyPreInputSnapshot_DistinguishesModernWarmupFromLegacyServer()
+    {
+        // Modern server before client sent any input -> adopt pose directly (no LegacySmooth storm).
+        Assert.Equal(PreInputReconciliationAction.AdoptAuthoritativePose,
+            LocalReconciliationPolicy.ClassifyPreInputSnapshot(
+                ackInputSequence: 0, hasHighPrecisionSelfPose: true,
+                lastProcessedAckSequence: 0, bufferedPredictionCount: 0));
+
+        // Modern server while seq=1..N are in flight -> wait for first ack (no backward LegacySmooth blend).
+        Assert.Equal(PreInputReconciliationAction.WaitForFirstAck,
+            LocalReconciliationPolicy.ClassifyPreInputSnapshot(
+                ackInputSequence: 0, hasHighPrecisionSelfPose: true,
+                lastProcessedAckSequence: 0, bufferedPredictionCount: 3));
+
+        // Genuine legacy server (no trailer) -> Normal (retains LegacySmooth fallback).
+        Assert.Equal(PreInputReconciliationAction.Normal,
+            LocalReconciliationPolicy.ClassifyPreInputSnapshot(
+                ackInputSequence: 0, hasHighPrecisionSelfPose: false,
+                lastProcessedAckSequence: 0, bufferedPredictionCount: 0));
+
+        // Once acknowledged sequences arrive -> Normal.
+        Assert.Equal(PreInputReconciliationAction.Normal,
+            LocalReconciliationPolicy.ClassifyPreInputSnapshot(
+                ackInputSequence: 1, hasHighPrecisionSelfPose: true,
+                lastProcessedAckSequence: 0, bufferedPredictionCount: 2));
+        Assert.Equal(PreInputReconciliationAction.Normal,
+            LocalReconciliationPolicy.ClassifyPreInputSnapshot(
+                ackInputSequence: 0, hasHighPrecisionSelfPose: true,
+                lastProcessedAckSequence: 5, bufferedPredictionCount: 0));
+    }
+
+    [Fact]
+    public void SyncNetworkEngineRpm_AlignsPistonAndJetZeroAlloc()
+    {
+        string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
+        AircraftDefinition p47 = AircraftLoader.LoadFromDirectory(Path.Combine(aircraftRoot, "p47d-25"));
+        var p47Sim = new AircraftSimulator(p47, AircraftState.CreateAirborne(p47, 1500.0, 125.0));
+        p47Sim.SyncNetworkEngineRpm(2450.0);
+        Assert.Equal(2450.0, p47Sim.EngineRpm, 6);
+        p47Sim.SyncNetworkEngineRpm(double.NaN);
+        Assert.Equal(2450.0, p47Sim.EngineRpm, 6);
+
+        AircraftDefinition me262 = AircraftLoader.LoadFromDirectory(Path.Combine(aircraftRoot, "me262-a1a"));
+        var jetSim = new AircraftSimulator(me262, AircraftState.CreateAirborne(me262, 2000.0, 175.0));
+        double[] perEngine = [8100.0, 7900.0];
+        jetSim.SyncNetworkEngineRpm(8000.0, perEngine);
+        Assert.Equal(8100.0, jetSim.EngineRpmAt(0), 6);
+        Assert.Equal(7900.0, jetSim.EngineRpmAt(1), 6);
+
+        long bytes = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            for (int i = 0; i < 64; i++)
+            {
+                p47Sim.SyncNetworkEngineRpm(2400.0);
+                jetSim.SyncNetworkEngineRpm(8000.0, perEngine);
+            }
+        });
+        Assert.Equal(0L, bytes);
+    }
+
     private static OperationDefinition LoadNormandyOperation()
     {
         string path = Path.Combine(RepoRoot(), "game", "assets", "online_operations", "normandy-breakout-1944.json");

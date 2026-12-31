@@ -1427,7 +1427,12 @@ public sealed partial class AircraftSimulator
     /// wing-mounted engine far out on the wing largely misses the tail and is excluded
     /// (spec 0012 remaining work 4). The synthesized single engine sits at y = 0.
     /// </summary>
-    private void ResetAlphaDotState()
+    /// <summary>
+    /// Clears the filtered angle-of-attack derivative history so a non-physical pose jump
+    /// (reset or network reconciliation, including <c>--globe</c> ECEF reframing) never injects
+    /// a spurious <c>CmAlphaDot</c> pitch-damping kick on the next step.
+    /// </summary>
+    public void ResetAlphaDotState()
     {
         _prevAlphaRad = 0.0;
         _alphaDotFiltered = 0.0;
