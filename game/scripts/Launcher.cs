@@ -303,6 +303,10 @@ public sealed partial class Launcher : Control
         LocalizationService.ApplyFromSettings();
         GameSettings.ApplyAudio();
         GameSettings.ApplyDisplay();
+        if (DisplayServer.GetName() != "headless")
+        {
+            JitWarmup.Start();
+        }
 
         string? diagnosticBundleDir = ReadOption("--write-diagnostic-bundle");
         if (diagnosticBundleDir is not null)

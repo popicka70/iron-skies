@@ -284,6 +284,10 @@ public sealed partial class MultiplayerMain : Node3D
         _serverAddress = ReadOption("--connect") ?? LaunchConfig.Address;
         _serverMode = HasFlag("--server");
         _headlessClient = HasFlag("--headless-client");
+        if (!_headlessClient)
+        {
+            JitWarmup.Start(); // the server too: a slow first call delays the tick of every player
+        }
         _globe = LaunchConfig.ServerGlobe ?? HasFlag("--globe");
         _globeNetTest = _globe && HasFlag("--globe-net-test");
         _globeCombatTest = _globeNetTest && HasFlag("--globe-net-combat");

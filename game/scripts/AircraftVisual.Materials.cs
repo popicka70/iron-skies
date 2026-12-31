@@ -104,6 +104,7 @@ public sealed partial class AircraftVisual : Node3D
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
             GIMode = GeometryInstance3D.GIModeEnum.Disabled,
         });
+        DamageDecals.AddPrewarmMarks(guard);
         return guard;
     }
 

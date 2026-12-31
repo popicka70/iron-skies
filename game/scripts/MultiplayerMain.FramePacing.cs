@@ -114,6 +114,10 @@ public sealed partial class MultiplayerMain
         }
 
         Main.WarmDetonationAndDestructionJit();
+        if (AircraftVisual.CreateDamagePipelinePrewarmNode() is { } damagePrewarm)
+        {
+            AddChild(damagePrewarm);
+        }
         GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
         GC.WaitForPendingFinalizers();
         if (!_mpGcLatencySet)
@@ -159,6 +163,7 @@ public sealed partial class MultiplayerMain
     /// </summary>
     private void UpdateMpObstaclesOncePerFrame()
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("obstacles");
         if (_structureObstacles is not { } obstacleField || _localSim is null)
         {
             return;
@@ -259,6 +264,7 @@ public sealed partial class MultiplayerMain
 
     private void UpdateMpViewRangeAndWindOncePerFrame(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("view-range");
         if (!_weatherReceived || _localSim is null)
         {
             return;

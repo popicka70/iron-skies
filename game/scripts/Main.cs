@@ -860,6 +860,10 @@ public partial class Main : Node3D
         {
             return;
         }
+        if (DisplayServer.GetName() != "headless")
+        {
+            JitWarmup.Start();
+        }
         if (HasUserFlag("--crew-autopilot-test"))
         {
             _crewAutopilotTest = true;
