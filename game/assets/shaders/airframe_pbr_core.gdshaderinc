@@ -97,9 +97,8 @@ uniform vec4 livery_spinner_params = vec4(-3.596, -3.026, 0.06, 0.0);
 uniform vec4 livery_spinner_color : source_color = vec4(0.094, 0.118, 0.102, 1.0);
 // (bare_metal_override [0..1], roughness_bias, unused, unused)
 uniform vec4 livery_surface_params = vec4(0.0, 0.0, 0.0, 0.0);
-// Spec 0179: GPU procedural camouflage synthesis (0=texture/original, 1=raf_disruptive,
-// 2=lw_splinter, 3=vvs_wave, 4=usaaf_solid, 5=bare_metal, 6=desert_spots,
-// 7=winter_whitewash, 8=night_bomber, 9=nachtjaeger_squiggle).
+// Spec 0179 & 0181: GPU procedural camouflage synthesis (0=texture/original, 1..9 WW2 base,
+// 10=ww1_lozenge, 11=ww1_streaked, 12=ww1_dazzle_stripes, 13=ww2_field_bicolor).
 uniform int livery_camo_pattern = 0;
 uniform vec4 livery_camo_col_a : source_color = vec4(0.26, 0.30, 0.24, 1.0);
 uniform vec4 livery_camo_col_b : source_color = vec4(0.35, 0.38, 0.36, 1.0);
@@ -161,6 +160,8 @@ float af_vnoise2(vec2 p) {
 	float d = af_hash21(i + vec2(1.0, 1.0));
 	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
+
+#include "res://assets/shaders/airframe_livery_camo.gdshaderinc"
 
 #ifdef AIRFRAME_FRACTURE_CUTS
 float af_tear_noise(vec3 p) {
@@ -338,228 +339,49 @@ void fragment() {
 				float af_wing_y = livery_airframe_bounds.w;
 				float body_len = max(af_tail_z - af_nose_z, 4.0);
 
-				// 1. Optional GPU procedural base camouflage (zero per-aircraft base PNG bloat across 44 aircraft).
+				// 1. Optional GPU procedural base camouflage (zero per-aircraft base PNG bloat across 49 aircraft).
 				if (livery_camo_pattern > 0) {
-					float nx = px / half_span;
-					float nz = clamp((pz - af_nose_z) / body_len, 0.0, 1.0);
-					float ny = (py - af_wing_y) / max(0.65, body_len * 0.11);
-					float demarc_h = livery_camo_params.x;
-					float softness = max(livery_camo_params.y, 0.015);
-					float mottle_str = livery_camo_params.z;
-					float extra_trim = livery_camo_params.w;
-
-					vec3 col_a = livery_camo_col_a.rgb;
-					vec3 col_b = livery_camo_col_b.rgb;
-					vec3 col_lo = livery_camo_col_lower.rgb;
-					vec3 col_ac = livery_camo_col_accent.rgb;
-
-					// Smooth wing vs fuselage/fin classification for clean leading-edge vs flank demarcation.
-					float wroot = max(finish_bounds.x, 0.55);
-					float wing_zone = smoothstep(wroot * 0.85, wroot * 1.35, abs_px);
-					float on_tail_fin = (abs(abs_px - fin_x_center) < max(fin_max_x * 1.5, 0.28)
-						&& pz > livery_fin_rect.x - 0.85 && py > af_wing_y + 0.15) ? 1.0 : 0.0;
-					float wing_upper = smoothstep(-0.08, 0.12, v_local_n.y);
-					float demarc_wobble = (af_vnoise2(vec2(nz * 8.5 + 1.3, nx * 2.1)) - 0.5) * 0.16;
-					float fuse_upper = smoothstep(demarc_h - 0.22 + demarc_wobble, demarc_h + 0.22 + demarc_wobble, ny + v_local_n.y * 0.28);
-					float top_deck_upper = smoothstep(0.46, 0.72, v_local_n.y);
-					float upper_mask = mix(max(fuse_upper, top_deck_upper), wing_upper, wing_zone * (1.0 - on_tail_fin));
-					if (on_tail_fin > 0.5) {
-						upper_mask = (livery_camo_pattern == 8) ? 0.0 : max(fuse_upper, 0.35);
-					}
-
-					// Shared low-frequency organic warp coordinates in normalized planform space.
-					vec2 p2 = vec2(nx * 2.65, nz * 3.85);
-					float w1 = af_vnoise2(p2 + vec2(3.7, 1.9)) - 0.5;
-					float w2 = af_vnoise2(p2 * 2.15 + vec2(-5.2, 8.4)) - 0.5;
-					vec3 upper_col = col_a;
-					vec3 base_camo = col_lo;
-
-					if (livery_camo_pattern == 1) {
-						// RAF / Commonwealth sweeping curved A-scheme disruptive camouflage.
-						float flow = sin((nx * 1.85 + nz * 3.05 + w1 * 1.25 + w2 * 0.38) * 3.14159);
-						float band_m = smoothstep(-softness * 2.2, softness * 2.2, flow);
-						upper_col = mix(col_a, col_b, band_m);
-						base_camo = mix(col_lo, upper_col, upper_mask);
-					} else if (livery_camo_pattern == 2) {
-						// Luftwaffe crisp angular splinter polygons + optional airbrushed flank/fin mottle.
-						float d1 = abs(nx) * 1.35 + nz * 2.25;
-						float d2 = abs(nx) * 2.10 - nz * 1.45;
-						float d3 = nx * 0.95 + nz * 3.10;
-						float s1 = step(0.46, fract(d1 * 0.72 + 0.14));
-						float s2 = step(0.52, fract(d2 * 0.65 + 0.37));
-						float s3 = step(0.48, fract(d3 * 0.55 + 0.61));
-						float facet = clamp((s1 + s2 + s3) - 1.0, 0.0, 1.0);
-						float edge_d = min(abs(fract(d1 * 0.72 + 0.14) - 0.46), abs(fract(d2 * 0.65 + 0.37) - 0.52));
-						float spl = mix(facet, 0.5, 1.0 - smoothstep(0.0, softness * 0.55, edge_d));
-						upper_col = mix(col_a, col_b, spl);
-						base_camo = mix(col_lo, upper_col, upper_mask);
-						if (mottle_str > 0.04) {
-							float flank_zone = (1.0 - wing_zone * (1.0 - on_tail_fin)) * (1.0 - upper_mask * 0.82) * smoothstep(-0.48, 0.05, ny);
-							float m_hi = af_vnoise2(vec2(pz * 3.1 + 2.4, py * 3.7 - 1.1));
-							float m_lo = af_vnoise2(vec2(pz * 1.55 - 4.3, py * 2.05 + 6.7));
-							float dab_a = smoothstep(0.56 - mottle_str * 0.12, 0.78, m_hi * 0.62 + m_lo * 0.38);
-							float dab_b = smoothstep(0.58 - mottle_str * 0.10, 0.82, af_vnoise2(vec2(pz * 2.6 - 7.1, py * 3.2 + 3.9)));
-							base_camo = mix(base_camo, col_b, clamp(dab_b * flank_zone * mottle_str * 0.78, 0.0, 0.85));
-							base_camo = mix(base_camo, col_a, clamp(dab_a * flank_zone * mottle_str * 0.72, 0.0, 0.82));
-						}
-					} else if (livery_camo_pattern == 3) {
-						// Soviet VVS broad flowing 2- or 3-tone NKAP wave camouflage.
-						float wave = sin((nx * 1.45 - nz * 2.75 + w1 * 1.35 + w2 * 0.45) * 3.14159);
-						float m2 = smoothstep(-softness * 2.6, softness * 2.6, wave);
-						upper_col = mix(col_a, col_b, m2);
-						if (extra_trim > 4.5 && extra_trim < 5.5) {
-							float wave3 = sin((nx * 2.15 + nz * 1.95 - w1 * 1.10 + 1.4) * 3.14159);
-							float m3 = smoothstep(0.32 - softness, 0.32 + softness * 2.0, wave3);
-							upper_col = mix(upper_col, col_ac, m3 * 0.90);
-						}
-						base_camo = mix(col_lo, upper_col, upper_mask);
-					} else if (livery_camo_pattern == 4) {
-						// USAAF / Solid upper (with subtle sun fade + optional Medium Green blotched wing edges).
-						float sun_fade = smoothstep(0.35, 0.95, v_local_n.y) * (0.04 + 0.05 * (w1 + 0.5));
-						upper_col = col_a * (1.0 + sun_fade);
-						if (mottle_str > 0.08 && wing_zone > 0.25) {
-							float wing_edge_n = af_vnoise2(vec2(nx * 9.0 + 1.7, nz * 12.0 - 2.3));
-							float blotch = smoothstep(0.56, 0.78, wing_edge_n) * wing_zone * smoothstep(0.15, 0.65, abs(v_local_n.z) + 0.28);
-							upper_col = mix(upper_col, col_b, clamp(blotch * mottle_str * 0.85, 0.0, 0.85));
-						}
-						base_camo = mix(col_lo, upper_col, upper_mask);
-					} else if (livery_camo_pattern == 5) {
-						// Natural Alclad bare metal: crisp per-sheet alloy tone & satin aluminum variation.
-						vec3 sheet_id = floor(v_local_pos / vec3(0.72, 0.62, 0.95));
-						float sh = af_hash31(sheet_id + vec3(7.3, 2.1, 13.7));
-						float sh2 = af_hash31(sheet_id + vec3(23.1, 9.4, 4.2));
-						vec3 alclad = mix(col_a, col_b, sh);
-						alclad *= mix(vec3(0.96, 0.97, 1.02), vec3(1.03, 1.01, 0.96), sh2);
-						base_camo = alclad;
-					} else if (livery_camo_pattern == 6) {
-						// Mediterranean / North Africa Trop sand base + sprayed irregular dark spots.
-						float spot_n = af_vnoise2(vec2(nx * 8.5 + w1 * 1.4, nz * 11.5 + w2 * 1.4)) * 0.65
-							+ af_vnoise2(vec2(nx * 16.0 - 3.1, nz * 21.0 + 5.7)) * 0.35;
-						float spots = smoothstep(0.58 - mottle_str * 0.08, 0.74, spot_n);
-						upper_col = mix(col_a, col_b, clamp(spots * max(mottle_str, 0.85), 0.0, 0.95));
-						base_camo = mix(col_lo, upper_col, upper_mask);
-					} else if (livery_camo_pattern == 7) {
-						// Temporary Winter Whitewash worn along leading edges, panel seams, and airflow streaks.
-						float streaky = af_vnoise2(vec2(px * 3.8 + py * 2.2, pz * 0.65 + 4.1));
-						float macro_ch = af_vnoise2(vec2(nx * 4.2 + 2.3, nz * 5.8 - 1.7));
-						float nm_seam = smoothstep(0.06, 0.22, length(nm_sample.xy - vec2(0.5)) * 2.0);
-						float le_wear = smoothstep(-0.35, -0.78, v_local_n.z) * 0.42;
-						float cover = clamp(0.84 - (1.0 - streaky) * 0.28 - (1.0 - macro_ch) * 0.24 - nm_seam * 0.22 - le_wear, 0.14, 0.96);
-						upper_col = mix(col_b, col_a, cover);
-						base_camo = mix(col_lo, upper_col, upper_mask);
-					} else if (livery_camo_pattern == 8) {
-						// Bomber Command / Wilde Sau Night: high-demarcation matte black flanks/belly + dark upper camo.
-						float flow = sin((nx * 1.90 + nz * 2.95 + w1 * 1.20) * 3.14159);
-						upper_col = mix(col_a, col_b, smoothstep(-softness * 2.2, softness * 2.2, flow));
-						base_camo = mix(col_lo, upper_col, upper_mask);
-					} else if (livery_camo_pattern == 9) {
-						// Luftwaffe Nachtjaeger RLM 76 Wellenmuster sinuous dark squiggles over pale grey-blue.
-						float qx = px * 2.35 + af_vnoise2(vec2(pz * 1.35 + 1.1, px * 1.35)) * 1.95;
-						float qz = pz * 2.35 + af_vnoise2(vec2(px * 1.45 - 3.7, py * 1.65 + 2.1)) * 1.95;
-						float squig1 = 1.0 - smoothstep(0.06, 0.26, abs(sin(qx * 2.2 + qz * 1.6 + py * 2.4)));
-						float squig2 = 1.0 - smoothstep(0.05, 0.24, abs(sin(qx * 1.5 - qz * 2.5 - py * 1.8 + 1.7)));
-						float squig = clamp(max(squig1, squig2 * 0.85) * max(mottle_str, 0.85), 0.0, 0.90);
-						float top_and_flanks = smoothstep(-0.35, 0.15, v_local_n.y + 0.35) * (1.0 - smoothstep(-0.65, -0.92, v_local_n.y));
-						base_camo = mix(col_a, col_b, squig * top_and_flanks);
-					}
-
-					// Subtle 4K normal-map panel-seam crevice darkening & baked AO seating for crisp surface realism.
-					float nm_groove = smoothstep(0.055, 0.24, length(nm_sample.xy - vec2(0.5)) * 2.0);
-					base_camo *= (1.0 - nm_groove * 0.24 * detail_fade);
-					base_camo *= mix(0.84, 1.0, smoothstep(0.15, 0.85, baked_ao));
-
-					// Optional historical camouflage trim overlays (D-Day stripes, Sky band, anti-glare, squadron trim).
+					vec3 base_camo = vec3(0.0);
 					float trim_painted = 0.0;
-					if (extra_trim > 0.5 && extra_trim < 1.5 || (extra_trim > 5.5 && extra_trim < 6.5)) {
-						// Operation Overlord 5-stripe Black/White/Black/White/Black D-Day invasion stripes.
-						bool lower_only = extra_trim > 5.5;
-						vec3 dd_white = vec3(0.68, 0.67, 0.62);
-						vec3 dd_black = vec3(0.015, 0.016, 0.018);
-						// Inboard wing stripes cleanly inboard of wing insignia box.
-						float dd_w_min = max(wroot * 1.08, half_span * 0.18);
-						float dd_w_max = min(livery_wing_bounds.x - 0.06, half_span * 0.46);
-						if (dd_w_max > dd_w_min + 0.35 && abs_px >= dd_w_min && abs_px <= dd_w_max
-								&& pz > livery_wing_bounds.z - 0.35 && pz < livery_wing_bounds.w + 0.35
-								&& (!lower_only || v_local_n.y < 0.05)) {
-							float st = clamp((abs_px - dd_w_min) / (dd_w_max - dd_w_min), 0.0, 1.0);
-							float se = smoothstep(0.0, 0.025, st) * (1.0 - smoothstep(0.975, 1.0, st));
-							float idx = floor(st * 5.0);
-							vec3 scol = (mod(idx, 2.0) < 0.5) ? dd_white : dd_black;
-							base_camo = mix(base_camo, scol, se * 0.94);
-							trim_painted = max(trim_painted, se * 0.92);
-						}
-						// Aft fuselage wrap-around invasion stripes positioned cleanly aft of fuselage insignia.
-						float dd_f_half = clamp(body_len * 0.068, 0.40, 0.95);
-						float dd_f_min = max(livery_fuse_rect.x + livery_fuse_rect.z * 0.64, livery_band_params.x - dd_f_half * 0.45);
-						float dd_f_max = min(af_tail_z - body_len * 0.11, dd_f_min + dd_f_half * 2.0);
-						if (allow_fuse_mark && dd_f_max > dd_f_min + 0.30 && abs(abs_px - fuse_x_center) < fuse_max_x
-								&& pz >= dd_f_min && pz <= dd_f_max
-								&& py < af_wing_y + body_len * 0.13
-								&& (!lower_only || ny < 0.18)) {
-							float st = clamp((pz - dd_f_min) / max(0.10, dd_f_max - dd_f_min), 0.0, 1.0);
-							float se = smoothstep(0.0, 0.025, st) * (1.0 - smoothstep(0.975, 1.0, st));
-							float idx = floor(st * 5.0);
-							vec3 scol = (mod(idx, 2.0) < 0.5) ? dd_white : dd_black;
-							base_camo = mix(base_camo, scol, se * 0.94);
-							trim_painted = max(trim_painted, se * 0.92);
-						}
-					} else if (extra_trim > 1.5 && extra_trim < 2.5) {
-						// RAF 18" Sky Type S aft fuselage band + outer wing yellow leading-edge ID strip.
-						if (allow_fuse_mark && abs(abs_px - fuse_x_center) < fuse_max_x
-								&& pz >= livery_band_params.x && pz <= livery_band_params.y
-								&& py < af_wing_y + body_len * 0.13) {
-							float bt = clamp((pz - livery_band_params.x) / max(0.05, livery_band_params.y - livery_band_params.x), 0.0, 1.0);
-							float be = smoothstep(0.0, 0.05, bt) * (1.0 - smoothstep(0.95, 1.0, bt));
-							base_camo = mix(base_camo, col_ac, be * 0.93);
-							trim_painted = max(trim_painted, be * 0.85);
-						}
-						if (abs_px > half_span * 0.44 && abs_px < half_span * 0.96
-								&& v_local_n.z < -0.58 && pz < livery_wing_bounds.z + 0.45 && pz > af_nose_z) {
-							float le_m = smoothstep(-0.58, -0.78, v_local_n.z);
-							base_camo = mix(base_camo, vec3(0.68, 0.52, 0.045), le_m * 0.90);
-							trim_painted = max(trim_painted, le_m * 0.85);
-						}
-					} else if (extra_trim > 2.5 && extra_trim < 4.5) {
-						// Matte Olive Drab anti-glare panel ahead of cockpit windscreen (essential for NMF).
-						float ag_z_min = af_nose_z + body_len * 0.04;
-						float ag_z_max = af_nose_z + body_len * 0.34;
-						float ag_x_max = min(fuse_max_x * 0.58, 0.42);
-						if (abs_px < ag_x_max && pz >= ag_z_min && pz <= ag_z_max && v_local_n.y > 0.36 && py > af_wing_y + 0.10) {
-							float ag_e = (1.0 - smoothstep(ag_x_max * 0.78, ag_x_max, abs_px))
-								* smoothstep(ag_z_min, ag_z_min + 0.06, pz)
-								* (1.0 - smoothstep(ag_z_max - 0.08, ag_z_max, pz))
-								* smoothstep(0.36, 0.54, v_local_n.y);
-							base_camo = mix(base_camo, vec3(0.048, 0.058, 0.028), ag_e * 0.95);
-							trim_painted = max(trim_painted, ag_e * 0.95);
-						}
-						// Optional squadron nose ring + tail fin color trim (Red Tails, Yellow Nose, Blue Nose).
-						if (extra_trim > 3.5) {
-							float nose_ring_end = af_nose_z + body_len * 0.125;
-							if (abs_px < fuse_max_x * 1.15 && pz >= af_nose_z && pz <= nose_ring_end) {
-								float ne = 1.0 - smoothstep(nose_ring_end - 0.05, nose_ring_end, pz);
-								base_camo = mix(base_camo, col_ac, ne * 0.93);
-								trim_painted = max(trim_painted, ne * 0.90);
-							}
-							if (allow_fin_mark && abs(abs_px - fin_x_center) < max(fin_max_x * 1.4, 0.25)
-									&& pz >= livery_fin_rect.x - 0.45 && py >= livery_fin_rect.z - 0.12) {
-								float fe = smoothstep(livery_fin_rect.z - 0.12, livery_fin_rect.z + 0.04, py);
-								base_camo = mix(base_camo, col_ac, fe * 0.92);
-								trim_painted = max(trim_painted, fe * 0.90);
-							}
-						}
-					}
+					float local_metal = 0.0;
+					float local_rough = -1.0;
+					af_eval_procedural_camo(
+						livery_camo_pattern,
+						v_local_pos,
+						v_local_n,
+						nm_sample,
+						baked_ao,
+						detail_fade,
+						finish_bounds.x,
+						livery_camo_col_a.rgb,
+						livery_camo_col_b.rgb,
+						livery_camo_col_lower.rgb,
+						livery_camo_col_accent.rgb,
+						livery_camo_params,
+						livery_airframe_bounds,
+						livery_wing_bounds,
+						livery_fuse_rect,
+						livery_fin_rect,
+						livery_band_params,
+						livery_topo_params,
+						livery_surface_params.x,
+						livery_surface_params.z > 0.5,
+						base_camo,
+						trim_painted,
+						local_metal,
+						local_rough);
 
 					albedo = base_camo;
 					livery_ink = max(livery_ink, trim_painted * 0.92);
 
 					// Enforce authentic metal vs matte-paint PBR response and suppress baked-in marking
 					// roughness ghosts from shipped ORM while preserving 4K normals and Cycles AO.
-					if (livery_surface_params.x > 0.01) {
-						raw_metal = mix(raw_metal, livery_surface_params.x, 0.92) * (1.0 - trim_painted * 0.94);
-						raw_rough = mix(mix(0.46, raw_rough, 0.12), 0.74, trim_painted);
+					if (local_metal > 0.01) {
+						raw_metal = mix(raw_metal, local_metal, 0.92) * (1.0 - trim_painted * 0.94);
+						raw_rough = mix(mix(local_rough > 0.0 ? local_rough : 0.46, raw_rough, 0.12), 0.74, trim_painted);
 					} else {
 						raw_metal = min(raw_metal, 0.06);
-						raw_rough = mix(0.70, raw_rough, 0.18);
+						raw_rough = mix(local_rough > 0.0 ? local_rough : 0.70, raw_rough, 0.18);
 					}
 				} else if (livery_surface_params.x > 0.01) {
 					// 1a. Optional bare-metal override for texture-backed camos (Bf 109 bare-metal-factory).

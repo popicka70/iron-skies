@@ -401,12 +401,17 @@ public sealed class AircraftLiveryTests
             historicalOnly: true);
         Assert.Equal("vvs-white-14", coercedVvsP39.ImmatriculationId);
 
-        // 5. WW1 isolation & Ho 229 flying-wing rule.
+        // 5. WW1 isolation, WW1/WW2 field-mod camos (Spec 0181) & Ho 229 flying-wing rule.
         IReadOnlyList<LiveryMarkingsEntry> dr1Marks = cat.GetAllowedMarkings("fokker-dr1", true);
         Assert.Equal(2, dr1Marks.Count);
         Assert.Contains(dr1Marks, m => m.Id == "ww1-german-1917");
         Assert.Contains(cat.GetAllowedImmatriculations("fokker-dr1", "ww1-german-1917", true), i => i.Id == "ww1-jasta11-425");
+        Assert.Contains(cat.GetAllowedCamouflages("fokker-dr1", "ww1-german-1917", true), c => c.Id == "ww1-jasta4-udet-lo" && c.Pattern == "ww1_dazzle_stripes");
+        Assert.Contains(cat.GetAllowedCamouflages("albatros-dva", "ww1-german-1917", true), c => c.Id == "ww1-albatros-plywood-lozenge" && c.Pattern == "ww1_lozenge" && c.ExtraTrim == "plywood-hull");
         Assert.DoesNotContain(cat.GetAllowedCamouflages("nieuport-17", "ww1-french-1916", true), c => c.Id == "ww1-camel-209sqn-brown");
+        Assert.Contains(cat.GetAllowedCamouflages("fw190-d9", "luftwaffe-1944", true), c => c.Id == "lw-jv44-papagei-red-belly" && c.ExtraTrim == "jv44-belly");
+        Assert.Contains(cat.GetAllowedCamouflages("spitfire-mk2a", "raf-1940", true), c => c.Id == "raf-bob-black-white-belly" && c.ExtraTrim == "bob-black-white-belly");
+        Assert.True(cat.GetAllowedCamouflages("p47b", "usaaf-1942", true).Count >= 10);
 
         IReadOnlyList<LiveryImmatriculationEntry> ho229Immats = cat.GetAllowedImmatriculations("ho229-v3", "luftwaffe-1944", true);
         Assert.Single(ho229Immats);

@@ -1,4 +1,4 @@
-"""Validation tests for fleet-wide modular livery manifests, markings, filtering, and shaders (ADR-0073 / Specs 0178–0180)."""
+"""Validation tests for fleet-wide modular livery manifests, markings, filtering, and shaders (ADR-0073 / Specs 0178–0181)."""
 
 from __future__ import annotations
 
@@ -26,6 +26,10 @@ VALID_PATTERNS = {
     "winter_whitewash",
     "night_bomber",
     "nachtjaeger_squiggle",
+    "ww1_lozenge",
+    "ww1_streaked",
+    "ww1_dazzle_stripes",
+    "ww2_field_bicolor",
 }
 
 VALID_ROLES = {
@@ -44,6 +48,12 @@ VALID_TRIMS = {
     "anti-glare",
     "anti-glare-trim",
     "vvs-3tone",
+    "jv44-belly",
+    "checker-nose",
+    "ww1-bicolor-tail",
+    "plywood-hull",
+    "bob-black-white-belly",
+    "plywood-hull-trim",
 }
 
 
@@ -189,6 +199,13 @@ class LiveryAssetsTests(unittest.TestCase):
             self.assertIn(cfg["defaultCamouflage"], _allowed_camos(def_m), f"{ac} defaultCamouflage fails historical filter")
             self.assertIn(cfg["defaultImmatriculation"], _allowed_immats(def_m), f"{ac} defaultImmatriculation fails historical filter")
 
+            # Spec 0181 richness ratchet: every WW1 fighter >= 12 historical camos, every WW2 fighter >= 10.
+            all_hist_camos = _allowed_camos("none")
+            if role == "ww1-fighter":
+                self.assertGreaterEqual(len(all_hist_camos), 12, f"{ac} WW1 fighter should have >= 12 historical camos")
+            elif role in ("fighter", "heavy-fighter"):
+                self.assertGreaterEqual(len(all_hist_camos), 10, f"{ac} WW2 fighter should have >= 10 historical camos")
+
             # Every allowed marking must yield >= 1 camo and >= 1 immatriculation (zero dead-ends).
             for mk in allowed_marks:
                 reached_markings.add(mk)
@@ -262,6 +279,7 @@ class LiveryAssetsTests(unittest.TestCase):
         pat = re.compile(r"instance\s+uniform\s+\w+\s+(\w+)\s*(?::\s*instance_index\((\d+)\))?")
         for fname in (
             "airframe_pbr_core.gdshaderinc",
+            "airframe_livery_camo.gdshaderinc",
             "exterior_hull_inside.gdshader",
             "spitfire_canopy_glass.gdshader",
         ):
