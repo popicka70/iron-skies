@@ -102,6 +102,13 @@ public sealed class EngineDefinition
     /// <summary>True for direct-thrust non-propeller engines (turbojet or rocket).</summary>
     public bool IsDirectThrust => IsJet || IsRocket;
 
+    /// <summary>
+    /// True for WW1 air-cooled rotary engines (Le Rhône, Oberursel, Clerget, Bentley) whose entire
+    /// crankcase and cylinders spin with the propeller, enabling momentary blip-switch ignition cuts
+    /// with instant windmilling refire and total-loss castor-oil consumption (ADR-0072).
+    /// </summary>
+    public bool IsRotary { get; init; }
+
     private readonly CoolingType? _coolingType;
     private readonly PropGovernorType? _propGovernorType;
     private readonly int? _cylinderCount;

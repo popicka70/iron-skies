@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-30
+updated: 2026-12-31
 covers:
   - "src/IronSkies.FlightModel/Dynamics/**"
   - "src/IronSkies.FlightModel/Aero/**"
@@ -30,6 +30,7 @@ related_adrs:
   - "0038"
   - "0045"
   - "0068"
+  - "0072"
 related_specs:
   - "0012"
   - "0019"
@@ -50,6 +51,7 @@ related_specs:
   - "0158"
   - "0159"
   - "0160"
+  - "0175"
 ---
 
 # Flight & Landing Physics
@@ -86,6 +88,7 @@ Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018
   - **`Destroyed` is not `Crashed` (owner 2026-12-22):** a mid-air kill (tail, centre fuselage or both wings lost, pilot killed) only sets `Health = 0`; the wreck keeps its momentum and falls under the normal damaged aero. Only an impact may call `MarkCrashed`, which stops the aircraft. After a `Structure`/`ForestCanopy` impact `SettleCrashedWreck` drops it to the ground, so nothing hangs at treetop height. Detached chunks (`AirframeDebrisModel`) live until they reach the ground (`AircraftVisual.SetDebrisWorld`) and stay visible after the wreck is hidden. Guard: `WreckFallTests`.
   - All 26 `aircraft.json` declare sourced `vneIasMs`, `criticalMachLimit`, `limitLoadPositiveG/NegativeG`, `vfeFlapsMs`, `vleGearMs`. Synthetic wind-tunnel high-speed probes running bombers past `V_ne` set `StructuralEnvelopeEnabled = false`; MP clients set `AllowIrreversibleStructuralFailure = false` so only the server detaches wings.
 - **Intervalometer train & WW2 bombing physics (specs 0054, 0061; ADR-0030):** `StoreSystem.cs` (`partial`, `ReleaseMode.Train`, clamped `[0.10, 2.50] s`) pairs with `StoreSystem.Bombing.cs` for air-relative wind drag (`v_rel = v - v_wind`, default `Vec3.Zero` preserves legacy drops), selectable `BombFuzeMode` (`Auto`/`Safe`/`Instant`/`ShortDelay`/`LowLevel`/`Skip`), arming vane (`armingVaneMinSeconds`, default `0.0 s`), and water-skip ricochet (`<= 12°` graze, `>= 75 m/s` horizontal, up to `3` bounces, `0.76` tangential / `0.42` normal). `BombsightModel.Solve` integrates the exact same `Isa.Sample` + `StoreDefinition` + wind equations via zero-alloc RK2 (`dt = 0.05 s`, max `2,400` steps; `0.250 m` error from `6,000 m` with `15 m/s` crosswind, `0 B/step`). `BombBayState` couples door drag (`OpenFraction * BayOpenDragAreaM2`) and blocks `Internal` normal release below `0.90` (external stations bypass); `DiveBrakeState` models `ju88-a4` perforated dive brakes + *Sturzflugautomatik* `4.2 g` pull-out; `BombingAutopilot` (`C1`, `KurssteuerungK4u`, `PatinPds`, `VirtualPilotPdi`, `LevelHold`) drives real PD `Controls` with immediate `15%` stick breakout. `stores.json` keeps all `27` original IDs physics-preserved verbatim plus `12` additive WW2 IDs (`39` total); all `27` aircraft carry `bombing.json` (`25` bomb-capable + unarmed `c47`/`p47b`).
+- **WW1 era, rotary engines, blip switch & brakeless tail skids ([ADR-0072](../adr/0072-ww1-era-rotary-physics-and-aircraft-foundation.md), [Spec 0175](../specs/0175-ww1-core-era-rotary-physics-and-weapons.md)):** `AircraftEra` (`Ww2`/`Ww1`) and `AircraftNationality.France` isolate WW1 scouts from 1944 WW2 ops/traffic; `EngineDefinition.IsRotary` + `Controls.BlipSwitch` (`Shift+E` / `HotasButton.BlipSwitch`, 29 locales) cuts rotary magneto ignition instantaneously while windmilling and refires without the 4.2 s starter crank, burns total-loss castor oil, and drives exact Euler gyroscopics via rotating crankcase+prop inertia (`8.6–11.6 kg·m²`); `GearLegRole` (`Auto`/`Main`/`Tail`/`Nose`) + `IsTailSkid` decouples brakeless WW1 main wheels and high-drag ash tail skids from `GearLeg.Braked` while keeping all 48 WW2 goldens bit-identical (`0 B/tick`).
 - **Liquid-bipropellant rocket propulsion (`RocketEngineModel`, 2026-12-21):** `engines[].type: "rocket"` (`EngineDefinition.IsRocket`, `IsDirectThrust => IsJet || IsRocket`, `engineSound.layout: "rocket"`, `ExhaustTopology.RocketPlume`) implements deterministic, zero-alloc thrust with `rocketMinThrustFraction`, `rocketCutoffThrottle`, `rocketVacuumThrustGain` (thrust rises with altitude pressure drop), and `rocketLagSeconds` (`EngineDefinition.Validate` still expects positive `maxManifoldPressureInHg` nominal gauge ceiling, e.g. `30`). For high-speed direct-thrust types (`v80 > 192 m/s`), `HighSpeedAndEnvelopeTests` scales the phugoid altitude-excursion bound proportionally to the `vTrim + 15 m/s` kinetic-energy impulse (`1.65 * (v80 + 7.5) * 15 / g`), and holds `FuelKg`/`MassKg` constant inside `MeasurePhugoid120s` for `IsRocket` only so the ~8%/2 min propellant burn does not mask aerodynamic phugoid damping.
 - **Jet EGT spool coupling, airborne spawn speeds & rocket HUD/audio (2026-12-21):** `JetEngineModel` couples EGT to spooled turbine load (`0.85*spool + 0.15*throttle`, convex `0.65*load + 0.35*load²`, `tau = 7 s`) so `<= 90%` throttle is continuously safe `< 750 °C` and full-throttle takeoff/combat bursts have a ~15–22 s grace window before overtemp (still seizing `< 90 s` at sustained 100%). `HudEngineGaugeModel.IsOverheating` reflects real over-temperature only (never cold jet flameout, while `WorstEgtBand` stays `Danger` on flameout) and excludes rockets (`HasRocketEngines`). `SingleMissionScenarioModel.ComputeAirborneSpawnSpeedMs` spawns jets at `180 m/s` so low-drag jets (`ho229-v3`, `cd0 = 0.0068`) auto-trim cleanly above the `6,000 RPM` compressor-stall floor, and caps slow bombers (`wellington-bx`) below `0.82 * vEstMax`. Rocket audio (`EngineSynth`, `SpitfireAudioMath`) must gate on chamber fraction (never `rpm / 400`, since rocket `maxRpm = 100`).
 

@@ -165,9 +165,9 @@ def audit_aircraft(ac_id: str, ac: dict[str, Any], dmg: dict[str, Any] | None) -
         sound_layout = " ".join(str(s.get("layout", "")).lower() for s in engine_sound if isinstance(s, dict))
     else:
         sound_layout = ""
-    if ac_id in KNOWN_AIR_COOLED_RADIALS or "radial" in sound_layout:
+    if ac_id in KNOWN_AIR_COOLED_RADIALS or "radial" in sound_layout or "rotary" in sound_layout:
         if cooling != "air":
-            err(1, f"radial aircraft misclassified as coolingType={cooling!r} (must be 'air')")
+            err(1, f"radial/rotary aircraft misclassified as coolingType={cooling!r} (must be 'air')")
     if ac_id in KNOWN_LIQUID_SABRES and cooling != "liquid":
         err(1, f"Napier Sabre aircraft misclassified as coolingType={cooling!r} (must be 'liquid')")
     if ac_id in KNOWN_JETS and cooling != "jet":

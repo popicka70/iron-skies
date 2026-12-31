@@ -171,6 +171,7 @@ public sealed partial class AircraftSimulator
     private void ResolveEngineStepControls(
         int engineIndex, in Controls c, out double throttle, out double mixture, out double radiator)
     {
+        _engineModels[engineIndex].BlipCut = _engineConfigs[engineIndex].IsRotary && c.BlipSwitch;
         if (!AirframeDamage.IsIntact && AirframeDamage.IsEngineControlsStuck(engineIndex))
         {
             throttle = _latchedEngineThrottle[engineIndex];

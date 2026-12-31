@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} већ користи {1} — притисните поново за премештање овде (Esc отказује)",
     "settings.keys.reassigned": "Додељено {0} (уклоњено са {1})",
     "input.action.engine_start_stop": "Покрени / угаси мотор",
+    "input.action.blip_switch": "Prekidač paljenja (rotacioni motor)",
     "input.action.fire_machine_guns": "Пуцај из митраљеза",
     "input.action.fire_cannons": "Пуцај из топова",
     "input.action.fire_rockets": "Испали ракете",

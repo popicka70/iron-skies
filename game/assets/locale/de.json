@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} wird bereits für {1} verwendet — erneut drücken zum Umbelegen (Esc bricht ab)",
     "settings.keys.reassigned": "{0} zugewiesen (von {1} entfernt)",
     "input.action.engine_start_stop": "Motor starten / abstellen",
+    "input.action.blip_switch": "Zündunterbrecher (Umlaufmotor)",
     "input.action.fire_machine_guns": "Maschinengewehre feuern",
     "input.action.fire_cannons": "Kanonen feuern",
     "input.action.fire_rockets": "Raketen abfeuern",

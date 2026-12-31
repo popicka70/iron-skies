@@ -229,7 +229,9 @@ public partial class Main : Node3D
             Release: _release,
             Jettison: _jettison,
             FireRockets: _fireRockets,
-            FireMask: _fireMask);
+            FireMask: _fireMask,
+            BlipSwitch: FlightInput.Pressed(FlightAction.BlipSwitch)
+                || HotasInput.Pressed(HotasButton.BlipSwitch));
 
         if (_structuresTest)
         {

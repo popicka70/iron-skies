@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} er þegar notað af {1} — ýttu aftur til að færa hingað (Esc hættir við)",
     "settings.keys.reassigned": "Úthlutað {0} (hreinsað frá {1})",
     "input.action.engine_start_stop": "Ræsa / stöðva vél",
+    "input.action.blip_switch": "Kveikjurofi snúningshreyfils",
     "input.action.fire_machine_guns": "Skjóta úr vélbyssum",
     "input.action.fire_cannons": "Skjóta úr fallbyssum",
     "input.action.fire_rockets": "Skjóta eldflaugum",

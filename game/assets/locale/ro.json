@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} este deja folosit de {1} — apasă din nou pentru a reatribui aici (Esc anulează)",
     "settings.keys.reassigned": "Atribuit {0} (șters de la {1})",
     "input.action.engine_start_stop": "Pornește / oprește motorul",
+    "input.action.blip_switch": "Întrerupător aprindere (motor rotativ)",
     "input.action.fire_machine_guns": "Trage cu mitralierele",
     "input.action.fire_cannons": "Trage cu tunurile",
     "input.action.fire_rockets": "Lansează rachete",

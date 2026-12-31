@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using IronSkies.FlightModel.Combat;
 
 namespace IronSkies.Game;
 
@@ -10,7 +11,10 @@ namespace IronSkies.Game;
 /// <c>game/assets/aircraft/&lt;id&gt;/aircraft.json</c>. Both the single-player dialog
 /// and the Settings screen consume the same list instead of duplicating hard-coded arrays.
 /// </summary>
-public sealed record AircraftCatalogEntry(string Id, string DisplayName);
+public sealed record AircraftCatalogEntry(
+    string Id,
+    string DisplayName,
+    AircraftEra Era = AircraftEra.Ww2);
 
 public static class AircraftCatalog
 {
@@ -36,7 +40,12 @@ public static class AircraftCatalog
             displayName = id;
         }
 
-        return new AircraftCatalogEntry(id, displayName);
+        AircraftEra era = root.TryGetProperty("era", out JsonElement eraEl)
+            && !string.IsNullOrWhiteSpace(eraEl.GetString())
+            ? AircraftFactionResolver.ParseEra(eraEl.GetString())
+            : AircraftFactionResolver.ResolveEra(id);
+
+        return new AircraftCatalogEntry(id, displayName, era);
     }
 
     public static AircraftCatalogEntry[] Sort(IEnumerable<AircraftCatalogEntry> entries)

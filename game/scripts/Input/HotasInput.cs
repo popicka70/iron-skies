@@ -33,6 +33,7 @@ public enum HotasButton
     RudderLeft,
     RudderRight,
     EngineStartStop,
+    BlipSwitch,
     Fire,
     FireMachineGuns,
     FireCannons,
@@ -235,6 +236,7 @@ public static class HotasInput
         HotasButton.RudderLeft => "input.action.rudder_left",
         HotasButton.RudderRight => "input.action.rudder_right",
         HotasButton.EngineStartStop => "input.action.engine_start_stop",
+        HotasButton.BlipSwitch => "input.action.blip_switch",
         HotasButton.Fire => "input.action.fire",
         HotasButton.FireMachineGuns => "input.action.fire_machine_guns",
         HotasButton.FireCannons => "input.action.fire_cannons",
@@ -320,6 +322,7 @@ public static class HotasInput
             HotasButton.RudderLeft => "Rudder left",
             HotasButton.RudderRight => "Rudder right",
             HotasButton.EngineStartStop => "Engine start / stop",
+            HotasButton.BlipSwitch => "Rotary blip switch",
             HotasButton.Fire => "Fire guns",
             HotasButton.FireMachineGuns => "Fire machine guns",
             HotasButton.FireCannons => "Fire cannons",
@@ -406,6 +409,7 @@ public static class HotasInput
             case FlightAction.ThrottleUp: button = HotasButton.ThrottleUp; return true;
             case FlightAction.ThrottleDown: button = HotasButton.ThrottleDown; return true;
             case FlightAction.EngineStartStop: button = HotasButton.EngineStartStop; return true;
+            case FlightAction.BlipSwitch: button = HotasButton.BlipSwitch; return true;
             case FlightAction.Fire: button = HotasButton.Fire; return true;
             case FlightAction.FireMachineGuns: button = HotasButton.FireMachineGuns; return true;
             case FlightAction.FireCannons: button = HotasButton.FireCannons; return true;

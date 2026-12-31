@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} è già usato da {1} — premi di nuovo per riassegnare qui (Esc annulla)",
     "settings.keys.reassigned": "Assegnato {0} (rimosso da {1})",
     "input.action.engine_start_stop": "Avvia / spegni motore",
+    "input.action.blip_switch": "Interruttore temporaneo (motore rotativo)",
     "input.action.fire_machine_guns": "Spara mitragliatrici",
     "input.action.fire_cannons": "Spara cannoni",
     "input.action.fire_rockets": "Lancia razzi",

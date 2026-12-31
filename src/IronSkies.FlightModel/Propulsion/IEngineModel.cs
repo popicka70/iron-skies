@@ -61,6 +61,12 @@ public interface IEngineModel
     /// <summary>True for the liquid-fuel rocket model (no windmill drag when shut down).</summary>
     bool IsRocket { get; }
 
+    /// <summary>True for a WW1 air-cooled rotary engine supporting blip-switch ignition modulation (ADR-0072).</summary>
+    bool IsRotary => false;
+
+    /// <summary>True while the pilot holds the rotary blip switch, momentarily grounding magneto ignition (ADR-0072).</summary>
+    bool BlipCut { get => false; set { } }
+
     /// <summary>True once the engine has seized itself from sustained overspeed/over-temperature.</summary>
     bool SelfSeized { get; }
 
@@ -208,5 +214,6 @@ public struct EngineThermalSnapshot
     public bool OilPressureCriticalRaised;
     public bool PropGovernorRunawayRaised;
     public bool HypergolicCutoff;
+    public bool BlipCut;
     public uint PendingEvents;
 }

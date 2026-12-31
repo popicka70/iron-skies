@@ -1098,6 +1098,7 @@
     "settings.keys.conflict_confirm": "{0} jau izmanto {1} — nospiediet vēlreiz, lai pārceltu šeit (Esc atceļ)",
     "settings.keys.reassigned": "Piešķirts {0} (noņemts no {1})",
     "input.action.engine_start_stop": "Iedarbināt / izslēgt dzinēju",
+    "input.action.blip_switch": "Rotācijas dzinēja aizdedzes pārtraucējs",
     "input.action.fire_machine_guns": "Šaut ar ložmetējiem",
     "input.action.fire_cannons": "Šaut ar lielgabaliem",
     "input.action.fire_rockets": "Palaist raķetes",
