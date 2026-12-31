@@ -114,6 +114,24 @@
       "paintedCentreline": false,
       "thresholdMarkers": true,
       "notes": "Winter 1941-45 Eastern Front / Finnish Lapland / Arctic frozen-airfield configuration (Rovaniemi, Alakurtti, Petsamo, Leningrad ice/snow strips): scraped and rolled packed snow deck with timber SKP tower, zemlyanka dugouts, and evergreen camouflage shelters."
+    },
+    {
+      "id": "pacific-coral",
+      "name": "Pacific Island Crushed Coral Strip (Seabees / Forward Coral Airfield)",
+      "surface": "crushed-limestone",
+      "apronSurface": "sommerfeld",
+      "paintedCentreline": false,
+      "thresholdMarkers": true,
+      "notes": "1942-44 South Pacific island airstrips (Munda Point, Segi Point, Barakoma, Banika, Vila, Kahili, Buka): compacted blinding-white crushed coral runway cut through coconut palms and jungle with Marston Mat PSP dispersal bays."
+    },
+    {
+      "id": "pacific-psp",
+      "name": "Pacific Island Marston Mat PSP Strip (Henderson Field / Torokina)",
+      "surface": "sommerfeld",
+      "apronSurface": "crushed-limestone",
+      "paintedCentreline": false,
+      "thresholdMarkers": true,
+      "notes": "1942-44 South Pacific main-force airfields (Henderson Field on Guadalcanal, Torokina on Bougainville): Pierced Steel Planking (Marston Mat) laid over graded volcanic clay and crushed coral amidst coconut plantations."
     }
   ]
 }

@@ -4,8 +4,7 @@
   "theatreDefaults": {
     "normandy-1944": "normandy-alg",
     "france-northwest-1944": "normandy-alg",
-    "europe-1944": "normandy-alg",
-    "solomons-1942": "pacific-psp"
+    "europe-1944": "normandy-alg"
   },
   "profiles": [
     {
@@ -222,6 +221,48 @@
       "source": "Algiers-Maison Blanche wartime Allied Torch hub (36°41'28\"N 003°12'55\"E, RWY 05/23, 1942-44)"
     },
     {
+      "id": "airfield-banika-field",
+      "name": "Banika Field (Russell Islands)",
+      "country": "Solomon Islands",
+      "profile": "pacific-coral",
+      "lat": -9.0758,
+      "lon": 159.2225,
+      "headingDeg": 84.0,
+      "lengthMeters": 1700.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "solomons",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USMC",
+        "USN",
+        "RNZAF"
+      ],
+      "source": "Historical 1942-45 South Pacific airfield registry"
+    },
+    {
+      "id": "airfield-barakoma",
+      "name": "Barakoma Airfield (Vella Lavella)",
+      "country": "Solomon Islands",
+      "profile": "pacific-coral",
+      "lat": -7.868,
+      "lon": 156.709,
+      "headingDeg": 158.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 42.0,
+      "tier": 1,
+      "region": "solomons",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USMC",
+        "USN",
+        "RNZAF"
+      ],
+      "source": "Historical 1942-45 South Pacific airfield registry"
+    },
+    {
       "id": "airfield-benghazi-benina",
       "name": "Benghazi–Benina (ALG)",
       "country": "Libya",
@@ -244,6 +285,26 @@
       "source": "Benina wartime aerodrome (32°05'49\"N 020°16'10\"E, RWY 15/33, 1941-43)"
     },
     {
+      "id": "airfield-buka",
+      "name": "Buka Airfield (Bougainville)",
+      "country": "Papua New Guinea",
+      "profile": "pacific-coral",
+      "lat": -5.4223,
+      "lon": 154.6728,
+      "headingDeg": 40.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "solomons",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "RAAF"
+      ],
+      "source": "Historical 1942-45 South Pacific airfield registry"
+    },
+    {
       "id": "airfield-cairo-west",
       "name": "Cairo West (LG-224)",
       "country": "Egypt",
@@ -262,6 +323,26 @@
         "USAAF"
       ],
       "source": "RAF Cairo West / LG-224 wartime staging base (30°06'59\"N 030°54'55\"E, RWY 16/34, 1941-44)"
+    },
+    {
+      "id": "airfield-carney-field",
+      "name": "Carney Field (Koli Point, Guadalcanal)",
+      "country": "Solomon Islands",
+      "profile": "pacific-coral",
+      "lat": -9.4485,
+      "lon": 160.1715,
+      "headingDeg": 90.0,
+      "lengthMeters": 1900.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "solomons",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF",
+        "USN"
+      ],
+      "source": "Historical 1942-45 South Pacific airfield registry"
     },
     {
       "id": "airfield-casablanca-cazes",
@@ -304,6 +385,133 @@
       "source": "RAF / DAF El Alamein Landing Ground 104 sector (30°48'18\"N 028°53'06\"E, RWY 11/29, 1942)"
     },
     {
+      "id": "airfield-fighter-1-guadalcanal",
+      "name": "Fighter 1 Strip (Lunga, Guadalcanal)",
+      "country": "Solomon Islands",
+      "profile": "pacific-coral",
+      "lat": -9.4368,
+      "lon": 160.0432,
+      "headingDeg": 62.0,
+      "lengthMeters": 1250.0,
+      "widthMeters": 40.0,
+      "tier": 1,
+      "region": "solomons",
+      "clusterId": "guadalcanal-lunga",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USMC",
+        "USN",
+        "USAAF"
+      ],
+      "source": "Historical 1942-45 South Pacific airfield registry"
+    },
+    {
+      "id": "airfield-henderson-field",
+      "name": "Henderson Field (Guadalcanal)",
+      "country": "Solomon Islands",
+      "profile": "pacific-psp",
+      "lat": -9.428,
+      "lon": 160.0548,
+      "headingDeg": 62.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "solomons",
+      "clusterId": "guadalcanal-lunga",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USMC",
+        "USN",
+        "USAAF",
+        "RNZAF"
+      ],
+      "source": "Historical 1942-45 South Pacific airfield registry (Lunga Point / Honiara)"
+    },
+    {
+      "id": "airfield-kahili-buin",
+      "name": "Kahili Airfield (Buin, Bougainville)",
+      "country": "Papua New Guinea",
+      "profile": "pacific-coral",
+      "lat": -6.752,
+      "lon": 155.704,
+      "headingDeg": 112.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "solomons",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN"
+      ],
+      "source": "Historical 1942-45 South Pacific airfield registry"
+    },
+    {
+      "id": "airfield-kukum-field",
+      "name": "Kukum Field — Fighter 2 (Guadalcanal)",
+      "country": "Solomon Islands",
+      "profile": "pacific-coral",
+      "lat": -9.4292,
+      "lon": 159.9855,
+      "headingDeg": 72.0,
+      "lengthMeters": 1350.0,
+      "widthMeters": 42.0,
+      "tier": 1,
+      "region": "solomons",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USMC",
+        "USAAF",
+        "RNZAF"
+      ],
+      "source": "Historical 1942-45 South Pacific airfield registry"
+    },
+    {
+      "id": "airfield-munda-point",
+      "name": "Munda Point Airfield (New Georgia)",
+      "country": "Solomon Islands",
+      "profile": "pacific-coral",
+      "lat": -8.328,
+      "lon": 157.263,
+      "headingDeg": 68.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "solomons",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "USMC",
+        "USAAF",
+        "RNZAF"
+      ],
+      "source": "Historical 1942-45 South Pacific airfield registry"
+    },
+    {
+      "id": "airfield-segi-point",
+      "name": "Segi Point Airfield (New Georgia)",
+      "country": "Solomon Islands",
+      "profile": "pacific-coral",
+      "lat": -8.5738,
+      "lon": 157.8758,
+      "headingDeg": 122.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 38.0,
+      "tier": 2,
+      "region": "solomons",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USMC",
+        "USAAF"
+      ],
+      "source": "Historical 1942-45 South Pacific airfield registry"
+    },
+    {
       "id": "airfield-tobruk-el-adem",
       "name": "Tobruk–El Adem (LG-144)",
       "country": "Libya",
@@ -323,6 +531,28 @@
         "Luftwaffe"
       ],
       "source": "RAF El Adem / LG-144 desert landing ground (31°51'18\"N 023°55'05\"E, RWY 10/28, 1941-43)"
+    },
+    {
+      "id": "airfield-torokina",
+      "name": "Torokina Airfield (Empress Augusta Bay, Bougainville)",
+      "country": "Papua New Guinea",
+      "profile": "pacific-psp",
+      "lat": -6.225,
+      "lon": 155.042,
+      "headingDeg": 132.0,
+      "lengthMeters": 1650.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "solomons",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USMC",
+        "USAAF",
+        "RNZAF",
+        "RAAF"
+      ],
+      "source": "Historical 1942-45 South Pacific airfield registry"
     },
     {
       "id": "airfield-tripoli-castel-benito",
@@ -366,6 +596,25 @@
         "USAAF"
       ],
       "source": "Tunis-Carthage / El Aouina wartime aerodrome (36°51'04\"N 010°13'38\"E, RWY 11/29, 1942-43)"
+    },
+    {
+      "id": "airfield-vila-kolombangara",
+      "name": "Vila Airfield (Kolombangara)",
+      "country": "Solomon Islands",
+      "profile": "pacific-coral",
+      "lat": -8.1335,
+      "lon": 157.152,
+      "headingDeg": 110.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 42.0,
+      "tier": 2,
+      "region": "solomons",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN"
+      ],
+      "source": "Historical 1942-45 South Pacific airfield registry"
     },
     {
       "id": "al-gjader-air-base",
@@ -24334,256 +24583,6 @@
         "VVS"
       ],
       "source": "OurAirports PD / Historical military airfield registry"
-    },
-    {
-      "id": "airfield-henderson-field",
-      "name": "Henderson Field (Guadalcanal)",
-      "country": "Solomon Islands",
-      "profile": "pacific-psp",
-      "lat": -9.4280,
-      "lon": 160.0548,
-      "headingDeg": 62.0,
-      "lengthMeters": 1800.0,
-      "widthMeters": 46.0,
-      "tier": 1,
-      "region": "solomons",
-      "clusterId": "guadalcanal-lunga",
-      "activeFrom": "1940-01-01",
-      "activeTo": "1945-09-02",
-      "operators": [
-        "USMC",
-        "USN",
-        "USAAF",
-        "RNZAF"
-      ],
-      "source": "Historical 1942-45 South Pacific airfield registry (Lunga Point / Honiara)"
-    },
-    {
-      "id": "airfield-fighter-1-guadalcanal",
-      "name": "Fighter 1 Strip (Lunga, Guadalcanal)",
-      "country": "Solomon Islands",
-      "profile": "pacific-coral",
-      "lat": -9.4368,
-      "lon": 160.0432,
-      "headingDeg": 62.0,
-      "lengthMeters": 1250.0,
-      "widthMeters": 40.0,
-      "tier": 1,
-      "region": "solomons",
-      "clusterId": "guadalcanal-lunga",
-      "activeFrom": "1940-01-01",
-      "activeTo": "1945-09-02",
-      "operators": [
-        "USMC",
-        "USN",
-        "USAAF"
-      ],
-      "source": "Historical 1942-45 South Pacific airfield registry"
-    },
-    {
-      "id": "airfield-kukum-field",
-      "name": "Kukum Field — Fighter 2 (Guadalcanal)",
-      "country": "Solomon Islands",
-      "profile": "pacific-coral",
-      "lat": -9.4292,
-      "lon": 159.9855,
-      "headingDeg": 72.0,
-      "lengthMeters": 1350.0,
-      "widthMeters": 42.0,
-      "tier": 1,
-      "region": "solomons",
-      "activeFrom": "1940-01-01",
-      "activeTo": "1945-09-02",
-      "operators": [
-        "USMC",
-        "USAAF",
-        "RNZAF"
-      ],
-      "source": "Historical 1942-45 South Pacific airfield registry"
-    },
-    {
-      "id": "airfield-carney-field",
-      "name": "Carney Field (Koli Point, Guadalcanal)",
-      "country": "Solomon Islands",
-      "profile": "pacific-coral",
-      "lat": -9.4485,
-      "lon": 160.1715,
-      "headingDeg": 90.0,
-      "lengthMeters": 1900.0,
-      "widthMeters": 46.0,
-      "tier": 1,
-      "region": "solomons",
-      "activeFrom": "1940-01-01",
-      "activeTo": "1945-09-02",
-      "operators": [
-        "USAAF",
-        "USN"
-      ],
-      "source": "Historical 1942-45 South Pacific airfield registry"
-    },
-    {
-      "id": "airfield-banika-field",
-      "name": "Banika Field (Russell Islands)",
-      "country": "Solomon Islands",
-      "profile": "pacific-coral",
-      "lat": -9.0758,
-      "lon": 159.2225,
-      "headingDeg": 84.0,
-      "lengthMeters": 1700.0,
-      "widthMeters": 44.0,
-      "tier": 1,
-      "region": "solomons",
-      "activeFrom": "1940-01-01",
-      "activeTo": "1945-09-02",
-      "operators": [
-        "USMC",
-        "USN",
-        "RNZAF"
-      ],
-      "source": "Historical 1942-45 South Pacific airfield registry"
-    },
-    {
-      "id": "airfield-segi-point",
-      "name": "Segi Point Airfield (New Georgia)",
-      "country": "Solomon Islands",
-      "profile": "pacific-coral",
-      "lat": -8.5738,
-      "lon": 157.8758,
-      "headingDeg": 122.0,
-      "lengthMeters": 1100.0,
-      "widthMeters": 38.0,
-      "tier": 2,
-      "region": "solomons",
-      "activeFrom": "1940-01-01",
-      "activeTo": "1945-09-02",
-      "operators": [
-        "USMC",
-        "USAAF"
-      ],
-      "source": "Historical 1942-45 South Pacific airfield registry"
-    },
-    {
-      "id": "airfield-munda-point",
-      "name": "Munda Point Airfield (New Georgia)",
-      "country": "Solomon Islands",
-      "profile": "pacific-coral",
-      "lat": -8.3280,
-      "lon": 157.2630,
-      "headingDeg": 68.0,
-      "lengthMeters": 1800.0,
-      "widthMeters": 46.0,
-      "tier": 1,
-      "region": "solomons",
-      "activeFrom": "1940-01-01",
-      "activeTo": "1945-09-02",
-      "operators": [
-        "IJN",
-        "USMC",
-        "USAAF",
-        "RNZAF"
-      ],
-      "source": "Historical 1942-45 South Pacific airfield registry"
-    },
-    {
-      "id": "airfield-vila-kolombangara",
-      "name": "Vila Airfield (Kolombangara)",
-      "country": "Solomon Islands",
-      "profile": "pacific-coral",
-      "lat": -8.1335,
-      "lon": 157.1520,
-      "headingDeg": 110.0,
-      "lengthMeters": 1400.0,
-      "widthMeters": 42.0,
-      "tier": 2,
-      "region": "solomons",
-      "activeFrom": "1940-01-01",
-      "activeTo": "1945-09-02",
-      "operators": [
-        "IJN"
-      ],
-      "source": "Historical 1942-45 South Pacific airfield registry"
-    },
-    {
-      "id": "airfield-barakoma",
-      "name": "Barakoma Airfield (Vella Lavella)",
-      "country": "Solomon Islands",
-      "profile": "pacific-coral",
-      "lat": -7.8680,
-      "lon": 156.7090,
-      "headingDeg": 158.0,
-      "lengthMeters": 1300.0,
-      "widthMeters": 42.0,
-      "tier": 1,
-      "region": "solomons",
-      "activeFrom": "1940-01-01",
-      "activeTo": "1945-09-02",
-      "operators": [
-        "USMC",
-        "USN",
-        "RNZAF"
-      ],
-      "source": "Historical 1942-45 South Pacific airfield registry"
-    },
-    {
-      "id": "airfield-kahili-buin",
-      "name": "Kahili Airfield (Buin, Bougainville)",
-      "country": "Papua New Guinea",
-      "profile": "pacific-coral",
-      "lat": -6.7520,
-      "lon": 155.7040,
-      "headingDeg": 112.0,
-      "lengthMeters": 1600.0,
-      "widthMeters": 44.0,
-      "tier": 1,
-      "region": "solomons",
-      "activeFrom": "1940-01-01",
-      "activeTo": "1945-09-02",
-      "operators": [
-        "IJN"
-      ],
-      "source": "Historical 1942-45 South Pacific airfield registry"
-    },
-    {
-      "id": "airfield-torokina",
-      "name": "Torokina Airfield (Empress Augusta Bay, Bougainville)",
-      "country": "Papua New Guinea",
-      "profile": "pacific-psp",
-      "lat": -6.2250,
-      "lon": 155.0420,
-      "headingDeg": 132.0,
-      "lengthMeters": 1650.0,
-      "widthMeters": 44.0,
-      "tier": 1,
-      "region": "solomons",
-      "activeFrom": "1940-01-01",
-      "activeTo": "1945-09-02",
-      "operators": [
-        "USMC",
-        "USAAF",
-        "RNZAF",
-        "RAAF"
-      ],
-      "source": "Historical 1942-45 South Pacific airfield registry"
-    },
-    {
-      "id": "airfield-buka",
-      "name": "Buka Airfield (Bougainville)",
-      "country": "Papua New Guinea",
-      "profile": "pacific-coral",
-      "lat": -5.4223,
-      "lon": 154.6728,
-      "headingDeg": 40.0,
-      "lengthMeters": 1500.0,
-      "widthMeters": 44.0,
-      "tier": 1,
-      "region": "solomons",
-      "activeFrom": "1940-01-01",
-      "activeTo": "1945-09-02",
-      "operators": [
-        "IJN",
-        "RAAF"
-      ],
-      "source": "Historical 1942-45 South Pacific airfield registry"
     }
   ]
 }
