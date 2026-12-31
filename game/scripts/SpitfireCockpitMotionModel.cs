@@ -408,9 +408,10 @@ public static class SpitfireCockpitMotionModel
     /// <summary>Canonical list of all 26 flyable hero cockpit aircraft IDs.</summary>
     public static readonly string[] AllFleetAircraftIds =
     [
-        // RAF (7)
+        // RAF / Entente (14)
         "hurricane-mk2b", "il2m3", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "typhoon-1b", "tempest-v",
         "mosquito-fb6", "lancaster-b1", "halifax-b3", "wellington-bx",
+        "nieuport-17", "sopwith-triplane", "sopwith-camel",
         // USAAF (11)
         "p51d-25", "p47b", "p47d-25", "p38j", "p39q", "a20g", "b25j", "b26b", "b17g", "b24j", "c47",
         // Luftwaffe / Imperial German Air Service (17)
@@ -553,6 +554,7 @@ public static class SpitfireCockpitMotionModel
         {
             "hurricane-mk2b" or "spitfire-mk2a" or "spitfire-mk9" or "spitfire-mk14" or "typhoon-1b" or "tempest-v"
                 or "mosquito-fb6" or "lancaster-b1" or "halifax-b3" or "wellington-bx"
+                or "nieuport-17" or "sopwith-triplane" or "sopwith-camel"
                 => CockpitLightingNation.Raf,
             "p51d-25" or "p47b" or "p47d-25" or "p38j" or "p39q" or "a20g" or "b25j" or "b26b"
                 or "b17g" or "b24j" or "c47"
@@ -647,6 +649,9 @@ public static class SpitfireCockpitMotionModel
             "po2" => (0.0f, 0.720f, 0.140f),
             "fokker-dr1" => (0.0f, 0.720f, 0.730f),
             "albatros-dva" => (0.0f, 0.775f, 0.890f),
+            "nieuport-17" => (0.0f, 0.715f, 0.450f),
+            "sopwith-triplane" => (0.0f, 0.675f, 0.520f),
+            "sopwith-camel" => (0.0f, 0.770f, 0.460f),
             "ar234-b2" => (0.0f, 0.220f, -3.500f),
             "a20g" => (0.0f, 1.120f, -1.900f),
             "ju88-a4" => (-0.220f, 1.815f, -2.080f),
@@ -801,6 +806,9 @@ public static class SpitfireCockpitMotionModel
             case "po2":
             case "fokker-dr1":
             case "albatros-dva":
+            case "nieuport-17":
+            case "sopwith-triplane":
+            case "sopwith-camel":
             case "il4":
             case "tu2":
                 return new CockpitLightPlacement(

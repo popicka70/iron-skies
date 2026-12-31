@@ -1,0 +1,28 @@
+{
+  "aircraftId": "nieuport-17",
+  "sight": "None",
+  "secondarySight": "None",
+  "sightVariantId": null,
+  "secondarySightVariantId": null,
+  "autopilot": "None",
+  "defaultApproach": "glide",
+  "defaultFuze": "Instant",
+  "rackProfile": "none",
+  "optics": {
+    "magnification": 1.0,
+    "fovDeg": 20.0,
+    "maxForwardDeg": 15.0,
+    "trailMaxMrad": 120.0
+  },
+  "station": {
+    "eyeBody": [-0.45, 0.0, -0.715],
+    "lookDirBody": [0.985, 0.0, 0.174],
+    "freeLookFovDeg": 60.0,
+    "opticalFlatBody": null,
+    "isGlazedNose": false,
+    "hasExteriorCutout": false,
+    "posture": "pilot"
+  },
+  "bombBay": null,
+  "diveBrakes": null
+}

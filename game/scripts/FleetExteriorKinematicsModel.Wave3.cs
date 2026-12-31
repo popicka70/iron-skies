@@ -335,4 +335,55 @@ public static partial class FleetExteriorKinematicsModel
         thirdWheel: WheelSpec.Disabled,
         flapLeft: H(1.0f, 0.0f, 0.0f),
         flapMaxDeg: 0.0f);
+
+    // Nieuport 17 C.1 (WW1 sesquiplane: tapered upper ailerons, swept split elevators, finless
+    // balanced rudder, fixed V-strut main gear 0.339 m, wooden ash tail skid, no flaps).
+    private static readonly KinematicsProfile ProfileNieuport17 = BuildProfile(
+        aileronUpDeg: 23.0f, aileronDownDeg: 19.0f,
+        elevatorUpDeg: 27.0f, elevatorDownDeg: 24.0f,
+        rudderMaxDeg: 32.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9994f, -0.0057f, -0.0330f),
+        elevatorLeft: H(0.9863f, -0.0003f, -0.1650f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.339f),
+        thirdWheel: WheelSpec.Disabled,
+        flapLeft: H(1.0f, 0.0f, 0.0f),
+        flapMaxDeg: 0.0f);
+
+    // Sopwith Triplane (WW1 equal-span triplane: ALL SIX articulated ailerons across upper/mid/lower
+    // wings, straight-hinge split elevators, balanced rudder, fixed V-strut main gear 0.346 m, tail skid).
+    private static readonly KinematicsProfile ProfileSopwithTriplane = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 26.0f, elevatorDownDeg: 24.0f,
+        rudderMaxDeg: 30.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9976f, -0.0219f, 0.0663f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.346f),
+        thirdWheel: WheelSpec.Disabled,
+        flapLeft: H(1.0f, 0.0f, 0.0f),
+        flapMaxDeg: 0.0f);
+
+    // Sopwith F.1 Camel (WW1 rotary biplane: ALL FOUR articulated upper/lower ailerons, straight-hinge
+    // split elevators, balanced rudder, fixed V-strut main gear 0.356 m, wooden ash tail skid).
+    private static readonly KinematicsProfile ProfileSopwithCamel = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 20.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 25.0f,
+        rudderMaxDeg: 32.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(1.0f, -0.0025f, -0.0073f),
+        elevatorLeft: H(1.0f, 0.0f, -0.0022f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.356f),
+        thirdWheel: WheelSpec.Disabled,
+        flapLeft: H(1.0f, 0.0f, 0.0f),
+        flapMaxDeg: 0.0f);
 }

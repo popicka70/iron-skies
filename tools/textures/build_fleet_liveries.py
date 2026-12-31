@@ -369,14 +369,59 @@ WW1_CENTRAL_CAMOS: list[dict[str, Any]] = [
 ]
 
 
+WW1_ENTENTE_CAMOS: list[dict[str, Any]] = [
+    _camo("ww1-rfc-pc10-linen", "RFC / RNAS PC.10 Khaki-Olive & Clear-Doped Linen (1917)", "1917-1918 WW1",
+          "usaaf_solid", "#4E4A34", "#44402C", "#D6CBB0",
+          demarc=-0.10, softness=0.07, spinner_hex="#3A3828", rough_bias=0.08),
+    _camo("ww1-nieuport-aluminum-dope", "Aéronautique Militaire Aluminum-Doped Silver (1916)", "1916-1917 WW1",
+          "bare_metal", "#B5B9BC", "#9EA3A8", "#ADB2B6",
+          demarc=-0.50, softness=0.05, spinner_hex="#2A2D30", bare_metal=True, rough_bias=-0.06),
+    _camo("ww1-rnas-black-flight", "RNAS No. 10 (Naval) Black Flight — Collishaw (1917)", "1917 WW1",
+          "usaaf_solid", "#4A4632", "#403C2A", "#D4C8AC", accent="#1A1B1D",
+          demarc=-0.10, softness=0.07, extra_trim="anti-glare-trim", spinner_hex="#1A1B1D", rough_bias=0.08),
+    _camo("ww1-escadrille-cigognes", "SPA 3 Les Cigognes — Guynemer Linen & Crimson Trim (1917)", "1917 WW1",
+          "usaaf_solid", "#CFC3A4", "#BFA986", "#D6CBB0", accent="#8E2420",
+          demarc=-0.45, softness=0.08, extra_trim="anti-glare-trim", spinner_hex="#8E2420", rough_bias=0.06),
+    _camo("ww1-lafayette-escadrille", "Escadrille N.124 Lafayette — Olive & Tan Camouflage (1917)", "1917 WW1",
+          "raf_disruptive", "#4B5836", "#8C7248", "#CFC4A8",
+          demarc=-0.12, softness=0.09, spinner_hex="#3E482D", rough_bias=0.08),
+    _camo("ww1-camel-209sqn-brown", "RAF No. 209 Sqn — Roy Brown PC.10 & Red Trim (1918)", "1918 WW1",
+          "usaaf_solid", "#4B4530", "#3F3A28", "#D4C9AE", accent="#9A2622",
+          demarc=-0.12, softness=0.07, extra_trim="anti-glare-trim", spinner_hex="#9A2622", rough_bias=0.08),
+    _camo("ww1-camel-43sqn-white-tail", "RFC No. 43 Sqn — PC.10 & White Recognition Trim (1918)", "1918 WW1",
+          "usaaf_solid", "#4D4832", "#423E2B", "#D5CAB0", accent="#D2D0C8",
+          demarc=-0.12, softness=0.07, extra_trim="anti-glare-trim", spinner_hex="#D2D0C8", rough_bias=0.08),
+    _camo("ww1-camel-night-comic", "Home Defence Night \"Comic\" — NIVO Dark Olive-Black (1918)", "1918 WW1",
+          "night_bomber", "#2B3026", "#21251E", "#181A18",
+          demarc=0.38, softness=0.08, spinner_hex="#181A18", rough_bias=0.10),
+    _camo("ww1-rfc-pc12-red-brown", "RFC / Italian Front PC.12 Red-Brown & Linen (1917-1918)", "1917-1918 WW1",
+          "usaaf_solid", "#664332", "#58392A", "#D6CBB0",
+          demarc=-0.12, softness=0.07, spinner_hex="#58392A", rough_bias=0.08),
+    _camo("ww1-french-5color-camo", "French 5-Colour Tactical Disruptive Camouflage (1918)", "1918 WW1",
+          "vvs_wave", "#4A5634", "#6E5838", "#D2C7AC", accent="#7E7246",
+          demarc=-0.12, softness=0.08, extra_trim="vvs-3tone", spinner_hex="#3E482C", rough_bias=0.08),
+    _camo("ww1-rnas-shipboard-grey", "RNAS Grand Fleet Shipboard Battleship Grey (1917)", "1917 WW1",
+          "usaaf_solid", "#6A7278", "#5B6369", "#C8CCC8",
+          demarc=-0.14, softness=0.08, spinner_hex="#5B6369", rough_bias=0.04),
+    _camo("ww1-entente-winter-whitewash", "Western Front Winter Distemper Whitewash (1917-1918)", "1917-1918 WW1",
+          "winter_whitewash", "#CCCAC2", "#4D4832", "#D4C9AE",
+          demarc=-0.12, softness=0.10, spinner_hex="#C8CAC6", rough_bias=0.10),
+    _original_baked_entry(),
+]
+
+
 # ---------------------------------------------------------------------------
-# Per-aircraft family & default selection registry (all 46 non-Bf 109 models)
+# Per-aircraft family & default selection registry (all 49 non-Bf 109 models)
 # ---------------------------------------------------------------------------
 
 AIRCRAFT_PROFILES: dict[str, tuple[list[dict[str, Any]], str, str, str]] = {
     # WW1 Central Powers (2)
-    "fokker-dr1":     (WW1_CENTRAL_CAMOS, "ww1-richthofen-crimson", "ww1-german-1917", "none"),
-    "albatros-dva":   (WW1_CENTRAL_CAMOS, "ww1-albatros-plywood-mauve", "ww1-german-1917", "none"),
+    "fokker-dr1":       (WW1_CENTRAL_CAMOS, "ww1-richthofen-crimson", "ww1-german-1917", "none"),
+    "albatros-dva":     (WW1_CENTRAL_CAMOS, "ww1-albatros-plywood-mauve", "ww1-german-1917", "none"),
+    # WW1 Entente (3)
+    "nieuport-17":      (WW1_ENTENTE_CAMOS, "ww1-nieuport-aluminum-dope", "ww1-french-1916", "none"),
+    "sopwith-triplane": (WW1_ENTENTE_CAMOS, "ww1-rfc-pc10-linen", "ww1-rfc-1917", "none"),
+    "sopwith-camel":    (WW1_ENTENTE_CAMOS, "ww1-rfc-pc10-linen", "ww1-rfc-1917", "none"),
     # RAF Fighters (7)
     "spitfire-mk2a":  (RAF_FIGHTER_CAMOS, "raf-bob-temperate", "raf-1940", "raf-zd-b"),
     "spitfire-mk9":   (RAF_FIGHTER_CAMOS, "raf-day-fighter", "raf-1944", "raf-du-n-cz312"),
@@ -596,7 +641,7 @@ def compute_placement(aircraft_id: str, aircraft_dir: pathlib.Path) -> dict[str,
     if wing_u is not None:
         wing_slice_mask &= (vz >= wing_u[4] - 0.6) & (vz <= wing_u[5] + 0.6)
     # For biplanes & triplanes, isolate the top wing chord (top half of wing Y range)
-    if aircraft_id in ("po2", "fokker-dr1", "albatros-dva") and wing_u is not None:
+    if aircraft_id in ("po2", "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel") and wing_u is not None:
         wing_slice_mask &= (vy >= wing_y)
     wing_slice = verts[wing_slice_mask]
     if wing_slice.shape[0] >= 12:
@@ -798,7 +843,7 @@ def compute_placement(aircraft_id: str, aircraft_dir: pathlib.Path) -> dict[str,
         "airframeNoseZ": _r(nose_z),
         "airframeTailZ": _r(tail_z),
         "airframeWingY": _r(wing_y),
-        "isMultiWing": aircraft_id in ("po2", "fokker-dr1", "albatros-dva"),
+        "isMultiWing": aircraft_id in ("po2", "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel"),
     }
 
 

@@ -52,8 +52,8 @@ class LiveryAssetsTests(unittest.TestCase):
         for req in (
             "raf-1944", "raf-1940", "usaaf-1944", "usaaf-1942", "vvs-1943", "vvs-1941",
             "slovak-snp-1944", "slovak-svz-1941", "czechoslovak-1945", "polish-1944",
-            "free-french-1944", "luftwaffe-1944", "ww1-german-1917", "hungarian-mkhl",
-            "romanian-arr", "italian-anr", "finnish-1945", "swiss-1944", "none",
+            "free-french-1944", "luftwaffe-1944", "ww1-german-1917", "ww1-rfc-1917", "ww1-french-1916",
+            "hungarian-mkhl", "romanian-arr", "italian-anr", "finnish-1945", "swiss-1944", "none",
         ):
             self.assertIn(req, ids)
 
@@ -104,7 +104,7 @@ class LiveryAssetsTests(unittest.TestCase):
             p for p in AIRCRAFT_DIR.iterdir()
             if p.is_dir() and (p / "aircraft.json").is_file()
         )
-        self.assertGreaterEqual(len(aircraft_dirs), 49, "Expected all shipped WW2 + WW1 aircraft")
+        self.assertGreaterEqual(len(aircraft_dirs), 52, "Expected all shipped WW2 + WW1 aircraft")
 
         for d in aircraft_dirs:
             ac = d.name

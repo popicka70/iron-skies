@@ -1,0 +1,79 @@
+# Side outline of the Nieuport 17 C.1 (Spec 0177) in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (public domain; measure-only): S.T.Aé. 1916 technical drawings & Windsock Datafile #20 (Public Domain): 8.16 m upper span, 5.84 m length, sesquiplane V-strut wings, Le Rhône 9J horseshoe cowling, finless balanced rudder, fixed V-strut undercarriage.
+# Frame: Blender +X starboard, +Y nose, +Z up; prop tip y = +1.415, rudder TE y = -4.428 (5.843 m length, 8.153 m span), thrust z = 0.000.
+
+tolerance_m = 0.03
+
+top = [
+  [0.90, 0.529], [0.30, 0.927], [-0.10, 0.900], [-0.90, 0.585], [-1.80, 0.467], [-2.60, 0.421], [-3.30, 0.397], [-3.80, 0.998], [-4.15, 1.040],
+]
+
+bottom = [
+  [0.90, -0.528], [-0.20, -0.505], [-1.00, -0.450], [-1.80, -0.293], [-2.60, -0.134], [-3.20, -0.013], [-3.50, 0.040],
+]
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["Rudder"]
+edge = "rear"
+z = 0.35
+y = -4.241
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 0.70
+y = -4.428
+
+[[level]]
+name = "elevator hinge line"
+node = ["ElevatorL", "ElevatorR"]
+side = "middle"
+window = [-3.90, -3.40]
+z = 0.381
+
+[[level]]
+name = "front windscreen top"
+node = ["Canopy"]
+side = "high"
+window = [-0.20, 0.03]
+z = 0.775
+tolerance_m = 0.025
+
+[[width]]
+name = "cockpit fuselage, half width at y -0.35"
+node = ["FuselageCenter"]
+y = -0.35
+x = 0.360
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -1.80"
+node = ["FuselageRear"]
+y = -1.80
+x = 0.242
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -2.80"
+node = ["FuselageRear"]
+y = -2.80
+x = 0.129
+tolerance_m = 0.025
+
+[[part]]
+name = "main wheel"
+node = ["GearTyreHubL", "GearTyreHubR"]
+at_y = { middle = 0.642 }
+at_z = { low = -1.498 }
+tolerance_m = 0.05
+
+[[part]]
+name = "tail skid"
+node = ["GearTailSkid"]
+at_y = { middle = -3.145 }
+at_z = { low = -0.350 }
+tolerance_m = 0.04

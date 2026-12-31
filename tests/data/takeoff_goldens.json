@@ -246,6 +246,21 @@
       "distance_m": 426.0,
       "tick": 5860,
       "hash": "5D9465A4AF7CD528"
+    },
+    "nieuport-17": {
+      "distance_m": 307.0,
+      "tick": 4314,
+      "hash": "E27CF97C9E1B181B"
+    },
+    "sopwith-triplane": {
+      "distance_m": 307.0,
+      "tick": 4580,
+      "hash": "97A718AA904B1F9A"
+    },
+    "sopwith-camel": {
+      "distance_m": 289.0,
+      "tick": 4273,
+      "hash": "054005CBFFB492D3"
     }
   },
   "default": {

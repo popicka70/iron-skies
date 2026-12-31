@@ -185,6 +185,8 @@ public sealed partial class AircraftVisual : Node3D
     private readonly record struct FleetControlRig(
         BoundSurface AileronL,
         BoundSurface AileronR,
+        BoundSurface AileronMidL,
+        BoundSurface AileronMidR,
         BoundSurface AileronLowerL,
         BoundSurface AileronLowerR,
         BoundSurface ElevatorL,
@@ -291,6 +293,8 @@ public sealed partial class AircraftVisual : Node3D
         _fleetControlRigs.Add(new FleetControlRig(
             AileronL: BoundSurface.Bind(model.FindChild("AileronL", true, false) as Node3D),
             AileronR: BoundSurface.Bind(model.FindChild("AileronR", true, false) as Node3D),
+            AileronMidL: BoundSurface.Bind(model.FindChild("AileronMidL", true, false) as Node3D),
+            AileronMidR: BoundSurface.Bind(model.FindChild("AileronMidR", true, false) as Node3D),
             AileronLowerL: BoundSurface.Bind(model.FindChild("AileronLowerL", true, false) as Node3D),
             AileronLowerR: BoundSurface.Bind(model.FindChild("AileronLowerR", true, false) as Node3D),
             ElevatorL: BoundSurface.Bind(model.FindChild("ElevatorL", true, false) as Node3D),
@@ -484,6 +488,8 @@ public sealed partial class AircraftVisual : Node3D
             FleetControlRig rig = _fleetControlRigs[i];
             if (rig.AileronL.Node is not null) { rig.AileronL.Node.Visible = fAilLVis; if (fAilLVis) ApplyPivotRotation(rig.AileronL, in aileronLRot, in aileronLPivot); }
             if (rig.AileronR.Node is not null) { rig.AileronR.Node.Visible = fAilRVis; if (fAilRVis) ApplyPivotRotation(rig.AileronR, in aileronRRot, in aileronRPivot); }
+            if (rig.AileronMidL.Node is not null) { rig.AileronMidL.Node.Visible = fAilLVis; if (fAilLVis) ApplyPivotRotation(rig.AileronMidL, in aileronLRot, in aileronLPivot); }
+            if (rig.AileronMidR.Node is not null) { rig.AileronMidR.Node.Visible = fAilRVis; if (fAilRVis) ApplyPivotRotation(rig.AileronMidR, in aileronRRot, in aileronRPivot); }
             if (rig.AileronLowerL.Node is not null) { rig.AileronLowerL.Node.Visible = fAilLVis; if (fAilLVis) ApplyPivotRotation(rig.AileronLowerL, in aileronLRot, in aileronLPivot); }
             if (rig.AileronLowerR.Node is not null) { rig.AileronLowerR.Node.Visible = fAilRVis; if (fAilRVis) ApplyPivotRotation(rig.AileronLowerR, in aileronRRot, in aileronRPivot); }
             if (rig.ElevatorL.Node is not null) { rig.ElevatorL.Node.Visible = fElevLVis; if (fElevLVis) ApplyPivotRotation(rig.ElevatorL, in elevatorLRot, in elevatorLPivot); }

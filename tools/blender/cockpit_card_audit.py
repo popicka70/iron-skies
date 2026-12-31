@@ -83,6 +83,9 @@ PILOT_EYE_GODOT = {
     "po2": (0.0, 0.720, 0.140),
     "fokker-dr1": (0.0, 0.720, 0.730),
     "albatros-dva": (0.0, 0.775, 0.890),
+    "nieuport-17": (0.0, 0.715, 0.450),
+    "sopwith-triplane": (0.0, 0.675, 0.520),
+    "sopwith-camel": (0.0, 0.770, 0.460),
 }
 DEFAULT_EYE_GODOT = (0.0, 0.720, 0.05)  # bf109-g6/k4
 

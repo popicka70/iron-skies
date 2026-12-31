@@ -561,7 +561,12 @@ public static class AircraftMaterialFinishModel
                 return true;
             case "po2":
             case "fokker-dr1":
+            case "sopwith-triplane":
+            case "sopwith-camel":
                 profile = FullFabricBiplane;
+                return true;
+            case "nieuport-17":
+                profile = FullFabricBiplane with { RoughnessScale = 0.76, ClearcoatStrength = 0.14 };
                 return true;
             case "albatros-dva":
                 profile = HybridFabricFighter with { RoughnessScale = 0.70, ClearcoatStrength = 0.22, FabricControlBlend = 0.65 };

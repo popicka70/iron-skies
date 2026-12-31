@@ -487,10 +487,15 @@ def build_ww1_cockpit_glb(spec: Ww1CockpitSpec, exterior_path: Path, output_path
     with tempfile.TemporaryDirectory(prefix=f"{spec.aircraft_id}_cockpit_") as tmp:
         tmp_dir = Path(tmp)
         atlas_path = atlas_override or str(tmp_dir / f"{spec.aircraft_id}_cockpit_atlas.png")
+        caller_script = (
+            Path(sys.argv[sys.argv.index("--python") + 1]).resolve()
+            if "--python" in sys.argv and sys.argv.index("--python") + 1 < len(sys.argv)
+            else Path(__file__).resolve().parent / f"build_{spec.aircraft_id.replace('-', '_')}_cockpit.py"
+        )
         subprocess.run(
             [
                 "python3",
-                str(Path(__file__).resolve().parent / f"build_{spec.aircraft_id.replace('-', '_')}_cockpit.py"),
+                str(caller_script),
                 "--gen-maps-dir", str(tmp_dir),
                 "--atlas-out", atlas_path,
             ],
@@ -794,10 +799,14 @@ def build_ww1_cockpit_glb(spec: Ww1CockpitSpec, exterior_path: Path, output_path
 
         # Pilot bucket seat, leather cushion & headrest pad
         seat_y = y0 + 0.16
+        tub_h = z_top - z_fl
+        back_h = 0.450 if tub_h >= 0.70 else max(0.28, tub_h - 0.21)
+        back_cz = z_fl + 0.400 if tub_h >= 0.70 else z_fl + 0.175 + 0.5 * back_h
+        pad_h = 0.350 if tub_h >= 0.70 else max(0.22, back_h - 0.08)
         bx("Seat pan", (0.0, seat_y, z_fl + .145), (.350, .275, .034), "plywood", .010)
         bx("Seat leather cushion", (0.0, seat_y + .005, z_fl + .176), (.310, .245, .036), "leather", .012, smooth=True)
-        bx("Seat backrest", (0.0, y0 + .040, z_fl + .400), (.325, .032, .450), "plywood", .008, (.05, 0, 0))
-        bx("Seat back pad", (0.0, y0 + .062, z_fl + .405), (.280, .028, .350), "leather", .008, (.05, 0, 0), smooth=True)
+        bx("Seat backrest", (0.0, y0 + .040, back_cz), (.325, .032, back_h), "plywood", .008, (.05, 0, 0))
+        bx("Seat back pad", (0.0, y0 + .062, back_cz + .005), (.280, .028, pad_h), "leather", .008, (.05, 0, 0), smooth=True)
         bx("Leather headrest cushion", (0.0, y0 + .032, z_top + .018), (.158, .042, .074), "leather", .010, smooth=True)
         for sx in (-.135, .135):
             for sy_s in (seat_y - .10, seat_y + .09):

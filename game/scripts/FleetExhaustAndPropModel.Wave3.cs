@@ -68,6 +68,15 @@ public static partial class FleetExhaustAndPropModel
             case "albatros-dva":
                 profile = new(true, 1, 2, 1.148f, 0.125f, 0.0f, 1.000f, 1400.0f, new(0.18f, 0.095f, 0.048f), new(0.68f, 0.56f, 0.24f), 0.24f, false);
                 return true;
+            case "nieuport-17":
+                profile = new(true, 1, 2, 1.187f, 0.105f, 0.0f, 1.000f, 1250.0f, new(0.20f, 0.110f, 0.052f), new(0.70f, 0.58f, 0.26f), 0.26f, false);
+                return true;
+            case "sopwith-triplane":
+                profile = new(true, 1, 2, 1.282f, 0.115f, 0.0f, 1.000f, 1250.0f, new(0.19f, 0.100f, 0.046f), new(0.68f, 0.56f, 0.24f), 0.26f, false);
+                return true;
+            case "sopwith-camel":
+                profile = new(true, 1, 2, 1.302f, 0.115f, 0.0f, 1.000f, 1250.0f, new(0.19f, 0.098f, 0.045f), new(0.68f, 0.56f, 0.24f), 0.26f, false);
+                return true;
             case "tu2":
                 profile = new(true, 2, 3, 1.900f, 0.130f, 0.0f, 0.6875f, 2500.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false);
                 return true;
@@ -162,6 +171,18 @@ public static partial class FleetExhaustAndPropModel
             case "albatros-dva":
                 profile = new(true, ExhaustTopology.InlineCollector, 1, 180.0f, 420.0f, 1400.0f,
                     InlineAmberCore, InlineAmberTip, 0.62f, 0.78f, false, 0.74f, PistonSmokeDark, PistonSmokeLight, 3.2f);
+                return true;
+            case "nieuport-17":
+                profile = new(true, ExhaustTopology.RadialCollectorRing, 1, 160.0f, 380.0f, 1250.0f,
+                    RadialFlameCore, RadialFlameTip, 0.44f, 0.64f, false, 0.85f, new(0.55f, 0.56f, 0.58f), new(0.76f, 0.78f, 0.80f), 3.4f);
+                return true;
+            case "sopwith-triplane":
+                profile = new(true, ExhaustTopology.RadialCollectorRing, 1, 160.0f, 380.0f, 1250.0f,
+                    RadialFlameCore, RadialFlameTip, 0.46f, 0.66f, false, 0.86f, new(0.55f, 0.56f, 0.58f), new(0.76f, 0.78f, 0.80f), 3.4f);
+                return true;
+            case "sopwith-camel":
+                profile = new(true, ExhaustTopology.RadialCollectorRing, 1, 160.0f, 380.0f, 1250.0f,
+                    RadialFlameCore, RadialFlameTip, 0.46f, 0.66f, false, 0.86f, new(0.55f, 0.56f, 0.58f), new(0.76f, 0.78f, 0.80f), 3.4f);
                 return true;
             case "tu2":
                 profile = new(true, ExhaustTopology.RadialCollectorRing, 2, 180.0f, 450.0f, 2500.0f,
@@ -260,6 +281,18 @@ public static partial class FleetExhaustAndPropModel
                 return true;
             case "albatros-dva":
                 hubs[0] = new(0.0f, 0.000f, -1.890f);
+                count = 1;
+                return true;
+            case "nieuport-17":
+                hubs[0] = new(0.0f, 0.000f, -1.333f);
+                count = 1;
+                return true;
+            case "sopwith-triplane":
+                hubs[0] = new(0.0f, 0.000f, -1.435f);
+                count = 1;
+                return true;
+            case "sopwith-camel":
+                hubs[0] = new(0.0f, 0.000f, -1.271f);
                 count = 1;
                 return true;
             case "tu2":
@@ -460,6 +493,30 @@ public static partial class FleetExhaustAndPropModel
                     lengthM: 0.52f, startHalfW: 0.042f, endHalfW: 0.102f, smokeScale: 0.78f,
                     sideSign: 1.0f, engineIndex: engineIndex, ref emitterCounter, dst, count);
                 return true;
+            case "nieuport-17":
+                // Le Rhône 9J 9-cylinder rotary venting burnt castor-oil exhaust through lower open cowling.
+                count = AppendSingleEmitter(
+                    new(0.000f, -0.450f, -0.960f),
+                    Normalize(new(0.00f, -0.10f, 1.0f)),
+                    lengthM: 0.44f, startHalfW: 0.055f, endHalfW: 0.118f, smokeScale: 0.85f,
+                    sideSign: 0.0f, engineIndex: engineIndex, ref emitterCounter, dst, count);
+                return true;
+            case "sopwith-triplane":
+                // Clerget 9B 9-cylinder rotary venting burnt castor-oil exhaust through lower open cowling.
+                count = AppendSingleEmitter(
+                    new(0.000f, -0.450f, -1.060f),
+                    Normalize(new(0.00f, -0.10f, 1.0f)),
+                    lengthM: 0.46f, startHalfW: 0.056f, endHalfW: 0.122f, smokeScale: 0.86f,
+                    sideSign: 0.0f, engineIndex: engineIndex, ref emitterCounter, dst, count);
+                return true;
+            case "sopwith-camel":
+                // Clerget 9B 9-cylinder rotary venting burnt castor-oil exhaust through lower open cowling.
+                count = AppendSingleEmitter(
+                    new(0.000f, -0.480f, -0.940f),
+                    Normalize(new(0.00f, -0.10f, 1.0f)),
+                    lengthM: 0.46f, startHalfW: 0.056f, endHalfW: 0.122f, smokeScale: 0.86f,
+                    sideSign: 0.0f, engineIndex: engineIndex, ref emitterCounter, dst, count);
+                return true;
             case "il4":
                 // Dual side collector exhaust pipes on each Tumansky M-88B nacelle flank (Blender Y=+1.08..+1.75, Z=-0.64).
                 count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 1,
@@ -565,6 +622,18 @@ public static partial class FleetExhaustAndPropModel
             case "albatros-dva":
                 anchors = new(new(-4.480f, 0.940f, -0.150f), new(4.480f, 0.940f, -0.150f), new(0.0f, 0.650f, 5.250f),
                     new(-1.800f, -0.460f, -0.200f), 0.028f, 0.44f, -11.0f, 145.0f, 30.0f);
+                return true;
+            case "nieuport-17":
+                anchors = new(new(-4.040f, 0.860f, -0.200f), new(4.040f, 0.860f, -0.200f), new(0.0f, 0.550f, 4.420f),
+                    new(-1.600f, -0.350f, -0.200f), 0.026f, 0.42f, -11.0f, 140.0f, 30.0f);
+                return true;
+            case "sopwith-triplane":
+                anchors = new(new(-4.000f, 1.630f, -0.600f), new(4.000f, 1.630f, -0.600f), new(0.0f, 0.540f, 4.230f),
+                    new(-1.600f, -0.220f, -0.150f), 0.026f, 0.42f, -11.0f, 142.0f, 30.0f);
+                return true;
+            case "sopwith-camel":
+                anchors = new(new(-4.220f, 1.130f, -0.150f), new(4.220f, 1.130f, -0.150f), new(0.0f, 0.250f, 4.200f),
+                    new(-1.650f, -0.280f, -0.150f), 0.026f, 0.42f, -11.0f, 142.0f, 30.0f);
                 return true;
             case "tu2":
                 anchors = new(new(-9.380f, 0.632f, 0.323f), new(9.380f, 0.632f, 0.323f), new(0.0f, 0.013f, 9.330f),

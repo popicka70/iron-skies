@@ -118,11 +118,24 @@ def draw_raf_roundel(kind: str) -> Image.Image:
         rings = [(0.455, RAF_YELLOW), (0.405, RAF_BLUE), (0.215, WHITE), (0.165, RAF_RED)]
     elif kind == "C":
         rings = [(0.455, RAF_BLUE), (0.245, WHITE), (0.195, RAF_RED)]
+    elif kind == "WW1_A":
+        # WW1 RFC / RNAS Type A roundel (1:3:5 red:white:blue with crisp thin white rim on PC10)
+        rings = [(0.460, WHITE), (0.432, RAF_BLUE), (0.278, WHITE), (0.132, RAF_RED)]
     else:  # A1 (1940 Battle of Britain)
         rings = [(0.455, RAF_YELLOW), (0.365, RAF_BLUE), (0.255, WHITE), (0.145, RAF_RED)]
     for rf, col in rings:
         r = s * rf
         draw.ellipse([c - r, c - r, c + r, c + r], fill=col)
+    return _finish_quad(img)
+
+
+def draw_ww1_rfc_rudder() -> Image.Image:
+    """WW1 RFC / RNAS full-height vertical rudder tricolour (Red leading / White middle / Blue aft)."""
+    img, draw, s = _new_quad()
+    t1, t2 = s // 3, (2 * s) // 3
+    draw.rectangle([0, 0, t1, s], fill=RAF_RED)
+    draw.rectangle([t1, 0, t2, s], fill=WHITE)
+    draw.rectangle([t2, 0, s, s], fill=RAF_BLUE)
     return _finish_quad(img)
 
 
@@ -475,6 +488,8 @@ def main() -> None:
     raf_c1 = draw_raf_roundel("C1")
     raf_c = draw_raf_roundel("C")
     raf_a1 = draw_raf_roundel("A1")
+    ww1_rfc = draw_raf_roundel("WW1_A")
+    ww1_rfc_rud = draw_ww1_rfc_rudder()
     raf_fin44 = draw_raf_fin_flash(thin_white=True)
     raf_fin40 = draw_raf_fin_flash(thin_white=False)
     us_44 = draw_usaaf_star_bar(with_bars=True)
@@ -519,6 +534,8 @@ def main() -> None:
         "luftwaffe-1944": compose_atlas(lw_outline, lw_solid, lw_solid, None),
         "luftwaffe-1941": compose_atlas(lw_early, lw_early, lw_early, None),
         "ww1-german-1917": compose_atlas(ww1_iron, ww1_iron, ww1_iron, None),
+        "ww1-rfc-1917": compose_atlas(ww1_rfc, ww1_rfc, ww1_rfc, ww1_rfc_rud),
+        "ww1-french-1916": compose_atlas(fr_roundel, fr_roundel, fr_roundel, fr_rudder),
         "hungarian-mkhl": compose_atlas(hun_cross, hun_cross, hun_cross, hun_rudder),
         "romanian-arr": compose_atlas(rom_cross, rom_cross, rom_cross, rom_rudder),
         "italian-anr": compose_atlas(it_roundel, it_roundel, it_roundel, it_rudder),
@@ -549,6 +566,8 @@ def main() -> None:
             {"id": "luftwaffe-1944", "displayName": "Luftwaffe (1944 Late-War)", "nation": "Germany", "era": "1944-1945", "atlas": "luftwaffe-1944.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
             {"id": "luftwaffe-1941", "displayName": "Luftwaffe (1941-1943 Mid-War)", "nation": "Germany", "era": "1941-1943", "atlas": "luftwaffe-1941.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
             {"id": "ww1-german-1917", "displayName": "Luftstreitkräfte (WW1 1917 Eisernes Kreuz)", "nation": "German Empire (WW1)", "era": "1914-1918", "atlas": "ww1-german-1917.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
+            {"id": "ww1-rfc-1917", "displayName": "RFC / RNAS (WW1 1916-1918 Type A Roundel)", "nation": "United Kingdom (WW1)", "era": "1914-1918", "atlas": "ww1-rfc-1917.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
+            {"id": "ww1-french-1916", "displayName": "Aéronautique Militaire (WW1 1916-1918 Cocarde)", "nation": "France (WW1)", "era": "1914-1918", "atlas": "ww1-french-1916.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
             {"id": "hungarian-mkhl", "displayName": "Royal Hungarian Air Force (MKHL)", "nation": "Hungary", "era": "1942-1945", "atlas": "hungarian-mkhl.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
             {"id": "romanian-arr", "displayName": "Royal Romanian Air Force (ARR)", "nation": "Romania", "era": "1941-1944", "atlas": "romanian-arr.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
             {"id": "italian-anr", "displayName": "Italian Co-Belligerent Air Force (1944)", "nation": "Italy", "era": "1943-1945", "atlas": "italian-anr.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
