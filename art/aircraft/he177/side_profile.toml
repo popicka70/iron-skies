@@ -1,0 +1,156 @@
+# Side outline of the Heinkel He 177 A-5 Greif in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (measured only; reference photographs are not committed to the repository):
+#   M   Published Heinkel He 177 A-5 Greif factory & RAE TS439 trial dimensions
+#       (docs/research/he177-and-a6m2-zero.md): span 31.44 m, length 22.00 m, height 6.67 m,
+#       tailplane span 10.60 m, VDM 4-blade prop diameter 4.50 m, main tyres 1300 x 440 mm,
+#       tailwheel 700 x 210 mm, twin DB 610 nacelles at +-3.62 m.
+#   D   CC0 1.0 Public Domain Heinkel He 177 A-5 Greif (TS439) reference geometry, scaled
+#       1:1 to published factory span 31.44 m and level datum at thrust line Z = 0.0 m.
+#
+# Frame: origin at sim CoG (27% MAC, thrust line Z = 0.0 m; stepless glazed nose tip at
+# Y = +7.57 m, tail Heckstand glazing at Y = -14.17 m, fin tip Z = +3.94 m, main tyre
+# bottom Z = -2.55 m).
+
+tolerance_m = 0.05
+
+# Upper outline: stepless glazed nose, flight-deck roof, flat dorsal fuselage spine
+# (skips dorsal FDL 131Z dome at y=+5.13, aerial mast at y=+2.20, DF loop at y=-0.50,
+# and aft HDL 131 cupola at y=-3.82), and tall rounded Heinkel vertical fin/rudder crown. [y, z]
+top = [
+  [  7.00,  0.655], [  6.20,  0.765], [  3.00,  0.770], [  0.80,  0.771],
+  [ -5.00,  0.769], [ -7.00,  0.768], [ -9.00,  0.767],
+  [-11.50,  3.790], [-12.00,  3.937], [-12.50,  3.937], [-13.00,  3.793],
+]
+
+# Lower outline: stepless nose chin, ventral Bola gondola belly, long flat bomb-bay keel,
+# and upswept rear fuselage belly toward tail cone. [y, z]
+bottom = [
+  [  7.00, -1.112], [  6.20, -1.636], [  5.50, -1.636],
+  [  3.00, -1.309], [  2.00, -1.309], [  0.00, -1.343], [ -2.00, -1.344],
+  [ -5.00, -1.292], [ -7.00, -1.195], [ -9.00, -1.051], [-10.50, -0.862],
+  [-11.50, -0.717], [-12.50, -0.532], [-13.40, -0.370],
+]
+
+# Steep edges: vertical fin leading edge and rudder trailing edge.
+[[edge]]
+name = "fin leading edge, lower"
+node = ["Fin"]
+edge = "front"
+z = 1.20
+y = -10.06
+aft_of = -9.50
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["Fin"]
+edge = "front"
+z = 1.80
+y = -10.32
+aft_of = -9.50
+
+[[edge]]
+name = "fin leading edge, upper-mid"
+node = ["Fin"]
+edge = "front"
+z = 2.40
+y = -10.54
+aft_of = -9.50
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["Fin"]
+edge = "front"
+z = 3.00
+y = -10.78
+aft_of = -9.50
+
+[[edge]]
+name = "fin leading edge, shoulder"
+node = ["Fin"]
+edge = "front"
+z = 3.50
+y = -11.10
+aft_of = -9.50
+
+[[edge]]
+name = "rudder trailing edge, lower"
+node = ["Rudder"]
+edge = "rear"
+z = 1.20
+y = -13.57
+
+[[edge]]
+name = "rudder trailing edge, upper-mid"
+node = ["Rudder"]
+edge = "rear"
+z = 2.40
+y = -13.49
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 3.00
+y = -13.45
+
+[[edge]]
+name = "rudder trailing edge, shoulder"
+node = ["Rudder"]
+edge = "rear"
+z = 3.50
+y = -13.30
+
+# Single-part levels: horizontal tailplane elevator datum.
+[[level]]
+name = "tailplane elevator middle"
+node = ["ElevatorL", "ElevatorR"]
+window = [-13.60, -12.60]
+side = "middle"
+z = 0.043
+
+# Half-widths from published factory dimensions (M).
+[[width]]
+name = "wingspan half-width (31.44 m factory)"
+node = ["ExteriorStatic"]
+y = -0.30
+x = 15.72
+
+[[width]]
+name = "fuselage half-width, forward glazed nose"
+node = ["FuselageFront", "Canopy"]
+y = 6.20
+x = 0.87
+
+[[width]]
+name = "fuselage half-width, forward bomb bay"
+node = ["FuselageFront"]
+y = 4.20
+x = 0.90
+
+[[width]]
+name = "fuselage half-width, rear waist"
+node = ["FuselageRear"]
+y = -7.00
+x = 0.91
+
+# Standing parts outside the airframe outline: 4-wheel main gear, tailwheel, DB 610 spinners.
+[[part]]
+name = "main landing gear tyres (1300 x 440 mm)"
+node = ["GearWheelL_tyre", "GearWheelR_tyre"]
+at_y = { middle = 1.50 }
+at_z = { low = -2.55, high = -1.25 }
+
+[[part]]
+name = "tailwheel tyre (700 x 210 mm)"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -10.45 }
+at_z = { low = -1.425, high = -0.725 }
+
+[[part]]
+name = "DB 610 VDM spinners & thrust axis"
+node = ["SpinnerL", "SpinnerR"]
+at_y = { middle = 3.55 }
+at_z = { middle = 0.00 }
+tolerance_m = 0.06

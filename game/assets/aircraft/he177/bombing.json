@@ -1,0 +1,45 @@
+{
+  "aircraftId": "he177",
+  "sight": "Lotfe7",
+  "secondarySight": "None",
+  "sightVariantId": "lotfe-7h",
+  "secondarySightVariantId": null,
+  "autopilot": "KurssteuerungK4u",
+  "defaultApproach": "high-level",
+  "defaultFuze": "Instant",
+  "rackProfile": "pvc-1006",
+  "optics": {
+    "magnification": 1.4,
+    "fovDeg": 35.0,
+    "maxForwardDeg": 70.0,
+    "trailMaxMrad": 300.0
+  },
+  "station": {
+    "eyeBody": [6.85, 0.24, 0.46],
+    "lookDirBody": [0.55, 0.0, 0.835],
+    "freeLookFovDeg": 64.0,
+    "opticalFlatBody": [7.22, 0.22, 0.98],
+    "isGlazedNose": true,
+    "hasExteriorCutout": true,
+    "posture": "prone-starboard"
+  },
+  "bombBay": {
+    "style": "Clamshell",
+    "zMin": -3.15,
+    "zMax": 3.45,
+    "halfWidth": 0.72,
+    "bottomY": -1.34,
+    "topY": -0.22,
+    "hasCenterCatwalk": true,
+    "interiorColor": "#767666",
+    "exteriorColor": "#7892a0",
+    "transitSeconds": 8.0,
+    "openDragAreaM2": 1.65,
+    "pitchMomentCue": -0.011,
+    "cameraPosLocal": [0.22, -1.25, -2.10],
+    "cameraLookLocal": [0.0, -3.20, 0.65],
+    "cameraFovDeg": 64.0,
+    "wingCells": []
+  },
+  "diveBrakes": null
+}
