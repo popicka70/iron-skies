@@ -280,6 +280,7 @@ public sealed partial class AirfieldStreamer : Node3D
         }
 
         _building.Clear();
+        _orthoPack?.Dispose();
     }
 
     private bool IsBuilding(int index)

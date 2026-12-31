@@ -1110,6 +1110,7 @@ public sealed partial class MultiplayerMain : Node3D
         _opticalFinish?.DisposeGpuResources();
         _opticalFinish = null;
         _volumetricClouds?.DisposeGpuResources();
+        SlicedTexture.FlushRetired();
     }
 
     public override void _Notification(int what)

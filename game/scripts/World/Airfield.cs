@@ -896,7 +896,8 @@ public sealed partial class Airfield : Node3D
         TerrainWorld.ApplyGroundDetailOverlay(material);
         if (terrainOrtho is { Texture: { } tex, Rect: var rect })
         {
-            material.SetShaderParameter("ortho_tex", tex);
+            using Variant texVar = tex;
+            material.SetShaderParameter("ortho_tex", texVar);
             material.SetShaderParameter("ortho_rect", rect);
             material.SetShaderParameter("ortho_enabled", 1.0f);
         }

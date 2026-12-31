@@ -241,8 +241,11 @@ public sealed partial class TerrainWorld : Node3D
 
     private void SetTerrainParameter(StringName name, Variant value)
     {
-        _material?.SetShaderParameter(name, value);
-        _lowlandMaterial?.SetShaderParameter(name, value);
+        using (value)
+        {
+            _material?.SetShaderParameter(name, value);
+            _lowlandMaterial?.SetShaderParameter(name, value);
+        }
     }
 
     public void Build(
@@ -391,6 +394,7 @@ public sealed partial class TerrainWorld : Node3D
             GD.Print($"[geodetic] final: {geographic.Residency}; {_geodeticImagery?.Residency}");
         if (GeographicCollision is { } collision)
             GD.Print($"[geodetic] collision: {collision.Residency}");
+        DisposeInsets(disposePack: true);
         _geodeticImagery?.Dispose();
         BakedLodCache.Dispose();
         _patchManager?.Dispose();

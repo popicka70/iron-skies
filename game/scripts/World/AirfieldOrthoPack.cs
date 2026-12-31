@@ -13,7 +13,7 @@ namespace IronSkies.Game.World;
 /// (Spec 0047 C2-W2). Returns <c>null</c> from <see cref="TryLoadDefault"/> when no pack
 /// manifest is installed so default installations pay zero disk/GPU overhead.
 /// </summary>
-internal sealed class AirfieldOrthoPack
+internal sealed class AirfieldOrthoPack : IDisposable
 {
     private const string ResDirectory = "res://assets/terrain/airfield-ortho-1944";
     private const string UserDirectory = "user://terrain/airfield-ortho-1944";
@@ -193,6 +193,23 @@ internal sealed class AirfieldOrthoPack
         {
             cached.Texture.Dispose();
         }
+    }
+
+    public void Dispose()
+    {
+        foreach (Task<Texture2D?> load in _loading.Values)
+        {
+            load.ContinueWith(static done => done.Result?.Dispose(), TaskContinuationOptions.OnlyOnRanToCompletion);
+        }
+
+        _loading.Clear();
+        foreach ((Texture2D Texture, Vector4 _) cached in _textures.Values)
+        {
+            cached.Texture.Dispose();
+        }
+
+        _textures.Clear();
+        _lastNearestId = null;
     }
 
     private static string? ReadText(string path)
