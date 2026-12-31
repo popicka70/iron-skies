@@ -506,9 +506,13 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
         _detailPages = detail.PageCount;
         if (detail.Texture is null || detail.Mask == 0)
         {
+            Texture2D? oldDetail = _detailTexture;
+            _detailTexture = null;
             _detailTextureBytes = 0;
+            SetShaderParam("geo_detail_tex", default);
             SetShaderParam("geo_detail_enabled", false);
             SetShaderParam("geo_detail_mask", 0);
+            oldDetail?.Dispose();
             if (log)
                 GD.Print($"[geodetic] detail off at {detail.Corner.EastHalfDeg * 0.5:0.0},{detail.Corner.NorthHalfDeg * 0.5:0.0}");
             return;
@@ -528,8 +532,13 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
 
     private void SetShaderParam(StringName name, Variant value)
     {
-        material.SetShaderParameter(name, value);
-        lowlandMaterial?.SetShaderParameter(name, value);
+        using (value)
+        {
+            if (GodotObject.IsInstanceValid(material))
+                material.SetShaderParameter(name, value);
+            if (lowlandMaterial is not null && GodotObject.IsInstanceValid(lowlandMaterial))
+                lowlandMaterial.SetShaderParameter(name, value);
+        }
     }
 
     public void Dispose()
@@ -548,9 +557,15 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
         {
             ClearStagedUploads();
             _stop.Dispose();
+            SetShaderParam("geo_wide_tex", default);
+            SetShaderParam("geo_near_tex", default);
+            SetShaderParam("geo_detail_tex", default);
             _wideTexture?.Dispose();
             _nearTexture?.Dispose();
             _detailTexture?.Dispose();
+            _wideTexture = null;
+            _nearTexture = null;
+            _detailTexture = null;
         }
     }
 }

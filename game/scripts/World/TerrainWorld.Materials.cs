@@ -26,8 +26,11 @@ public sealed partial class TerrainWorld : Node3D
         WorldDrawOrder.Set(lowlandMaterial, WorldDrawOrder.Terrain);
         void SetBoth(StringName name, Variant value)
         {
-            rockMaterial.SetShaderParameter(name, value);
-            lowlandMaterial.SetShaderParameter(name, value);
+            using (value)
+            {
+                rockMaterial.SetShaderParameter(name, value);
+                lowlandMaterial.SetShaderParameter(name, value);
+            }
         }
 
         SetBoth("lod_debug", _lodDebug);

@@ -847,6 +847,7 @@ public partial class Main : Node3D
         _opticalFinish?.DisposeGpuResources();
         _opticalFinish = null;
         _volumetricClouds?.DisposeGpuResources();
+        SlicedTexture.FlushRetired();
         if (!_mapEditorShowcase)
         {
             _mapEditor?.FlushOnExit();

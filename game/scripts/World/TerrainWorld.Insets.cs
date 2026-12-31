@@ -16,12 +16,58 @@ public sealed partial class TerrainWorld : Node3D
 {
     private void ConfigureInsets()
     {
-        _insetCache.Clear();
-        _insets.Clear();
+        DisposeInsets(disposePack: false);
         _airfieldOrthoPack ??= AirfieldOrthoPack.TryLoadDefault();
         _airfieldOrthoAppliedValid = false;
         _appliedAirfieldOrthoId = null;
         SyncInsets();
+    }
+
+    private void DisposeInsets(bool disposePack)
+    {
+        static void ClearInsetParams(ShaderMaterial? mat)
+        {
+            if (mat is null || !GodotObject.IsInstanceValid(mat))
+            {
+                return;
+            }
+
+            mat.SetShaderParameter("mid_tex", default);
+            mat.SetShaderParameter("mid_enabled", 0.0f);
+            mat.SetShaderParameter("local_tex", default);
+            mat.SetShaderParameter("local_enabled", 0.0f);
+            mat.SetShaderParameter(ParamAirfieldOrthoTex, default);
+            mat.SetShaderParameter(ParamAirfieldOrthoEnabled, 0.0f);
+        }
+
+        ClearInsetParams(_material);
+        ClearInsetParams(_lowlandMaterial);
+
+        foreach ((_, Task<Texture2D?> task) in _pendingInsets.Values)
+        {
+            task.ContinueWith(
+                static done => done.Result?.Dispose(),
+                TaskContinuationOptions.OnlyOnRanToCompletion);
+        }
+
+        _pendingInsets.Clear();
+        foreach (Inset inset in _insetCache.Values)
+        {
+            inset.Texture.Dispose();
+        }
+
+        _insetCache.Clear();
+        _insets.Clear();
+        _appliedMidInset = null;
+        _appliedLocalInset = null;
+        _insetAppliedValid = false;
+        _appliedAirfieldOrthoId = null;
+        _airfieldOrthoAppliedValid = false;
+        if (disposePack)
+        {
+            _airfieldOrthoPack?.Dispose();
+            _airfieldOrthoPack = null;
+        }
     }
 
     /// <summary>
@@ -85,9 +131,13 @@ public sealed partial class TerrainWorld : Node3D
             }
         }
 
+        List<Texture2D>? evictedTextures = null;
         foreach (string id in stale)
         {
-            _insetCache.Remove(id);
+            if (_insetCache.Remove(id, out Inset? removed))
+            {
+                (evictedTextures ??= new List<Texture2D>()).Add(removed.Texture);
+            }
         }
 
         var stalePending = new List<string>();
@@ -101,13 +151,25 @@ public sealed partial class TerrainWorld : Node3D
 
         foreach (string id in stalePending)
         {
-            _pendingInsets.Remove(id);
+            if (_pendingInsets.Remove(id, out (TerrainLayer _, Task<Texture2D?> Task) dropped))
+            {
+                dropped.Task.ContinueWith(
+                    static done => done.Result?.Dispose(),
+                    TaskContinuationOptions.OnlyOnRanToCompletion);
+            }
         }
 
         _insets.Clear();
         _insets.AddRange(_insetCache.Values);
         _insetAppliedValid = false;
         UpdateInsets();
+        if (evictedTextures is not null)
+        {
+            foreach (Texture2D tex in evictedTextures)
+            {
+                tex.Dispose();
+            }
+        }
     }
 
     private void DrainPendingInsets()
@@ -253,6 +315,7 @@ public sealed partial class TerrainWorld : Node3D
             if (!_airfieldOrthoAppliedValid)
             {
                 _airfieldOrthoAppliedValid = true;
+                SetTerrainParameter(ParamAirfieldOrthoTex, default);
                 SetTerrainParameter(ParamAirfieldOrthoEnabled, 0.0f);
             }
 
@@ -285,6 +348,9 @@ public sealed partial class TerrainWorld : Node3D
         }
         else
         {
+            // Clear the texture binding so both terrain materials release their native ref to an
+            // evicted Texture2Drd before SlicedTexture frees the underlying GPU RID.
+            SetTerrainParameter(ParamAirfieldOrthoTex, default);
             SetTerrainParameter(ParamAirfieldOrthoEnabled, 0.0f);
         }
     }
@@ -312,6 +378,7 @@ public sealed partial class TerrainWorld : Node3D
     {
         if (inset is null)
         {
+            SetTerrainParameter($"{prefix}_tex", default);
             SetTerrainParameter($"{prefix}_enabled", 0.0f);
             return;
         }

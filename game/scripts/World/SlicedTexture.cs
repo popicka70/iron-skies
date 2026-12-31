@@ -30,14 +30,49 @@ internal static partial class SlicedTexture
             TextureRdRid = memory;
         }
 
+        internal bool TryReleaseNative()
+        {
+            if (!IsInstanceValid(this))
+            {
+                return true;
+            }
+
+            if (GetReferenceCount() > 1)
+            {
+                return false;
+            }
+
+            base.Dispose(true);
+            return true;
+        }
+
         protected override void Dispose(bool disposing)
         {
             Rid memory = _memory;
             _memory = default;
-            base.Dispose(disposing);
+            if (disposing)
+            {
+                if (memory.IsValid)
+                {
+                    // Do not call base.Dispose(true) while a ShaderMaterial or queued Node still
+                    // holds a native reference: in Godot 4 C#, disposing a RefCounted subclass
+                    // with refcount > 1 detaches the wrapper without dropping its native ref.
+                    // Main-thread Step() disposes it once GetReferenceCount() == 1 and waits 6
+                    // frames before freeing the GPU RID.
+                    s_retirer.Enqueue(this, memory);
+                }
+                else
+                {
+                    base.Dispose(true);
+                }
+
+                return;
+            }
+
+            base.Dispose(false);
             if (memory.IsValid)
             {
-                s_released.Enqueue(memory);
+                s_retirer.Enqueue(null, memory);
             }
         }
     }
@@ -53,10 +88,38 @@ internal static partial class SlicedTexture
     private readonly record struct Slice(Job Job, Texture2D? Texture, int Row, int Level, bool Last);
 
     private static readonly ConcurrentQueue<Slice> s_uploaded = new();
-    private static readonly ConcurrentQueue<Rid> s_released = new();
+    private static readonly DeferredTextureRetirer<OwnedTexture, Rid> s_retirer = new();
+    private static readonly Func<OwnedTexture, bool> s_tryReleaseOwner = static owner => owner.TryReleaseNative();
+    private static readonly Action<RenderingDevice, Rid> s_freeRid = FreeTextureRid;
     private static readonly SemaphoreSlim s_frame = new(0, 1);
     private static int s_mainThread = -1;
     private static bool s_supported;
+
+    internal static int PendingRetiredCount => s_retirer.PendingCount;
+
+    private static void FreeTextureRid(RenderingDevice device, Rid memory)
+    {
+        if (memory.IsValid)
+        {
+            device.FreeRid(memory);
+            if (PerfTrace.Pacing)
+            {
+                GD.Print($"[texture] retired GPU texture freed (pending={s_retirer.PendingCount})");
+            }
+        }
+    }
+
+    /// <summary>Main thread on scene exit: frees any retired textures whose native owners are gone.</summary>
+    internal static void FlushRetired()
+    {
+        RenderingDevice? device = RenderingServer.GetRenderingDevice();
+        if (device is null)
+        {
+            return;
+        }
+
+        s_retirer.FlushDead(device, s_tryReleaseOwner, s_freeRid);
+    }
 
     /// <summary>Main thread, once a frame: joins the slices that arrived and lets a worker send the next one.</summary>
     internal static void Step()
@@ -69,10 +132,7 @@ internal static partial class SlicedTexture
             return;
         }
 
-        while (s_released.TryDequeue(out Rid memory))
-        {
-            device.FreeRid(memory);
-        }
+        s_retirer.Step(device, s_tryReleaseOwner, s_freeRid);
 
         while (s_uploaded.TryDequeue(out Slice slice))
         {
@@ -202,7 +262,7 @@ internal static partial class SlicedTexture
         {
             if (job.Target.IsValid)
             {
-                device.FreeRid(job.Target);
+                s_retirer.Enqueue(null, job.Target);
             }
 
             return;
