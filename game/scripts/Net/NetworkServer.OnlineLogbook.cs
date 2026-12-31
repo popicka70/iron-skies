@@ -700,9 +700,16 @@ public sealed partial class NetworkServer
             string activeAc = _onlineLobbyPeers.TryGetValue(peerId, out OnlineLobbyPeer? lp)
                 ? lp.ActiveAircraftId
                 : string.Empty;
+            bool intactInFlight = _players.TryGetValue(peerId, out ServerPlayer? activePlayer)
+                && !activePlayer.Sim.Destroyed && !activePlayer.Sim.Crashed
+                && activePlayer.Sim.Health > 0.0 && activePlayer.Sim.State.IsFinite;
+            SortieOutcomeKind endOutcome = intactInFlight ? SortieOutcomeKind.Rtb : SortieOutcomeKind.Aborted;
+            string? refundAirfield = intactInFlight && lp is not null && lp.ActiveAirfieldId.Length > 0
+                ? lp.ActiveAirfieldId
+                : null;
             _onlineDirector.FinishSortie(
-                peerId, SortieOutcomeKind.Aborted, landingAirfieldId: null, out OnlineSortieResultPacket debrief);
-            RecordOnlineLogbookSortie(peerId, activeAc, rtb: false, debrief.DurationSeconds);
+                peerId, endOutcome, landingAirfieldId: refundAirfield, out OnlineSortieResultPacket debrief);
+            RecordOnlineLogbookSortie(peerId, activeAc, rtb: intactInFlight, debrief.DurationSeconds);
             RemoveFlightPlayerKeepSession(peerId, out _);
             SendOnlineSortieResult(peerId, debrief);
             GD.Print(FormattableString.Invariant(

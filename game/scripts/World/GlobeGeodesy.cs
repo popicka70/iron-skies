@@ -162,6 +162,18 @@ internal static class GlobeGeodesy
         return new(Atan2(tau, 1), Meridian + Atan2(sh, cx), height);
     }
 
+    internal static bool TryUnproject(double east, double north, out Geodetic result, double height = 0)
+    {
+        if (!TryInverse(east, north, false, out var inv))
+        {
+            result = default;
+            return false;
+        }
+
+        result = new(Atan2(inv.Tau, 1), Meridian + Atan2(inv.Sh, inv.Cx), height);
+        return true;
+    }
+
     internal static Frame GridSurface(double east, double north, GlobeDatum? datum = null) =>
         GridSurface(east, north, datum, out _, out _);
 
@@ -189,9 +201,22 @@ internal static class GlobeGeodesy
     private static (double Tau, double Sh, double Cx, double SinGamma, double CosGamma)
         Inverse(double east, double north, bool tangent)
     {
+        if (!TryInverse(east, north, tangent, out var result))
+            throw new ArgumentOutOfRangeException(nameof(east), "Outside supported extended zone-30 grid.");
+        return result;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static bool TryInverse(
+        double east, double north, bool tangent,
+        out (double Tau, double Sh, double Cx, double SinGamma, double CosGamma) result)
+    {
         double xi = north / GridRadius, eta = (east - FalseEast) / GridRadius;
         if (!double.IsFinite(xi) || !double.IsFinite(eta) || Math.Abs(xi) > Math.PI / 2 || Math.Abs(eta) > 1)
-            throw new ArgumentOutOfRangeException(nameof(east), "Outside supported extended zone-30 grid.");
+        {
+            result = default;
+            return false;
+        }
         double xi0 = xi, eta0 = eta;
         var (sin2Xi, cos2Xi) = tangent ? Math.SinCos(2 * xi) : SinCos(2 * xi);
         double sinh2Eta, cosh2Eta;
@@ -234,12 +259,19 @@ internal static class GlobeGeodesy
                 break;
         }
         if (!(Math.Abs(tau) <= MaxLatitudeTangent && cx > 0 && Math.Abs(sh) <= cx * MaxLongitudeTangent))
-            throw new ArgumentOutOfRangeException(nameof(east), "Outside supported extended zone-30 grid.");
+        {
+            result = default;
+            return false;
+        }
         if (!tangent)
-            return (tau, sh, cx, 0, 1);
+        {
+            result = (tau, sh, cx, 0, 1);
+            return true;
+        }
         double x = cx * Math.Sqrt(1 + sh * sh), y = sx * sh;
         double invLength = 1 / Math.Sqrt((x * x + y * y) * (real * real + imag * imag));
-        return (tau, sh, cx, (y * real + x * imag) * invLength, (x * real - y * imag) * invLength);
+        result = (tau, sh, cx, (y * real + x * imag) * invLength, (x * real - y * imag) * invLength);
+        return true;
     }
 
     internal static (double Sin, double Cos) SinCos(double x)

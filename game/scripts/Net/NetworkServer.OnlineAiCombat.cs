@@ -66,6 +66,7 @@ public sealed partial class NetworkServer
         public double LoiterSeconds;
         public byte ActiveEnemyId;
         public bool ActiveEnemyIsHuman;
+        public bool Faulted;
     }
 
     private sealed class OnlineAiFlight
@@ -103,6 +104,7 @@ public sealed partial class NetworkServer
     ];
 
     private PolicyNetwork? _cachedFighterPolicy;
+    private double _lastAiFaultLogSeconds = double.NegativeInfinity;
     private bool _fighterPolicyLoadAttempted;
     private FormationCatalog? _cachedFormationCatalog;
     private bool _formationCatalogLoadAttempted;
@@ -351,29 +353,44 @@ public sealed partial class NetworkServer
         for (int i = 0; i < _onlineAiAircraft.Count; i++)
         {
             OnlineAiAircraft ai = _onlineAiAircraft[i];
-            ai.Poses.Add(simStepIndex, AiPosition(ai));
-            UpdateAiOutboundTargetPoses(ai);
+            if (ai.Faulted) continue;
 
-            Controls ctrl = ComputeAiSubstepControls(ai, cloudSight);
-            ai.Controls = ctrl;
-
-            double hpBefore = ai.Sim.Health;
-            if (ai.Globe is { } flight) flight.Step(ai.Sim, ctrl, SimFixedStepSeconds);
-            else ai.Sim.Step(ctrl, SimFixedStepSeconds);
-
-            ai.HealthLedger.RecordStepLoss(hpBefore, ai.Sim.Health);
-            if (ctrl.Fire || ctrl.Release) ai.PendingPriorityEvent = true;
-
-            StoreSystem stores = ai.Sim.Stores;
-            int detCount = stores.DetonationCount;
-            if (detCount > 0 || stores.FallingCount != ai.PrevFallingCount)
+            try
             {
-                ai.PendingPriorityEvent = true;
-                ai.PrevFallingCount = stores.FallingCount;
+                ai.Poses.Add(simStepIndex, AiPosition(ai));
+                UpdateAiOutboundTargetPoses(ai);
+
+                Controls ctrl = ComputeAiSubstepControls(ai, cloudSight);
+                ai.Controls = ctrl;
+
+                double hpBefore = ai.Sim.Health;
+                if (ai.Globe is { } flight) flight.Step(ai.Sim, ctrl, SimFixedStepSeconds);
+                else ai.Sim.Step(ctrl, SimFixedStepSeconds);
+
+                ai.HealthLedger.RecordStepLoss(hpBefore, ai.Sim.Health);
+                if (ctrl.Fire || ctrl.Release) ai.PendingPriorityEvent = true;
+
+                StoreSystem stores = ai.Sim.Stores;
+                int detCount = stores.DetonationCount;
+                if (detCount > 0 || stores.FallingCount != ai.PrevFallingCount)
+                {
+                    ai.PendingPriorityEvent = true;
+                    ai.PrevFallingCount = stores.FallingCount;
+                }
+                for (int d = 0; d < detCount; d++) BroadcastOnlineAiDetonation(ai, stores.DetonationAt(d));
+                for (int fx = 0; fx < stores.ImpactFxCount; fx++) BroadcastOnlineAiDetonation(ai, stores.ImpactFxAt(fx));
+                if (ai.Gunner is { } gunner && !ai.Sim.Destroyed) StepServerAiGunner(ai, gunner);
             }
-            for (int d = 0; d < detCount; d++) BroadcastOnlineAiDetonation(ai, stores.DetonationAt(d));
-            for (int fx = 0; fx < stores.ImpactFxCount; fx++) BroadcastOnlineAiDetonation(ai, stores.ImpactFxAt(fx));
-            if (ai.Gunner is { } gunner && !ai.Sim.Destroyed) StepServerAiGunner(ai, gunner);
+            catch (Exception ex)
+            {
+                ai.Faulted = true;
+                double nowSec = Time.GetTicksMsec() * 0.001;
+                if (nowSec - _lastAiFaultLogSeconds >= 5.0)
+                {
+                    _lastAiFaultLogSeconds = nowSec;
+                    GD.PushError($"[online-ai] substep fault on slot={ai.Id} ac={ai.Definition.Id}; despawning AI: {ex.GetType().Name}: {ex.Message}");
+                }
+            }
         }
     }
 
@@ -399,7 +416,7 @@ public sealed partial class NetworkServer
             ai.PrevHealth = ai.Sim.Health;
             ai.PrevFire = fireByte;
 
-            if (!ai.Sim.State.IsFinite) { _aiDespawnIndicesScratch.Add(i); continue; }
+            if (ai.Faulted || !ai.Sim.State.IsFinite) { _aiDespawnIndicesScratch.Add(i); continue; }
             if (ai.Sim.Destroyed)
             {
                 if (!ai.KillAttributed) { ai.KillAttributed = true; AttributeOnlineAiKill(ai, topHumanAttackerPeerId); }

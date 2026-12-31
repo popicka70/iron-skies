@@ -237,6 +237,7 @@ public sealed partial class NetworkServer
         }
 
         if (_onlineDirector is null || _onlineLogistics is null || _onlineTransport is null) return;
+        if (!ShouldAdvanceOnlineOperationClock()) return;
 
         _onlineLogistics.Tick(delta, _onlineDirector.Planeset, _onlineDirector);
         PollHumanParatroopReleases();
@@ -398,8 +399,15 @@ public sealed partial class NetworkServer
             string activeAc = _onlineLobbyPeers.TryGetValue(peerId, out OnlineLobbyPeer? lp)
                 ? lp.ActiveAircraftId
                 : string.Empty;
-            _onlineDirector.FinishSortie(peerId, SortieOutcomeKind.Aborted, landingAirfieldId: null, out OnlineSortieResultPacket debrief);
-            RecordOnlineLogbookSortie(peerId, activeAc, rtb: false, debrief.DurationSeconds);
+            bool intactInFlight = _players.TryGetValue(peerId, out ServerPlayer? activePlayer)
+                && !activePlayer.Sim.Destroyed && !activePlayer.Sim.Crashed
+                && activePlayer.Sim.Health > 0.0 && activePlayer.Sim.State.IsFinite;
+            SortieOutcomeKind endOutcome = intactInFlight ? SortieOutcomeKind.Rtb : SortieOutcomeKind.Aborted;
+            string? refundAirfield = intactInFlight && lp is not null && lp.ActiveAirfieldId.Length > 0
+                ? lp.ActiveAirfieldId
+                : null;
+            _onlineDirector.FinishSortie(peerId, endOutcome, landingAirfieldId: refundAirfield, out OnlineSortieResultPacket debrief);
+            RecordOnlineLogbookSortie(peerId, activeAc, rtb: intactInFlight, debrief.DurationSeconds);
             RemoveFlightPlayerKeepSession(peerId, out _);
             SendOnlineSortieResult(peerId, debrief);
             GD.Print(FormattableString.Invariant(

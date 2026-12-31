@@ -5,6 +5,7 @@ using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Replay;
+using IronSkies.FlightModel.World;
 using static IronSkies.Game.World.GlobeGeodesy;
 
 namespace IronSkies.Game.World;
@@ -309,7 +310,15 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
         return source.SurfaceAt(east, north);
     }
 
-    double IGroundSurface.HeightAt(double east, double north) => ContactAt(new Vec3(east, north, 0)).Point.Z;
+    // External callers (LearnedPilot / PolicyObservationBuilder / AiDamageResponse) call
+    // sim.GroundHeightAt(state.Position.X, state.Position.Y) after Publish() with theatre-local
+    // grid metres and expect terrain elevation in metres MSL. Route through _sourceGround
+    // (altitude-gated Mid when high above terrain) instead of ContactAt, which expects
+    // integration-local offsets around (0, 0) and returns local Z rather than MSL.
+    double IGroundSurface.HeightAt(double east, double north) =>
+        _sourceGround is IAltitudeAwareGroundSurface aware
+            ? aware.HeightAtForAltitude(east, north, PositionMsl.Height)
+            : _sourceGround.HeightAt(east, north);
 
     internal (double East, double North) IntegrationLocalToGrid(double localEast, double localNorth)
     {

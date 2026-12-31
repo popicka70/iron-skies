@@ -444,7 +444,8 @@ internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
         const double feather = 2_000;
         if (inset >= feather)
             return _normandy.HeightAt(east, north);
-        var p = AtGrid(east, north);
+        if (!TryUnproject(Meta.Origin.Easting + east, Meta.Origin.Northing + north, out Geodetic p))
+            return -10;
         double lon = p.Longitude / Degrees, lat = p.Latitude / Degrees;
         if (lon < _extent.West || lon > _extent.East || lat < _extent.South || lat > _extent.North)
             return -10;
