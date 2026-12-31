@@ -41,6 +41,11 @@ public static class WorldSurfaceWeatherModel
         double latitudeDeg,
         double freezingLevelMslM = double.NaN)
     {
+        if (double.IsFinite(latitudeDeg) && DeterministicMath.Abs(latitudeDeg) < 23.5)
+        {
+            return 4_850.0;
+        }
+
         double lat = double.IsFinite(latitudeDeg) ? Clamp(latitudeDeg, 25.0, 72.0) : 48.0;
         double doy = WrapDayOfYear(dayOfYear);
 

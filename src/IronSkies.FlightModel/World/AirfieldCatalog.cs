@@ -214,7 +214,7 @@ public static class AirfieldAvailability
 /// round-Earth WGS84 ECEF), mission-date availability filter, and zero-allocation
 /// surface/clear-zone query engine.
 /// </summary>
-public sealed class AirfieldCatalog
+public sealed partial class AirfieldCatalog
 {
     public const double DefaultEuropeOriginEasting = 691506.364;
     public const double DefaultEuropeOriginNorthing = 5455241.9;

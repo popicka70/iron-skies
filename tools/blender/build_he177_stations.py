@@ -1,4 +1,4 @@
-"""Procedural ADR-0015 3D non-pilot crew stations for Heinkel He 177 A-5 Greif (Spec 0182 / ADR-0055).
+"""Procedural ADR-0015 3D non-pilot crew stations for Heinkel He 177 A-5 Greif (Spec 0183 / ADR-0055).
 
 Copyright (c) Iron Skies contributors. All rights reserved.
 100% original procedural bmesh geometry & PBR materials (Protected ADR-0015,

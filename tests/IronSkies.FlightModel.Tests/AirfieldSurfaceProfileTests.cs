@@ -15,7 +15,9 @@ public sealed class AirfieldSurfaceProfileTests
     public void ShippedCatalogLoadsAllTwelveRegionalProfilesAndAllSurfaceTypes()
     {
         AirfieldProfileLibrary lib = LoadShipped();
-        Assert.Equal(12, lib.Profiles.Count);
+        Assert.Equal(14, lib.Profiles.Count);
+        Assert.Equal(AirfieldSurfaceType.SommerfeldTrack, lib.Resolve("solomons-1942").Surface);
+        Assert.Equal(AirfieldSurfaceType.CrushedLimestone, lib.Resolve("solomons-1942", profileOverride: "pacific-coral").Surface);
         Assert.Equal(AirfieldSurfaceType.SommerfeldTrack, lib.Resolve("normandy-1944").Surface);
         Assert.Equal(AirfieldSurfaceType.Concrete, lib.Resolve("normandy-1944", profileOverride: "raf-bomber-class-a").Surface);
         Assert.Equal(AirfieldSurfaceType.Tarmac, lib.Resolve("normandy-1944", profileOverride: "luftwaffe-fliegerhorst").Surface);

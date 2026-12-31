@@ -65,7 +65,7 @@ public class WeatherSchemaVersion3Tests
             files++;
         }
 
-        Assert.Equal(104, files); // 103 preset files (7 curated + 96 monthly) and the manifest.
+        Assert.Equal(106, files); // 105 preset files (9 curated incl. 2 Solomons + 96 monthly) and the manifest.
         Assert.True(layers > 500, $"Only {layers} layers compared.");
     }
 

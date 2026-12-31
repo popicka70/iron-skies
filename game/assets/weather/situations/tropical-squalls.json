@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "tropical-squalls",
+  "displayName": "Tropical rain squalls",
+  "group": "convection",
+  "clock": "front",
+  "months": [4, 4, 4, 3.5, 3, 3, 3, 3, 3, 3.5, 4, 4],
+  "zones": { "tropical_pacific": 5.0, "*": 0.0 },
+  "passageMin": [25, 75],
+  "frontSpeedKmh": [22, 38],
+  "windFactor": [1.0, 1.8],
+  "temperatureC": [-1, 2],
+  "freezingLevelM": [2800, 9000],
+  "steps": [
+    {
+      "at": -90, "visibilityKm": [20, 34], "storm": [0.10, 0.22], "rain": [0.06, 0.16], "turbulence": [0.20, 0.34],
+      "layers": [
+        {"type": "cumulus-mediocris", "cover": [0.35, 0.55], "baseM": [550, 800], "depthM": [900, 1600]},
+        {"type": "altocumulus", "cover": [0.20, 0.42], "baseM": [3800, 4800], "depthM": [350, 700]}
+      ]
+    },
+    {
+      "at": -15, "visibilityKm": [12, 22], "storm": [0.25, 0.42], "rain": [0.20, 0.42], "turbulence": [0.30, 0.46],
+      "layers": [
+        {"type": "cumulus-congestus", "cover": [0.46, 0.68], "baseM": [520, 780], "depthM": [3200, 4800]},
+        {"type": "cirrostratus", "cover": [0.30, 0.55], "baseM": [9800, 11200], "depthM": [900, 1800]}
+      ]
+    },
+    {
+      "at": 15, "visibilityKm": [7, 15], "storm": [0.38, 0.62], "rain": [0.44, 0.74], "turbulence": [0.38, 0.56],
+      "layers": [
+        {"type": "cumulus-congestus", "cover": [0.58, 0.80], "baseM": [500, 760], "depthM": [3800, 5400]},
+        {"type": "cirrostratus", "cover": [0.38, 0.62], "baseM": [9800, 11200], "depthM": [900, 1800]}
+      ]
+    },
+    {
+      "at": 65, "visibilityKm": [18, 32], "storm": [0.14, 0.30], "rain": [0.10, 0.24], "turbulence": [0.22, 0.36],
+      "layers": [
+        {"type": "cumulus-congestus", "cover": [0.34, 0.56], "baseM": [560, 840], "depthM": [2600, 4200]},
+        {"type": "cirrus", "cover": [0.25, 0.48], "baseM": [9800, 11400], "depthM": [800, 1600]}
+      ]
+    },
+    {
+      "at": 130, "visibilityKm": [22, 38], "storm": [0.06, 0.16], "turbulence": [0.14, 0.24],
+      "layers": [
+        {"type": "cumulus-mediocris", "cover": [0.28, 0.46], "baseM": [600, 860], "depthM": [700, 1300]},
+        {"type": "cirrus", "cover": [0.18, 0.38], "baseM": [9800, 11200], "depthM": [700, 1400]}
+      ]
+    }
+  ]
+}

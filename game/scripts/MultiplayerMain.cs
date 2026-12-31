@@ -341,14 +341,14 @@ public sealed partial class MultiplayerMain : Node3D
         LoadingScreen.Step(LocalizationService.Tr("loading.step.terrain"));
         if (_globe)
         {
-            catalog = GeodeticTerrain.Catalog.Load();
-            if (theatreId != TheatreCatalog.EuropeId || catalog is null)
+            catalog = GeodeticTerrain.Catalog.Load(theatreId);
+            if (!TheatreCatalog.SupportsGlobe(theatreId) || catalog is null)
             {
-                GD.PushError("Multiplayer --globe requires the Europe theatre and its geodetic terrain catalog.");
+                GD.PushError($"Multiplayer --globe requires an installed round-Earth theatre and its geodetic terrain catalog (got '{theatreId}').");
                 GetTree().Quit(2);
                 return;
             }
-            _map = _geographic = TheatreCatalog.LoadGlobeTerrain(catalog, out _geographicCollision,
+            _map = _geographic = TheatreCatalog.LoadGlobeTerrain(catalog, theatreId, out _geographicCollision,
                 out _terrainDirectory, out _terrainOsmPath);
             _renderOrigin.Globe = new GlobeRender(_map.Meta.Origin, showHorizon: false);
         }
@@ -359,8 +359,9 @@ public sealed partial class MultiplayerMain : Node3D
                 : TheatreCatalog.LoadTerrain(theatreId, out _terrainDirectory, out _terrainOsmPath);
         }
         _patchManager = _map as MountainPatchManager;
-        _riverData = RiverData.Load(
-            "res://assets/water/europe-rivers.json", _terrainOsmPath, _map);
+        _riverData = TheatreCatalog.IsGlobeNativeTheatre(theatreId)
+            ? new RiverData()
+            : RiverData.Load("res://assets/water/europe-rivers.json", _terrainOsmPath, _map);
         if (_riverData.Lines.Count > 0 || _riverData.Waterways is not null)
         {
             _map = new CarvedTerrain(_map, new RiverCarver(_riverData));

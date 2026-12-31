@@ -40,12 +40,20 @@ public sealed record StartLocationEntry(
 {
     public bool RequiresEurope => LayerId.Length > 0 || GlobeOnly;
 
+    public string RequiredTheatre =>
+        string.Equals(LayerId, StartLocationCatalog.SolomonsLayerId, StringComparison.OrdinalIgnoreCase)
+            ? StartLocationCatalog.SolomonsLayerId
+            : (RequiresEurope ? StartLocationCatalog.EuropeLayerId : "");
+
     public (double East, double North) ToLocalMeters(
         double originEasting = StartLocationCatalog.EuropeOriginEasting,
         double originNorthing = StartLocationCatalog.EuropeOriginNorthing)
     {
+        GlobeGeodesy.Projection projection = string.Equals(LayerId, StartLocationCatalog.SolomonsLayerId, StringComparison.OrdinalIgnoreCase)
+            ? GlobeGeodesy.SolomonsUtm57S
+            : GlobeGeodesy.EuropeUtm30N;
         GlobeGeodesy.Utm utm = GlobeGeodesy.Project(
-            GlobeGeodesy.Geodetic.FromDegrees(Latitude, Longitude));
+            GlobeGeodesy.Geodetic.FromDegrees(Latitude, Longitude), projection);
         return (utm.East - originEasting, utm.North - originNorthing);
     }
 }
@@ -60,6 +68,7 @@ public readonly record struct StartLocationAvailability(bool Available, string? 
 public static class StartLocationCatalog
 {
     public const string EuropeLayerId = "europe-1944";
+    public const string SolomonsLayerId = "solomons-1942";
     public const double EuropeOriginEasting = 691506.364;
     public const double EuropeOriginNorthing = 5455241.9;
     public const double FlatSquareHalfExtentMeters = 2_000_000.0;
@@ -193,6 +202,35 @@ public static class StartLocationCatalog
                     LayerId: "",
                     RegionId: "",
                     GlobeOnly: false,
+                    Tier: spec.Tier,
+                    AirfieldRegion: spec.Region,
+                    ActiveFrom: spec.ActiveFrom,
+                    ActiveTo: spec.ActiveTo);
+                continue;
+            }
+
+            if (AirfieldCatalog.IsPacificRegion(spec.Region))
+            {
+                AirfieldPlacementSpec solomonsResolved = AirfieldCatalog.ResolveForSolomons(spec);
+                (double solSpawnLat, double solSpawnLon) = AirfieldCatalog.LocalGridToGeodeticDegreesForCrs(
+                    solomonsResolved.SpawnEast,
+                    solomonsResolved.SpawnNorth,
+                    AirfieldCatalog.DefaultSolomonsOriginEasting,
+                    AirfieldCatalog.DefaultSolomonsOriginNorthing,
+                    AirfieldCatalog.SolomonsCrs);
+                entries[i] = new StartLocationEntry(
+                    spec.Id,
+                    spec.Name,
+                    spec.Country,
+                    StartLocationKind.Airfield,
+                    solSpawnLat,
+                    solSpawnLon,
+                    0.0,
+                    solomonsResolved.TrueHeadingDeg,
+                    Airborne: false,
+                    LayerId: SolomonsLayerId,
+                    RegionId: "",
+                    GlobeOnly: true,
                     Tier: spec.Tier,
                     AirfieldRegion: spec.Region,
                     ActiveFrom: spec.ActiveFrom,
@@ -352,6 +390,21 @@ public static class StartLocationCatalog
             return new StartLocationAvailability(true, null);
         }
 
+        if (string.Equals(entry.LayerId, SolomonsLayerId, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!isTerrainLayerInstalled(SolomonsLayerId))
+            {
+                return new StartLocationAvailability(false, "Solomon Islands terrain pack not installed");
+            }
+
+            if (entry.GlobeOnly && !isGeodeticInstalled)
+            {
+                return new StartLocationAvailability(false, "Solomon Islands geodetic terrain not installed");
+            }
+
+            return new StartLocationAvailability(true, null);
+        }
+
         if (!isTerrainLayerInstalled(EuropeLayerId))
         {
             return new StartLocationAvailability(false, "Europe terrain not installed");
@@ -387,6 +440,7 @@ public static class StartLocationCatalog
             if (entry.Kind == StartLocationKind.Mountain
                 && entry.LayerId.Length > 0
                 && !string.Equals(entry.LayerId, EuropeLayerId, StringComparison.Ordinal)
+                && !string.Equals(entry.LayerId, SolomonsLayerId, StringComparison.Ordinal)
                 && seen.Add(entry.LayerId))
             {
                 layers.Add(entry.LayerId);

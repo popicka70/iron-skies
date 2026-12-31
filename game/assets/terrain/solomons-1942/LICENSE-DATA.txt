@@ -1,0 +1,6 @@
+Solomon Islands, 1942 — Theatre Metadata & Open Geodata Attribution
+
+- Geoid Datum: NGA EGM2008 2.5' (us_nga_egm08_25.tif, Public Domain via PROJ-data)
+- Elevation: Copernicus DEM GLO-90 — © DLR e.V. 2010-2014 and © Airbus DS GmbH 2017-2021
+- Satellite Imagery: Contains modified Copernicus Sentinel data 2017-2025 (ESA S2MSI_L3__MCQ, mirrored by Taylor Geospatial Engine)
+- Tropical Forest Canopy: © ESA WorldCover project 2021 (CC BY 4.0) & © OpenStreetMap contributors (ODbL 1.0)

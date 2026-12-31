@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "tropical-island-buildup",
+  "displayName": "Humid dawn & island build-up",
+  "group": "convection",
+  "clock": "day",
+  "months": [3, 3, 3.5, 4, 4, 4, 4, 4, 4, 4, 3.5, 3],
+  "zones": { "tropical_pacific": 4.5, "*": 0.0 },
+  "windFactor": [0.5, 1.1],
+  "temperatureC": [-0.5, 2],
+  "freezingLevelM": [2800, 9000],
+  "steps": [
+    {
+      "at": 0.0, "visibilityKm": [16, 28], "turbulence": [0.06, 0.12],
+      "layers": [
+        {"type": "stratocumulus", "cover": [0.24, 0.44], "baseM": [480, 720], "depthM": [260, 520]},
+        {"type": "cirrus", "cover": [0.12, 0.28], "baseM": [9600, 11000], "depthM": [600, 1300]}
+      ]
+    },
+    {
+      "at": 0.35, "visibilityKm": [22, 38], "turbulence": [0.16, 0.28],
+      "layers": [
+        {"type": "cumulus-mediocris", "cover": [0.35, 0.56], "baseM": [580, 860], "depthM": [900, 1650]},
+        {"type": "altocumulus", "cover": [0.14, 0.32], "baseM": [3800, 4600], "depthM": [300, 600]}
+      ]
+    },
+    {
+      "at": 0.68, "visibilityKm": [14, 28], "storm": [0.22, 0.44], "rain": [0.16, 0.36], "turbulence": [0.28, 0.44],
+      "layers": [
+        {"type": "cumulus-congestus", "cover": [0.48, 0.70], "baseM": [560, 860], "depthM": [3400, 5000]},
+        {"type": "cirrus", "cover": [0.22, 0.44], "baseM": [9800, 11400], "depthM": [800, 1600]}
+      ]
+    },
+    {
+      "at": 1.15, "visibilityKm": [20, 34], "storm": [0.06, 0.16], "turbulence": [0.10, 0.18],
+      "layers": [
+        {"type": "altocumulus", "cover": [0.28, 0.50], "baseM": [3600, 4500], "depthM": [320, 650]},
+        {"type": "cirrostratus", "cover": [0.24, 0.46], "baseM": [9800, 11200], "depthM": [800, 1700]}
+      ]
+    }
+  ]
+}

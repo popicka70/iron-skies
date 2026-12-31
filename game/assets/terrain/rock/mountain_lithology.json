@@ -287,6 +287,28 @@
       "treelineElevMeters": 1200.0,
       "krummholzSpanMeters": 200.0,
       "screeBoost": 1.32
+    },
+    {
+      "id": "solomons-volcanic",
+      "crs": "EPSG:32757",
+      "priority": 10,
+      "centerLon": 158.50,
+      "centerLat": -8.50,
+      "radiusEastKm": 560.0,
+      "radiusNorthKm": 460.0,
+      "rotationDeg": -32.0,
+      "innerFalloffFraction": 0.78,
+      "baseAlbedoSrgb": [0.21, 0.24, 0.20],
+      "creviceAlbedoSrgb": [0.075, 0.095, 0.075],
+      "screeAlbedoSrgb": [0.28, 0.29, 0.26],
+      "archetypeWeights": [0.08, 0.00, 0.92, 0.00],
+      "strataStrength": 0.08,
+      "strataDip": 0.14,
+      "waterStreakIntensity": 0.88,
+      "snowShedAngleDeg": 44.0,
+      "treelineElevMeters": 3400.0,
+      "krummholzSpanMeters": 160.0,
+      "screeBoost": 0.65
     }
   ]
 }

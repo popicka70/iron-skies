@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "equatorial-monsoon",
+  "displayName": "Pacific monsoon & towering storms",
+  "group": "convection",
+  "clock": "front",
+  "months": [5, 5, 4.5, 3, 2, 1.5, 1.5, 1.5, 2, 3, 4, 5],
+  "zones": { "tropical_pacific": 5.0, "*": 0.0 },
+  "passageMin": [25, 80],
+  "frontSpeedKmh": [18, 32],
+  "windFactor": [1.2, 2.1],
+  "temperatureC": [-1, 1.5],
+  "freezingLevelM": [2800, 9000],
+  "steps": [
+    {
+      "at": -95, "visibilityKm": [12, 22], "storm": [0.35, 0.55], "rain": [0.28, 0.52], "turbulence": [0.32, 0.48],
+      "layers": [
+        {"type": "cumulus-congestus", "cover": [0.62, 0.82], "baseM": [520, 780], "depthM": [3800, 5400]},
+        {"type": "altostratus", "cover": [0.45, 0.72], "baseM": [4400, 5600], "depthM": [1200, 2200]},
+        {"type": "cirrostratus", "cover": [0.50, 0.78], "baseM": [10000, 11500], "depthM": [1000, 2000]}
+      ]
+    },
+    {
+      "at": 10, "visibilityKm": [5, 11], "storm": [0.65, 0.88], "rain": [0.58, 0.86], "turbulence": [0.50, 0.72],
+      "layers": [
+        {"type": "cumulonimbus", "cover": [0.68, 0.88], "baseM": [480, 720], "depthM": [6800, 9200]},
+        {"type": "altostratus", "cover": [0.60, 0.84], "baseM": [4600, 5800], "depthM": [1400, 2400]},
+        {"type": "cirrostratus", "cover": [0.65, 0.88], "baseM": [10200, 11600], "depthM": [1100, 2100]}
+      ]
+    },
+    {
+      "at": 75, "visibilityKm": [9, 18], "storm": [0.42, 0.68], "rain": [0.34, 0.62], "turbulence": [0.36, 0.54],
+      "layers": [
+        {"type": "cumulonimbus", "cover": [0.50, 0.74], "baseM": [520, 780], "depthM": [6200, 8600]},
+        {"type": "cirrostratus", "cover": [0.52, 0.78], "baseM": [10000, 11500], "depthM": [1000, 1900]}
+      ]
+    },
+    {
+      "at": 145, "visibilityKm": [14, 24], "storm": [0.22, 0.42], "rain": [0.16, 0.34], "turbulence": [0.24, 0.38],
+      "layers": [
+        {"type": "cumulus-congestus", "cover": [0.44, 0.66], "baseM": [560, 840], "depthM": [3200, 4600]},
+        {"type": "cirrus", "cover": [0.35, 0.60], "baseM": [10000, 11400], "depthM": [800, 1600]}
+      ]
+    }
+  ]
+}

@@ -48,7 +48,7 @@ gate = true
 bars = ["Inner *"]
 not_a_support = ["*shadow*"]
 
-# Measured cockpit stations of the Heinkel He 177 A-5 Greif (x right, y forward, z up, metres; Spec 0182).
+# Measured cockpit stations of the Heinkel He 177 A-5 Greif (x right, y forward, z up, metres; Spec 0183).
 # Sources: He 177 A-5 Flugzeug-Handbuch / RAE TS439 cockpit layout & standard Luftwaffe 80/100 mm bezels.
 [layout]
 item = [

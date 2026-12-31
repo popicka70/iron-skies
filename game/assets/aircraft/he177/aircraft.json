@@ -1,7 +1,7 @@
 {
   "id": "he177",
   "displayName": "Heinkel He 177 A-5 Greif",
-  "notes": "Luftwaffe 4-engine coupled (2x Daimler-Benz DB 610A/B) heavy bomber data set (Spec 0182). Published geometry (span 31.44 m, length 22.00 m, wing area 100.0 m2, AR 9.88, empty 16,800 kg + 1,600 kg fixed crew/ammo = 18,400 kg operating empty, 7,400 kg internal fuel across 6 self-sealing wing/fuselage tanks -> 25,800 kg clean combat weight, up to 31,800 kg MTOW with 6,000 kg internal bomb load). Counter-rotating DB 610A (port CCW) and DB 610B (starboard CW) coupled V24 powerplants driving 4.50 m 4-blade VDM propellers, 4-wheel split twin-strut main undercarriage, Fowler flaps, and 6 defensive stations; see validation.md.",
+  "notes": "Luftwaffe 4-engine coupled (2x Daimler-Benz DB 610A/B) heavy bomber data set (Spec 0183). Published geometry (span 31.44 m, length 22.00 m, wing area 100.0 m2, AR 9.88, empty 16,800 kg + 1,600 kg fixed crew/ammo = 18,400 kg operating empty, 7,400 kg internal fuel across 6 self-sealing wing/fuselage tanks -> 25,800 kg clean combat weight, up to 31,800 kg MTOW with 6,000 kg internal bomb load). Counter-rotating DB 610A (port CCW) and DB 610B (starboard CW) coupled V24 powerplants driving 4.50 m 4-blade VDM propellers, 4-wheel split twin-strut main undercarriage, Fowler flaps, and 6 defensive stations; see validation.md.",
   "takeoff": {
     "rotateSpeedMs": 50.0
   },

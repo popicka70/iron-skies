@@ -17,10 +17,12 @@ namespace IronSkies.Game.World;
 public static class WeatherPresetHelper
 {
     public const string EuropeTheatreId = "europe-1944";
+    public const string SolomonsTheatreId = "solomons-1942";
     public const int DefaultContinentalMonth = 6; // June (1944)
 
     public static bool IsContinentalTheatre(string? theatreId) =>
-        string.Equals(theatreId?.Trim(), EuropeTheatreId, StringComparison.OrdinalIgnoreCase);
+        string.Equals(theatreId?.Trim(), EuropeTheatreId, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(theatreId?.Trim(), SolomonsTheatreId, StringComparison.OrdinalIgnoreCase);
 
     public static bool IsContinentalPreset(WeatherPreset preset)
     {

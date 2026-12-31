@@ -1,4 +1,4 @@
-# 0182 — Heinkel He 177 A-5 Greif & Mitsubishi A6M2 Model 21 Zero
+# 0183 — Heinkel He 177 A-5 Greif & Mitsubishi A6M2 Model 21 Zero
 
 **Status:** done
 **Updated:** 2026-12-31
@@ -25,7 +25,7 @@ Add two iconic World War II aircraft to Iron Skies at full Tier A fleet fidelity
 
 ## Plan
 
-1. [x] Complete forensic provenance vetting, historical web research (`docs/research/he177-and-a6m2-zero.md`), and register Spec 0182 and donor records in `art/reference-models/README.md`.
+1. [x] Complete forensic provenance vetting, historical web research (`docs/research/he177-and-a6m2-zero.md`), and register Spec 0183 and donor records in `art/reference-models/README.md`.
 2. [x] Build `a6m2` exterior (`tools/blender/build_a6m2.py`, `build_a6m2_skin.py`), LOD0–2, impostor, `gear.json`, `side_profile.toml`, `damage.json`, `bombing.json`, `loadouts.json`, `aircraft.json`, `aero.csv`, `validation.md`, and hero 3D cockpit (`build_a6m2_cockpit.py`, `cockpit_geometry.toml`).
 3. [x] Build `he177` exterior (`tools/blender/build_he177.py`, `build_he177_skin.py`), LOD0–2, impostor, `gear.json`, `side_profile.toml`, `damage.json`, `bombing.json`, `gunners.json`, `crew.json`, `loadouts.json`, `aircraft.json`, `aero.csv`, `validation.md`, hero 3D cockpit (`build_he177_cockpit.py`, `cockpit_geometry.toml`), and 3D crew/gunner stations (`build_he177_stations.py`).
 4. [x] Wire IJN nationality/ballistics/stores/markings + both aircraft across all C# runtime registries, kinematics, audio, materials, modular 3-layer liveries (54/54 fleet), export presets, Python audit lists, and C# data/fleet unit tests (`A6m2DataTests.cs`, `He177DataTests.cs`).
@@ -40,5 +40,5 @@ Add two iconic World War II aircraft to Iron Skies at full Tier A fleet fidelity
 
 ## Changelog
 
-- 2026-12-31 — Created Spec 0182 after forensic vetting and owner approval of CC0 `mgg8` He 177 A-5 Greif + CC BY 4.0 `SavinienBerault` A6M2 Model 21 Zero.
+- 2026-12-31 — Created Spec 0183 after forensic vetting and owner approval of CC0 `mgg8` He 177 A-5 Greif + CC BY 4.0 `SavinienBerault` A6M2 Model 21 Zero.
 - 2026-12-31 — Completed full Tier A implementation of both aircraft (`a6m2` and `he177`, 54-aircraft fleet), IJN nationality/ballistics/stores/Hinomaru modular liveries, 0-defect hero cockpits, 7-station He 177 crew interior, verified takeoff goldens, Gallery snapshots, and all automated gates.

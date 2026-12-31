@@ -147,6 +147,22 @@ public sealed record AirfieldSurfaceProfile(
         PaintedCentreline: false,
         ThresholdMarkers: true);
 
+    public static readonly AirfieldSurfaceProfile PacificCoral = new(
+        "pacific-coral",
+        "Pacific Island Crushed Coral Strip (Seabees / Forward Coral Airfield)",
+        AirfieldSurfaceType.CrushedLimestone,
+        AirfieldSurfaceType.SommerfeldTrack,
+        PaintedCentreline: false,
+        ThresholdMarkers: true);
+
+    public static readonly AirfieldSurfaceProfile PacificPsp = new(
+        "pacific-psp",
+        "Pacific Island Marston Mat PSP Strip (Henderson Field / Torokina)",
+        AirfieldSurfaceType.SommerfeldTrack,
+        AirfieldSurfaceType.CrushedLimestone,
+        PaintedCentreline: false,
+        ThresholdMarkers: true);
+
     public static readonly AirfieldSurfaceProfile DesertSandDefault = new(
         "desert-sand",
         "Graded Desert Hardpan / Sand Strip",
@@ -321,12 +337,15 @@ public sealed class AirfieldProfileLibrary
             AirfieldSurfaceProfile.NordicForestStrip,
             AirfieldSurfaceProfile.AlpineValleyBase,
             AirfieldSurfaceProfile.WinterSnowStrip,
+            AirfieldSurfaceProfile.PacificCoral,
+            AirfieldSurfaceProfile.PacificPsp,
         },
         new Dictionary<string, string>
         {
             ["normandy-1944"] = AirfieldSurfaceProfile.NormandyAlg.Id,
             ["france-northwest-1944"] = AirfieldSurfaceProfile.NormandyAlg.Id,
             ["europe-1944"] = AirfieldSurfaceProfile.NormandyAlg.Id,
+            ["solomons-1942"] = AirfieldSurfaceProfile.PacificPsp.Id,
         },
         AirfieldSurfaceProfile.NormandyAlg.Id);
 

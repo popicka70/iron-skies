@@ -3091,6 +3091,156 @@
       "lon": 7.766,
       "elevM": 15,
       "priority": 6
+    },
+    {
+      "id": "henderson-field",
+      "name": "Henderson Field",
+      "region": "Solomon Islands",
+      "kind": "battlefield",
+      "lat": -9.428,
+      "lon": 160.055,
+      "elevM": 9,
+      "priority": 10
+    },
+    {
+      "id": "lunga-point",
+      "name": "Lunga Point",
+      "region": "Solomon Islands",
+      "kind": "town",
+      "lat": -9.405,
+      "lon": 160.032,
+      "elevM": 5,
+      "priority": 9
+    },
+    {
+      "id": "tulagi",
+      "name": "Tulagi",
+      "region": "Solomon Islands",
+      "kind": "port",
+      "lat": -9.103,
+      "lon": 160.15,
+      "elevM": 15,
+      "priority": 9
+    },
+    {
+      "id": "savo-island",
+      "name": "Savo Island",
+      "region": "Solomon Islands",
+      "kind": "battlefield",
+      "lat": -9.133,
+      "lon": 159.818,
+      "elevM": 485,
+      "priority": 9
+    },
+    {
+      "id": "cape-esperance",
+      "name": "Cape Esperance",
+      "region": "Solomon Islands",
+      "kind": "battlefield",
+      "lat": -9.26,
+      "lon": 159.71,
+      "elevM": 20,
+      "priority": 8
+    },
+    {
+      "id": "tassafaronga",
+      "name": "Tassafaronga",
+      "region": "Solomon Islands",
+      "kind": "battlefield",
+      "lat": -9.372,
+      "lon": 159.865,
+      "elevM": 10,
+      "priority": 8
+    },
+    {
+      "id": "mt-popomanaseu",
+      "name": "Mt Popomanaseu",
+      "region": "Solomon Islands",
+      "kind": "peak",
+      "lat": -9.703,
+      "lon": 160.062,
+      "elevM": 2335,
+      "priority": 8
+    },
+    {
+      "id": "banika-russell",
+      "name": "Banika (Russell Is.)",
+      "region": "Solomon Islands",
+      "kind": "port",
+      "lat": -9.076,
+      "lon": 159.222,
+      "elevM": 12,
+      "priority": 8
+    },
+    {
+      "id": "munda-point",
+      "name": "Munda Point",
+      "region": "Solomon Islands",
+      "kind": "battlefield",
+      "lat": -8.328,
+      "lon": 157.263,
+      "elevM": 6,
+      "priority": 10
+    },
+    {
+      "id": "kolombangara",
+      "name": "Kolombangara",
+      "region": "Solomon Islands",
+      "kind": "peak",
+      "lat": -7.968,
+      "lon": 157.07,
+      "elevM": 1768,
+      "priority": 9
+    },
+    {
+      "id": "vella-lavella",
+      "name": "Vella Lavella",
+      "region": "Solomon Islands",
+      "kind": "town",
+      "lat": -7.75,
+      "lon": 156.65,
+      "elevM": 50,
+      "priority": 8
+    },
+    {
+      "id": "shortland-faisi",
+      "name": "Shortland Harbour",
+      "region": "Solomon Islands",
+      "kind": "port",
+      "lat": -7.08,
+      "lon": 155.86,
+      "elevM": 10,
+      "priority": 8
+    },
+    {
+      "id": "kahili-buin",
+      "name": "Kahili (Buin)",
+      "region": "Solomon Islands",
+      "kind": "battlefield",
+      "lat": -6.752,
+      "lon": 155.704,
+      "elevM": 30,
+      "priority": 9
+    },
+    {
+      "id": "torokina",
+      "name": "Torokina",
+      "region": "Solomon Islands",
+      "kind": "battlefield",
+      "lat": -6.225,
+      "lon": 155.042,
+      "elevM": 10,
+      "priority": 9
+    },
+    {
+      "id": "buka",
+      "name": "Buka",
+      "region": "Solomon Islands",
+      "kind": "port",
+      "lat": -5.422,
+      "lon": 154.673,
+      "elevM": 10,
+      "priority": 8
     }
   ]
 }

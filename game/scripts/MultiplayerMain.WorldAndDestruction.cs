@@ -201,13 +201,14 @@ public sealed partial class MultiplayerMain : Node3D
                 environment.FogSkyAffect);
         }
         _worldRoot.AddChild(_terrain);
+        bool isGlobeNative = TheatreCatalog.IsGlobeNativeTheatre(_map.Meta.Id);
         _structures = new StructureStreamer
         {
             Name = "Structures",
             Globe = _renderOrigin.Globe,
         };
         _structures.SetGroundMaskCache(_terrain.GroundMaskCache);
-        if (!HasFlag("--no-structures"))
+        if (!HasFlag("--no-structures") && !isGlobeNative)
         {
             _structures.Build(_map);
         }
@@ -244,13 +245,14 @@ public sealed partial class MultiplayerMain : Node3D
         _worldRoot.AddChild(_damHydrologyRenderer);
         _osm = new OsmDetail
         {
-            SkipBuildings = _structures.IsEnabled,
-            SkipRoads = _structures.HasNetwork,
-            SkipWoods = _globe,
+            SkipBuildings = _structures.IsEnabled || isGlobeNative,
+            SkipRoads = _structures.HasNetwork || isGlobeNative,
+            SkipWoods = _globe || isGlobeNative,
             Globe = _renderOrigin.Globe,
         };
         LoadingScreen.Step(LocalizationService.Tr("loading.step.roads"));
-        _osm.Build(_map, _terrainOsmPath);
+        if (!isGlobeNative)
+            _osm.Build(_map, _terrainOsmPath);
         _worldRoot.AddChild(_osm);
         AirfieldProfileLibrary airfieldProfileLibrary = Airfield.LoadProfileLibrary();
         if (_globe)

@@ -1,5 +1,5 @@
 {
-  "notes": "Heinkel He 177 A-5 Greif defensive gun mounts (Spec 0182; He 177 A-5 Flugzeug-Handbuch / RAE TS439). Body frame +X forward, +Y right, +Z down, origin at CoG (27% MAC). Standard A-5 6-station armament: A-Stand glazed nose 1x 7.92 mm MG 81J (1,000 rds), C1-Stand forward Bola 1x 20 mm MG 151/20 (300 rds), C2-Stand rear Bola 1x twin 7.92 mm MG 81Z (1,000 rpg / 2,000 total), B1-Stand remote FDL 131Z twin 13 mm MG 131 (750 rpg / 1,500 total, powered 360 deg), B2-Stand manned hydraulic HDL 131 single 13 mm MG 131 (1,000 rds, powered 360 deg), and Heckstand glazed tail turret 1x 20 mm MG 151/20 (300 rds).",
+  "notes": "Heinkel He 177 A-5 Greif defensive gun mounts (Spec 0183; He 177 A-5 Flugzeug-Handbuch / RAE TS439). Body frame +X forward, +Y right, +Z down, origin at CoG (27% MAC). Standard A-5 6-station armament: A-Stand glazed nose 1x 7.92 mm MG 81J (1,000 rds), C1-Stand forward Bola 1x 20 mm MG 151/20 (300 rds), C2-Stand rear Bola 1x twin 7.92 mm MG 81Z (1,000 rpg / 2,000 total), B1-Stand remote FDL 131Z twin 13 mm MG 131 (750 rpg / 1,500 total, powered 360 deg), B2-Stand manned hydraulic HDL 131 single 13 mm MG 131 (1,000 rds, powered 360 deg), and Heckstand glazed tail turret 1x 20 mm MG 151/20 (300 rds).",
   "mounts": [
     {
       "name": "nose",

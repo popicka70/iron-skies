@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build Heinkel He 177 A-5 Greif hero 3D cockpit (`he177_cockpit.glb`, Spec 0182).
+"""Build Heinkel He 177 A-5 Greif hero 3D cockpit (`he177_cockpit.glb`, Spec 0183).
 
 Authentic Luftwaffe heavy-bomber stepless glazed-nose flight deck conforming directly
 to `he177_lod0.glb` exterior BVHs (`FuselageFront`, `FuselageCenter`, `Canopy`):

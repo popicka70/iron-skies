@@ -134,10 +134,15 @@ public sealed partial class NetworkServer
             _lwEntityScheduler.SetTrainCarCountLookup(_lwCachedTrainCarLookup);
             _lwCachedEntitySink = SendEntityPacketToSlot;
 
+            bool isGlobeNative = GlobeGeodesy.ActiveProjection != GlobeGeodesy.EuropeUtm30N;
             if (!DisableAaa)
             {
                 var activeSites = new List<AaaSiteSpec>();
                 catalogs.Aaa.GetActiveSites(date, activeSites);
+                if (isGlobeNative)
+                {
+                    activeSites.RemoveAll(s => s.ExactLocalEast.HasValue || !GlobeGeodesy.IsWithinProjection(s.Latitude, s.Longitude));
+                }
                 var siteOrigins = new List<Vec3>(activeSites.Count + 64);
                 for (int i = 0; i < activeSites.Count; i++)
                 {
@@ -185,6 +190,7 @@ public sealed partial class NetworkServer
 
             var activeFacilities = new List<StrategicFacilitySpec>();
             catalogs.StrategicFacilities.GetActiveFacilities(date, activeFacilities);
+            activeFacilities.RemoveAll(f => !GlobeGeodesy.IsWithinProjection(f.Latitude, f.Longitude));
             _lwFacilities = activeFacilities.ToArray();
             _lwFacilityOrigins = new Vec3[_lwFacilities.Length];
             for (int i = 0; i < _lwFacilities.Length; i++)

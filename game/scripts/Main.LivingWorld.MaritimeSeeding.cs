@@ -143,7 +143,8 @@ public partial class Main : Node3D
     /// </summary>
     internal void EnsureLivingWorldMaritimeSeeded(double focusEastM, double focusNorthM)
     {
-        if (_trafficDirector is null || _lwCatalogs is null || GameSettings.TrafficDensity == TrafficDensityPreset.Off)
+        if (_trafficDirector is null || _lwCatalogs is null || GameSettings.TrafficDensity == TrafficDensityPreset.Off
+            || TheatreCatalog.IsGlobeNativeTheatre(TheatreCatalog.Resolve(_theatreRequest)))
         {
             return;
         }

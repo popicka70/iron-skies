@@ -78,8 +78,22 @@ public partial class Main : Node3D
             }
             else if (_spawnSet)
             {
-                (_ephemerisLatitudeDeg, _ephemerisLongitudeDeg) =
-                    AirfieldCatalog.LocalGridToGeodeticDegrees(_spawnEast, _spawnNorth);
+                string activeTheatre = TheatreCatalog.Resolve(_theatreRequest);
+                if (TheatreCatalog.IsGlobeNativeTheatre(activeTheatre))
+                {
+                    (_ephemerisLatitudeDeg, _ephemerisLongitudeDeg) =
+                        AirfieldCatalog.LocalGridToGeodeticDegreesForCrs(
+                            _spawnEast,
+                            _spawnNorth,
+                            AirfieldCatalog.DefaultSolomonsOriginEasting,
+                            AirfieldCatalog.DefaultSolomonsOriginNorthing,
+                            AirfieldCatalog.SolomonsCrs);
+                }
+                else
+                {
+                    (_ephemerisLatitudeDeg, _ephemerisLongitudeDeg) =
+                        AirfieldCatalog.LocalGridToGeodeticDegrees(_spawnEast, _spawnNorth);
+                }
             }
             else if (TheatreCatalog.FindStartLocation(_startLocationId) is { } startEntry)
             {
@@ -486,21 +500,25 @@ public partial class Main : Node3D
         LoadingScreen.Step(LocalizationService.Tr("loading.step.terrain"));
         string directory, osmPath;
         GeodeticTerrain? geographic = null, geographicCollision = null;
-        if (_globe && GeodeticTerrain.Catalog.Load() is { } catalog)
-            _heightmap = geographic = TheatreCatalog.LoadGlobeTerrain(catalog, out geographicCollision,
+        if (_globe && GeodeticTerrain.Catalog.Load(theatreId) is { } catalog)
+            _heightmap = geographic = TheatreCatalog.LoadGlobeTerrain(catalog, theatreId, out geographicCollision,
                 out directory, out osmPath);
         else
             _heightmap = TheatreCatalog.LoadTerrain(theatreId, out directory, out osmPath);
         _patchManager = _heightmap as MountainPatchManager;
         MissionDate? missionDate = ResolveMissionDate();
-        AirfieldCatalog airfieldCatalog = Airfield.LoadCatalog().FilterForDate(missionDate);
+        AirfieldCatalog airfieldCatalog = Airfield.LoadCatalog()
+            .FilterForTheatre(theatreId)
+            .FilterForDate(missionDate);
         AirfieldPlacementSpec[] resolvedAirfields = FilterAirfieldsForTerrain(
-            airfieldCatalog.ResolveAll(_heightmap.Meta.Origin.Easting, _heightmap.Meta.Origin.Northing),
+            airfieldCatalog.ResolveAllForTheatre(
+                theatreId, _heightmap.Meta.Origin.Easting, _heightmap.Meta.Origin.Northing, _heightmap.Meta.Crs),
             _heightmap.HalfExtent,
             _globe);
         Airfield.RegisterCatalog(resolvedAirfields, airfieldCatalog);
-        RiverData riverData = RiverData.Load(
-            "res://assets/water/europe-rivers.json", osmPath, _heightmap);
+        RiverData riverData = TheatreCatalog.IsGlobeNativeTheatre(theatreId)
+            ? new RiverData()
+            : RiverData.Load("res://assets/water/europe-rivers.json", osmPath, _heightmap);
         _riverData = riverData;
         _terrainDirectory = directory;
         if (riverData.Lines.Count > 0 || riverData.Waterways is not null)
@@ -535,7 +553,7 @@ public partial class Main : Node3D
             _ground = new AirfieldSurface(CarvedTerrain.GroundSurface(collision, waterMask), resolvedAirfields);
             airfieldTerrain = collision;
             _renderOrigin.Globe = new GlobeRender(_heightmap.Meta.Origin, HasUserFlag("--globe-horizon"));
-            GD.Print($"[globe] {(geographic is null ? "no geodetic catalog, using legacy rasters" : "paged geographic rasters")}; EGM2008 payload {GlobeDatum.PayloadHash}");
+            GD.Print($"[globe] {(geographic is null ? "no geodetic catalog, using legacy rasters" : "paged geographic rasters")}; EGM2008 payload {GlobeRender.Datum.DatumHash}");
         }
         // All static world geometry shares one parent. A floating-origin rebase
         // moves this node instead of touching every mesh or instance.
@@ -586,7 +604,8 @@ public partial class Main : Node3D
             Globe = _renderOrigin.Globe,
             MeasureCells = _globeProfileFrames is not null,
         };
-        bool structuresEnabled = !HasUserFlag("--no-structures");
+        bool isGlobeNative = TheatreCatalog.IsGlobeNativeTheatre(theatreId);
+        bool structuresEnabled = !HasUserFlag("--no-structures") && !isGlobeNative;
         LoadingScreen.Step(LocalizationService.Tr("loading.step.structures"));
         _structures.SetGroundMaskCache(_terrain.GroundMaskCache);
         if (structuresEnabled)
@@ -635,20 +654,23 @@ public partial class Main : Node3D
             _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
         _osm = new OsmDetail
         {
-            SkipBuildings = _structures.IsEnabled,
-            SkipRoads = _structures.HasNetwork,
-            SkipWoods = _globe,
+            SkipBuildings = _structures.IsEnabled || isGlobeNative,
+            SkipRoads = _structures.HasNetwork || isGlobeNative,
+            SkipWoods = _globe || isGlobeNative,
             Globe = _renderOrigin.Globe,
         };
-        if (_globe)
+        if (_globe && !isGlobeNative)
             _worldRoot.AddChild(_osm);
         LoadingScreen.Step(LocalizationService.Tr("loading.step.roads"));
-        _osm.Build(_heightmap, osmPath);
+        if (!isGlobeNative)
+            _osm.Build(_heightmap, osmPath);
 
         // Forests (spec 0017) own the trees when a bundle is installed; the legacy
         // OSM cone scatter stays for theatres without one.
         _forests = new ForestStreamer { Name = "Forests", Globe = _renderOrigin.Globe };
-        _forests.SetSeason(_season);
+        _forests.SetSeason(string.Equals(theatreId, TheatreCatalog.SolomonsId, StringComparison.OrdinalIgnoreCase)
+            ? ForestSeason.Summer
+            : _season);
         _forests.SetWind(
             _weatherPreset.SurfaceWindSpeedMs,
             _weatherPreset.SurfaceWindDirectionDeg,

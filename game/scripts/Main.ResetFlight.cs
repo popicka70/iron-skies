@@ -388,15 +388,16 @@ public partial class Main : Node3D
 
         if (startLocation is { RequiresEurope: true } && normalStartEligible)
         {
-            bool europeLoaded = _theatreRequest == TheatreCatalog.EuropeId
+            string requiredTheatre = startLocation.RequiredTheatre;
+            bool theatreLoaded = string.Equals(_theatreRequest, requiredTheatre, StringComparison.OrdinalIgnoreCase)
                 && (_patchManager is not null || _globe);
             bool patchOk = startLocation.LayerId.Length == 0
-                || startLocation.LayerId == TheatreCatalog.EuropeId
+                || string.Equals(startLocation.LayerId, requiredTheatre, StringComparison.OrdinalIgnoreCase)
                 || _globe
                 || (_patchManager is not null && _patchManager.TryGetPatch(startLocation.LayerId, out _));
-            if (!europeLoaded)
+            if (!theatreLoaded)
             {
-                startSkipReason = $"requires the {TheatreCatalog.EuropeId} theatre";
+                startSkipReason = $"requires the {requiredTheatre} theatre";
             }
             else if (startLocation.GlobeOnly && !_globe)
             {

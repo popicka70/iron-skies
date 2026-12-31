@@ -361,7 +361,7 @@ packages.
 | `game/assets/aircraft/pe2/model/pe2_stations.glb`, `tools/blender/build_pe2_stations.py` | Spec 0011 W3-06 / Spec 0095 Petlyakov Pe-2FT non-pilot crew stations interior GLB (688.0 KB, 13,430 tris, 4 defensive stations: FT dorsal 12.7 mm UBT semi-turret, MV-2/LU ventral 12.7 mm UBT hatch bay, port/starboard oval waist 7.62 mm ShKAS bays) and parametric builder | Protected (ADR-0015) | 100% original in-house procedural Blender geometry & colour-only PBR (`LICENSE-ASSETS.md`, `tools/blender/LICENSE`, `game/assets/aircraft/pe2/LICENSE`); zero third-party meshes or imagery |
 | `game/assets/aircraft/tu2/model/tu2_stations.glb`, `tools/blender/build_tu2_stations.py` | Spec 0118 / Spec 0095 Tupolev Tu-2S non-pilot crew stations interior GLB (595.6 KB, 11,990 tris, 3 defensive 12.7 mm UBT stations: `dorsal_fwd` navigator-gunner behind pilot canopy, `dorsal_aft` VUB-2M radio-operator dorsal hatch, `ventral` LU-68 belly hatch) and parametric builder | Protected (ADR-0015) | 100% original in-house procedural Blender geometry & colour-only PBR (`LICENSE-ASSETS.md`, `tools/blender/LICENSE`, `game/assets/aircraft/tu2/LICENSE`); zero third-party meshes or imagery |
 | `game/assets/aircraft/il4/model/il4_stations.glb`, `tools/blender/build_il4_stations.py` | Spec 0118 / Spec 0095 Ilyushin Il-4 (DB-3F) non-pilot crew stations interior GLB (663.7 KB, 13,390 tris, 4 stations: glazed-nose prone OPB-1R bombardier, glazed nose 7.62 mm ShKAS ball mount, dorsal UTK-1 turret 12.7 mm UBT, ventral LU belly hatch 7.62 mm ShKAS) and parametric builder | Protected (ADR-0015) | 100% original in-house procedural Blender geometry & colour-only PBR (`LICENSE-ASSETS.md`, `tools/blender/LICENSE`, `game/assets/aircraft/il4/LICENSE`); zero third-party meshes or imagery |
-| `game/assets/aircraft/he177/model/he177_stations.glb`, `tools/blender/build_he177_stations.py` | Spec 0182 / Spec 0095 Heinkel He 177 A-5 Greif non-pilot crew stations interior GLB (941.9 KB, 18,630 tris, 7 stations: Lotfe 7H glazed-nose bombardier, A-Stand MG 81J nose, C1-Stand MG 151/20 Bola front, C2-Stand twin MG 81Z Bola aft, B1-Stand remote FDL 131Z twin 13 mm dorsal, B2-Stand manned HDL 131 13 mm aft dorsal, Heckstand MG 151/20 tail) and parametric builder | Protected (ADR-0015) | 100% original in-house procedural Blender geometry & colour-only PBR (`LICENSE-ASSETS.md`, `tools/blender/LICENSE`, `game/assets/aircraft/he177/LICENSE`); zero third-party meshes or imagery |
+| `game/assets/aircraft/he177/model/he177_stations.glb`, `tools/blender/build_he177_stations.py` | Spec 0183 / Spec 0095 Heinkel He 177 A-5 Greif non-pilot crew stations interior GLB (941.9 KB, 18,630 tris, 7 stations: Lotfe 7H glazed-nose bombardier, A-Stand MG 81J nose, C1-Stand MG 151/20 Bola front, C2-Stand twin MG 81Z Bola aft, B1-Stand remote FDL 131Z twin 13 mm dorsal, B2-Stand manned HDL 131 13 mm aft dorsal, Heckstand MG 151/20 tail) and parametric builder | Protected (ADR-0015) | 100% original in-house procedural Blender geometry & colour-only PBR (`LICENSE-ASSETS.md`, `tools/blender/LICENSE`, `game/assets/aircraft/he177/LICENSE`); zero third-party meshes or imagery |
 | `tools/textures/gen_*_textures.py` | per-aircraft camo/ORM/normal/wear generators | Protected like their output (`tools/textures/LICENSE`) | generators of a specific asset |
 | `tools/textures/texture_common.py`, `curvature_from_normal.py`, `weather_albedo.py` | shared texture helpers | MIT | generic code |
 
@@ -450,6 +450,12 @@ The crop is 1,199,683 bytes gzip-compressed, SHA-256
 (uncompressed encoded payload:
 `8f9e8d8ffefaf67e6d7f9a18bb9ffb0e4f509c0c150a7cc09881021cc4e7f674`).
 Rebuild with `python3 tools/build_globe_geoid.py /path/to/us_nga_egm08_25.tif`.
+
+`game/assets/geodesy/egm2008-solomons.gz` is cropped from the same public-domain
+NGA EGM2008 2.5′ grid covering `[150°–166° E, 15°–2° S]` (387 × 315 grid, 84,944 bytes
+gzip-compressed, SHA-256 `e003d0223d2c82eba62635b2b4649b95f652d406e539d99099ed75a6ba6ce615`,
+uncompressed encoded payload `3b189c5ae6969fb9f34e55509a93e9a9813a651b064195be287a0f2d73ca62da`).
+Rebuild with `python3 tools/build_globe_geoid.py /path/to/us_nga_egm08_25.tif --theatre solomons-1942`.
 
 Point-registered (TIFF pixel centres), 2,403 columns west to east and 1,131 rows
 north to south at 1/24°; first sample at 72°02′30″ N, 50°02′30″ W. This covers
