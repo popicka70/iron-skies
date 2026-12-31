@@ -88,7 +88,12 @@ public sealed class WaterNormalSpectrumTests
             seamDiff <= interiorDiff * 1.35 + 1.0,
             $"Tile seam discontinuity detected: seamDiff={seamDiff}, interiorDiff={interiorDiff}");
     }
+}
 
+[Collection(WallClockCollection.Name)]
+[Trait("Category", WallClockCollection.Name)]
+public sealed class WaterNormalSpectrumTimingTests
+{
     [Fact]
     public void GenerationRuntime_FitsStartupBudget()
     {
