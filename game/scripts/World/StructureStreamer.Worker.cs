@@ -261,7 +261,8 @@ public sealed partial class StructureStreamer : Node3D
                 }
             }
 
-            var polish = new NetworkPolishPlan();
+            NetworkPolishPlan polish = t_polishPlan ??= new NetworkPolishPlan();
+            polish.Clear();
             t_polishWorkspace ??= new NetworkPolishWorkspace();
             NetworkPolishPlanner.Plan(data, originEast, originNorth, polish, t_polishWorkspace);
             int[]? bridgeQuadCapacities = request.Kind == Kind.Block ? new int[4] : null;
@@ -355,7 +356,6 @@ public sealed partial class StructureStreamer : Node3D
                 FurnitureParentRecords = furnitureParentRecords,
                 RoadsideBlock = roadsideBlock,
                 RoadsideCell = roadsideCell,
-                Polish = polish,
                 GroundMaskMips = groundMaskMips,
                 LoadMilliseconds = started == 0 ? 0 : Elapsed(started),
             };
@@ -458,6 +458,8 @@ public sealed partial class StructureStreamer : Node3D
     /// </summary>
     [ThreadStatic]
     private static NetworkPolishWorkspace? t_polishWorkspace;
+    [ThreadStatic]
+    private static NetworkPolishPlan? t_polishPlan; // read only while its tile is decoded
     [ThreadStatic]
     private static RoadUrbanGrid? t_urbanGrid;
 

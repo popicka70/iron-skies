@@ -492,6 +492,12 @@ public sealed partial class FarTerrainLod
         if (_shadowTaskRunning)
             return;
 
+        StartMountainShadow(gen, sunEast, sunNorth, sunUp);
+    }
+
+    // Apart from the check, or the check would create the object for the lambda in every frame.
+    private void StartMountainShadow(long gen, double sunEast, double sunNorth, double sunUp)
+    {
         double centerEast = TerrainHorizonShadowModel.SnapCenter(_focusEast);
         double centerNorth = TerrainHorizonShadowModel.SnapCenter(_focusNorth);
         _shadowTaskRunning = true;
