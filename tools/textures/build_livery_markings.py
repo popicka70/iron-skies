@@ -2,14 +2,14 @@
 """Generate original fleet-shared WW2 national aircraft markings atlases and livery catalogs.
 
 Outputs (ADR-0015 Protected, 100% original procedural vector artwork, strictly zero banned
-political tail emblems):
+political emblems):
   - game/assets/liveries/markings/<id>.png      (1024x1024 RGBA8, 2x2 quadrants)
-      Q0 (0..512, 0..512)     : Upper wing insignia
-      Q1 (512..1024, 0..512)  : Lower wing insignia
-      Q2 (0..512, 512..1024)  : Fuselage side insignia
+      Q0 (0..512, 0..512)      : Upper wing insignia
+      Q1 (512..1024, 0..512)   : Lower wing insignia
+      Q2 (0..512, 512..1024)   : Fuselage side insignia
       Q3 (512..1024, 512..1024): Fin / rudder national flash (transparent when clean)
-  - game/assets/liveries/markings.json
-  - game/assets/liveries/immatriculations.json
+  - game/assets/liveries/markings.json          (20 national marking sets)
+  - game/assets/liveries/immatriculations.json  (28 curated presets + None + Custom)
   - game/assets/liveries/LICENSE
 
 Usage:
@@ -30,6 +30,11 @@ MARKINGS_DIR = LIVERIES_DIR / "markings"
 # Calibrated matte WW2 aviation insignia paint colors (sRGB 0..255; never clipped 255 pure white).
 WHITE = (218, 215, 206, 255)
 BLACK = (24, 25, 26, 255)
+RAF_BLUE = (24, 42, 82, 255)
+RAF_RED = (146, 38, 34, 255)
+RAF_YELLOW = (206, 162, 36, 255)
+US_BLUE = (26, 40, 74, 255)
+VVS_RED = (178, 34, 30, 255)
 SLOVAK_BLUE = (24, 72, 148, 255)
 SLOVAK_RED = (182, 34, 34, 255)
 HUNGARIAN_RED = (176, 36, 36, 255)
@@ -40,8 +45,14 @@ ROMANIAN_RED = (184, 36, 36, 255)
 SWISS_RED = (188, 30, 34, 255)
 CZECH_BLUE = (26, 66, 142, 255)
 CZECH_RED = (184, 36, 36, 255)
+POLISH_RED = (184, 34, 36, 255)
+FRENCH_BLUE = (26, 62, 138, 255)
+FRENCH_RED = (182, 36, 36, 255)
+ITALIAN_GREEN = (42, 118, 62, 255)
+ITALIAN_RED = (178, 38, 38, 255)
+FINNISH_BLUE = (34, 92, 168, 255)
 
-SS = 2  # 2x supersampling for crisp anti-aliased edges
+SS = 2
 QUAD = 512
 
 
@@ -55,6 +66,15 @@ def _finish_quad(img: Image.Image) -> Image.Image:
     return img.resize((QUAD, QUAD), Image.Resampling.LANCZOS)
 
 
+def _star_points(cx: float, cy: float, r_outer: float, r_inner: float) -> list[tuple[float, float]]:
+    pts: list[tuple[float, float]] = []
+    for i in range(10):
+        ang = -math.pi * 0.5 + i * (math.pi / 5.0)
+        r = r_outer if i % 2 == 0 else r_inner
+        pts.append((cx + r * math.cos(ang), cy + r * math.sin(ang)))
+    return pts
+
+
 def _draw_patriarchal_double_cross(
     draw: ImageDraw.ImageDraw,
     cx: float,
@@ -64,67 +84,126 @@ def _draw_patriarchal_double_cross(
     outline: tuple[int, int, int, int] | None = None,
     outline_px: float = 0.0,
 ) -> None:
-    """Draw the Slovak patriarchal double cross (dvojkríž) centered inside a circle of radius R."""
     stem_half = radius * 0.105
     stem_top = cy - radius * 0.68
     stem_bot = cy + radius * 0.68
-
     upper_y = cy - radius * 0.25
     upper_half_w = radius * 0.36
     upper_half_h = radius * 0.095
-
     lower_y = cy + radius * 0.14
     lower_half_w = radius * 0.50
     lower_half_h = radius * 0.100
 
-    # Slight outward flare on arm tips evokes the historic Slovak heraldic double cross.
     def _bars(pad: float, col: tuple[int, int, int, int]) -> None:
-        # Vertical stem
-        draw.rectangle(
-            [cx - stem_half - pad, stem_top - pad, cx + stem_half + pad, stem_bot + pad],
-            fill=col,
-        )
-        # Upper crossbar
-        draw.rectangle(
-            [cx - upper_half_w - pad, upper_y - upper_half_h - pad,
-             cx + upper_half_w + pad, upper_y + upper_half_h + pad],
-            fill=col,
-        )
-        # Lower wider crossbar
-        draw.rectangle(
-            [cx - lower_half_w - pad, lower_y - lower_half_h - pad,
-             cx + lower_half_w + pad, lower_y + lower_half_h + pad],
-            fill=col,
-        )
+        draw.rectangle([cx - stem_half - pad, stem_top - pad, cx + stem_half + pad, stem_bot + pad], fill=col)
+        draw.rectangle([cx - upper_half_w - pad, upper_y - upper_half_h - pad,
+                        cx + upper_half_w + pad, upper_y + upper_half_h + pad], fill=col)
+        draw.rectangle([cx - lower_half_w - pad, lower_y - lower_half_h - pad,
+                        cx + lower_half_w + pad, lower_y + lower_half_h + pad], fill=col)
 
     if outline is not None and outline_px > 0.0:
         _bars(outline_px, outline)
     _bars(0.0, fill)
 
 
-def draw_slovak_snp_roundel() -> Image.Image:
-    """1944 Slovak National Uprising (Kombinovaná letka, Tri Duby) insurgent roundel.
+# --- RAF Markings ---
 
-    White-outlined cobalt-blue circular disc bearing the red Slovak patriarchal double cross
-    with crisp white inner outline for unmistakable visual identification over camouflage.
-    """
+def draw_raf_roundel(kind: str) -> Image.Image:
+    """RAF roundels: 'B' (upper wing blue/red), 'C1' (1942-45 thin yellow/white), 'A1' (1940 wide yellow/white)."""
+    img, draw, s = _new_quad()
+    c = s * 0.5
+    if kind == "B":
+        rings = [(0.455, RAF_BLUE), (0.185, RAF_RED)]
+    elif kind == "C1":
+        rings = [(0.455, RAF_YELLOW), (0.405, RAF_BLUE), (0.215, WHITE), (0.165, RAF_RED)]
+    elif kind == "C":
+        rings = [(0.455, RAF_BLUE), (0.245, WHITE), (0.195, RAF_RED)]
+    else:  # A1 (1940 Battle of Britain)
+        rings = [(0.455, RAF_YELLOW), (0.365, RAF_BLUE), (0.255, WHITE), (0.145, RAF_RED)]
+    for rf, col in rings:
+        r = s * rf
+        draw.ellipse([c - r, c - r, c + r, c + r], fill=col)
+    return _finish_quad(img)
+
+
+def draw_raf_fin_flash(thin_white: bool = True) -> Image.Image:
+    """RAF vertical fin flash (Red leading / White middle / Blue aft)."""
+    img, draw, s = _new_quad()
+    x0, x1 = int(s * 0.14), int(s * 0.86)
+    y0, y1 = int(s * 0.16), int(s * 0.84)
+    w = x1 - x0
+    if thin_white:
+        # 1942-45 Type C fin flash: wide red, thin white, wide blue
+        r_end = x0 + int(w * 0.45)
+        w_end = x0 + int(w * 0.55)
+    else:
+        # 1940 equal thirds
+        r_end = x0 + w // 3
+        w_end = x0 + (2 * w) // 3
+    draw.rectangle([x0, y0, r_end, y1], fill=RAF_RED)
+    draw.rectangle([r_end, y0, w_end, y1], fill=WHITE)
+    draw.rectangle([w_end, y0, x1, y1], fill=RAF_BLUE)
+    return _finish_quad(img)
+
+
+# --- USAAF Markings ---
+
+def draw_usaaf_star_bar(with_bars: bool = True) -> Image.Image:
+    """USAAF 1943-45 Stars & Bars (or 1942-43 plain white star in Insignia Blue disc)."""
+    img, draw, s = _new_quad()
+    c = s * 0.5
+    if with_bars:
+        r_disc = s * 0.275
+        bar_half_w = s * 0.475
+        bar_half_h = s * 0.120
+        border = s * 0.032
+        # Blue border rectangle + circle
+        draw.rectangle([c - bar_half_w, c - bar_half_h - border, c + bar_half_w, c + bar_half_h + border], fill=US_BLUE)
+        draw.ellipse([c - r_disc - border, c - r_disc - border, c + r_disc + border, c + r_disc + border], fill=US_BLUE)
+        # White horizontal side bars
+        draw.rectangle([c - bar_half_w + border, c - bar_half_h, c + bar_half_w - border, c + bar_half_h], fill=WHITE)
+        # Inner blue disc + white 5-point star
+        draw.ellipse([c - r_disc, c - r_disc, c + r_disc, c + r_disc], fill=US_BLUE)
+        draw.polygon(_star_points(c, c, r_disc * 0.96, r_disc * 0.37), fill=WHITE)
+    else:
+        r_disc = s * 0.440
+        draw.ellipse([c - r_disc, c - r_disc, c + r_disc, c + r_disc], fill=US_BLUE)
+        draw.polygon(_star_points(c, c, r_disc * 0.95, r_disc * 0.37), fill=WHITE)
+    return _finish_quad(img)
+
+
+# --- Soviet VVS Markings ---
+
+def draw_vvs_star(late_border: bool = True) -> Image.Image:
+    """Soviet VVS Red Star: 1943-45 white+red double outline, or 1941-43 black-outlined star."""
+    img, draw, s = _new_quad()
+    c = s * 0.5
+    if late_border:
+        draw.polygon(_star_points(c, c, s * 0.465, s * 0.182), fill=VVS_RED)
+        draw.polygon(_star_points(c, c, s * 0.435, s * 0.170), fill=WHITE)
+        draw.polygon(_star_points(c, c, s * 0.382, s * 0.148), fill=VVS_RED)
+    else:
+        draw.polygon(_star_points(c, c, s * 0.455, s * 0.178), fill=BLACK)
+        draw.polygon(_star_points(c, c, s * 0.425, s * 0.165), fill=VVS_RED)
+    return _finish_quad(img)
+
+
+# --- Slovak Markings ---
+
+def draw_slovak_snp_roundel() -> Image.Image:
     img, draw, s = _new_quad()
     c = s * 0.5
     r_outer = s * 0.455
     r_blue = s * 0.395
     draw.ellipse([c - r_outer, c - r_outer, c + r_outer, c + r_outer], fill=WHITE)
     draw.ellipse([c - r_blue, c - r_blue, c + r_blue, c + r_blue], fill=SLOVAK_BLUE)
-    _draw_patriarchal_double_cross(
-        draw, c, c, r_blue * 0.94, fill=SLOVAK_RED, outline=WHITE, outline_px=s * 0.020
-    )
+    _draw_patriarchal_double_cross(draw, c, c, r_blue * 0.94, fill=SLOVAK_RED, outline=WHITE, outline_px=s * 0.020)
     return _finish_quad(img)
 
 
 def draw_slovak_snp_rudder() -> Image.Image:
-    """Slovak National Uprising horizontal White / Blue / Red tricolour rudder flash."""
     img, draw, s = _new_quad()
-    t1 = s // 3
-    t2 = (2 * s) // 3
+    t1, t2 = s // 3, (2 * s) // 3
     draw.rectangle([0, 0, s, t1], fill=WHITE)
     draw.rectangle([0, t1, s, t2], fill=SLOVAK_BLUE)
     draw.rectangle([0, t2, s, s], fill=SLOVAK_RED)
@@ -132,30 +211,22 @@ def draw_slovak_snp_rudder() -> Image.Image:
 
 
 def draw_slovak_svz_1941_cross() -> Image.Image:
-    """1941-1944 Slovak Air Force (SVZ, Letka 13): blue cross, white border, crimson centre dot."""
     img, draw, s = _new_quad()
     c = s * 0.5
     arm_len = s * 0.455
     arm_half_w = s * 0.125
     border = s * 0.036
-
-    # White outer cross
     draw.rectangle([c - arm_len, c - arm_half_w - border, c + arm_len, c + arm_half_w + border], fill=WHITE)
     draw.rectangle([c - arm_half_w - border, c - arm_len, c + arm_half_w + border, c + arm_len], fill=WHITE)
-
-    # Blue inner cross
     inner_len = arm_len - border
     draw.rectangle([c - inner_len, c - arm_half_w, c + inner_len, c + arm_half_w], fill=SLOVAK_BLUE)
     draw.rectangle([c - arm_half_w, c - inner_len, c + arm_half_w, c + inner_len], fill=SLOVAK_BLUE)
-
-    # Crimson centre circular dot
     r_dot = s * 0.095
     draw.ellipse([c - r_dot, c - r_dot, c + r_dot, c + r_dot], fill=SLOVAK_RED)
     return _finish_quad(img)
 
 
 def draw_slovak_svz_1939_roundel() -> Image.Image:
-    """1939-1940 early Slovak Air Force (SVZ): red double cross on white-bordered blue disc."""
     img, draw, s = _new_quad()
     c = s * 0.5
     r_outer = s * 0.455
@@ -166,8 +237,79 @@ def draw_slovak_svz_1939_roundel() -> Image.Image:
     return _finish_quad(img)
 
 
+# --- Polish, Free French, Czechoslovak, Italian, Finnish ---
+
+def draw_polish_checkerboard() -> Image.Image:
+    """Polish Air Force Szachownica: red & white quartered checkerboard with inverted border."""
+    img, draw, s = _new_quad()
+    c = s * 0.5
+    outer = s * 0.440
+    inner = s * 0.380
+    # Outer counter-colored rim
+    draw.rectangle([c - outer, c - outer, c, c], fill=WHITE)
+    draw.rectangle([c, c - outer, c + outer, c], fill=POLISH_RED)
+    draw.rectangle([c - outer, c, c, c + outer], fill=POLISH_RED)
+    draw.rectangle([c, c, c + outer, c + outer], fill=WHITE)
+    # Inner checkerboard squares
+    draw.rectangle([c - inner, c - inner, c, c], fill=POLISH_RED)
+    draw.rectangle([c, c - inner, c + inner, c], fill=WHITE)
+    draw.rectangle([c - inner, c, c, c + inner], fill=WHITE)
+    draw.rectangle([c, c, c + inner, c + inner], fill=POLISH_RED)
+    return _finish_quad(img)
+
+
+def draw_french_roundel() -> Image.Image:
+    """French Air Force / FAFL Armée de l'Air blue-white-red cocarde."""
+    img, draw, s = _new_quad()
+    c = s * 0.5
+    for rf, col in ((0.455, FRENCH_RED), (0.310, WHITE), (0.165, FRENCH_BLUE)):
+        r = s * rf
+        draw.ellipse([c - r, c - r, c + r, c + r], fill=col)
+    return _finish_quad(img)
+
+
+def draw_french_rudder() -> Image.Image:
+    img, draw, s = _new_quad()
+    t1, t2 = s // 3, (2 * s) // 3
+    draw.rectangle([0, 0, t1, s], fill=FRENCH_BLUE)
+    draw.rectangle([t1, 0, t2, s], fill=WHITE)
+    draw.rectangle([t2, 0, s, s], fill=FRENCH_RED)
+    return _finish_quad(img)
+
+
+def draw_italian_roundel() -> Image.Image:
+    """Italian Co-Belligerent Air Force (1943-45) green-white-red tricolour roundel."""
+    img, draw, s = _new_quad()
+    c = s * 0.5
+    for rf, col in ((0.455, ITALIAN_RED), (0.305, WHITE), (0.160, ITALIAN_GREEN)):
+        r = s * rf
+        draw.ellipse([c - r, c - r, c + r, c + r], fill=col)
+    return _finish_quad(img)
+
+
+def draw_italian_rudder() -> Image.Image:
+    """Italian green / white / red vertical rudder tricolour."""
+    img, draw, s = _new_quad()
+    t1, t2 = s // 3, (2 * s) // 3
+    draw.rectangle([0, 0, t1, s], fill=ITALIAN_GREEN)
+    draw.rectangle([t1, 0, t2, s], fill=WHITE)
+    draw.rectangle([t2, 0, s, s], fill=ITALIAN_RED)
+    return _finish_quad(img)
+
+
+def draw_finnish_1945_roundel() -> Image.Image:
+    """Post-1945 Finnish Air Force clean white-blue-white roundel (zero prohibited symbols)."""
+    img, draw, s = _new_quad()
+    c = s * 0.5
+    for rf, col in ((0.455, WHITE), (0.330, FINNISH_BLUE), (0.175, WHITE)):
+        r = s * rf
+        draw.ellipse([c - r, c - r, c + r, c + r], fill=col)
+    return _finish_quad(img)
+
+
+# --- Axis & Neutral Markings ---
+
 def draw_balkenkreuz(outline_only: bool = False, outer_black_trim: bool = False) -> Image.Image:
-    """Authentic WW2 Luftwaffe Balkenkreuz proportions (arm width 0.25, white bracket 0.095)."""
     img, draw, s = _new_quad()
     c = s * 0.5
     half = s * 0.46
@@ -177,7 +319,6 @@ def draw_balkenkreuz(outline_only: bool = False, outer_black_trim: bool = False)
     trim_w = white_w + half * 0.065
 
     if outline_only:
-        # Late-war 1944 upper-wing white L-brackets only (open camouflage core).
         draw.rectangle([c - white_len, c - white_w, c + white_len, c + white_w], fill=WHITE)
         draw.rectangle([c - white_w, c - white_len, c + white_w, c + white_len], fill=WHITE)
         draw.rectangle([c - half, c - black_w, c + half, c + black_w], fill=(0, 0, 0, 0))
@@ -190,17 +331,13 @@ def draw_balkenkreuz(outline_only: bool = False, outer_black_trim: bool = False)
         draw.rectangle([c - white_w, c - white_len, c + white_w, c + white_len], fill=WHITE)
         draw.rectangle([c - half, c - black_w, c + half, c + black_w], fill=BLACK)
         draw.rectangle([c - black_w, c - half, c + black_w, c + half], fill=BLACK)
-
     return _finish_quad(img)
 
 
 def draw_hungarian_mkhl_cross() -> Image.Image:
-    """1942-1945 Royal Hungarian Air Force (MKHL): white cross inscribed in a black square."""
     img, draw, s = _new_quad()
     c = s * 0.5
-    outer = s * 0.445
-    inner = s * 0.420
-    arm = s * 0.125
+    outer, inner, arm = s * 0.445, s * 0.420, s * 0.125
     draw.rectangle([c - outer, c - outer, c + outer, c + outer], fill=WHITE)
     draw.rectangle([c - inner, c - inner, c + inner, c + inner], fill=BLACK)
     draw.rectangle([c - inner, c - arm, c + inner, c + arm], fill=WHITE)
@@ -209,10 +346,8 @@ def draw_hungarian_mkhl_cross() -> Image.Image:
 
 
 def draw_hungarian_rudder() -> Image.Image:
-    """Hungarian Red / White / Green horizontal rudder tricolour."""
     img, draw, s = _new_quad()
-    t1 = s // 3
-    t2 = (2 * s) // 3
+    t1, t2 = s // 3, (2 * s) // 3
     draw.rectangle([0, 0, s, t1], fill=HUNGARIAN_RED)
     draw.rectangle([0, t1, s, t2], fill=WHITE)
     draw.rectangle([0, t2, s, s], fill=HUNGARIAN_GREEN)
@@ -220,20 +355,13 @@ def draw_hungarian_rudder() -> Image.Image:
 
 
 def draw_romanian_arr_cross() -> Image.Image:
-    """1941-1944 Royal Romanian Air Force (ARR): King Michael's yellow cross with tricolour cockade."""
     img, draw, s = _new_quad()
     c = s * 0.5
-    arm_len = s * 0.445
-    arm_w = s * 0.118
-    tip_flare = s * 0.165
-    tip_notch = s * 0.085
-    pad = s * 0.016
+    arm_len, arm_w, tip_flare, tip_notch, pad = s * 0.445, s * 0.118, s * 0.165, s * 0.085, s * 0.016
 
     def _m_cross(extra: float, col: tuple[int, int, int, int]) -> None:
-        # Four flared arms (right, left, up, down)
         for dx, dy in ((1, 0), (-1, 0), (0, -1), (0, 1)):
             px, py = -dy, dx
-            # Inner stem rectangle + flared tip with subtle outer M-notch
             p0 = (c + px * (arm_w + extra), c + py * (arm_w + extra))
             p1 = (c + dx * (arm_len - tip_notch) + px * (arm_w + extra),
                   c + dy * (arm_len - tip_notch) + py * (arm_w + extra))
@@ -250,8 +378,6 @@ def draw_romanian_arr_cross() -> Image.Image:
 
     _m_cross(pad, BLACK)
     _m_cross(0.0, ROMANIAN_YELLOW)
-
-    # Central blue-yellow-red tricolour cockade
     for r_frac, col in ((0.145, ROMANIAN_BLUE), (0.095, ROMANIAN_YELLOW), (0.048, ROMANIAN_RED)):
         r = s * r_frac
         draw.ellipse([c - r, c - r, c + r, c + r], fill=col)
@@ -259,10 +385,8 @@ def draw_romanian_arr_cross() -> Image.Image:
 
 
 def draw_romanian_rudder() -> Image.Image:
-    """Romanian Blue / Yellow / Red vertical rudder stripes."""
     img, draw, s = _new_quad()
-    t1 = s // 3
-    t2 = (2 * s) // 3
+    t1, t2 = s // 3, (2 * s) // 3
     draw.rectangle([0, 0, t1, s], fill=ROMANIAN_BLUE)
     draw.rectangle([t1, 0, t2, s], fill=ROMANIAN_YELLOW)
     draw.rectangle([t2, 0, s, s], fill=ROMANIAN_RED)
@@ -270,39 +394,25 @@ def draw_romanian_rudder() -> Image.Image:
 
 
 def draw_swiss_cross(square_bg: bool = True) -> Image.Image:
-    """1944 Swiss Air Force neutrality cross: bold white cross on crimson-red square."""
     img, draw, s = _new_quad()
     c = s * 0.5
     if square_bg:
         half = s * 0.455
         draw.rectangle([c - half, c - half, c + half, c + half], fill=SWISS_RED)
-        arm_len_x = s * 0.315
-        arm_len_y = s * 0.315
-        arm_w_x = s * 0.095
-        arm_w_y = s * 0.095
+        arm_len_x, arm_len_y, arm_w_x, arm_w_y = s * 0.315, s * 0.315, s * 0.095, s * 0.095
     else:
-        # Rudder projection box is ~1:2 tall, so widen horizontal arm in UV space to render square.
         draw.rectangle([0, 0, s, s], fill=SWISS_RED)
-        arm_len_x = s * 0.410
-        arm_len_y = s * 0.230
-        arm_w_x = s * 0.125
-        arm_w_y = s * 0.072
+        arm_len_x, arm_len_y, arm_w_x, arm_w_y = s * 0.410, s * 0.230, s * 0.125, s * 0.072
     draw.rectangle([c - arm_len_x, c - arm_w_y, c + arm_len_x, c + arm_w_y], fill=WHITE)
     draw.rectangle([c - arm_w_x, c - arm_len_y, c + arm_w_x, c + arm_len_y], fill=WHITE)
     return _finish_quad(img)
 
 
 def draw_czechoslovak_roundel() -> Image.Image:
-    """1945 Liberated Czechoslovak Air Force: blue-white-red 120-deg wedge roundel with blue rim."""
     img, draw, s = _new_quad()
     c = s * 0.5
-    r_outer = s * 0.455
-    r_inner = s * 0.405
+    r_outer, r_inner = s * 0.455, s * 0.405
     draw.ellipse([c - r_outer, c - r_outer, c + r_outer, c + r_outer], fill=CZECH_BLUE)
-
-    # Three 120-degree sectors (PIL pieslice angles: 0 deg = 3 o'clock, clockwise):
-    # Blue wedge on left/forward (150..270? No: classic Czech roundel has blue wedge pointing left/nose:
-    # 120..240 blue, 240..360 white upper, 0..120 red lower).
     bbox = [c - r_inner, c - r_inner, c + r_inner, c + r_inner]
     draw.pieslice(bbox, start=120, end=240, fill=CZECH_BLUE)
     draw.pieslice(bbox, start=240, end=360, fill=WHITE)
@@ -326,10 +436,26 @@ def compose_atlas(q0: Image.Image | None, q1: Image.Image | None, q2: Image.Imag
 def main() -> None:
     MARKINGS_DIR.mkdir(parents=True, exist_ok=True)
 
+    raf_b = draw_raf_roundel("B")
+    raf_c1 = draw_raf_roundel("C1")
+    raf_c = draw_raf_roundel("C")
+    raf_a1 = draw_raf_roundel("A1")
+    raf_fin44 = draw_raf_fin_flash(thin_white=True)
+    raf_fin40 = draw_raf_fin_flash(thin_white=False)
+    us_44 = draw_usaaf_star_bar(with_bars=True)
+    us_42 = draw_usaaf_star_bar(with_bars=False)
+    vvs_43 = draw_vvs_star(late_border=True)
+    vvs_41 = draw_vvs_star(late_border=False)
     snp_roundel = draw_slovak_snp_roundel()
     snp_rudder = draw_slovak_snp_rudder()
     svz41 = draw_slovak_svz_1941_cross()
     svz39 = draw_slovak_svz_1939_roundel()
+    pol = draw_polish_checkerboard()
+    fr_roundel = draw_french_roundel()
+    fr_rudder = draw_french_rudder()
+    it_roundel = draw_italian_roundel()
+    it_rudder = draw_italian_rudder()
+    fin_roundel = draw_finnish_1945_roundel()
     lw_outline = draw_balkenkreuz(outline_only=True)
     lw_solid = draw_balkenkreuz(outline_only=False, outer_black_trim=False)
     lw_early = draw_balkenkreuz(outline_only=False, outer_black_trim=True)
@@ -342,15 +468,25 @@ def main() -> None:
     cz_roundel = draw_czechoslovak_roundel()
 
     atlases: dict[str, Image.Image] = {
+        "raf-1944": compose_atlas(raf_b, raf_c, raf_c1, raf_fin44),
+        "raf-1940": compose_atlas(raf_b, raf_c, raf_a1, raf_fin40),
+        "usaaf-1944": compose_atlas(us_44, us_44, us_44, None),
+        "usaaf-1942": compose_atlas(us_42, us_42, us_42, None),
+        "vvs-1943": compose_atlas(vvs_43, vvs_43, vvs_43, vvs_43),
+        "vvs-1941": compose_atlas(vvs_41, vvs_41, vvs_41, vvs_41),
         "slovak-snp-1944": compose_atlas(snp_roundel, snp_roundel, snp_roundel, snp_rudder),
         "slovak-svz-1941": compose_atlas(svz41, svz41, svz41, None),
         "slovak-svz-1939": compose_atlas(svz39, svz39, svz39, None),
+        "czechoslovak-1945": compose_atlas(cz_roundel, cz_roundel, cz_roundel, None),
+        "polish-1944": compose_atlas(pol, pol, pol, pol),
+        "free-french-1944": compose_atlas(fr_roundel, fr_roundel, fr_roundel, fr_rudder),
         "luftwaffe-1944": compose_atlas(lw_outline, lw_solid, lw_solid, None),
         "luftwaffe-1941": compose_atlas(lw_early, lw_early, lw_early, None),
         "hungarian-mkhl": compose_atlas(hun_cross, hun_cross, hun_cross, hun_rudder),
         "romanian-arr": compose_atlas(rom_cross, rom_cross, rom_cross, rom_rudder),
+        "italian-anr": compose_atlas(it_roundel, it_roundel, it_roundel, it_rudder),
+        "finnish-1945": compose_atlas(fin_roundel, fin_roundel, fin_roundel, None),
         "swiss-1944": compose_atlas(swiss_sq, swiss_sq, swiss_sq, swiss_rud),
-        "czechoslovak-1945": compose_atlas(cz_roundel, cz_roundel, cz_roundel, None),
     }
 
     for mid, img in atlases.items():
@@ -361,380 +497,71 @@ def main() -> None:
     markings_manifest = {
         "schemaVersion": 1,
         "markings": [
-            {
-                "id": "slovak-snp-1944",
-                "displayName": "Slovak National Uprising (1944 SNP)",
-                "nation": "Slovakia (SNP)",
-                "era": "1944",
-                "atlas": "slovak-snp-1944.png",
-                "wingUpper": True,
-                "wingLower": True,
-                "fuselage": True,
-                "finRudder": True,
-                "overpaintHex": "#464E46",
-                "overpaintStrength": 0.36,
-            },
-            {
-                "id": "slovak-svz-1941",
-                "displayName": "Slovak Air Force (SVZ 1941-1944)",
-                "nation": "Slovakia (SVZ)",
-                "era": "1941-1944",
-                "atlas": "slovak-svz-1941.png",
-                "wingUpper": True,
-                "wingLower": True,
-                "fuselage": True,
-                "finRudder": False,
-            },
-            {
-                "id": "slovak-svz-1939",
-                "displayName": "Slovak Air Force (SVZ 1939-1940)",
-                "nation": "Slovakia (SVZ)",
-                "era": "1939-1940",
-                "atlas": "slovak-svz-1939.png",
-                "wingUpper": True,
-                "wingLower": True,
-                "fuselage": True,
-                "finRudder": False,
-            },
-            {
-                "id": "luftwaffe-1944",
-                "displayName": "Luftwaffe (1944 Late-War)",
-                "nation": "Germany",
-                "era": "1944-1945",
-                "atlas": "luftwaffe-1944.png",
-                "wingUpper": True,
-                "wingLower": True,
-                "fuselage": True,
-                "finRudder": False,
-            },
-            {
-                "id": "luftwaffe-1941",
-                "displayName": "Luftwaffe (1941-1943 Mid-War)",
-                "nation": "Germany",
-                "era": "1941-1943",
-                "atlas": "luftwaffe-1941.png",
-                "wingUpper": True,
-                "wingLower": True,
-                "fuselage": True,
-                "finRudder": False,
-            },
-            {
-                "id": "hungarian-mkhl",
-                "displayName": "Royal Hungarian Air Force (MKHL)",
-                "nation": "Hungary",
-                "era": "1942-1945",
-                "atlas": "hungarian-mkhl.png",
-                "wingUpper": True,
-                "wingLower": True,
-                "fuselage": True,
-                "finRudder": True,
-            },
-            {
-                "id": "romanian-arr",
-                "displayName": "Royal Romanian Air Force (ARR)",
-                "nation": "Romania",
-                "era": "1941-1944",
-                "atlas": "romanian-arr.png",
-                "wingUpper": True,
-                "wingLower": True,
-                "fuselage": True,
-                "finRudder": True,
-            },
-            {
-                "id": "swiss-1944",
-                "displayName": "Swiss Air Force (1944 Neutrality)",
-                "nation": "Switzerland",
-                "era": "1944",
-                "atlas": "swiss-1944.png",
-                "wingUpper": True,
-                "wingLower": True,
-                "fuselage": True,
-                "finRudder": True,
-            },
-            {
-                "id": "czechoslovak-1945",
-                "displayName": "Czechoslovak Air Force (1945)",
-                "nation": "Czechoslovakia",
-                "era": "1945",
-                "atlas": "czechoslovak-1945.png",
-                "wingUpper": True,
-                "wingLower": True,
-                "fuselage": True,
-                "finRudder": False,
-            },
-            {
-                "id": "none",
-                "displayName": "None / Unmarked",
-                "nation": "None",
-                "era": "",
-                "atlas": "",
-                "wingUpper": False,
-                "wingLower": False,
-                "fuselage": False,
-                "finRudder": False,
-            },
+            {"id": "raf-1944", "displayName": "Royal Air Force (1942-1945 Type C1)", "nation": "United Kingdom", "era": "1942-1945", "atlas": "raf-1944.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
+            {"id": "raf-1940", "displayName": "Royal Air Force (1940 Battle of Britain)", "nation": "United Kingdom", "era": "1940-1941", "atlas": "raf-1940.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
+            {"id": "usaaf-1944", "displayName": "USAAF (1943-1945 Stars & Bars)", "nation": "United States", "era": "1943-1945", "atlas": "usaaf-1944.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
+            {"id": "usaaf-1942", "displayName": "USAAF (1942-1943 Star)", "nation": "United States", "era": "1942-1943", "atlas": "usaaf-1942.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
+            {"id": "vvs-1943", "displayName": "Soviet Air Forces (VVS 1943-1945)", "nation": "USSR", "era": "1943-1945", "atlas": "vvs-1943.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
+            {"id": "vvs-1941", "displayName": "Soviet Air Forces (VVS 1941-1943)", "nation": "USSR", "era": "1941-1943", "atlas": "vvs-1941.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
+            {"id": "slovak-snp-1944", "displayName": "Slovak National Uprising (1944 SNP)", "nation": "Slovakia (SNP)", "era": "1944", "atlas": "slovak-snp-1944.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True, "overpaintHex": "#464E46", "overpaintStrength": 0.36},
+            {"id": "slovak-svz-1941", "displayName": "Slovak Air Force (SVZ 1941-1944)", "nation": "Slovakia (SVZ)", "era": "1941-1944", "atlas": "slovak-svz-1941.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
+            {"id": "slovak-svz-1939", "displayName": "Slovak Air Force (SVZ 1939-1940)", "nation": "Slovakia (SVZ)", "era": "1939-1940", "atlas": "slovak-svz-1939.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
+            {"id": "czechoslovak-1945", "displayName": "Czechoslovak Air Force (1945)", "nation": "Czechoslovakia", "era": "1945", "atlas": "czechoslovak-1945.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
+            {"id": "polish-1944", "displayName": "Polish Air Force (Szachownica)", "nation": "Poland", "era": "1940-1945", "atlas": "polish-1944.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
+            {"id": "free-french-1944", "displayName": "Free French Air Force (FAFL)", "nation": "France", "era": "1942-1945", "atlas": "free-french-1944.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
+            {"id": "luftwaffe-1944", "displayName": "Luftwaffe (1944 Late-War)", "nation": "Germany", "era": "1944-1945", "atlas": "luftwaffe-1944.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
+            {"id": "luftwaffe-1941", "displayName": "Luftwaffe (1941-1943 Mid-War)", "nation": "Germany", "era": "1941-1943", "atlas": "luftwaffe-1941.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
+            {"id": "hungarian-mkhl", "displayName": "Royal Hungarian Air Force (MKHL)", "nation": "Hungary", "era": "1942-1945", "atlas": "hungarian-mkhl.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
+            {"id": "romanian-arr", "displayName": "Royal Romanian Air Force (ARR)", "nation": "Romania", "era": "1941-1944", "atlas": "romanian-arr.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
+            {"id": "italian-anr", "displayName": "Italian Co-Belligerent Air Force (1944)", "nation": "Italy", "era": "1943-1945", "atlas": "italian-anr.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
+            {"id": "finnish-1945", "displayName": "Finnish Air Force (1945 Roundel)", "nation": "Finland", "era": "1945", "atlas": "finnish-1945.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
+            {"id": "swiss-1944", "displayName": "Swiss Air Force (1944 Neutrality)", "nation": "Switzerland", "era": "1944", "atlas": "swiss-1944.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
+            {"id": "none", "displayName": "None / Unmarked", "nation": "None", "era": "", "atlas": "", "wingUpper": False, "wingLower": False, "fuselage": False, "finRudder": False},
         ],
     }
 
     immatriculations_manifest = {
         "schemaVersion": 1,
         "immatriculations": [
-            {
-                "id": "snp-white-2-bozik",
-                "displayName": "SNP White 2 — R. Božík (W.Nr. 161742)",
-                "era": "1944 SNP",
-                "leadingText": "2",
-                "trailingText": "",
-                "finSerial": "161742",
-                "textColorHex": "#D6D4CA",
-                "outlineColorHex": "#18191A",
-                "outlineWidthPx": 2,
-                "fuselageBandStyle": "none",
-                "noseAccentStyle": "none",
-                "spinnerStyle": "tricolour-slovak",
-                "spinnerHex": "#184894",
-            },
-            {
-                "id": "snp-white-1-tri-duby",
-                "displayName": "SNP White 1 — Kombinovaná letka (Tri Duby)",
-                "era": "1944 SNP",
-                "leadingText": "1",
-                "trailingText": "",
-                "finSerial": "161725",
-                "textColorHex": "#D6D4CA",
-                "outlineColorHex": "#18191A",
-                "outlineWidthPx": 2,
-                "fuselageBandStyle": "tricolour-slovak",
-                "fuselageBandHex": "#D6D4CA",
-                "noseAccentStyle": "none",
-                "spinnerStyle": "tricolour-slovak",
-                "spinnerHex": "#184894",
-            },
-            {
-                "id": "snp-b530",
-                "displayName": "SNP B-530 — Insurgent Tactical Code",
-                "era": "1944 SNP",
-                "leadingText": "B",
-                "trailingText": "530",
-                "finSerial": "",
-                "textColorHex": "#D6D4CA",
-                "outlineColorHex": "#18191A",
-                "outlineWidthPx": 3,
-                "fuselageBandStyle": "none",
-                "noseAccentStyle": "none",
-                "spinnerStyle": "default",
-                "spinnerHex": "#181E1A",
-            },
-            {
-                "id": "svz-white-7",
-                "displayName": "SVZ White 7 — Letka 13 (W.Nr. 161742)",
-                "era": "1944 SVZ",
-                "leadingText": "7",
-                "trailingText": "",
-                "finSerial": "161742",
-                "textColorHex": "#D6D4CA",
-                "outlineColorHex": "#18191A",
-                "outlineWidthPx": 2,
-                "fuselageBandStyle": "solid",
-                "fuselageBandHex": "#CCA024",
-                "noseAccentStyle": "lower-cowl",
-                "noseAccentHex": "#CCA024",
-                "spinnerStyle": "white-spiral",
-                "spinnerHex": "#181E1A",
-            },
-            {
-                "id": "svz-white-13",
-                "displayName": "SVZ White 13 — Letka 13",
-                "era": "1943-44 SVZ",
-                "leadingText": "13",
-                "trailingText": "",
-                "finSerial": "161718",
-                "textColorHex": "#D6D4CA",
-                "outlineColorHex": "#18191A",
-                "outlineWidthPx": 2,
-                "fuselageBandStyle": "solid",
-                "fuselageBandHex": "#CCA024",
-                "noseAccentStyle": "lower-cowl",
-                "noseAccentHex": "#CCA024",
-                "spinnerStyle": "solid",
-                "spinnerHex": "#181E1A",
-            },
-            {
-                "id": "lw-yellow-7-ii",
-                "displayName": "Yellow 7 + II. Gruppe (W.Nr. 412358)",
-                "era": "1944",
-                "leadingText": "7",
-                "trailingText": "-",
-                "finSerial": "412358",
-                "textColorHex": "#CCA024",
-                "outlineColorHex": "#18191A",
-                "outlineWidthPx": 3,
-                "fuselageBandStyle": "none",
-                "noseAccentStyle": "lower-cowl",
-                "noseAccentHex": "#CCA024",
-                "spinnerStyle": "white-spiral",
-                "spinnerHex": "#181E1A",
-            },
-            {
-                "id": "lw-black-1-i",
-                "displayName": "Black 1 — I. Gruppe (W.Nr. 8102)",
-                "era": "1941-44",
-                "leadingText": "1",
-                "trailingText": "",
-                "finSerial": "8102",
-                "textColorHex": "#1B1C1E",
-                "outlineColorHex": "#D4D2C8",
-                "outlineWidthPx": 3,
-                "fuselageBandStyle": "none",
-                "noseAccentStyle": "lower-cowl",
-                "noseAccentHex": "#CCA024",
-                "spinnerStyle": "white-spiral",
-                "spinnerHex": "#181E1A",
-            },
-            {
-                "id": "lw-green-1-iii",
-                "displayName": "Green 1 + III./JG 27 Wave (W.Nr. 330204)",
-                "era": "1944-45",
-                "leadingText": "1",
-                "trailingText": "~",
-                "finSerial": "330204",
-                "textColorHex": "#34843A",
-                "outlineColorHex": "#D4D2C8",
-                "outlineWidthPx": 3,
-                "fuselageBandStyle": "solid",
-                "fuselageBandHex": "#34843A",
-                "noseAccentStyle": "none",
-                "spinnerStyle": "white-spiral",
-                "spinnerHex": "#181E1A",
-            },
-            {
-                "id": "lw-white-1",
-                "displayName": "White 1 — Eastern Front (W.Nr. 15919)",
-                "era": "1943-44",
-                "leadingText": "1",
-                "trailingText": "",
-                "finSerial": "15919",
-                "textColorHex": "#D6D4CA",
-                "outlineColorHex": "#18191A",
-                "outlineWidthPx": 2,
-                "fuselageBandStyle": "solid",
-                "fuselageBandHex": "#CCA024",
-                "noseAccentStyle": "none",
-                "spinnerStyle": "white-spiral",
-                "spinnerHex": "#181E1A",
-            },
-            {
-                "id": "lw-black-8-iii",
-                "displayName": "Black 8 + III. Gruppe Cross",
-                "era": "1943-44",
-                "leadingText": "8",
-                "trailingText": "+",
-                "finSerial": "163412",
-                "textColorHex": "#1B1C1E",
-                "outlineColorHex": "#D4D2C8",
-                "outlineWidthPx": 3,
-                "fuselageBandStyle": "none",
-                "noseAccentStyle": "lower-cowl",
-                "noseAccentHex": "#CCA024",
-                "spinnerStyle": "segmented",
-                "spinnerHex": "#181E1A",
-            },
-            {
-                "id": "lw-red-4-rv",
-                "displayName": "Red 4 — Reich Defense Band",
-                "era": "1944",
-                "leadingText": "4",
-                "trailingText": "-",
-                "finSerial": "441082",
-                "textColorHex": "#B63228",
-                "outlineColorHex": "#D4D2C8",
-                "outlineWidthPx": 3,
-                "fuselageBandStyle": "solid",
-                "fuselageBandHex": "#B63228",
-                "noseAccentStyle": "none",
-                "spinnerStyle": "white-spiral",
-                "spinnerHex": "#181E1A",
-            },
-            {
-                "id": "lw-chevron-stab",
-                "displayName": "Black Chevron <+ — Geschwaderstab",
-                "era": "1943-44",
-                "leadingText": "<",
-                "trailingText": "-",
-                "finSerial": "140219",
-                "textColorHex": "#1B1C1E",
-                "outlineColorHex": "#D4D2C8",
-                "outlineWidthPx": 3,
-                "fuselageBandStyle": "solid",
-                "fuselageBandHex": "#D4D2C8",
-                "noseAccentStyle": "none",
-                "spinnerStyle": "white-spiral",
-                "spinnerHex": "#181E1A",
-            },
-            {
-                "id": "hungarian-v8",
-                "displayName": "MKHL V.8+24 — 101. Puma Group",
-                "era": "1944",
-                "leadingText": "V.8",
-                "trailingText": "24",
-                "finSerial": "",
-                "textColorHex": "#D6D4CA",
-                "outlineColorHex": "#18191A",
-                "outlineWidthPx": 2,
-                "fuselageBandStyle": "solid",
-                "fuselageBandHex": "#CCA024",
-                "noseAccentStyle": "full-nose",
-                "noseAccentHex": "#CCA024",
-                "spinnerStyle": "solid",
-                "spinnerHex": "#181E1A",
-            },
-            {
-                "id": "swiss-j704",
-                "displayName": "Swiss J-704 — Neutrality Stripes",
-                "era": "1944",
-                "leadingText": "J",
-                "trailingText": "704",
-                "finSerial": "",
-                "textColorHex": "#1B1C1E",
-                "outlineColorHex": "#D4D2C8",
-                "outlineWidthPx": 2,
-                "fuselageBandStyle": "tricolour-swiss",
-                "fuselageBandHex": "#BC1E22",
-                "noseAccentStyle": "none",
-                "spinnerStyle": "solid",
-                "spinnerHex": "#BC1E22",
-            },
-            {
-                "id": "none",
-                "displayName": "None / Clean",
-                "era": "",
-                "leadingText": "",
-                "trailingText": "",
-                "finSerial": "",
-                "textColorHex": "#D6D4CA",
-                "outlineColorHex": "#18191A",
-                "outlineWidthPx": 0,
-                "fuselageBandStyle": "none",
-                "noseAccentStyle": "none",
-                "spinnerStyle": "default",
-                "spinnerHex": "#181E1A",
-            },
-            {
-                "id": "custom",
-                "displayName": "Custom Code...",
-                "era": "",
-                "leadingText": "",
-                "trailingText": "",
-                "finSerial": "",
-                "textColorHex": "#D6D4CA",
-                "outlineColorHex": "#18191A",
-                "outlineWidthPx": 3,
-                "fuselageBandStyle": "none",
-                "noseAccentStyle": "none",
-                "spinnerStyle": "default",
-                "spinnerHex": "#181E1A",
-                "isCustom": True,
-            },
+            # --- Slovak SNP & SVZ ---
+            {"id": "snp-white-2-bozik", "displayName": "SNP White 2 — R. Božík (W.Nr. 161742)", "era": "1944 SNP", "leadingText": "2", "trailingText": "", "finSerial": "161742", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "tricolour-slovak", "spinnerHex": "#184894"},
+            {"id": "snp-white-1-tri-duby", "displayName": "SNP White 1 — Kombinovaná letka (Tri Duby)", "era": "1944 SNP", "leadingText": "1", "trailingText": "", "finSerial": "161725", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "tricolour-slovak", "fuselageBandHex": "#D6D4CA", "noseAccentStyle": "none", "spinnerStyle": "tricolour-slovak", "spinnerHex": "#184894"},
+            {"id": "snp-b530", "displayName": "SNP B-530 — Insurgent Tactical Code", "era": "1944 SNP", "leadingText": "B", "trailingText": "530", "finSerial": "", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 3, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "default", "spinnerHex": "#181E1A"},
+            {"id": "svz-white-7", "displayName": "SVZ White 7 — Letka 13 (W.Nr. 161742)", "era": "1944 SVZ", "leadingText": "7", "trailingText": "", "finSerial": "161742", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "solid", "fuselageBandHex": "#CCA024", "noseAccentStyle": "lower-cowl", "noseAccentHex": "#CCA024", "spinnerStyle": "white-spiral", "spinnerHex": "#181E1A"},
+            {"id": "svz-white-13", "displayName": "SVZ White 13 — Letka 13", "era": "1943-44 SVZ", "leadingText": "13", "trailingText": "", "finSerial": "161718", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "solid", "fuselageBandHex": "#CCA024", "noseAccentStyle": "lower-cowl", "noseAccentHex": "#CCA024", "spinnerStyle": "solid", "spinnerHex": "#181E1A"},
+            # --- RAF / Commonwealth / Allied Exile Squadrons ---
+            {"id": "raf-du-n-cz312", "displayName": "RAF DU-N — No. 312 (Czechoslovak) Sqn", "era": "1944 RAF", "leadingText": "DU", "trailingText": "N", "finSerial": "MJ291", "textColorHex": "#C8D0BE", "outlineColorHex": "#18191A", "outlineWidthPx": 1, "fuselageBandStyle": "solid", "fuselageBandHex": "#B8C4AA", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#B8C4AA"},
+            {"id": "raf-rf-d-pl303", "displayName": "RAF RF-D — No. 303 (Polish) Sqn", "era": "1940-44 RAF", "leadingText": "RF", "trailingText": "D", "finSerial": "BM144", "textColorHex": "#C8D0BE", "outlineColorHex": "#18191A", "outlineWidthPx": 1, "fuselageBandStyle": "solid", "fuselageBandHex": "#B8C4AA", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#B8C4AA"},
+            {"id": "raf-je-j", "displayName": "RAF JE-J — No. 144 Wing (MK392)", "era": "1944 RAF", "leadingText": "JE", "trailingText": "J", "finSerial": "MK392", "textColorHex": "#C8D0BE", "outlineColorHex": "#18191A", "outlineWidthPx": 1, "fuselageBandStyle": "solid", "fuselageBandHex": "#B8C4AA", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#B8C4AA"},
+            {"id": "raf-zd-b", "displayName": "RAF ZD-B — No. 222 Sqn", "era": "1940-44 RAF", "leadingText": "ZD", "trailingText": "B", "finSerial": "P7350", "textColorHex": "#C8D0BE", "outlineColorHex": "#18191A", "outlineWidthPx": 1, "fuselageBandStyle": "solid", "fuselageBandHex": "#B8C4AA", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#B8C4AA"},
+            {"id": "raf-eg-f", "displayName": "RAF EG-F — No. 487 Sqn (Mosquito)", "era": "1944 RAF", "leadingText": "EG", "trailingText": "F", "finSerial": "HX922", "textColorHex": "#C8D0BE", "outlineColorHex": "#18191A", "outlineWidthPx": 1, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "default", "spinnerHex": "#181E1A"},
+            {"id": "raf-po-s-bomber", "displayName": "RAF PO-S — No. 467 Sqn (R5868 Bomber)", "era": "1944 RAF", "leadingText": "PO", "trailingText": "S", "finSerial": "R5868", "textColorHex": "#9A3430", "outlineColorHex": "#141414", "outlineWidthPx": 1, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "default", "spinnerHex": "#181E1A"},
+            # --- USAAF ---
+            {"id": "usaaf-g4-c", "displayName": "USAAF G4-C — 357th FG (44-14419)", "era": "1944 USAAF", "leadingText": "G4", "trailingText": "C", "finSerial": "414419", "textColorHex": "#1B1C1E", "outlineColorHex": "#D4D2C8", "outlineWidthPx": 1, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#B83228"},
+            {"id": "usaaf-vf-t", "displayName": "USAAF VF-T — 4th FG (Debden)", "era": "1944 USAAF", "leadingText": "VF", "trailingText": "T", "finSerial": "413321", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#B83228"},
+            {"id": "usaaf-hv-a", "displayName": "USAAF HV-A — 56th FG (Thunderbolt)", "era": "1944 USAAF", "leadingText": "HV", "trailingText": "A", "finSerial": "226641", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "default", "spinnerHex": "#181E1A"},
+            {"id": "usaaf-ki-s", "displayName": "USAAF KI-S — 20th FG (Lightning)", "era": "1944 USAAF", "leadingText": "KI", "trailingText": "S", "finSerial": "267855", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "default", "spinnerHex": "#181E1A"},
+            {"id": "usaaf-lg-w-bomber", "displayName": "USAAF LG-W — 91st BG (42-31909 Bomber)", "era": "1944 USAAF", "leadingText": "LG", "trailingText": "W", "finSerial": "231909", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "default", "spinnerHex": "#181E1A"},
+            # --- Soviet VVS ---
+            {"id": "vvs-white-14", "displayName": "VVS White 14 — Guards Fighter Regt.", "era": "1944 VVS", "leadingText": "14", "trailingText": "", "finSerial": "", "textColorHex": "#D8D6CC", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#B63228"},
+            {"id": "vvs-white-27", "displayName": "VVS White 27 — Ground-Attack / Bomber", "era": "1943-45 VVS", "leadingText": "27", "trailingText": "", "finSerial": "", "textColorHex": "#D8D6CC", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#D8D6CC"},
+            {"id": "vvs-red-01", "displayName": "VVS Red 01 — Red-Nosed Interceptor", "era": "1944 VVS", "leadingText": "01", "trailingText": "", "finSerial": "", "textColorHex": "#B83228", "outlineColorHex": "#D8D6CC", "outlineWidthPx": 3, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#B83228"},
+            {"id": "vvs-normandie-6", "displayName": "Normandie-Niémen White 6 (Free French / VVS)", "era": "1944 VVS/FAFL", "leadingText": "6", "trailingText": "", "finSerial": "", "textColorHex": "#D8D6CC", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "tricolour-slovak", "spinnerHex": "#1A3E8A"},
+            # --- Luftwaffe ---
+            {"id": "lw-yellow-7-ii", "displayName": "Yellow 7 + II. Gruppe (W.Nr. 412358)", "era": "1944", "leadingText": "7", "trailingText": "-", "finSerial": "412358", "textColorHex": "#CCA024", "outlineColorHex": "#18191A", "outlineWidthPx": 3, "fuselageBandStyle": "none", "noseAccentStyle": "lower-cowl", "noseAccentHex": "#CCA024", "spinnerStyle": "white-spiral", "spinnerHex": "#181E1A"},
+            {"id": "lw-black-1-i", "displayName": "Black 1 — I. Gruppe (W.Nr. 8102)", "era": "1941-44", "leadingText": "1", "trailingText": "", "finSerial": "8102", "textColorHex": "#1B1C1E", "outlineColorHex": "#D4D2C8", "outlineWidthPx": 3, "fuselageBandStyle": "none", "noseAccentStyle": "lower-cowl", "noseAccentHex": "#CCA024", "spinnerStyle": "white-spiral", "spinnerHex": "#181E1A"},
+            {"id": "lw-green-1-iii", "displayName": "Green 1 + III./JG 27 Wave (W.Nr. 330204)", "era": "1944-45", "leadingText": "1", "trailingText": "~", "finSerial": "330204", "textColorHex": "#34843A", "outlineColorHex": "#D4D2C8", "outlineWidthPx": 3, "fuselageBandStyle": "solid", "fuselageBandHex": "#34843A", "noseAccentStyle": "none", "spinnerStyle": "white-spiral", "spinnerHex": "#181E1A"},
+            {"id": "lw-white-1", "displayName": "White 1 — Eastern Front (W.Nr. 15919)", "era": "1943-44", "leadingText": "1", "trailingText": "", "finSerial": "15919", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "solid", "fuselageBandHex": "#CCA024", "noseAccentStyle": "none", "spinnerStyle": "white-spiral", "spinnerHex": "#181E1A"},
+            {"id": "lw-black-8-iii", "displayName": "Black 8 + III. Gruppe Cross", "era": "1943-44", "leadingText": "8", "trailingText": "+", "finSerial": "163412", "textColorHex": "#1B1C1E", "outlineColorHex": "#D4D2C8", "outlineWidthPx": 3, "fuselageBandStyle": "none", "noseAccentStyle": "lower-cowl", "noseAccentHex": "#CCA024", "spinnerStyle": "segmented", "spinnerHex": "#181E1A"},
+            {"id": "lw-red-4-rv", "displayName": "Red 4 — Reich Defense Band", "era": "1944", "leadingText": "4", "trailingText": "-", "finSerial": "441082", "textColorHex": "#B63228", "outlineColorHex": "#D4D2C8", "outlineWidthPx": 3, "fuselageBandStyle": "solid", "fuselageBandHex": "#B63228", "noseAccentStyle": "none", "spinnerStyle": "white-spiral", "spinnerHex": "#181E1A"},
+            {"id": "lw-chevron-stab", "displayName": "Black Chevron <+ — Geschwaderstab", "era": "1943-44", "leadingText": "<", "trailingText": "-", "finSerial": "140219", "textColorHex": "#1B1C1E", "outlineColorHex": "#D4D2C8", "outlineWidthPx": 3, "fuselageBandStyle": "solid", "fuselageBandHex": "#D4D2C8", "noseAccentStyle": "none", "spinnerStyle": "white-spiral", "spinnerHex": "#181E1A"},
+            {"id": "lw-bomber-a1-af", "displayName": "Luftwaffe A1+AF — KG 53 Bomber Code", "era": "1942-44", "leadingText": "A1", "trailingText": "AF", "finSerial": "161420", "textColorHex": "#1B1C1E", "outlineColorHex": "#D4D2C8", "outlineWidthPx": 2, "fuselageBandStyle": "solid", "fuselageBandHex": "#CCA024", "noseAccentStyle": "none", "spinnerStyle": "default", "spinnerHex": "#181E1A"},
+            # --- Other European ---
+            {"id": "hungarian-v8", "displayName": "MKHL V.8+24 — 101. Puma Group", "era": "1944", "leadingText": "V.8", "trailingText": "24", "finSerial": "", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "solid", "fuselageBandHex": "#CCA024", "noseAccentStyle": "full-nose", "noseAccentHex": "#CCA024", "spinnerStyle": "solid", "spinnerHex": "#181E1A"},
+            {"id": "swiss-j704", "displayName": "Swiss J-704 — Neutrality Stripes", "era": "1944", "leadingText": "J", "trailingText": "704", "finSerial": "", "textColorHex": "#1B1C1E", "outlineColorHex": "#D4D2C8", "outlineWidthPx": 2, "fuselageBandStyle": "tricolour-swiss", "fuselageBandHex": "#BC1E22", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#BC1E22"},
+            # --- Clean & Custom ---
+            {"id": "none", "displayName": "None / Clean", "era": "", "leadingText": "", "trailingText": "", "finSerial": "", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 0, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "default", "spinnerHex": "#181E1A"},
+            {"id": "custom", "displayName": "Custom Code...", "era": "", "leadingText": "", "trailingText": "", "finSerial": "", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 3, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "default", "spinnerHex": "#181E1A", "isCustom": True},
         ],
     }
 
@@ -745,8 +572,8 @@ def main() -> None:
         json.dumps(immatriculations_manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     (LIVERIES_DIR / "LICENSE").write_text(
-        "Fleet aircraft livery markings and manifests (ADR-0073 / Spec 0178)\n"
-        "====================================================================\n\n"
+        "Fleet aircraft livery markings and manifests (ADR-0073 / Spec 0178 / Spec 0179)\n"
+        "================================================================================\n\n"
         "The national markings atlases generated by tools/textures/build_livery_markings.py\n"
         "and the livery manifests (markings.json, immatriculations.json) are original in-house work.\n"
         "Copyright (c) 2026 Pavel Opička (GitHub: popicka70). All rights reserved.\n"

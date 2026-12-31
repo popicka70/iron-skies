@@ -37,6 +37,14 @@ public static class AircraftLiveryRuntime
     private static readonly StringName ParamLiverySpinnerParams = "livery_spinner_params";
     private static readonly StringName ParamLiverySpinnerColor = "livery_spinner_color";
     private static readonly StringName ParamLiverySurfaceParams = "livery_surface_params";
+    private static readonly StringName ParamLiveryCamoPattern = "livery_camo_pattern";
+    private static readonly StringName ParamLiveryCamoColA = "livery_camo_col_a";
+    private static readonly StringName ParamLiveryCamoColB = "livery_camo_col_b";
+    private static readonly StringName ParamLiveryCamoColLower = "livery_camo_col_lower";
+    private static readonly StringName ParamLiveryCamoColAccent = "livery_camo_col_accent";
+    private static readonly StringName ParamLiveryCamoParams = "livery_camo_params";
+    private static readonly StringName ParamLiveryAirframeBounds = "livery_airframe_bounds";
+    private static readonly StringName ParamLiveryTopoParams = "livery_topo_params";
 
     private static readonly AircraftLiveryCatalog s_catalog = new();
     private static bool s_sharedLoaded;
@@ -94,18 +102,44 @@ public static class AircraftLiveryRuntime
 
     public static void ApplyToShaderMaterial(ShaderMaterial mat, ResolvedAircraftLivery resolved)
     {
-        // Layer 1: Clean unmarked base camouflage albedo texture (reuses shared 4K normal/ORM/AO).
-        string camoPath = $"res://assets/aircraft/{resolved.AircraftId}/camo/{resolved.Camouflage.TextureFile}";
-        Texture2D? camoTex = LoadCachedTexture(camoPath);
-        if (camoTex is not null)
+        LiveryCamouflageEntry camo = resolved.Camouflage;
+        int patternCode = camo.UseOriginalTexture ? 0 : MapPatternCode(camo.Pattern);
+
+        // Layer 1: Either bespoke unmarked PNG texture, GPU procedural pattern, or original 4K baked texture.
+        if (patternCode == 0 && !camo.UseOriginalTexture && !string.IsNullOrEmpty(camo.TextureFile))
         {
-            mat.SetShaderParameter(ParamAlbedoTex, camoTex);
-            mat.SetShaderParameter(ParamHasAlbedoTex, true);
+            string camoPath = $"res://assets/aircraft/{resolved.AircraftId}/camo/{camo.TextureFile}";
+            Texture2D? camoTex = LoadCachedTexture(camoPath);
+            if (camoTex is not null)
+            {
+                mat.SetShaderParameter(ParamAlbedoTex, camoTex);
+                mat.SetShaderParameter(ParamHasAlbedoTex, true);
+            }
         }
 
-        mat.SetShaderParameter(ParamLiveryActive, true);
+        mat.SetShaderParameter(ParamLiveryCamoPattern, patternCode);
+        mat.SetShaderParameter(ParamLiveryCamoColA, ToColor(camo.ColorA));
+        mat.SetShaderParameter(ParamLiveryCamoColB, ToColor(camo.ColorB));
+        mat.SetShaderParameter(ParamLiveryCamoColLower, ToColor(camo.LowerColor));
+        mat.SetShaderParameter(ParamLiveryCamoColAccent, ToColor(camo.AccentColor));
+        mat.SetShaderParameter(ParamLiveryCamoParams, new Vector4(
+            (float)camo.DemarcationHeight,
+            (float)camo.PatternSoftness,
+            (float)camo.MottleStrength,
+            MapExtraTrimCode(camo.ExtraTrim)));
 
         AircraftLiveryPlacement p = resolved.Placement;
+        mat.SetShaderParameter(ParamLiveryAirframeBounds, new Vector4(
+            (float)p.AirframeHalfSpan,
+            (float)p.AirframeNoseZ,
+            (float)p.AirframeTailZ,
+            (float)p.AirframeWingY));
+        mat.SetShaderParameter(ParamLiveryTopoParams, new Vector4(
+            (float)p.FinAbsXCenter,
+            (float)p.FuseAbsXCenter,
+            p.AllowFuselageMarkings ? 1.0f : 0.0f,
+            p.AllowFinMarkings ? 1.0f : 0.0f));
+
         mat.SetShaderParameter(ParamLiveryWingRect, new Vector4((float)p.WingAbsX, (float)p.WingZ, (float)p.WingUpperSize, (float)p.WingLowerSize));
         mat.SetShaderParameter(ParamLiveryWingBounds, new Vector4((float)p.WingAbsXMin, (float)p.WingAbsXMax, (float)p.WingZMin, (float)p.WingZMax));
         mat.SetShaderParameter(ParamLiveryFuseRect, new Vector4((float)p.FuseZ, (float)p.FuseY, (float)p.FuseSize, (float)p.FuseAbsXMax));
@@ -181,11 +215,44 @@ public static class AircraftLiveryRuntime
         mat.SetShaderParameter(ParamLiverySpinnerColor, new Color((float)im.SpinnerColor.R, (float)im.SpinnerColor.G, (float)im.SpinnerColor.B, 1.0f));
 
         mat.SetShaderParameter(ParamLiverySurfaceParams, new Vector4(
-            resolved.Camouflage.IsBareMetal ? 0.85f : 0.0f,
-            (float)resolved.Camouflage.RoughnessBias,
+            camo.IsBareMetal ? 0.85f : 0.0f,
+            (float)camo.RoughnessBias,
             0.0f,
             0.0f));
+
+        // Pure pass-through when Original Baked is paired with no markings, no immatriculation, and no accents.
+        bool anyOverlay = patternCode > 0 || !camo.UseOriginalTexture || hasMarking || immatTex is not null
+            || bandStyle > 0.5f || noseStyle > 0.5f || spinnerStyle > 0.5f || camo.IsBareMetal
+            || MathF.Abs((float)camo.RoughnessBias) > 0.001f;
+        mat.SetShaderParameter(ParamLiveryActive, anyOverlay);
     }
+
+    private static Color ToColor(LiveryColorRgb c) => new((float)c.R, (float)c.G, (float)c.B, 1.0f);
+
+    private static int MapPatternCode(string pattern) => pattern switch
+    {
+        "raf_disruptive" => 1,
+        "lw_splinter" => 2,
+        "vvs_wave" => 3,
+        "usaaf_solid" => 4,
+        "bare_metal" => 5,
+        "desert_spots" => 6,
+        "winter_whitewash" => 7,
+        "night_bomber" => 8,
+        "nachtjaeger_squiggle" => 9,
+        _ => 0,
+    };
+
+    private static float MapExtraTrimCode(string extraTrim) => extraTrim switch
+    {
+        "dday-stripes" => 1.0f,
+        "sky-tail-band" => 2.0f,
+        "anti-glare" => 3.0f,
+        "anti-glare-trim" => 4.0f,
+        "vvs-3tone" => 5.0f,
+        "dday-lower" => 6.0f,
+        _ => 0.0f,
+    };
 
     private static void EnsureSharedCatalogLoaded()
     {

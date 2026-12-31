@@ -7,7 +7,7 @@ render_mode cull_front, diffuse_burley, specular_disabled, shadows_disabled;
 uniform vec3 primer : source_color = vec3(0.17, 0.18, 0.175);
 
 // First-person views have their own liner (cockpit_hull_liner.gdshader) and look out through the skin.
-instance uniform bool first_person = false;
+instance uniform bool first_person : instance_index(3) = false;
 
 // LOD0 fades out from 130 m (AircraftVisual.ApplyLodRange). While it is half transparent, the inside
 // would show through the paint and darken the whole aircraft; a hole is under a pixel by then.

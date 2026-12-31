@@ -2,6 +2,72 @@
   "schemaVersion": 1,
   "markings": [
     {
+      "id": "raf-1944",
+      "displayName": "Royal Air Force (1942-1945 Type C1)",
+      "nation": "United Kingdom",
+      "era": "1942-1945",
+      "atlas": "raf-1944.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": true
+    },
+    {
+      "id": "raf-1940",
+      "displayName": "Royal Air Force (1940 Battle of Britain)",
+      "nation": "United Kingdom",
+      "era": "1940-1941",
+      "atlas": "raf-1940.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": true
+    },
+    {
+      "id": "usaaf-1944",
+      "displayName": "USAAF (1943-1945 Stars & Bars)",
+      "nation": "United States",
+      "era": "1943-1945",
+      "atlas": "usaaf-1944.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": false
+    },
+    {
+      "id": "usaaf-1942",
+      "displayName": "USAAF (1942-1943 Star)",
+      "nation": "United States",
+      "era": "1942-1943",
+      "atlas": "usaaf-1942.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": false
+    },
+    {
+      "id": "vvs-1943",
+      "displayName": "Soviet Air Forces (VVS 1943-1945)",
+      "nation": "USSR",
+      "era": "1943-1945",
+      "atlas": "vvs-1943.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": true
+    },
+    {
+      "id": "vvs-1941",
+      "displayName": "Soviet Air Forces (VVS 1941-1943)",
+      "nation": "USSR",
+      "era": "1941-1943",
+      "atlas": "vvs-1941.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": true
+    },
+    {
       "id": "slovak-snp-1944",
       "displayName": "Slovak National Uprising (1944 SNP)",
       "nation": "Slovakia (SNP)",
@@ -35,6 +101,39 @@
       "wingLower": true,
       "fuselage": true,
       "finRudder": false
+    },
+    {
+      "id": "czechoslovak-1945",
+      "displayName": "Czechoslovak Air Force (1945)",
+      "nation": "Czechoslovakia",
+      "era": "1945",
+      "atlas": "czechoslovak-1945.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": false
+    },
+    {
+      "id": "polish-1944",
+      "displayName": "Polish Air Force (Szachownica)",
+      "nation": "Poland",
+      "era": "1940-1945",
+      "atlas": "polish-1944.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": true
+    },
+    {
+      "id": "free-french-1944",
+      "displayName": "Free French Air Force (FAFL)",
+      "nation": "France",
+      "era": "1942-1945",
+      "atlas": "free-french-1944.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": true
     },
     {
       "id": "luftwaffe-1944",
@@ -81,6 +180,28 @@
       "finRudder": true
     },
     {
+      "id": "italian-anr",
+      "displayName": "Italian Co-Belligerent Air Force (1944)",
+      "nation": "Italy",
+      "era": "1943-1945",
+      "atlas": "italian-anr.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": true
+    },
+    {
+      "id": "finnish-1945",
+      "displayName": "Finnish Air Force (1945 Roundel)",
+      "nation": "Finland",
+      "era": "1945",
+      "atlas": "finnish-1945.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": false
+    },
+    {
       "id": "swiss-1944",
       "displayName": "Swiss Air Force (1944 Neutrality)",
       "nation": "Switzerland",
@@ -90,17 +211,6 @@
       "wingLower": true,
       "fuselage": true,
       "finRudder": true
-    },
-    {
-      "id": "czechoslovak-1945",
-      "displayName": "Czechoslovak Air Force (1945)",
-      "nation": "Czechoslovakia",
-      "era": "1945",
-      "atlas": "czechoslovak-1945.png",
-      "wingUpper": true,
-      "wingLower": true,
-      "fuselage": true,
-      "finRudder": false
     },
     {
       "id": "none",
