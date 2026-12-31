@@ -921,6 +921,7 @@ public sealed partial class MultiplayerMain : Node3D
         // structures, forests, OSM and water streaming starve for the whole session.
         StreamBudget.BeginFrame();
         PerfTrace.BeginFrame();
+        SlicedTexture.Step();
         if (_localSim is not null)
         {
             UpdateMpObstaclesOncePerFrame();

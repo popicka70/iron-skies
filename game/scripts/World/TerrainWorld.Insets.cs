@@ -62,7 +62,7 @@ public sealed partial class TerrainWorld : Node3D
                 if (!_pendingInsets.ContainsKey(id))
                 {
                     string asyncPath = path;
-                    _pendingInsets[id] = (layer, Task.Run(() => DecodeImage(asyncPath)));
+                    _pendingInsets[id] = (layer, Task.Run(() => LoadTexture(asyncPath)));
                 }
                 continue;
             }
@@ -118,7 +118,7 @@ public sealed partial class TerrainWorld : Node3D
         }
 
         string? finishedId = null;
-        foreach ((string id, (TerrainLayer _, Task<Image?> task)) in _pendingInsets)
+        foreach ((string id, (TerrainLayer _, Task<Texture2D?> task)) in _pendingInsets)
         {
             if (task.IsCompleted)
             {
@@ -132,10 +132,9 @@ public sealed partial class TerrainWorld : Node3D
             return;
         }
 
-        (TerrainLayer layer, Task<Image?> doneTask) = _pendingInsets[finishedId];
+        (TerrainLayer layer, Task<Texture2D?> doneTask) = _pendingInsets[finishedId];
         _pendingInsets.Remove(finishedId);
-        using Image? image = doneTask.IsCompletedSuccessfully ? doneTask.Result : null;
-        if (image is null)
+        if ((doneTask.IsCompletedSuccessfully ? doneTask.Result : null) is not { } texture)
         {
             return;
         }
@@ -143,7 +142,7 @@ public sealed partial class TerrainWorld : Node3D
         _insetCache[finishedId] = new Inset
         {
             Layer = layer,
-            Texture = ImageTexture.CreateFromImage(image),
+            Texture = texture,
         };
         _insets.Clear();
         _insets.AddRange(_insetCache.Values);
@@ -263,7 +262,7 @@ public sealed partial class TerrainWorld : Node3D
         double ox = _renderOrigin?.East ?? 0.0;
         double oz = _renderOrigin?.North ?? 0.0;
         (Texture2D Texture, Vector4 Rect)? found = _airfieldOrthoPack.TryGetNearestOrtho(
-            _focus.X, -_focus.Z, maxDistanceMeters: 8000.0, out string? activeId);
+            _focus.X, -_focus.Z, maxDistanceMeters: 8000.0, wait: !_ready, out string? activeId);
         if (_airfieldOrthoAppliedValid
             && string.Equals(_appliedAirfieldOrthoId, activeId, StringComparison.OrdinalIgnoreCase)
             && ox == _appliedAirfieldOriginEast
@@ -330,10 +329,14 @@ public sealed partial class TerrainWorld : Node3D
         SetTerrainParameter($"{prefix}_enabled", 1.0f);
     }
 
+    /// <summary>
+    /// Reads, decodes and uploads one photograph. In flight this runs on a worker: the upload of
+    /// 4096 x 4096 pixels from the main thread was one frame of 35-45 ms (<see cref="SlicedTexture"/>).
+    /// </summary>
     private static Texture2D? LoadTexture(string path)
     {
         using Image? image = DecodeImage(path);
-        return image is null ? null : ImageTexture.CreateFromImage(image);
+        return image is null ? null : SlicedTexture.Create(image);
     }
 
     private static Image? DecodeImage(string path)

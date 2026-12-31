@@ -359,6 +359,7 @@ public partial class Main : Node3D
         PerfTrace.LogSlowFrame(delta * 1000.0);
         StreamBudget.BeginFrame();
         PerfTrace.BeginFrame();
+        SlicedTexture.Step();
         if (!_headlessFastForward && _mapEditor is not { IsEditing: true })
         {
             double visualDelta = Math.Clamp(delta, 0.0, 0.1);
