@@ -14,8 +14,10 @@ namespace IronSkies.Game.World;
 
 internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
 {
-    private const string ResourceDirectory = "res://assets/terrain/europe-geodetic-1944";
-    private const string UserDirectory = "user://terrain/europe-geodetic-1944";
+    private const string EuropeResourceDirectory = "res://assets/terrain/europe-geodetic-1944";
+    private const string EuropeUserDirectory = "user://terrain/europe-geodetic-1944";
+    private const string SolomonsResourceDirectory = "res://assets/terrain/solomons-geodetic-1942";
+    private const string SolomonsUserDirectory = "user://terrain/solomons-geodetic-1942";
     internal const int Fine = 1200, Mid = 300, Coarse = 75;
     internal const int ServerSharedFineCapacity = 24;
     internal const int ServerSharedMidCapacity = 64;
@@ -30,20 +32,24 @@ internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
     internal sealed record Catalog(int Version, int[] Bounds, string Quarter, string Dem)
     {
         internal string Directory { get; private init; } = "";
+        internal string TheatreId { get; private init; } = TheatreCatalog.EuropeId;
 
-        internal static Catalog? Load()
+        internal static Catalog? Load(string theatreId = TheatreCatalog.EuropeId)
         {
-            string directory = FileAccess.FileExists($"{UserDirectory}/catalog.json") ? UserDirectory : ResourceDirectory;
+            bool isSolomons = string.Equals(theatreId, TheatreCatalog.SolomonsId, StringComparison.OrdinalIgnoreCase);
+            string userDir = isSolomons ? SolomonsUserDirectory : EuropeUserDirectory;
+            string resDir = isSolomons ? SolomonsResourceDirectory : EuropeResourceDirectory;
+            string directory = FileAccess.FileExists($"{userDir}/catalog.json") ? userDir : resDir;
             string path = $"{directory}/catalog.json";
             if (!FileAccess.FileExists(path))
                 return null;
             var manifest = JsonSerializer.Deserialize<Catalog>(FileAccess.GetFileAsString(path),
                 new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-            if (manifest is not { Version: 1, Bounds: [>= -50, >= 26, <= 50, <= 71],
+            if (manifest is not { Version: 1, Bounds: [>= -180, >= -80, <= 180, <= 84],
                     Quarter: "2024/Q3", Dem: "copernicus-glo90" } ||
                 manifest.Bounds[0] >= manifest.Bounds[2] || manifest.Bounds[1] >= manifest.Bounds[3])
                 throw new InvalidDataException($"Invalid geodetic terrain catalog: {path}");
-            return manifest with { Directory = directory };
+            return manifest with { Directory = directory, TheatreId = isSolomons ? TheatreCatalog.SolomonsId : TheatreCatalog.EuropeId };
         }
 
         internal Bounds Extent => new(Bounds[0], Bounds[1], Bounds[2], Bounds[3]);
@@ -168,7 +174,7 @@ internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
     }
 
     private readonly Cache _fine, _mid, _coarse;
-    private readonly Heightmap _normandy;
+    private readonly Heightmap? _normandy;
     private readonly Bounds _extent;
     internal string Directory { get; }
     private readonly TiledDetailTerrain? _inset30;
@@ -177,7 +183,7 @@ internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
     private double _lastInsetPrefetchNorth = double.NaN;
     private int _insetPrefetchBusy;
 
-    internal GeodeticTerrain(TerrainMeta meta, Catalog catalog, Heightmap normandy, bool authoritative)
+    internal GeodeticTerrain(TerrainMeta meta, Catalog catalog, Heightmap? normandy, bool authoritative)
         : this(meta, catalog, normandy, authoritative,
             fineCapacity: authoritative ? 4 : 32,
             midCapacity: 64,
@@ -188,7 +194,7 @@ internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
     internal GeodeticTerrain(
         TerrainMeta meta,
         Catalog catalog,
-        Heightmap normandy,
+        Heightmap? normandy,
         bool authoritative,
         int fineCapacity,
         int midCapacity,
@@ -204,9 +210,12 @@ internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
         _fine = new(Directory, Math.Max(1, fineCapacity));
         _mid = new(Directory, Math.Max(1, midCapacity));
         _coarse = new(Directory, 240);
-        string tiles = TheatreCatalog.Directory(TheatreCatalog.Tiles30Id);
-        if (FileAccess.FileExists($"{tiles}/catalog.json"))
-            _inset30 = new TiledDetailTerrain(this, tiles, full: true, capacity: Math.Max(1, inset30Capacity));
+        if (normandy is not null)
+        {
+            string tiles = TheatreCatalog.Directory(TheatreCatalog.Tiles30Id);
+            if (FileAccess.FileExists($"{tiles}/catalog.json"))
+                _inset30 = new TiledDetailTerrain(this, tiles, full: true, capacity: Math.Max(1, inset30Capacity));
+        }
     }
 
     /// <summary>
@@ -214,7 +223,7 @@ internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
     /// AO-sized bounded caches (mid=64 ~11.5 MiB, fine=24 ~69 MiB, inset30=16 ~144 MiB,
     /// total decoded terrain RAM strictly &lt;= 250 MiB regardless of player count; ADR-0066 Pillar 1).
     /// </summary>
-    internal static GeodeticTerrain CreateServerShared(TerrainMeta meta, Catalog catalog, Heightmap normandy) =>
+    internal static GeodeticTerrain CreateServerShared(TerrainMeta meta, Catalog catalog, Heightmap? normandy) =>
         new(meta, catalog, normandy, authoritative: true,
             fineCapacity: ServerSharedFineCapacity,
             midCapacity: ServerSharedMidCapacity,
@@ -328,7 +337,7 @@ internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
         }
 
         // Cover Normandy heightmap inlay peak (~417 m) plus margin when within inlay neighborhood.
-        if (center.West >= -3 && center.West <= 2 && center.South >= 47 && center.South <= 51)
+        if (_normandy is not null && center.West >= -3 && center.West <= 2 && center.South >= 47 && center.South <= 51)
         {
             maxMsl = Math.Max(maxMsl, 550.0);
         }
@@ -392,7 +401,7 @@ internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
             }
         }
 
-        if (west >= -3 && west <= 2 && south >= 47 && south <= 51)
+        if (_normandy is not null && west >= -3 && west <= 2 && south >= 47 && south <= 51)
         {
             maxMsl = Math.Max(maxMsl, 550.0);
         }
@@ -441,9 +450,11 @@ internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
 
     internal double HeightAt(double east, double north, int density, bool includeInset30)
     {
-        double inset = _normandy.HalfExtent - Math.Max(Math.Abs(east), Math.Abs(north));
+        double inset = _normandy is not null
+            ? _normandy.HalfExtent - Math.Max(Math.Abs(east), Math.Abs(north))
+            : -1.0;
         const double feather = 2_000;
-        if (inset >= feather)
+        if (_normandy is not null && inset >= feather)
             return _normandy.HeightAt(east, north);
         if (!TryUnproject(Meta.Origin.Easting + east, Meta.Origin.Northing + north, out Geodetic p))
             return -10;
@@ -465,7 +476,7 @@ internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
         double bottom = page[k] + (page[k + 1] - page[k]) * (x - i);
         double height = top + (bottom - top) * (y - j);
         height += (detail - height) * weight;
-        if (inset <= 0)
+        if (_normandy is null || inset <= 0)
             return height;
         double t = inset / feather;
         return height + (_normandy.HeightAt(east, north) - height) * (t * t * (3 - 2 * t));

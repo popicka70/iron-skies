@@ -121,6 +121,28 @@ public sealed partial class TerrainWorld : Node3D
         if (_mountainLithologyLoaded)
             return;
         _mountainLithologyLoaded = true;
+        if (_map is not null && string.Equals(_map.Meta.Crs, AirfieldCatalog.SolomonsCrs, StringComparison.OrdinalIgnoreCase))
+        {
+            const string path = "res://assets/terrain/rock/mountain_lithology.json";
+            if (FileAccess.FileExists(path))
+            {
+                try
+                {
+                    _mountainLithology = MountainLithologyCatalog.FromJson(
+                        FileAccess.GetFileAsString(path),
+                        _map.Meta.Origin.Easting,
+                        _map.Meta.Origin.Northing,
+                        _map.Meta.Crs);
+                    GD.Print($"Terrain: loaded {_mountainLithology.ZoneCount} regional mountain lithology zones ({_map.Meta.Crs})");
+                    return;
+                }
+                catch (Exception error)
+                {
+                    GD.PushWarning($"Terrain: failed to load {path} for {_map.Meta.Crs}: {error.Message}");
+                }
+            }
+        }
+
         _mountainLithology = GetSharedMountainLithology();
     }
 

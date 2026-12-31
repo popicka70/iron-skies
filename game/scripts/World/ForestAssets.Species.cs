@@ -60,9 +60,31 @@ public sealed partial class ForestAssets
             }
 
             // NearImpostor (380-2000 m): 3-plane star (0/60/120 deg) + angled crown dome cap
-            // for volumetric depth from every azimuth and dive angle.
-            _speciesNearImpostor[s] = BuildSpeciesImpostor(
-                in profile, _impostorColumns, _nearImpostorMaterial, sidePlanes: 3, topCap: true);
+            // for volumetric depth from every azimuth and dive angle. Coconut palms use a
+            // lightweight 3D palm-star silhouette with impostor-range fade distances so
+            // coastal palms stay unmistakable to 2 km.
+            if (s == ForestSpeciesCatalog.CoconutPalm
+                && _trunkMaterial is not null
+                && _leafMaterial is not null)
+            {
+                ArrayMesh palmImp = BuildCoconutPalmImpostor(in profile);
+                var palmImpTrunk = (ShaderMaterial)_trunkMaterial.Duplicate();
+                palmImpTrunk.SetShaderParameter("fade_start", MidHandoverStart);
+                palmImpTrunk.SetShaderParameter("fade_end", MidHandoverEnd);
+                var palmImpLeaf = (ShaderMaterial)_leafMaterial.Duplicate();
+                palmImpLeaf.SetShaderParameter("fade_start", MidHandoverStart);
+                palmImpLeaf.SetShaderParameter("fade_end", MidHandoverEnd);
+                if (palmImp.GetSurfaceCount() > 0)
+                    palmImp.SurfaceSetMaterial(0, palmImpTrunk);
+                if (palmImp.GetSurfaceCount() > 1)
+                    palmImp.SurfaceSetMaterial(1, palmImpLeaf);
+                _speciesNearImpostor[s] = palmImp;
+            }
+            else
+            {
+                _speciesNearImpostor[s] = BuildSpeciesImpostor(
+                    in profile, _impostorColumns, _nearImpostorMaterial, sidePlanes: 3, topCap: true);
+            }
             // Mid (1800-8000 m): lean 2-plane crossed billboard matching species silhouette.
             _speciesMid[s] = BuildSpeciesImpostor(
                 in profile, _impostorColumns, _midImpostorMaterial, sidePlanes: 2, topCap: false);
@@ -92,6 +114,10 @@ public sealed partial class ForestAssets
         ForestSpeciesCatalog.Lime => new Color(0.35f, 0.30f, 0.24f),
         ForestSpeciesCatalog.OrchardApple => new Color(0.34f, 0.27f, 0.21f),
         ForestSpeciesCatalog.Poplar => new Color(0.32f, 0.29f, 0.24f),
+        ForestSpeciesCatalog.CoconutPalm => new Color(0.49f, 0.43f, 0.35f),
+        ForestSpeciesCatalog.TropicalEmergent => new Color(0.38f, 0.33f, 0.27f),
+        ForestSpeciesCatalog.TropicalCanopy => new Color(0.30f, 0.26f, 0.21f),
+        ForestSpeciesCatalog.TropicalMangrove => new Color(0.28f, 0.23f, 0.18f),
         _ => new Color(0.31f, 0.24f, 0.18f),
     };
 
@@ -105,6 +131,12 @@ public sealed partial class ForestAssets
             ForestSpeciesCatalog.Lime => new Color(1.00f * vShift, 1.03f * vShift, 0.90f * vShift),
             ForestSpeciesCatalog.OrchardApple => new Color(0.97f * vShift, 0.98f * vShift, 0.94f * vShift),
             ForestSpeciesCatalog.Poplar => new Color(1.06f * vShift, 1.06f * vShift, 0.90f * vShift),
+            // Vibrant humid South Pacific tropical greens: sunlit yellow-emerald palm fronds,
+            // deep saturated rainforest canopy, and dark coastal mangrove jade.
+            ForestSpeciesCatalog.CoconutPalm => new Color(0.96f * vShift, 1.12f * vShift, 0.78f * vShift),
+            ForestSpeciesCatalog.TropicalEmergent => new Color(0.76f * vShift, 1.04f * vShift, 0.74f * vShift),
+            ForestSpeciesCatalog.TropicalCanopy => new Color(0.66f * vShift, 0.98f * vShift, 0.68f * vShift),
+            ForestSpeciesCatalog.TropicalMangrove => new Color(0.58f * vShift, 0.88f * vShift, 0.64f * vShift),
             _ => new Color(vShift, vShift, vShift),
         };
     }
@@ -114,6 +146,10 @@ public sealed partial class ForestAssets
         ForestSpeciesCatalog.Spruce or ForestSpeciesCatalog.SilverFir => 1.44f,
         ForestSpeciesCatalog.Poplar => 1.04f,
         ForestSpeciesCatalog.OrchardApple => 1.18f,
+        ForestSpeciesCatalog.CoconutPalm => 1.12f,
+        ForestSpeciesCatalog.TropicalEmergent => 1.42f,
+        ForestSpeciesCatalog.TropicalCanopy => 1.38f,
+        ForestSpeciesCatalog.TropicalMangrove => 1.28f,
         ForestSpeciesCatalog.Elm => 1.30f,
         ForestSpeciesCatalog.Ash => 1.24f,
         ForestSpeciesCatalog.Lime => 1.32f,
@@ -196,6 +232,28 @@ public sealed partial class ForestAssets
                 AddBroadleafTrunkAndLimbs(trunk, stemStart, trunkHeight, crownWidth, trunkRadius,
                     limbCount: 4, steepLimbs: false, barkBase, bark, variant, ref rng);
                 BuildOrchardAppleCrown(leaves, crownWidth, crownCenter, trunkHeight, crownHeight, height, baseCell, variant, tint, ref rng);
+                break;
+
+            case ForestSpeciesCatalog.CoconutPalm:
+                BuildCoconutPalmTrunkAndCrown(trunk, leaves, stemStart, crownWidth, height, trunkRadius, barkBase, bark, baseCell, variant, tint, ref rng);
+                break;
+
+            case ForestSpeciesCatalog.TropicalEmergent:
+                AddBroadleafTrunkAndLimbs(trunk, stemStart, trunkHeight, crownWidth, trunkRadius,
+                    limbCount: 5, steepLimbs: false, barkBase, bark, variant, ref rng);
+                BuildTropicalEmergentCrown(leaves, crownWidth, crownCenter, trunkHeight, crownHeight, height, baseCell, variant, tint, ref rng);
+                break;
+
+            case ForestSpeciesCatalog.TropicalCanopy:
+                AddBroadleafTrunkAndLimbs(trunk, stemStart, trunkHeight, crownWidth, trunkRadius,
+                    limbCount: 5, steepLimbs: false, barkBase, bark, variant, ref rng);
+                BuildTropicalCanopyCrown(leaves, crownWidth, crownCenter, trunkHeight, crownHeight, height, baseCell, variant, tint, ref rng);
+                break;
+
+            case ForestSpeciesCatalog.TropicalMangrove:
+                AddBroadleafTrunkAndLimbs(trunk, stemStart, trunkHeight, crownWidth, trunkRadius,
+                    limbCount: 4, steepLimbs: false, barkBase, bark, variant, ref rng);
+                BuildTropicalMangroveCrown(leaves, crownWidth, crownCenter, trunkHeight, crownHeight, height, baseCell, variant, tint, ref rng);
                 break;
 
             default:
@@ -538,6 +596,203 @@ public sealed partial class ForestAssets
 
         AddOuterCrownTufts(leaves, 10, crownWidth, crownCenter, trunkHeight, crownHeight, height,
             cellPrimary: 0, cellAlt: 1, minElev: 0.08f, maxElev: 0.92f, widthBias: 1.40f, tint, ref rng);
+    }
+
+    private static void BuildCoconutPalmTrunkAndCrown(
+        SurfaceTool trunk, SurfaceTool leaves, Vector3 stemStart, float crownWidth,
+        float height, float trunkRadius, Color barkBase, Color bark, int baseCell, int variant, Color tint, ref Rng rng)
+    {
+        // Curved slender coastal coconut palm trunk (4 segments leaning naturally toward sea/breeze).
+        float leanAngle = variant == 0 ? 0.4f : (variant == 1 ? 2.5f : 4.6f);
+        float leanDist = (variant == 1 ? 2.6f : (variant == 2 ? 1.9f : 1.3f));
+        Vector3 leanDir = new Vector3(Mathf.Cos(leanAngle), 0.0f, Mathf.Sin(leanAngle));
+        float topY = height * 0.86f;
+        const int segs = 4;
+        Vector3 prev = stemStart;
+        float prevR = trunkRadius * 1.45f;
+        for (int s = 1; s <= segs; s++)
+        {
+            float t = s / (float)segs;
+            float curve = t * t * leanDist;
+            Vector3 next = leanDir * curve + new Vector3(0.0f, Mathf.Lerp(stemStart.Y, topY, t), 0.0f);
+            float nextR = Mathf.Lerp(trunkRadius * 1.25f, trunkRadius * 0.62f, t);
+            AddTaperedCylinder(trunk, prev, next, prevR, nextR, 5, s == 1 ? barkBase : bark, bark);
+            prev = next;
+            prevR = nextR;
+        }
+
+        // Small coconut cluster tucked beneath the frond crown.
+        Vector3 apex = prev;
+        Color nutCol = new Color(0.32f, 0.25f, 0.14f);
+        AddTaperedCylinder(trunk, apex + new Vector3(0.0f, -0.55f, 0.0f), apex + new Vector3(0.0f, 0.15f, 0.0f),
+            trunkRadius * 1.55f, trunkRadius * 0.95f, 5, nutCol, nutCol);
+
+        // Radiant star-rosette of 10 bold arching pinnate palm fronds (upper upright + drooping outer).
+        float frondLen = crownWidth * 0.78f;
+        Vector3 crownCenter = apex + new Vector3(0.0f, 0.8f, 0.0f);
+        for (int f = 0; f < 10; f++)
+        {
+            bool upper = f < 4;
+            float az = (upper ? (Mathf.Tau * f / 4.0f) : (Mathf.Tau * (f - 4) / 6.0f + 0.38f))
+                + variant * 0.55f + (rng.NextFloat() - 0.5f) * 0.16f;
+            Vector3 dir = new Vector3(Mathf.Cos(az), 0.0f, Mathf.Sin(az));
+            float midRise = upper ? frondLen * 0.48f : frondLen * 0.26f;
+            float tipRise = upper ? frondLen * 0.12f : -frondLen * 0.42f;
+            AddPalmFrondArch(leaves, apex, dir, frondLen, midRise, tipRise,
+                halfWidth: frondLen * 0.23f, crownCenter, topY - 1.5f, height, frondLen,
+                atlasCell: 2 + (f & 1), tint);
+        }
+    }
+
+    private static void AddPalmFrondArch(
+        SurfaceTool tool, Vector3 apex, Vector3 dir, float length,
+        float midRise, float tipRise, float halfWidth,
+        Vector3 crownCenter, float trunkHeight, float treeHeight, float crownHalfW,
+        int atlasCell, Color tint)
+    {
+        Vector3 side = new Vector3(-dir.Z, 0.0f, dir.X);
+        Vector3 p0 = apex;
+        Vector3 p1 = apex + dir * (length * 0.52f) + new Vector3(0.0f, midRise, 0.0f);
+        Vector3 p2 = apex + dir * length + new Vector3(0.0f, tipRise, 0.0f);
+        Vector3 droop = new Vector3(0.0f, -halfWidth * 0.42f, 0.0f);
+
+        (float u0, float v0, float u1, float v1) = AtlasCellUv(atlasCell, coreOnly: true);
+        float vMid = 0.5f * (v0 + v1);
+        float crownH = treeHeight - trunkHeight;
+
+        Vector3 a0 = p0 - side * (halfWidth * 0.45f);
+        Vector3 b0 = p0 + side * (halfWidth * 0.45f);
+        Vector3 a1 = p1 - side * halfWidth + droop;
+        Vector3 b1 = p1 + side * halfWidth + droop;
+        Vector3 a2 = p2 - side * (halfWidth * 0.24f) + droop * 1.5f;
+        Vector3 b2 = p2 + side * (halfWidth * 0.24f) + droop * 1.5f;
+
+        // Emit both upper and lower faces so arching palm fronds remain lush from every elevation angle.
+        EmitCrownVertex(tool, a0, new Vector2(u0, v1), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, b0, new Vector2(u1, v1), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, b1, new Vector2(u1, vMid), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, a0, new Vector2(u0, v1), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, b1, new Vector2(u1, vMid), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, a1, new Vector2(u0, vMid), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, b0, new Vector2(u1, v1), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, a0, new Vector2(u0, v1), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, b1, new Vector2(u1, vMid), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, b1, new Vector2(u1, vMid), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, a0, new Vector2(u0, v1), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, a1, new Vector2(u0, vMid), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+
+        EmitCrownVertex(tool, a1, new Vector2(u0, vMid), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, b1, new Vector2(u1, vMid), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, b2, new Vector2(u1, v0), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, a1, new Vector2(u0, vMid), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, b2, new Vector2(u1, v0), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, a2, new Vector2(u0, v0), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, b1, new Vector2(u1, vMid), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, a1, new Vector2(u0, vMid), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, b2, new Vector2(u1, v0), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, b2, new Vector2(u1, v0), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, a1, new Vector2(u0, vMid), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, a2, new Vector2(u0, v0), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+    }
+
+    private static ArrayMesh BuildCoconutPalmImpostor(in ForestSpeciesProfile profile)
+    {
+        var trunk = new SurfaceTool();
+        trunk.Begin(Mesh.PrimitiveType.Triangles);
+        var leaves = new SurfaceTool();
+        leaves.Begin(Mesh.PrimitiveType.Triangles);
+
+        float height = (float)profile.HeightMeters;
+        float crownWidth = (float)profile.CrownWidthMeters * ExpandedCrownSpread(profile.Index);
+        float trunkRadius = MathF.Max(0.22f, (float)profile.TrunkRadiusMeters * 1.15f);
+        Color barkBase = ExpandedBarkColour(profile.Index) * 0.78f;
+        Color bark = ExpandedBarkColour(profile.Index);
+        Color tint = SpeciesVertexTint(profile.Index, 0);
+
+        float topY = height * 0.86f;
+        Vector3 mid = new Vector3(0.75f, topY * 0.52f, 0.25f);
+        Vector3 apex = new Vector3(1.85f, topY, 0.55f);
+        AddTaperedCylinder(trunk, new Vector3(0.0f, -0.45f, 0.0f), mid, trunkRadius * 1.35f, trunkRadius * 0.92f, 4, barkBase, bark);
+        AddTaperedCylinder(trunk, mid, apex, trunkRadius * 0.92f, trunkRadius * 0.60f, 4, bark, bark);
+
+        float frondLen = crownWidth * 0.78f;
+        Vector3 crownCenter = apex + new Vector3(0.0f, 0.6f, 0.0f);
+        for (int f = 0; f < 7; f++)
+        {
+            float az = Mathf.Tau * f / 7.0f;
+            Vector3 dir = new Vector3(Mathf.Cos(az), 0.0f, Mathf.Sin(az));
+            float midRise = (f & 1) == 0 ? frondLen * 0.38f : frondLen * 0.22f;
+            float tipRise = (f & 1) == 0 ? frondLen * 0.04f : -frondLen * 0.38f;
+            AddPalmFrondArch(leaves, apex, dir, frondLen, midRise, tipRise,
+                halfWidth: frondLen * 0.24f, crownCenter, topY - 1.2f, height, frondLen,
+                atlasCell: 2 + (f & 1), tint);
+        }
+
+        var mesh = new ArrayMesh();
+        AddSurface(mesh, trunk, material: null);
+        AddSurface(mesh, leaves, material: null);
+        return mesh;
+    }
+
+    private static void BuildTropicalEmergentCrown(
+        SurfaceTool leaves, float crownWidth, Vector3 crownCenter,
+        float trunkHeight, float crownHeight, float height, int baseCell, int variant, Color tint, ref Rng rng)
+    {
+        // Towering South Pacific rainforest emergent (Terminalia / Pometia): broad multi-tier umbrella crown.
+        float halfW = crownWidth * 0.5f;
+        int mainLobes = 6;
+        for (int i = 0; i < mainLobes; i++)
+        {
+            float a = Mathf.Tau * i / mainLobes + variant * 0.65f + rng.NextFloat() * 0.25f;
+            float r = halfW * (0.44f + 0.16f * rng.NextFloat());
+            float hFrac = 0.48f + 0.24f * (i % 2) + 0.08f * rng.NextFloat();
+            var c = new Vector3(Mathf.Cos(a) * r, trunkHeight + crownHeight * hFrac, Mathf.Sin(a) * r);
+            AddClusteredLobe(leaves, c, halfW * 0.52f, crownHeight * 0.22f, halfW * 0.50f,
+                crownCenter, trunkHeight, height, halfW, baseCell + (i & 1), ref rng, tint);
+        }
+        // Broad central sunlit umbrella dome capping the emergent crown.
+        AddClusteredLobe(leaves, new Vector3(0.0f, trunkHeight + crownHeight * 0.80f, 0.0f),
+            halfW * 0.56f, crownHeight * 0.20f, halfW * 0.56f,
+            crownCenter, trunkHeight, height, halfW, baseCell, ref rng, tint);
+        AddOuterCrownTufts(leaves, 11, crownWidth, crownCenter, trunkHeight, crownHeight, height,
+            baseCell, cellAlt: baseCell + 1, minElev: 0.34f, maxElev: 0.94f, widthBias: 1.06f, tint, ref rng);
+    }
+
+    private static void BuildTropicalCanopyCrown(
+        SurfaceTool leaves, float crownWidth, Vector3 crownCenter,
+        float trunkHeight, float crownHeight, float height, int baseCell, int variant, Color tint, ref Rng rng)
+    {
+        // Dense humid rainforest hardwood: lush overlapping pillows forming continuous jungle canopy.
+        float halfW = crownWidth * 0.5f;
+        for (int i = 0; i < 6; i++)
+        {
+            float a = i * 2.3999632f + variant * 0.72f;
+            float r = i == 5 ? halfW * 0.12f : halfW * (0.34f + 0.16f * rng.NextFloat());
+            float hFrac = i == 5 ? 0.76f : 0.28f + 0.38f * (i / 5.0f);
+            var c = new Vector3(Mathf.Cos(a) * r, trunkHeight + crownHeight * hFrac, Mathf.Sin(a) * r);
+            AddClusteredLobe(leaves, c, halfW * 0.56f, crownHeight * 0.28f, halfW * 0.54f,
+                crownCenter, trunkHeight, height, halfW, baseCell + (i & 1), ref rng, tint);
+        }
+        AddOuterCrownTufts(leaves, 10, crownWidth, crownCenter, trunkHeight, crownHeight, height,
+            baseCell, cellAlt: baseCell + 1, minElev: 0.18f, maxElev: 0.92f, widthBias: 1.04f, tint, ref rng);
+    }
+
+    private static void BuildTropicalMangroveCrown(
+        SurfaceTool leaves, float crownWidth, Vector3 crownCenter,
+        float trunkHeight, float crownHeight, float height, int baseCell, int variant, Color tint, ref Rng rng)
+    {
+        // Low spreading dark-jade coastal mangrove / tidal thicket.
+        float halfW = crownWidth * 0.5f;
+        for (int i = 0; i < 5; i++)
+        {
+            float a = Mathf.Tau * i / 5.0f + variant * 0.8f;
+            float r = halfW * (0.32f + 0.16f * rng.NextFloat());
+            var c = new Vector3(Mathf.Cos(a) * r, trunkHeight + crownHeight * (0.36f + 0.22f * (i & 1)), Mathf.Sin(a) * r);
+            AddClusteredLobe(leaves, c, halfW * 0.54f, crownHeight * 0.32f, halfW * 0.52f,
+                crownCenter, trunkHeight, height, halfW, baseCell + (i & 1), ref rng, tint);
+        }
+        AddOuterCrownTufts(leaves, 8, crownWidth, crownCenter, trunkHeight, crownHeight, height,
+            baseCell, cellAlt: baseCell + 1, minElev: 0.12f, maxElev: 0.86f, widthBias: 1.0f, tint, ref rng);
     }
 
     /// <summary>

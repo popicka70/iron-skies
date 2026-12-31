@@ -87,29 +87,34 @@ public partial class Main : Node3D
         for (int i = 0; i < starts.Count && _groundRailRouteTable.HubCount < MaxDestinationHubs; i++)
         {
             if (starts[i].Kind != StartLocationKind.City) continue;
+            if (!GlobeGeodesy.IsWithinProjection(starts[i].Latitude, starts[i].Longitude)) continue;
             Vec3 p = nav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(starts[i].Latitude, starts[i].Longitude));
             TryAddHub(TrafficHubKind.Town, p.X, p.Y, starts[i].Label);
         }
 
         // 3. Maritime ports (rebased from shared UTM 30N origin to active theatre origin).
-        var seenHarbours = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        for (int i = 0; i < _lwCatalogs.Ports.Count && _groundRailRouteTable.HubCount < MaxDestinationHubs; i++)
+        if (!TheatreCatalog.IsGlobeNativeTheatre(TheatreCatalog.Resolve(_theatreRequest)))
         {
-            ref readonly MaritimePort port = ref _lwCatalogs.Ports.GetPort(i);
-            if (!_lwCatalogs.Ports.IsPortActive(i, date) || !seenHarbours.Add(port.Name)) continue;
-            TryAddHub(TrafficHubKind.Port, port.EastMeters + portDeltaE, port.NorthMeters + portDeltaN, port.Name);
-        }
-        for (int i = 0; i < _lwCatalogs.MaritimeBerths.Count && _groundRailRouteTable.HubCount < MaxDestinationHubs; i++)
-        {
-            ref readonly MaritimeBerth b = ref _lwCatalogs.MaritimeBerths.GetBerth(i);
-            if (!seenHarbours.Add(b.Harbour)) continue;
-            TryAddHub(TrafficHubKind.Port, b.EastMeters + portDeltaE, b.NorthMeters + portDeltaN, b.Harbour);
+            var seenHarbours = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < _lwCatalogs.Ports.Count && _groundRailRouteTable.HubCount < MaxDestinationHubs; i++)
+            {
+                ref readonly MaritimePort port = ref _lwCatalogs.Ports.GetPort(i);
+                if (!_lwCatalogs.Ports.IsPortActive(i, date) || !seenHarbours.Add(port.Name)) continue;
+                TryAddHub(TrafficHubKind.Port, port.EastMeters + portDeltaE, port.NorthMeters + portDeltaN, port.Name);
+            }
+            for (int i = 0; i < _lwCatalogs.MaritimeBerths.Count && _groundRailRouteTable.HubCount < MaxDestinationHubs; i++)
+            {
+                ref readonly MaritimeBerth b = ref _lwCatalogs.MaritimeBerths.GetBerth(i);
+                if (!seenHarbours.Add(b.Harbour)) continue;
+                TryAddHub(TrafficHubKind.Port, b.EastMeters + portDeltaE, b.NorthMeters + portDeltaN, b.Harbour);
+            }
         }
 
         // 4. Strategic depots/facilities.
         ReadOnlySpan<StrategicFacilitySpec> facs = _lwCatalogs.StrategicFacilities.Facilities;
         for (int i = 0; i < facs.Length && _groundRailRouteTable.HubCount < MaxDestinationHubs; i++)
         {
+            if (!GlobeGeodesy.IsWithinProjection(facs[i].Latitude, facs[i].Longitude)) continue;
             Vec3 p = nav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(facs[i].Latitude, facs[i].Longitude));
             TryAddHub(TrafficHubKind.Depot, p.X, p.Y, facs[i].Slug);
         }

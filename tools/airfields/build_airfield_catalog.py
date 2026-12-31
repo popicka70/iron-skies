@@ -108,7 +108,13 @@ def validate_airfield(entry: dict, profile_ids: set[str], region_hint: str) -> N
 
     lat = _check_finite(entry.get("lat"), f"{aid}.lat")
     lon = _check_finite(entry.get("lon"), f"{aid}.lon")
-    if not (25.0 <= lat <= 72.0 and -50.0 <= lon <= 50.0):
+    region = str(entry.get("region", region_hint)).strip().lower()
+    in_bounds = (
+        (-15.0 <= lat <= 0.0 and 150.0 <= lon <= 168.0)
+        if region == "solomons"
+        else (25.0 <= lat <= 72.0 and -50.0 <= lon <= 50.0)
+    )
+    if not in_bounds:
         raise ValueError(f"Airfield '{aid}' coordinates ({lat}, {lon}) outside map bounds")
 
     _check_finite(entry.get("headingDeg"), f"{aid}.headingDeg")

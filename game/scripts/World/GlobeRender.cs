@@ -9,7 +9,19 @@ internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
 {
     private static readonly System.Lazy<GlobeDatum> EuropeGrid = new(() =>
         new GlobeDatum(FileAccess.GetFileAsBytes("res://assets/geodesy/egm2008-europe.gz")));
-    internal static GlobeDatum Datum => EuropeGrid.Value;
+    private static readonly System.Lazy<GlobeDatum> SolomonsGrid = new(() =>
+        GlobeDatum.LoadSolomons(FileAccess.GetFileAsBytes("res://assets/geodesy/egm2008-solomons.gz")));
+    private static string _activeTheatreId = TheatreCatalog.EuropeId;
+
+    internal static void SetActiveTheatre(string? theatreId) =>
+        _activeTheatreId = string.Equals(theatreId, TheatreCatalog.SolomonsId, System.StringComparison.OrdinalIgnoreCase)
+            ? TheatreCatalog.SolomonsId
+            : TheatreCatalog.EuropeId;
+
+    internal static GlobeDatum Datum =>
+        string.Equals(_activeTheatreId, TheatreCatalog.SolomonsId, System.StringComparison.OrdinalIgnoreCase)
+            ? SolomonsGrid.Value
+            : EuropeGrid.Value;
 
     internal bool ShowHorizon { get; } = showHorizon;
     internal Frame CurrentFrame => _frame;

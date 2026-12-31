@@ -13,7 +13,7 @@ namespace IronSkies.Game.World;
 /// </summary>
 public sealed partial class ForestStreamer
 {
-    private const int ExpandedForestSpeciesCount = ForestSpeciesCatalog.ForestSpeciesCount;
+    private const int ExpandedForestSpeciesCount = ForestSpeciesCatalog.TotalSpeciesCount;
     private const int ExpandedVariantCount = ForestSpeciesCatalog.CrownVariantCount;
     private const int ExpandedNear0SlotCount = ExpandedForestSpeciesCount * ExpandedVariantCount;
     private const int ExpandedNear0Capacity = 3072;

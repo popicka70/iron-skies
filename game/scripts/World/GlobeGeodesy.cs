@@ -13,12 +13,47 @@ internal static class GlobeGeodesy
     internal const double E2 = F * (2 - F);
     private const double N = F / (2 - F);
     private const double N2 = N * N, N3 = N2 * N, N4 = N3 * N, N5 = N4 * N, N6 = N5 * N;
+    internal readonly record struct Projection(
+        string Crs,
+        double CentralMeridianDeg,
+        double FalseEasting,
+        double FalseNorthing)
+    {
+        internal double MeridianRad => CentralMeridianDeg * Degrees;
+    }
+
+    internal static readonly Projection EuropeUtm30N = new("EPSG:32630", -3.0, 500000.0, 0.0);
+    internal static readonly Projection SolomonsUtm57S = new("EPSG:32757", 159.0, 500000.0, 10000000.0);
+
+    private static Projection _activeProjection = EuropeUtm30N;
+    private static double _meridian = -3 * Degrees;
+    private static double _falseEast = 500000;
+    private static double _falseNorth = 0;
+    private static double _sinMeridian = Math.Sin(-3 * Degrees);
+    private static double _cosMeridian = Math.Cos(-3 * Degrees);
+
+    internal static Projection ActiveProjection => _activeProjection;
+
+    internal static Projection ProjectionForCrs(string? crs) =>
+        string.Equals(crs?.Trim(), "EPSG:32757", StringComparison.OrdinalIgnoreCase)
+            ? SolomonsUtm57S
+            : EuropeUtm30N;
+
+    internal static void SetActiveCrs(string? crs) => SetActiveProjection(ProjectionForCrs(crs));
+
+    internal static void SetActiveProjection(Projection projection)
+    {
+        _activeProjection = projection;
+        _meridian = projection.MeridianRad;
+        _falseEast = projection.FalseEasting;
+        _falseNorth = projection.FalseNorthing;
+        _sinMeridian = Math.Sin(_meridian);
+        _cosMeridian = Math.Cos(_meridian);
+    }
+
     private const double K0 = 0.9996;
-    private const double Meridian = -3 * Degrees;
-    private const double FalseEast = 500000;
     private const double GridRadius = K0 * A / (1 + N) * (1 + N2 / 4 + N4 / 64 + N6 / 256);
     private static readonly double E = Math.Sqrt(E2);
-    private static readonly double SinMeridian = Math.Sin(Meridian), CosMeridian = Math.Cos(Meridian);
     private const double MaxLatitudeTangent = 11.430052302761348;
     private const double MaxLongitudeTangent = 1.4281480067421144;
 
@@ -97,20 +132,24 @@ internal static class GlobeGeodesy
         return new(ToEcef(p), east * cg - north * sg, east * sg + north * cg, new(c * cl, c * sl, s));
     }
 
-    internal static Utm Project(Geodetic p)
+    internal static Utm Project(Geodetic p) => Project(p, _activeProjection);
+
+    internal static Utm Project(Geodetic p, Projection projection)
     {
-        if (!TryProject(p, out Utm utm))
+        if (!TryProject(p, projection, out Utm utm))
         {
-            double lam = p.Longitude - Meridian;
+            double lam = p.Longitude - projection.MeridianRad;
             lam -= 2 * Math.PI * DeterministicMath.Floor(lam / (2 * Math.PI) + 0.5);
             CheckGridLatitudeLongitude(p.Latitude, lam);
-            throw new ArgumentOutOfRangeException(nameof(p), "Outside supported extended zone-30 grid.");
+            throw new ArgumentOutOfRangeException(nameof(p), $"Outside supported extended {projection.Crs} grid.");
         }
 
         return utm;
     }
 
-    internal static bool TryProject(Geodetic p, out Utm utm)
+    internal static bool TryProject(Geodetic p, out Utm utm) => TryProject(p, _activeProjection, out utm);
+
+    internal static bool TryProject(Geodetic p, Projection projection, out Utm utm)
     {
         if (!double.IsFinite(p.Latitude) || !double.IsFinite(p.Longitude))
         {
@@ -118,7 +157,7 @@ internal static class GlobeGeodesy
             return false;
         }
 
-        double lam = p.Longitude - Meridian;
+        double lam = p.Longitude - projection.MeridianRad;
         lam -= 2 * Math.PI * DeterministicMath.Floor(lam / (2 * Math.PI) + 0.5);
         if (!(Math.Abs(p.Latitude) <= 85 * Degrees && Math.Abs(lam) <= 55 * Degrees))
         {
@@ -152,25 +191,31 @@ internal static class GlobeGeodesy
         double scale = GridRadius / A * Math.Sqrt((1 - E2 * sin * sin) * (1 + tau * tau))
             / den * Math.Sqrt(real * real + imag * imag);
         double gamma = Atan2(sl * taup, cl * Math.Sqrt(1 + taup * taup)) + Atan2(imag, real);
-        utm = new(FalseEast + GridRadius * eta, GridRadius * xi, scale, gamma);
+        utm = new(projection.FalseEasting + GridRadius * eta, projection.FalseNorthing + GridRadius * xi, scale, gamma);
         return true;
     }
 
-    internal static Geodetic Unproject(double east, double north, double height = 0)
+    internal static Geodetic Unproject(double east, double north, double height = 0) =>
+        Unproject(east, north, _activeProjection, height);
+
+    internal static Geodetic Unproject(double east, double north, Projection projection, double height = 0)
     {
-        var (tau, sh, cx, _, _) = Inverse(east, north, false);
-        return new(Atan2(tau, 1), Meridian + Atan2(sh, cx), height);
+        var (tau, sh, cx, _, _) = Inverse(east, north, false, projection);
+        return new(Atan2(tau, 1), projection.MeridianRad + Atan2(sh, cx), height);
     }
 
-    internal static bool TryUnproject(double east, double north, out Geodetic result, double height = 0)
+    internal static bool TryUnproject(double east, double north, out Geodetic result, double height = 0) =>
+        TryUnproject(east, north, _activeProjection, out result, height);
+
+    internal static bool TryUnproject(double east, double north, Projection projection, out Geodetic result, double height = 0)
     {
-        if (!TryInverse(east, north, false, out var inv))
+        if (!TryInverse(east, north, false, projection, out var inv))
         {
             result = default;
             return false;
         }
 
-        result = new(Atan2(inv.Tau, 1), Meridian + Atan2(inv.Sh, inv.Cx), height);
+        result = new(Atan2(inv.Tau, 1), projection.MeridianRad + Atan2(inv.Sh, inv.Cx), height);
         return true;
     }
 
@@ -182,16 +227,16 @@ internal static class GlobeGeodesy
     internal static Frame GridSurface(double east, double north, GlobeDatum? datum,
         out double latitude, out double longitude)
     {
-        var (tau, sh, cx, sg, cg) = Inverse(east, north, true);
+        var (tau, sh, cx, sg, cg) = Inverse(east, north, true, _activeProjection);
         double c = 1 / Math.Sqrt(1 + tau * tau), s = tau * c;
         double invLon = 1 / Math.Sqrt(sh * sh + cx * cx);
-        double sl = (sh * CosMeridian + cx * SinMeridian) * invLon;
-        double cl = (cx * CosMeridian - sh * SinMeridian) * invLon;
+        double sl = (sh * _cosMeridian + cx * _sinMeridian) * invLon;
+        double cl = (cx * _cosMeridian - sh * _sinMeridian) * invLon;
         double r = A / Math.Sqrt(1 - E2 * s * s);
         Vec3 up = new(c * cl, c * sl, s);
         Vec3 trueEast = new(-sl, cl, 0), trueNorth = new(-s * cl, -s * sl, c);
         latitude = Math.Atan(tau);
-        longitude = Meridian + Math.Atan2(sh, cx);
+        longitude = _meridian + Math.Atan2(sh, cx);
         double h = datum?.Undulation(latitude, longitude, renderEdge: true) ?? 0;
         return new(new((r + h) * c * cl, (r + h) * c * sl, (r * (1 - E2) + h) * s),
             trueEast * cg - trueNorth * sg, trueEast * sg + trueNorth * cg, up);
@@ -199,19 +244,20 @@ internal static class GlobeGeodesy
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static (double Tau, double Sh, double Cx, double SinGamma, double CosGamma)
-        Inverse(double east, double north, bool tangent)
+        Inverse(double east, double north, bool tangent, Projection projection)
     {
-        if (!TryInverse(east, north, tangent, out var result))
-            throw new ArgumentOutOfRangeException(nameof(east), "Outside supported extended zone-30 grid.");
+        if (!TryInverse(east, north, tangent, projection, out var result))
+            throw new ArgumentOutOfRangeException(nameof(east), $"Outside supported extended {projection.Crs} grid.");
         return result;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static bool TryInverse(
-        double east, double north, bool tangent,
+        double east, double north, bool tangent, Projection projection,
         out (double Tau, double Sh, double Cx, double SinGamma, double CosGamma) result)
     {
-        double xi = north / GridRadius, eta = (east - FalseEast) / GridRadius;
+        double xi = (north - projection.FalseNorthing) / GridRadius;
+        double eta = (east - projection.FalseEasting) / GridRadius;
         if (!double.IsFinite(xi) || !double.IsFinite(eta) || Math.Abs(xi) > Math.PI / 2 || Math.Abs(eta) > 1)
         {
             result = default;
@@ -346,10 +392,18 @@ internal static class GlobeGeodesy
         return tau * Math.Sqrt(1 + sigma * sigma) - sigma * hypot;
     }
 
+    internal static bool IsWithinProjection(double latDeg, double lonDeg, Projection? projection = null)
+    {
+        if (Math.Abs(latDeg) > 85.0)
+            return false;
+        double dLon = (lonDeg - (projection ?? ActiveProjection).CentralMeridianDeg + 540.0) % 360.0 - 180.0;
+        return Math.Abs(dLon) <= 55.0;
+    }
+
     private static void CheckGridLatitudeLongitude(double latitude, double deltaLongitude)
     {
         if (!(Math.Abs(latitude) <= 85 * Degrees && Math.Abs(deltaLongitude) <= 55 * Degrees))
-            throw new ArgumentOutOfRangeException(nameof(deltaLongitude), "Outside supported extended zone-30 grid.");
+            throw new ArgumentOutOfRangeException(nameof(deltaLongitude), "Outside supported extended UTM grid.");
     }
 
     internal readonly record struct Unit(Frame Basis, double MetresPerGridMetre)

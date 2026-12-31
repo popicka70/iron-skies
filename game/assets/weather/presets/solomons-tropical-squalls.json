@@ -1,0 +1,133 @@
+{
+  "version": 2,
+  "name": "solomons-tropical-squalls",
+  "displayName": "Tropical Squalls (Solomon Islands)",
+  "summary": "Fast-moving South Pacific convective squalls across Guadalcanal, Ironbottom Sound, and The Slot: towering tropical cumulonimbus, torrential rain shafts, gusty turbulence, and sunlit breaks between storms.",
+  "season": "summer",
+  "surfaceWindSpeedMs": 8.5,
+  "surfaceWindDirectionDeg": 128.0,
+  "shearExponent": 0.15,
+  "gradientHeightM": 360.0,
+  "surfaceTurbulence": 0.32,
+  "turbulenceScaleHeightM": 240.0,
+  "turbulenceFloor": 0.06,
+  "visibilityKm": 18.0,
+  "hazeTopM": 2600.0,
+  "surfaceTemperatureOffsetC": 12.5,
+  "freezingLevelMslM": 4800.0,
+  "cloudLayers": [
+    {
+      "baseMslM": 560.0,
+      "topMslM": 5200.0,
+      "coverage": 0.58,
+      "isStormCell": true
+    },
+    {
+      "baseMslM": 10000.0,
+      "topMslM": 11500.0,
+      "coverage": 0.44,
+      "isStormCell": false
+    }
+  ],
+  "precipitationKind": "rain",
+  "precipitationIntensity": 0.38,
+  "thunderstormActivity": 0.40,
+  "regions": [
+    {
+      "name": "ironbottom-squall-cell",
+      "latDeg": -9.25,
+      "lonDeg": 159.90,
+      "innerRadiusKm": 70.0,
+      "outerRadiusKm": 220.0,
+      "weight": 1.4,
+      "surfaceWindSpeedMs": 12.5,
+      "surfaceWindDirectionDeg": 135.0,
+      "gradientHeightM": 420.0,
+      "surfaceTurbulence": 0.52,
+      "turbulenceFloor": 0.10,
+      "visibilityKm": 8.5,
+      "fogTopMslM": 2600.0,
+      "surfaceTemperatureOffsetC": 12.0,
+      "freezingLevelMslM": 4750.0,
+      "cloudLayers": [
+        {
+          "baseMslM": 500.0,
+          "topMslM": 8800.0,
+          "coverage": 0.78,
+          "isStormCell": true
+        },
+        {
+          "baseMslM": 10200.0,
+          "topMslM": 11800.0,
+          "coverage": 0.62,
+          "isStormCell": false
+        }
+      ],
+      "precipitationKind": "rain",
+      "precipitationIntensity": 0.72,
+      "thunderstormActivity": 0.70
+    },
+    {
+      "name": "the-slot-clearing-break",
+      "latDeg": -8.45,
+      "lonDeg": 158.15,
+      "innerRadiusKm": 70.0,
+      "outerRadiusKm": 200.0,
+      "weight": 1.1,
+      "surfaceWindSpeedMs": 7.2,
+      "surfaceWindDirectionDeg": 122.0,
+      "gradientHeightM": 320.0,
+      "surfaceTurbulence": 0.22,
+      "turbulenceFloor": 0.04,
+      "visibilityKm": 32.0,
+      "fogTopMslM": 2200.0,
+      "surfaceTemperatureOffsetC": 13.0,
+      "freezingLevelMslM": 4850.0,
+      "cloudLayers": [
+        {
+          "baseMslM": 640.0,
+          "topMslM": 2400.0,
+          "coverage": 0.42,
+          "isStormCell": false
+        }
+      ],
+      "precipitationKind": "rain",
+      "precipitationIntensity": 0.08,
+      "thunderstormActivity": 0.08
+    },
+    {
+      "name": "kolombangara-storm-tower",
+      "latDeg": -7.95,
+      "lonDeg": 157.05,
+      "innerRadiusKm": 75.0,
+      "outerRadiusKm": 230.0,
+      "weight": 1.3,
+      "surfaceWindSpeedMs": 11.5,
+      "surfaceWindDirectionDeg": 130.0,
+      "gradientHeightM": 400.0,
+      "surfaceTurbulence": 0.48,
+      "turbulenceFloor": 0.08,
+      "visibilityKm": 9.5,
+      "fogTopMslM": 2500.0,
+      "surfaceTemperatureOffsetC": 12.2,
+      "freezingLevelMslM": 4800.0,
+      "cloudLayers": [
+        {
+          "baseMslM": 520.0,
+          "topMslM": 8400.0,
+          "coverage": 0.74,
+          "isStormCell": true
+        },
+        {
+          "baseMslM": 10000.0,
+          "topMslM": 11600.0,
+          "coverage": 0.56,
+          "isStormCell": false
+        }
+      ],
+      "precipitationKind": "rain",
+      "precipitationIntensity": 0.65,
+      "thunderstormActivity": 0.65
+    }
+  ]
+}

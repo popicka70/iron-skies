@@ -17,6 +17,7 @@ public static class TheatreCatalog
     public const string DefaultId = "normandy-1944";
     public const string LargeId = "france-northwest-1944";
     public const string EuropeId = "europe-1944";
+    public const string SolomonsId = "solomons-1942";
     public const string DetailId = "europe-500m-1944";
     public const string Detail250Id = "europe-250m-1944";
     public const string Tiles90Id = "europe-90m-tiles-1944";
@@ -29,7 +30,15 @@ public static class TheatreCatalog
         new(EuropeId, "Europe — 4,000 km (coarse)"),
         new(LargeId, "North-west France — 400 km"),
         new(DefaultId, "Normandy — 40 km detail"),
+        new(SolomonsId, "Solomon Islands — 1942 (South Pacific)"),
     };
+
+    public static bool IsGlobeNativeTheatre(string? id) =>
+        string.Equals(id, SolomonsId, System.StringComparison.OrdinalIgnoreCase);
+
+    public static bool SupportsGlobe(string? id) =>
+        string.Equals(id, EuropeId, System.StringComparison.OrdinalIgnoreCase)
+        || IsGlobeNativeTheatre(id);
 
     private const string StartLocationsPath = "res://assets/starts/start_locations.json";
     private const string LandmarkStartLocationsPath = "res://assets/starts/start_locations_landmarks.json";
@@ -68,13 +77,16 @@ public static class TheatreCatalog
         !string.IsNullOrEmpty(regionId)
         && FileAccess.FileExists($"res://assets/terrain/{regionId}/structures/manifest.json");
 
-    public static bool IsGeodeticInstalled() =>
-        FileAccess.FileExists("user://terrain/europe-geodetic-1944/catalog.json")
-        || FileAccess.FileExists("res://assets/terrain/europe-geodetic-1944/catalog.json");
+    public static bool IsGeodeticInstalled(string theatreId = EuropeId) =>
+        string.Equals(theatreId, SolomonsId, System.StringComparison.OrdinalIgnoreCase)
+            ? FileAccess.FileExists("user://terrain/solomons-geodetic-1942/catalog.json")
+              || FileAccess.FileExists("res://assets/terrain/solomons-geodetic-1942/catalog.json")
+            : FileAccess.FileExists("user://terrain/europe-geodetic-1944/catalog.json")
+              || FileAccess.FileExists("res://assets/terrain/europe-geodetic-1944/catalog.json");
 
     public static StartLocationAvailability CheckStartAvailability(StartLocationEntry entry) =>
         StartLocationCatalog.CheckAvailability(
-            entry, IsInstalled, IsRegionInstalled, IsGeodeticInstalled());
+            entry, IsInstalled, IsRegionInstalled, IsGeodeticInstalled(entry.RequiredTheatre.Length > 0 ? entry.RequiredTheatre : EuropeId));
 
     private static StartLocationEntry[] LoadNonAirfieldStartLocations()
     {
@@ -105,9 +117,17 @@ public static class TheatreCatalog
         return StartLocationCatalog.Merge(airfields, _nonAirfieldStartLocations);
     }
 
-    public static bool IsInstalled(string id) =>
-        FileAccess.FileExists($"res://assets/terrain/{id}/meta.json")
-        && FileAccess.FileExists($"res://assets/terrain/{id}/heightmap.r16");
+    public static bool IsInstalled(string id)
+    {
+        if (IsGlobeNativeTheatre(id))
+        {
+            return FileAccess.FileExists($"res://assets/terrain/{id}/meta.json")
+                && IsGeodeticInstalled(id);
+        }
+
+        return FileAccess.FileExists($"res://assets/terrain/{id}/meta.json")
+            && FileAccess.FileExists($"res://assets/terrain/{id}/heightmap.r16");
+    }
 
     public static bool AreHeightTilesInstalled(string id)
     {
@@ -195,19 +215,30 @@ public static class TheatreCatalog
     /// <see cref="MountainPatchManager"/> instead of being loaded up front.
     /// </summary>
     internal static GeodeticTerrain LoadGlobeTerrain(GeodeticTerrain.Catalog catalog,
-        out GeodeticTerrain collision, out string directory, out string osmPath)
+        out GeodeticTerrain collision, out string directory, out string osmPath) =>
+        LoadGlobeTerrain(catalog, catalog.TheatreId, out collision, out directory, out osmPath);
+
+    internal static GeodeticTerrain LoadGlobeTerrain(GeodeticTerrain.Catalog catalog,
+        string theatreId, out GeodeticTerrain collision, out string directory, out string osmPath)
     {
-        directory = Directory(EuropeId);
-        osmPath = ResolveOsmPath(directory, EuropeId);
+        string resolvedId = SupportsGlobe(theatreId) ? theatreId : EuropeId;
+        directory = Directory(resolvedId);
+        osmPath = ResolveOsmPath(directory, resolvedId);
         var meta = Heightmap.ReadMeta(directory);
-        var normandy = Heightmap.Load(Directory(DefaultId));
+        GlobeGeodesy.SetActiveCrs(meta.Crs);
+        GlobeRender.SetActiveTheatre(resolvedId);
+        Heightmap? normandy = string.Equals(resolvedId, EuropeId, System.StringComparison.OrdinalIgnoreCase)
+            ? Heightmap.Load(Directory(DefaultId))
+            : null;
         collision = new GeodeticTerrain(meta, catalog, normandy, authoritative: true);
-        GD.Print($"[geodetic] WGS84 bounds: {catalog.Extent}; EGM2008; Sentinel-2 {catalog.Quarter}");
+        GD.Print($"[geodetic] {resolvedId} ({meta.Crs}) WGS84 bounds: {catalog.Extent}; EGM2008; Sentinel-2 {catalog.Quarter}");
         return new GeodeticTerrain(meta, catalog, normandy, authoritative: false);
     }
 
     public static ITerrainSource LoadTerrain(string id, out string directory, out string osmPath)
     {
+        GlobeGeodesy.SetActiveCrs("EPSG:32630");
+        GlobeRender.SetActiveTheatre(EuropeId);
         directory = Directory(id);
         Heightmap baseMap = Heightmap.Load(directory);
 

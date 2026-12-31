@@ -211,12 +211,10 @@ public partial class Main : Node3D
             : $"res://assets/terrain/{theatreId}/rail/network.isrn";
         if (!FileAccess.FileExists(sidecarPath))
         {
+            if (TheatreCatalog.IsGlobeNativeTheatre(theatreId)) return null;
             sidecarPath = DefaultRailNetworkPath;
         }
-        if (!FileAccess.FileExists(sidecarPath))
-        {
-            return null;
-        }
+        if (!FileAccess.FileExists(sidecarPath)) return null;
 
         try
         {
@@ -245,15 +243,13 @@ public partial class Main : Node3D
         var origins = new List<Vec3>(active.Count);
         int totalUnits = 0;
 
+        bool isGlobeNative = TheatreCatalog.IsGlobeNativeTheatre(TheatreCatalog.Resolve(_theatreRequest));
         for (int i = 0; i < active.Count; i++)
         {
             AaaSiteSpec site = active[i];
+            if (isGlobeNative && (site.ExactLocalEast.HasValue || !GlobeGeodesy.IsWithinProjection(site.Latitude, site.Longitude))) continue;
             Vec3 pos = ResolveSiteLocalPosition(site, nav);
-            // GlobeNavigation.ToGrid returns origin-relative local metres centred at (0, 0).
-            if (!isContinental && !WithinRadius(pos.X, pos.Y, 0.0, 0.0, LivingWorldActiveRadiusM))
-            {
-                continue;
-            }
+            if (!isContinental && !WithinRadius(pos.X, pos.Y, 0.0, 0.0, LivingWorldActiveRadiusM)) continue;
 
             double groundZ = _ground.HeightAt(pos.X, pos.Y);
             keptSites.Add(site);
@@ -324,12 +320,9 @@ public partial class Main : Node3D
         for (int i = 0; i < active.Count; i++)
         {
             StrategicFacilitySpec fac = active[i];
+            if (!GlobeGeodesy.IsWithinProjection(fac.Latitude, fac.Longitude)) continue;
             Vec3 pos = nav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(fac.Latitude, fac.Longitude));
-            // GlobeNavigation.ToGrid returns origin-relative local metres centred at (0, 0).
-            if (!isContinental && !WithinRadius(pos.X, pos.Y, 0.0, 0.0, LivingWorldActiveRadiusM))
-            {
-                continue;
-            }
+            if (!isContinental && !WithinRadius(pos.X, pos.Y, 0.0, 0.0, LivingWorldActiveRadiusM)) continue;
 
             double groundZ = _ground.HeightAt(pos.X, pos.Y);
             kept.Add(fac);
@@ -361,10 +354,8 @@ public partial class Main : Node3D
         MissionDate date,
         bool isContinental)
     {
-        if (_trafficDirector is null || GameSettings.TrafficDensity == TrafficDensityPreset.Off)
-        {
-            return;
-        }
+        if (_trafficDirector is null || GameSettings.TrafficDensity == TrafficDensityPreset.Off
+            || TheatreCatalog.IsGlobeNativeTheatre(TheatreCatalog.Resolve(_theatreRequest))) return;
 
         SeedMaritimeTrafficActors(catalogs, date, isContinental);
     }

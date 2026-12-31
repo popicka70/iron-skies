@@ -169,6 +169,14 @@ def build_heights(out, scratch, keys, workers):
         mapgen.DEM_CACHE = pinned_cache
 
 
+def mgrs_tile_crs(tile: str) -> CRS:
+    """Return the WGS84 UTM CRS for an MGRS tile id (UTM South 327xx for bands C-M)."""
+    zone = int(tile[:2])
+    band = tile[2].upper()
+    epsg = (32700 if band < "N" else 32600) + zone
+    return CRS.from_epsg(epsg)
+
+
 def build_imagery(out, scratch, keys, workers):
     # Read each 100 km source once at a fixed overview scale. Windowing and
     # rescaling per destination page would change the sampling phase at edges.
@@ -186,7 +194,7 @@ def build_imagery(out, scratch, keys, workers):
             with np.load(path, allow_pickle=False) as saved:
                 if not saved.files:
                     return None
-                return saved["rgb"], rasterio.Affine(*saved["transform"]), CRS.from_epsg(int(tile[:2]) + 32600)
+                return saved["rgb"], rasterio.Affine(*saved["transform"]), mgrs_tile_crs(tile)
         raise FileNotFoundError(path)
 
     def fetch(tile):
@@ -273,8 +281,8 @@ def main():
                         help="extend an existing catalog with matching metadata by taking the contiguous bounds union")
     args = parser.parse_args()
     w, s, e, n = args.bounds
-    if not (-50 <= w < e <= 50 and 26 <= s < n <= 71 and args.workers > 0):
-        parser.error("bounds must fit the EGM2008 crop and workers must be positive")
+    if not (-180 <= w < e <= 180 and -80 <= s < n <= 84 and args.workers > 0):
+        parser.error("bounds must lie inside WGS84 [-180..180, -80..84] and workers must be positive")
     keys = pages(args.bounds)
     min_free = required_free_bytes(len(keys), args.extend)
     for path in (args.scratch, args.output):

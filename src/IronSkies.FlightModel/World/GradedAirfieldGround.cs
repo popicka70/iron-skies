@@ -111,12 +111,12 @@ public sealed class GradedAirfieldGround : IGroundSurface, ISurfaceMaterialQuery
 
         return profileId.Trim().ToLowerInvariant() switch
         {
-            "normandy-alg" => GroundSurfaceKind.SommerfeldTrack,
+            "normandy-alg" or "pacific-psp" => GroundSurfaceKind.SommerfeldTrack,
             "raf-bomber-class-a" or "vvs-permanent" or "alpine-valley-base" => GroundSurfaceKind.Concrete,
             "luftwaffe-fliegerhorst" or "raf-fighter-sector" => GroundSurfaceKind.Tarmac,
             "luftwaffe-feldflugplatz" or "nordic-forest-strip" => GroundSurfaceKind.Grass,
             "desert-alg" => GroundSurfaceKind.DesertSand,
-            "regia-aeronautica-med" => GroundSurfaceKind.CrushedLimestone,
+            "regia-aeronautica-med" or "pacific-coral" => GroundSurfaceKind.CrushedLimestone,
             "vvs-forward-steppe" => GroundSurfaceKind.CompactedEarth,
             "winter-snow-strip" => GroundSurfaceKind.WinterSnow,
             _ => GroundSurfaceKind.Grass,

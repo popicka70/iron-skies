@@ -659,13 +659,10 @@ public partial class Main : Node3D
             }
         }
 
-        if (FileAccess.FileExists(DefaultRoadNetworkPath))
+        if (!TheatreCatalog.IsGlobeNativeTheatre(TheatreCatalog.Resolve(_theatreRequest)) && FileAccess.FileExists(DefaultRoadNetworkPath))
         {
             RoadNetworkGraph? def = StructureStreamer.TryLoadRoadGraphFile(DefaultRoadNetworkPath);
-            if (def is not null && StructureStreamer.HasRoadNodeWithin(def, focusE, focusN, GroundTrafficZoneRadiusM))
-            {
-                return def;
-            }
+            if (def is not null && StructureStreamer.HasRoadNodeWithin(def, focusE, focusN, GroundTrafficZoneRadiusM)) return def;
         }
 
         return _structures?.ExtractLocalRoadGraph(focusE, focusN, 65_000.0, includeTertiary: true);

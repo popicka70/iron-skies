@@ -336,11 +336,13 @@ public static class SynopticFieldModel
             double rx = dxKm * invR;
             double ry = dyKm * invR;
 
+            double hemi = sys.CenterLatDeg < 0.0 ? -1.0 : 1.0;
+
             if (sys.Kind == SynopticSystemKind.Low)
             {
-                // Northern Hemisphere CCW tangent (-ry, +rx) rotated 18 deg inward toward (-rx, -ry).
-                double dirE = -ry * LowInflowCos - rx * LowInflowSin;
-                double dirN = rx * LowInflowCos - ry * LowInflowSin;
+                // Cyclonic tangent (NH CCW (-ry, +rx), SH CW (+ry, -rx)) rotated 18 deg inward toward (-rx, -ry).
+                double dirE = (-ry * hemi) * LowInflowCos - rx * LowInflowSin;
+                double dirN = (rx * hemi) * LowInflowCos - ry * LowInflowSin;
                 double speed = sys.MaxTangentialWindMs * rankine;
                 double w = SmoothStep(0.0, 0.14, outerFade) * SmoothStep(0.18, 0.75, u) * outerFade * 0.76;
 
@@ -349,10 +351,10 @@ public static class SynopticFieldModel
                 windWeightSum += w;
                 maxVortexWeight = DeterministicMath.Max(maxVortexWeight, w);
 
-                // Logarithmic spiral coordinate: constant phi curves CW outward (trailing NH CCW spin).
+                // Logarithmic spiral coordinate: trails cyclonic spin in each hemisphere.
                 double theta = DeterministicMath.Atan2(dyKm, dxKm);
                 double rRatio = DeterministicMath.Max(u, SpiralRefRadiusRatioMin);
-                double phi = WrapPi(theta + rotOffset + sys.SpiralTightness * DeterministicMath.Log(rRatio));
+                double phi = WrapPi(theta + hemi * (rotOffset + sys.SpiralTightness * DeterministicMath.Log(rRatio)));
 
                 double phiCold = WrapPi((90.0 - sys.ColdFrontHeadingDeg) * DeterministicMath.DegToRad);
                 double phiWarm = WrapPi((90.0 - sys.WarmFrontHeadingDeg) * DeterministicMath.DegToRad);
@@ -424,9 +426,9 @@ public static class SynopticFieldModel
             }
             else
             {
-                // Northern Hemisphere CW tangent (+ry, -rx) rotated 14 deg outward toward (+rx, +ry).
-                double dirE = ry * HighOutflowCos + rx * HighOutflowSin;
-                double dirN = -rx * HighOutflowCos + ry * HighOutflowSin;
+                // Anticyclonic tangent (NH CW (+ry, -rx), SH CCW (-ry, +rx)) rotated 14 deg outward toward (+rx, +ry).
+                double dirE = (ry * hemi) * HighOutflowCos + rx * HighOutflowSin;
+                double dirN = (-rx * hemi) * HighOutflowCos + ry * HighOutflowSin;
                 double speed = sys.MaxTangentialWindMs * rankine;
                 double w = (0.38 + 0.24 * SmoothStep(0.10, 0.75, u)) * outerFade;
 

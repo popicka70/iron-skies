@@ -60,7 +60,14 @@ public sealed partial class TerrainWorld : Node3D
         {
             SetBoth("canopy_tex", canopy);
             SetBoth("canopy_enabled", 1.0f);
-            SetBoth("canopy_height_m", 22.0f);
+            bool isTropicalTheatre = string.Equals(map.Meta.Id, TheatreCatalog.SolomonsId, StringComparison.OrdinalIgnoreCase);
+            SetBoth("canopy_height_m", isTropicalTheatre ? 26.0f : 22.0f);
+            if (isTropicalTheatre)
+            {
+                SetBoth("canopy_broadleaf_tint", new Vector3(0.32f, 0.56f, 0.27f));
+                SetBoth("canopy_coarse_broadleaf_tint", new Vector3(0.28f, 0.50f, 0.24f));
+                SetBoth("canopy_floor_broadleaf_tint", new Vector3(0.20f, 0.37f, 0.18f));
+            }
             GD.Print($"Terrain: forest canopy loaded from {directory}/forests");
 
             string manifestPath = $"{directory}/forests/manifest.json";
@@ -102,7 +109,10 @@ public sealed partial class TerrainWorld : Node3D
         ApplyWaterMask(rockMaterial);
         ApplyWaterMask(lowlandMaterial);
         GroundMaskCache.Bind(rockMaterial, lowlandMaterial, EnableGroundMask);
-        BakedLodCache.Bind(rockMaterial, lowlandMaterial, EnableGroundMask);
+        if (!TheatreCatalog.IsGlobeNativeTheatre(map.Meta.Id))
+        {
+            BakedLodCache.Bind(rockMaterial, lowlandMaterial, EnableGroundMask);
+        }
         return (rockMaterial, lowlandMaterial);
     }
 
@@ -806,6 +816,9 @@ public sealed partial class TerrainWorld : Node3D
         // diagnostic keeps the old flat sea so before/after captures differ
         // only by this workstream.
         shaderMaterial.SetShaderParameter("curvature", _legacyFar || Globe is not null ? 0.0f : 1.0f);
+        bool isTropicalSea = _map is not null
+            && string.Equals(_map.Meta.Id, TheatreCatalog.SolomonsId, StringComparison.OrdinalIgnoreCase);
+        shaderMaterial.SetShaderParameter("tropical_sea", isTropicalSea ? 1.0f : 0.0f);
 
         _seaNode = new MeshInstance3D
         {

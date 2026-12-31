@@ -1,0 +1,133 @@
+{
+  "version": 2,
+  "name": "solomons-trade-winds",
+  "displayName": "Trade-Wind Cumulus (Solomon Islands)",
+  "summary": "Warm South Pacific southeast trades (~10-16 kt) with bright turquoise coral visibility, scattered billowing trade cumulus over Guadalcanal and The Slot, and afternoon build-ups over Bougainville.",
+  "season": "summer",
+  "surfaceWindSpeedMs": 6.2,
+  "surfaceWindDirectionDeg": 122.0,
+  "shearExponent": 0.142857,
+  "gradientHeightM": 320.0,
+  "surfaceTurbulence": 0.14,
+  "turbulenceScaleHeightM": 200.0,
+  "turbulenceFloor": 0.03,
+  "visibilityKm": 42.0,
+  "hazeTopM": 2200.0,
+  "surfaceTemperatureOffsetC": 13.0,
+  "freezingLevelMslM": 4850.0,
+  "cloudLayers": [
+    {
+      "baseMslM": 820.0,
+      "topMslM": 1900.0,
+      "coverage": 0.24,
+      "isStormCell": false
+    },
+    {
+      "baseMslM": 9800.0,
+      "topMslM": 11000.0,
+      "coverage": 0.12,
+      "isStormCell": false
+    }
+  ],
+  "precipitationKind": "none",
+  "precipitationIntensity": 0.0,
+  "thunderstormActivity": 0.0,
+  "regions": [
+    {
+      "name": "guadalcanal-ironbottom-trades",
+      "latDeg": -9.35,
+      "lonDeg": 160.05,
+      "innerRadiusKm": 90.0,
+      "outerRadiusKm": 260.0,
+      "weight": 1.3,
+      "surfaceWindSpeedMs": 6.5,
+      "surfaceWindDirectionDeg": 124.0,
+      "gradientHeightM": 300.0,
+      "surfaceTurbulence": 0.16,
+      "turbulenceFloor": 0.03,
+      "visibilityKm": 44.0,
+      "fogTopMslM": 2100.0,
+      "surfaceTemperatureOffsetC": 13.0,
+      "freezingLevelMslM": 4850.0,
+      "cloudLayers": [
+        {
+          "baseMslM": 820.0,
+          "topMslM": 1950.0,
+          "coverage": 0.26,
+          "isStormCell": false
+        },
+        {
+          "baseMslM": 9800.0,
+          "topMslM": 11000.0,
+          "coverage": 0.12,
+          "isStormCell": false
+        }
+      ],
+      "precipitationKind": "none",
+      "precipitationIntensity": 0.0,
+      "thunderstormActivity": 0.0
+    },
+    {
+      "name": "new-georgia-munda-lagoon",
+      "latDeg": -8.25,
+      "lonDeg": 157.30,
+      "innerRadiusKm": 85.0,
+      "outerRadiusKm": 240.0,
+      "weight": 1.2,
+      "surfaceWindSpeedMs": 5.8,
+      "surfaceWindDirectionDeg": 118.0,
+      "gradientHeightM": 300.0,
+      "surfaceTurbulence": 0.15,
+      "turbulenceFloor": 0.03,
+      "visibilityKm": 40.0,
+      "fogTopMslM": 2200.0,
+      "surfaceTemperatureOffsetC": 13.2,
+      "freezingLevelMslM": 4850.0,
+      "cloudLayers": [
+        {
+          "baseMslM": 780.0,
+          "topMslM": 2150.0,
+          "coverage": 0.28,
+          "isStormCell": false
+        }
+      ],
+      "precipitationKind": "none",
+      "precipitationIntensity": 0.0,
+      "thunderstormActivity": 0.0
+    },
+    {
+      "name": "bougainville-volcanic-buildup",
+      "latDeg": -6.20,
+      "lonDeg": 155.30,
+      "innerRadiusKm": 95.0,
+      "outerRadiusKm": 260.0,
+      "weight": 1.2,
+      "surfaceWindSpeedMs": 5.4,
+      "surfaceWindDirectionDeg": 115.0,
+      "gradientHeightM": 340.0,
+      "surfaceTurbulence": 0.24,
+      "turbulenceFloor": 0.04,
+      "visibilityKm": 28.0,
+      "fogTopMslM": 2400.0,
+      "surfaceTemperatureOffsetC": 13.5,
+      "freezingLevelMslM": 4900.0,
+      "cloudLayers": [
+        {
+          "baseMslM": 580.0,
+          "topMslM": 4600.0,
+          "coverage": 0.56,
+          "isStormCell": false
+        },
+        {
+          "baseMslM": 10000.0,
+          "topMslM": 11400.0,
+          "coverage": 0.30,
+          "isStormCell": false
+        }
+      ],
+      "precipitationKind": "rain",
+      "precipitationIntensity": 0.14,
+      "thunderstormActivity": 0.15
+    }
+  ]
+}

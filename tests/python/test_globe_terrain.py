@@ -73,6 +73,13 @@ class GlobeTerrainTests(unittest.TestCase):
         self.assertIn((31, 30), corridor)
         self.assertNotIn((31, 32), corridor)
 
+    def test_mgrs_tile_crs_handles_northern_and_southern_hemispheres(self) -> None:
+        self.assertEqual(bgt.mgrs_tile_crs("32ULB").to_epsg(), 32632)
+        self.assertEqual(bgt.mgrs_tile_crs("36RTU").to_epsg(), 32636)
+        self.assertEqual(bgt.mgrs_tile_crs("57MXP").to_epsg(), 32757)
+        self.assertEqual(bgt.mgrs_tile_crs("57LXN").to_epsg(), 32757)
+        self.assertEqual(bgt.mgrs_tile_crs("56MRA").to_epsg(), 32756)
+
 
 if __name__ == "__main__":
     unittest.main()

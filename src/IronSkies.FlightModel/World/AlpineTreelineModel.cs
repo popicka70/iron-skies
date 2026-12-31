@@ -19,6 +19,7 @@ public enum AlpineRangeId : byte
     ScottishHighlands = 8,
     DinaricBalkanKarst = 9,
     HighAtlas = 10,
+    TropicalPacific = 11,
 }
 
 /// <summary>
@@ -154,6 +155,12 @@ public static class AlpineTreelineModel
     {
         double safeLon = double.IsFinite(lonDeg) ? lonDeg : 0.0;
         double safeLat = double.IsFinite(latDeg) ? latDeg : 48.0;
+
+        if (DeterministicMath.Abs(safeLat) <= 23.5)
+        {
+            return new AlpineTreelineProfile(
+                AlpineRangeId.TropicalPacific, 3400.0, 3700.0, OasisOnlyValleyForest: false);
+        }
 
         double fallbackTimber = FallbackTimberlineMeters(safeLat);
         double fallbackKrummholz = fallbackTimber + 180.0;

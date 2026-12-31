@@ -77,8 +77,16 @@ public sealed class StartLocationCatalogTests
             Assert.True(seen.Add(entry.Id), $"Duplicate start location id '{entry.Id}'.");
             Assert.False(string.IsNullOrWhiteSpace(entry.Label));
             Assert.False(string.IsNullOrWhiteSpace(entry.Country));
-            Assert.InRange(entry.Latitude, 25.0, 72.0);
-            Assert.InRange(entry.Longitude, -50.0, 50.0);
+            if (string.Equals(entry.LayerId, StartLocationCatalog.SolomonsLayerId, StringComparison.OrdinalIgnoreCase))
+            {
+                Assert.InRange(entry.Latitude, -12.0, -5.0);
+                Assert.InRange(entry.Longitude, 154.0, 163.0);
+            }
+            else
+            {
+                Assert.InRange(entry.Latitude, 25.0, 72.0);
+                Assert.InRange(entry.Longitude, -50.0, 50.0);
+            }
             Assert.InRange(entry.AltitudeMeters, 0.0, 6000.0);
             Assert.InRange(entry.HeadingDegrees, 0.0, 360.0);
         }
@@ -128,6 +136,15 @@ public sealed class StartLocationCatalogTests
 
         foreach (StartLocationEntry entry in all)
         {
+            if (string.Equals(entry.LayerId, StartLocationCatalog.SolomonsLayerId, StringComparison.OrdinalIgnoreCase))
+            {
+                Assert.True(entry.GlobeOnly, $"Solomons start '{entry.Id}' must be globe_only.");
+                Assert.InRange(entry.Longitude, 154.0, 163.0);
+                Assert.InRange(entry.Latitude, -12.0, -5.0);
+                globeCount++;
+                continue;
+            }
+
             (double east, double north) = entry.ToLocalMeters();
             bool outsideFlat = System.Math.Abs(east) > StartLocationCatalog.FlatSquareHalfExtentMeters
                 || System.Math.Abs(north) > StartLocationCatalog.FlatSquareHalfExtentMeters;

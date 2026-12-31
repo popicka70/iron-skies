@@ -9,6 +9,7 @@ public enum ForestRegion
     England = 1,
     Normandy = 2,
     Alps = 3,
+    TropicalPacific = 4,
 }
 
 /// <summary>
@@ -46,12 +47,16 @@ public static class ForestSpeciesCatalog
     public const int Lime = 8;
     public const int OrchardApple = 9;
     public const int Poplar = 10;
+    public const int CoconutPalm = 11;
+    public const int TropicalEmergent = 12;
+    public const int TropicalCanopy = 13;
+    public const int TropicalMangrove = 14;
 
-    /// <summary>Ten forest/woodland species (0..9); Poplar (10) stays on roadside avenues.</summary>
+    /// <summary>Ten European forest/woodland species (0..9); Poplar (10) stays on roadside avenues.</summary>
     public const int ForestSpeciesCount = 10;
 
-    /// <summary>Total supported species including Lombardy poplar (0..10).</summary>
-    public const int TotalSpeciesCount = 11;
+    /// <summary>Total supported species including Poplar (10) and Tropical Pacific archetypes (11..14).</summary>
+    public const int TotalSpeciesCount = 15;
 
     /// <summary>Distinct near-LOD0 crown silhouettes per species (spec 0079).</summary>
     public const int CrownVariantCount = 3;
@@ -59,19 +64,26 @@ public static class ForestSpeciesCatalog
     /// <summary>Shader normalization ceiling for per-instance tree height in INSTANCE_CUSTOM.w.</summary>
     public const double ShaderHeightScaleMeters = 40.0;
 
+    public static bool IsTropicalSpecies(int speciesIndex) =>
+        speciesIndex is CoconutPalm or TropicalEmergent or TropicalCanopy or TropicalMangrove;
+
     private static readonly ForestSpeciesProfile[] Profiles =
     {
-        new(Beech,        "beech",         true,  false, 27.5, 14.5, 0.42, 0.30, 0,  0),
-        new(Oak,          "oak",           true,  false, 23.0, 16.0, 0.56, 0.25, 2,  1),
-        new(Spruce,       "spruce",        false, true,  33.0,  9.2, 0.34, 0.14, 4,  2),
-        new(ScotsPine,    "pine",          false, true,  26.0, 11.4, 0.38, 0.46, 6,  3),
-        new(SilverFir,    "fir",           false, true,  34.0,  8.6, 0.32, 0.12, 8,  4),
-        new(Birch,        "birch",         true,  false, 19.5,  8.8, 0.22, 0.34, 10, 5),
-        new(Elm,          "elm",           true,  false, 26.5, 13.8, 0.46, 0.28, 0,  1),
-        new(Ash,          "ash",           true,  false, 25.0, 12.6, 0.36, 0.32, 10, 0),
-        new(Lime,         "lime",          true,  false, 24.0, 13.6, 0.44, 0.22, 2,  0),
-        new(OrchardApple, "orchard_apple", true,  false,  9.2,  8.4, 0.26, 0.22, 2,  1),
-        new(Poplar,       "poplar",        true,  false, 25.0,  4.4, 0.34, 0.14, 0,  6),
+        new(Beech,            "beech",             true,  false, 27.5, 14.5, 0.42, 0.30, 0,  0),
+        new(Oak,              "oak",               true,  false, 23.0, 16.0, 0.56, 0.25, 2,  1),
+        new(Spruce,           "spruce",            false, true,  33.0,  9.2, 0.34, 0.14, 4,  2),
+        new(ScotsPine,        "pine",              false, true,  26.0, 11.4, 0.38, 0.46, 6,  3),
+        new(SilverFir,        "fir",               false, true,  34.0,  8.6, 0.32, 0.12, 8,  4),
+        new(Birch,            "birch",             true,  false, 19.5,  8.8, 0.22, 0.34, 10, 5),
+        new(Elm,              "elm",               true,  false, 26.5, 13.8, 0.46, 0.28, 0,  1),
+        new(Ash,              "ash",               true,  false, 25.0, 12.6, 0.36, 0.32, 10, 0),
+        new(Lime,             "lime",              true,  false, 24.0, 13.6, 0.44, 0.22, 2,  0),
+        new(OrchardApple,     "orchard_apple",     true,  false,  9.2,  8.4, 0.26, 0.22, 2,  1),
+        new(Poplar,           "poplar",            true,  false, 25.0,  4.4, 0.34, 0.14, 0,  6),
+        new(CoconutPalm,      "coconut_palm",      false, false, 18.5,  9.6, 0.21, 0.76, 10, 5),
+        new(TropicalEmergent, "tropical_emergent", false, false, 36.0, 21.0, 0.64, 0.52, 2,  1),
+        new(TropicalCanopy,   "tropical_canopy",   false, false, 25.0, 16.5, 0.44, 0.36, 0,  0),
+        new(TropicalMangrove, "tropical_mangrove", false, false, 12.5, 12.4, 0.32, 0.22, 2,  1),
     };
 
     public static ref readonly ForestSpeciesProfile GetProfile(int speciesIndex)
@@ -120,6 +132,11 @@ public static class ForestSpeciesCatalog
     /// </summary>
     public static ForestRegion ClassifyRegion(double lonDeg, double latDeg, double elevMeters)
     {
+        if (double.IsFinite(latDeg) && DeterministicMath.Abs(latDeg) <= 23.5)
+        {
+            return ForestRegion.TropicalPacific;
+        }
+
         if (elevMeters >= 580.0 || (latDeg >= 45.2 && latDeg <= 48.2 && lonDeg >= 5.5 && lonDeg <= 16.5 && elevMeters >= 420.0))
         {
             return ForestRegion.Alps;
@@ -151,19 +168,40 @@ public static class ForestSpeciesCatalog
         uint hash,
         bool isSwamp)
     {
+        int roll = (int)((hash ^ (hash >> 7)) % 100u);
+        ForestRegion region = ClassifyRegion(lonDeg, latDeg, elevMeters);
+        if (region == ForestRegion.TropicalPacific)
+        {
+            if (isSwamp || elevMeters < 4.5)
+            {
+                return roll < 54 ? TropicalMangrove : (roll < 86 ? CoconutPalm : TropicalCanopy);
+            }
+
+            if (elevMeters < 42.0)
+            {
+                // Coastal flats, sandy bays & Lunga Point / Munda coconut groves.
+                return roll < 38 ? CoconutPalm : roll < 74 ? TropicalCanopy : roll < 92 ? TropicalEmergent : TropicalMangrove;
+            }
+
+            if (elevMeters < 160.0)
+            {
+                return roll < 56 ? TropicalCanopy : roll < 90 ? TropicalEmergent : CoconutPalm;
+            }
+
+            // Volcanic ridges, valleys, and montane rainforest up to 2,700 m.
+            return roll < 62 ? TropicalCanopy : TropicalEmergent;
+        }
+
         if (baseTileSpecies is Spruce or ScotsPine or SilverFir)
         {
             return baseTileSpecies;
         }
 
-        int roll = (int)((hash ^ (hash >> 7)) % 100u);
         if (isSwamp)
         {
             // Wet valley woods: birch, ash, oak/willow-like airy broadleaf.
             return roll < 58 ? Birch : (roll < 82 ? Ash : Oak);
         }
-
-        ForestRegion region = ClassifyRegion(lonDeg, latDeg, elevMeters);
         if (baseTileSpecies == Birch)
         {
             return region switch

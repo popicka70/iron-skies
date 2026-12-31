@@ -972,30 +972,37 @@ void fragment() {
                 float dark_wood_photo = (1.0 - smoothstep(0.24, 0.42, p_luma)) * smoothstep(-0.01, 0.03, p_green);
                 float alpine_fac = max(smoothstep(650.0, 1350.0, gd_elev_m),
                     smoothstep(0.24, 0.48, gd_sin_slope) * smoothstep(260.0, 680.0, gd_elev_m));
-                float med_lat = 1.0 - smoothstep(43.2, 45.6, gd_lat);
+                float med_lat = (1.0 - smoothstep(43.2, 45.6, gd_lat)) * smoothstep(23.5, 29.0, gd_lat);
                 float med_dry = smoothstep(0.02, 0.14, p_warm) * (1.0 - smoothstep(0.025, 0.075, p_green));
-                // Arid North Africa / Sahara desert mask (strictly 0.0 north of 37.6 N).
-                float arid_lat = 1.0 - smoothstep(36.8, 37.6, gd_lat);
+                // Tropical South Pacific / equatorial rainforest mask (0.0 poleward of 23.5 deg).
+                float tropical_lat = 1.0 - smoothstep(17.5, 23.5, abs(gd_lat));
+                // Arid North Africa / Sahara desert mask (strictly 16..37.6 N; 0.0 in Europe and tropics).
+                float arid_lat = (1.0 - smoothstep(36.8, 37.6, gd_lat)) * smoothstep(16.0, 22.0, gd_lat);
                 float desert_sand = arid_lat
                     * (1.0 - smoothstep(-0.004, 0.018, p_green))
                     * smoothstep(0.055, 0.135, p_warm)
                     * smoothstep(0.38, 0.54, p_luma);
                 float coast_elev = (1.0 - smoothstep(4.0, 18.0, gd_elev_m)) * flat_fac;
+                float tropical_beach = tropical_lat
+                    * (1.0 - smoothstep(0.8, 3.8, gd_elev_m))
+                    * flat_fac
+                    * (1.0 - smoothstep(0.015, 0.065, p_green));
                 float coast_sand = (1.0 - smoothstep(0.015, 0.06, p_green))
                     * smoothstep(0.32, 0.62, p_luma) * (1.0 - smoothstep(0.18, 0.34, p_sat));
 
                 float w0 = (0.30 + 0.85 * lush_green * smoothstep(0.28, 0.56, p_luma) * flat_fac)
-                    * (1.0 - 0.85 * desert_sand);
+                    * (1.0 - 0.85 * desert_sand) + tropical_lat * 0.45 * flat_fac * (1.0 - tropical_beach);
                 float w1 = (0.18 + 0.92 * smoothstep(0.03, 0.16, p_warm) * smoothstep(0.30, 0.62, p_luma))
-                    * flat_fac * (1.0 - 0.65 * canopy_edge) * (1.0 - 0.90 * desert_sand);
+                    * flat_fac * (1.0 - 0.65 * canopy_edge) * (1.0 - 0.90 * desert_sand) * (1.0 - tropical_lat);
                 float w2 = (0.20 + 0.70 * lush_green * (1.0 - smoothstep(0.38, 0.58, p_luma)))
-                    * (1.0 - 0.55 * med_lat) * (1.0 - desert_sand);
-                float w3 = max(canopy_edge * 1.45, dark_wood_photo * 0.95);
-                float w4 = alpine_fac * 1.65;
-                float w5 = med_lat * (0.55 + 1.15 * med_dry) * (1.0 - 0.60 * alpine_fac)
-                    + desert_sand * 0.95;
-                float w6 = max(max(coast_elev * coast_sand * 1.35, smoothstep(0.02, 0.35, water) * 0.95),
-                    desert_sand * 1.55);
+                    * (1.0 - 0.55 * med_lat) * (1.0 - desert_sand) * (1.0 - 0.40 * tropical_lat);
+                float w3 = max(canopy_edge * 1.45, dark_wood_photo * 0.95)
+                    + tropical_lat * (0.95 + 0.85 * lush_green) * (1.0 - tropical_beach);
+                float w4 = alpine_fac * 1.65 * (1.0 - 0.75 * tropical_lat);
+                float w5 = (med_lat * (0.55 + 1.15 * med_dry) * (1.0 - 0.60 * alpine_fac)
+                    + desert_sand * 0.95) * (1.0 - tropical_lat);
+                float w6 = max(max(coast_elev * coast_sand * 1.35 * (1.0 - tropical_lat), smoothstep(0.02, 0.35, water) * 0.95),
+                    max(desert_sand * 1.55, tropical_beach * 2.25));
                 float w7 = max(landcover.b * 1.25,
                     (1.0 - smoothstep(0.0, 0.03, p_green)) * (1.0 - smoothstep(0.10, 0.24, p_sat))
                     * smoothstep(0.25, 0.58, p_luma) * flat_fac * 0.85)
@@ -1034,7 +1041,8 @@ void fragment() {
                 // resolved forest crowns, and bright neutral concrete runways inside local_tex.
                 float gd_snow = smoothstep(0.62, 0.78, p_luma)
                     * (1.0 - smoothstep(0.14, 0.26, p_sat))
-                    * smoothstep(1100.0, 1850.0, gd_elev_m);
+                    * smoothstep(1100.0, 1850.0, gd_elev_m)
+                    * (1.0 - tropical_lat);
                 float runway_guard = local_weight
                     * smoothstep(0.45, 0.68, p_luma)
                     * (1.0 - smoothstep(0.06, 0.15, p_sat));
@@ -1059,6 +1067,7 @@ void fragment() {
                 float field_far = 1.0 - smoothstep(6500.0, 11000.0, gd_cam_dist);
                 float field_w = field_far * (1.0 - plan_w)
                     * (1.0 - arid_lat)
+                    * (1.0 - tropical_lat)
                     * (1.0 - smoothstep(0.07, 0.22, town))
                     * (1.0 - smoothstep(0.10, 0.22, canopy_edge))
                     * (1.0 - smoothstep(0.02, 0.12, water))

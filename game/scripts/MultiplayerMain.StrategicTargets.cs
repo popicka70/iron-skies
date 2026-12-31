@@ -96,6 +96,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         var active = new List<StrategicFacilitySpec>(32);
         _mpStrategicCatalogs.StrategicFacilities.GetActiveFacilities(date, active);
+        active.RemoveAll(fac => !GlobeGeodesy.IsWithinProjection(fac.Latitude, fac.Longitude));
         _mpActiveFacilities = active.ToArray();
         _mpFacilityOrigins = new Vec3[_mpActiveFacilities.Length];
         _mpFacilityCompGroundZ = new double[_mpActiveFacilities.Length][];
