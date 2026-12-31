@@ -55,11 +55,22 @@ since = 2026-12-26
 fix = "anchor with ^ or bracket one letter; stop own jobs with jobs.py stop"
 [lesson.guard]
 match = '^(pgrep|pkill)\b.* -\w*f'
-unless = '''['" ](\^|\\?\[)'''
+unless = '''['" ](\^|\\?\[)|^(pgrep|pkill)( -\S+)* [^|]*\[\w\][^|]*(\|[^|]*\[\w\][^|]*)*$'''
 message = """This pattern also matches the shell that runs it. Anchor it (`pgrep -fa '^godot '`) or bracket a letter
-(`'[g]odot'`). To stop a job of your own use `python3 tools/workflow/jobs.py stop <name>`."""
-block = ['pgrep -fa "godot.*europe-1944"', 'pkill -f step12.sh', 'pgrep -af "locked_build|godot --path" | head']
-allow = ["pgrep -fa '^godot '", "pkill -f '[s]tep12b.sh'", 'pgrep -x godot', 'pgrep -fa "^agy |^opencode run"']
+(`'[g]odot'`), in each part of `a|b`. To stop a job of your own use `python3 tools/workflow/jobs.py stop <name>`."""
+block = [
+  'pgrep -fa "godot.*europe-1944"',
+  'pkill -f step12.sh',
+  'pgrep -af "locked_build|godot --path" | head',
+  'pgrep -fa "python3.*[w]eb-captures|youtube"',
+]
+allow = [
+  "pgrep -fa '^godot '",
+  "pkill -f '[s]tep12b.sh'",
+  'pgrep -x godot',
+  'pgrep -fa "^agy |^opencode run"',
+  'pgrep -fa "python3.*[w]eb-captures|python3.*[y]outube" | head',
+]
 
 [[lesson]]
 id = "broad-git-add"
@@ -323,16 +334,16 @@ stage = "gate"
 since = 2026-12-28
 fix = "tools/workflow/status.py prints owner checkout branch and flags off-main/behind/stale; Stop hook checks checkout state after gh pr merge and swarm sessions"
 [lesson.detect]
-user = '\b(is|are|was) .{0,60}\b(progressing|stall|still running|rebuilt|persisted|stale)\b|did it stall|what.{0,12} (is )?running|how (is|are) .{0,40}(doing|progressing)|\bunmerged\b|when will it be merged|leave some branches'
+user = '\b(is|are|was) .{0,60}\b(progressing|stall|still running|rebuilt|persisted|stale)\b|did it stall|what.{0,12} (is )?running|how (is|are) .{0,40}(doing|progressing)|\bstill working\b.{0,12}\bstuck\b|\bunmerged\b|when will it be merged|leave some branches'
 
 [[lesson]]
 id = "owner-finds-defect"
 title = "The owner sees a defect that our review and gates did not report"
-stage = "tool"
-since = 2026-12-26
-fix = "closed-loop referee refuses a change that makes any metric worse; second reviewer without the author's conclusion"
+stage = "gate"
+since = 2026-12-31
+fix = "each reported defect becomes a gate check for all aircraft that fails on the old state; reviews also look at operated parts, distant models and online flight"
 [lesson.detect]
-user = "do(es)? not belong|visual flaws?|\\b(is|are|may be|looks?|seems?) (just )?(plain )?wrong\\b|probably the wrong|\\bwrong (shape|position|size|place|angle|direction|alignment|proportions?)\\b|\\bplaced too (high|low|back|forward|far|close|wide|narrow)\\b|\\bunexpected shapes?\\b|\\bdistorted\\b|\\bhalf[- ]baked\\b|\\bi'?m not seeing\\b|\\bstill don'?t see\\b|\\bnot what i see\\b|strange .{0,40}instead|\\b(is|are) still missing\\b"
+user = "do(es)? not belong|visual flaws?|\\b(is|are|may be|looks?|seems?) (just )?(plain )?wrong\\b|probably the wrong|\\bwrong (shape|position|size|place|angle|direction|alignment|proportions?)\\b|\\bplaced too (high|low|back|forward|far|close|wide|narrow)\\b|\\bunexpected shapes?\\b|\\bdistorted\\b|\\bhalf[- ]baked\\b|\\bi'?m not seeing\\b|\\bstill don'?t see\\b|\\bnot what i see\\b|strange .{0,40}instead|\\b(is|are) still missing\\b|\\bstrange (angle|axis|way|motion)\\b|\\b(would|does|do) ?(not|n'?t) work\\b|\\b(visual|it'?s a|is a) bug\\b|\\bi (notice|noticed|see|saw)\\b.{0,60}\\b(shak|jitter|flicker|jump|judder)|\\b(moving|moves?) in steps\\b|\\bin (the )?game it (looks?|seems?)\\b|\\b(compare|picture|photo|image)\\b.{0,160}\\bour version (is|has|lacks)\\b|\\b(the|our) game (did|does) ?(not|n'?t)\\b"
 
 [[lesson]]
 id = "stale-artifact"

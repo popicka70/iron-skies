@@ -38,6 +38,7 @@ MIN_COMMANDS = 400  # fewer Bash calls after the fix say nothing yet
 DUE_DAYS, DUE_SESSIONS, DUE_NOTES = 7, 8, 8
 CLAIM_HOURS = 6
 KEEP_REVIEWS = 26
+OWNER_SHOWN, OWNER_CHARS = 40, 160
 DOTNET_FAILED = r"^\s+Failed ([\w.]+)"
 FAILED_TEST = {"unittest": DOTNET_FAILED, "timing": DOTNET_FAILED, "python": r"^(?:FAIL|ERROR): \w+ \(([\w.]+)\)"}
 
@@ -122,6 +123,7 @@ def measure(days: int) -> dict:
     groups: dict[str, set[str]] = defaultdict(set)
     group_n: Counter = Counter()
     last_seen: dict[str, str] = {}
+    unmatched: list[tuple[str, str]] = []
     totals: Counter = Counter()
     sessions: set[str] = set()
     for path in all_transcripts(main_checkout()):
@@ -143,6 +145,8 @@ def measure(days: int) -> dict:
                     after[lesson_id] += 1
                 elif start[lesson_id] <= day < since[lesson_id]:
                     before[lesson_id] += 1
+            if ev.kind == "owner" and not hits and ev.when[:19] >= recent:
+                unmatched.append((day, " ".join(ev.text.split())[:OWNER_CHARS]))
             if ev.kind == "error" and not hits and ev.when[:19] >= recent:
                 sig = signature(ev.text)
                 if sig:
@@ -163,7 +167,7 @@ def measure(days: int) -> dict:
             "verdict": verdict(x, rate(before[x.id], n_before), rate(done, n_after), n_after)}
     return {"date": now.date().isoformat(), "days": days, "sessions": len(sessions),
             "commands": totals["command"], "errors": totals["error"], "owner_messages": totals["owner"],
-            "lessons": rows,
+            "lessons": rows, "_owner": sorted(unmatched),
             "_groups": [(n, len(groups[s]), last_seen[s], s) for s, n in group_n.most_common(15) if n > 1]}
 
 
@@ -213,6 +217,9 @@ def cmd_report(args: argparse.Namespace) -> int:
     print("\nError groups that no lesson covers (count, sessions, last seen):")
     for n, s, last, sig in m["_groups"]:
         print(f"  {n:4d} {s:3d}  {last}  {sig}")
+    print("\nNewest owner messages that no lesson matches (a defect report here means the detect rule misses it):")
+    for day, text in m["_owner"][-OWNER_SHOWN:]:
+        print(f"  {day}  {text}")
     print("\nGate checks (runs, failures, median seconds):")
     checks, tests = gate_health(args.days)
     for name, runs, fails, secs in checks:

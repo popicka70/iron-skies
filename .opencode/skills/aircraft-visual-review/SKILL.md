@@ -80,6 +80,21 @@ degrees, clamped −12…85; distance in metres, clamped 4…80.
    - **P1** — recognisably the wrong shape (squared vs round tips, over-framed hood).
    - **P2** — detail/dress level (exhaust stubs, gear doors, paint demarcation).
 
+## What the standard pictures do not show
+
+The snapshots show a still aircraft, LOD0, offline. On 2026-12-30 the owner found five defects that no review had
+reported: four in states without a snapshot, and one pair of cockpit wheels on two shafts instead of one. A fleet
+review also covers:
+
+| State | Look | Measure |
+| --- | --- | --- |
+| Parts in operation: flaps, gear, ailerons | `--gallery-gear <0..1>`, `--gallery-aileron <-1..1>`; flaps only in flight | `tools/check_flap_kinematics.py`, `tools/blender/audit_gear.py` |
+| Controls on one shaft or linkage | the control group next to its reference photo | `tests/python/test_bf109_handwheels.py` as the pattern |
+| Far away with the engine running (LOD1, LOD2) | another aircraft beyond 140 m, not the gallery | `FleetExhaustAndPropTests`, `tests/python/test_aircraft_model_integrity.py` |
+| Online: own cockpit and other aircraft in motion | `tools/online_pacing_bench.sh <dir> --seconds 45` | `RenderPoseModelTests`, `RemotePoseInterpolatorTests` |
+
+A defect that the owner reports gets a check that runs in the gate, covers all aircraft and fails on the old state.
+
 ## Where the findings go
 
 - Record every difference in **spec 0005** with: aircraft, severity, symptom, evidence
