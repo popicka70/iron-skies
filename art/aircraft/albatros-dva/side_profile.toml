@@ -1,0 +1,97 @@
+# Side outline of the Albatros D.Va (Spec 0176) in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (strictly public domain; measure-only, never committed to the repository):
+#   N   NASM Albatros D.Va "Stropp" (D.7161/17) restoration drawings & Flight Magazine 1918 technical
+#       survey of captured Albatros D.V / D.Va (Public Domain): 9.05 m upper span, 7.33 m length,
+#       2.70 m height, birch-plywood semi-monocoque oval fuselage, conical spinner, exposed 6-cyl
+#       Mercedes D.IIIaü cylinders, V-strut sesquiplane interplane bracing, rounded fin/rudder,
+#       0.72 m tyres and ash tail skid.
+#
+# Frame: Blender +X starboard, +Y nose, +Z up, metres; spinner tip at y = +2.067, elevator trailing
+# edge at y = -5.264 (overall length 7.330 m exact, span 9.049 m exact), thrust line z = 0.000.
+
+tolerance_m = 0.03
+
+top = [
+  [1.50, 0.398], [1.00, 0.472],
+  [0.40, 1.032], [-0.10, 1.030],
+  [-1.40, 0.640], [-2.20, 0.575], [-3.00, 0.470],
+  [-3.80, 1.078], [-4.40, 1.146], [-4.80, 0.964],
+]
+
+bottom = [
+  [1.50, -0.397], [0.80, -0.579], [0.00, -0.611],
+  [-1.00, -0.568], [-2.00, -0.450], [-3.00, -0.270], [-3.80, -0.342], [-4.50, 0.129],
+]
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["Rudder"]
+edge = "rear"
+z = 0.40
+y = -4.895
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 0.70
+y = -4.903
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 1.00
+y = -4.748
+
+[[level]]
+name = "elevator hinge line"
+node = ["ElevatorL", "ElevatorR"]
+side = "middle"
+window = [-5.27, -4.73]
+z = 0.161
+
+[[level]]
+name = "front windscreen top"
+node = ["Canopy"]
+side = "high"
+window = [-0.54, -0.32]
+z = 0.878
+tolerance_m = 0.025
+
+[[width]]
+name = "cockpit fuselage, half width at y -0.60"
+node = ["FuselageCenter"]
+y = -0.60
+x = 0.466
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -2.50"
+node = ["FuselageRear"]
+y = -2.50
+x = 0.362
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -3.80"
+node = ["FuselageRear"]
+y = -3.80
+x = 0.179
+tolerance_m = 0.025
+
+[[part]]
+name = "main wheel"
+node = ["GearTyreHubL", "GearTyreHubR"]
+at_y = { middle = 0.446 }
+at_z = { low = -1.641 }
+tolerance_m = 0.05
+
+[[part]]
+name = "tail skid"
+node = ["GearTailSkid"]
+at_y = { middle = -3.856 }
+at_z = { low = -0.538 }
+tolerance_m = 0.04

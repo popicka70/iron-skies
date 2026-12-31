@@ -120,7 +120,8 @@ public sealed class TakeoffPilotTests
         Assert.True(!sim.Crashed && !sim.Destroyed, $"{id}: crashed/destroyed on takeoff");
         Assert.True(maxBankDeg < 15.0, $"{id}: maxBank={maxBankDeg:F2} deg >= 15 deg");
         Assert.True(maxHeadingDeg < 10.0, $"{id}: maxHeading={maxHeadingDeg:F2} deg >= 10 deg");
-        Assert.InRange(distM, 250.0, 2500.0);
+        double minDistM = sim.Definition.Era == IronSkies.FlightModel.Combat.AircraftEra.Ww1 ? 150.0 : 250.0;
+        Assert.InRange(distM, minDistM, 2500.0);
     }
 
     [Fact]

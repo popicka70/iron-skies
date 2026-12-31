@@ -49,7 +49,7 @@ public sealed class FleetEnvelopeTests
     public void Roster_ContainsAll26FlyableAircraft()
     {
         IReadOnlyList<string> ids = AllAircraftIds();
-        Assert.Equal(47, ids.Count);
+        Assert.Equal(49, ids.Count);
         foreach (string id in ids)
         {
             AircraftDefinition d = Load(id);
@@ -162,7 +162,7 @@ public sealed class FleetEnvelopeTests
         double nMaxSafe = qbar * d.WingAreaM2 * clMaxSafe / (d.MassKg * Isa.Gravity);
 
         bool isTransportOrBomber = id is "a20g" or "b17g" or "b24j" or "b25j" or "b26b"
-            or "c47" or "halifax-b3" or "he111-h16" or "ju52-3m" or "lancaster-b1" or "po2";
+            or "c47" or "halifax-b3" or "he111-h16" or "ju52-3m" or "lancaster-b1" or "po2" || d.Era == IronSkies.FlightModel.Combat.AircraftEra.Ww1;
         double g3 = isTransportOrBomber
             ? System.Math.Min(2.2, System.Math.Max(1.6, 0.62 * nMaxSafe))
             : 3.0;
@@ -403,7 +403,7 @@ public sealed class FleetEnvelopeTests
         double staticPitchRad = System.Math.Asin(System.Math.Clamp(
             settled.State.Orientation.Rotate(Vec3.UnitX).Z, -0.5, 0.5));
 
-        bool isTricycle = d.GearLegs.Any(l => !l.Braked && l.ContactBody.X > 0.5);
+        bool isTricycle = d.GearLegs.Any(l => !l.IsMainLeg && l.ContactBody.X > 0.5);
         double tdPitchRad = isTricycle
             ? 2.0 * DeterministicMath.DegToRad
             : System.Math.Max(staticPitchRad * 0.90, 2.0 * DeterministicMath.DegToRad);

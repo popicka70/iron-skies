@@ -205,7 +205,7 @@ public sealed class GalleryShowcaseTests
             .OrderBy(path => path, StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(47, jsonFiles.Length);
+        Assert.Equal(49, jsonFiles.Length);
 
         int jetCount = 0;
         int rocketCount = 0;
@@ -223,8 +223,8 @@ public sealed class GalleryShowcaseTests
             Assert.False(string.IsNullOrWhiteSpace(card.Nation), jsonPath);
             Assert.InRange(card.EngineCount, 1, 4);
             Assert.True(card.PowerplantType is "Piston" or "Turbojet" or "Rocket", $"{card.Id}: {card.PowerplantType}");
-            Assert.True(card.WingSpanM > 8.0 && card.WingSpanM < 40.0, $"{card.Id}: span={card.WingSpanM}");
-            Assert.True(card.LoadedMassKg > 800.0 && card.LoadedMassKg < 40000.0, $"{card.Id}: mass={card.LoadedMassKg}");
+            Assert.True(card.WingSpanM > 6.5 && card.WingSpanM < 40.0, $"{card.Id}: span={card.WingSpanM}");
+            Assert.True(card.LoadedMassKg > 450.0 && card.LoadedMassKg < 40000.0, $"{card.Id}: mass={card.LoadedMassKg}");
             Assert.False(string.IsNullOrWhiteSpace(card.ArmamentSummary), jsonPath);
 
             string formatted = card.FormatCardText();
@@ -287,6 +287,6 @@ public sealed class GalleryShowcaseTests
 
         Assert.Equal(3, jetCount);
         Assert.Equal(1, rocketCount);
-        Assert.Equal(43, pistonCount);
+        Assert.Equal(45, pistonCount);
     }
 }

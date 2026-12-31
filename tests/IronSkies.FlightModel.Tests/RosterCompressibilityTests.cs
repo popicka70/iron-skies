@@ -66,7 +66,7 @@ public sealed class RosterCompressibilityTests
     public void AllRosterAircraft_DefineBoundedCompressibilityAndBuffetParameters()
     {
         IReadOnlyList<(string Id, AircraftDefinition Def)> roster = LoadRoster();
-        Assert.Equal(47, roster.Count);
+        Assert.Equal(49, roster.Count);
 
         var expectedBounds = new Dictionary<string, (double MinMcr, double MaxMcr)>
         {
@@ -107,6 +107,8 @@ public sealed class RosterCompressibilityTests
             ["ju87d"] = (0.61, 0.67),
             ["hs129"] = (0.61, 0.67),
             ["po2"] = (0.55, 0.62),
+            ["fokker-dr1"] = (0.55, 0.62),
+            ["albatros-dva"] = (0.55, 0.62),
             ["ju88-a4"] = (0.65, 0.70),
             ["pe2"] = (0.66, 0.72),
             ["il4"] = (0.62, 0.68),

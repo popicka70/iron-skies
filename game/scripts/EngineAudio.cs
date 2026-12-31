@@ -295,7 +295,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
                 {
                     for (int g = 0; g < aircraft.GearLegs.Length; g++)
                     {
-                        if (!aircraft.GearLegs[g].Braked)
+                        if (!aircraft.GearLegs[g].IsMainLeg)
                         {
                             _tailwheelLegIndex = g;
                             break;

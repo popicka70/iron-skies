@@ -11,7 +11,7 @@ internal sealed class FighterCockpit
 {
     private static readonly StringName HorizonPitchParam = "pitch";
     private static readonly StringName HorizonRollParam = "roll";
-    internal enum Fit { Bf109, Bf109K4, Ju87, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Airacobra, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu, VvsFighter, VvsTwin }
+    internal enum Fit { Bf109, Bf109K4, Ju87, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Airacobra, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu, VvsFighter, VvsTwin, Ww1Scout }
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
@@ -219,6 +219,8 @@ internal sealed class FighterCockpit
             "i16" => (Fit.VvsFighter, "Polikarpov I-16 Type 24"),
             "il2m3" => (Fit.VvsFighter, "Ilyushin Il-2M3"),
             "po2" => (Fit.VvsFighter, "Polikarpov Po-2"),
+            "fokker-dr1" => (Fit.Ww1Scout, "Fokker Dr.I"),
+            "albatros-dva" => (Fit.Ww1Scout, "Albatros D.Va"),
             "pe2" => (Fit.VvsTwin, "Petlyakov Pe-2FT"),
             "il4" => (Fit.VvsTwin, "Ilyushin Il-4 (DB-3F)"),
             "tu2" => (Fit.VvsTwin, "Tupolev Tu-2S"),
@@ -237,7 +239,7 @@ internal sealed class FighterCockpit
         {
             Fit.Bf109 or Fit.Bf109K4 or Fit.Ju87 or Fit.Komet => [.. CommonMovingNodes, .. Bf109K4MovingNodes],
             Fit.Mustang => [.. CommonMovingNodes, .. MustangMovingNodes],
-            Fit.Airacobra => [.. CommonMovingNodes, .. Bf109MovingNodes],
+            Fit.Airacobra or Fit.Ww1Scout => [.. CommonMovingNodes, .. Bf109MovingNodes],
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
             Fit.Me262 or Fit.Ar234 => Me262MovingNodes,
@@ -284,7 +286,7 @@ internal sealed class FighterCockpit
 
         MeshInstance3D? Mesh(string name) => root.FindChild(name, true, false) as MeshInstance3D;
         var rearArmour = Mesh("RearArmourPane");
-        bool fixedGear = fit is Fit.TanteJu or Fit.Ju87 || aircraftId == "po2";
+        bool fixedGear = fit is Fit.TanteJu or Fit.Ju87 or Fit.Ww1Scout || aircraftId == "po2";
         var gearUpMesh = Mesh("GearUp");
         var gearDownLeft = Mesh("GearDownLeft");
         var gearDownRight = Mesh("GearDownRight");
@@ -317,7 +319,7 @@ internal sealed class FighterCockpit
             canopyGlassList.Add(SetPassiveGlazing(rearArmour, passiveGlass, 0.024f, 1, glassMode: 1));
         }
         canopyGlassList.Add(SetPassiveGlazing(gauges, passiveGlass, 0.009f, 1, glassMode: 2));
-        if (fit is Fit.Ar234 or Fit.He111 or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax or Fit.Wellington or Fit.TanteJu
+        if (fit is Fit.Ar234 or Fit.He111 or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax or Fit.Wellington or Fit.TanteJu or Fit.Ww1Scout
             || aircraftId == "il4"
             || aircraftId == "po2")
         {
@@ -625,11 +627,15 @@ internal sealed class FighterCockpit
         }
 
         bool us = _fit is Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Airacobra or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator;
+        bool ww1Imperial = _fit == Fit.Ww1Scout && _aircraftId is "sopwith-triplane" or "sopwith-camel";
         bool typhoon = _fit == Fit.Typhoon;
         bool fw190 = _fit is Fit.Fw190 or Fit.Fw190D9;
         double ias = Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3);
         SetAngle("NeedleAirspeed", _fit switch
         {
+            Fit.Ww1Scout => ww1Imperial
+                ? Linear(ias * 2.23693629, 0, 160, -140, 140)
+                : Linear(ias * 3.6, 0, 260, -140, 140),
             Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Airacobra => Linear(ias * 2.23693629, 0, 600, -144, 144),
             Fit.Havoc => Linear(ias * 2.23693629, 0, 450, -144, 144),
             Fit.Mitchell or Fit.Marauder => Linear(ias * 2.23693629, 0, 400, -144, 144),
@@ -649,13 +655,16 @@ internal sealed class FighterCockpit
             _ => Interpolate(ias * 3.6, SpeedMarks, SpeedAngles),
         });
         const double FeetPerMetre = 3.280839895;
-        double altitude = sim.State.AltitudeMeters * (us || typhoon || _fit is Fit.Mosquito or Fit.Lancaster or Fit.Halifax or Fit.Wellington ? FeetPerMetre : 1.0);
+        double altitude = sim.State.AltitudeMeters * (us || ww1Imperial || typhoon || _fit is Fit.Mosquito or Fit.Lancaster or Fit.Halifax or Fit.Wellington ? FeetPerMetre : 1.0);
         SetAngle("NeedleAltitude", (float)(altitude % 1000 / 1000 * 360));
         double altThousandsFullScale = _fit == Fit.Komet ? 15000.0 : 10000.0;
         SetAngle("NeedleAltitudeThousands", (float)(altitude % altThousandsFullScale / altThousandsFullScale * 360));
         double fpm = sim.State.VelocityEnu.Z * FeetPerMetre * 60;
         SetAngle("NeedleClimb", _fit switch
         {
+            Fit.Ww1Scout => ww1Imperial
+                ? Interpolate(fpm, UsClimbMarks, ClimbAngles)
+                : Interpolate(sim.State.VelocityEnu.Z, ClimbMarks, ClimbAngles),
             Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Airacobra or Fit.Mosquito or Fit.Wellington or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax => Interpolate(fpm, UsClimbMarks, ClimbAngles),
             Fit.Typhoon => Linear(fpm, -3000, 3000),
             Fit.Komet => Interpolate(sim.State.VelocityEnu.Z, KometClimbMarks, ClimbAngles),
@@ -794,8 +803,9 @@ internal sealed class FighterCockpit
         bool isRocket = sim.Definition.EngineUnits.Length > 0 && sim.Definition.EngineUnits[0].IsRocket;
         SetAngle("NeedleRpm", isRocket
             ? Linear(sim.EngineRpm, 0.0, Math.Max(1.0, sim.Definition.EngineUnits[0].MaxRpm))
-            : Linear(sim.EngineRpm, us || typhoon || _fit == Fit.VvsFighter ? 0 : 500, _fit switch
+            : Linear(sim.EngineRpm, us || typhoon || _fit is Fit.VvsFighter or Fit.Ww1Scout ? 0 : 500, _fit switch
             {
+                Fit.Ww1Scout => 2000,
                 Fit.Fw190 => 3000,
                 Fit.Fw190D9 => 3500,
                 Fit.Thunderbolt => 4500,
@@ -806,6 +816,7 @@ internal sealed class FighterCockpit
         // ata is absolute technical atmospheres (1 kgf/cm²); VVS MV-12/16 gauges read mmHg (1 inHg = 25.4 mmHg).
         SetAngle("NeedleBoost", _fit switch
         {
+            Fit.Ww1Scout => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.2, 1.2),
             Fit.Mustang or Fit.Thunderbolt or Fit.Airacobra => Linear(sim.ManifoldPressureInHg, 10, 80),
             Fit.Typhoon => Linear((sim.ManifoldPressureInHg - 29.92126) * 0.491154, -4, 20),
             Fit.Fw190D9 => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.5, 2.5),
@@ -858,6 +869,11 @@ internal sealed class FighterCockpit
             {
                 // Air-cooled radial (ASh-82FN) reads 0..300 °C CHT (TCT-9); liquid-cooled (VK-105/AM-38) reads 0..120 °C (TVE-41).
                 SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0.0, sim.Definition.CoolantMaxC > 140.0 ? 300.0 : 120.0));
+            }
+            else if (_fit == Fit.Ww1Scout && _moving.ContainsKey("NeedleCoolant"))
+            {
+                // WW1 rotary air-cooled reads 0..250 °C CHT; liquid-cooled inline (Mercedes D.IIIaü) reads 0..120 °C water.
+                SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0.0, sim.Definition.CoolantMaxC > 140.0 ? 250.0 : 120.0));
             }
             if (_fit is Fit.Bf109 or Fit.Bf109K4)
             {

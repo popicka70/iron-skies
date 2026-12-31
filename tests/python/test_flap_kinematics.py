@@ -26,10 +26,10 @@ class FlapKinematicsGateTest(unittest.TestCase):
         self.assertEqual(self.report["global_errors"], [])
 
     def test_all_47_aircraft_discovered_and_explicitly_configured(self) -> None:
-        self.assertEqual(self.report["total"], 47)
+        self.assertEqual(self.report["total"], 49)
         kin_map, errs = checker.parse_csharp_kinematics()
         self.assertEqual(errs, [])
-        self.assertEqual(len(kin_map), 47)
+        self.assertEqual(len(kin_map), 49)
         for aid, kin in kin_map.items():
             with self.subTest(aircraft=aid):
                 self.assertNotEqual(kin["runtime_path"], "LegacyFallback")

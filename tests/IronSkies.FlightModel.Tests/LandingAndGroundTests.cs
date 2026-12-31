@@ -355,7 +355,7 @@ public sealed class LandingAndGroundTests
 
         // Touch down in a realistic landing flare (taildraggers: ~90% 3-point attitude;
         // tricycles: ~2° nose-high) 0.04 m above ground with -3.0 m/s vertical sink.
-        bool isTricycle = d.GearLegs.Any(l => !l.Braked && l.ContactBody.X > 0.5);
+        bool isTricycle = d.GearLegs.Any(l => !l.IsMainLeg && l.ContactBody.X > 0.5);
         double tdPitchRad = isTricycle
             ? 2.0 * DeterministicMath.DegToRad
             : System.Math.Max(staticPitchRad * 0.90, 2.0 * DeterministicMath.DegToRad);

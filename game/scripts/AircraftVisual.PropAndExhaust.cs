@@ -28,6 +28,8 @@ public sealed partial class AircraftVisual : Node3D
         "ju87d" => 1.703f,
         "hs129" => 1.286f,
         "po2" => 1.177f,
+        "fokker-dr1" => 1.180f,
+        "albatros-dva" => 1.148f,
         "ju88-a4" => 1.70f,
         "c47" => 1.7525f,
         "b26b" => 2.055f,

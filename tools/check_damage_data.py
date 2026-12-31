@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_FLEET_COUNT = 47
+EXPECTED_FLEET_COUNT = 49
 
 VALID_COOLING_TYPES = frozenset({"liquid", "air", "jet", "rocket"})
 VALID_PROP_GOVERNOR_TYPES = frozenset({
@@ -55,18 +55,18 @@ VALID_EXTINGUISHER_TYPES = frozenset({"none", "co2", "methyl_bromide"})
 
 # Historical propulsion & airframe reference sets (ADR-0068 / Spec 0158 / Spec 0159 / Spec 0160).
 KNOWN_AIR_COOLED_RADIALS = frozenset({
-    "a20g", "b17g", "b24j", "b25j", "b26b", "c47", "fw190-a8", "halifax-b3", "hs129",
+    "a20g", "b17g", "b24j", "b25j", "b26b", "c47", "fokker-dr1", "fw190-a8", "halifax-b3", "hs129",
     "i16", "il4", "ju52-3m", "la5fn", "la7", "p47b", "p47d-25", "po2", "tu2", "wellington-bx",
 })
 KNOWN_LIQUID_SABRES = frozenset({"tempest-v", "typhoon-1b"})
 KNOWN_JETS = frozenset({"ar234-b2", "ho229-v3", "me262-a1a"})
 KNOWN_ROCKETS = frozenset({"me163-b1a"})
 KNOWN_FUSELAGE_ONLY_FIGHTERS = frozenset({
-    "ar234-b2", "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9",
+    "albatros-dva", "ar234-b2", "bf109-f2", "bf109-g6", "bf109-k4", "fokker-dr1", "fw190-a8", "fw190-d9",
     "i16", "il2m3", "me262-a1a", "p47b", "p47d-25", "po2", "spitfire-mk2a", "spitfire-mk9",
 })
 KNOWN_TAILLESS = frozenset({"ho229-v3", "me163-b1a"})
-KNOWN_FINLESS = frozenset({"ho229-v3"})
+KNOWN_FINLESS = frozenset({"ho229-v3", "fokker-dr1"})
 KNOWN_ULLAGE_INERTED = frozenset({"il2m3", "la5fn", "la7", "pe2", "tu2", "yak3", "yak9"})
 KNOWN_EXTINGUISHER_EQUIPPED = frozenset({
     "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b", "bf110-g4", "c47",
@@ -78,7 +78,7 @@ KNOWN_METHYL_BROMIDE = frozenset({
     "halifax-b3", "lancaster-b1", "mosquito-fb6", "tempest-v", "wellington-bx",
 })
 KNOWN_SINGLE_ENGINE_NO_EXTINGUISHER = frozenset({
-    "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "hurricane-mk2b",
+    "albatros-dva", "bf109-f2", "bf109-g6", "bf109-k4", "fokker-dr1", "fw190-a8", "fw190-d9", "hurricane-mk2b",
     "i16", "il2m3", "ju87d", "la5fn", "la7", "me163-b1a", "p39q", "p47b", "p47d-25",
     "p51d-25", "po2", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9", "typhoon-1b",
     "yak1", "yak3", "yak9",

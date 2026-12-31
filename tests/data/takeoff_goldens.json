@@ -236,6 +236,16 @@
       "distance_m": 658.0,
       "tick": 5764,
       "hash": "ECD7AA54492ED1D6"
+    },
+    "fokker-dr1": {
+      "distance_m": 274.0,
+      "tick": 4360,
+      "hash": "F99804DB23B76905"
+    },
+    "albatros-dva": {
+      "distance_m": 426.0,
+      "tick": 5860,
+      "hash": "5D9465A4AF7CD528"
     }
   },
   "default": {

@@ -103,7 +103,7 @@ public static class LandingScenarioHarness
     {
         for (int i = 0; i < d.GearLegs.Length; i++)
         {
-            if (!d.GearLegs[i].Braked && d.GearLegs[i].ContactBody.X > 0.5)
+            if (!d.GearLegs[i].IsMainLeg && d.GearLegs[i].ContactBody.X > 0.5)
             {
                 return true;
             }
