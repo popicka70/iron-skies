@@ -34,6 +34,7 @@ public sealed class FlightAssist
     private const double MaxLevelBankRad = 0.35;
     private const double WingsLevelRad = 0.07;
     private const double MinAirspeedMs = 20.0;
+    private const double MinAirRudderSpeedMs = 10.0;
 
     private double _rudder;
     private double _rudderIntegral;
@@ -322,7 +323,7 @@ public sealed class FlightAssist
     private double AirRudder(
         AircraftState state, in FlightTelemetry telemetry, in Attitude attitude, double share, double dt)
     {
-        if (telemetry.SpeedMs < MinAirspeedMs)
+        if (telemetry.SpeedMs < MinAirRudderSpeedMs)
         {
             _rudderIntegral = 0.0;
             return 0.0;

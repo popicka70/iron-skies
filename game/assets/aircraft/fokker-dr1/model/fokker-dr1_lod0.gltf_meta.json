@@ -1,0 +1,87 @@
+{
+  "id": "fokker-dr1",
+  "source": "fokker-dr1_lod0.glb",
+  "bounds": {
+    "min": [
+      -3.5952,
+      -4.2932,
+      -1.5727
+    ],
+    "max": [
+      3.5952,
+      1.4772,
+      1.3497
+    ],
+    "size": [
+      7.1904,
+      5.7704,
+      2.9224
+    ]
+  },
+  "expected_span_m": 7.19,
+  "expected_length_m": 5.77,
+  "triangles": 57696,
+  "objects": 32,
+  "meshes": 20,
+  "materials": [
+    "airframe",
+    "brass_frame",
+    "cockpit_dark",
+    "copper_pipe",
+    "dark_metal",
+    "glass",
+    "gun_metal",
+    "leather",
+    "metal_hub",
+    "prop_wood",
+    "rigging_wire",
+    "rotary_crankcase",
+    "rotary_steel",
+    "spark_plug",
+    "tyre",
+    "wheel_red",
+    "wood_skid"
+  ],
+  "images": [
+    "fokker-dr1_camo_ao-fokker-dr1_camo_orm",
+    "fokker-dr1_camo_normal",
+    "fokker-dr1_paint_albedo"
+  ],
+  "nodes": [
+    "AileronL",
+    "AileronR",
+    "Canopy",
+    "CanopyFrameLegacy",
+    "CockpitFallbackMesh",
+    "CockpitInterior",
+    "DamageSmokeAnchor",
+    "ElevatorL",
+    "ElevatorR",
+    "ExteriorHardware",
+    "ExteriorStatic",
+    "FlapL",
+    "FlapR",
+    "FuselageCenter",
+    "FuselageFront",
+    "FuselageRear",
+    "GearMainL",
+    "GearMainR",
+    "GearOleoL",
+    "GearOleoR",
+    "GearStrutsL",
+    "GearStrutsR",
+    "GearTail",
+    "GearTailSkid",
+    "GearTyreHubL",
+    "GearTyreHubR",
+    "GearWheelL",
+    "GearWheelR",
+    "OberurselRotaryBlock",
+    "PropBlades",
+    "Propeller",
+    "Rudder"
+  ],
+  "missing_contract_nodes": [],
+  "warnings": [],
+  "failures": []
+}

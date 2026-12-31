@@ -1,0 +1,70 @@
+aircraft = "fokker-dr1"
+
+[exterior]
+canopy_objects = ["Canopy"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy"]
+
+[glazing]
+objects = ["HoodPane*", "ArmourPane*"]
+mount_pairs = [["HoodPane*", "ArmourPane*"]]
+
+[frames]
+objects = ["Windscreen *"]
+materials = ["*Frame*"]
+excluded_objects = ["CabinShadow*"]
+
+[floating]
+detail_objects = ["*rivet*", "*Screw*", "*screw*", "*stitch*", "*ferrule*", "Needle*", "*glass*", "* label*", "Power", "Ignition", "Limits", "Pointer boss", "Lubber index"]
+whitelist = { "ReflectorPane*" = "WW1 scout with physical 3D ring-and-bead sight: hidden eye-line reference quad aft of center windscreen (hidden at runtime in FighterCockpit.cs)", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }
+
+[skin]
+intrusion_objects = ["ExteriorStatic"]
+intrusion_box = { min_m = [-0.298, -0.940, -0.298], max_m = [0.298, -0.190, 0.785] }
+penetration_exceptions = { "ReflectorPane*" = "WW1 scout with physical 3D ring-and-bead sight: hidden eye-line reference quad", "CabinShadow*" = "non-visible shadow proxy" }
+
+[pilot]
+open_cockpit = true
+eye_m = [0.0, -0.730, 0.720]
+windscreen_bow_z_m = 0.785
+reflector_objects = ["ReflectorPane"]
+frame_materials = ["*Frame*"]
+panel_materials = ["*CockpitPanelFace*"]
+
+[controls]
+column_objects = ["ControlColumn"]
+require_control_column = true
+
+[see_through]
+deck_objects = ["Forward plywood coaming deck"]
+
+[bar_ends]
+gate = true
+bars = ["Windscreen *"]
+
+# Measured open-cockpit stations of the Fokker Dr.I (Oberursel Ur.II 110 PS, Spec 0176)
+# in the model frame (+X starboard, +Y nose, +Z up, metres).
+# Historical sources: Idflieg Baubeschreibung Fok. Dr.I (1917); Flight Magazine cutaway
+# & cockpit survey of captured Dr.I 144/17 (1918, Public Domain); NASM / RAF Museum
+# Fokker Dr.I cockpit archival notes (twin lMG 08/15 breeches, twin-handle Fokker stick
+# with thumb blip switch, port gas/air levers, brass compass & metric Bosch/Morell gauges).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, y_mid = [-0.730, 0.045], z_mid = [0.720, 0.030], source = "Idflieg Dr.I 1917" },
+  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [-0.201, 0.025], y_mid = [-0.316, 0.030], z_mid = [0.450, 0.025], source = "Flight 1918" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [-0.106, 0.025], y_mid = [-0.307, 0.030], z_mid = [0.470, 0.025], source = "Flight 1918" },
+  { name = "Turn dial", objects = ["Turn dial"], x_mid = [0.000, 0.020], y_mid = [-0.307, 0.030], z_mid = [0.470, 0.025], source = "Flight 1918" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [0.106, 0.025], y_mid = [-0.307, 0.030], z_mid = [0.470, 0.025], source = "Flight 1918" },
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [0.201, 0.025], y_mid = [-0.316, 0.030], z_mid = [0.450, 0.025], source = "Flight 1918" },
+  { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [-0.201, 0.025], y_mid = [-0.350, 0.030], z_mid = [0.372, 0.025], source = "Flight 1918" },
+  { name = "Boost dial", objects = ["Boost dial"], x_mid = [-0.106, 0.025], y_mid = [-0.350, 0.030], z_mid = [0.372, 0.025], source = "Flight 1918" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [0.000, 0.020], y_mid = [-0.350, 0.030], z_mid = [0.372, 0.025], source = "Flight 1918" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.106, 0.025], y_mid = [-0.350, 0.030], z_mid = [0.372, 0.025], source = "Flight 1918" },
+  { name = "Coolant dial", objects = ["Coolant dial"], x_mid = [0.201, 0.025], y_mid = [-0.350, 0.030], z_mid = [0.372, 0.025], source = "Flight 1918" },
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.106, 0.025], y_mid = [-0.386, 0.030], z_mid = [0.291, 0.025], source = "Flight 1918" },
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [0.106, 0.025], y_mid = [-0.386, 0.030], z_mid = [0.291, 0.025], source = "Flight 1918" },
+  { name = "main instrument panel", objects = ["Instrument panel face"], x_size = [0.546, 0.040], y_mid = [-0.340, 0.035], z_max = [0.540, 0.025], z_min = [0.250, 0.025], source = "Flight 1918" },
+  { name = "front center windscreen", objects = ["ArmourPane"], x_size = [0.236, 0.025], y_min = [-0.337, 0.030], y_max = [-0.242, 0.030], z_min = [0.562, 0.025], z_max = [0.785, 0.025], source = "Idflieg Dr.I 1917" },
+  { name = "spruce floorboards", objects = ["Spruce floor deck"], z_min = [-0.286, 0.040], source = "Idflieg Dr.I 1917" },
+  { name = "pilot seat pan", objects = ["Seat pan"], y_mid = [-0.760, 0.050], z_min = [-0.162, 0.045], source = "Idflieg Dr.I 1917" },
+  { name = "port throttle quadrant", objects = ["Port throttle quadrant assembly"], x_mid = [-0.245, 0.040], y_mid = [-0.530, 0.050], z_mid = [0.260, 0.040], source = "Flight 1918" },
+]

@@ -221,6 +221,8 @@ public static class FleetCanopyGlassModel
             || id.Equals("ju87d", StringComparison.OrdinalIgnoreCase)
             || id.Equals("hs129", StringComparison.OrdinalIgnoreCase)
             || id.Equals("po2", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("fokker-dr1", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("albatros-dva", StringComparison.OrdinalIgnoreCase)
             || id.Equals("fw190-a8", StringComparison.OrdinalIgnoreCase)
             || id.Equals("fw190-d9", StringComparison.OrdinalIgnoreCase)
             || id.Equals("me262-a1a", StringComparison.OrdinalIgnoreCase)

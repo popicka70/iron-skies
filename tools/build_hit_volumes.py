@@ -39,7 +39,9 @@ MAX_PIECES = 3
 SURFACE_PIECES = 2
 STEP = 0.2        # width of the spanwise slices
 FLYING_WING = ("me163-b1a", "ho229-v3")
-BIPLANE = ("po2",)
+BIPLANE = ("po2", "albatros-dva")
+TRIPLANE = ("fokker-dr1",)
+FINLESS = ("ho229-v3", "fokker-dr1")
 TWIN_BOOM = ("p38j",)
 ENGINE_BEHIND_PILOT = ("p39q",)
 TAIL_ON_BODY = ("p51d-25",)  # fin and tailplane belong to the fuselage nodes
@@ -201,7 +203,7 @@ class Airframe:
     def _fins(self, own: np.ndarray) -> np.ndarray:
         rudder = self.s.surface["Rudder"]
         self.back = -99.
-        if self.id == "ho229-v3":
+        if self.id in FINLESS:
             return np.zeros(len(self.x), bool)
         (x0, x1), (z0, z1) = limits(self.x[rudder]), limits(self.z[rudder])
         at = np.median(self.y[rudder])
@@ -249,7 +251,7 @@ class Airframe:
         lim = edge[np.minimum(slices, count - 1)]
         pad = .06
         inside = (self.x > lim[:, 0] - pad) & (self.x < lim[:, 1] + pad) & (self.z > lim[:, 2] - pad) & (self.z < lim[:, 3] + pad)
-        if self.id in BIPLANE:
+        if self.id in BIPLANE + TRIPLANE:
             cand = cand & (self.s.normal[:, 2] > .6)
         return cand & (~near[np.minimum(slices, count - 1)] | inside)
 
@@ -328,7 +330,16 @@ def measure(f: Airframe) -> dict[str, list[Box]]:
     root = f.root
     for name, y0, y1 in (("WingInner", root, half * JOINT), ("WingOuter", half * JOINT, half * .997)):
         m = panels[name + "R"] | panels[name + "L"]
-        if f.id in BIPLANE:
+        if f.id in TRIPLANE:
+            m = m & (s.normal[:, 2] > .6)  # without the struts
+            z0, z3 = float(s.p[m, 2].min()), float(s.p[m, 2].max())
+            z_cut1 = z0 + (z3 - z0) / 3.0
+            z_cut2 = z0 + 2.0 * (z3 - z0) / 3.0
+            got = []
+            for m_layer in (m & (f.z < z_cut1), m & (f.z >= z_cut1) & (f.z < z_cut2), m & (f.z >= z_cut2)):
+                if m_layer.sum() >= 10:
+                    got.extend(panel_boxes(s, m_layer, y0, y1))
+        elif f.id in BIPLANE:
             m = m & (s.normal[:, 2] > .6)  # without the struts
             z = (s.p[m, 2].min() + s.p[m, 2].max()) / 2
             z = (s.p[m & (f.z < z), 2].max() + s.p[m & (f.z > z), 2].min()) / 2
@@ -347,6 +358,10 @@ def measure(f: Airframe) -> dict[str, list[Box]]:
         parts["TailplaneR"] = panel_boxes(s, m, max(float(np.quantile(f.y[m], .002)), f.tail_body_half(m)), float(f.y[m].max()))
     if f.fins.any():
         parts["Fin"] = [s.box(f.fins & right)] if np.median(f.y[f.fins]) > .8 else [s.box(f.fins)]
+    elif f.id in FINLESS and "Fin" not in parts:
+        end = s.box(f.body)
+        spot = np.array([end[0][0] + .15, 0., (end[0][2] + end[1][2]) / 2])
+        parts["Fin"] = [(spot + (0, -.01, .03), spot + (.02, .01, .05))]
     for n, m in s.surface.items():
         if n.endswith("L") or not m.any():
             continue
@@ -847,7 +862,7 @@ def work(job: tuple[str, str, str]) -> str:
         sheet(f, boxes, Path(pictures) / f"{aircraft}.png")
     cover = coverage(f, boxes)
     full = {n: fill(f.s, m, boxes[n]) for n, m in f.panels().items()
-            if n.endswith("R") and n in boxes and aircraft not in BIPLANE}
+            if n.endswith("R") and n in boxes and aircraft not in BIPLANE + TRIPLANE}
     return (f"[cover] {aircraft:16s} worst {min(cover.values()):4.0%}  "
             + " ".join(f"{n}={v:.0%}" + (f"(x{len(boxes[n])}, full {full[n]:.0%})" if n in full else "")
                        for n, v in cover.items() if not n.endswith("L")) + f"  body {f.body_half:.2f}")

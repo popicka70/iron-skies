@@ -560,7 +560,11 @@ public static class AircraftMaterialFinishModel
                 profile = HybridFabricFighter with { SkinWavinessStrength = 0.12, FabricControlBlend = 0.68 };
                 return true;
             case "po2":
+            case "fokker-dr1":
                 profile = FullFabricBiplane;
+                return true;
+            case "albatros-dva":
+                profile = HybridFabricFighter with { RoughnessScale = 0.70, ClearcoatStrength = 0.22, FabricControlBlend = 0.65 };
                 return true;
             case "wellington-bx":
                 profile = NightBomberFabric;

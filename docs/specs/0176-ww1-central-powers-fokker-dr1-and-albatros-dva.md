@@ -1,6 +1,6 @@
 # 0176 — WW1 Central Powers Wave 1 fighters: Fokker Dr.I & Albatros D.Va
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-31
 **Area:** aircraft art, flight-model, cockpit, combat, rendering, tools
 
@@ -10,9 +10,9 @@ Integrate the first two Imperial German World War I fighter scouts — **Fokker 
 
 ## Current state
 
-- Clean CC0 1.0 `mgg8` donor meshes are verified and cached (`fokker-dr-i.glb` SHA-256 `9c9578e93c740447`, `albatros-d-va.glb` SHA-256 `b6dcdf6e224193e0`).
+- **Complete (49 flyable aircraft in fleet):** Both `fokker-dr1` (`57,696` tris LOD0, `14,672` tris hero cockpit) and `albatros-dva` (`56,313` tris LOD0, `14,564` tris hero cockpit) are built, textured with original 4K PBR skins (BC7 GPU-compressed `.import`), validated, wired across C# runtime & Python audit tools, and visually inspected in-engine via Gallery exterior and cockpit captures.
 - Historical specifications, climb/speed tables, rotary inertia, and structural flutter limits are documented in [`docs/research/ww1-aircraft-and-rotary-physics.md`](../research/ww1-aircraft-and-rotary-physics.md).
-- Depends on [Spec 0175](0175-ww1-core-era-rotary-physics-and-weapons.md) merging first.
+- Built on [Spec 0175](0175-ww1-core-era-rotary-physics-and-weapons.md).
 
 ## Requirements and constraints
 
@@ -22,26 +22,29 @@ Integrate the first two Imperial German World War I fighter scouts — **Fokker 
 
 ## Plan
 
-1. [ ] Build `fokker-dr1` exterior (`tools/blender/build_fokker_dr1.py`, `build_fokker_dr1_skin.py`), LOD0–2, impostor, `side_profile.toml`, `gear.json`, `damage.json`, `bombing.json`, `aircraft.json`, `aero.csv`, `validation.md`, and open-cockpit hero cockpit (`build_fokker_dr1_cockpit.py`).
-2. [ ] Build `albatros-dva` exterior (`tools/blender/build_albatros_dva.py`, `build_albatros_dva_skin.py`), LOD0–2, impostor, `side_profile.toml`, `gear.json`, `damage.json`, `bombing.json`, `aircraft.json`, `aero.csv`, `validation.md`, and open-cockpit hero cockpit (`build_albatros_dva_cockpit.py`).
-3. [ ] Wire both aircraft into `Gallery.Roster.cs`, `AircraftVisual*.cs`, `FleetExteriorKinematicsModel.cs`, `FleetExhaustAndPropModel*.cs`, `FleetCockpitLifeModel.cs`, `FighterCockpit.cs`, `SpitfireCockpitMotionModel.cs`, `SpitfireAudioMath.cs`, `AircraftMaterialFinishModel.cs`, `AircraftVisibilityModel.cs`, `export_presets.cfg`, and Python/C# audit lists.
-4. [ ] Add `FokkerDr1DataTests.cs` & `AlbatrosDvaDataTests.cs`, reimport Godot assets (`aircraft_texture_import.py` BC7), record takeoff goldens, capture Gallery & cockpit snapshots, run full `tools/run_gates.sh`, open PR, and merge when green.
+1. [x] Build `fokker-dr1` exterior (`tools/blender/build_fokker_dr1.py`, `build_fokker_dr1_skin.py`), LOD0–2, impostor, `side_profile.toml`, `gear.json`, `damage.json`, `bombing.json`, `aircraft.json`, `aero.csv`, `validation.md`, and open-cockpit hero cockpit (`build_fokker_dr1_cockpit.py`).
+2. [x] Build `albatros-dva` exterior (`tools/blender/build_albatros_dva.py`, `build_albatros_dva_skin.py`), LOD0–2, impostor, `side_profile.toml`, `gear.json`, `damage.json`, `bombing.json`, `aircraft.json`, `aero.csv`, `validation.md`, and open-cockpit hero cockpit (`build_albatros_dva_cockpit.py`).
+3. [x] Wire both aircraft into `Gallery.Roster.cs`, `AircraftVisual*.cs`, `FleetExteriorKinematicsModel.cs`, `FleetExhaustAndPropModel*.cs`, `FleetCockpitLifeModel.cs`, `FighterCockpit.cs` (`Fit.Ww1Scout`), `SpitfireCockpitMotionModel.cs`, `SpitfireAudioMath.cs`, `EngineAudio.cs`, `AircraftMaterialFinishModel.cs`, `AircraftVisibilityModel.cs`, `SingleMissionScenarioModel.cs`, `FlightAssist.cs`, and Python/C# audit lists.
+4. [x] Add `FokkerDr1DataTests.cs` & `AlbatrosDvaDataTests.cs`, reimport Godot assets (`aircraft_texture_import.py` BC7), record takeoff goldens (`fokker-dr1`: `274 m`, `albatros-dva`: `426 m`), capture & inspect Gallery exterior and cockpit snapshots, and pass full `tools/run_gates.sh`.
 
 ## Acceptance and verification
 
-- `python3 tools/check_takeoffs.py --only fokker-dr1 && python3 tools/check_takeoffs.py --only albatros-dva`
-- `python3 tools/check_damage_data.py && python3 tools/check_gun_placement.py && python3 tools/check_side_profile.py && python3 tools/check_normal_maps.py --kind all`
-- Full `tools/run_gates.sh` (`GATE PASSED`) + inspected Gallery & cockpit renders.
+- `python3 tools/check_takeoffs.py --only fokker-dr1,albatros-dva`: OK (`fokker-dr1` 274 m / 18 s, `albatros-dva` 426 m / 24 s).
+- `python3 tools/check_damage_data.py` (`49/49 PASS`), `check_gun_placement.py` (`49 aircraft, 157 fixed slots`), `check_side_profile.py` (`0/28`, `0/30`), `check_normal_maps.py`, `check_cockpit_geometry.py --strict-controls` (`0` defects, `0/53` layout off, `0` bar ends).
+- `dotnet test tests/IronSkies.FlightModel.Tests -c Release`: `5,460/5,460` passed; `dotnet build game/IronSkies.Game.csproj`: `0` warnings, `0` errors.
+- Full `tools/run_gates.sh` (`GATE PASSED`) + visually inspected Gallery multi-angle exterior & open-cockpit instrument renders.
 
 ## Risks and decisions
 
-- Fokker Dr.I's finless balanced rudder and high-drag tail skid require careful ground-roll yaw damping calibration so both `TakeoffPilot` and human pilots can take off cleanly while preserving authentic ground-loop sensitivity when mishandled.
-- Albatros D.Va's `coolingType: "liquid"` uses unpressurized WW1 water cooling (`coolantCapPressureKpa: 35.0`, `coolantMaxC: 98.0`), distinguishing it from air-cooled rotaries.
+- Fixed brakeless WW1 main-gear misclassification across `EngineAudio.cs`, `SpitfireAudioMath.cs`, and landing test harnesses by switching `!Braked` checks to `!IsMainLeg`.
+- Lowered `FlightAssist.AirRudder` minimum activation speed to `10.0 m/s` (keeping autopilot at `20.0 m/s`) so slow-liftoff WW1 scouts (`16–20 m/s`) retain rudder coordination through liftoff without altering WW2 aircraft.
+- Updated `EngineThermalsDamage.cs` rotary oil depletion threshold to `< 0.15` so healthy total-loss castor oil burn does not falsely trigger damaged-oil boundary friction after 100 s, and scaled WW1 airborne spawn cruise factor to `0.70` in `SingleMissionScenarioModel.cs` for realistic ~65% cruise-throttle spawns.
 
 ## Remaining work
 
-- Implement after [Spec 0175](0175-ww1-core-era-rotary-physics-and-weapons.md) lands on `main`.
+- None — proceed to [Spec 0177](0177-ww1-entente-nieuport17-sopwith-triplane-and-camel.md) for WW1 Entente Wave 1 (`nieuport-17`, `sopwith-triplane`, `sopwith-camel`) and dedicated WW1 SP adversary pairings in `Main.WorldBuild.cs`.
 
 ## Changelog
 
 - 2026-12-31 — Initial spec created under ADR-0072.
+- 2026-12-31 — Implemented, visually verified, and gated `fokker-dr1` and `albatros-dva` (49-aircraft fleet); marked `done`.

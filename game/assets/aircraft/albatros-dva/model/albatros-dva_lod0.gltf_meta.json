@@ -1,0 +1,88 @@
+{
+  "id": "albatros-dva",
+  "source": "albatros-dva_lod0.glb",
+  "bounds": {
+    "min": [
+      -4.5243,
+      -5.2637,
+      -1.6408
+    ],
+    "max": [
+      4.5244,
+      2.0668,
+      1.1879
+    ],
+    "size": [
+      9.0487,
+      7.3305,
+      2.8287
+    ]
+  },
+  "expected_span_m": 9.05,
+  "expected_length_m": 7.33,
+  "triangles": 56313,
+  "objects": 32,
+  "meshes": 20,
+  "materials": [
+    "airframe",
+    "brass_radiator",
+    "cockpit_dark",
+    "dark_metal",
+    "exhaust_iron",
+    "glass",
+    "gun_metal",
+    "leather",
+    "mercedes_steel",
+    "metal_hub",
+    "prop_wood",
+    "radiator_core",
+    "rigging_wire",
+    "spark_plug",
+    "spinner_paint",
+    "tyre",
+    "wheel_linen",
+    "wood_skid"
+  ],
+  "images": [
+    "albatros-dva_camo_ao-albatros-dva_camo_orm",
+    "albatros-dva_camo_normal",
+    "albatros-dva_paint_albedo"
+  ],
+  "nodes": [
+    "AileronL",
+    "AileronR",
+    "Canopy",
+    "CanopyFrameLegacy",
+    "CockpitFallbackMesh",
+    "CockpitInterior",
+    "DamageSmokeAnchor",
+    "ElevatorL",
+    "ElevatorR",
+    "ExteriorHardware",
+    "ExteriorStatic",
+    "FlapL",
+    "FlapR",
+    "FuselageCenter",
+    "FuselageFront",
+    "FuselageRear",
+    "GearMainL",
+    "GearMainR",
+    "GearOleoL",
+    "GearOleoR",
+    "GearStrutsL",
+    "GearStrutsR",
+    "GearTail",
+    "GearTailSkid",
+    "GearTyreHubL",
+    "GearTyreHubR",
+    "GearWheelL",
+    "GearWheelR",
+    "PropBlades",
+    "PropSpinnerAssembly",
+    "Propeller",
+    "Rudder"
+  ],
+  "missing_contract_nodes": [],
+  "warnings": [],
+  "failures": []
+}

@@ -203,7 +203,9 @@ public sealed class Wave3bPhysicsAuditTests
                 {
                     gauges.Update(sim, in ctrl);
                     Assert.False(gauges.IsOverheating, $"{id} overheated at 90% throttle at t={step * Dt:F1}s");
-                    Assert.Equal(0, gauges.FailedEngineCount);
+                    Assert.True(
+                        gauges.FailedEngineCount == 0,
+                        $"{id} failed engine at t={step * Dt:F1}s (z={sim.State.Position.Z:F1}m v={sim.Telemetry.SpeedMs:F1}m/s coolant={sim.EngineCoolantAt(0):F1}C oil={sim.EngineOilAt(0):F1}C crash={sim.Crashed}/{sim.CrashCause})");
                 }
             }
         }

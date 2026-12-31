@@ -301,4 +301,38 @@ public static partial class FleetExteriorKinematicsModel
         thirdWheel: W(0.210f),
         flapLeft: H(0.9881f, -0.0572f, 0.1424f),
         flapMaxDeg: 45.0f);
+
+    // Fokker Dr.I Dreidecker (WW1 triplane: horn-balanced upper ailerons, swept split elevators,
+    // finless balanced comma rudder, fixed axle-wing main gear 0.351 m, wooden ash tail skid, no flaps).
+    private static readonly KinematicsProfile ProfileFokkerDr1 = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 20.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 25.0f,
+        rudderMaxDeg: 32.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9956f, -0.0144f, 0.0930f),
+        elevatorLeft: H(0.9693f, -0.0001f, 0.2459f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.351f),
+        thirdWheel: WheelSpec.Disabled,
+        flapLeft: H(1.0f, 0.0f, 0.0f),
+        flapMaxDeg: 0.0f);
+
+    // Albatros D.Va (WW1 sesquiplane/biplane: upper horn-balanced ailerons, straight-hinge split
+    // elevators, rounded balanced rudder, fixed V-strut main gear 0.362 m, wooden ash tail skid, no flaps).
+    private static readonly KinematicsProfile ProfileAlbatrosDva = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 26.0f, elevatorDownDeg: 24.0f,
+        rudderMaxDeg: 30.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9996f, 0.0034f, 0.0268f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.362f),
+        thirdWheel: WheelSpec.Disabled,
+        flapLeft: H(1.0f, 0.0f, 0.0f),
+        flapMaxDeg: 0.0f);
 }
