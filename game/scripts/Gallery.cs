@@ -807,6 +807,7 @@ public sealed partial class Gallery : Node3D
 
         // Top-right sleek data-driven aircraft specification card.
         BuildSpecInfoCard(style);
+        BuildLiveryCard(style);
 
         // Bottom bar: distance / FOV slider + hint.
         var bottom = new PanelContainer
@@ -1104,6 +1105,7 @@ public sealed partial class Gallery : Node3D
         // toggled still calibrates tyre-to-pad contact accurately.
         visual.UpdateExternal(0.0, 0.0, 1.0, 0.0);
         _visual = visual;
+        ApplyAndSyncGalleryLivery(info.Id);
 
         if (HasFlag("--gallery-dump"))
         {

@@ -791,6 +791,7 @@ public sealed partial class MultiplayerMain : Node3D
     private void AttachRemoteVisual(RemotePlayer remote, AircraftVisual visual)
     {
         AddChild(visual);
+        ApplyRemoteLiveryIfKnown(remote.Current.PlayerId, visual);
         var smoke = new DamageSmoke();
         visual.GetSmokeAnchor().AddChild(smoke);
         smoke.Build();

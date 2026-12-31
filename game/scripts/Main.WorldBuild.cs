@@ -920,6 +920,7 @@ public partial class Main : Node3D
         _aircraft.Build(_definition.Id, _definition.Id is "bf109-f2" or "bf109-g6" or "bf109-k4"
             ? new Color(0.42f, 0.44f, 0.42f)
             : new Color(0.20f, 0.27f, 0.17f));
+        _aircraft.ApplyLivery(GameSettings.GetEffectiveLivery(_definition.Id));
         _aircraft.SetCanopyOverride(_canopyOverrideMode, _canopyOverrideFraction);
         _aircraft.SetHumidityOverride(_humidityOverride);
         _aircraft.SetContrailsEnabled(!_noContrails);

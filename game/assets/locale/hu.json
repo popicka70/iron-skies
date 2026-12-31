@@ -1360,6 +1360,20 @@
     "navmap.sym.bomber.title": "Bombázó kötelék",
     "navmap.sym.bomber.desc": "Többmotoros bombázó vagy kötelék és repülési iránya.",
     "navmap.sym.bandit.title": "Ellenséges vadász",
-    "navmap.sym.bandit.desc": "Észlelt ellenséges vadászgép egyjátékos küldetésben."
+    "navmap.sym.bandit.desc": "Észlelt ellenséges vadászgép egyjátékos küldetésben.",
+    "livery.section": "Festés",
+    "livery.camouflage": "Álca",
+    "livery.markings": "Felségjelzés",
+    "livery.immatriculation": "Lajstromjel",
+    "livery.custom_code": "Egyéni kód",
+    "livery.custom_code_placeholder": "pl. SK-44",
+    "livery.custom_color": "Kód színe",
+    "livery.color.white": "Fehér",
+    "livery.color.yellow": "Sárga",
+    "livery.color.black": "Fekete",
+    "livery.color.red": "Piros",
+    "livery.color.green": "Zöld",
+    "livery.color.blue": "Kék",
+    "livery.reset": "Alapértelmezett"
   }
 }

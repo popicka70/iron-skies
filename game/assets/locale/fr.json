@@ -1360,6 +1360,20 @@
     "navmap.sym.bomber.title": "Formation de bombardiers",
     "navmap.sym.bomber.desc": "Bombardier multimoteur ou formation avec son cap.",
     "navmap.sym.bandit.title": "Chasseur ennemi",
-    "navmap.sym.bandit.desc": "Contact de chasseur hostile en mission solo."
+    "navmap.sym.bandit.desc": "Contact de chasseur hostile en mission solo.",
+    "livery.section": "Livrée",
+    "livery.camouflage": "Camouflage",
+    "livery.markings": "Cocardes nationales",
+    "livery.immatriculation": "Immatriculation",
+    "livery.custom_code": "Code personnalisé",
+    "livery.custom_code_placeholder": "ex. SK-44",
+    "livery.custom_color": "Couleur du code",
+    "livery.color.white": "Blanc",
+    "livery.color.yellow": "Jaune",
+    "livery.color.black": "Noir",
+    "livery.color.red": "Rouge",
+    "livery.color.green": "Vert",
+    "livery.color.blue": "Bleu",
+    "livery.reset": "Réinitialiser"
   }
 }

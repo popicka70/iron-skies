@@ -1360,6 +1360,20 @@
     "navmap.sym.bomber.title": "Σχηματισμός βομβαρδιστικών",
     "navmap.sym.bomber.desc": "Πολυκινητήριο βομβαρδιστικό ή σχηματισμός με την πορεία του.",
     "navmap.sym.bandit.title": "Εχθρικό μαχητικό",
-    "navmap.sym.bandit.desc": "Εντοπισμένο εχθρικό μαχητικό σε σενάριο ενός παίκτη."
+    "navmap.sym.bandit.desc": "Εντοπισμένο εχθρικό μαχητικό σε σενάριο ενός παίκτη.",
+    "livery.section": "Χρωματισμός",
+    "livery.camouflage": "Παραλλαγή",
+    "livery.markings": "Εθνόσημα",
+    "livery.immatriculation": "Νηολόγιο",
+    "livery.custom_code": "Προσαρμοσμένος κωδικός",
+    "livery.custom_code_placeholder": "π.χ. SK-44",
+    "livery.custom_color": "Χρώμα κωδικού",
+    "livery.color.white": "Λευκό",
+    "livery.color.yellow": "Κίτρινο",
+    "livery.color.black": "Μαύρο",
+    "livery.color.red": "Κόκκινο",
+    "livery.color.green": "Πράσινο",
+    "livery.color.blue": "Μπλε",
+    "livery.reset": "Επαναφορά"
   }
 }

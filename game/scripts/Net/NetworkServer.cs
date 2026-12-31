@@ -34,6 +34,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         public byte[]? Salt { get; init; }
         public string RemoteIp { get; init; } = "";
         public string Callsign = "";
+        public AircraftLiverySelection Livery = AircraftLiverySelection.Empty;
         public byte AircraftType;
         public bool HasType;
         public bool Authenticated;
@@ -47,6 +48,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         public required AircraftDefinition Definition { get; init; }
         public required AircraftSimulator Sim { get; set; }
         public string Callsign { get; init; } = "";
+        public AircraftLiverySelection Livery = AircraftLiverySelection.Empty;
         public string RemoteIp { get; init; } = "";
         public GlobeFlight? Globe;
         public GlobeNetworkGround? GlobeGround;
@@ -156,6 +158,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
     internal double QuitAfterSeconds { get; init; } = -1.0;
     internal bool SessionSmokeMutate { get; init; }
     private SessionPersistenceHost? _persistence;
+    private AircraftLiverySelection _pendingJoinLivery = AircraftLiverySelection.Empty;
     private string? _backupSessionDest;
     private double? _timeOfDayUtcHours;
     private int _dayOfYear = CelestialEphemeris.DefaultSolsticeDayOfYear;
@@ -677,6 +680,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
 
         // Send active 32-part structural damage states to the newly joined peer on Ch2/Ch1 (Spec 0160).
         SendJoinAirframeDamageCatchUp(peerId, player);
+        SyncPlayerLiveriesOnJoin(peerId, player, _pendingJoinLivery);
+        _pendingJoinLivery = AircraftLiverySelection.Empty;
 
         if (_persistence is not null)
         {
@@ -788,6 +793,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
 
         _pending.Remove(peerId);
         if (TryEnterOnlineOpsReadyRoom(peerId, pending)) return;
+        _pendingJoinLivery = pending.Livery;
         AddPlayer(peerId, pending.AircraftType, pending.Callsign, pending.RemoteIp);
     }
 
@@ -805,6 +811,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 if (!IsOidcMode) pending.Callsign = callsign;
                 return;
             }
+            if (TryHandlePendingLiveryPacket(pending, packet)) return;
 
             bool globeJoin = packet.Length > 0 && packet[0] == GlobeNetProtocol.TypeJoin;
             bool flatJoin = NetProtocol.TryDecodeJoinRequest(packet, out byte requestedType);
@@ -924,7 +931,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             return;
         }
 
-        if (TryHandleBombingPacket(player, packet) || TryHandleSystemsInputPacket(player, packet) || TryHandleCrewPacket(player, packet) || TryHandleLivingWorldPacket(peerId, packet) || TryHandleOidcAdminPacket(peerId, packet)) return;
+        if (TryHandleInFlightLiveryPacket(peerId, player, packet) || TryHandleBombingPacket(player, packet) || TryHandleSystemsInputPacket(player, packet) || TryHandleCrewPacket(player, packet) || TryHandleLivingWorldPacket(peerId, packet) || TryHandleOidcAdminPacket(peerId, packet)) return;
         if (!NetProtocol.TryDecodeInputBrakes(packet, out NetControlFrame frame))
         {
             return;

@@ -1360,6 +1360,20 @@
     "navmap.sym.bomber.title": "Bombeformasjon",
     "navmap.sym.bomber.desc": "Flermotors bombefly eller formasjon med kurs.",
     "navmap.sym.bandit.title": "Fiendtlig jager",
-    "navmap.sym.bandit.desc": "Oppdaget fiendtlig jager i enkeltspillerscenarioer."
+    "navmap.sym.bandit.desc": "Oppdaget fiendtlig jager i enkeltspillerscenarioer.",
+    "livery.section": "Maling og merking",
+    "livery.camouflage": "Kamuflasje",
+    "livery.markings": "Nasjonalitetsmerker",
+    "livery.immatriculation": "Kjennetegn",
+    "livery.custom_code": "Egen kode",
+    "livery.custom_code_placeholder": "f.eks. SK-44",
+    "livery.custom_color": "Kodefarge",
+    "livery.color.white": "Hvit",
+    "livery.color.yellow": "Gul",
+    "livery.color.black": "Svart",
+    "livery.color.red": "Rød",
+    "livery.color.green": "Grønn",
+    "livery.color.blue": "Blå",
+    "livery.reset": "Tilbakestill"
   }
 }

@@ -1360,6 +1360,20 @@
     "navmap.sym.bomber.title": "Formación de bombarderos",
     "navmap.sym.bomber.desc": "Bombardero multimotor o formación con su rumbo.",
     "navmap.sym.bandit.title": "Caza enemigo",
-    "navmap.sym.bandit.desc": "Contacto de caza hostil en misiones de un jugador."
+    "navmap.sym.bandit.desc": "Contacto de caza hostil en misiones de un jugador.",
+    "livery.section": "Librea",
+    "livery.camouflage": "Camuflaje",
+    "livery.markings": "Escarapelas",
+    "livery.immatriculation": "Matrícula",
+    "livery.custom_code": "Código propio",
+    "livery.custom_code_placeholder": "ej. SK-44",
+    "livery.custom_color": "Color del código",
+    "livery.color.white": "Blanco",
+    "livery.color.yellow": "Amarillo",
+    "livery.color.black": "Negro",
+    "livery.color.red": "Rojo",
+    "livery.color.green": "Verde",
+    "livery.color.blue": "Azul",
+    "livery.reset": "Restablecer"
   }
 }

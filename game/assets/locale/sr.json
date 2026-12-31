@@ -1360,6 +1360,20 @@
     "navmap.sym.bomber.title": "Формација бомбардера",
     "navmap.sym.bomber.desc": "Вишемоторни бомбардер или група са курсом лета.",
     "navmap.sym.bandit.title": "Непријатељски ловац",
-    "navmap.sym.bandit.desc": "Откривен непријатељски ловац у соло мисији."
+    "navmap.sym.bandit.desc": "Откривен непријатељски ловац у соло мисији.",
+    "livery.section": "Ознаке и бојење",
+    "livery.camouflage": "Камуфлажа",
+    "livery.markings": "Националне ознаке",
+    "livery.immatriculation": "Регистрација",
+    "livery.custom_code": "Прилагођени код",
+    "livery.custom_code_placeholder": "нпр. SK-44",
+    "livery.custom_color": "Боја кода",
+    "livery.color.white": "Бела",
+    "livery.color.yellow": "Жута",
+    "livery.color.black": "Црна",
+    "livery.color.red": "Црвена",
+    "livery.color.green": "Зелена",
+    "livery.color.blue": "Плава",
+    "livery.reset": "Врати подразумевано"
   }
 }

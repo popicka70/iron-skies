@@ -1360,6 +1360,20 @@
     "navmap.sym.bomber.title": "Формация бомбардировачи",
     "navmap.sym.bomber.desc": "Многомоторен бомбардировач или група и курсът им.",
     "navmap.sym.bandit.title": "Вражески изтребител",
-    "navmap.sym.bandit.desc": "Открит вражески изтребител в единична мисия."
+    "navmap.sym.bandit.desc": "Открит вражески изтребител в единична мисия.",
+    "livery.section": "Оцветяване",
+    "livery.camouflage": "Камуфлаж",
+    "livery.markings": "Национални знаци",
+    "livery.immatriculation": "Борден номер",
+    "livery.custom_code": "Потребителски код",
+    "livery.custom_code_placeholder": "напр. SK-44",
+    "livery.custom_color": "Цвят на кода",
+    "livery.color.white": "Бял",
+    "livery.color.yellow": "Жълт",
+    "livery.color.black": "Черен",
+    "livery.color.red": "Червен",
+    "livery.color.green": "Зелен",
+    "livery.color.blue": "Син",
+    "livery.reset": "По подразбиране"
   }
 }

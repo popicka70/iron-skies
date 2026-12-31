@@ -597,13 +597,15 @@ public sealed partial class MultiplayerMain : Node3D
         _client.WeatherVersionMismatch += OnWeatherVersionMismatch;
         _client.SessionTimeReceived += OnSessionTime;
         _client.AirframeDamageReceived += OnAirframeDamage;
+        _client.PlayerLiveryReceived += OnPlayerLiveryReceived;
         _client.GunnerFireReceived += OnGunnerFire;
         _client.StructureCompatReceived += OnStructureCompat;
         _client.DestructionPacketReceived += OnDestructionPacket;
         WireClientLivingWorldEvents();
         InitializeMpPacingTrace();
         string? callsign = ReadOption("--callsign");
-        _client.Start(_serverAddress, _port, password, _localType, callsign);
+        AircraftLiverySelection localLivery = GameSettings.GetEffectiveLivery(_definition.Id);
+        _client.Start(_serverAddress, _port, password, _localType, callsign, localLivery);
     }
 
     /// <summary>

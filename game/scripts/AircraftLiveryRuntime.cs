@@ -1,0 +1,293 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using IronSkies.FlightModel.Aircraft;
+
+namespace IronSkies.Game;
+
+/// <summary>
+/// Runtime loader and GPU texture/material cache for the modular 3-layer aircraft livery
+/// system (ADR-0073 / Spec 0178). Zero steady-state per-frame allocations.
+/// </summary>
+public static class AircraftLiveryRuntime
+{
+    private const string MarkingsJsonPath = "res://assets/liveries/markings.json";
+    private const string ImmatriculationsJsonPath = "res://assets/liveries/immatriculations.json";
+    private const string MarkingsDir = "res://assets/liveries/markings/";
+
+    private static readonly StringName ParamAlbedoTex = "albedo_tex";
+    private static readonly StringName ParamHasAlbedoTex = "has_albedo_tex";
+    private static readonly StringName ParamLiveryActive = "livery_active";
+    private static readonly StringName ParamLiveryHasMarking = "livery_has_marking";
+    private static readonly StringName ParamLiveryHasImmat = "livery_has_immat";
+    private static readonly StringName ParamLiveryMarkingTex = "livery_marking_tex";
+    private static readonly StringName ParamLiveryImmatTex = "livery_immat_tex";
+    private static readonly StringName ParamLiveryWingRect = "livery_wing_rect";
+    private static readonly StringName ParamLiveryWingBounds = "livery_wing_bounds";
+    private static readonly StringName ParamLiveryFuseRect = "livery_fuse_rect";
+    private static readonly StringName ParamLiveryFinRect = "livery_fin_rect";
+    private static readonly StringName ParamLiveryMarkingFlags = "livery_marking_flags";
+    private static readonly StringName ParamLiveryOverpaint = "livery_overpaint";
+    private static readonly StringName ParamLiveryImmatRect = "livery_immat_rect";
+    private static readonly StringName ParamLiveryFinSerialRect = "livery_fin_serial_rect";
+    private static readonly StringName ParamLiveryBandParams = "livery_band_params";
+    private static readonly StringName ParamLiveryBandColor = "livery_band_color";
+    private static readonly StringName ParamLiveryNoseParams = "livery_nose_params";
+    private static readonly StringName ParamLiveryNoseColor = "livery_nose_color";
+    private static readonly StringName ParamLiverySpinnerParams = "livery_spinner_params";
+    private static readonly StringName ParamLiverySpinnerColor = "livery_spinner_color";
+    private static readonly StringName ParamLiverySurfaceParams = "livery_surface_params";
+
+    private static readonly AircraftLiveryCatalog s_catalog = new();
+    private static bool s_sharedLoaded;
+    private static readonly HashSet<string> s_probedAircraft = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, Texture2D?> s_textureCache = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, ImageTexture?> s_immatTexCache = new(StringComparer.Ordinal);
+    private static readonly Dictionary<(ulong BaseMatId, string LiveryKey), ShaderMaterial> s_materialCache = new();
+
+    public static AircraftLiveryCatalog Catalog
+    {
+        get
+        {
+            EnsureSharedCatalogLoaded();
+            return s_catalog;
+        }
+    }
+
+    public static bool HasLiverySupport(string aircraftId)
+    {
+        EnsureAircraftLoaded(aircraftId);
+        return s_catalog.HasAircraft(aircraftId);
+    }
+
+    public static bool TryGetConfig(string aircraftId, out AircraftLiveryConfig config)
+    {
+        EnsureAircraftLoaded(aircraftId);
+        return s_catalog.TryGetAircraft(aircraftId, out config);
+    }
+
+    public static bool TryResolve(
+        string aircraftId,
+        AircraftLiverySelection selection,
+        out ResolvedAircraftLivery resolved)
+    {
+        EnsureAircraftLoaded(aircraftId);
+        return s_catalog.TryResolve(aircraftId, selection, out resolved);
+    }
+
+    public static ShaderMaterial GetOrCreateLiveryMaterial(
+        ShaderMaterial baseAirframeMaterial,
+        ResolvedAircraftLivery resolved)
+    {
+        var key = (baseAirframeMaterial.GetInstanceId(), resolved.CacheKey);
+        if (s_materialCache.TryGetValue(key, out ShaderMaterial? cached) && GodotObject.IsInstanceValid(cached))
+        {
+            return cached;
+        }
+
+        var mat = (ShaderMaterial)baseAirframeMaterial.Duplicate();
+        mat.ResourceName = $"{baseAirframeMaterial.ResourceName}_livery_{resolved.Camouflage.Id}";
+        ApplyToShaderMaterial(mat, resolved);
+        s_materialCache[key] = mat;
+        return mat;
+    }
+
+    public static void ApplyToShaderMaterial(ShaderMaterial mat, ResolvedAircraftLivery resolved)
+    {
+        // Layer 1: Clean unmarked base camouflage albedo texture (reuses shared 4K normal/ORM/AO).
+        string camoPath = $"res://assets/aircraft/{resolved.AircraftId}/camo/{resolved.Camouflage.TextureFile}";
+        Texture2D? camoTex = LoadCachedTexture(camoPath);
+        if (camoTex is not null)
+        {
+            mat.SetShaderParameter(ParamAlbedoTex, camoTex);
+            mat.SetShaderParameter(ParamHasAlbedoTex, true);
+        }
+
+        mat.SetShaderParameter(ParamLiveryActive, true);
+
+        AircraftLiveryPlacement p = resolved.Placement;
+        mat.SetShaderParameter(ParamLiveryWingRect, new Vector4(p.WingAbsX, p.WingZ, p.WingUpperSize, p.WingLowerSize));
+        mat.SetShaderParameter(ParamLiveryWingBounds, new Vector4(p.WingAbsXMin, p.WingAbsXMax, p.WingZMin, p.WingZMax));
+        mat.SetShaderParameter(ParamLiveryFuseRect, new Vector4(p.FuseZ, p.FuseY, p.FuseSize, p.FuseAbsXMax));
+        mat.SetShaderParameter(ParamLiveryFinRect, new Vector4(p.FinZMin, p.FinZMax, p.FinYMin, p.FinYMax));
+        mat.SetShaderParameter(ParamLiveryImmatRect, new Vector4(p.ImmatZMin, p.ImmatZMax, p.ImmatYMin, p.ImmatYMax));
+        mat.SetShaderParameter(ParamLiveryFinSerialRect, new Vector4(p.FinSerialZMin, p.FinSerialZMax, p.FinSerialYMin, p.FinSerialYMax));
+
+        // Layer 2: National Markings 2x2 atlas.
+        LiveryMarkingsEntry mk = resolved.Markings;
+        Texture2D? markTex = !string.IsNullOrEmpty(mk.AtlasFile)
+            ? LoadCachedTexture(MarkingsDir + mk.AtlasFile)
+            : null;
+        bool hasMarking = markTex is not null && (mk.HasWingUpper || mk.HasWingLower || mk.HasFuselage || mk.HasFinRudder);
+        mat.SetShaderParameter(ParamLiveryHasMarking, hasMarking);
+        if (hasMarking && markTex is not null)
+        {
+            mat.SetShaderParameter(ParamLiveryMarkingTex, markTex);
+            mat.SetShaderParameter(ParamLiveryMarkingFlags, new Vector4(
+                mk.HasWingUpper ? 1.0f : 0.0f,
+                mk.HasWingLower ? 1.0f : 0.0f,
+                mk.HasFuselage ? 1.0f : 0.0f,
+                mk.HasFinRudder ? 1.0f : 0.0f));
+            mat.SetShaderParameter(ParamLiveryOverpaint, new Color(
+                mk.OverpaintPatchColor.R,
+                mk.OverpaintPatchColor.G,
+                mk.OverpaintPatchColor.B,
+                mk.OverpaintStrength));
+        }
+        else
+        {
+            mat.SetShaderParameter(ParamLiveryMarkingFlags, Vector4.Zero);
+            mat.SetShaderParameter(ParamLiveryOverpaint, new Color(0.0f, 0.0f, 0.0f, 0.0f));
+        }
+
+        // Layer 3: Runtime-rasterized non-mirrored immatriculation strip + fin serial.
+        ImageTexture? immatTex = GetOrCreateImmatTexture(resolved);
+        mat.SetShaderParameter(ParamLiveryHasImmat, immatTex is not null);
+        if (immatTex is not null)
+        {
+            mat.SetShaderParameter(ParamLiveryImmatTex, immatTex);
+        }
+
+        // Optional theatre accents (fuselage band, nose cowl, spinner style).
+        LiveryImmatriculationEntry im = resolved.Immatriculation;
+        float bandStyle = im.FuselageBandStyle switch
+        {
+            "solid" => 1.0f,
+            "tricolour-slovak" => 2.0f,
+            "tricolour-swiss" => 3.0f,
+            _ => 0.0f,
+        };
+        mat.SetShaderParameter(ParamLiveryBandParams, new Vector4(p.BandZMin, p.BandZMax, bandStyle, p.FinAbsXMax));
+        mat.SetShaderParameter(ParamLiveryBandColor, new Color(im.FuselageBandColor.R, im.FuselageBandColor.G, im.FuselageBandColor.B, 1.0f));
+
+        float noseStyle = im.NoseAccentStyle switch
+        {
+            "lower-cowl" => 1.0f,
+            "full-nose" => 2.0f,
+            _ => 0.0f,
+        };
+        mat.SetShaderParameter(ParamLiveryNoseParams, new Vector4(p.NoseZMin, p.NoseZMax, p.NoseLowerYMax, noseStyle));
+        mat.SetShaderParameter(ParamLiveryNoseColor, new Color(im.NoseAccentColor.R, im.NoseAccentColor.G, im.NoseAccentColor.B, 1.0f));
+
+        float spinnerStyle = im.SpinnerStyle switch
+        {
+            "white-spiral" => 1.0f,
+            "solid" => 2.0f,
+            "tricolour-slovak" => 3.0f,
+            "segmented" => 4.0f,
+            _ => 0.0f,
+        };
+        mat.SetShaderParameter(ParamLiverySpinnerParams, new Vector4(p.SpinnerZTip, p.SpinnerZBack, p.SpinnerCenterY, spinnerStyle));
+        mat.SetShaderParameter(ParamLiverySpinnerColor, new Color(im.SpinnerColor.R, im.SpinnerColor.G, im.SpinnerColor.B, 1.0f));
+
+        mat.SetShaderParameter(ParamLiverySurfaceParams, new Vector4(
+            resolved.Camouflage.IsBareMetal ? 0.85f : 0.0f,
+            resolved.Camouflage.RoughnessBias,
+            0.0f,
+            0.0f));
+    }
+
+    private static void EnsureSharedCatalogLoaded()
+    {
+        if (s_sharedLoaded)
+        {
+            return;
+        }
+
+        s_sharedLoaded = true;
+        try
+        {
+            if (FileAccess.FileExists(MarkingsJsonPath))
+            {
+                s_catalog.LoadMarkingsJson(FileAccess.GetFileAsString(MarkingsJsonPath));
+            }
+
+            if (FileAccess.FileExists(ImmatriculationsJsonPath))
+            {
+                s_catalog.LoadImmatriculationsJson(FileAccess.GetFileAsString(ImmatriculationsJsonPath));
+            }
+        }
+        catch (Exception ex)
+        {
+            GD.PushError($"[livery] Failed to load shared livery manifests: {ex.Message}");
+        }
+    }
+
+    private static void EnsureAircraftLoaded(string aircraftId)
+    {
+        EnsureSharedCatalogLoaded();
+        if (string.IsNullOrEmpty(aircraftId) || !s_probedAircraft.Add(aircraftId))
+        {
+            return;
+        }
+
+        string path = $"res://assets/aircraft/{aircraftId}/livery.json";
+        if (!FileAccess.FileExists(path))
+        {
+            return;
+        }
+
+        try
+        {
+            s_catalog.LoadAircraftLiveryJson(aircraftId, FileAccess.GetFileAsString(path));
+        }
+        catch (Exception ex)
+        {
+            GD.PushError($"[livery] Failed to load {path}: {ex.Message}");
+        }
+    }
+
+    private static Texture2D? LoadCachedTexture(string resPath)
+    {
+        if (s_textureCache.TryGetValue(resPath, out Texture2D? cached))
+        {
+            return cached;
+        }
+
+        Texture2D? loaded = null;
+        if (ResourceLoader.Exists(resPath))
+        {
+            loaded = ResourceLoader.Load<Texture2D>(resPath);
+        }
+
+        if (loaded is null && FileAccess.FileExists(resPath))
+        {
+            // Fallback for freshly added PNGs before Godot reimport creates a .ctex.
+            string globalPath = ProjectSettings.GlobalizePath(resPath);
+            Image img = new();
+            if (img.Load(globalPath) == Error.Ok)
+            {
+                img.GenerateMipmaps();
+                loaded = ImageTexture.CreateFromImage(img);
+            }
+        }
+
+        s_textureCache[resPath] = loaded;
+        return loaded;
+    }
+
+    private static ImageTexture? GetOrCreateImmatTexture(ResolvedAircraftLivery resolved)
+    {
+        string key = resolved.ImmatriculationCacheKey;
+        if (s_immatTexCache.TryGetValue(key, out ImageTexture? cached))
+        {
+            return cached;
+        }
+
+        ImageTexture? tex = null;
+        if (AircraftLiveryGlyphRasterizer.TryRasterize(resolved, out byte[] rgba))
+        {
+            Image img = Image.CreateFromData(
+                AircraftLiveryGlyphRasterizer.StripWidth,
+                AircraftLiveryGlyphRasterizer.StripHeight,
+                useMipmaps: false,
+                Image.Format.Rgba8,
+                rgba);
+            img.GenerateMipmaps();
+            tex = ImageTexture.CreateFromImage(img);
+        }
+
+        s_immatTexCache[key] = tex;
+        return tex;
+    }
+}

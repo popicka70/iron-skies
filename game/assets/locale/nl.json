@@ -1360,6 +1360,20 @@
     "navmap.sym.bomber.title": "Bommenwerperformatie",
     "navmap.sym.bomber.desc": "Meermotorige bommenwerper of formatie met vliegrichting.",
     "navmap.sym.bandit.title": "Vijandelijke jager",
-    "navmap.sym.bandit.desc": "Gedetecteerde vijandelijke jager in singleplayer-scenario's."
+    "navmap.sym.bandit.desc": "Gedetecteerde vijandelijke jager in singleplayer-scenario's.",
+    "livery.section": "Beschildering",
+    "livery.camouflage": "Camouflage",
+    "livery.markings": "Nationaliteitskentekens",
+    "livery.immatriculation": "Registratie",
+    "livery.custom_code": "Eigen code",
+    "livery.custom_code_placeholder": "bijv. SK-44",
+    "livery.custom_color": "Codekleur",
+    "livery.color.white": "Wit",
+    "livery.color.yellow": "Geel",
+    "livery.color.black": "Zwart",
+    "livery.color.red": "Rood",
+    "livery.color.green": "Groen",
+    "livery.color.blue": "Blauw",
+    "livery.reset": "Standaard herstellen"
   }
 }

@@ -1360,6 +1360,20 @@
     "navmap.sym.bomber.title": "Bombonešių rikiuotė",
     "navmap.sym.bomber.desc": "Daugiavaržis bombonešis arba grupė su skrydžio kursu.",
     "navmap.sym.bandit.title": "Priešo naikintuvas",
-    "navmap.sym.bandit.desc": "Aptiktas priešo naikintuvas vieno žaidėjo scenarijuje."
+    "navmap.sym.bandit.desc": "Aptiktas priešo naikintuvas vieno žaidėjo scenarijuje.",
+    "livery.section": "Dažymas",
+    "livery.camouflage": "Kamufliažas",
+    "livery.markings": "Valstybiniai ženklai",
+    "livery.immatriculation": "Borto numeris",
+    "livery.custom_code": "Savas kodas",
+    "livery.custom_code_placeholder": "pvz. SK-44",
+    "livery.custom_color": "Kodo spalva",
+    "livery.color.white": "Balta",
+    "livery.color.yellow": "Geltona",
+    "livery.color.black": "Juoda",
+    "livery.color.red": "Raudona",
+    "livery.color.green": "Žalia",
+    "livery.color.blue": "Mėlyna",
+    "livery.reset": "Atstatyti numatytuosius"
   }
 }

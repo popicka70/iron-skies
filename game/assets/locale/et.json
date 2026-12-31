@@ -1360,6 +1360,20 @@
     "navmap.sym.bomber.title": "Pommitajate rivi",
     "navmap.sym.bomber.desc": "Mitmemootoriline pommitaja või rivi koos kursiga.",
     "navmap.sym.bandit.title": "Vaenlase hävitaja",
-    "navmap.sym.bandit.desc": "Avastatud vaenlase hävitaja üksikmängus."
+    "navmap.sym.bandit.desc": "Avastatud vaenlase hävitaja üksikmängus.",
+    "livery.section": "Värving",
+    "livery.camouflage": "Maskeering",
+    "livery.markings": "Riigitunnused",
+    "livery.immatriculation": "Pardanumber",
+    "livery.custom_code": "Kohandatud kood",
+    "livery.custom_code_placeholder": "nt SK-44",
+    "livery.custom_color": "Koodi värv",
+    "livery.color.white": "Valge",
+    "livery.color.yellow": "Kollane",
+    "livery.color.black": "Must",
+    "livery.color.red": "Punane",
+    "livery.color.green": "Roheline",
+    "livery.color.blue": "Sinine",
+    "livery.reset": "Taasta vaikesäte"
   }
 }

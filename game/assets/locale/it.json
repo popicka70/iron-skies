@@ -1360,6 +1360,20 @@
     "navmap.sym.bomber.title": "Formazione bombardieri",
     "navmap.sym.bomber.desc": "Bombardiere plurimotore o formazione con la sua prua.",
     "navmap.sym.bandit.title": "Caccia nemico",
-    "navmap.sym.bandit.desc": "Contatto di caccia ostile in missione giocatore singolo."
+    "navmap.sym.bandit.desc": "Contatto di caccia ostile in missione giocatore singolo.",
+    "livery.section": "Livrea",
+    "livery.camouflage": "Mimetica",
+    "livery.markings": "Insegne nazionali",
+    "livery.immatriculation": "Immatricolazione",
+    "livery.custom_code": "Codice personalizzato",
+    "livery.custom_code_placeholder": "es. SK-44",
+    "livery.custom_color": "Colore codice",
+    "livery.color.white": "Bianco",
+    "livery.color.yellow": "Giallo",
+    "livery.color.black": "Nero",
+    "livery.color.red": "Rosso",
+    "livery.color.green": "Verde",
+    "livery.color.blue": "Blu",
+    "livery.reset": "Ripristina predefiniti"
   }
 }
