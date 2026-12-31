@@ -158,6 +158,28 @@
       "finRudder": false
     },
     {
+      "id": "ijn-1941",
+      "displayName": "Imperial Japanese Navy (1941-1942 Hinomaru)",
+      "nation": "Japan",
+      "era": "1941-1942",
+      "atlas": "ijn-1941.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": false
+    },
+    {
+      "id": "ijn-1943",
+      "displayName": "Imperial Japanese Navy (1943-1945 White-Bordered)",
+      "nation": "Japan",
+      "era": "1943-1945",
+      "atlas": "ijn-1943.png",
+      "wingUpper": true,
+      "wingLower": true,
+      "fuselage": true,
+      "finRudder": false
+    },
+    {
       "id": "ww1-german-1917",
       "displayName": "Luftstreitkräfte (WW1 1917 Eisernes Kreuz)",
       "nation": "German Empire (WW1)",

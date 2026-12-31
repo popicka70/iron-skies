@@ -365,6 +365,16 @@ public static class OrdnanceTextureFactory
             new BandSpec(0.20f, 0.018f, VvsRedBand),
             new BandSpec(0.41f, 0.012f, DarkStrap()),
         }),
+
+        ["ijn-ameiro-tank"] = new(ColorFromHex(0xa8a896), ColorFromHex(0x989988), 0.50f, 0.54f, 0.18f, 0.16f, 0.08f, false, false, new[]
+        {
+            new BandSpec(0.50f, 0.014f, ColorFromHex(0x9e2424)),
+        }),
+        ["ijn-navy-grey"] = new(ColorFromHex(0x52585c), ColorFromHex(0x3e4448), 0.65f, 0.74f, 0.22f, 0.18f, 0.10f, false, false, new[]
+        {
+            new BandSpec(0.16f, 0.032f, ColorFromHex(0x326a3c)),
+            new BandSpec(0.24f, 0.018f, ColorFromHex(0xb82e28)),
+        }),
     };
 
     private static Color DarkStrap() => ColorFromHex(0x3a3b38);

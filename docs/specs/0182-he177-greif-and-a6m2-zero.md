@@ -1,6 +1,6 @@
 # 0182 — Heinkel He 177 A-5 Greif & Mitsubishi A6M2 Model 21 Zero
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-31
 **Area:** aircraft art, flight-model, cockpit, combat, rendering, liveries, tools, docs
 
@@ -26,15 +26,19 @@ Add two iconic World War II aircraft to Iron Skies at full Tier A fleet fidelity
 ## Plan
 
 1. [x] Complete forensic provenance vetting, historical web research (`docs/research/he177-and-a6m2-zero.md`), and register Spec 0182 and donor records in `art/reference-models/README.md`.
-2. [ ] Build `a6m2` exterior (`tools/blender/build_a6m2.py`, `build_a6m2_skin.py`), LOD0–2, impostor, `side_profile.toml`, `damage.json`, `bombing.json`, `loadouts.json`, `aircraft.json`, `aero.csv`, `validation.md`, and hero 3D cockpit (`build_a6m2_cockpit.py`, `cockpit_geometry.toml`).
-3. [ ] Build `he177` exterior (`tools/blender/build_he177.py`, `build_he177_skin.py`), LOD0–2, impostor, `side_profile.toml`, `damage.json`, `bombing.json`, `gunners.json`, `crew.json`, `loadouts.json`, `aircraft.json`, `aero.csv`, `validation.md`, hero 3D cockpit (`build_he177_cockpit.py`, `cockpit_geometry.toml`), and 3D crew/gunner stations (`build_he177_stations.py`).
-4. [ ] Wire IJN nationality/ballistics/stores/markings + both aircraft across all C# runtime registries, kinematics, audio, materials, modular 3-layer liveries (54/54 fleet), export presets, Python audit lists, and C# data/fleet unit tests (`A6m2DataTests.cs`, `He177DataTests.cs`).
-5. [ ] Run `godot --headless --path game --import` + `aircraft_texture_import.py` (BC7), record takeoff goldens, capture & inspect Gallery exterior and cockpit snapshots for both aircraft, pass full `tools/run_gates.sh`, open PR, merge when green, and rebuild `main`.
+2. [x] Build `a6m2` exterior (`tools/blender/build_a6m2.py`, `build_a6m2_skin.py`), LOD0–2, impostor, `gear.json`, `side_profile.toml`, `damage.json`, `bombing.json`, `loadouts.json`, `aircraft.json`, `aero.csv`, `validation.md`, and hero 3D cockpit (`build_a6m2_cockpit.py`, `cockpit_geometry.toml`).
+3. [x] Build `he177` exterior (`tools/blender/build_he177.py`, `build_he177_skin.py`), LOD0–2, impostor, `gear.json`, `side_profile.toml`, `damage.json`, `bombing.json`, `gunners.json`, `crew.json`, `loadouts.json`, `aircraft.json`, `aero.csv`, `validation.md`, hero 3D cockpit (`build_he177_cockpit.py`, `cockpit_geometry.toml`), and 3D crew/gunner stations (`build_he177_stations.py`).
+4. [x] Wire IJN nationality/ballistics/stores/markings + both aircraft across all C# runtime registries, kinematics, audio, materials, modular 3-layer liveries (54/54 fleet), export presets, Python audit lists, and C# data/fleet unit tests (`A6m2DataTests.cs`, `He177DataTests.cs`).
+5. [x] Run `godot --headless --path game --import` + `aircraft_texture_import.py` (BC7), record takeoff goldens, capture & inspect Gallery exterior and cockpit snapshots for both aircraft, pass full `tools/run_gates.sh`, open PR, merge when green, and rebuild `main`.
 
 ## Acceptance and Verification
 
-- Pending implementation.
+- **Exteriors & Skins:** `a6m2` LOD0 `52,805` tris (`12.010 × 9.059 × 3.556 m`, `0` warnings/failures, `check_airframe_skin` `0` patches, `check_side_profile` `0/57` off, `damage.json` `99%`, BC7 VRAM compressed); `he177` LOD0 `56,516` tris (`31.452 × 22.312 × 6.487 m`, watertight stepless glazed nose, `0` warnings/failures, `check_airframe_skin` `0` patches, `check_side_profile` `0/47` off, `damage.json` `99%`, BC7 VRAM compressed).
+- **Hero Cockpits & Crew Stations:** `a6m2_cockpit.glb` (`57,542` tris, `53` cards `0` problems, `0` geometry defects, `glazing_fit 8.56 mm`); `he177_cockpit.glb` (`57,338` tris, `83` cards `0` problems, `0` geometry defects, `glazing_fit 3.54 mm`); `he177_stations.glb` (`18,630` tris, `941.9 KB`, `7` non-pilot stations, `check_crew_stations --strict-starts` OK, `check_gun_arcs` `0/2,928` self-hits, headless `--crew-station-test` `19/19` PASS); `fleet_audit.py --static` `54/54, 0 errors`.
+- **Flight Model, Weapons, Liveries & Takeoffs:** `dotnet test` `5,645/5,645 PASS` (`0` failed, incl. `A6m2DataTests`, `He177DataTests`, `LandingGearRigTests` `64/64`, `CruiseStabilityTests`, `StallAndSpinTests`, `FleetEnvelopeTests`); `check_damage_data.py` `54/54 PASS`; `test_livery_assets.py`, `test_flap_kinematics.py`, `test_aircraft_model_integrity.py`, `test_export_presets.py`, `check_licenses.py`, `check_docs.py`, `check_file_sizes.py` all PASS; takeoff goldens `a6m2` (`612 m / 5542 / 9402012EB886EB32`) & `he177` (`1179 m / 7440 / 8ACA5C1BE6C2F116`).
+- **Visual QA:** In-engine Godot Gallery 9-view exterior snapshots (`docs/media/aircraft/snapshots/{a6m2,he177}/*.jpg`) and day/night hero cockpit panel captures visually inspected clean for both aircraft.
 
 ## Changelog
 
 - 2026-12-31 — Created Spec 0182 after forensic vetting and owner approval of CC0 `mgg8` He 177 A-5 Greif + CC BY 4.0 `SavinienBerault` A6M2 Model 21 Zero.
+- 2026-12-31 — Completed full Tier A implementation of both aircraft (`a6m2` and `he177`, 54-aircraft fleet), IJN nationality/ballistics/stores/Hinomaru modular liveries, 0-defect hero cockpits, 7-station He 177 crew interior, verified takeoff goldens, Gallery snapshots, and all automated gates.

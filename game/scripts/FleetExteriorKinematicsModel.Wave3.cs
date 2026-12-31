@@ -386,4 +386,40 @@ public static partial class FleetExteriorKinematicsModel
         thirdWheel: WheelSpec.Disabled,
         flapLeft: H(1.0f, 0.0f, 0.0f),
         flapMaxDeg: 0.0f);
+
+    // Mitsubishi A6M2 Model 21 Zero (Nakajima Sakae 12 carrier fighter; plane-bisected zero-pivot
+    // balanced ailerons, split landing flaps 60 deg, elevators, balanced rudder, sliding greenhouse
+    // canopy hood, inward-retracting 600x175 mm main wheels and tailwheel).
+    private static readonly KinematicsProfile ProfileA6m2 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 16.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 22.0f,
+        rudderMaxDeg: 30.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.62f,
+        aileronLeft: H(0.9903f, -0.0859f, 0.1092f),
+        elevatorLeft: H(0.9942f, 0.0011f, -0.1076f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.300f),
+        thirdWheel: W(0.145f),
+        flapLeft: H(0.9905f, -0.0909f, 0.1032f),
+        flapMaxDeg: 60.0f);
+
+    // Heinkel He 177 A-5 Greif (twin coupled 24-cyl DB 610 heavy bomber; plane-bisected zero-pivot
+    // ailerons, Fowler flaps 45 deg, elevators, large single rudder, fixed glazed stepless nose,
+    // twin-strut 4-wheel main undercarriage with 1300x440 mm tyres and 700x210 mm tailwheel).
+    private static readonly KinematicsProfile ProfileHe177 = BuildProfile(
+        aileronUpDeg: 20.0f, aileronDownDeg: 16.0f,
+        elevatorUpDeg: 24.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 26.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9916f, -0.0708f, 0.1082f),
+        elevatorLeft: H(0.9991f, 0.0001f, -0.0421f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.650f),
+        thirdWheel: W(0.350f),
+        flapLeft: H(0.9967f, -0.0473f, 0.0654f),
+        flapMaxDeg: 45.0f);
 }

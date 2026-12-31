@@ -34,6 +34,7 @@ if str(_THIS_DIR) not in sys.path:
     sys.path.insert(0, str(_THIS_DIR))
 
 from fleet_livery_camos import (
+    IJN_FIGHTER_CAMOS,
     LUFTWAFFE_CAMOS,
     RAF_BOMBER_CAMOS,
     RAF_FIGHTER_CAMOS,
@@ -100,6 +101,7 @@ AIRCRAFT_PROFILES: dict[str, tuple[list[dict[str, Any]], str, str, str]] = {
     "hs129":          (LUFTWAFFE_CAMOS, "lw-rlm-70-71-65", "luftwaffe-1944", "lw-bomber-a1-af"),
     "ju88-a4":        (LUFTWAFFE_CAMOS, "lw-rlm-70-71-65", "luftwaffe-1941", "lw-bomber-a1-af"),
     "he111-h16":      (LUFTWAFFE_CAMOS, "lw-rlm-70-71-65", "luftwaffe-1941", "lw-bomber-a1-af"),
+    "he177":          (LUFTWAFFE_CAMOS, "lw-maritime-72-73", "luftwaffe-1944", "lw-bomber-f8-ap"),
     "ar234-b2":       (LUFTWAFFE_CAMOS, "lw-rlm-81-82-76", "luftwaffe-1944", "lw-bomber-a1-af"),
     "ju52-3m":        (LUFTWAFFE_CAMOS, "lw-rlm-70-71-65", "luftwaffe-1941", "lw-bomber-a1-af"),
     # Soviet VVS (11)
@@ -114,6 +116,8 @@ AIRCRAFT_PROFILES: dict[str, tuple[list[dict[str, Any]], str, str, str]] = {
     "tu2":            (VVS_CAMOS, "vvs-amt4-6-green-black", "vvs-1943", "vvs-white-27"),
     "il4":            (VVS_CAMOS, "vvs-amt4-6-green-black", "vvs-1943", "vvs-white-27"),
     "po2":            (VVS_CAMOS, "vvs-night-witch", "vvs-1943", "vvs-white-27"),
+    # Imperial Japanese Navy Air Service (1)
+    "a6m2":           (IJN_FIGHTER_CAMOS, "ijn-j3-ameiro", "ijn-1941", "ijn-ai-101"),
 }
 
 

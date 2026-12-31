@@ -624,6 +624,14 @@ public static class AircraftMaterialFinishModel
             case "hs129":
                 profile = LuftwaffeTactical;
                 return true;
+            case "he177":
+                profile = LuftwaffeTactical with { RoughnessScale = 0.80, ClearcoatStrength = 0.14, ExhaustAndOilStrength = 0.82 };
+                return true;
+
+            // Imperial Japanese Navy fighters (glossy J3 Ameiro /Mitsubishi lacquer over smooth flush aluminum)
+            case "a6m2":
+                profile = LuftwaffeSatinFighter with { RoughnessScale = 0.68, ClearcoatStrength = 0.24, FabricControlBlend = 0.42, SkinWavinessStrength = 0.18 };
+                return true;
 
             // Corrugated metal
             case "ju52-3m":

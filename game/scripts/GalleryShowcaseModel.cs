@@ -174,7 +174,8 @@ public static class GalleryShowcaseModel
 
     /// <summary>True for aircraft whose tail wheel does not move in gear.json. LandingGearRigTests keeps the two equal.</summary>
     public static bool HasFixedTailwheel(string? aircraftId) =>
-        string.Equals(aircraftId, "bf109-g6", StringComparison.OrdinalIgnoreCase)
+        string.Equals(aircraftId, "a6m2", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(aircraftId, "bf109-g6", StringComparison.OrdinalIgnoreCase)
         || string.Equals(aircraftId, "bf110-g4", StringComparison.OrdinalIgnoreCase)
         || string.Equals(aircraftId, "c47", StringComparison.OrdinalIgnoreCase)
         || string.Equals(aircraftId, "hs129", StringComparison.OrdinalIgnoreCase)

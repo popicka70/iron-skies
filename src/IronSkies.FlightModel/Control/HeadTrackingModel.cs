@@ -78,6 +78,7 @@ public readonly record struct CockpitHeadBox(
             || EqualsId(aircraftId, "c47")
             || EqualsId(aircraftId, "halifax-b3")
             || EqualsId(aircraftId, "he111-h16")
+            || EqualsId(aircraftId, "he177")
             || EqualsId(aircraftId, "ju52-3m")
             || EqualsId(aircraftId, "ju88-a4")
             || EqualsId(aircraftId, "lancaster-b1")

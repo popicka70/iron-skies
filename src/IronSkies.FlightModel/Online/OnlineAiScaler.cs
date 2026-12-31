@@ -483,7 +483,8 @@ public sealed class OnlineAiScaler
         if (id.Equals("b17g", StringComparison.OrdinalIgnoreCase)
             || id.Equals("b24j", StringComparison.OrdinalIgnoreCase)
             || id.Equals("lancaster-b1", StringComparison.OrdinalIgnoreCase)
-            || id.Equals("halifax-b3", StringComparison.OrdinalIgnoreCase))
+            || id.Equals("halifax-b3", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("he177", StringComparison.OrdinalIgnoreCase))
             return OnlineAiAircraftClass.HeavyBomber;
 
         if (id.Equals("b25j", StringComparison.OrdinalIgnoreCase)

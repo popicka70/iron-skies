@@ -464,6 +464,13 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
             "lw-maritime-72-73": ["luftwaffe-1941", "luftwaffe-1944"],
         },
     },
+    "he177": {
+        "role": "bomber",
+        "allowedMarkings": ["luftwaffe-1944", "luftwaffe-1941", "none"],
+        "excludedCamos": _LW_FIGHTER_ONLY_CAMOS + [
+            "lw-rlm-02-71-65", "lw-trop-spotted", "lw-trop-sand", "lw-bare-metal",
+        ],
+    },
     "ar234-b2": {
         "role": "bomber",
         "allowedMarkings": ["luftwaffe-1944", "none"],
@@ -576,6 +583,19 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
             "vvs-amt11-12-grey", "vvs-late-amt11-worn-field", "vvs-normandie-tricolour-field",
             "vvs-naval-grey", "vvs-postwar-silver",
         ],
+    },
+    # --- Imperial Japanese Navy Air Service (1) ---
+    "a6m2": {
+        "role": "fighter",
+        "allowedMarkings": ["ijn-1941", "ijn-1943", "none"],
+        "excludedCamos": ["ijn-night-fighter-black"],
+        "camoMarkings": {
+            "ijn-j3-ameiro": ["ijn-1941", "ijn-1943"],
+            "ijn-ash-grey": ["ijn-1941"],
+            "ijn-tainan-grey-green": ["ijn-1941", "ijn-1943"],
+            "ijn-d1-dark-green": ["ijn-1943", "ijn-1941"],
+            "ijn-d2-mitsubishi-green": ["ijn-1943", "ijn-1941"],
+        },
     },
 }
 

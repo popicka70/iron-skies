@@ -12,7 +12,7 @@ public class FleetExhaustAndPropTests
     [Fact]
     public void All26AircraftHaveFiniteProfilesMatchingEngineAndBladeCounts()
     {
-        Assert.Equal(52, FleetExhaustAndPropModel.All26Aircraft.Length);
+        Assert.Equal(54, FleetExhaustAndPropModel.All26Aircraft.Length);
 
         int propBlurEnabledCount = 0;
         int exhaustEnabledCount = 0;
@@ -98,8 +98,8 @@ public class FleetExhaustAndPropTests
             }
         }
 
-        Assert.Equal(48, propBlurEnabledCount);
-        Assert.Equal(52, exhaustEnabledCount);
+        Assert.Equal(50, propBlurEnabledCount);
+        Assert.Equal(54, exhaustEnabledCount);
     }
 
     [Fact]
@@ -430,7 +430,7 @@ public class FleetExhaustAndPropTests
                 separateCount++;
             }
         }
-        Assert.Equal(47, separateCount);
+        Assert.Equal(49, separateCount);
 
         // Verify representative blade vs spinner/hub names across fleet variants.
         Assert.True(FleetExhaustAndPropModel.IsPropellerBladeNodeName("PropellerBlades"));

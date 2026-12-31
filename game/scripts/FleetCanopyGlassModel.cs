@@ -233,7 +233,8 @@ public static class FleetCanopyGlassModel
             || id.Equals("p38j", StringComparison.OrdinalIgnoreCase)
             || id.Equals("p39q", StringComparison.OrdinalIgnoreCase)
             || id.Equals("p47b", StringComparison.OrdinalIgnoreCase)
-            || id.Equals("i16", StringComparison.OrdinalIgnoreCase))
+            || id.Equals("i16", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("a6m2", StringComparison.OrdinalIgnoreCase))
         {
             return FramedFighterProfile;
         }
@@ -259,7 +260,8 @@ public static class FleetCanopyGlassModel
             || id.Equals("halifax-b3", StringComparison.OrdinalIgnoreCase)
             || id.Equals("wellington-bx", StringComparison.OrdinalIgnoreCase)
             || id.Equals("c47", StringComparison.OrdinalIgnoreCase)
-            || id.Equals("ju52-3m", StringComparison.OrdinalIgnoreCase))
+            || id.Equals("ju52-3m", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("he177", StringComparison.OrdinalIgnoreCase))
         {
             return HeavyBomberProfile;
         }

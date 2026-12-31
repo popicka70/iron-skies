@@ -33,6 +33,7 @@ public partial class Main : Node3D
         "wellington-bx",
         "il4",
         "he111-h16",
+        "he177",
         "ju87d",
         "po2",
         "ju88-a4",

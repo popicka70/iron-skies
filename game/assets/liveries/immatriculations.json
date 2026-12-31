@@ -753,6 +753,136 @@
       ]
     },
     {
+      "id": "lw-bomber-f8-ap",
+      "displayName": "Luftwaffe F8+AP — 6./KG 40 Maritime (He 177)",
+      "era": "1944",
+      "leadingText": "F8",
+      "trailingText": "AP",
+      "finSerial": "535550",
+      "textColorHex": "#1B1C1E",
+      "outlineColorHex": "#D4D2C8",
+      "outlineWidthPx": 2,
+      "fuselageBandStyle": "none",
+      "noseAccentStyle": "none",
+      "spinnerStyle": "default",
+      "spinnerHex": "#282E26",
+      "compatibleMarkings": [
+        "luftwaffe-1944",
+        "luftwaffe-1941"
+      ],
+      "compatibleRoles": [
+        "bomber"
+      ],
+      "compatibleAircraft": [
+        "he177",
+        "he111-h16",
+        "ju88-a4"
+      ]
+    },
+    {
+      "id": "lw-bomber-6n-dn",
+      "displayName": "Luftwaffe 6N+DN — II./KG 100 (He 177)",
+      "era": "1944",
+      "leadingText": "6N",
+      "trailingText": "DN",
+      "finSerial": "332215",
+      "textColorHex": "#1B1C1E",
+      "outlineColorHex": "#D4D2C8",
+      "outlineWidthPx": 2,
+      "fuselageBandStyle": "none",
+      "noseAccentStyle": "none",
+      "spinnerStyle": "default",
+      "spinnerHex": "#282E26",
+      "compatibleMarkings": [
+        "luftwaffe-1944",
+        "luftwaffe-1941"
+      ],
+      "compatibleRoles": [
+        "bomber"
+      ],
+      "compatibleAircraft": [
+        "he177",
+        "he111-h16"
+      ]
+    },
+    {
+      "id": "ijn-ai-101",
+      "displayName": "IJN AI-101 — IJN Carrier Akagi (1st Air Fleet)",
+      "era": "1941-42 IJN",
+      "leadingText": "",
+      "trailingText": "",
+      "finSerial": "AI-101",
+      "textColorHex": "#1B1C1E",
+      "outlineColorHex": "#D4D2C8",
+      "outlineWidthPx": 0,
+      "fuselageBandStyle": "solid",
+      "fuselageBandHex": "#A61A1C",
+      "noseAccentStyle": "none",
+      "spinnerStyle": "solid",
+      "spinnerHex": "#B8BEC4",
+      "compatibleMarkings": [
+        "ijn-1941",
+        "ijn-1943"
+      ],
+      "compatibleRoles": [
+        "fighter"
+      ],
+      "compatibleAircraft": [
+        "a6m2"
+      ]
+    },
+    {
+      "id": "ijn-bii-124",
+      "displayName": "IJN BII-124 — IJN Carrier Hiryu (2nd CarDiv)",
+      "era": "1941-42 IJN",
+      "leadingText": "",
+      "trailingText": "",
+      "finSerial": "BII-124",
+      "textColorHex": "#1B1C1E",
+      "outlineColorHex": "#D4D2C8",
+      "outlineWidthPx": 0,
+      "fuselageBandStyle": "solid",
+      "fuselageBandHex": "#264688",
+      "noseAccentStyle": "none",
+      "spinnerStyle": "solid",
+      "spinnerHex": "#B8BEC4",
+      "compatibleMarkings": [
+        "ijn-1941",
+        "ijn-1943"
+      ],
+      "compatibleRoles": [
+        "fighter"
+      ],
+      "compatibleAircraft": [
+        "a6m2"
+      ]
+    },
+    {
+      "id": "ijn-v-103",
+      "displayName": "IJN V-103 — Tainan Kokutai (Lae / Rabaul)",
+      "era": "1942-43 IJN",
+      "leadingText": "",
+      "trailingText": "",
+      "finSerial": "V-103",
+      "textColorHex": "#D6D4CA",
+      "outlineColorHex": "#18191A",
+      "outlineWidthPx": 1,
+      "fuselageBandStyle": "none",
+      "noseAccentStyle": "none",
+      "spinnerStyle": "solid",
+      "spinnerHex": "#B8BEC4",
+      "compatibleMarkings": [
+        "ijn-1941",
+        "ijn-1943"
+      ],
+      "compatibleRoles": [
+        "fighter"
+      ],
+      "compatibleAircraft": [
+        "a6m2"
+      ]
+    },
+    {
       "id": "hungarian-v8",
       "displayName": "MKHL V.8+24 — 101. Puma Group",
       "era": "1944",

@@ -802,8 +802,9 @@ public partial class Main : Node3D
     private static string EnemyAircraftFor(string playerAircraft) => playerAircraft switch
     {
         "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
-            or "he111-h16" or "ju88-a4" or "ju52-3m"
+            or "he111-h16" or "he177" or "ju88-a4" or "ju52-3m"
             or "ar234-b2" or "me262-a1a" or "ho229-v3" or "me163-b1a" => "spitfire-mk9",
+        "a6m2" => "p51d-25",
         "ju87d" => "hurricane-mk2b",
         "hs129" => "il2m3",
         "p51d-25" => "fw190-a8",

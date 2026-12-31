@@ -55,6 +55,8 @@ public sealed class AircraftFactionResolverTests
     [InlineData("bf109-g6", AircraftNationality.Germany, AaaFaction.Axis)]
     [InlineData("ju88-a4", AircraftNationality.Germany, AaaFaction.Axis)]
     [InlineData("he111-h16", AircraftNationality.Germany, AaaFaction.Axis)]
+    [InlineData("he177", AircraftNationality.Germany, AaaFaction.Axis)]
+    [InlineData("a6m2", AircraftNationality.Japan, AaaFaction.Axis)]
     [InlineData("ju52-3m", AircraftNationality.Germany, AaaFaction.Axis)]
     [InlineData("me262-a1a", AircraftNationality.Germany, AaaFaction.Axis)]
     [InlineData("spitfire-mk9", AircraftNationality.UnitedKingdom, AaaFaction.Allied)]

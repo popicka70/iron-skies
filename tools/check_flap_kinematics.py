@@ -43,6 +43,7 @@ KINKED_DETACH_LIMIT_CM: dict[str, float] = {
     "c47": 7.5,            # 5.7 deg flat-center to dihedral-outer wing break (7.05 cm)
     "halifax-b3": 10.6,    # 6.5 deg dihedral break (10.09 cm)
     "he111-h16": 11.2,     # 13.9 deg elliptical root kink (10.53 cm)
+    "he177": 8.0,          # flat center-section to dihedral outer-wing break across DB 610 nacelle (7.47 cm)
     "ju87d": 10.2,         # 15.8 deg inverted-gull wing bend (9.45 cm)
     "lancaster-b1": 9.3,   # 7.1 deg dihedral break (8.68 cm)
     "me262-a1a": 6.5,      # 14.2 deg V-kink across nacelle (5.79 cm)

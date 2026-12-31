@@ -18,6 +18,7 @@ public enum AircraftNationality : byte
     UnitedStates = 3,
     SovietUnion = 4,
     France = 5,
+    Japan = 6,
 }
 
 /// <summary>
@@ -89,6 +90,7 @@ public static class AircraftFactionResolver
             || id.Equals("fw190-a8", StringComparison.OrdinalIgnoreCase)
             || id.Equals("fw190-d9", StringComparison.OrdinalIgnoreCase)
             || id.Equals("he111-h16", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("he177", StringComparison.OrdinalIgnoreCase)
             || id.Equals("ho229-v3", StringComparison.OrdinalIgnoreCase)
             || id.Equals("hs129", StringComparison.OrdinalIgnoreCase)
             || id.Equals("ju52-3m", StringComparison.OrdinalIgnoreCase)
@@ -151,12 +153,20 @@ public static class AircraftFactionResolver
             return AircraftNationality.SovietUnion;
         }
 
+        if (id.Equals("a6m2", StringComparison.OrdinalIgnoreCase))
+        {
+            return AircraftNationality.Japan;
+        }
+
         return AircraftNationality.Unknown;
     }
 
     /// <summary>Returns true when <paramref name="aircraftId"/> is a historical Axis (WW2) or Central Powers (WW1) aircraft.</summary>
-    public static bool IsAxisAircraft(string? aircraftId) =>
-        ResolveNationality(aircraftId) == AircraftNationality.Germany;
+    public static bool IsAxisAircraft(string? aircraftId)
+    {
+        AircraftNationality nat = ResolveNationality(aircraftId);
+        return nat == AircraftNationality.Germany || nat == AircraftNationality.Japan;
+    }
 
     /// <summary>Resolves the historical <see cref="AaaFaction"/> for <paramref name="aircraftId"/>.</summary>
     public static AaaFaction ResolveAaaFaction(string? aircraftId) =>

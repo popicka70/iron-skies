@@ -65,6 +65,7 @@ _AFT_ONLY_MOUNTS = {
     ("b17g", "radio"),
     ("he111-h16", "dorsal"),
     ("he111-h16", "ventral"),
+    ("he177", "ventral_aft"),
     ("ju87d", "rear"),
     ("ju88-a4", "dorsal_l"),
     ("ju88-a4", "dorsal_r"),

@@ -48,6 +48,7 @@ public sealed partial class AircraftVisual : Node3D
         "tu2" => 1.900f,
         "mosquito-fb6" => 1.905f,
         "he111-h16" => 1.75f,
+        "he177" => 2.25f,
         "bf110-g4" => 1.70f,
         "ju52-3m" => 1.45f,
         "p51d-25" => 1.70f,
@@ -65,6 +66,7 @@ public sealed partial class AircraftVisual : Node3D
         "me262-a1a" => 0.0f,
         "p38j" => 1.755f,
         "p39q" => 1.771f,
+        "a6m2" => 1.450f,
         _ => 1.65f,
     };
 

@@ -65,6 +65,7 @@ public sealed class TrimTests
     [InlineData("pe2", true, true)]
     [InlineData("hs129", true, true)]
     [InlineData("il4", true, true)]
+    [InlineData("he177", true, true)]
     [InlineData("tu2", true, true)]
     [InlineData("ju88-a4", false, true)]
     [InlineData("he111-h16", true, true)]
@@ -80,6 +81,7 @@ public sealed class TrimTests
     [InlineData("me163-b1a", false, true)]
     [InlineData("yak3", false, false)]
     [InlineData("la7", false, true)]
+    [InlineData("a6m2", true, true)]
     [InlineData("i16", false, false)]
     public void FlyableAircraft_HaveDocumentedTrimFit(
         string aircraftId, bool aileron, bool rudder)

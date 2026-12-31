@@ -105,8 +105,8 @@
         [0, 2909],
         [2000, 2850],
         [4000, 2760],
-        [5700, 2663],
-        [7000, 2180],
+        [6100, 2663],
+        [7200, 2180],
         [8500, 1620],
         [10000, 1150]
       ],
@@ -131,8 +131,8 @@
         [0, 2909],
         [2000, 2850],
         [4000, 2760],
-        [5700, 2663],
-        [7000, 2180],
+        [6100, 2663],
+        [7200, 2180],
         [8500, 1620],
         [10000, 1150]
       ],
@@ -160,9 +160,9 @@
   "gearTravelSeconds": 16.0,
   "gear": [
     {
-      "contact": [1.500, -3.080, 2.550],
-      "spring": 440000,
-      "damping": 96000,
+      "contact": [1.500, -3.620, 2.550],
+      "spring": 880000,
+      "damping": 192000,
       "maxCompression": 0.42,
       "rollingFriction": 0.03,
       "lateralFriction": 0.90,
@@ -170,29 +170,9 @@
       "reboundDampingMultiplier": 3.8
     },
     {
-      "contact": [1.500, -4.160, 2.550],
-      "spring": 440000,
-      "damping": 96000,
-      "maxCompression": 0.42,
-      "rollingFriction": 0.03,
-      "lateralFriction": 0.90,
-      "braked": true,
-      "reboundDampingMultiplier": 3.8
-    },
-    {
-      "contact": [1.500, 3.080, 2.550],
-      "spring": 440000,
-      "damping": 96000,
-      "maxCompression": 0.42,
-      "rollingFriction": 0.03,
-      "lateralFriction": 0.90,
-      "braked": true,
-      "reboundDampingMultiplier": 3.8
-    },
-    {
-      "contact": [1.500, 4.160, 2.550],
-      "spring": 440000,
-      "damping": 96000,
+      "contact": [1.500, 3.620, 2.550],
+      "spring": 880000,
+      "damping": 192000,
       "maxCompression": 0.42,
       "rollingFriction": 0.03,
       "lateralFriction": 0.90,
@@ -215,7 +195,7 @@
   "structuralHealth": 4600.0,
   "propellerGearRatio": 0.417,
   "pFactorStrength": 0.35,
-  "slipstreamTorqueRecovery": 0.60,
+  "slipstreamTorqueRecovery": 0.0,
   "finOffsetDeg": 0.0,
   "wingWashInDiffDeg": 0.0,
   "fixedElevatorTabBias": -0.042,

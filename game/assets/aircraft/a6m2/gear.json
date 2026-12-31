@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "source": "tools/blender/build_a6m2.py",
+  "legs": [
+    {
+      "id": "mainL",
+      "movers": [
+        {
+          "node": "GearAssemblyL",
+          "parent": -1,
+          "pivot": [-1.75, -0.38, -0.58],
+          "axis": [0.0, 0.0, 1.0],
+          "deg": [[0.04, 0.0], [0.92, 84.0]]
+        },
+        {
+          "node": "GearOleoPistonL",
+          "parent": 0,
+          "pivot": [-1.75, -1.42, -0.58],
+          "oleo": { "dir": [0.0, 1.0, 0.0], "max": 0.22 }
+        },
+        {
+          "node": "GearWheelL",
+          "parent": 1,
+          "pivot": [-1.75, -1.42, -0.58]
+        }
+      ],
+      "wheel": {
+        "node": "GearWheelL",
+        "axis": [1.0, 0.0, 0.0],
+        "radius": 0.300
+      }
+    },
+    {
+      "id": "mainR",
+      "movers": [
+        {
+          "node": "GearAssemblyR",
+          "parent": -1,
+          "pivot": [1.75, -0.38, -0.58],
+          "axis": [0.0, 0.0, 1.0],
+          "deg": [[0.04, 0.0], [0.92, -84.0]]
+        },
+        {
+          "node": "GearOleoPistonR",
+          "parent": 0,
+          "pivot": [1.75, -1.42, -0.58],
+          "oleo": { "dir": [0.0, 1.0, 0.0], "max": 0.22 }
+        },
+        {
+          "node": "GearWheelR",
+          "parent": 1,
+          "pivot": [1.75, -1.42, -0.58]
+        }
+      ],
+      "wheel": {
+        "node": "GearWheelR",
+        "axis": [1.0, 0.0, 0.0],
+        "radius": 0.300
+      }
+    },
+    {
+      "id": "third",
+      "movers": [
+        {
+          "node": "GearAssemblyTail",
+          "parent": -1,
+          "pivot": [0.0, -0.22, 5.36]
+        },
+        {
+          "node": "GearWheelTail",
+          "parent": 0,
+          "pivot": [0.0, -0.473, 5.42]
+        }
+      ],
+      "wheel": {
+        "node": "GearWheelTail",
+        "axis": [1.0, 0.0, 0.0],
+        "radius": 0.120
+      }
+    }
+  ]
+}

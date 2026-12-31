@@ -62,6 +62,8 @@ AIRCRAFT = (
     "nieuport-17",
     "sopwith-triplane",
     "sopwith-camel",
+    "a6m2",
+    "he177",
 )
 
 

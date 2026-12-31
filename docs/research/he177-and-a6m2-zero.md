@@ -1,6 +1,6 @@
 # Historical Technical Research: Mitsubishi A6M2 Model 21 Zero & Heinkel He 177 A-5 Greif
 
-Technical evidence archive supporting [Spec 0181](../specs/0181-he177-greif-and-a6m2-zero.md). All flight-model parameters, power curves, control-stiffening constants, thermal ceilings, weapon ballistics, loadouts, and defensive arcs derive from primary wartime manuals, Allied technical intelligence evaluations (USN TAIC / NACA Langley / RAE Farnborough TS439), and cross-checked aviation archives.
+Technical evidence archive supporting [Spec 0181](../specs/0182-he177-greif-and-a6m2-zero.md). All flight-model parameters, power curves, control-stiffening constants, thermal ceilings, weapon ballistics, loadouts, and defensive arcs derive from primary wartime manuals, Allied technical intelligence evaluations (USN TAIC / NACA Langley / RAE Farnborough TS439), and cross-checked aviation archives.
 
 ---
 

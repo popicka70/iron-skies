@@ -11,7 +11,7 @@ internal sealed class FighterCockpit
 {
     private static readonly StringName HorizonPitchParam = "pitch";
     private static readonly StringName HorizonRollParam = "roll";
-    internal enum Fit { Bf109, Bf109K4, Ju87, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Airacobra, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu, VvsFighter, VvsTwin, Ww1Scout }
+    internal enum Fit { Bf109, Bf109K4, Ju87, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Airacobra, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu, VvsFighter, VvsTwin, Ww1Scout, IjnFighter }
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
@@ -227,6 +227,8 @@ internal sealed class FighterCockpit
             "pe2" => (Fit.VvsTwin, "Petlyakov Pe-2FT"),
             "il4" => (Fit.VvsTwin, "Ilyushin Il-4 (DB-3F)"),
             "tu2" => (Fit.VvsTwin, "Tupolev Tu-2S"),
+            "a6m2" => (Fit.IjnFighter, "Mitsubishi A6M2 Model 21 Zero"),
+            "he177" => (Fit.Ju88, "Heinkel He 177 A-5 Greif"),
             _ => throw new ArgumentOutOfRangeException(nameof(aircraftId), aircraftId, "No fighter cockpit fit"),
         };
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_cockpit.glb";
@@ -242,7 +244,7 @@ internal sealed class FighterCockpit
         {
             Fit.Bf109 or Fit.Bf109K4 or Fit.Ju87 or Fit.Komet => [.. CommonMovingNodes, .. Bf109K4MovingNodes],
             Fit.Mustang => [.. CommonMovingNodes, .. MustangMovingNodes],
-            Fit.Airacobra or Fit.Ww1Scout => [.. CommonMovingNodes, .. Bf109MovingNodes],
+            Fit.Airacobra or Fit.Ww1Scout or Fit.IjnFighter => [.. CommonMovingNodes, .. Bf109MovingNodes],
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
             Fit.Me262 or Fit.Ar234 => Me262MovingNodes,
@@ -323,8 +325,7 @@ internal sealed class FighterCockpit
         }
         canopyGlassList.Add(SetPassiveGlazing(gauges, passiveGlass, 0.009f, 1, glassMode: 2));
         if (fit is Fit.Ar234 or Fit.He111 or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax or Fit.Wellington or Fit.TanteJu or Fit.Ww1Scout
-            || aircraftId == "il4"
-            || aircraftId == "po2")
+            || aircraftId is "il4" or "po2" or "he177")
         {
             // Unarmed transport / heavy or glazed-nose bomber without forward fixed guns: keep eye-line reference quad hidden at runtime.
             reflector.Visible = false;
@@ -655,6 +656,7 @@ internal sealed class FighterCockpit
             Fit.VvsFighter => _aircraftId == "la5fn"
                 ? Interpolate(ias * 3.6, SpeedMarks, SpeedAngles)
                 : Interpolate(ias * 3.6, VvsSpeedMarks, VvsSpeedAngles),
+            Fit.IjnFighter => Linear(ias * 1.94384449, 0, 350, -144, 144),
             _ => Interpolate(ias * 3.6, SpeedMarks, SpeedAngles),
         });
         const double FeetPerMetre = 3.280839895;
@@ -806,10 +808,10 @@ internal sealed class FighterCockpit
         bool isRocket = sim.Definition.EngineUnits.Length > 0 && sim.Definition.EngineUnits[0].IsRocket;
         SetAngle("NeedleRpm", isRocket
             ? Linear(sim.EngineRpm, 0.0, Math.Max(1.0, sim.Definition.EngineUnits[0].MaxRpm))
-            : Linear(sim.EngineRpm, us || typhoon || _fit is Fit.VvsFighter or Fit.Ww1Scout ? 0 : 500, _fit switch
+            : Linear(sim.EngineRpm, us || typhoon || _fit is Fit.VvsFighter or Fit.Ww1Scout or Fit.IjnFighter ? 0 : 500, _fit switch
             {
                 Fit.Ww1Scout => 2000,
-                Fit.Fw190 => 3000,
+                Fit.Fw190 or Fit.IjnFighter => 3000,
                 Fit.Fw190D9 => 3500,
                 Fit.Thunderbolt => 4500,
                 Fit.Typhoon => 4000,
@@ -825,6 +827,7 @@ internal sealed class FighterCockpit
             Fit.Fw190D9 => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.5, 2.5),
             Fit.Bf109K4 => Interpolate(sim.ManifoldPressureInHg * (3386.389 / 98066.5), K4BoostMarks, K4BoostAngles),
             Fit.VvsFighter => Linear(sim.ManifoldPressureInHg * 25.4, 300.0, _aircraftId == "la5fn" ? 1200.0 : 1600.0),
+            Fit.IjnFighter => Linear((sim.ManifoldPressureInHg - 29.92126) * 25.4, -400.0, 400.0),
             _ => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.6, 1.8),
         });
         SetAngle("NeedleOilTemp", Linear(sim.OilC, 0, fw190 ? 130 : 120));
@@ -868,9 +871,9 @@ internal sealed class FighterCockpit
             {
                 SetAngle("NeedleCoolant", Linear(sim.CoolantC, us ? 0 : 40, 140));
             }
-            else if (_fit == Fit.VvsFighter && _moving.ContainsKey("NeedleCoolant"))
+            else if (_fit is Fit.VvsFighter or Fit.IjnFighter && _moving.ContainsKey("NeedleCoolant"))
             {
-                // Air-cooled radial (ASh-82FN) reads 0..300 °C CHT (TCT-9); liquid-cooled (VK-105/AM-38) reads 0..120 °C (TVE-41).
+                // Air-cooled radial (ASh-82FN, Sakae 12) reads 0..300 °C CHT; liquid-cooled reads 0..120 °C.
                 SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0.0, sim.Definition.CoolantMaxC > 140.0 ? 300.0 : 120.0));
             }
             else if (_fit == Fit.Ww1Scout && _moving.ContainsKey("NeedleCoolant"))
