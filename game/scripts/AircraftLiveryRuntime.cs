@@ -257,6 +257,10 @@ public static class AircraftLiveryRuntime
         "winter_whitewash" => 7,
         "night_bomber" => 8,
         "nachtjaeger_squiggle" => 9,
+        "ww1_lozenge" => 10,
+        "ww1_streaked" => 11,
+        "ww1_dazzle_stripes" => 12,
+        "ww2_field_bicolor" => 13,
         _ => 0,
     };
 
@@ -268,6 +272,12 @@ public static class AircraftLiveryRuntime
         "anti-glare-trim" => 4.0f,
         "vvs-3tone" => 5.0f,
         "dday-lower" => 6.0f,
+        "jv44-belly" => 7.0f,
+        "checker-nose" => 8.0f,
+        "ww1-bicolor-tail" => 9.0f,
+        "plywood-hull" => 10.0f,
+        "bob-black-white-belly" => 11.0f,
+        "plywood-hull-trim" => 12.0f,
         _ => 0.0f,
     };
 
