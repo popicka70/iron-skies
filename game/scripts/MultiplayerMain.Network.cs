@@ -373,6 +373,8 @@ public sealed partial class MultiplayerMain : Node3D
         _snapshotHistory.Clear();
         _lastSnapshotTick = 0;
         _hasLastSnapshotTick = false;
+        _accumulator = 0.0;
+        _subStepsSinceLastInputSend = 0;
         _client?.ResetSystemsInputState();
         ResetLocalPredictionState();
         ResetRenderPoseTrackToCurrent();
@@ -474,6 +476,8 @@ public sealed partial class MultiplayerMain : Node3D
             }
             _snapCamera = true;
         }
+        _accumulator = 0.0;
+        _subStepsSinceLastInputSend = 0;
         _client?.ResetSystemsInputState();
         ResetLocalPredictionState();
         ResetRenderPoseTrackToCurrent();
@@ -703,7 +707,7 @@ public sealed partial class MultiplayerMain : Node3D
                     }
                 }
 
-                if (!adopted)
+                if (!adopted && !TryAdoptPreloadedOnlineAirVisual(type, built))
                 {
                     built.Free();
                 }
@@ -1114,7 +1118,10 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void TickNetTest(double delta)
     {
-        TickOnlineOpsClient(delta);
+        if (_headlessClient)
+        {
+            TickOnlineOpsClient(delta);
+        }
         if (_netTestRemaining <= 0.0)
         {
             return;

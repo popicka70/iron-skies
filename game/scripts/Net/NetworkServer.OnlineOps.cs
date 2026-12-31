@@ -169,11 +169,27 @@ public sealed partial class NetworkServer
             $"[online-ops] active op={op.Id} date={director.CurrentMissionDate.ToIsoString()} airfields={op.Airfields.Length} targets={op.StaticTargets.Length} tickets={c0}/{c1} mode={modeStr} profile={profileStr} pace={paceStr}{coopSuffix}"));
     }
 
+    private bool ShouldAdvanceOnlineOperationClock()
+    {
+        if (_onlineDirector is null) return false;
+        // Finish an already-triggered debrief countdown even after the last player leaves
+        // so the next joining pilot enters a fresh cycle/operation instead of a frozen debrief.
+        if (_onlineDirector.InDebrief) return true;
+        if (TotalConnectedPlayerCount > 0) return true;
+        if ((OnlineOpsConfig?.SimulatedHumanCountOverride ?? 0) > 0) return true;
+        if (OnlineOpsConfig?.FastTestTimers ?? false) return true;
+        if (_onlineTestCampaignActive || (OnlineOpsConfig?.TestPlaylistScenario ?? false)) return true;
+        return false;
+    }
+
     private void TickOnlineOps(double delta)
     {
         if (_onlineDirector is null) return;
 
-        _onlineDirector.Tick(delta);
+        if (ShouldAdvanceOnlineOperationClock())
+        {
+            _onlineDirector.Tick(delta);
+        }
         if (_onlineDirector.RotationPending)
         {
             if (_onlineDirector.CampaignMode == OnlineCampaignMode.Dynamic)

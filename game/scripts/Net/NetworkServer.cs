@@ -358,6 +358,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
 
         if (_players.Count == 0)
         {
+            _accumulator = 0.0;
             ResetIdleOnlineAiTickEma();
             return;
         }
@@ -371,12 +372,11 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                     return;
         }
         StepWreckNetTest(delta);
-        _accumulator += delta;
-        int guard = 0;
-        while (_accumulator >= NetworkTick && guard++ < 5)
+        int ticksToRun = NetStepClock.ConsumeStepBudget(
+            ref _accumulator, delta, NetworkTick, maxStepsPerFrame: 4);
+        for (int t = 0; t < ticksToRun; t++)
         {
             ServerTick((float)NetworkTick);
-            _accumulator -= NetworkTick;
         }
 
         _statsTimer += delta;

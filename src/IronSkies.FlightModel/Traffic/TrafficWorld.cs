@@ -169,6 +169,18 @@ public sealed class TrafficWorld
         return TrafficFaction.Neutral;
     }
 
+    private static TrafficFaction ResolveOperationCoalitionFaction(OperationDefinition op, string? coalitionId)
+    {
+        TrafficFaction direct = ParseCoalitionFaction(coalitionId);
+        if (direct != TrafficFaction.Allies) return direct;
+        int colIdx = op.FindCoalitionIndex(coalitionId ?? string.Empty);
+        if (colIdx >= 0 && ParseCoalitionFaction(op.Coalitions[colIdx].DisplayName) == TrafficFaction.Soviet)
+        {
+            return TrafficFaction.Soviet;
+        }
+        return direct;
+    }
+
     public static short EncodeHeadingCdeg(double h) => (short)ClampInt((int)DeterministicMath.Floor(WrapSignedRadians(h) * (18000.0 / DeterministicMath.Pi) + 0.5), -18000, 18000);
     public static double DecodeHeadingCdeg(short cdeg) => NormalizeHeadingRad(cdeg * (DeterministicMath.Pi / 18000.0));
     public static ushort EncodeCourseCdeg(double h) { int c = (int)DeterministicMath.Floor(NormalizeHeadingRad(h) * (18000.0 / DeterministicMath.Pi) + 0.5) % 36000; return (ushort)(c < 0 ? c + 36000 : c); }
@@ -211,10 +223,19 @@ public sealed class TrafficWorld
         for (int i = 0; i < op.Airfields.Length; i++)
         {
             ResolveOperationAirfield(op, op.Airfields[i], airfields, minE, maxE, minN, maxN, i, out double ae, out double an);
-            anchors.Add(new AnchorPoint(ae, an, ParseCoalitionFaction(op.Airfields[i].Coalition), 0));
+            anchors.Add(new AnchorPoint(ae, an, ResolveOperationCoalitionFaction(op, op.Airfields[i].Coalition), 0));
         }
-        for (int i = 0; i < op.Sectors.Length; i++) { LatLonToLocalEnu(op.Sectors[i].Lat, op.Sectors[i].Lon, out double se, out double sn); anchors.Add(new AnchorPoint(se, sn, ParseCoalitionFaction(op.Sectors[i].Owner), 1)); }
-        for (int i = 0; i < op.StaticTargets.Length; i++) { LatLonToLocalEnu(op.StaticTargets[i].Lat, op.StaticTargets[i].Lon, out double te, out double tn); anchors.Add(new AnchorPoint(te, tn, ParseCoalitionFaction(op.StaticTargets[i].Coalition), 2)); }
+        for (int i = 0; i < op.Sectors.Length; i++)
+        {
+            if (string.IsNullOrWhiteSpace(op.Sectors[i].Owner)) continue;
+            LatLonToLocalEnu(op.Sectors[i].Lat, op.Sectors[i].Lon, out double se, out double sn);
+            anchors.Add(new AnchorPoint(se, sn, ResolveOperationCoalitionFaction(op, op.Sectors[i].Owner), 1));
+        }
+        for (int i = 0; i < op.StaticTargets.Length; i++)
+        {
+            LatLonToLocalEnu(op.StaticTargets[i].Lat, op.StaticTargets[i].Lon, out double te, out double tn);
+            anchors.Add(new AnchorPoint(te, tn, ResolveOperationCoalitionFaction(op, op.StaticTargets[i].Coalition), 2));
+        }
         if (anchors.Count == 0) { anchors.Add(new AnchorPoint(minE + 0.3 * spanE, minN + 0.5 * spanN, TrafficFaction.Allies, 1)); anchors.Add(new AnchorPoint(minE + 0.7 * spanE, minN + 0.5 * spanN, TrafficFaction.Axis, 1)); }
 
         var rng = new DeterministicRandom(seed ^ HashString64(op.Id) ^ ((ulong)(uint)op.MissionDate.Packed << 17));
@@ -934,7 +955,13 @@ public sealed class TrafficWorld
 
     private static uint PickArchetypeId(TrafficDomain domain, TrafficFaction faction, int variant) => domain switch
     {
-        TrafficDomain.Air => faction switch { TrafficFaction.Axis => (uint)(200 + (variant & 1)), TrafficFaction.Soviet => (uint)(300 + (variant & 1)), TrafficFaction.Neutral => 400u, _ => (uint)(100 + (variant & 1)) },
+        TrafficDomain.Air => faction switch
+        {
+            TrafficFaction.Axis => (uint)(200 + (variant & 1)),
+            TrafficFaction.Soviet => (variant & 1) == 0 ? 314u : 310u, // Il-4 / Pe-2 (authentic VVS)
+            TrafficFaction.Neutral => 400u,
+            _ => (uint)(100 + (variant & 1)),
+        },
         TrafficDomain.Rail => (variant & 3) == 0 ? 4u : 3u,
         _ => (variant & 3) == 0 ? 2u : 1u,
     };

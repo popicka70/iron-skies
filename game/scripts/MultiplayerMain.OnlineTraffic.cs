@@ -59,11 +59,6 @@ public sealed partial class MultiplayerMain : Node3D
     private TrainRenderer? _mpOnlineTrainRenderer;
     private MaritimeVesselRenderer? _mpOnlineVesselRenderer;
     private readonly List<MaritimeVesselSim> _mpOnlineVesselList = new(MaritimeVesselRenderer.MaxActiveVessels);
-    private MultiMesh? _mpOnlineAirMultiMesh;
-    private MultiMeshInstance3D? _mpOnlineAirNode;
-    private Rid _mpOnlineAirMmRid;
-    private readonly float[] _mpOnlineAirBuffer = new float[MaxOnlineAirProxies * MultiMeshBulkUpload.StrideTransformColor];
-    private int _mpOnlineAirLastVisible;
     private readonly string[] _mpTrainCarIdsScratch = new string[TrainConsist.MaxCars];
 
     private void EnsureOnlineTrafficPoolInitialized()
@@ -90,11 +85,7 @@ public sealed partial class MultiplayerMain : Node3D
         _mpVesselLastPos.Clear();
         _mpLastEntitySeq = 0u;
         ResetClientStrategicTargets();
-        if (_mpOnlineAirMultiMesh is not null)
-        {
-            MultiMeshBulkUpload.Commit(
-                _mpOnlineAirMmRid, _mpOnlineAirNode, _mpOnlineAirBuffer, 0, ref _mpOnlineAirLastVisible);
-        }
+        ResetOnlineTrafficAirVisuals();
     }
 
     private void OnOnlineTrafficSpawnBatch(ReadOnlySpan<EntitySpawnEntry> entries)
@@ -376,28 +367,7 @@ public sealed partial class MultiplayerMain : Node3D
         AddChild(_mpOnlineVesselRenderer);
         _mpOnlineVesselRenderer.Initialize(_renderOrigin);
 
-        BuildOnlineAirProxyMultiMesh();
-    }
-
-    private void BuildOnlineAirProxyMultiMesh()
-    {
-        var mat = new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 0.72f, Metallic = 0.16f };
-        _mpOnlineAirMultiMesh = new MultiMesh
-        {
-            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true,
-            Mesh = BuildLiaisonAirProxyMesh(), InstanceCount = MaxOnlineAirProxies, VisibleInstanceCount = 0,
-        };
-        _mpOnlineAirMmRid = _mpOnlineAirMultiMesh.GetRid();
-        _mpOnlineAirLastVisible = 0;
-        _mpOnlineAirNode = new MultiMeshInstance3D
-        {
-            Name = "OnlineAirTrafficProxies", TopLevel = true, GlobalTransform = Transform3D.Identity,
-            Multimesh = _mpOnlineAirMultiMesh, MaterialOverride = mat,
-            CustomAabb = new Aabb(new Vector3(-120_000f, -6_000f, -120_000f), new Vector3(240_000f, 32_000f, 240_000f)),
-            GIMode = GeometryInstance3D.GIModeEnum.Disabled, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            Visible = false,
-        };
-        AddChild(_mpOnlineAirNode);
+        EnsureOnlineAirVisualSlotsInitialized();
     }
 
     private void SpawnDomainVisual(ref OnlineTrafficProxy p)
@@ -443,6 +413,9 @@ public sealed partial class MultiplayerMain : Node3D
             case TrafficDomain.Sea:
                 if (_mpVessels.TryGetValue(p.ActorId, out MaritimeVesselSim? vessel)) _mpOnlineVesselList.Remove(vessel);
                 break;
+            case TrafficDomain.Air:
+                ReleaseOnlineAirVisualForActor(p.ActorId32);
+                break;
         }
     }
 
@@ -452,9 +425,6 @@ public sealed partial class MultiplayerMain : Node3D
         double camN = _localSim is not null ? _localSim.State.Position.Y : _renderOrigin.North;
         double windSpd = _weatherVisual?.LatestSample?.WindSpeedMs ?? _weatherPreset?.SurfaceWindSpeedMs ?? 3.0;
         double windDir = _weatherVisual?.LatestSample?.WindDirectionDeg ?? _weatherPreset?.SurfaceWindDirectionDeg ?? 270.0;
-        GlobeRender? globe = _renderOrigin.Globe;
-        GlobeGeodesy.Frame? globeAnchor = globe is { } g ? g.UnitAt(_renderOrigin.East, _renderOrigin.North).Basis : null;
-        int airWritten = 0;
 
         for (int i = 0; i < _onlineTrafficActiveCount; i++)
         {
@@ -465,9 +435,6 @@ public sealed partial class MultiplayerMain : Node3D
                 case TrafficDomain.Road: SyncRoadProxyToSim(ref p); break;
                 case TrafficDomain.Rail: SyncTrainProxyToSim(ref p, dt); break;
                 case TrafficDomain.Sea: SyncVesselProxyToSim(in p, windSpd, windDir, dt); break;
-                case TrafficDomain.Air when !p.Dead && _mpOnlineAirMultiMesh is not null && airWritten < MaxOnlineAirProxies:
-                    WriteAirProxyInstance(in p, globe, globeAnchor, airWritten++);
-                    break;
             }
         }
 
@@ -476,11 +443,7 @@ public sealed partial class MultiplayerMain : Node3D
         if (_mpOnlineTrainRenderer is not null && _mpOnlineTrainSim is not null)
             _mpOnlineTrainRenderer.Sync(_mpOnlineTrainSim, _mpOnlineLwCatalogs!.Vehicles, _renderOrigin, camE, camN, (float)dt, 0.0);
         _mpOnlineVesselRenderer?.SyncVessels(_mpOnlineVesselList, interpAlpha: 1.0f, dtSec: (float)dt);
-        if (_mpOnlineAirMultiMesh is not null)
-        {
-            MultiMeshBulkUpload.Commit(
-                _mpOnlineAirMmRid, _mpOnlineAirNode, _mpOnlineAirBuffer, airWritten, ref _mpOnlineAirLastVisible);
-        }
+        SyncOnlineTrafficAirVisuals(camE, camN, dt);
     }
 
     private double SampleCachedProxyGroundZ(ref OnlineTrafficProxy p, out bool refreshed)
@@ -587,23 +550,6 @@ public sealed partial class MultiplayerMain : Node3D
         int listIdx = _mpOnlineVesselList.IndexOf(oldVessel);
         if (listIdx >= 0) _mpOnlineVesselList[listIdx] = fresh;
         else if (_mpOnlineVesselList.Count < MaritimeVesselRenderer.MaxActiveVessels) _mpOnlineVesselList.Add(fresh);
-    }
-
-    private void WriteAirProxyInstance(in OnlineTrafficProxy p, GlobeRender? globe, GlobeGeodesy.Frame? globeAnchor, int instanceIndex)
-    {
-        MaritimeVesselRenderer.ComputeLocalFrame(
-            globe, p.EastM, p.NorthM, p.AltitudeM, _renderOrigin.East, _renderOrigin.North, globeAnchor,
-            out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
-        Basis basis = RailDamageVisual.ComputeTangentBasis(eastAxis, northAxis, upAxis, (float)(Math.PI * 0.5 - p.VisualHeadingRad));
-        Color tint = p.Faction switch
-        {
-            TrafficFaction.Axis => new Color(0.42f, 0.44f, 0.42f, 1.0f),
-            TrafficFaction.Soviet => new Color(0.24f, 0.34f, 0.22f, 1.0f),
-            TrafficFaction.Neutral => new Color(0.62f, 0.64f, 0.66f, 1.0f),
-            _ => new Color(0.25f, 0.31f, 0.22f, 1.0f),
-        };
-        var xf = new Transform3D(basis, pos);
-        MultiMeshBulkUpload.WriteTransformColor(_mpOnlineAirBuffer, instanceIndex, in xf, tint);
     }
 
     private void TriggerOnlineTrafficEventFx(
@@ -759,36 +705,6 @@ public sealed partial class MultiplayerMain : Node3D
         CsrOffsets = [0u, 1u, 2u], CsrEdgeRefs = [new RailCsrEdgeRef(0u, 1u), new RailCsrEdgeRef(0u, 0u)],
         SourcePinFingerprint = 0UL,
     });
-
-    private static ArrayMesh BuildLiaisonAirProxyMesh()
-    {
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        AddProxyBox(st, new Vector3(0.0f, 0.0f, 0.0f), new Vector3(10.5f, 1.35f, 1.2f));
-        AddProxyBox(st, new Vector3(1.1f, -0.05f, 0.0f), new Vector3(2.2f, 0.28f, 13.4f));
-        AddProxyBox(st, new Vector3(-4.4f, 0.25f, 0.0f), new Vector3(1.2f, 0.18f, 4.2f));
-        AddProxyBox(st, new Vector3(-4.5f, 1.10f, 0.0f), new Vector3(1.4f, 1.75f, 0.20f));
-        st.GenerateNormals();
-        return st.Commit();
-    }
-
-    private static void AddProxyBox(SurfaceTool st, Vector3 c, Vector3 s)
-    {
-        Vector3 h = s * 0.5f;
-        Vector3 p000 = c + new Vector3(-h.X, -h.Y, -h.Z), p100 = c + new Vector3(h.X, -h.Y, -h.Z);
-        Vector3 p010 = c + new Vector3(-h.X, h.Y, -h.Z), p110 = c + new Vector3(h.X, h.Y, -h.Z);
-        Vector3 p001 = c + new Vector3(-h.X, -h.Y, h.Z), p101 = c + new Vector3(h.X, -h.Y, h.Z);
-        Vector3 p011 = c + new Vector3(-h.X, h.Y, h.Z), p111 = c + new Vector3(h.X, h.Y, h.Z);
-        AddQuad(st, p011, p111, p110, p010); AddQuad(st, p000, p100, p101, p001);
-        AddQuad(st, p101, p100, p110, p111); AddQuad(st, p000, p001, p011, p010);
-        AddQuad(st, p001, p101, p111, p011); AddQuad(st, p100, p000, p010, p110);
-    }
-
-    private static void AddQuad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
-    {
-        st.SetColor(Colors.White); st.AddVertex(a); st.SetColor(Colors.White); st.AddVertex(b); st.SetColor(Colors.White); st.AddVertex(c);
-        st.SetColor(Colors.White); st.AddVertex(a); st.SetColor(Colors.White); st.AddVertex(c); st.SetColor(Colors.White); st.AddVertex(d);
-    }
 
     private static byte CountBitsOrDefault(ushort mask, byte fallback)
     {

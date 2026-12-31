@@ -36,6 +36,7 @@ public sealed partial class MultiplayerMain : Node3D
     private const double LogbookLogThrottleSeconds = 5.0;
     private string _lastLogbookLogSig = string.Empty;
     private double _logbookLogCooldownS;
+    private double _clientBriefingReceivedTimeS;
 
     private bool IsOnlineOpsUiOpen() =>
         (_readyRoomPanel is { IsOpen: true }) || (_onlineDebriefOverlay is { IsOpen: true });
@@ -260,6 +261,7 @@ public sealed partial class MultiplayerMain : Node3D
     private void OnClientMissionBriefing(OnlineBriefingPacket briefing)
     {
         EnsureFullAircraftDefinitionsRoster();
+        _clientBriefingReceivedTimeS = Time.GetTicksMsec() * 0.001;
         bool opChanged = !string.IsNullOrEmpty(_activeOnlineOperationId)
             && !string.Equals(_activeOnlineOperationId, briefing.OperationId, StringComparison.Ordinal);
         if (opChanged)
@@ -297,6 +299,39 @@ public sealed partial class MultiplayerMain : Node3D
             _readyRoomPanel.Open();
             Input.MouseMode = Input.MouseModeEnum.Visible;
         }
+    }
+
+    private bool TryFormatActiveOperationDebriefBanner(out string banner)
+    {
+        banner = string.Empty;
+        if (_client?.LatestBriefing is not { InDebrief: true } briefing)
+        {
+            return false;
+        }
+
+        double elapsed = Math.Max(0.0, Time.GetTicksMsec() * 0.001 - _clientBriefingReceivedTimeS);
+        int debRem = Math.Max(0, (int)Math.Ceiling(briefing.DebriefRemainingSeconds - elapsed));
+        string winner;
+        if (string.IsNullOrWhiteSpace(briefing.WinnerCoalition))
+        {
+            winner = LocalizationService.Tr("online.ready.draw");
+        }
+        else
+        {
+            string fallback = briefing.WinnerCoalition;
+            for (int i = 0; i < briefing.Coalitions.Count; i++)
+            {
+                if (string.Equals(briefing.Coalitions[i].Id, briefing.WinnerCoalition, StringComparison.OrdinalIgnoreCase))
+                {
+                    fallback = briefing.Coalitions[i].DisplayName;
+                    break;
+                }
+            }
+            winner = ReadyRoomPanel.LocalizeCoalitionName(briefing.WinnerCoalition, fallback);
+        }
+
+        banner = LocalizationService.Tr("online.ready.mission_debrief_banner", winner, debRem);
+        return true;
     }
 
     private void OnClientFrontlineState(OnlineFrontlinePacket frontline)
@@ -356,6 +391,8 @@ public sealed partial class MultiplayerMain : Node3D
         _lastSnapshotTick = 0;
         _hasLastSnapshotTick = false;
         _pendingSnapshotPacket = null;
+        _accumulator = 0.0;
+        _subStepsSinceLastInputSend = 0;
         ResetLocalPredictionState();
         _mpCrewConfiguredSim = null;
         _mpBombingConfiguredSim = null;
@@ -422,6 +459,8 @@ public sealed partial class MultiplayerMain : Node3D
         _lastSnapshotTick = 0;
         _hasLastSnapshotTick = false;
         _pendingSnapshotPacket = null;
+        _accumulator = 0.0;
+        _subStepsSinceLastInputSend = 0;
         ResetLocalPredictionState();
         _mpCrewConfiguredSim = null;
         _mpBombingConfiguredSim = null;
