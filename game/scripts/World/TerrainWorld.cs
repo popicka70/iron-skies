@@ -65,7 +65,7 @@ public sealed partial class TerrainWorld : Node3D
     private readonly Stack<MeshInstance3D> _chunkNodePool = new(64);
     private readonly List<Inset> _insets = new();
     private readonly Dictionary<string, Inset> _insetCache = new();
-    private readonly Dictionary<string, (TerrainLayer Layer, Task<Image?> Task)> _pendingInsets = new();
+    private readonly Dictionary<string, (TerrainLayer Layer, Task<Texture2D?> Task)> _pendingInsets = new();
     private readonly BlockingCollection<ChunkJob> _chunkWork = new();
     private readonly ConcurrentQueue<BuiltChunkResult> _chunkResults = new();
     private readonly HashSet<Vector2I> _inFlightChunks = new();

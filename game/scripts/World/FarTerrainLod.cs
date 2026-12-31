@@ -438,6 +438,7 @@ public sealed partial class FarTerrainLod : Node3D
 
     public override void _Process(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("far");
         if (!_ready)
             return;
 

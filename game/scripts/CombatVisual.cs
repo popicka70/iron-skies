@@ -356,6 +356,7 @@ public sealed partial class CombatVisual : Node3D
 
     public override void _Process(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("combat-visual");
         UpdateTracers(delta);
         UpdateImpacts(delta);
         UpdateTargets();

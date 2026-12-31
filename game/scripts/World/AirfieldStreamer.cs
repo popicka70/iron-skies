@@ -201,11 +201,28 @@ public sealed partial class AirfieldStreamer : Node3D
             {
                 Index = idx,
                 Node = airfield,
-                Steps = airfield.BuildSteps(
-                    _terrain, spec, profile, OrthoFor(in spec), _weatherProvider, _enableProps, _globe, streaming: true),
+                Steps = StreamingSteps(airfield, spec, profile, _weatherProvider),
                 WeatherProvider = _weatherProvider,
             });
             SetProcess(true);
+        }
+    }
+
+    /// <summary>The build steps of an airfield in flight, after its photograph has loaded on a worker.</summary>
+    private IEnumerator StreamingSteps(
+        Airfield airfield, AirfieldPlacementSpec spec, AirfieldSurfaceProfile profile,
+        Func<WeatherPreset?>? weatherProvider)
+    {
+        if (_orthoPack?.Prepare(spec.Id, spec.CenterEast, spec.CenterNorth) is { } photograph)
+        {
+            yield return photograph;
+        }
+
+        IEnumerator steps = airfield.BuildSteps(
+            _terrain, spec, profile, OrthoFor(in spec), weatherProvider, _enableProps, _globe, streaming: true);
+        while (steps.MoveNext())
+        {
+            yield return steps.Current;
         }
     }
 
@@ -214,6 +231,7 @@ public sealed partial class AirfieldStreamer : Node3D
 
     public override void _Process(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("airfields");
         if (_building.Count == 0)
         {
             SetProcess(false);

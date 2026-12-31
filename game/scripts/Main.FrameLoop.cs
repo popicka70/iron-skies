@@ -29,6 +29,7 @@ public partial class Main : Node3D
     /// </summary>
     private void SyncVisualsAndCameraForFrame(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("sync-visuals");
         long poseStart = PerfTrace.GlobeStages ? Stopwatch.GetTimestamp() : 0;
         UpdateRenderOrigin();
         ApplyRenderPoseForFrame();
@@ -61,14 +62,14 @@ public partial class Main : Node3D
 
         _fleetContrails?.BeginFrame(
             delta, _renderOrigin, relHumidity, ambientTempK, tempOffsetC, _sun);
-        _aircraft.UpdateFrom(_sim, delta, playerControls,
+        using (PerfTrace.Span("player-visual")) _aircraft.UpdateFrom(_sim, delta, playerControls,
             _globeFlight is { } navigationFlight ? navigationFlight.TrueHeading / GlobeGeodesy.Degrees : null,
             _playerTarget,
             relHumidity);
         _aircraft.UpdateCrewStationAnimation(_playerGunner, delta);
         SyncBombingBayAndDiveBrakeVisuals(delta);
         _fleetContrails?.UpdateAircraft(_sim, _aircraft, _renderOrigin, playerXform);
-        _aircraft.UpdateGroundContact(_ground, _renderOrigin, _sim.State.Position, _sim.GearPosition);
+        using (PerfTrace.Span("ground-contact")) _aircraft.UpdateGroundContact(_ground, _renderOrigin, _sim.State.Position, _sim.GearPosition);
         UpdateStrikeTrucks();
         long storeAllocStart = _allocProbeRecording ? GC.GetAllocatedBytesForCurrentThread() : 0L;
         _storeVisual.Update(
@@ -152,7 +153,7 @@ public partial class Main : Node3D
                 _ground, _renderOrigin, wingman.Sim.State.Position, wingman.Sim.GearPosition);
         }
         SyncLivingWorldAirVisuals((float)delta, relHumidity);
-        _fleetContrails?.EndFrame();
+        using (PerfTrace.Span("contrails")) _fleetContrails?.EndFrame();
 
         _hud.Visible = HudMessagePolicy.ShouldShowLegacyTelemetryText(_hudVisible, _debugHudTextVisible);
         _keyLegend.Visible = _hudVisible
@@ -206,7 +207,7 @@ public partial class Main : Node3D
         double stationCanopyOpen = _cameraMode == CameraMode.Cockpit
             ? _aircraft.CanopyOpenFraction
             : (IsActiveStationOpenSlipstream() ? 1.0 : 0.0);
-        _weatherVisual?.Update(
+        using (PerfTrace.Span("weather")) _weatherVisual?.Update(
             _weatherPreset, _sim, _ground, _heightmap.Meta.Origin, _globeFlight,
             _weatherSessionSeed, _tick * PhysicsDt * _weatherShowRate, delta, _camera,
             inInteriorStation,
@@ -251,6 +252,7 @@ public partial class Main : Node3D
 
     private void UpdateWorldStreamerFocus()
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("streamer-focus");
         if (_sim is null || _lastFocusUpdateTick == _tick)
         {
             return;
@@ -357,6 +359,7 @@ public partial class Main : Node3D
         PerfTrace.LogSlowFrame(delta * 1000.0);
         StreamBudget.BeginFrame();
         PerfTrace.BeginFrame();
+        SlicedTexture.Step();
         if (!_headlessFastForward && _mapEditor is not { IsEditing: true })
         {
             double visualDelta = Math.Clamp(delta, 0.0, 0.1);
@@ -565,6 +568,7 @@ public partial class Main : Node3D
 
     private void TickPerfMonitorsAndBoxes(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("monitors");
 
         // Strike-test shots must be checked every frame, before the 10 Hz HUD early-return.
         if (_strikeShotsDir is not null)
@@ -721,6 +725,7 @@ public partial class Main : Node3D
 
     private void UpdateHudBannersAndScreenshots(double hudDelta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("hud");
         Vector2 viewport = GetViewport().GetVisibleRect().Size;
         _crosshair.Position = new Vector2(viewport.X * 0.5f - 16.0f, viewport.Y * 0.5f - 18.0f);
         _message.Position = new Vector2(viewport.X * 0.5f - 210.0f, viewport.Y * 0.5f + 48.0f);
@@ -807,6 +812,7 @@ public partial class Main : Node3D
 
     private void UpdateFlakAndSearchlightFx(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("flak-fx");
         if (_flakFx is null)
         {
             return;
@@ -993,6 +999,7 @@ public partial class Main : Node3D
 
     private void UpdateAircraftVisibilityFx()
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("visibility-fx");
         if (_aircraftVisibility is null || _sim is null)
         {
             return;

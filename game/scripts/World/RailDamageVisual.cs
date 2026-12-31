@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.World;
@@ -22,7 +24,12 @@ public sealed partial class RailDamageVisual : Node3D
     private const double TrackSegmentLengthM = 10.0;
     private const double TrackVisibleRadiusM = 12000.0;
     private const double TrackPriorityRadiusM = 1500.0;
-    private const double PortalVisibleRadiusM = 75000.0;
+
+    /// <summary>
+    /// The aircraft is at most 11 km from the render origin, so this shows portals to 19 km, where one is
+    /// a pixel wide.
+    /// </summary>
+    private const double PortalVisibleRadiusM = 30000.0;
 
     internal GlobeRender? Globe { get; set; }
     public EntityDestructionFx? DestructionFx { get; set; }
@@ -56,6 +63,13 @@ public sealed partial class RailDamageVisual : Node3D
     private double _lastTrackRadiusM = TrackVisibleRadiusM;
     private bool _hasTrackFocus;
     private bool _portalsBuilt;
+    private Portal[] _portals = [];
+    private Task<Portal[]>? _portalWork;
+    private readonly Dictionary<ulong, double> _cutHeights = new();
+
+    /// <summary>A tunnel mouth: where it is, and the direction of the track into the tunnel.</summary>
+    private readonly record struct Portal(double EastM, double NorthM, double HeightM, float YawRad);
+
     private bool _trackBuilt;
 
     public void Initialize()
@@ -134,6 +148,8 @@ public sealed partial class RailDamageVisual : Node3D
         {
             _lastGraph = graph;
             _portalsBuilt = false;
+            _portals = [];
+            _cutHeights.Clear();
             _trackBuilt = false;
         }
 
@@ -142,8 +158,25 @@ public sealed partial class RailDamageVisual : Node3D
         bool originChanged = origin.Epoch != _lastOriginEpoch;
         if (originChanged || !_portalsBuilt)
         {
-            RebuildPortals(graph, ground, origin);
+            // The known portals move with the origin at once. The new selection asks for the ground height at
+            // hundreds of places, each of which may have to come from disk (16 ms here), so a worker does it.
+            PlacePortals(origin);
+            double east = origin.East, north = origin.North;
+            _portalWork = Task.Run(() => FindPortals(graph, ground, east, north));
             _portalsBuilt = true;
+        }
+        else if (_portalWork is { IsCompleted: true } work)
+        {
+            _portalWork = null;
+            if (work.IsCompletedSuccessfully)
+            {
+                _portals = work.Result;
+                PlacePortals(origin);
+            }
+            else
+            {
+                GD.PushError($"[rail] tunnel portals: {work.Exception?.GetBaseException()}");
+            }
         }
 
         if (originChanged || !_trackBuilt)
@@ -264,12 +297,13 @@ public sealed partial class RailDamageVisual : Node3D
         }
     }
 
-    private void RebuildPortals(RailNetworkGraph graph, IGroundSurface ground, RenderOrigin origin)
+    /// <summary>Collects the tunnel mouths around a point. Reads shared data only; runs on a worker.</summary>
+    private static Portal[] FindPortals(RailNetworkGraph graph, IGroundSurface ground, double east, double north)
     {
-        int written = 0;
-        double maxDistSq = PortalVisibleRadiusM * PortalVisibleRadiusM;
-        GlobeGeodesy.Frame? globeAnchor = Globe is { } g ? g.UnitAt(origin.East, origin.North).Basis : null;
-        for (int i = 0; i < graph.NodeCount && written < MaxPortals; i++)
+        // No portal stands in a river, so the water tiles need not be loaded.
+        ground = (ground as CarvedTerrain)?.UncarvedBase ?? ground;
+        var found = new List<Portal>();
+        for (int i = 0; i < graph.NodeCount && found.Count < MaxPortals; i++)
         {
             ref readonly RailNode node = ref graph.GetNode(i);
             if (node.Kind != RailNodeKind.TunnelPortal)
@@ -277,9 +311,9 @@ public sealed partial class RailDamageVisual : Node3D
                 continue;
             }
 
-            double de = node.EastM - origin.East;
-            double dn = node.NorthM - origin.North;
-            if (de * de + dn * dn > maxDistSq)
+            double de = node.EastM - east;
+            double dn = node.NorthM - north;
+            if (de * de + dn * dn > PortalVisibleRadiusM * PortalVisibleRadiusM)
             {
                 continue;
             }
@@ -301,18 +335,28 @@ public sealed partial class RailDamageVisual : Node3D
                 break;
             }
 
-            double y = ground.HeightAt(node.EastM, node.NorthM);
-            MaritimeVesselRenderer.ComputeLocalFrame(
-                Globe, node.EastM, node.NorthM, y,
-                origin.East, origin.North, globeAnchor,
-                out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
-            Basis basis = ComputeTangentBasis(eastAxis, northAxis, upAxis, yaw);
-            _portalMultiMesh!.SetInstanceTransform(written, new Transform3D(basis, pos));
-            _portalMultiMesh.SetInstanceColor(written, new Color(0.55f, 0.52f, 0.48f));
-            written++;
+            found.Add(new Portal(node.EastM, node.NorthM, ground.HeightAt(node.EastM, node.NorthM), yaw));
         }
 
-        _portalMultiMesh!.VisibleInstanceCount = written;
+        return found.ToArray();
+    }
+
+    private void PlacePortals(RenderOrigin origin)
+    {
+        GlobeGeodesy.Frame? globeAnchor = Globe is { } g ? g.UnitAt(origin.East, origin.North).Basis : null;
+        for (int i = 0; i < _portals.Length; i++)
+        {
+            Portal portal = _portals[i];
+            MaritimeVesselRenderer.ComputeLocalFrame(
+                Globe, portal.EastM, portal.NorthM, portal.HeightM,
+                origin.East, origin.North, globeAnchor,
+                out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
+            Basis basis = ComputeTangentBasis(eastAxis, northAxis, upAxis, portal.YawRad);
+            _portalMultiMesh!.SetInstanceTransform(i, new Transform3D(basis, pos));
+            _portalMultiMesh.SetInstanceColor(i, new Color(0.55f, 0.52f, 0.48f));
+        }
+
+        _portalMultiMesh!.VisibleInstanceCount = _portals.Length;
     }
 
     private void RebuildCuts(RailNetworkGraph graph, RailNetworkState state, IGroundSurface ground, RenderOrigin origin)
@@ -331,8 +375,12 @@ public sealed partial class RailDamageVisual : Node3D
 
             graph.SampleEdge(edgeIdx, cut.DistanceM, out RailEdgeSample sample);
             // Debris lies on the ballast crown; at raw ground height the drawn terrain hides it.
-            double y = new RailBed().HeightAt(ground, sample.EastM, sample.NorthM) + CutDebrisLiftM;
             ulong cutKey = ((ulong)cut.EdgeId << 32) ^ (uint)Math.Round(cut.DistanceM * 2.0);
+            if (!_cutHeights.TryGetValue(cutKey, out double y))
+            {
+                y = new RailBed().HeightAt(ground, sample.EastM, sample.NorthM) + CutDebrisLiftM;
+                _cutHeights[cutKey] = y;
+            }
             if (!IsCutSeen(cutKey))
             {
                 RecordCutSeen(cutKey);

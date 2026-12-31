@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading.Tasks;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
@@ -132,6 +134,56 @@ public partial class Main : Node3D
         {
             PoolPreloadedAircraft(id, built);
         }
+
+        StepAirVisualBuild();
+    }
+
+    private AircraftVisual? _airVisualBuild;
+    private string _airVisualBuildId = "";
+    private int _airVisualBuildStage;
+
+    private bool HasPooledAirVisual(string aircraftId) =>
+        _airVisualPool.TryGetValue(aircraftId, out Stack<(AircraftVisual Visual, DamageSmoke Smoke)>? stack)
+        && stack.Count > 0;
+
+    /// <summary>
+    /// Builds the aircraft for the pending promotion, one stage a frame, and puts it into the pool. All
+    /// stages in one frame took 7 ms even with the meshes in memory.
+    /// </summary>
+    private void StepAirVisualBuild()
+    {
+        long start = Stopwatch.GetTimestamp();
+        if (_airVisualBuild is { } visual)
+        {
+            if (visual.StepStagedBuild(_airVisualBuildStage++))
+            {
+                _airVisualBuild = null;
+                ReleaseAirTrafficVisual(_airVisualBuildId, visual, AttachAirTrafficVisual(visual));
+            }
+        }
+        else if (_airPromotion is { } promotion && !_isHeadlessDisplay && !HasPooledAirVisual(promotion.AircraftId))
+        {
+            visual = new AircraftVisual();
+            bool staged = visual.BeginStagedBuild(promotion.AircraftId, AirTrafficTint(promotion.Plan.Faction));
+            if (staged)
+            {
+                _airVisualBuild = visual;
+                _airVisualBuildId = promotion.AircraftId;
+                _airVisualBuildStage = 0;
+            }
+            else
+            {
+                ReleaseAirTrafficVisual(promotion.AircraftId, visual, AttachAirTrafficVisual(visual));
+            }
+        }
+        else
+        {
+            return;
+        }
+
+        double spent = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        StreamBudget.Consume(spent);
+        PerfTrace.AddAircraftMerge(spent);
     }
 
     /// <summary>Keeps the aircraft that the preload built, for the first promotion of its type.</summary>
@@ -213,6 +265,11 @@ public partial class Main : Node3D
             _airPromotion = null;
             GD.PushError($"[living-world-air] promotion of {promotion.AircraftId} failed: {failure.GetBaseException()}");
             return;
+        }
+
+        if (!_isHeadlessDisplay && !HasPooledAirVisual(promotion.AircraftId))
+        {
+            return; // StepAirVisualBuild still builds it
         }
 
         if (!AreObstaclesReady(promotion) && promotion.ObstacleWaitTicks++ < MaxPromotionObstacleWaitTicks)

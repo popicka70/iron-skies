@@ -2,6 +2,7 @@ using System;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Net;
+using IronSkies.Game.World;
 
 namespace IronSkies.Game.Net;
 
@@ -433,6 +434,7 @@ public sealed partial class NetworkClient : Node
             return;
         }
 
+        using PerfTrace.MainSpan span = PerfTrace.PacketSpan(packet[0]);
         switch (packet[0])
         {
             case NetProtocol.TypeAuthRequest when NetProtocol.TryDecodeAuthRequest(

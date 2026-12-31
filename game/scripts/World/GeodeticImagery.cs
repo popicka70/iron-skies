@@ -11,9 +11,39 @@ namespace IronSkies.Game.World;
 
 internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial material, ShaderMaterial? lowlandMaterial = null) : IDisposable
 {
-    private sealed record Layer(Image Image, Vector4 Rect, int PageCount) : IDisposable
+    /// <summary>
+    /// A finished atlas texture. It is created on the loader thread, because the upload of a
+    /// 30-70 MB atlas from the main thread is one long frame. The owner takes it with <see cref="Take"/>.
+    /// </summary>
+    private sealed class AtlasTexture : IDisposable
     {
-        public void Dispose() => Image.Dispose();
+        private Texture2D? _texture;
+
+        public AtlasTexture(Image image, CancellationToken stop)
+        {
+            Bytes = (long)image.GetWidth() * image.GetHeight() * 16 / 3; // RGBA with mipmaps
+            _texture = SlicedTexture.Create(image, stop);
+        }
+
+        public long Bytes { get; }
+
+        public Texture2D Take()
+        {
+            Texture2D texture = _texture ?? throw new InvalidOperationException("atlas texture already taken");
+            _texture = null;
+            return texture;
+        }
+
+        public void Dispose()
+        {
+            _texture?.Dispose();
+            _texture = null;
+        }
+    }
+
+    private sealed record Layer(AtlasTexture Texture, Vector4 Rect, int PageCount) : IDisposable
+    {
+        public void Dispose() => Texture.Dispose();
     }
 
     private sealed record StagedLayer(Key Center, Layer Layer) : IDisposable
@@ -22,9 +52,9 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
     }
 
     private sealed record DetailAtlas(
-        GeodeticDetailGrid.Corner Corner, Image? Image, Vector4 Rect, int Mask, int PageCount) : IDisposable
+        GeodeticDetailGrid.Corner Corner, AtlasTexture? Texture, Vector4 Rect, int Mask, int PageCount) : IDisposable
     {
-        public void Dispose() => Image?.Dispose();
+        public void Dispose() => Texture?.Dispose();
     }
 
     private sealed class Atlas(Key center, Layer wide, Layer near, DetailAtlas? detail) : IDisposable
@@ -63,7 +93,7 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
     private StagedLayer? _pendingWide, _pendingNear;
     private DetailAtlas? _pendingDetail;
     private int _uploadDeferFrames;
-    private ImageTexture? _wideTexture, _nearTexture, _detailTexture;
+    private Texture2D? _wideTexture, _nearTexture, _detailTexture;
     private int _widePages, _nearPages, _detailPages;
     private long _wideTextureBytes, _nearTextureBytes, _detailTextureBytes;
 
@@ -276,10 +306,7 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
             }
             if (atlas is null)
                 return new DetailAtlas(corner, null, rect, 0, 0);
-            atlas.GenerateMipmaps();
-            var result = new DetailAtlas(corner, atlas, rect, mask, count);
-            atlas = null;
-            return result;
+            return new DetailAtlas(corner, new AtlasTexture(atlas, _stop.Token), rect, mask, count);
         }
         finally
         {
@@ -340,10 +367,7 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
                 atlas.BlitRect(page, rect, new Vector2I(i * pixels, j * pixels));
                 count++;
             }
-            atlas.GenerateMipmaps();
-            var result = new Layer(atlas, new Vector4(west, -north, width, height), count);
-            atlas = null;
-            return result;
+            return new Layer(new AtlasTexture(atlas, _stop.Token), new Vector4(west, -north, width, height), count);
         }
         finally
         {
@@ -398,7 +422,7 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
 
         if (_pendingWide is null && _pendingNear is null
             && _pendingDetail is { } emptyDetail
-            && (emptyDetail.Image is null || emptyDetail.Mask == 0))
+            && (emptyDetail.Texture is null || emptyDetail.Mask == 0))
         {
             _pendingDetail = null;
             using (emptyDetail)
@@ -455,28 +479,32 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
 
     private void ApplyWide(Layer wide)
     {
-        _wideTexture = Upload(_wideTexture, wide.Image);
+        Texture2D? old = _wideTexture;
+        _wideTexture = wide.Texture.Take();
         _widePages = wide.PageCount;
-        _wideTextureBytes = wide.Image.GetDataSize();
+        _wideTextureBytes = wide.Texture.Bytes;
         SetShaderParam("geo_wide_tex", _wideTexture);
         SetShaderParam("geo_wide_rect", wide.Rect);
+        old?.Dispose();
     }
 
     private void ApplyNear(Key center, Layer near)
     {
-        _nearTexture = Upload(_nearTexture, near.Image);
+        Texture2D? old = _nearTexture;
+        _nearTexture = near.Texture.Take();
         _applied = center;
         _nearPages = near.PageCount;
-        _nearTextureBytes = near.Image.GetDataSize();
+        _nearTextureBytes = near.Texture.Bytes;
         SetShaderParam("geo_near_tex", _nearTexture);
         SetShaderParam("geo_near_rect", near.Rect);
+        old?.Dispose();
     }
 
     private void ApplyDetail(DetailAtlas detail, bool log = true)
     {
         _detailApplied = detail.Corner;
         _detailPages = detail.PageCount;
-        if (detail.Image is null || detail.Mask == 0)
+        if (detail.Texture is null || detail.Mask == 0)
         {
             _detailTextureBytes = 0;
             SetShaderParam("geo_detail_enabled", false);
@@ -486,12 +514,14 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
             return;
         }
 
-        _detailTexture = Upload(_detailTexture, detail.Image);
-        _detailTextureBytes = detail.Image.GetDataSize();
+        Texture2D? old = _detailTexture;
+        _detailTexture = detail.Texture.Take();
+        _detailTextureBytes = detail.Texture.Bytes;
         SetShaderParam("geo_detail_tex", _detailTexture);
         SetShaderParam("geo_detail_rect", detail.Rect);
         SetShaderParam("geo_detail_mask", detail.Mask);
         SetShaderParam("geo_detail_enabled", true);
+        old?.Dispose();
         if (log)
             GD.Print($"[geodetic] detail {detail.Corner.EastHalfDeg * 0.5:0.0},{detail.Corner.NorthHalfDeg * 0.5:0.0} {Residency}");
     }
@@ -500,14 +530,6 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
     {
         material.SetShaderParameter(name, value);
         lowlandMaterial?.SetShaderParameter(name, value);
-    }
-
-    private static ImageTexture Upload(ImageTexture? texture, Image image)
-    {
-        if (texture is null)
-            return ImageTexture.CreateFromImage(image);
-        texture.Update(image);
-        return texture;
     }
 
     public void Dispose()

@@ -76,6 +76,7 @@ public partial class Main : Node3D
 
     private void EmitTelemetry(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("telemetry");
         if (!_telemetryEnabled)
         {
             return;

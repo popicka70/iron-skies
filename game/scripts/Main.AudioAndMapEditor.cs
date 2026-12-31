@@ -136,6 +136,7 @@ public partial class Main : Node3D
 
     private void UpdateAudioFromScene(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("audio");
         bool interiorStation = IsInteriorCrewStationMode(_cameraMode) && _audioFlybyCamEnu is null;
         double effectiveCanopyOpen = _cameraMode == CameraMode.Cockpit
             ? _aircraft.CanopyOpenFraction
