@@ -47,20 +47,29 @@ public sealed class MultiAirfieldPlacementTests
     {
         string json = LoadAirfieldsJson();
         AirfieldProfileLibrary profiles = AirfieldProfileLibrary.Load(json);
-        AirfieldCatalog catalog = AirfieldCatalog.Load(json);
+        AirfieldCatalog fullCatalog = AirfieldCatalog.Load(json);
+        AirfieldCatalog catalog = fullCatalog.FilterForTheatre("europe-1944");
         AirfieldPlacementSpec[] resolved = catalog.ResolveAll();
 
-        Assert.True(catalog.Specs.Count >= 950, $"Expected >= 950 airfields, got {catalog.Specs.Count}");
+        Assert.True(catalog.Specs.Count >= 950, $"Expected >= 950 Europe airfields, got {catalog.Specs.Count}");
         Assert.Equal(catalog.Specs.Count, resolved.Length);
 
         var profileCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var profileIds = profiles.Profiles.Select(p => p.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        foreach (AirfieldSpec spec in catalog.Specs)
+        foreach (AirfieldSpec spec in fullCatalog.Specs)
         {
             Assert.Contains(spec.ProfileId, profileIds);
-            Assert.InRange(spec.Latitude, 25.0, 72.0);
-            Assert.InRange(spec.Longitude, -50.0, 50.0);
+            if (AirfieldCatalog.IsPacificRegion(spec.Region))
+            {
+                Assert.InRange(spec.Latitude, -12.0, -5.0);
+                Assert.InRange(spec.Longitude, 154.0, 163.0);
+            }
+            else
+            {
+                Assert.InRange(spec.Latitude, 25.0, 72.0);
+                Assert.InRange(spec.Longitude, -50.0, 50.0);
+            }
             Assert.InRange(spec.HeadingDeg, 0.0, 359.999);
             Assert.InRange(spec.LengthMeters, 600.0, 3200.0);
             Assert.InRange(spec.WidthMeters, 20.0, 120.0);
@@ -68,7 +77,9 @@ public sealed class MultiAirfieldPlacementTests
             profileCounts[spec.ProfileId] = profileCounts.GetValueOrDefault(spec.ProfileId) + 1;
         }
 
-        Assert.Equal(12, profileCounts.Count);
+        Assert.Equal(14, profileCounts.Count);
+        Assert.True(profileCounts["pacific-coral"] >= 8);
+        Assert.True(profileCounts["pacific-psp"] >= 2);
         Assert.True(profileCounts["normandy-alg"] >= 4);
         Assert.True(profileCounts["raf-bomber-class-a"] >= 4);
         Assert.True(profileCounts["luftwaffe-fliegerhorst"] >= 4);
@@ -131,7 +142,7 @@ public sealed class MultiAirfieldPlacementTests
     [Fact]
     public void CatalogProjectionMatchesGlobeGeodesySubMillimetre()
     {
-        AirfieldCatalog catalog = AirfieldCatalog.Load(LoadAirfieldsJson());
+        AirfieldCatalog catalog = AirfieldCatalog.Load(LoadAirfieldsJson()).FilterForTheatre("europe-1944");
         AirfieldPlacementSpec[] resolved = catalog.ResolveAll();
 
         for (int i = 0; i < catalog.Specs.Count; i++)
@@ -171,7 +182,7 @@ public sealed class MultiAirfieldPlacementTests
     [Fact]
     public void StartLocationsMatchAirfieldCatalogRunwaySpawns()
     {
-        AirfieldCatalog catalog = AirfieldCatalog.Load(LoadAirfieldsJson());
+        AirfieldCatalog catalog = AirfieldCatalog.Load(LoadAirfieldsJson()).FilterForTheatre("europe-1944");
         AirfieldPlacementSpec[] resolved = catalog.ResolveAll();
         StartLocationEntry[] starts = LoadStartLocations();
 

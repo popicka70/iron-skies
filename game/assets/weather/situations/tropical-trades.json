@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "tropical-trades",
+  "displayName": "Tropical trade-wind cumulus",
+  "group": "high",
+  "clock": "day",
+  "months": [3, 3, 3, 4, 5, 5, 5, 5, 5, 4, 3, 3],
+  "zones": { "tropical_pacific": 5.0, "*": 0.0 },
+  "windFactor": [0.9, 1.5],
+  "temperatureC": [-1, 2],
+  "freezingLevelM": [2800, 9000],
+  "steps": [
+    {
+      "at": 0.0, "visibilityKm": [28, 46], "turbulence": [0.08, 0.16],
+      "layers": [
+        {"type": "cumulus-humilis", "cover": [0.16, 0.30], "baseM": [550, 780], "depthM": [220, 460]},
+        {"type": "cirrus", "cover": [0.08, 0.24], "baseM": [9500, 11000], "depthM": [600, 1400]}
+      ]
+    },
+    {
+      "at": 0.35, "visibilityKm": [26, 44], "turbulence": [0.14, 0.24],
+      "layers": [
+        {"type": "cumulus-mediocris", "cover": [0.28, 0.48], "baseM": [600, 880], "depthM": [650, 1300]},
+        {"type": "cirrus", "cover": [0.10, 0.28], "baseM": [9500, 11000], "depthM": [600, 1400]}
+      ]
+    },
+    {
+      "at": 0.72, "visibilityKm": [24, 42], "turbulence": [0.18, 0.30],
+      "layers": [
+        {"type": "cumulus-mediocris", "cover": [0.34, 0.56], "baseM": [650, 950], "depthM": [850, 1650]},
+        {"type": "cirrus", "cover": [0.14, 0.32], "baseM": [9500, 11200], "depthM": [700, 1500]}
+      ]
+    },
+    {
+      "at": 1.15, "visibilityKm": [28, 46], "turbulence": [0.10, 0.18],
+      "layers": [
+        {"type": "cumulus-humilis", "cover": [0.18, 0.34], "baseM": [580, 820], "depthM": [240, 480]},
+        {"type": "cirrus", "cover": [0.10, 0.25], "baseM": [9500, 11000], "depthM": [600, 1400]}
+      ]
+    }
+  ]
+}

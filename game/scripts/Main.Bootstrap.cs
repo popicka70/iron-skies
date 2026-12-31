@@ -459,20 +459,28 @@ public partial class Main : Node3D
             && !_milanRoute && !_destructionTest && _replayData is null;
         ctx.StartLocationEligible = startLocationEligible;
 
+        string requiredTheatre = resolvedStart is { RequiredTheatre.Length: > 0 }
+            ? resolvedStart.RequiredTheatre
+            : TheatreCatalog.EuropeId;
         string? requestedTheatre = ReadUserOption("--theatre") ?? _scriptedMission?.Theatre;
+        string fallbackTheatre = LaunchConfig.CurrentTheatre;
+        if (_globe || (startLocationEligible && LaunchConfig.Globe))
+        {
+            fallbackTheatre = TheatreCatalog.SupportsGlobe(fallbackTheatre)
+                ? fallbackTheatre
+                : TheatreCatalog.EuropeId;
+        }
         StartLocationResolver.TheatreSelection theatreSelection =
             StartLocationResolver.SelectTheatre(
                 requestedTheatre,
-                (_globe || (startLocationEligible && LaunchConfig.Globe))
-                    ? TheatreCatalog.EuropeId
-                    : LaunchConfig.CurrentTheatre,
+                fallbackTheatre,
                 startLocationEligible && resolvedStart is { RequiresEurope: true },
-                TheatreCatalog.EuropeId);
+                requiredTheatre);
         _theatreRequest = theatreSelection.Theatre;
 
         StartLocationResolver.GlobeSelection globeSelection =
             StartLocationResolver.SelectGlobeMode(
-                HasUserFlag("--globe"),
+                HasUserFlag("--globe") || TheatreCatalog.IsGlobeNativeTheatre(_theatreRequest),
                 startLocationEligible && LaunchConfig.Globe,
                 _replayData?.Globe is not null,
                 startLocationEligible && resolvedStart is { GlobeOnly: true },
@@ -485,10 +493,10 @@ public partial class Main : Node3D
         {
             GD.Print($"[start] {_startLocationId}: {globeNote}");
         }
-        if (_globe && (_legacyFar || _theatreRequest != TheatreCatalog.EuropeId
-            || !TheatreCatalog.IsInstalled(TheatreCatalog.EuropeId)))
+        if (_globe && (_legacyFar || !TheatreCatalog.SupportsGlobe(_theatreRequest)
+            || !TheatreCatalog.IsInstalled(_theatreRequest)))
         {
-            GD.PushError("--globe requires a European solo sortie without legacy terrain.");
+            GD.PushError($"--globe requires an installed round-Earth theatre (Europe or Solomon Islands) without legacy terrain (got '{_theatreRequest}').");
             _quitAfterInit = true;
             GetTree().Quit(2);
             return false;
@@ -517,19 +525,21 @@ public partial class Main : Node3D
             if (probeCoordinates.Split(',') is not [var lat, var lon] ||
                 !double.TryParse(lat, NumberStyles.Float, CultureInfo.InvariantCulture, out double latitude) ||
                 !double.TryParse(lon, NumberStyles.Float, CultureInfo.InvariantCulture, out double longitude) ||
-                latitude is < 26 or > 71 || longitude is < -50 or > 50 ||
+                latitude is < -80 or > 84 || longitude is < -180 or > 180 ||
                 !double.IsFinite(latitude) || !double.IsFinite(longitude))
             {
-                GD.PushError("--globe-probe-spawn requires a latitude,longitude pair in the Europe datum crop.");
+                GD.PushError("--globe-probe-spawn requires a finite WGS84 latitude,longitude pair.");
                 _quitAfterInit = true;
                 GetTree().Quit(2);
                 return false;
             }
-            var origin = Heightmap.ReadMeta(TheatreCatalog.Directory(TheatreCatalog.EuropeId)).Origin;
-            var p = GlobeGeodesy.Project(GlobeGeodesy.Geodetic.FromDegrees(latitude, longitude));
+            var probeMeta = Heightmap.ReadMeta(TheatreCatalog.Directory(_theatreRequest));
+            var p = GlobeGeodesy.Project(
+                GlobeGeodesy.Geodetic.FromDegrees(latitude, longitude),
+                GlobeGeodesy.ProjectionForCrs(probeMeta.Crs));
             _spawnSet = true;
-            _spawnEast = p.East - origin.Easting;
-            _spawnNorth = p.North - origin.Northing;
+            _spawnEast = p.East - probeMeta.Origin.Easting;
+            _spawnNorth = p.North - probeMeta.Origin.Northing;
         }
 
         return true;
@@ -635,14 +645,14 @@ public partial class Main : Node3D
             _globeHome = navigation.ResolveHome(
                 _ground.HeightAt(homePos.X, homePos.Y), homePos.X, homePos.Y);
         }
-        if (_geodeticSpawn is { } geodetic)
+            if (_geodeticSpawn is { } geodetic)
         {
             try
             {
                 Vec3 source = navigation.ToGrid(geodetic);
-                if (_heightmap.Meta.Crs != "EPSG:32630"
+                if ((_heightmap.Meta.Crs != "EPSG:32630" && _heightmap.Meta.Crs != "EPSG:32757")
                     || Math.Abs(source.X) > _heightmap.HalfExtent || Math.Abs(source.Y) > _heightmap.HalfExtent)
-                    throw new ArgumentOutOfRangeException(nameof(geodetic), "Outside the selected EPSG:32630 theatre.");
+                    throw new ArgumentOutOfRangeException(nameof(geodetic), $"Outside the selected {_heightmap.Meta.Crs} theatre.");
                 _spawnSet = true;
                 _spawnEast = source.X;
                 _spawnNorth = source.Y;

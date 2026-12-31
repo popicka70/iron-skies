@@ -88,7 +88,8 @@ public sealed class MountainLithologyCatalog
     public static MountainLithologyCatalog FromJson(
         string json,
         double originEasting = AirfieldCatalog.DefaultEuropeOriginEasting,
-        double originNorthing = AirfieldCatalog.DefaultEuropeOriginNorthing)
+        double originNorthing = AirfieldCatalog.DefaultEuropeOriginNorthing,
+        string crs = "EPSG:32630")
     {
         using JsonDocument doc = JsonDocument.Parse(json);
         JsonElement root = doc.RootElement;
@@ -100,9 +101,18 @@ public sealed class MountainLithologyCatalog
         if (!root.TryGetProperty("zones", out JsonElement zonesEl) || zonesEl.ValueKind != JsonValueKind.Array)
             return new MountainLithologyCatalog(Array.Empty<LithologyZone>(), fallback);
 
+        string targetCrs = string.IsNullOrWhiteSpace(crs) ? "EPSG:32630" : crs.Trim();
         var list = new List<LithologyZone>();
         foreach (JsonElement z in zonesEl.EnumerateArray())
         {
+            string zoneCrs = z.TryGetProperty("crs", out JsonElement crsEl) && crsEl.ValueKind == JsonValueKind.String
+                ? (crsEl.GetString() ?? "EPSG:32630").Trim()
+                : "EPSG:32630";
+            if (!string.Equals(zoneCrs, targetCrs, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             string id = z.TryGetProperty("id", out JsonElement idEl) ? idEl.GetString() ?? "zone" : "zone";
             int priority = z.TryGetProperty("priority", out JsonElement prEl) ? prEl.GetInt32() : 5;
             double centerLon = z.TryGetProperty("centerLon", out JsonElement lonEl) ? lonEl.GetDouble() : 0.0;
@@ -118,11 +128,9 @@ public sealed class MountainLithologyCatalog
                 z.TryGetProperty("innerFalloffFraction", out JsonElement inEl) ? inEl.GetDouble() : 0.65,
                 0.05, 0.98);
 
-            AirfieldCatalog.Wgs84Projection.Utm utm = AirfieldCatalog.Wgs84Projection.Project(
-                centerLat * DeterministicMath.DegToRad,
-                centerLon * DeterministicMath.DegToRad);
-            double centerE = utm.East - originEasting;
-            double centerN = utm.North - originNorthing;
+            (double east, double north, _) = AirfieldCatalog.ProjectToCrs(centerLat, centerLon, targetCrs);
+            double centerE = east - originEasting;
+            double centerN = north - originNorthing;
 
             double rotRad = rotDeg * DeterministicMath.DegToRad;
             double cosRot = DeterministicMath.Cos(rotRad);

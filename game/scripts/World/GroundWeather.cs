@@ -88,7 +88,8 @@ internal sealed class GroundWeather(Func<WeatherPreset, ulong, CloudFieldModel> 
         double coldM = clouds || region.SnowCover <= 0.0 ? freezingLevelM - GroundWater.SnowBelowFreezingM : -10_000.0;
         double resolvedLat = double.IsFinite(latitudeDeg)
             ? latitudeDeg
-            : AirfieldCatalog.LocalGridToGeodeticDegrees(observer.X, observer.Y, 0.0, 0.0).LatitudeDeg;
+            : AirfieldCatalog.LocalGridToGeodeticDegreesForCrs(
+                observer.X, observer.Y, 0.0, 0.0, GlobeGeodesy.ActiveProjection.Crs).LatitudeDeg;
         double snowLineM = WorldSurfaceWeatherModel.ClimaticSnowLineMslM(dayOfYear, resolvedLat, freezingLevelM);
         double canopyWinter = WorldSurfaceWeatherModel.CanopyWinterSnowFactor(dayOfYear, resolvedLat);
         var levels = new Vector4(

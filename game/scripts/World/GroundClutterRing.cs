@@ -742,7 +742,8 @@ public sealed partial class GroundClutterRing : Node3D
         if (_globe is not null)
         {
             _globe.SurfaceAt(cellCenterE, cellCenterN, out Vector2 geoUv);
-            isAridNorthAfrica = -geoUv.Y < 35.5f;
+            float latDeg = -geoUv.Y;
+            isAridNorthAfrica = latDeg >= 16.0f && latDeg < 35.5f;
         }
         LandmarkPrecincts? precincts = _structures?.Precincts;
 

@@ -50,6 +50,8 @@ Thumbs.db
 game/assets/terrain/*-1944
 !game/assets/terrain/europe-1944
 !game/assets/terrain/normandy-1944
+game/assets/terrain/*-1942
+!game/assets/terrain/solomons-1942
 
 # Blender backup files
 *.blend1

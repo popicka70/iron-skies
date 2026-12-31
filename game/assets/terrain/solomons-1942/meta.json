@@ -1,0 +1,38 @@
+{
+  "id": "solomons-1942",
+  "name": "Solomon Islands, 1942",
+  "heightmapFile": "",
+  "width": 10801,
+  "height": 8401,
+  "spacingMeters": 90.0,
+  "halfExtentMeters": 650000.0,
+  "rowOrder": "south-to-north",
+  "crs": "EPSG:32757",
+  "origin": {
+    "easting": 615804.019,
+    "northing": 8957654.151
+  },
+  "boundsWgs84": {
+    "north": -5.0,
+    "south": -12.0,
+    "west": 154.0,
+    "east": 163.0
+  },
+  "heightRangeMeters": [
+    -10.0,
+    2715.0
+  ],
+  "source": [
+    "Copernicus DEM GLO-90",
+    "ESA Sentinel-2 Global Mosaic (2024/Q3)"
+  ],
+  "demSource": "copernicus-glo90",
+  "generatedBy": "tools/build_globe_terrain.py",
+  "orthoFile": "",
+  "orthoSize": 0,
+  "orthoResolutionMeters": 0.0,
+  "orthoRowOrder": "north-to-south",
+  "landcoverFile": "",
+  "landcoverSize": 0,
+  "waterMaskFile": ""
+}

@@ -242,6 +242,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--quarter", default=QUARTER)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--quality", type=int, default=88)
+    parser.add_argument("--geo-dir", type=Path, default=None,
+                        help="geodetic DEM directory containing h75/ for land filtering (defaults to europe-geodetic-1944)")
     parser.add_argument("--include-sea", action="store_true",
                         help="do not skip ocean-only cells")
     parser.add_argument("--refresh", action="store_true")
@@ -250,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
 
     w, s, e, n = args.bounds
     all_cells = half_deg_cells(w, s, e, n)
-    geo_dir = TERRAIN_ROOT / "europe-geodetic-1944"
+    geo_dir = args.geo_dir if args.geo_dir is not None else (TERRAIN_ROOT / "europe-geodetic-1944")
     if not geo_dir.is_dir() or args.include_sea:
         geo_dir = None
     cells = [c for c in all_cells if cell_has_land(c[0], c[1], geo_dir)]

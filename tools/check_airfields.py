@@ -257,13 +257,20 @@ def validate_catalog(
         runways = _runways_for(entry)
         if not (1 <= len(runways) <= 3):
             errors.append(f"Airfield '{aid}' runway count {len(runways)} outside [1, 3].")
+        region = str(entry.get("region", "")).strip().lower()
+        is_solomons = region == "solomons"
         for r_idx, rwy in enumerate(runways):
             lat = float(rwy.get("lat", float("nan")))
             lon = float(rwy.get("lon", float("nan")))
             hdg = float(rwy.get("headingDeg", float("nan")))
             rl = float(rwy.get("lengthMeters", entry.get("lengthMeters", 1200.0)))
             rw = float(rwy.get("widthMeters", entry.get("widthMeters", 44.0)))
-            if not (25.0 <= lat <= 72.0 and -50.0 <= lon <= 50.0):
+            in_bounds = (
+                (-15.0 <= lat <= 0.0 and 150.0 <= lon <= 168.0)
+                if is_solomons
+                else (25.0 <= lat <= 72.0 and -50.0 <= lon <= 50.0)
+            )
+            if not in_bounds:
                 errors.append(f"Airfield '{aid}' rwy[{r_idx}] out of map bounds ({lat}, {lon}).")
             if not (0.0 <= hdg < 360.0):
                 errors.append(f"Airfield '{aid}' rwy[{r_idx}] headingDeg={hdg} outside [0, 360).")
@@ -339,6 +346,8 @@ def validate_catalog(
             water_mask = WaterMask.load(water_mask_path)
             flagged_water = 0
             for entry in airfields:
+                if str(entry.get("region", "")).strip().lower() == "solomons":
+                    continue
                 for r_idx, rwy in enumerate(_runways_for(entry)):
                     e, n = wgs84_to_utm30n_local(float(rwy["lat"]), float(rwy["lon"]))
                     if water_mask.covers(e, n) and water_mask.class_at(e, n) == WaterClass.WATER:
@@ -375,6 +384,8 @@ def validate_catalog(
 
                 sampled = 0
                 for entry in airfields:
+                    if str(entry.get("region", "")).strip().lower() == "solomons":
+                        continue
                     for r_idx, rwy in enumerate(_runways_for(entry)):
                         e_c, n_c = wgs84_to_utm30n_local(float(rwy["lat"]), float(rwy["lon"]))
                         rl = float(rwy.get("lengthMeters", entry.get("lengthMeters", 1200.0)))

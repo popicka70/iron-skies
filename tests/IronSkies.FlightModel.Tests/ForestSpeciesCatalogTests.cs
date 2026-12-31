@@ -9,7 +9,7 @@ public sealed class ForestSpeciesCatalogTests
     [Fact]
     public void AllElevenSpeciesHaveValidProfilesAndVariants()
     {
-        Assert.Equal(11, ForestSpeciesCatalog.TotalSpeciesCount);
+        Assert.Equal(15, ForestSpeciesCatalog.TotalSpeciesCount);
         Assert.Equal(10, ForestSpeciesCatalog.ForestSpeciesCount);
         Assert.Equal(3, ForestSpeciesCatalog.CrownVariantCount);
 
@@ -19,10 +19,20 @@ public sealed class ForestSpeciesCatalogTests
             ref readonly ForestSpeciesProfile p = ref ForestSpeciesCatalog.GetProfile(i);
             Assert.Equal(i, p.Index);
             Assert.True(ids.Add(p.Id), $"Duplicate species id {p.Id}");
-            Assert.NotEqual(p.IsDeciduous, p.IsConifer);
-            Assert.InRange(p.HeightMeters, 8.0, 36.0);
-            Assert.InRange(p.CrownWidthMeters, 3.5, 18.0);
-            Assert.InRange(p.TrunkFraction, 0.10, 0.55);
+            if (!ForestSpeciesCatalog.IsTropicalSpecies(i))
+            {
+                Assert.NotEqual(p.IsDeciduous, p.IsConifer);
+                Assert.InRange(p.CrownWidthMeters, 3.5, 18.0);
+                Assert.InRange(p.TrunkFraction, 0.10, 0.55);
+            }
+            else
+            {
+                Assert.False(p.IsDeciduous);
+                Assert.False(p.IsConifer);
+                Assert.InRange(p.CrownWidthMeters, 8.0, 24.0);
+                Assert.InRange(p.TrunkFraction, 0.15, 0.85);
+            }
+            Assert.InRange(p.HeightMeters, 8.0, 40.0);
             Assert.InRange(ForestSpeciesCatalog.EncodeShaderHeight(p.HeightMeters), 0.05, 1.0);
         }
 

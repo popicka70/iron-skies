@@ -776,9 +776,9 @@ public sealed partial class Launcher : Control
             return;
         }
 
-        if (location.RequiresEurope)
+        if (location.RequiredTheatre.Length > 0)
         {
-            GameSettings.Theatre = TheatreCatalog.EuropeId;
+            GameSettings.Theatre = location.RequiredTheatre;
         }
 
         _selectedStartId = location.Id;
@@ -792,7 +792,15 @@ public sealed partial class Launcher : Control
         LaunchConfig.StartLocation = location.Id;
         LaunchConfig.Weather = _selectedWeather;
         LaunchConfig.WeatherChosen = true;
-        LaunchConfig.TimeOfDayUtcHours = _selectedTimeOfDayHours;
+        double? launchTimeUtc = _selectedTimeOfDayHours;
+        if (launchTimeUtc.HasValue
+            && string.Equals(location.RequiredTheatre, TheatreCatalog.SolomonsId, StringComparison.OrdinalIgnoreCase))
+        {
+            double utc = (launchTimeUtc.Value - 11.0) % 24.0;
+            if (utc < 0.0) utc += 24.0;
+            launchTimeUtc = utc;
+        }
+        LaunchConfig.TimeOfDayUtcHours = launchTimeUtc;
         LaunchConfig.MissionDate = _selectedMissionDate;
         LaunchConfig.Bandits = mapEditor ? 0 : _selectedBandits;
         LaunchConfig.Allies = mapEditor ? 0 : _selectedAllies;

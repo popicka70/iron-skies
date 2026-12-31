@@ -24,7 +24,7 @@ public sealed class WeatherGeneratorTests
     [Fact]
     public void TheSetHasTwentyFourSituations_EachPossibleInAMonthThatItNames()
     {
-        Assert.Equal(24, Generator.Situations.Count);
+        Assert.Equal(28, Generator.Situations.Count);
         foreach (WeatherSituation s in Generator.Situations)
         {
             bool found = false;

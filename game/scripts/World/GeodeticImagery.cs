@@ -107,12 +107,20 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
 
     private static string? ResolveDetailDirectory(string terrainDirectory)
     {
-        string[] candidates =
-        {
-            "user://terrain/europe-geodetic-detail-1944/rgb3600",
-            "res://assets/terrain/europe-geodetic-detail-1944/rgb3600",
-            $"{terrainDirectory}/rgb3600",
-        };
+        bool isSolomons = terrainDirectory.Contains("solomons", StringComparison.OrdinalIgnoreCase);
+        string[] candidates = isSolomons
+            ? new[]
+            {
+                "user://terrain/solomons-geodetic-detail-1942/rgb3600",
+                "res://assets/terrain/solomons-geodetic-detail-1942/rgb3600",
+                $"{terrainDirectory}/rgb3600",
+            }
+            : new[]
+            {
+                "user://terrain/europe-geodetic-detail-1944/rgb3600",
+                "res://assets/terrain/europe-geodetic-detail-1944/rgb3600",
+                $"{terrainDirectory}/rgb3600",
+            };
         foreach (string dir in candidates)
         {
             if (DirAccess.DirExistsAbsolute(dir))

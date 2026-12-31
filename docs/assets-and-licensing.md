@@ -447,6 +447,12 @@ The crop is 1,199,683 bytes gzip-compressed, SHA-256
 `8f9e8d8ffefaf67e6d7f9a18bb9ffb0e4f509c0c150a7cc09881021cc4e7f674`).
 Rebuild with `python3 tools/build_globe_geoid.py /path/to/us_nga_egm08_25.tif`.
 
+`game/assets/geodesy/egm2008-solomons.gz` is cropped from the same public-domain
+NGA EGM2008 2.5′ grid covering `[150°–166° E, 15°–2° S]` (387 × 315 grid, 84,944 bytes
+gzip-compressed, SHA-256 `e003d0223d2c82eba62635b2b4649b95f652d406e539d99099ed75a6ba6ce615`,
+uncompressed encoded payload `3b189c5ae6969fb9f34e55509a93e9a9813a651b064195be287a0f2d73ca62da`).
+Rebuild with `python3 tools/build_globe_geoid.py /path/to/us_nga_egm08_25.tif --theatre solomons-1942`.
+
 Point-registered (TIFF pixel centres), 2,403 columns west to east and 1,131 rows
 north to south at 1/24°; first sample at 72°02′30″ N, 50°02′30″ W. This covers
 the Europe theatre bounds plus one node on every side. Each row starts with
