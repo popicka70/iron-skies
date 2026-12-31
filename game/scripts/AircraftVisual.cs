@@ -48,7 +48,7 @@ public sealed partial class AircraftVisual : Node3D
         "halifax-b3", "he111-h16", "hs129", "hurricane-mk2b", "il2m3", "il4", "ju52-3m", "ju87d", "ju88-a4", "la5fn", "la7", "lancaster-b1",
         "mosquito-fb6", "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "pe2", "po2", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
         "tempest-v", "tu2", "typhoon-1b", "wellington-bx", "yak1", "yak3", "yak9", "i16",
-        "fokker-dr1", "albatros-dva",
+        "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel",
     };
 
     public static bool UsesShowcasePropBlur(string aircraftId) =>
@@ -74,7 +74,7 @@ public sealed partial class AircraftVisual : Node3D
         "halifax-b3", "he111-h16", "hs129", "hurricane-mk2b", "il2m3", "il4", "ju52-3m", "ju87d", "ju88-a4", "la5fn", "la7", "lancaster-b1", "me262-a1a",
         "mosquito-fb6", "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "pe2", "po2", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
         "tempest-v", "tu2", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a", "yak1", "yak3", "yak9", "i16",
-        "fokker-dr1", "albatros-dva",
+        "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel",
     };
 
     // Fleet-wide pilot-eye and panel life (engine-RPM vibration calibrated per airframe
@@ -86,7 +86,7 @@ public sealed partial class AircraftVisual : Node3D
         "halifax-b3", "he111-h16", "hs129", "hurricane-mk2b", "il2m3", "il4", "ju52-3m", "ju87d", "ju88-a4", "la5fn", "la7", "lancaster-b1", "me262-a1a",
         "mosquito-fb6", "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "pe2", "po2", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
         "tempest-v", "tu2", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a", "yak1", "yak3", "yak9", "i16",
-        "fokker-dr1", "albatros-dva",
+        "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel",
     };
 
     public static bool UsesShowcaseCockpitLife(string aircraftId) =>
@@ -121,7 +121,7 @@ public sealed partial class AircraftVisual : Node3D
         "halifax-b3", "he111-h16", "hs129", "hurricane-mk2b", "il2m3", "il4", "ju52-3m", "ju87d", "ju88-a4", "la5fn", "la7", "lancaster-b1", "me262-a1a",
         "mosquito-fb6", "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "pe2", "po2", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
         "tempest-v", "tu2", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a", "yak1", "yak3", "yak9", "i16",
-        "fokker-dr1", "albatros-dva",
+        "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel",
     };
 
     public static bool UsesShowcaseCombatFx(string aircraftId) =>

@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-30
+updated: 2026-12-31
 covers:
   - "art/aircraft/**"
   - "tools/blueprint_score.py"
@@ -32,6 +32,7 @@ related_adrs:
   - "0015"
   - "0030"
   - "0067"
+  - "0072"
 related_specs:
   - "0006"
   - "0011"
@@ -41,6 +42,9 @@ related_specs:
   - "0138"
   - "0140"
   - "0154"
+  - "0175"
+  - "0176"
+  - "0177"
 ---
 
 # Aircraft Geometry, Paint & Review Pipeline
@@ -93,6 +97,7 @@ Compact L2 guide for aircraft lofting, paint schemes, LODs, and gallery snapshot
 - **Radiators and control surfaces:** `RadiatorSpec.RightHinge` mirrors dihedralled port radiator axes onto `RadiatorFlapR` (all 3 Bf 109 variants use zero-pivot `RadiatorFlapL/R`). `FleetExteriorKinematicsModel.BuildProfile` requires explicit non-nullable `flapLeft` and `flapMaxDeg` (no silent world `+X` fallback): hinge circular-nose `hinged_surface.py` flaps at nose center (NC) and flat-cut wedge / split flaps at the leading edge (LE) so sharp top-front corners never poke above the upper wing skin. `tools/check_flap_kinematics.py` (`tests/python/test_flap_kinematics.py`) gates all 47 aircraft across LOD0–2 (axis error, detachment, upper-wing poke-through, sign, symmetry), and `tools/blender/audit_control_surfaces.py` checks `--surface Aileron`, `Elevator`, and `Flap`.
 - **Split-flap cavity clearance & cut-down rear fuselage cross-sections (`spitfire-mk9`, `spitfire-mk14`, `p47d-25`, 2026-12-30):** Never build split-flap backing (`FlapBack`), bay ceilings, or ribs by copying the lower flap skin with a fixed `+Z` offset or flat box primitives — inside a tapering trailing-edge wedge they slice through `WingFlapUpper` and expose internal structure in cockpit view. Sample both `WingFlapUpper` and `FlapOuter` BVHs at every span/chord station and clamp `FlapBack`, `FlapBayCeiling`, `FlapBaySpar`, and closed tapered ribs strictly inside the cavity (`>= 5 mm` below `WingFlapUpper`, `>= 1 mm` above `FlapOuter`), then re-orient open sheets after `mesh_object()` normal recalculation. When cutting a bubble-top rear fuselage down from a razorback donor hull, radially project upper hull vertices (`z > z_mid(y)`) onto the full-beam upper semi-ellipse `(rx(y), z_spine(y) - z_mid(y))` (both before and after Subsurf/Decimate) rather than clamping `Z` inside a narrower shoulder width, which leaves twin razorback shoulder ears and a raised dorsal bump.
 - **Modular 3-layer livery system (`ADR-0073` / `Spec 0178`, Bf 109 family template):** Exterior paint decouples into three independently selectable layers — unmarked `2048²` BC7 base camouflages (`game/assets/aircraft/<id>/camo/*.png`, built from cached 4K bake buffers by `tools/textures/build_bf109_camos.py`), fleet-shared `1024²` 2×2 RGBA national markings atlases (`game/assets/liveries/markings/*.png` via `tools/textures/build_livery_markings.py`; Q3 fin quadrant stays 100% transparent where tail emblems are prohibited, guarded by `tests/python/test_livery_assets.py`), and deterministic C# runtime-rasterized port/starboard/fin immatriculation strips (`AircraftLiveryGlyphRasterizer`, non-mirrored left-to-right on both sides). All layers compose live in `airframe_pbr_core.gdshaderinc` using rest-pose `v_local_pos`/`v_local_n` (inheriting moving control surfaces, LOD0–2, panel lines, AO, wetness, and battle damage without touching GLBs), persist per aircraft under `[livery]` in `GameSettings`, sync online via `NetProtocol.TypePlayerLivery = 59`, and opt an aircraft in solely by adding `camo/*.png` + `livery.json`. Remember to register new `livery.json` / `camo/LICENSE` patterns in `tools/gen_export_presets.py` and keep BC7 + mipmaps on `camo/*.png.import` and `markings/*.png.import`.
+- **WW1 rotary/biplane/triplane & open-cockpit pipeline (`ADR-0072` / Specs `0175–0177`, 52 flyable aircraft):** Shared kits `tools/blender/ww1_{builder,skin,cockpit}_common.py` adapt verified CC0 `mgg8` donors (`fokker-dr1`, `albatros-dva`, `nieuport-17`, `sopwith-triplane`, `sopwith-camel`). Key invariants: (1) use `weld_dist=0.0001` on tightly-gapped multi-wing donors (`sopwith-triplane` 6 ailerons via `AileronMidL/R` in `AircraftVisual.ControlRigs.cs`, `sopwith-camel` 4 ailerons) so hinge gaps do not weld shut; (2) classify welded `PaletteMaterial001` islands with a small tolerance (`tol=3`) plus spatial guards (`ctr.z > 0.35` on guns so tyres never match) so `±2` UV-sampling drift never dumps rotary blocks or decals into `wires_horns`; (3) parent entire 9-cylinder rotary blocks to `Propeller` so cylinders spin with the prop, and route donor solid-capped Aldis tubes into exterior-only `CanopyFrameLegacy` so hero cockpits keep clear sightlines; (4) set open-cockpit `tub_z_floor` strictly above the lower wing's top `Z`, scale seat backrests on shallow tubs (`tub_h < 0.70`), keep canted gauge barrels offset forward (`y_pan(gz) - gr * panel_cant - 0.0025`) and the leather coaming horseshoe open-fronted; (5) distinguish taildragger vs tricycle via `!leg.IsMainLeg` (never `!leg.Braked`, since WW1 mains are brakeless); and (6) keep canonical cruise rigging calibrated at `2000 m, 0.80 * Vmax` (`wingWashInDiffDeg` in `(0.05, 0.25)`), using `AircraftEra.Ww1` airborne spawn scaling (`0.70 * vEstMax`) and rotary castor-oil depletion threshold (`< 0.15`).
 
 ## Key Entry Points
 

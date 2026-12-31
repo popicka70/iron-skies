@@ -59,6 +59,9 @@ AIRCRAFT = (
     "po2",
     "fokker-dr1",
     "albatros-dva",
+    "nieuport-17",
+    "sopwith-triplane",
+    "sopwith-camel",
 )
 
 

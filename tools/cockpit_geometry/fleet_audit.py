@@ -30,7 +30,10 @@ from cockpit_geometry.checks import GLAZING_NODE_PATTERNS  # noqa: E402
 from cockpit_geometry.config import load_config  # noqa: E402
 from cockpit_geometry.layout import KEYS as LAYOUT_KEYS, OTHER_KEYS as LAYOUT_OTHER_KEYS  # noqa: E402
 
-OPEN_COCKPIT_SEE_THROUGH_EXEMPT = frozenset({"i16", "po2", "fokker-dr1", "albatros-dva"})
+OPEN_COCKPIT_SEE_THROUGH_EXEMPT = frozenset({
+    "i16", "po2", "fokker-dr1", "albatros-dva",
+    "nieuport-17", "sopwith-triplane", "sopwith-camel",
+})
 
 
 def _matches(name: str, patterns: list[str] | tuple[str, ...]) -> bool:

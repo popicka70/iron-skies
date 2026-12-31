@@ -1,0 +1,42 @@
+Iron Skies Nieuport 17 C.1 (Aéronautique Militaire, Spring 1917) model and textures
+====================================================================================
+
+Combined provenance notice (CC0 1.0 adapted mesh + Protected ADR-0015 textures, details & hero cockpit):
+--------------------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC0 1.0):
+   The 3D exterior base airframe geometry in `nieuport-17_lod0.glb`, `nieuport-17_lod1.glb`,
+   `nieuport-17_lod2.glb`, and `art/aircraft/nieuport-17/nieuport-17.blend` is adapted from:
+
+     "Nieuport 17 — N2474" (`nieuport_17__n2474.glb`) by mgg8 ("airmuseums")
+     Source: Sketchfab `e70b60ca158142c18ad16be8059956d4` (`https://airmuseums.co.uk/hangar/nieuport-17`)
+     SHA-256 (source GLB): `226b5f41d6a5d21a`
+     Licence: Creative Commons Zero v1.0 Universal (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/)
+
+   Modifications made by Iron Skies (`tools/blender/build_nieuport17.py`,
+   `tools/blender/ww1_builder_common.py`):
+   stripped 100% of third-party materials, embedded textures, UVs, and all floating 3D
+   French roundel and serial-number decal polygons; levelled -15.90 deg about X into the
+   Iron Skies Blender frame (+Y nose, +X starboard, +Z up, origin at CoG, 8.153 m span x
+   5.843 m length); added original procedural 3-panel WW1 open-cockpit aero windscreen;
+   split `FuselageFront`/`FuselageCenter`/`FuselageRear`, tapered upper `AileronL/R`,
+   split `ElevatorL/R`, finless balanced `Rudder`, spinning 9-cylinder Le Rhône 9J rotary
+   crankcase + cylinders + 2-blade wooden `Propeller`, fixed V-strut `GearMainL/R`/
+   `GearOleoL/R`/`GearWheelL/R` & ash tail skid `GearTail`, decimated to LOD0/LOD1/LOD2,
+   and repacked into a single unified 4K UV atlas.
+
+2. Original procedural PBR textures, skin builder & impostor (Protected — ADR-0015):
+   `nieuport-17_paint_albedo.png`, `nieuport-17_camo_normal.png`, `nieuport-17_camo_orm.png`,
+   `nieuport-17_camo_ao.png`, `imposter.png`, `tools/blender/build_nieuport17.py`,
+   `tools/blender/build_nieuport17_skin.py`, `tools/blender/ww1_builder_common.py`, and
+   `tools/blender/ww1_skin_common.py` are 100% original Iron Skies assets and are
+   **Protected** (all rights reserved; see `LICENSE-ASSETS.md` per ADR-0015).
+   Skin depicts French Aéronautique Militaire (Spring 1917): aluminum-doped silver linen
+   fabric with rib scalloping, brushed sheet-aluminum nose cowling, French tricolor
+   blue-white-red wing cocardes and rudder stripes, varnished spruce V-struts, and Le
+   Rhône rotary castor-oil belly weathering.
+
+3. Hero Open Cockpit (Protected — ADR-0015):
+   `nieuport-17_cockpit.glb`, `art/aircraft/nieuport-17/cockpit_geometry.toml`,
+   `tools/blender/build_nieuport17_cockpit.py`, and `tools/blender/ww1_cockpit_common.py`
+   are **Protected** (all rights reserved; see `LICENSE-ASSETS.md` per ADR-0015).

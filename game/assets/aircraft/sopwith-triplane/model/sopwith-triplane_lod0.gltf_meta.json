@@ -1,0 +1,92 @@
+{
+  "id": "sopwith-triplane",
+  "source": "sopwith-triplane_lod0.glb",
+  "bounds": {
+    "min": [
+      -4.0411,
+      -4.2308,
+      -1.5529
+    ],
+    "max": [
+      4.0411,
+      1.5308,
+      1.7353
+    ],
+    "size": [
+      8.0822,
+      5.7616,
+      3.2882
+    ]
+  },
+  "expected_span_m": 8.082,
+  "expected_length_m": 5.752,
+  "triangles": 40439,
+  "objects": 36,
+  "meshes": 24,
+  "materials": [
+    "airframe",
+    "brass_frame",
+    "cockpit_dark",
+    "copper_pipe",
+    "cowl_inner",
+    "dark_metal",
+    "glass",
+    "gun_metal",
+    "leather",
+    "metal_hub",
+    "prop_wood",
+    "rigging_wire",
+    "rotary_crankcase",
+    "rotary_steel",
+    "tyre",
+    "wheel_pc10",
+    "wood_skid",
+    "wood_strut"
+  ],
+  "images": [
+    "sopwith-triplane_camo_ao-sopwith-triplane_camo_orm",
+    "sopwith-triplane_camo_normal",
+    "sopwith-triplane_paint_albedo"
+  ],
+  "nodes": [
+    "AileronL",
+    "AileronLowerL",
+    "AileronLowerR",
+    "AileronMidL",
+    "AileronMidR",
+    "AileronR",
+    "Canopy",
+    "CanopyFrameLegacy",
+    "ClergetRotaryBlock",
+    "CockpitFallbackMesh",
+    "CockpitInterior",
+    "DamageSmokeAnchor",
+    "ElevatorL",
+    "ElevatorR",
+    "ExteriorHardware",
+    "ExteriorStatic",
+    "FlapL",
+    "FlapR",
+    "FuselageCenter",
+    "FuselageFront",
+    "FuselageRear",
+    "GearMainL",
+    "GearMainR",
+    "GearOleoL",
+    "GearOleoR",
+    "GearStrutsL",
+    "GearStrutsR",
+    "GearTail",
+    "GearTailSkid",
+    "GearTyreHubL",
+    "GearTyreHubR",
+    "GearWheelL",
+    "GearWheelR",
+    "PropBlades",
+    "Propeller",
+    "Rudder"
+  ],
+  "missing_contract_nodes": [],
+  "warnings": [],
+  "failures": []
+}

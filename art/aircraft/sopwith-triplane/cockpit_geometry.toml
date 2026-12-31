@@ -1,0 +1,68 @@
+aircraft = "sopwith-triplane"
+
+[exterior]
+canopy_objects = ["Canopy"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy"]
+
+[glazing]
+objects = ["HoodPane*", "ArmourPane*"]
+mount_pairs = [["HoodPane*", "ArmourPane*"]]
+
+[frames]
+objects = ["Windscreen *"]
+materials = ["*Frame*"]
+excluded_objects = ["CabinShadow*"]
+
+[floating]
+detail_objects = ["*rivet*", "*Screw*", "*screw*", "*stitch*", "*ferrule*", "Needle*", "*glass*", "* label*", "Power", "Ignition", "Limits", "Pointer boss", "Lubber index"]
+whitelist = { "ReflectorPane*" = "WW1 scout with physical 3D ring-and-bead sight: hidden eye-line reference quad aft of center windscreen (hidden at runtime in FighterCockpit.cs)", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }
+
+[skin]
+intrusion_objects = ["ExteriorStatic"]
+intrusion_box = { min_m = [-0.298, -0.780, -0.116], max_m = [0.298, 0.020, 0.735] }
+penetration_exceptions = { "ReflectorPane*" = "WW1 scout with physical 3D ring-and-bead sight: hidden eye-line reference quad", "CabinShadow*" = "non-visible shadow proxy" }
+
+[pilot]
+open_cockpit = true
+eye_m = [0.0, -0.520, 0.675]
+windscreen_bow_z_m = 0.735
+reflector_objects = ["ReflectorPane"]
+frame_materials = ["*Frame*"]
+panel_materials = ["*CockpitPanelFace*"]
+
+[controls]
+column_objects = ["ControlColumn"]
+require_control_column = true
+
+[see_through]
+deck_objects = ["Forward plywood coaming deck"]
+
+[bar_ends]
+gate = true
+bars = ["Windscreen *"]
+
+# Measured open-cockpit stations of the Sopwith Triplane (Clerget 9B 130 hp, Spec 0177)
+# in the model frame (+X starboard, +Y nose, +Z up, metres).
+# Historical sources: RNAS Martlesham Heath trials (N500/N5420, 1916-1917);
+# RAF Museum Hendon Sopwith Triplane N5912 cockpit survey (Public Domain).
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, y_mid = [-0.520, 0.045], z_mid = [0.675, 0.030], source = "RAF Museum N5912" },
+  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [-0.201, 0.025], y_mid = [-0.125, 0.030], z_mid = [0.408, 0.025], source = "RAF Museum N5912" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [-0.106, 0.025], y_mid = [-0.116, 0.030], z_mid = [0.428, 0.025], source = "RAF Museum N5912" },
+  { name = "Turn dial", objects = ["Turn dial"], x_mid = [0.000, 0.020], y_mid = [-0.116, 0.030], z_mid = [0.428, 0.025], source = "RAF Museum N5912" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [0.106, 0.025], y_mid = [-0.116, 0.030], z_mid = [0.428, 0.025], source = "RAF Museum N5912" },
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [0.201, 0.025], y_mid = [-0.125, 0.030], z_mid = [0.408, 0.025], source = "RAF Museum N5912" },
+  { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [-0.201, 0.025], y_mid = [-0.157, 0.030], z_mid = [0.333, 0.025], source = "RAF Museum N5912" },
+  { name = "Boost dial", objects = ["Boost dial"], x_mid = [-0.106, 0.025], y_mid = [-0.157, 0.030], z_mid = [0.333, 0.025], source = "RAF Museum N5912" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [0.000, 0.020], y_mid = [-0.157, 0.030], z_mid = [0.333, 0.025], source = "RAF Museum N5912" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.106, 0.025], y_mid = [-0.157, 0.030], z_mid = [0.333, 0.025], source = "RAF Museum N5912" },
+  { name = "Coolant dial", objects = ["Coolant dial"], x_mid = [0.201, 0.025], y_mid = [-0.157, 0.030], z_mid = [0.333, 0.025], source = "RAF Museum N5912" },
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.106, 0.025], y_mid = [-0.189, 0.030], z_mid = [0.254, 0.025], source = "RAF Museum N5912" },
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [0.106, 0.025], y_mid = [-0.189, 0.030], z_mid = [0.254, 0.025], source = "RAF Museum N5912" },
+  { name = "main instrument panel", objects = ["Instrument panel face"], x_size = [0.546, 0.040], y_mid = [-0.130, 0.035], z_max = [0.495, 0.025], z_min = [0.215, 0.025], source = "RAF Museum N5912" },
+  { name = "front center windscreen", objects = ["ArmourPane"], x_size = [0.236, 0.025], y_min = [-0.127, 0.030], y_max = [-0.032, 0.030], z_min = [0.515, 0.025], z_max = [0.735, 0.025], source = "RAF Museum N5912" },
+  { name = "spruce floorboards", objects = ["Spruce floor deck"], z_min = [-0.106, 0.040], source = "RAF Museum N5912" },
+  { name = "pilot seat pan", objects = ["Seat pan"], y_mid = [-0.600, 0.050], z_min = [0.018, 0.045], source = "RAF Museum N5912" },
+  { name = "port throttle quadrant", objects = ["Port throttle quadrant assembly"], x_mid = [-0.245, 0.040], y_mid = [-0.340, 0.050], z_mid = [0.215, 0.040], source = "RAF Museum N5912" },
+]

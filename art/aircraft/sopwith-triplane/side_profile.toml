@@ -1,0 +1,79 @@
+# Side outline of the Sopwith Triplane (Spec 0177) in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (public domain; measure-only): RNAS / Martlesham Heath official trials (N500/N5420) & RAF Museum Hendon N5912 drawings (Public Domain): 8.08 m equal span, 5.75 m length, three narrow-chord wings with single broad interplane struts, Clerget 9B cowling, dorsal fin & balanced rudder.
+# Frame: Blender +X starboard, +Y nose, +Z up; prop tip y = +1.521, rudder TE y = -4.231 (5.752 m length, 8.082 m span), thrust z = 0.000.
+
+tolerance_m = 0.03
+
+top = [
+  [1.10, 0.507], [0.75, 1.713], [0.30, 1.668], [-0.90, 0.502], [-1.80, 0.464], [-2.70, 0.425], [-3.40, 0.861], [-3.80, 1.031], [-4.05, 1.018],
+]
+
+bottom = [
+  [1.00, -0.459], [-0.20, -0.408], [-1.10, -0.341], [-2.00, -0.215], [-2.80, -0.105], [-3.40, -0.022], [-3.70, 0.024],
+]
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["Rudder"]
+edge = "rear"
+z = 0.30
+y = -4.139
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 0.75
+y = -4.223
+
+[[level]]
+name = "elevator hinge line"
+node = ["ElevatorL", "ElevatorR"]
+side = "middle"
+window = [-3.95, -3.45]
+z = 0.394
+
+[[level]]
+name = "front windscreen top"
+node = ["Canopy"]
+side = "high"
+window = [-0.25, -0.02]
+z = 0.735
+tolerance_m = 0.025
+
+[[width]]
+name = "cockpit fuselage, half width at y -0.40"
+node = ["FuselageCenter"]
+y = -0.40
+x = 0.347
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -1.80"
+node = ["FuselageRear"]
+y = -1.80
+x = 0.257
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -2.90"
+node = ["FuselageRear"]
+y = -2.90
+x = 0.176
+tolerance_m = 0.025
+
+[[part]]
+name = "main wheel"
+node = ["GearTyreHubL", "GearTyreHubR"]
+at_y = { middle = 0.429 }
+at_z = { low = -1.553 }
+tolerance_m = 0.05
+
+[[part]]
+name = "tail skid"
+node = ["GearTailSkid"]
+at_y = { middle = -3.681 }
+at_z = { low = -0.268 }
+tolerance_m = 0.04

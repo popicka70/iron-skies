@@ -1,0 +1,91 @@
+{
+  "id": "sopwith-camel",
+  "source": "sopwith-camel_lod0.glb",
+  "bounds": {
+    "min": [
+      -4.2688,
+      -4.2072,
+      -1.5623
+    ],
+    "max": [
+      4.2688,
+      1.3673,
+      1.1969
+    ],
+    "size": [
+      8.5375,
+      5.5745,
+      2.7592
+    ]
+  },
+  "expected_span_m": 8.538,
+  "expected_length_m": 5.567,
+  "triangles": 39361,
+  "objects": 34,
+  "meshes": 22,
+  "materials": [
+    "airframe",
+    "brass_frame",
+    "cockpit_dark",
+    "copper_pipe",
+    "cowl_inner",
+    "dark_metal",
+    "glass",
+    "gun_metal",
+    "leather",
+    "metal_hub",
+    "prop_wood",
+    "rigging_wire",
+    "rotary_crankcase",
+    "rotary_steel",
+    "tyre",
+    "varnished_mahogany",
+    "wheel_pc10",
+    "wood_skid",
+    "wood_strut"
+  ],
+  "images": [
+    "sopwith-camel_camo_ao-sopwith-camel_camo_orm",
+    "sopwith-camel_camo_normal",
+    "sopwith-camel_paint_albedo"
+  ],
+  "nodes": [
+    "AileronL",
+    "AileronLowerL",
+    "AileronLowerR",
+    "AileronR",
+    "Canopy",
+    "CanopyFrameLegacy",
+    "ClergetRotaryBlock",
+    "CockpitFallbackMesh",
+    "CockpitInterior",
+    "DamageSmokeAnchor",
+    "ElevatorL",
+    "ElevatorR",
+    "ExteriorHardware",
+    "ExteriorStatic",
+    "FlapL",
+    "FlapR",
+    "FuselageCenter",
+    "FuselageFront",
+    "FuselageRear",
+    "GearMainL",
+    "GearMainR",
+    "GearOleoL",
+    "GearOleoR",
+    "GearStrutsL",
+    "GearStrutsR",
+    "GearTail",
+    "GearTailSkid",
+    "GearTyreHubL",
+    "GearTyreHubR",
+    "GearWheelL",
+    "GearWheelR",
+    "PropBlades",
+    "Propeller",
+    "Rudder"
+  ],
+  "missing_contract_nodes": [],
+  "warnings": [],
+  "failures": []
+}

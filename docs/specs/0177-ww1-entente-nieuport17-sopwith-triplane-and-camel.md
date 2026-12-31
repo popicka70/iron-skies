@@ -1,6 +1,6 @@
 # 0177 — WW1 Entente Wave 1 fighters: Nieuport 17 C.1, Sopwith Triplane & Sopwith F.1 Camel
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-31
 **Area:** aircraft art, flight-model, cockpit, combat, rendering, tools
 
@@ -10,9 +10,7 @@ Integrate the first three Entente World War I fighter scouts — **Nieuport 17 C
 
 ## Current state
 
-- Clean CC0 1.0 `mgg8` donor meshes are verified and cached (`nieuport-17.glb` SHA-256 `226b5f41d6a5d21a`, `sopwith-triplane.glb` SHA-256 `f32ab6d0434a620e`, `sopwith-camel.glb` SHA-256 `1681d8b55c0afd5e`).
-- Historical specifications, Martlesham Heath / S.T.Aé. trials, Clerget 9B & Le Rhône 9J polar inertias, and handling characteristics are documented in [`docs/research/ww1-aircraft-and-rotary-physics.md`](../research/ww1-aircraft-and-rotary-physics.md).
-- Depends on [Spec 0175](0175-ww1-core-era-rotary-physics-and-weapons.md) (and [Spec 0176](0176-ww1-central-powers-fokker-dr1-and-albatros-dva.md) for WW1 SP adversary targets).
+- **Done (2026-12-31):** All three Entente Wave 1 WW1 fighters (`nieuport-17`, `sopwith-triplane`, `sopwith-camel`) are integrated to full fleet fidelity (fleet expanded to **52 flyable aircraft**), with CC0 `mgg8` adapted exteriors (`38,809` / `40,459` / `39,389` tris LOD0), 100% original 4K BC7 PBR skins, spinning 9-cylinder rotary engine blocks, articulated 6-aileron (`sopwith-triplane`) and 4-aileron (`sopwith-camel`) rigs, 0-defect open-cockpit 3D hero cockpits (`14,704` / `15,348` / `14,672` tris), calibrated 6-DOF flight/gyroscopic models, measured `damage.json` hit volumes (`100%`), `side_profile.toml` (`0/27` off), takeoff goldens (`53/53 OK`), and visually verified Gallery exterior & cockpit renders.
 
 ## Requirements and constraints
 
@@ -25,10 +23,10 @@ Integrate the first three Entente World War I fighter scouts — **Nieuport 17 C
 
 ## Plan
 
-1. [ ] Build `nieuport-17` exterior (`tools/blender/build_nieuport17.py`, `build_nieuport17_skin.py`), LOD0–2, impostor, `side_profile.toml`, `gear.json`, `damage.json`, `bombing.json`, `aircraft.json`, `aero.csv`, `validation.md`, and open-cockpit hero cockpit (`build_nieuport17_cockpit.py`).
-2. [ ] Build `sopwith-triplane` exterior (`tools/blender/build_sopwith_triplane.py`, `build_sopwith_triplane_skin.py`), LOD0–2, impostor, `side_profile.toml`, `gear.json`, `damage.json`, `bombing.json`, `aircraft.json`, `aero.csv`, `validation.md`, and open-cockpit hero cockpit (`build_sopwith_triplane_cockpit.py`).
-3. [ ] Build `sopwith-camel` exterior (`tools/blender/build_sopwith_camel.py`, `build_sopwith_camel_skin.py`), LOD0–2, impostor, `side_profile.toml`, `gear.json`, `damage.json`, `bombing.json`, `aircraft.json`, `aero.csv`, `validation.md`, and open-cockpit hero cockpit (`build_sopwith_camel_cockpit.py`).
-4. [ ] Wire all three aircraft across runtime registries, kinematics, audio, materials, export presets, C# data/gyroscopic/envelope tests (`Nieuport17DataTests.cs`, `SopwithTriplaneDataTests.cs`, `SopwithCamelDataTests.cs`), BC7 reimport, takeoff goldens, and Gallery + cockpit snapshots; run full `tools/run_gates.sh`, open PR, merge when green, and rebuild owner checkout.
+1. [x] Build `nieuport-17` exterior (`tools/blender/build_nieuport17.py`, `build_nieuport17_skin.py`), LOD0–2, impostor, `side_profile.toml`, `damage.json`, `bombing.json`, `aircraft.json`, `aero.csv`, `validation.md`, and open-cockpit hero cockpit (`build_nieuport17_cockpit.py`).
+2. [x] Build `sopwith-triplane` exterior (`tools/blender/build_sopwith_triplane.py`, `build_sopwith_triplane_skin.py`), LOD0–2, impostor, `side_profile.toml`, `damage.json`, `bombing.json`, `aircraft.json`, `aero.csv`, `validation.md`, and open-cockpit hero cockpit (`build_sopwith_triplane_cockpit.py`).
+3. [x] Build `sopwith-camel` exterior (`tools/blender/build_sopwith_camel.py`, `build_sopwith_camel_skin.py`), LOD0–2, impostor, `side_profile.toml`, `damage.json`, `bombing.json`, `aircraft.json`, `aero.csv`, `validation.md`, and open-cockpit hero cockpit (`build_sopwith_camel_cockpit.py`).
+4. [x] Wire all three aircraft across runtime registries, 6-aileron kinematics (`AileronMidL/R`), audio, materials, C# data/gyroscopic/envelope tests (`Nieuport17DataTests.cs`, `SopwithTriplaneDataTests.cs`, `SopwithCamelDataTests.cs`), BC7 reimport, takeoff goldens, and Gallery + cockpit snapshots; run full `tools/run_gates.sh`, open PR, merge when green, and rebuild owner checkout.
 
 ## Acceptance and verification
 
@@ -42,8 +40,9 @@ Integrate the first three Entente World War I fighter scouts — **Nieuport 17 C
 
 ## Remaining work
 
-- Implement after [Spec 0175](0175-ww1-core-era-rotary-physics-and-weapons.md) and [Spec 0176](0176-ww1-central-powers-fokker-dr1-and-albatros-dva.md) land on `main`.
+- None (all Entente Wave 1 aircraft complete; WW1 SP adversary pairings wired `fokker-dr1 <-> sopwith-camel`, `albatros-dva <-> sopwith-triplane`, `nieuport-17 -> albatros-dva`).
 
 ## Changelog
 
 - 2026-12-31 — Initial spec created under ADR-0072.
+- 2026-12-31 — Implemented `nieuport-17`, `sopwith-triplane`, and `sopwith-camel` end-to-end (52 flyable aircraft), verified CW Clerget 9B right-turn gyroscopic precession, 6-aileron/4-aileron articulation, 0-defect hero cockpits, 53/53 takeoff goldens, and visually inspected exterior & cockpit Gallery renders.

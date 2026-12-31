@@ -55,5 +55,8 @@ public sealed partial class Gallery
         new("po2", "Po-2 (U-2VS)", "Polikarpov Po-2 (U-2VS)"),
         new("fokker-dr1", "Fokker Dr.I", "Fokker Dr.I Dreidecker (WW1)"),
         new("albatros-dva", "Albatros D.Va", "Albatros D.Va (WW1)"),
+        new("nieuport-17", "Nieuport 17 C.1", "Nieuport 17 C.1 Bébé/Sesquiplane (WW1)"),
+        new("sopwith-triplane", "Sopwith Triplane", "Sopwith Triplane RNAS (WW1)"),
+        new("sopwith-camel", "Sopwith F.1 Camel", "Sopwith F.1 Camel (WW1)"),
     };
 }

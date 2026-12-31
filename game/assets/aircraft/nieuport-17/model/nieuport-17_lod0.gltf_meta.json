@@ -1,0 +1,88 @@
+{
+  "id": "nieuport-17",
+  "source": "nieuport-17_lod0.glb",
+  "bounds": {
+    "min": [
+      -4.0766,
+      -4.4283,
+      -1.4977
+    ],
+    "max": [
+      4.0766,
+      1.4282,
+      1.0402
+    ],
+    "size": [
+      8.1532,
+      5.8565,
+      2.5379
+    ]
+  },
+  "expected_span_m": 8.153,
+  "expected_length_m": 5.843,
+  "triangles": 38809,
+  "objects": 32,
+  "meshes": 20,
+  "materials": [
+    "airframe",
+    "brass_frame",
+    "cockpit_dark",
+    "copper_pipe",
+    "cowl_inner",
+    "dark_metal",
+    "glass",
+    "gun_metal",
+    "leather",
+    "metal_hub",
+    "prop_wood",
+    "rigging_wire",
+    "rotary_crankcase",
+    "rotary_steel",
+    "tyre",
+    "wheel_linen",
+    "wood_skid",
+    "wood_strut"
+  ],
+  "images": [
+    "nieuport-17_camo_ao-nieuport-17_camo_orm",
+    "nieuport-17_camo_normal",
+    "nieuport-17_paint_albedo"
+  ],
+  "nodes": [
+    "AileronL",
+    "AileronR",
+    "Canopy",
+    "CanopyFrameLegacy",
+    "CockpitFallbackMesh",
+    "CockpitInterior",
+    "DamageSmokeAnchor",
+    "ElevatorL",
+    "ElevatorR",
+    "ExteriorHardware",
+    "ExteriorStatic",
+    "FlapL",
+    "FlapR",
+    "FuselageCenter",
+    "FuselageFront",
+    "FuselageRear",
+    "GearMainL",
+    "GearMainR",
+    "GearOleoL",
+    "GearOleoR",
+    "GearStrutsL",
+    "GearStrutsR",
+    "GearTail",
+    "GearTailSkid",
+    "GearTyreHubL",
+    "GearTyreHubR",
+    "GearWheelL",
+    "GearWheelR",
+    "LeRhoneRotaryBlock",
+    "PropBlades",
+    "Propeller",
+    "Rudder"
+  ],
+  "missing_contract_nodes": [],
+  "warnings": [],
+  "failures": []
+}

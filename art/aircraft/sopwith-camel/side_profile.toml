@@ -1,0 +1,79 @@
+# Side outline of the Sopwith F.1 Camel (Spec 0177) in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (public domain; measure-only): British Air Ministry Rigging Notes (1917) & RAF Museum Hendon F6314 drawings (Public Domain): 8.54 m equal span, 5.57 m length, flat upper wing with 5 deg lower dihedral, humped twin-Vickers breech fairing, Clerget 9B cowling, dorsal fin & balanced rudder.
+# Frame: Blender +X starboard, +Y nose, +Z up; prop tip y = +1.360, rudder TE y = -4.207 (5.567 m length, 8.538 m span), thrust z = 0.000.
+
+tolerance_m = 0.03
+
+top = [
+  [0.95, 0.572], [0.30, 1.191], [-0.10, 1.151], [-0.90, 0.511], [-1.80, 0.391], [-2.60, 0.280], [-3.30, 0.581], [-3.75, 0.714], [-4.00, 0.677],
+]
+
+bottom = [
+  [0.95, -0.438], [-0.20, -0.471], [-1.00, -0.460], [-1.80, -0.398], [-2.60, -0.330], [-3.20, -0.276], [-3.60, -0.230],
+]
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["Rudder"]
+edge = "rear"
+z = 0.10
+y = -4.195
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 0.50
+y = -4.166
+
+[[level]]
+name = "elevator hinge line"
+node = ["ElevatorL", "ElevatorR"]
+side = "middle"
+window = [-3.90, -3.40]
+z = 0.127
+
+[[level]]
+name = "front windscreen top"
+node = ["Canopy"]
+side = "high"
+window = [-0.21, 0.01]
+z = 0.825
+tolerance_m = 0.025
+
+[[width]]
+name = "cockpit fuselage, half width at y -0.30"
+node = ["FuselageCenter"]
+y = -0.30
+x = 0.386
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -1.80"
+node = ["FuselageRear"]
+y = -1.80
+x = 0.301
+tolerance_m = 0.025
+
+[[width]]
+name = "rear fuselage, half width at y -2.80"
+node = ["FuselageRear"]
+y = -2.80
+x = 0.222
+tolerance_m = 0.025
+
+[[part]]
+name = "main wheel"
+node = ["GearTyreHubL", "GearTyreHubR"]
+at_y = { middle = 0.433 }
+at_z = { low = -1.562 }
+tolerance_m = 0.05
+
+[[part]]
+name = "tail skid"
+node = ["GearTailSkid"]
+at_y = { middle = -3.626 }
+at_z = { low = -0.451 }
+tolerance_m = 0.04
