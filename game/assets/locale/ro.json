@@ -1361,6 +1361,20 @@
     "navmap.sym.bomber.title": "Formație bombardiere",
     "navmap.sym.bomber.desc": "Bombardier multimotor sau formație cu capul de zbor.",
     "navmap.sym.bandit.title": "Vânător inamic",
-    "navmap.sym.bandit.desc": "Contact de avion de vânătoare ostil în misiuni solo."
+    "navmap.sym.bandit.desc": "Contact de avion de vânătoare ostil în misiuni solo.",
+    "livery.section": "Vopsire",
+    "livery.camouflage": "Camuflaj",
+    "livery.markings": "Însemne naționale",
+    "livery.immatriculation": "Înmatriculare",
+    "livery.custom_code": "Cod personalizat",
+    "livery.custom_code_placeholder": "ex. SK-44",
+    "livery.custom_color": "Culoare cod",
+    "livery.color.white": "Alb",
+    "livery.color.yellow": "Galben",
+    "livery.color.black": "Negru",
+    "livery.color.red": "Roșu",
+    "livery.color.green": "Verde",
+    "livery.color.blue": "Albastru",
+    "livery.reset": "Resetează implicit"
   }
 }

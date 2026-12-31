@@ -64,6 +64,40 @@ uniform vec3 lost_wire_to[8];
 instance uniform vec3 mesh_origin = vec3(0.0);
 instance uniform vec4 mesh_rotation = vec4(0.0, 0.0, 0.0, 1.0);
 
+// ADR-0073 / Spec 0178: Modular 3-layer livery projection (zero cost when livery_active == false).
+uniform bool livery_active = false;
+uniform bool livery_has_marking = false;
+uniform bool livery_has_immat = false;
+uniform sampler2D livery_marking_tex : source_color, hint_default_transparent, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D livery_immat_tex : source_color, hint_default_transparent, filter_linear_mipmap_anisotropic, repeat_disable;
+// (wing_abs_x, wing_z, wing_upper_size, wing_lower_size)
+uniform vec4 livery_wing_rect = vec4(3.25, -0.76, 0.88, 0.90);
+// (wing_x_min, wing_x_max, wing_z_min, wing_z_max)
+uniform vec4 livery_wing_bounds = vec4(1.85, 4.75, -1.55, 0.20);
+// (fuse_z, fuse_y, fuse_size, fuse_abs_x_max)
+uniform vec4 livery_fuse_rect = vec4(2.35, 0.09, 0.72, 0.48);
+// (fin_z_min, fin_z_max, fin_y_min, fin_y_max)
+uniform vec4 livery_fin_rect = vec4(4.70, 5.38, 0.24, 1.54);
+// (wing_upper_on, wing_lower_on, fuse_on, fin_rudder_on) each 0 or 1
+uniform vec4 livery_marking_flags = vec4(0.0, 0.0, 0.0, 0.0);
+// rgb = optional field overpaint patch color, a = strength (0 = none)
+uniform vec4 livery_overpaint : source_color = vec4(0.27, 0.30, 0.27, 0.0);
+// (immat_z_min, immat_z_max, immat_y_min, immat_y_max)
+uniform vec4 livery_immat_rect = vec4(0.75, 4.15, -0.34, 0.56);
+// (fin_serial_z_min, fin_serial_z_max, fin_serial_y_min, fin_serial_y_max)
+uniform vec4 livery_fin_serial_rect = vec4(4.16, 4.66, 0.98, 1.22);
+// (band_z_min, band_z_max, band_style [0=none,1=solid,2=slovak,3=swiss], fin_abs_x_max)
+uniform vec4 livery_band_params = vec4(3.30, 3.74, 0.0, 0.16);
+uniform vec4 livery_band_color : source_color = vec4(0.80, 0.63, 0.14, 1.0);
+// (nose_z_min, nose_z_max, nose_lower_y_max, nose_style [0=none,1=lower-cowl,2=full-nose])
+uniform vec4 livery_nose_params = vec4(-3.04, -1.45, 0.04, 0.0);
+uniform vec4 livery_nose_color : source_color = vec4(0.80, 0.63, 0.14, 1.0);
+// (spinner_z_tip, spinner_z_back, spinner_center_y, spinner_style [0=default,1=spiral,2=solid,3=slovak,4=segmented])
+uniform vec4 livery_spinner_params = vec4(-3.596, -3.026, 0.06, 0.0);
+uniform vec4 livery_spinner_color : source_color = vec4(0.094, 0.118, 0.102, 1.0);
+// (bare_metal_override [0..1], roughness_bias, unused, unused)
+uniform vec4 livery_surface_params = vec4(0.0, 0.0, 0.0, 0.0);
+
 varying vec3 v_local_pos;
 varying vec3 v_local_n;
 varying vec3 v_tangent_local;
@@ -274,6 +308,188 @@ void fragment() {
 	if (FRONT_FACING) {
 		if (material_mode == 0) {
 			// --- Airframe 4K exterior skin (painted camo, bare Alclad metal, doped fabric, plywood) ---
+			// ADR-0073 / Spec 0178: Optional GPU-composed tactical accents, national markings, and immatriculation.
+			float livery_ink = 0.0;
+			if (livery_active) {
+				float abs_px = abs(px);
+				float fuse_max_x = livery_fuse_rect.w;
+				float fin_max_x = livery_band_params.w;
+
+				// 1a. Optional bare-metal base camouflage override (reuses shared ORM with gleaming metal response).
+				if (livery_surface_params.x > 0.01) {
+					float panel_metal = clamp(livery_surface_params.x * (1.0 - smoothstep(0.55, 0.85, abs_px < 0.35 && py > 0.40 && pz > -0.75 && pz < 0.72 ? 1.0 : 0.0)), 0.0, 0.88);
+					raw_metal = max(raw_metal, panel_metal);
+				}
+
+				// 1b. Optional spinner cone paint / spiral / tricolour (ahead of nose cowl backplate).
+				float sp_style = livery_spinner_params.w;
+				if (sp_style > 0.5 && pz < livery_spinner_params.y + 0.008 && pz > livery_spinner_params.x - 0.05 && abs_px < 0.36) {
+					float sp_t = clamp((livery_spinner_params.y - pz) / max(0.05, livery_spinner_params.y - livery_spinner_params.x), 0.0, 1.0);
+					float sp_edge = smoothstep(livery_spinner_params.y + 0.008, livery_spinner_params.y - 0.008, pz);
+					vec3 sp_col = livery_spinner_color.rgb;
+					if (sp_style < 1.5) {
+						// Classic Luftwaffe white spiral over dark RLM 70 base.
+						float ang = atan(py - livery_spinner_params.z, px);
+						float phase = fract((ang / 6.2831853) + sp_t * 1.42);
+						float dist_band = abs(phase - 0.5);
+						float spiral = (1.0 - smoothstep(0.14, 0.19, dist_band)) * smoothstep(0.95, 0.84, sp_t);
+						sp_col = mix(livery_spinner_color.rgb, vec3(0.70, 0.69, 0.65), spiral);
+					} else if (sp_style > 2.5 && sp_style < 3.5) {
+						// Slovak SNP tricolour spinner (white tip, blue mid, red rear).
+						vec3 sk_white = vec3(0.72, 0.71, 0.66);
+						vec3 sk_blue = vec3(0.020, 0.075, 0.31);
+						vec3 sk_red = vec3(0.48, 0.024, 0.024);
+						sp_col = sp_t > 0.64 ? sk_white : (sp_t > 0.32 ? sk_blue : sk_red);
+					} else if (sp_style > 3.5) {
+						// Segmented 1/3 white, 2/3 dark spinner.
+						float ang = atan(py - livery_spinner_params.z, px);
+						float seg = step(0.35, fract(ang / 6.2831853));
+						sp_col = mix(vec3(0.72, 0.71, 0.66), livery_spinner_color.rgb, seg);
+					}
+					albedo = mix(albedo, sp_col, sp_edge * 0.94);
+					livery_ink = max(livery_ink, sp_edge * 0.85);
+				}
+
+				// 1c. Optional nose cowling tactical accent (lower cowl or full nose).
+				float nose_style = livery_nose_params.w;
+				if (nose_style > 0.5 && pz >= livery_nose_params.x && pz <= livery_nose_params.y && abs_px < min(fuse_max_x, 0.40)) {
+					float z_fade = smoothstep(livery_nose_params.x, livery_nose_params.x + 0.025, pz)
+						* (1.0 - smoothstep(livery_nose_params.y - 0.025, livery_nose_params.y, pz));
+					float y_mask = nose_style > 1.5
+						? 1.0
+						: (1.0 - smoothstep(livery_nose_params.z - 0.025, livery_nose_params.z + 0.025, py));
+					float n_w = z_fade * y_mask;
+					if (n_w > 0.005) {
+						albedo = mix(albedo, livery_nose_color.rgb, n_w * 0.92);
+						livery_ink = max(livery_ink, n_w * 0.80);
+					}
+				}
+
+				// 1d. Optional rear fuselage recognition / Reich Defense / SNP tricolour band.
+				float band_style = livery_band_params.z;
+				if (band_style > 0.5 && pz >= livery_band_params.x && pz <= livery_band_params.y && abs_px < fuse_max_x && py < 0.62) {
+					float bt = clamp((pz - livery_band_params.x) / max(0.05, livery_band_params.y - livery_band_params.x), 0.0, 1.0);
+					float b_edge = smoothstep(0.0, 0.04, bt) * (1.0 - smoothstep(0.96, 1.0, bt));
+					vec3 b_col = livery_band_color.rgb;
+					if (band_style > 1.5 && band_style < 2.5) {
+						// Slovak SNP rear fuselage White / Blue / Red tricolour band.
+						b_col = bt < 0.333 ? vec3(0.72, 0.71, 0.66) : (bt < 0.667 ? vec3(0.020, 0.075, 0.31) : vec3(0.48, 0.024, 0.024));
+					} else if (band_style > 2.5) {
+						// Swiss red / white / red neutrality stripes.
+						b_col = (bt > 0.30 && bt < 0.70) ? vec3(0.72, 0.71, 0.66) : vec3(0.50, 0.020, 0.024);
+					}
+					albedo = mix(albedo, b_col, b_edge * 0.92);
+					livery_ink = max(livery_ink, b_edge * 0.80);
+				}
+
+				// 2. Layer 2 — National Markings (fleet-shared 2x2 RGBA insignia atlas).
+				if (livery_has_marking) {
+					// 2a. Upper wing insignia (Q0: u in [0, 0.5], v in [0, 0.5])
+					if (livery_marking_flags.x > 0.5 && v_local_n.y > 0.35
+							&& abs_px > livery_wing_bounds.x && abs_px < livery_wing_bounds.y
+							&& pz > livery_wing_bounds.z && pz < livery_wing_bounds.w) {
+						float sz = max(livery_wing_rect.z, 0.15);
+						float lu = (abs_px - livery_wing_rect.x) / sz + 0.5;
+						float lv = (pz - livery_wing_rect.y) / sz + 0.5;
+						if (livery_overpaint.a > 0.01 && abs(lu - 0.5) < 0.58 && abs(lv - 0.5) < 0.58) {
+							float op_e = (1.0 - smoothstep(0.46, 0.58, max(abs(lu - 0.5), abs(lv - 0.5))));
+							albedo = mix(albedo, livery_overpaint.rgb, op_e * livery_overpaint.a);
+						}
+						if (lu > 0.004 && lu < 0.996 && lv > 0.004 && lv < 0.996) {
+							vec4 mk = texture(livery_marking_tex, vec2(lu * 0.496 + 0.002, lv * 0.496 + 0.002));
+							albedo = mix(albedo, mk.rgb, mk.a * 0.95);
+							livery_ink = max(livery_ink, mk.a);
+						}
+					}
+
+					// 2b. Lower wing insignia (Q1: u in [0.5, 1.0], v in [0, 0.5])
+					if (livery_marking_flags.y > 0.5 && v_local_n.y < -0.35
+							&& abs_px > livery_wing_bounds.x && abs_px < livery_wing_bounds.y
+							&& pz > livery_wing_bounds.z && pz < livery_wing_bounds.w) {
+						float sz = max(livery_wing_rect.w, 0.15);
+						float lu = (abs_px - livery_wing_rect.x) / sz + 0.5;
+						float lv = (pz - livery_wing_rect.y) / sz + 0.5;
+						if (livery_overpaint.a > 0.01 && abs(lu - 0.5) < 0.58 && abs(lv - 0.5) < 0.58) {
+							float op_e = (1.0 - smoothstep(0.46, 0.58, max(abs(lu - 0.5), abs(lv - 0.5))));
+							albedo = mix(albedo, livery_overpaint.rgb, op_e * livery_overpaint.a);
+						}
+						if (lu > 0.004 && lu < 0.996 && lv > 0.004 && lv < 0.996) {
+							vec4 mk = texture(livery_marking_tex, vec2(0.502 + lu * 0.496, lv * 0.496 + 0.002));
+							albedo = mix(albedo, mk.rgb, mk.a * 0.95);
+							livery_ink = max(livery_ink, mk.a);
+						}
+					}
+
+					// 2c. Fuselage side insignia (Q2: u in [0, 0.5], v in [0.5, 1.0])
+					if (livery_marking_flags.z > 0.5 && abs(v_local_n.x) > 0.40
+							&& abs_px < fuse_max_x && pz > 0.70 && pz < 4.35) {
+						float sz = max(livery_fuse_rect.z, 0.15);
+						float dz = px < 0.0 ? (pz - livery_fuse_rect.x) : (livery_fuse_rect.x - pz);
+						float lu = dz / sz + 0.5;
+						float lv = (livery_fuse_rect.y - py) / sz + 0.5;
+						if (livery_overpaint.a > 0.01 && abs(lu - 0.5) < 0.58 && abs(lv - 0.5) < 0.58) {
+							float op_e = (1.0 - smoothstep(0.46, 0.58, max(abs(lu - 0.5), abs(lv - 0.5))));
+							albedo = mix(albedo, livery_overpaint.rgb, op_e * livery_overpaint.a);
+						}
+						if (lu > 0.004 && lu < 0.996 && lv > 0.004 && lv < 0.996) {
+							vec4 mk = texture(livery_marking_tex, vec2(lu * 0.496 + 0.002, 0.502 + lv * 0.496));
+							albedo = mix(albedo, mk.rgb, mk.a * 0.95);
+							livery_ink = max(livery_ink, mk.a);
+						}
+					}
+
+					// 2d. Fin / rudder national flash (Q3: u in [0.5, 1.0], v in [0.5, 1.0])
+					if (livery_marking_flags.w > 0.5 && abs(v_local_n.x) > 0.40
+							&& abs_px < fin_max_x
+							&& pz >= livery_fin_rect.x && pz <= livery_fin_rect.y
+							&& py >= livery_fin_rect.z && py <= livery_fin_rect.w) {
+						float lu = (pz - livery_fin_rect.x) / max(0.05, livery_fin_rect.y - livery_fin_rect.x);
+						float lv = (livery_fin_rect.w - py) / max(0.05, livery_fin_rect.w - livery_fin_rect.z);
+						vec4 mk = texture(livery_marking_tex, vec2(0.502 + clamp(lu, 0.0, 1.0) * 0.496, 0.502 + clamp(lv, 0.0, 1.0) * 0.496));
+						albedo = mix(albedo, mk.rgb, mk.a * 0.94);
+						livery_ink = max(livery_ink, mk.a);
+					}
+				}
+
+				// 3. Layer 3 — Immatriculation & Tactical Strip (port top band, starboard mid band, fin serial bottom band).
+				if (livery_has_immat && abs(v_local_n.x) > 0.38) {
+					if (abs_px < fuse_max_x
+							&& pz >= livery_immat_rect.x && pz <= livery_immat_rect.y
+							&& py >= livery_immat_rect.z && py <= livery_immat_rect.w) {
+						float z_span = max(0.20, livery_immat_rect.y - livery_immat_rect.x);
+						float y_span = max(0.15, livery_immat_rect.w - livery_immat_rect.z);
+						float u_side = px < 0.0
+							? (pz - livery_immat_rect.x) / z_span
+							: (livery_immat_rect.y - pz) / z_span;
+						float v_local = clamp((livery_immat_rect.w - py) / y_span, 0.004, 0.996);
+						float v_band = px < 0.0
+							? mix(0.002, 198.0 / 512.0, v_local)
+							: mix(202.0 / 512.0, 398.0 / 512.0, v_local);
+						vec4 im = texture(livery_immat_tex, vec2(clamp(u_side, 0.002, 0.998), v_band));
+						albedo = mix(albedo, im.rgb, im.a * 0.95);
+						livery_ink = max(livery_ink, im.a);
+					}
+					if (abs_px < fin_max_x
+							&& pz >= livery_fin_serial_rect.x && pz <= livery_fin_serial_rect.y
+							&& py >= livery_fin_serial_rect.z && py <= livery_fin_serial_rect.w) {
+						float z_span = max(0.10, livery_fin_serial_rect.y - livery_fin_serial_rect.x);
+						float y_span = max(0.06, livery_fin_serial_rect.w - livery_fin_serial_rect.z);
+						float u_fin = px < 0.0
+							? (pz - livery_fin_serial_rect.x) / z_span
+							: (livery_fin_serial_rect.y - pz) / z_span;
+						float v_fin = mix(402.0 / 512.0, 0.996, clamp((livery_fin_serial_rect.w - py) / y_span, 0.004, 0.996));
+						vec4 fs = texture(livery_immat_tex, vec2(clamp(u_fin, 0.002, 0.998), v_fin));
+						albedo = mix(albedo, fs.rgb, fs.a * 0.92);
+						livery_ink = max(livery_ink, fs.a);
+					}
+				}
+
+				if (livery_ink > 0.05) {
+					// Painted markings sit cleanly over metal; dampen underlying bare-metal gleam on painted symbols.
+					raw_metal *= (1.0 - livery_ink * 0.88);
+				}
+			}
+
 			float rough_scale = finish_rough_params.x;
 			float rough_min = finish_rough_params.y;
 			float rough_max = finish_rough_params.z;
@@ -306,7 +522,7 @@ void fragment() {
 			// Protect high-chroma roundels, fin flashes, and yellow ID bands from muddy discoloration.
 			float max_c = max(albedo.r, max(albedo.g, albedo.b));
 			float min_c = min(albedo.r, min(albedo.g, albedo.b));
-			float marking_protect = smoothstep(0.22, 0.46, max_c - min_c);
+			float marking_protect = max(smoothstep(0.22, 0.46, max_c - min_c), livery_ink * 0.90);
 
 			// Deeper structural self-shadowing from baked Cycles AO (wing roots, cowling scoops, tail fillets).
 			float ao_clean = smoothstep(0.06, 0.96, baked_ao);
@@ -340,7 +556,7 @@ void fragment() {
 			//   - Bare Alclad metal remaps baked ~0.525 down to gleaming 0.18..0.34 brushed aluminum.
 			//   - Painted camo scales baked ORM roughness + satin binder bias per historical scheme.
 			//   - Doped fabric surfaces remain flatter and more diffuse than metal skin.
-			float paint_rough = raw_rough * rough_scale - coat_strength * 0.055 * (1.0 - fabric_mask);
+			float paint_rough = raw_rough * rough_scale + (livery_active ? livery_surface_params.y : 0.0) - coat_strength * 0.055 * (1.0 - fabric_mask);
 			float metal_rough = mix(bare_metal_target * 0.80, bare_metal_target * 1.24,
 				clamp((raw_rough - 0.38) * 1.8 + 0.5, 0.0, 1.0));
 			rough = mix(paint_rough, metal_rough, bare_metal_mask);

@@ -1361,6 +1361,20 @@
     "navmap.sym.bomber.title": "Bombformation",
     "navmap.sym.bomber.desc": "Flermotorigt bombplan eller formation med kurs.",
     "navmap.sym.bandit.title": "Fientligt jaktplan",
-    "navmap.sym.bandit.desc": "Upptäckt fientligt jaktplan i enspelarscenarion."
+    "navmap.sym.bandit.desc": "Upptäckt fientligt jaktplan i enspelarscenarion.",
+    "livery.section": "Målning",
+    "livery.camouflage": "Kamouflage",
+    "livery.markings": "Nationalitetsmärken",
+    "livery.immatriculation": "Märkning",
+    "livery.custom_code": "Egen kod",
+    "livery.custom_code_placeholder": "t.ex. SK-44",
+    "livery.custom_color": "Kodfärg",
+    "livery.color.white": "Vit",
+    "livery.color.yellow": "Gul",
+    "livery.color.black": "Svart",
+    "livery.color.red": "Röd",
+    "livery.color.green": "Grön",
+    "livery.color.blue": "Blå",
+    "livery.reset": "Återställ standard"
   }
 }

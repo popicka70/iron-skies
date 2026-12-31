@@ -1361,6 +1361,20 @@
     "navmap.sym.bomber.title": "Група бомбардувальників",
     "navmap.sym.bomber.desc": "Багатомоторний бомбардувальник або стрій і його курс.",
     "navmap.sym.bandit.title": "Ворожий винищувач",
-    "navmap.sym.bandit.desc": "Виявлений винищувач противника в одиночному сценарії."
+    "navmap.sym.bandit.desc": "Виявлений винищувач противника в одиночному сценарії.",
+    "livery.section": "Забарвлення",
+    "livery.camouflage": "Камуфляж",
+    "livery.markings": "Розпізнавальні знаки",
+    "livery.immatriculation": "Бортовий номер",
+    "livery.custom_code": "Власний код",
+    "livery.custom_code_placeholder": "напр. SK-44",
+    "livery.custom_color": "Колір коду",
+    "livery.color.white": "Білий",
+    "livery.color.yellow": "Жовтий",
+    "livery.color.black": "Чорний",
+    "livery.color.red": "Червоний",
+    "livery.color.green": "Зелений",
+    "livery.color.blue": "Синій",
+    "livery.reset": "Скинути"
   }
 }

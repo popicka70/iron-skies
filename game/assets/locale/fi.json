@@ -1361,6 +1361,20 @@
     "navmap.sym.bomber.title": "Pommikonemuodostelma",
     "navmap.sym.bomber.desc": "Monimoottorinen pommikone tai muodostelma suuntineen.",
     "navmap.sym.bandit.title": "Vihollishävittäjä",
-    "navmap.sym.bandit.desc": "Havaittu vihollishävittäjä yksinpelitehtävissä."
+    "navmap.sym.bandit.desc": "Havaittu vihollishävittäjä yksinpelitehtävissä.",
+    "livery.section": "Maalaus",
+    "livery.camouflage": "Naamiointi",
+    "livery.markings": "Kansallisuustunnukset",
+    "livery.immatriculation": "Tunnus",
+    "livery.custom_code": "Oma tunnus",
+    "livery.custom_code_placeholder": "esim. SK-44",
+    "livery.custom_color": "Tunnuksen väri",
+    "livery.color.white": "Valkoinen",
+    "livery.color.yellow": "Keltainen",
+    "livery.color.black": "Musta",
+    "livery.color.red": "Punainen",
+    "livery.color.green": "Vihreä",
+    "livery.color.blue": "Sininen",
+    "livery.reset": "Palauta oletus"
   }
 }

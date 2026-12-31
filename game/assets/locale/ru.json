@@ -1361,6 +1361,20 @@
     "navmap.sym.bomber.title": "Группа бомбардировщиков",
     "navmap.sym.bomber.desc": "Многомоторный бомбардировщик или строй и его курс.",
     "navmap.sym.bandit.title": "Вражеский истребитель",
-    "navmap.sym.bandit.desc": "Обнаруженный истребитель противника в одиночном сценарии."
+    "navmap.sym.bandit.desc": "Обнаруженный истребитель противника в одиночном сценарии.",
+    "livery.section": "Окраска",
+    "livery.camouflage": "Камуфляж",
+    "livery.markings": "Опознавательные знаки",
+    "livery.immatriculation": "Бортовой номер",
+    "livery.custom_code": "Свой код",
+    "livery.custom_code_placeholder": "напр. SK-44",
+    "livery.custom_color": "Цвет кода",
+    "livery.color.white": "Белый",
+    "livery.color.yellow": "Жёлтый",
+    "livery.color.black": "Чёрный",
+    "livery.color.red": "Красный",
+    "livery.color.green": "Зелёный",
+    "livery.color.blue": "Синий",
+    "livery.reset": "Сбросить"
   }
 }

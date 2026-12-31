@@ -1361,6 +1361,20 @@
     "navmap.sym.bomber.title": "Sprengjuflugsveit",
     "navmap.sym.bomber.desc": "Fjölhreyfla sprengjuvél eða sveit og stefna hennar.",
     "navmap.sym.bandit.title": "Óvinaorrustuvél",
-    "navmap.sym.bandit.desc": "Greind óvinaorrustuvél í einsmannsverkefni."
+    "navmap.sym.bandit.desc": "Greind óvinaorrustuvél í einsmannsverkefni.",
+    "livery.section": "Litur og merki",
+    "livery.camouflage": "Felulitur",
+    "livery.markings": "Þjóðarmerki",
+    "livery.immatriculation": "Einkennisstafir",
+    "livery.custom_code": "Sérsniðinn kóði",
+    "livery.custom_code_placeholder": "t.d. SK-44",
+    "livery.custom_color": "Litur kóða",
+    "livery.color.white": "Hvítur",
+    "livery.color.yellow": "Gulur",
+    "livery.color.black": "Svartur",
+    "livery.color.red": "Rauður",
+    "livery.color.green": "Grænn",
+    "livery.color.blue": "Blár",
+    "livery.reset": "Endurstilla"
   }
 }

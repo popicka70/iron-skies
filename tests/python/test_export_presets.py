@@ -118,6 +118,7 @@ class ExportPresetTests(unittest.TestCase):
         common_runtime_files.extend(_tracked_files("game/assets/weather/*.json"))
         common_runtime_files.extend(_tracked_files("game/assets/weather/catalog/*.json"))
         common_runtime_files.extend(_tracked_files("game/assets/weather/presets/*.json"))
+        common_runtime_files.extend(_tracked_files("game/assets/liveries/*.json"))
         common_runtime_files.extend(_tracked_files("game/assets/locale/*.json"))
         common_runtime_files.extend(_tracked_files("game/assets/missions/*.json"))
         common_runtime_files.extend(_tracked_files("game/assets/online_operations/*.json"))
@@ -130,6 +131,7 @@ class ExportPresetTests(unittest.TestCase):
             "game/assets/aircraft/*/damage.json",
             "game/assets/aircraft/*/loadouts.json",
             "game/assets/aircraft/*/gunners.json",
+            "game/assets/aircraft/*/livery.json",
         ):
             common_runtime_files.extend(_tracked_files(pattern))
 

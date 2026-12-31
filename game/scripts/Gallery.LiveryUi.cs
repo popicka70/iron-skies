@@ -1,0 +1,254 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using IronSkies.FlightModel.Aircraft;
+
+namespace IronSkies.Game;
+
+public sealed partial class Gallery : Node3D
+{
+    private PanelContainer? _liveryCard;
+    private OptionButton? _galleryCamoOption;
+    private OptionButton? _galleryMarkingsOption;
+    private OptionButton? _galleryImmatOption;
+    private Control? _galleryCustomRow;
+    private LineEdit? _galleryCustomCodeInput;
+    private OptionButton? _galleryCustomColorOption;
+    private bool _syncingGalleryLivery;
+
+    private void BuildLiveryCard(StyleBoxFlat baseStyle)
+    {
+        var card = new PanelContainer
+        {
+            AnchorLeft = 1.0f,
+            AnchorRight = 1.0f,
+            AnchorTop = 0.0f,
+            AnchorBottom = 0.0f,
+            OffsetLeft = -312.0f,
+            OffsetRight = -14.0f,
+            OffsetTop = 344.0f,
+            CustomMinimumSize = new Vector2(298.0f, 0.0f),
+            Visible = false,
+        };
+        var cardStyle = (StyleBoxFlat)baseStyle.Duplicate();
+        cardStyle.BgColor = new Color(0.065f, 0.085f, 0.105f, 0.86f);
+        cardStyle.BorderColor = new Color(0.32f, 0.38f, 0.35f, 0.90f);
+        card.AddThemeStyleboxOverride("panel", cardStyle);
+        _ui.AddChild(card);
+        _liveryCard = card;
+
+        var vbox = new VBoxContainer();
+        vbox.AddThemeConstantOverride("separation", 5);
+        card.AddChild(vbox);
+
+        vbox.AddChild(CreateSectionHeader(LocalizationService.Tr("livery.section")));
+
+        _galleryCamoOption = AddGalleryLiveryDropdown(vbox, LocalizationService.Tr("livery.camouflage"));
+        _galleryMarkingsOption = AddGalleryLiveryDropdown(vbox, LocalizationService.Tr("livery.markings"));
+        _galleryImmatOption = AddGalleryLiveryDropdown(vbox, LocalizationService.Tr("livery.immatriculation"));
+
+        var customRow = new HBoxContainer { Visible = false };
+        customRow.AddThemeConstantOverride("separation", 6);
+        vbox.AddChild(customRow);
+        _galleryCustomRow = customRow;
+
+        _galleryCustomCodeInput = new LineEdit
+        {
+            PlaceholderText = LocalizationService.Tr("livery.custom_code_placeholder"),
+            MaxLength = AircraftLiverySelection.MaxCustomCodeLength,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(0.0f, 26.0f),
+        };
+        _galleryCustomCodeInput.AddThemeFontSizeOverride("font_size", 12);
+        customRow.AddChild(_galleryCustomCodeInput);
+
+        _galleryCustomColorOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(96.0f, 26.0f),
+        };
+        _galleryCustomColorOption.AddThemeFontSizeOverride("font_size", 12);
+        customRow.AddChild(_galleryCustomColorOption);
+
+        var resetBtn = new Button
+        {
+            Text = LocalizationService.Tr("livery.reset"),
+            CustomMinimumSize = new Vector2(0.0f, 26.0f),
+        };
+        resetBtn.AddThemeFontSizeOverride("font_size", 12);
+        resetBtn.Pressed += OnGalleryLiveryReset;
+        vbox.AddChild(resetBtn);
+
+        _galleryCamoOption.ItemSelected += idx =>
+        {
+            if (_syncingGalleryLivery) return;
+            UpdateGalleryLivery(sel => sel with { CamouflageId = _galleryCamoOption.GetItemMetadata((int)idx).AsString() });
+        };
+        _galleryMarkingsOption.ItemSelected += idx =>
+        {
+            if (_syncingGalleryLivery) return;
+            UpdateGalleryLivery(sel => sel with { MarkingsId = _galleryMarkingsOption.GetItemMetadata((int)idx).AsString() });
+        };
+        _galleryImmatOption.ItemSelected += idx =>
+        {
+            if (_syncingGalleryLivery) return;
+            UpdateGalleryLivery(sel => sel with { ImmatriculationId = _galleryImmatOption.GetItemMetadata((int)idx).AsString() });
+        };
+        _galleryCustomCodeInput.TextChanged += text =>
+        {
+            if (_syncingGalleryLivery) return;
+            UpdateGalleryLivery(sel => sel with
+            {
+                ImmatriculationId = AircraftLiverySelection.CustomImmatriculationId,
+                CustomCode = AircraftLiverySelection.SanitizeCustomCode(text),
+            });
+        };
+        _galleryCustomColorOption.ItemSelected += idx =>
+        {
+            if (_syncingGalleryLivery) return;
+            UpdateGalleryLivery(sel => sel with { CustomColor = _galleryCustomColorOption.GetItemMetadata((int)idx).AsString() });
+        };
+    }
+
+    private static OptionButton AddGalleryLiveryDropdown(VBoxContainer parent, string labelText)
+    {
+        var label = new Label { Text = labelText };
+        label.AddThemeFontSizeOverride("font_size", 11);
+        label.AddThemeColorOverride("font_color", new Color(0.68f, 0.76f, 0.72f));
+        parent.AddChild(label);
+
+        var opt = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(0.0f, 26.0f),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+        };
+        opt.AddThemeFontSizeOverride("font_size", 12);
+        parent.AddChild(opt);
+        return opt;
+    }
+
+    private void ApplyAndSyncGalleryLivery(string aircraftId)
+    {
+        AircraftLiverySelection effective = GameSettings.GetEffectiveLivery(aircraftId);
+        _visual?.ApplyLivery(effective);
+
+        if (_liveryCard is null || _galleryCamoOption is null || _galleryMarkingsOption is null
+            || _galleryImmatOption is null || _galleryCustomRow is null
+            || _galleryCustomCodeInput is null || _galleryCustomColorOption is null)
+        {
+            return;
+        }
+
+        if (!AircraftLiveryRuntime.TryGetConfig(aircraftId, out AircraftLiveryConfig cfg)
+            || !AircraftLiveryRuntime.TryResolve(aircraftId, effective, out ResolvedAircraftLivery resolved))
+        {
+            _liveryCard.Visible = false;
+            return;
+        }
+
+        _syncingGalleryLivery = true;
+        try
+        {
+            _liveryCard.Visible = true;
+            AircraftLiveryCatalog catalog = AircraftLiveryRuntime.Catalog;
+            AircraftLiverySelection sel = resolved.Selection;
+
+            PopulateGalleryOption(_galleryCamoOption, cfg.Camouflages, c => (c.Id, c.DisplayName), sel.CamouflageId);
+            PopulateGalleryOption(_galleryMarkingsOption, catalog.Markings, m => (m.Id, m.DisplayName), sel.MarkingsId);
+            PopulateGalleryOption(_galleryImmatOption, catalog.Immatriculations, i => (i.Id, i.DisplayName), sel.ImmatriculationId);
+
+            bool isCustom = string.Equals(sel.ImmatriculationId, AircraftLiverySelection.CustomImmatriculationId, StringComparison.Ordinal);
+            _galleryCustomRow.Visible = isCustom;
+            if (!string.Equals(_galleryCustomCodeInput.Text, sel.CustomCode, StringComparison.Ordinal))
+            {
+                _galleryCustomCodeInput.Text = sel.CustomCode;
+            }
+
+            _galleryCustomColorOption.Clear();
+            int colorIdx = 0;
+            for (int i = 0; i < AircraftLiverySelection.CustomColorIds.Length; i++)
+            {
+                string colorId = AircraftLiverySelection.CustomColorIds[i];
+                _galleryCustomColorOption.AddItem(LocalizationService.Tr($"livery.color.{colorId}"));
+                _galleryCustomColorOption.SetItemMetadata(i, colorId);
+                if (string.Equals(colorId, sel.CustomColor, StringComparison.Ordinal))
+                {
+                    colorIdx = i;
+                }
+            }
+
+            if (_galleryCustomColorOption.ItemCount > 0)
+            {
+                _galleryCustomColorOption.Selected = colorIdx;
+            }
+        }
+        finally
+        {
+            _syncingGalleryLivery = false;
+        }
+    }
+
+    private void UpdateGalleryLivery(Func<AircraftLiverySelection, AircraftLiverySelection> mutator)
+    {
+        string aircraftId = Aircraft[_aircraftIndex].Id;
+        AircraftLiverySelection current = _visual?.ActiveLiverySelection ?? GameSettings.GetEffectiveLivery(aircraftId);
+        if (!AircraftLiveryRuntime.TryResolve(aircraftId, current, out ResolvedAircraftLivery resolved))
+        {
+            return;
+        }
+
+        AircraftLiverySelection next = mutator(resolved.Selection);
+        _visual?.ApplyLivery(next);
+        if (!_batchMode)
+        {
+            GameSettings.SetAircraftLivery(aircraftId, next);
+            GameSettings.Save();
+        }
+
+        ApplyAndSyncGalleryLivery(aircraftId);
+    }
+
+    private void OnGalleryLiveryReset()
+    {
+        string aircraftId = Aircraft[_aircraftIndex].Id;
+        if (!AircraftLiveryRuntime.TryGetConfig(aircraftId, out AircraftLiveryConfig cfg))
+        {
+            return;
+        }
+
+        _visual?.ApplyLivery(cfg.DefaultSelection);
+        if (!_batchMode)
+        {
+            GameSettings.SetAircraftLivery(aircraftId, cfg.DefaultSelection);
+            GameSettings.Save();
+        }
+
+        ApplyAndSyncGalleryLivery(aircraftId);
+    }
+
+    private static void PopulateGalleryOption<T>(
+        OptionButton option,
+        IReadOnlyList<T> items,
+        Func<T, (string Id, string Label)> selector,
+        string selectedId)
+    {
+        option.Clear();
+        int selectedIdx = 0;
+        for (int i = 0; i < items.Count; i++)
+        {
+            (string id, string label) = selector(items[i]);
+            option.AddItem(label);
+            option.SetItemMetadata(i, id);
+            if (string.Equals(id, selectedId, StringComparison.Ordinal))
+            {
+                selectedIdx = i;
+            }
+        }
+
+        if (option.ItemCount > 0)
+        {
+            option.Selected = selectedIdx;
+        }
+    }
+}

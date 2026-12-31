@@ -1361,6 +1361,20 @@
     "navmap.sym.bomber.title": "Bumbvedēju formācija",
     "navmap.sym.bomber.desc": "Daudzdzinēju bumbvedējs vai grupa ar lidojuma kursu.",
     "navmap.sym.bandit.title": "Ienaidnieka iznīcinātājs",
-    "navmap.sym.bandit.desc": "Atklāts ienaidnieka iznīcinātājs vienspēlētāja misijā."
+    "navmap.sym.bandit.desc": "Atklāts ienaidnieka iznīcinātājs vienspēlētāja misijā.",
+    "livery.section": "Krāsojums",
+    "livery.camouflage": "Kamuflāža",
+    "livery.markings": "Valsts pazīšanas zīmes",
+    "livery.immatriculation": "Borta numurs",
+    "livery.custom_code": "Pielāgots kods",
+    "livery.custom_code_placeholder": "piem. SK-44",
+    "livery.custom_color": "Koda krāsa",
+    "livery.color.white": "Balta",
+    "livery.color.yellow": "Dzeltena",
+    "livery.color.black": "Melna",
+    "livery.color.red": "Sarkana",
+    "livery.color.green": "Zaļa",
+    "livery.color.blue": "Zila",
+    "livery.reset": "Atiestatīt"
   }
 }

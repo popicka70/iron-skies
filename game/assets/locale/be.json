@@ -1361,6 +1361,20 @@
     "navmap.sym.bomber.title": "Група бамбардзіроўшчыкаў",
     "navmap.sym.bomber.desc": "Шматматорны бамбардзіроўшчык або строй і яго курс.",
     "navmap.sym.bandit.title": "Варожы знішчальнік",
-    "navmap.sym.bandit.desc": "Выяўлены знішчальнік праціўніка ў адзіночным сцэнарыі."
+    "navmap.sym.bandit.desc": "Выяўлены знішчальнік праціўніка ў адзіночным сцэнарыі.",
+    "livery.section": "Афарбоўка",
+    "livery.camouflage": "Камуфляж",
+    "livery.markings": "Апазнавальныя знакі",
+    "livery.immatriculation": "Бартавы нумар",
+    "livery.custom_code": "Уласны код",
+    "livery.custom_code_placeholder": "напр. SK-44",
+    "livery.custom_color": "Колер кода",
+    "livery.color.white": "Белы",
+    "livery.color.yellow": "Жоўты",
+    "livery.color.black": "Чорны",
+    "livery.color.red": "Чырвоны",
+    "livery.color.green": "Зялёны",
+    "livery.color.blue": "Сіні",
+    "livery.reset": "Скінуць"
   }
 }

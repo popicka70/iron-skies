@@ -61,6 +61,8 @@ COMMON_DATA_INCLUDE = (
     "assets/forest/species.json",
     "assets/forest/textures/*.png",
     "assets/geodesy/egm2008-europe.gz",
+    "assets/liveries/*.json",
+    "assets/liveries/LICENSE",
     "assets/locale/*.json",
     "assets/missions/*.json",
     "assets/online_operations/*.json",
@@ -108,6 +110,8 @@ COMMON_DATA_INCLUDE = (
     "assets/aircraft/*/gear.json",
     "assets/aircraft/*/loadouts.json",
     "assets/aircraft/*/gunners.json",
+    "assets/aircraft/*/livery.json",
+    "assets/aircraft/*/camo/LICENSE",
 )
 
 NORMANDY_INCLUDE = (
@@ -269,6 +273,8 @@ SERVER_EXCLUDE = ",".join((
     "assets/terrain/*/ortho.jpg*",
     "assets/terrain/*/landcover.png*",
     "assets/aircraft/*/model/*",
+    "assets/aircraft/*/camo/*",
+    "assets/liveries/markings/*",
     "assets/landmarks/*",
     "assets/airfields/models/*",
     "assets/audio/*",
