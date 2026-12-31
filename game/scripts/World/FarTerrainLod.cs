@@ -1059,7 +1059,7 @@ public sealed partial class FarTerrainLod : Node3D
             if (ringRes.Land.GeographicUv is not null)
                 MeshRelease.SetArray(arrays, Mesh.ArrayType.TexUV2, ringRes.Land.GeographicUv);
 
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: MorphVertexFormat);
+            MeshRelease.AddSurface(mesh, arrays, MorphVertexFormat);
         }
 
         if (node.Mesh != mesh)
@@ -1095,7 +1095,7 @@ public sealed partial class FarTerrainLod : Node3D
                     MeshRelease.SetArray(seaArrays, Mesh.ArrayType.Vertex, seaVertices);
                     MeshRelease.SetArray(seaArrays, Mesh.ArrayType.TexUV, seaUv);
                     MeshRelease.SetArray(seaArrays, Mesh.ArrayType.Index, seaIndices);
-                    seaMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, seaArrays);
+                    MeshRelease.AddSurface(seaMesh, seaArrays);
                 }
 
                 if (seaNode.Mesh != seaMesh)

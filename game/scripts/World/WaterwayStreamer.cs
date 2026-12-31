@@ -480,7 +480,7 @@ internal sealed partial class WaterwayStreamer : Node3D
             bankFormat |= (Mesh.ArrayFormat)((ulong)Mesh.ArrayCustomFormat.RgbFloat
                 << (int)Mesh.ArrayFormat.FormatCustom1Shift);
         }
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: bankFormat);
+        MeshRelease.AddSurface(mesh, arrays, bankFormat);
         var node = new MeshInstance3D
         {
             Name = $"Water_{key.X}_{key.Y}",
@@ -514,7 +514,7 @@ internal sealed partial class WaterwayStreamer : Node3D
         MeshRelease.SetArray(wallArrays, Mesh.ArrayType.Normal, quay.Normals);
         MeshRelease.SetArray(wallArrays, Mesh.ArrayType.Color, quay.Colours);
         using var walls = new ArrayMesh();
-        walls.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, wallArrays);
+        MeshRelease.AddSurface(walls, wallArrays);
         parent.AddChild(new MeshInstance3D
         {
             Name = "QuayWalls",

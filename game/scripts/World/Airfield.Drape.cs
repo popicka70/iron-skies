@@ -74,7 +74,7 @@ public sealed partial class Airfield
             MeshRelease.SetArray(arrays, Mesh.ArrayType.Vertex, drape.Positions);
             MeshRelease.SetArray(arrays, Mesh.ArrayType.Normal, drape.Normals);
             using var projected = new ArrayMesh();
-            projected.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            MeshRelease.AddSurface(projected, arrays);
             drape.Instance!.Mesh = projected;
             yield return null;
         }

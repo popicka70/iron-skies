@@ -419,7 +419,7 @@ public sealed partial class StructureStreamer : Node3D
             VisibilityRangeEndMargin = 120.0f,
             Visible = true,
         };
-        instance.SetInstanceShaderParameter("fade", furnFade);
+        instance.SetInstanceShaderParameter(ParamFade, furnFade);
         parentNode.AddChild(instance);
         return instance;
     }
@@ -602,7 +602,7 @@ public sealed partial class StructureStreamer : Node3D
                     {
                         inst.Visible = true;
                         inst.VisibilityRangeEnd = furnRangeEnd;
-                        inst.SetInstanceShaderParameter("fade", furnFade);
+                        inst.SetInstanceShaderParameter(ParamFade, furnFade);
                     }
                 }
                 else if (inst is not null)

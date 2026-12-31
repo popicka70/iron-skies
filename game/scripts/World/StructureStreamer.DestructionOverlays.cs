@@ -583,7 +583,7 @@ public sealed partial class StructureStreamer : Node3D
             VisibilityRangeEnd = rangeEnd,
             VisibilityRangeEndMargin = 200.0f,
         };
-        instance.SetInstanceShaderParameter("fade", fade);
+        instance.SetInstanceShaderParameter(ParamFade, fade);
         parent.AddChild(instance);
         return new DamageOverlayLayer
         {

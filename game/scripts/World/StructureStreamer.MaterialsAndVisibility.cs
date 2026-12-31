@@ -688,7 +688,7 @@ public sealed partial class StructureStreamer : Node3D
                         : StructureStreamingMath.ComputeVisibilityRangeEnd(nearFadeEnd, tg.RangeSizeMeters, agl);
                     if (updateFadeAndBegin)
                     {
-                        tg.Instance.SetInstanceShaderParameter("fade", cellBuildingFade);
+                        tg.Instance.SetInstanceShaderParameter(ParamFade, cellBuildingFade);
                     }
                     break;
                 case VisibilityGroup.CellNetwork:
@@ -697,7 +697,7 @@ public sealed partial class StructureStreamer : Node3D
                         : StructureStreamingMath.ComputeVisibilityRangeEnd(networkNearFadeEnd, tg.RangeSizeMeters, agl);
                     if (updateFadeAndBegin)
                     {
-                        tg.Instance.SetInstanceShaderParameter("fade", cellNetworkFade);
+                        tg.Instance.SetInstanceShaderParameter(ParamFade, cellNetworkFade);
                     }
                     break;
                 case VisibilityGroup.BlockBuilding:
@@ -707,7 +707,7 @@ public sealed partial class StructureStreamer : Node3D
                     if (updateFadeAndBegin)
                     {
                         tg.Instance.VisibilityRangeBegin = Math.Max(nearFadeStart - tg.BeginHalfDiagMeters, 0.0f);
-                        tg.Instance.SetInstanceShaderParameter("fade", blockBuildingFade);
+                        tg.Instance.SetInstanceShaderParameter(ParamFade, blockBuildingFade);
                     }
                     break;
                 case VisibilityGroup.BlockNetwork:
@@ -716,7 +716,7 @@ public sealed partial class StructureStreamer : Node3D
                         : StructureStreamingMath.ComputeVisibilityRangeEnd(farFadeEnd, tg.RangeSizeMeters, agl);
                     if (updateFadeAndBegin)
                     {
-                        tg.Instance.SetInstanceShaderParameter("fade", blockNetworkFade);
+                        tg.Instance.SetInstanceShaderParameter(ParamFade, blockNetworkFade);
                     }
                     break;
             }

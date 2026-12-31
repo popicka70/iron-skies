@@ -530,10 +530,7 @@ public sealed partial class TerrainWorld : Node3D
             MeshRelease.SetArray(arrays, Mesh.ArrayType.TexUV2, data.GeographicUv);
 
         var mesh = new ArrayMesh();
-        if (data.IsMorph)
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: MorphVertexFormat);
-        else
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        MeshRelease.AddSurface(mesh, arrays, data.IsMorph ? MorphVertexFormat : 0);
         return mesh;
     }
 

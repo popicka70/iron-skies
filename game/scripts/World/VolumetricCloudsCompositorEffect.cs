@@ -391,6 +391,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
 
     public override void _RenderCallback(int effectCallbackType, RenderData renderData)
     {
+        FrameWrappers.Begin(renderData);
         if (!Enabled || _disposed || effectCallbackType != (int)EffectCallbackTypeEnum.PreTransparent)
         {
             return;
@@ -425,7 +426,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             return;
         }
 
-        if (rdData.GetRenderSceneData() is not RenderSceneDataRD sceneData)
+        if (FrameWrappers.SceneOf(rdData) is not { } sceneData)
         {
             return;
         }
