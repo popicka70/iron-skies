@@ -163,7 +163,7 @@ public sealed partial class AircraftVisual : Node3D
         if (_boundContractParts is not null)
             for (int i = 0; i < _boundContractParts.Count; i++)
             {
-                string nm = _boundContractParts[i].Node.Name.ToString();
+                string nm = _boundContractParts[i].Node.NameText();
                 if (!nm.StartsWith("PropDisc_", StringComparison.Ordinal) && !IsGearPoseNode(nm) && !nm.StartsWith("Propeller", StringComparison.Ordinal))
                     _boundContractParts[i].Node.Visible = true;
             }
@@ -253,7 +253,7 @@ public sealed partial class AircraftVisual : Node3D
 
     private static void CollectLosableMeshes(Node node, Transform3D toModel, List<LosableMesh> dest, bool propeller = false)
     {
-        propeller |= node.Name.ToString().StartsWith("Prop", StringComparison.Ordinal);
+        propeller |= node.NameText().StartsWith("Prop", StringComparison.Ordinal);
         if (node is MeshInstance3D { Mesh: not null } mi)
         {
             Aabb box = toModel * mi.GetAabb();
@@ -275,7 +275,7 @@ public sealed partial class AircraftVisual : Node3D
     private static bool IsLongGlass(MeshInstance3D mi, Transform3D toModel)
     {
         if (s_canopyGlassShader is null || !toModel.IsEqualApprox(Transform3D.Identity)
-            || mi.Name.ToString().Contains("Canopy", StringComparison.Ordinal)) return false;
+            || mi.NameText().Contains("Canopy", StringComparison.Ordinal)) return false;
         for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
             if (mi.GetActiveMaterial(s) is ShaderMaterial mat && mat.Shader == s_canopyGlassShader) return true;
         return false;
@@ -409,7 +409,7 @@ public sealed partial class AircraftVisual : Node3D
     private void InstallFractureMaterialsRecursive(
         Node node, Shader shader, Dictionary<Material, ShaderMaterial> clonedBySource)
     {
-        string name = node.Name.ToString();
+        string name = node.NameText();
         if (IsExcludedDamageShaderSubtree(name)) return;
         // MergeStaticSurfaces names its node after whichever mesh came first: the parent tells what it is.
         bool hardware = name == "RadialEngines" || name.StartsWith("Exterior", StringComparison.Ordinal)
@@ -650,7 +650,7 @@ public sealed partial class AircraftVisual : Node3D
 
     private static void CollectContractPartNodes(Node node, List<BoundContractPart> dest)
     {
-        if (node is Node3D n3d && TryMapContractNodeToPart(n3d.Name.ToString(), out AirframePartId part))
+        if (node is Node3D n3d && TryMapContractNodeToPart(n3d.NameText(), out AirframePartId part))
             dest.Add(new BoundContractPart(n3d, part));
         int count = node.GetChildCount();
         for (int i = 0; i < count; i++) CollectContractPartNodes(node.GetChild(i), dest);

@@ -151,7 +151,7 @@ public sealed partial class AircraftVisual : Node3D
     {
         if (root is Node3D node3D)
         {
-            string name = node3D.Name.ToString();
+            string name = node3D.NameText();
             if (name.StartsWith("Part_", StringComparison.Ordinal))
             {
                 if (Enum.TryParse(name.AsSpan(5), out AirframePartId partId))

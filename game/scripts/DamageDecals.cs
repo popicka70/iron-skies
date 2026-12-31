@@ -141,7 +141,7 @@ public sealed partial class DamageDecals : Node3D
 
     private static void CollectSkin(Node node, Transform3D parent, List<float> triangles)
     {
-        string name = node.Name.ToString();
+        string name = node.NameText();
         foreach (string token in s_notFixedSkin)
         {
             if (name.Contains(token, StringComparison.Ordinal)) return;

@@ -146,7 +146,7 @@ public sealed partial class AircraftVisual : Node3D
             void WalkLensNodes(Node3D node, Transform3D parentXform)
             {
                 Transform3D cur = parentXform * node.Transform;
-                string name = node.Name.ToString();
+                string name = node.NameText();
 
                 if (name.Equals("NavLensPort", StringComparison.OrdinalIgnoreCase))
                 {
