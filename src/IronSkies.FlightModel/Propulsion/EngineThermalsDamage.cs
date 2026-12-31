@@ -341,7 +341,9 @@ public sealed partial class EngineModel
         }
 
         // Viscous oil-film thermal & boundary-friction model (Spec 0158; removes 12.0 s hard cliff).
-        bool oilDepleted = OilLevel < 0.99;
+        // Total-loss WW1 rotaries consume castor oil continuously in normal flight, so lubrication
+        // only enters boundary friction once the oil tank actually runs low (< 15%).
+        bool oilDepleted = _config.IsRotary ? OilLevel < 0.15 : OilLevel < 0.99;
         double oilCooling = (0.010 + 0.030 * radiatorInput * airFlowFactor)
             * (oilDepleted ? DeterministicMath.Clamp(OilLevel, 0.08, 1.0) : 1.0);
         double oilPsi = OilPressurePsi;

@@ -566,7 +566,8 @@ public static class SingleMissionScenarioModel
         double rho = scenario.AltitudeAglMeters > 1000.0 ? 1.058 : 1.190;
         double vEstMax = System.Math.Cbrt(
             DeterministicMath.Max((0.78 * totalPowerW) / (0.5 * rho * area * cd0), 1.0));
-        double safeCruiseCap = DeterministicMath.Max(ComputeApproachSpeedMs(definition) * 1.25, vEstMax * 0.82);
+        double cruiseFrac = definition.Era == IronSkies.FlightModel.Combat.AircraftEra.Ww1 ? 0.70 : 0.82;
+        double safeCruiseCap = DeterministicMath.Max(ComputeApproachSpeedMs(definition) * 1.25, vEstMax * cruiseFrac);
         if (definition.VneIasMs > 0.0)
         {
             safeCruiseCap = DeterministicMath.Min(safeCruiseCap, definition.VneIasMs * 0.80);

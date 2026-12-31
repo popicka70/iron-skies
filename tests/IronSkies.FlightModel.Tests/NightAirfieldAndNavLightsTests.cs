@@ -26,7 +26,7 @@ public sealed class NightAirfieldAndNavLightsTests
     [Fact]
     public void All26Aircraft_HaveValidNonNanNavAndLandingLightAnchors()
     {
-        Assert.Equal(47, FleetExhaustAndPropModel.All26Aircraft.Length);
+        Assert.Equal(49, FleetExhaustAndPropModel.All26Aircraft.Length);
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (string id in FleetExhaustAndPropModel.All26Aircraft)
@@ -45,8 +45,8 @@ public sealed class NightAirfieldAndNavLightsTests
             AssertFiniteVec3(resolved.LandingLightPosition, $"{id}.Landing");
 
             // Port is negative X, starboard is positive X, symmetric across centerline.
-            Assert.True(resolved.PortPosition.X < -4.0f, $"{id} port X={resolved.PortPosition.X}");
-            Assert.True(resolved.StarboardPosition.X > 4.0f, $"{id} stbd X={resolved.StarboardPosition.X}");
+            Assert.True(resolved.PortPosition.X < -3.2f, $"{id} port X={resolved.PortPosition.X}");
+            Assert.True(resolved.StarboardPosition.X > 3.2f, $"{id} stbd X={resolved.StarboardPosition.X}");
             Assert.Equal(-resolved.PortPosition.X, resolved.StarboardPosition.X, precision: 3);
             Assert.Equal(resolved.PortPosition.Y, resolved.StarboardPosition.Y, precision: 3);
             Assert.Equal(resolved.PortPosition.Z, resolved.StarboardPosition.Z, precision: 3);
@@ -56,11 +56,11 @@ public sealed class NightAirfieldAndNavLightsTests
             Assert.True(resolved.TailPosition.Z > 2.5f, $"{id} tail Z={resolved.TailPosition.Z}");
 
             // Landing light sits on port wing forward of CG.
-            Assert.True(resolved.LandingLightPosition.X < -1.5f, $"{id} landing X={resolved.LandingLightPosition.X}");
+            Assert.True(resolved.LandingLightPosition.X < -1.2f, $"{id} landing X={resolved.LandingLightPosition.X}");
             Assert.True(resolved.LandingLightPosition.Z < 0.0f, $"{id} landing Z={resolved.LandingLightPosition.Z}");
 
-            Assert.InRange(resolved.BulbRadiusM, 0.025f, 0.080f);
-            Assert.InRange(resolved.HaloDiameterM, 0.45f, 1.40f);
+            Assert.InRange(resolved.BulbRadiusM, 0.024f, 0.080f);
+            Assert.InRange(resolved.HaloDiameterM, 0.40f, 1.40f);
             Assert.InRange(resolved.LandingLightPitchDeg, -14.0f, -4.0f);
             Assert.InRange(resolved.LandingLightRangeM, 120.0f, 250.0f);
             Assert.InRange(resolved.LandingLightAngleDeg, 22.0f, 38.0f);

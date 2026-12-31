@@ -62,6 +62,12 @@ public static partial class FleetExhaustAndPropModel
             case "po2":
                 profile = new(true, 1, 2, 1.177f, 0.105f, 0.0f, 1.000f, 1760.0f, new(0.16f, 0.085f, 0.045f), new(0.68f, 0.56f, 0.24f), 0.35f, false);
                 return true;
+            case "fokker-dr1":
+                profile = new(true, 1, 2, 1.180f, 0.110f, 0.0f, 1.000f, 1200.0f, new(0.19f, 0.105f, 0.052f), new(0.68f, 0.56f, 0.24f), 0.26f, false);
+                return true;
+            case "albatros-dva":
+                profile = new(true, 1, 2, 1.148f, 0.125f, 0.0f, 1.000f, 1400.0f, new(0.18f, 0.095f, 0.048f), new(0.68f, 0.56f, 0.24f), 0.24f, false);
+                return true;
             case "tu2":
                 profile = new(true, 2, 3, 1.900f, 0.130f, 0.0f, 0.6875f, 2500.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false);
                 return true;
@@ -148,6 +154,14 @@ public static partial class FleetExhaustAndPropModel
             case "po2":
                 profile = new(true, ExhaustTopology.RadialCollectorRing, 1, 180.0f, 450.0f, 1760.0f,
                     RadialFlameCore, RadialFlameTip, 0.55f, 0.72f, false, 0.70f, PistonSmokeDark, PistonSmokeLight, 3.2f);
+                return true;
+            case "fokker-dr1":
+                profile = new(true, ExhaustTopology.RadialCollectorRing, 1, 160.0f, 380.0f, 1200.0f,
+                    RadialFlameCore, RadialFlameTip, 0.45f, 0.65f, false, 0.85f, new(0.55f, 0.56f, 0.58f), new(0.76f, 0.78f, 0.80f), 3.4f);
+                return true;
+            case "albatros-dva":
+                profile = new(true, ExhaustTopology.InlineCollector, 1, 180.0f, 420.0f, 1400.0f,
+                    InlineAmberCore, InlineAmberTip, 0.62f, 0.78f, false, 0.74f, PistonSmokeDark, PistonSmokeLight, 3.2f);
                 return true;
             case "tu2":
                 profile = new(true, ExhaustTopology.RadialCollectorRing, 2, 180.0f, 450.0f, 2500.0f,
@@ -238,6 +252,14 @@ public static partial class FleetExhaustAndPropModel
                 return true;
             case "po2":
                 hubs[0] = new(0.0f, 0.004f, -2.327f);
+                count = 1;
+                return true;
+            case "fokker-dr1":
+                hubs[0] = new(0.0f, 0.000f, -1.350f);
+                count = 1;
+                return true;
+            case "albatros-dva":
+                hubs[0] = new(0.0f, 0.000f, -1.890f);
                 count = 1;
                 return true;
             case "tu2":
@@ -422,6 +444,22 @@ public static partial class FleetExhaustAndPropModel
                     lengthM: 0.46f, startHalfW: 0.036f, endHalfW: 0.095f, smokeScale: 0.72f,
                     sideSign: -1.0f, engineIndex: engineIndex, ref emitterCounter, dst, count);
                 return true;
+            case "fokker-dr1":
+                // Oberursel Ur.II 9-cylinder rotary venting burnt castor-oil exhaust through lower open horseshoe cowling.
+                count = AppendSingleEmitter(
+                    new(0.000f, -0.440f, -1.080f),
+                    Normalize(new(0.00f, -0.10f, 1.0f)),
+                    lengthM: 0.44f, startHalfW: 0.055f, endHalfW: 0.120f, smokeScale: 0.85f,
+                    sideSign: 0.0f, engineIndex: engineIndex, ref emitterCounter, dst, count);
+                return true;
+            case "albatros-dva":
+                // Mercedes D.IIIaü 6-cylinder inline starboard collector exhaust manifold.
+                count = AppendSingleEmitter(
+                    new(0.420f, 0.160f, -0.380f),
+                    Normalize(new(0.14f, -0.02f, 1.0f)),
+                    lengthM: 0.52f, startHalfW: 0.042f, endHalfW: 0.102f, smokeScale: 0.78f,
+                    sideSign: 1.0f, engineIndex: engineIndex, ref emitterCounter, dst, count);
+                return true;
             case "il4":
                 // Dual side collector exhaust pipes on each Tumansky M-88B nacelle flank (Blender Y=+1.08..+1.75, Z=-0.64).
                 count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 1,
@@ -519,6 +557,14 @@ public static partial class FleetExhaustAndPropModel
             case "po2":
                 anchors = new(new(-5.620f, 1.360f, -0.250f), new(5.620f, 1.360f, -0.250f), new(0.0f, 0.580f, 5.730f),
                     new(-2.200f, -0.440f, -0.280f), 0.030f, 0.48f, -11.0f, 150.0f, 30.0f);
+                return true;
+            case "fokker-dr1":
+                anchors = new(new(-3.550f, 1.240f, -0.200f), new(3.550f, 1.240f, -0.200f), new(0.0f, 0.520f, 4.280f),
+                    new(-1.500f, -0.360f, -0.200f), 0.026f, 0.42f, -11.0f, 140.0f, 30.0f);
+                return true;
+            case "albatros-dva":
+                anchors = new(new(-4.480f, 0.940f, -0.150f), new(4.480f, 0.940f, -0.150f), new(0.0f, 0.650f, 5.250f),
+                    new(-1.800f, -0.460f, -0.200f), 0.028f, 0.44f, -11.0f, 145.0f, 30.0f);
                 return true;
             case "tu2":
                 anchors = new(new(-9.380f, 0.632f, 0.323f), new(9.380f, 0.632f, 0.323f), new(0.0f, 0.013f, 9.330f),

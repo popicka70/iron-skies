@@ -413,9 +413,10 @@ public static class SpitfireCockpitMotionModel
         "mosquito-fb6", "lancaster-b1", "halifax-b3", "wellington-bx",
         // USAAF (11)
         "p51d-25", "p47b", "p47d-25", "p38j", "p39q", "a20g", "b25j", "b26b", "b17g", "b24j", "c47",
-        // Luftwaffe (15)
+        // Luftwaffe / Imperial German Air Service (17)
         "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "bf110-g4",
         "hs129", "ju87d", "ju88-a4", "he111-h16", "ju52-3m", "me262-a1a", "ar234-b2", "ho229-v3", "me163-b1a",
+        "fokker-dr1", "albatros-dva",
         // VVS (11 — il2m3 listed above)
         "la5fn", "la7", "yak1", "yak9", "yak3", "i16", "pe2", "po2", "tu2", "il4",
     ];
@@ -558,6 +559,7 @@ public static class SpitfireCockpitMotionModel
                 => CockpitLightingNation.UsaAf,
             "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
                 or "hs129" or "ju87d" or "ju88-a4" or "he111-h16" or "ju52-3m" or "me262-a1a" or "ar234-b2" or "ho229-v3" or "me163-b1a"
+                or "fokker-dr1" or "albatros-dva"
                 => CockpitLightingNation.Luftwaffe,
             "la5fn" or "la7" or "yak1" or "yak9" or "yak3" or "i16" or "il2m3" or "pe2" or "po2" or "tu2" or "il4"
                 => CockpitLightingNation.Vvs,
@@ -643,6 +645,8 @@ public static class SpitfireCockpitMotionModel
             "hs129" => (0.0f, 0.735f, -0.850f),
             "ju87d" => (0.0f, 0.935f, 0.450f),
             "po2" => (0.0f, 0.720f, 0.140f),
+            "fokker-dr1" => (0.0f, 0.720f, 0.730f),
+            "albatros-dva" => (0.0f, 0.775f, 0.890f),
             "ar234-b2" => (0.0f, 0.220f, -3.500f),
             "a20g" => (0.0f, 1.120f, -1.900f),
             "ju88-a4" => (-0.220f, 1.815f, -2.080f),
@@ -795,6 +799,8 @@ public static class SpitfireCockpitMotionModel
             case "a20g":
             case "pe2":
             case "po2":
+            case "fokker-dr1":
+            case "albatros-dva":
             case "il4":
             case "tu2":
                 return new CockpitLightPlacement(
