@@ -1,0 +1,61 @@
+{
+  "loadouts": [
+    {
+      "name": "1x330l-tank",
+      "releaseMode": "single",
+      "source": "IJN A6M2 Model 21 standard long-range escort fit: 1x contoured 330 L centerline aluminum drop tank (240 kg fuel, jettisonable). TAIC / IJN Zero manual.",
+      "stations": [
+        {
+          "store": "tank-330l-ijn",
+          "count": 1,
+          "position": [0.05, 0.0, 0.86],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "2x60kg",
+      "releaseMode": "pairs",
+      "source": "IJN A6M2 Model 21 light fighter-bomber fit: 2x Type 97 No. 6 (60 kg) HE bombs on underwing shackles.",
+      "stations": [
+        {
+          "store": "ijn-type97-60",
+          "count": 1,
+          "position": [0.05, -1.65, 0.56],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "ijn-type97-60",
+          "count": 1,
+          "position": [0.05, 1.65, 0.56],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "1x250kg",
+      "releaseMode": "single",
+      "source": "IJN A6M2 Model 21 heavy centerline bomb fit: 1x Type 98 No. 25 (250 kg) GP bomb on centerline carrier.",
+      "stations": [
+        {
+          "store": "ijn-type98-250",
+          "count": 1,
+          "position": [0.05, 0.0, 0.84],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    }
+  ]
+}
