@@ -81,6 +81,7 @@ internal sealed partial class FarWaterMask : Node
 
     public override void _Process(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("far-water-mask");
         if (StreamBudget.RemainingMilliseconds <= 0)
             return;
         long start = Stopwatch.GetTimestamp();

@@ -689,6 +689,7 @@ public sealed partial class MultiplayerMain : Node3D
     /// </summary>
     private void ProcessWarmQueue()
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("remote-aircraft");
         if (AircraftVisual.StepAsyncPreload(out string type, out AircraftVisual? built))
         {
             GD.Print($"[warmup] mp warmed type={type}");
@@ -904,6 +905,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void UpdateRemotes(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("remotes");
         double now = RemotePoseClockSeconds();
 
         foreach (RemotePlayer remote in _remotes.Values)

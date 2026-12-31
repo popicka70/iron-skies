@@ -84,6 +84,7 @@ public partial class Main : Node3D
 
     internal void SyncLivingWorldAirVisuals(float delta, double relHumidity)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("living-air");
         if (!_livingWorldEnabled || _airActiveSlotCount == 0)
         {
             return;

@@ -112,6 +112,7 @@ internal sealed partial class WaterwayStreamer : Node3D
 
     public override void _Process(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("water");
         if (_pendingQuay is { } pendingQuay)
         {
             if (!InRange(pendingQuay.Key) || !GodotObject.IsInstanceValid(pendingQuay.Parent) || !_meshes.ContainsKey(pendingQuay.Key))

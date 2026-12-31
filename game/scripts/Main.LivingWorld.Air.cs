@@ -100,13 +100,15 @@ public partial class Main : Node3D
             return (reusedVisual, reusedSmoke);
         }
 
-        Color fallbackTint = faction == TrafficFaction.Axis
-            ? new Color(0.42f, 0.44f, 0.42f)
-            : new Color(0.24f, 0.29f, 0.20f);
         var visual = new AircraftVisual();
-        visual.Build(aircraftId, fallbackTint);
+        visual.Build(aircraftId, AirTrafficTint(faction));
         return (visual, AttachAirTrafficVisual(visual));
     }
+
+    /// <summary>Colour of the primitive shape that stands in for a type without a model.</summary>
+    private static Color AirTrafficTint(TrafficFaction faction) => faction == TrafficFaction.Axis
+        ? new Color(0.42f, 0.44f, 0.42f)
+        : new Color(0.24f, 0.29f, 0.20f);
 
     private DamageSmoke AttachAirTrafficVisual(AircraftVisual visual)
     {

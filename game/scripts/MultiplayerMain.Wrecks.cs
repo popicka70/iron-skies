@@ -123,6 +123,7 @@ public partial class MultiplayerMain
 
     private void UpdateWrecks(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("wrecks");
         for (int i = _wrecks.Count - 1; i >= 0; i--)
         {
             FallingWreck wreck = _wrecks[i];

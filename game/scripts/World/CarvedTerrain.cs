@@ -106,6 +106,17 @@ public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider, IMapp
             0.5 * Math.Sqrt(width * width + height * height) + 1.0);
     }
 
+    /// <summary>
+    /// True when ground and water queries within <paramref name="reach"/> of the point need no disk read.
+    /// Otherwise workers start to load what is missing and the caller tries again later.
+    /// </summary>
+    internal bool PrepareNear(double eastMeters, double northMeters, double reach)
+    {
+        bool ground = _base is not GeodeticTerrain geodetic || geodetic.PrepareNear(eastMeters, northMeters, reach);
+        bool water = Waterways?.Prepare(eastMeters, northMeters, reach) ?? true;
+        return ground && water;
+    }
+
     public double HeightAt(double eastMeters, double northMeters) =>
         HeightAt(eastMeters, northMeters, 0, out _);
 

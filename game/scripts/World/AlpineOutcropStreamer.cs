@@ -398,6 +398,7 @@ public sealed partial class AlpineOutcropStreamer : Node3D
 
     public override void _Process(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("outcrops");
         if (Volatile.Read(ref _disposed))
         {
             return;

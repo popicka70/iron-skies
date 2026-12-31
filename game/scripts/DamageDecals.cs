@@ -49,11 +49,33 @@ public sealed partial class DamageDecals : Node3D
     {
         _aircraftId = aircraftId;
         _quad = new QuadMesh { Size = Vector2.One };
-        _holeMaterial = LoadDecal("res://assets/aircraft/damage/bullet_hole.png");
-        _scorchMaterial = LoadDecal("res://assets/aircraft/damage/scorch.png");
+        _holeMaterial = LoadDecal(HoleTexture);
+        _scorchMaterial = LoadDecal(ScorchTexture);
 
         _skin = ResolveSkin(aircraftId, model, bounds, layout);
     }
+
+    /// <summary>
+    /// A hole and a scorch mark for the pipeline prewarm. The shader of these materials compiled at the
+    /// first hit in a fight, in one frame of 21 ms.
+    /// </summary>
+    internal static void AddPrewarmMarks(Node3D parent)
+    {
+        foreach (string path in (ReadOnlySpan<string>)[HoleTexture, ScorchTexture])
+        {
+            parent.AddChild(new MeshInstance3D
+            {
+                Mesh = new QuadMesh { Size = new Vector2(0.01f, 0.01f) },
+                MaterialOverride = LoadDecal(path),
+                Position = new Vector3(0.0f, -5000.0f, 0.0f),
+                ExtraCullMargin = 1_000_000.0f,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+        }
+    }
+
+    private const string HoleTexture = "res://assets/aircraft/damage/bullet_hole.png";
+    private const string ScorchTexture = "res://assets/aircraft/damage/scorch.png";
 
     private Task<SkinData>? _skin;
 

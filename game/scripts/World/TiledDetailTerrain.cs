@@ -327,8 +327,7 @@ public sealed partial class TiledDetailTerrain : ITerrainSource, IronSkies.Fligh
             if (_tiles.TryGetValue(key, out Tile? tile))
             {
                 long now = Volatile.Read(ref _clock);
-                if (now - tile.LastUsed > 256)
-                    tile.LastUsed = Interlocked.Increment(ref _clock);
+                if (tile.LastUsed != now) tile.LastUsed = now;
                 sampledHeight = SampleTile(tile, x, y, east, north);
                 found = true;
             }
@@ -557,8 +556,8 @@ public sealed partial class TiledDetailTerrain : ITerrainSource, IronSkies.Fligh
                 if (_tiles.TryGetValue(key, out Tile? tile))
                 {
                     long now = Volatile.Read(ref _clock);
-                    if (now - tile.LastUsed > 256)
-                        tile.LastUsed = Interlocked.Increment(ref _clock);
+                    // Once per load, so that a far query for a dozen tiles cannot evict the one below the aircraft.
+                    if (tile.LastUsed != now) tile.LastUsed = now;
                     tileHeight = SampleTile(tile, tileX, tileY, eastMeters, northMeters);
                     sampled = true;
                 }
@@ -1529,6 +1528,7 @@ public sealed partial class TiledDetailTerrain : ITerrainSource, IronSkies.Fligh
 
     private short[] ReadTileSamples(HeightTileEntry entry)
     {
+        using PerfTrace.MainSpan span = PerfTrace.LoadSpan("height-tile-load");
         string path = $"{_directory}/{entry.File}";
         int sampleCount = _catalog.TileSize * _catalog.TileSize;
         int expected = sampleCount * sizeof(short);

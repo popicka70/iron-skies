@@ -14,6 +14,7 @@ namespace IronSkies.Game;
 public partial class Main : Node3D
 {
     private const double TrainTrackRebuildDistM = 4_000.0;
+    private const double TrainGroundReachM = 700.0;
     private const double TrainCorridorSearchRadiusM = 45_000.0;
     private const double TrainStationSearchRadiusM = 40_000.0;
     private const double TrainMinCorridorLenM = 2_500.0;
@@ -177,7 +178,10 @@ public partial class Main : Node3D
 
             if (rec.IsPromoted && !m.Promoted)
             {
-                PromoteTrainActorToTier0(ref m, in rec);
+                if (force || GroundReadyNear(rec.EastMeters, rec.NorthMeters, TrainGroundReachM))
+                {
+                    PromoteTrainActorToTier0(ref m, in rec);
+                }
             }
             else if (!rec.IsPromoted && m.Promoted)
             {

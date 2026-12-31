@@ -926,6 +926,7 @@ public partial class Main : Node3D
 
     private void UpdateLivingWorldVisuals(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("living-world");
         if (!_livingWorldEnabled || _camera is null)
         {
             return;
@@ -940,30 +941,30 @@ public partial class Main : Node3D
         // Per-frame interpolated sync for all moving road vehicles, trains, and maritime vessels (60+ FPS).
         if (_groundVehicleRenderer is not null && _groundVehicles is not null && _lwCatalogs is not null)
         {
-            _groundVehicleRenderer.Sync(_groundVehicles, _lwCatalogs.Vehicles, _renderOrigin, camE, camN, visualDt, subTickFraction);
+            using (PerfTrace.Span("lw-vehicles")) _groundVehicleRenderer.Sync(_groundVehicles, _lwCatalogs.Vehicles, _renderOrigin, camE, camN, visualDt, subTickFraction);
         }
 
         if (_trainRenderer is not null && _trains is not null && _lwCatalogs is not null)
         {
-            _trainRenderer.Sync(_trains, _lwCatalogs.Vehicles, _renderOrigin, camE, camN, visualDt, subTickFraction);
+            using (PerfTrace.Span("lw-trains")) _trainRenderer.Sync(_trains, _lwCatalogs.Vehicles, _renderOrigin, camE, camN, visualDt, subTickFraction);
         }
 
         if (_maritimeVesselRenderer is not null && _vessels.Count > 0)
         {
-            _maritimeVesselRenderer.SyncVessels(_vessels, maritimeAlpha, visualDt);
+            using (PerfTrace.Span("lw-vessels")) _maritimeVesselRenderer.SyncVessels(_vessels, maritimeAlpha, visualDt);
         }
 
         // Smooth 60-160 FPS update of real cordite flak puffs, daylight muzzle flashes, curving tracers,
         // and developing wind-advected strategic fire & smoke plumes (Spec 0168).
-        _flakBurstPoolFx?.UpdateFx(delta);
+        using (PerfTrace.Span("lw-flak")) _flakBurstPoolFx?.UpdateFx(delta);
         if (_aaaBallisticVisuals is not null)
         {
             double aaaExtrap = Math.Clamp(_livingWorldAccumSec + subTickFraction * PhysicsDt, 0.0, LivingWorldSubStepSec);
-            _aaaBallisticVisuals.UpdateFx(delta, _aaaModel, aaaExtrap);
+            using (PerfTrace.Span("lw-aaa-fx")) _aaaBallisticVisuals.UpdateFx(delta, _aaaModel, aaaExtrap);
         }
-        UpdateStrategicPlumesPerFrame(delta);
+        using (PerfTrace.Span("lw-plumes")) UpdateStrategicPlumesPerFrame(delta);
 
-        StepAirTypePreload();
+        using (PerfTrace.Span("lw-air-preload")) StepAirTypePreload();
 
         // Keep bubble promotion, static rail cuts, AAA, and strategic facilities at 20 Hz.
         _livingWorldVisualAccumSec += delta;
@@ -976,25 +977,25 @@ public partial class Main : Node3D
         _livingWorldVisualAccumSec = 0.0;
 
         Vec3 focus = ResolveLivingWorldPlayerFocusLocal();
-        EnsureLivingWorldRoadAndRailSeeded(focus.X, focus.Y);
-        EnsureLivingWorldMaritimeSeeded(focus.X, focus.Y);
-        SyncLivingWorldRoadBubble(focus.X, focus.Y, force: false);
+        using (PerfTrace.Span("lw-seed-road")) EnsureLivingWorldRoadAndRailSeeded(focus.X, focus.Y);
+        using (PerfTrace.Span("lw-seed-sea")) EnsureLivingWorldMaritimeSeeded(focus.X, focus.Y);
+        using (PerfTrace.Span("lw-road-bubble")) SyncLivingWorldRoadBubble(focus.X, focus.Y, force: false);
         if (!IsStagedTrainShowcase())
         {
-            SyncLivingWorldTrainBubble(focus.X, focus.Y, force: false);
+            using (PerfTrace.Span("lw-train-bubble")) SyncLivingWorldTrainBubble(focus.X, focus.Y, force: false);
         }
 
         if (_railDamageVisual is not null && _railGraph is not null && _railState is not null)
         {
-            _railDamageVisual.Sync(_railGraph, _railState, _heightmap, _renderOrigin);
+            using (PerfTrace.Span("lw-rail-damage")) _railDamageVisual.Sync(_railGraph, _railState, _heightmap, _renderOrigin);
         }
 
         if (_maritimeVesselRenderer is not null && !IsStagedMaritimeShowcase())
         {
-            SyncLivingWorldMaritimeBubble(focus.X, focus.Y, force: false);
+            using (PerfTrace.Span("lw-sea-bubble")) SyncLivingWorldMaritimeBubble(focus.X, focus.Y, force: false);
         }
 
-        SyncLivingWorldAirBubblePeriodic(visualStepDt, focus.X, focus.Y);
+        using (PerfTrace.Span("lw-air-bubble")) SyncLivingWorldAirBubblePeriodic(visualStepDt, focus.X, focus.Y);
 
         if (_aaaSiteRenderer is not null && _aaaModel is not null && _lwCatalogs is not null)
         {
@@ -1044,7 +1045,7 @@ public partial class Main : Node3D
                 }
             }
 
-            _aaaSiteRenderer.UpdateUnits(_aaaRenderScratch.AsSpan(0, written), _livingWorldSimTimeSec);
+            using (PerfTrace.Span("lw-aaa")) _aaaSiteRenderer.UpdateUnits(_aaaRenderScratch.AsSpan(0, written), _livingWorldSimTimeSec);
         }
 
         if (_strategicFacilityKit is not null && _strategicResolver is not null)
@@ -1071,7 +1072,7 @@ public partial class Main : Node3D
                 }
             }
 
-            _strategicFacilityKit.UpdateComponents(_stratRenderScratch.AsSpan(0, written));
+            using (PerfTrace.Span("lw-strategic")) _strategicFacilityKit.UpdateComponents(_stratRenderScratch.AsSpan(0, written));
         }
     }
 
@@ -1084,6 +1085,13 @@ public partial class Main : Node3D
 
         return nav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(site.Latitude, site.Longitude));
     }
+
+    /// <summary>
+    /// True when ground queries near the point need no disk read; otherwise workers start to load it. Distant
+    /// traffic asks this before it spawns, because one missing tile stops the main thread for 5-10 ms.
+    /// </summary>
+    private bool GroundReadyNear(double eastM, double northM, double reachM) =>
+        _heightmap is not CarvedTerrain carved || carved.PrepareNear(eastM, northM, reachM);
 
     private static bool WithinRadius(double e, double n, double ce, double cn, double radiusM)
     {

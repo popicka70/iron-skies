@@ -132,6 +132,12 @@ public sealed partial class AircraftVisual
     {
         private enum Phase { Load, Cache, Read, Convert, Build, Merge, Upload, Finish }
 
+        private static readonly string[] PhaseNames =
+        [
+            "aircraft-load", "aircraft-cache", "aircraft-read", "aircraft-convert",
+            "aircraft-build", "aircraft-merge", "aircraft-upload", "aircraft-finish",
+        ];
+
         private readonly List<string> _paths = new();
         private readonly List<string> _models; // the files whose surfaces are read
         private readonly bool _cacheOnly;
@@ -211,6 +217,8 @@ public sealed partial class AircraftVisual
                 }
             }
 
+            using PerfTrace.MainSpan span = PerfTrace.Span(
+                _phase == Phase.Build ? BuildStageNames[Math.Min(_next, BuildStageCount - 1)] : PhaseNames[(int)_phase]);
             switch (_phase)
             {
                 case Phase.Load:

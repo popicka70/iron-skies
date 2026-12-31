@@ -915,6 +915,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 
     public override void _Process(double delta)
     {
+        using PerfTrace.MainSpan span = PerfTrace.Span("forest");
         if (!Enabled)
         {
             return;

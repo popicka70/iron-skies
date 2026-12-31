@@ -547,10 +547,8 @@ public sealed partial class OsmDetail : Node3D
 
     public override void _Process(double delta)
     {
-        if (!_streaming)
-        {
-            return;
-        }
+        using PerfTrace.MainSpan span = PerfTrace.Span("osm");
+        if (!_streaming) return;
 
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         DrainCompletedLoads();
