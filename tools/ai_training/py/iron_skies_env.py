@@ -11,6 +11,7 @@ import fcntl
 import os
 import struct
 import subprocess
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -89,15 +90,22 @@ def ensure_training_env_dll(repo_root: Path | None = None, force_build: bool = F
     """Return path to compiled Release TrainingEnv.dll, building once under a lock if missing or stale."""
     root = repo_root or find_repo_root()
     env_dir = root / "tools" / "ai_training" / "env"
+    core_dir = root / "src" / "IronSkies.FlightModel"
     csproj = env_dir / "TrainingEnv.csproj"
     dll = env_dir / "bin" / "Release" / "net10.0" / "TrainingEnv.dll"
+    stamp = dll.with_name("TrainingEnv.built")  # its time is the start of the last good build
+
+    def _sources() -> list[Path]:
+        # The flight model counts too: a stale one tests old physics, or aborts on newer aircraft data.
+        core = [p for ext in ("*.cs", "*.csproj") for p in core_dir.rglob(ext)
+                if not {"bin", "obj"} & set(p.relative_to(core_dir).parts)]
+        return [csproj, *env_dir.glob("*.cs"), *core]
 
     def _is_up_to_date() -> bool:
-        if not dll.is_file():
+        if not dll.is_file() or not stamp.is_file():
             return False
-        dll_mtime = dll.stat().st_mtime
-        sources = [csproj, *env_dir.glob("*.cs")]
-        return all(src.stat().st_mtime <= dll_mtime for src in sources)
+        built = stamp.stat().st_mtime
+        return all(src.stat().st_mtime <= built for src in _sources())
 
     if not force_build and _is_up_to_date():
         return dll
@@ -107,6 +115,7 @@ def ensure_training_env_dll(repo_root: Path | None = None, force_build: bool = F
         fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
         try:
             if force_build or not _is_up_to_date():
+                started = time.time()
                 subprocess.run(
                     [
                         "dotnet",
@@ -122,6 +131,8 @@ def ensure_training_env_dll(repo_root: Path | None = None, force_build: bool = F
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                 )
+                stamp.touch()
+                os.utime(stamp, (started, started))
         finally:
             fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 

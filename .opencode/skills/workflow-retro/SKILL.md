@@ -23,6 +23,7 @@ limits of what this skill may change.
    | Guard stops the same command often | Agents do not know the better way: fix the skill or doc that teaches the old one. |
    | Guard stopped a correct command | Narrow the rule and add the command to `allow`. |
    | New group or note seen in two sessions or more | New lesson with a guard or a `detect` rule. |
+   | Owner reports a defect and no lesson matches the message | Widen the `detect` rule first: the rate was too low. |
    | One-off | Drop it. |
    | Gate check or test that fails and then passes | Fix the cause of the flake. Never loosen the test. |
 

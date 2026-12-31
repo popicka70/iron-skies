@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -19,6 +23,45 @@ from iron_skies_env import (  # noqa: E402
     IronSkiesVecEnv,
     ensure_training_env_dll,
 )
+
+
+class TrainingEnvBuildTests(unittest.TestCase):
+    """The gate must not test an old flight model (8 errors on 2026-12-30 came from a stale build)."""
+
+    def test_rebuilds_when_the_flight_model_is_newer_than_the_build(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env_dir = root / "tools" / "ai_training" / "env"
+            core = root / "src" / "IronSkies.FlightModel" / "Aircraft" / "Layout.cs"
+            generated = root / "src" / "IronSkies.FlightModel" / "obj" / "Generated.cs"
+            dll = env_dir / "bin" / "Release" / "net10.0" / "TrainingEnv.dll"
+            for path in (env_dir / "TrainingEnv.csproj", env_dir / "Program.cs", core, generated, dll):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+                os.utime(path, (1_000, 1_000))
+            done = subprocess.CompletedProcess([], 0)
+            with mock.patch("iron_skies_env.subprocess.run", return_value=done) as build:
+                ensure_training_env_dll(root)
+                self.assertEqual(build.call_count, 1, "a build of unknown age is not trusted")
+                os.utime(generated, (9e9, 9e9))
+                ensure_training_env_dll(root)
+                self.assertEqual(build.call_count, 1, "nothing changed")
+                os.utime(core, (9e9, 9e9))
+                ensure_training_env_dll(root)
+                self.assertEqual(build.call_count, 2, "the flight model changed")
+
+    def test_a_failed_build_is_not_marked_as_current(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            env_dir = Path(tmp) / "tools" / "ai_training" / "env"
+            dll = env_dir / "bin" / "Release" / "net10.0" / "TrainingEnv.dll"
+            for path in (env_dir / "TrainingEnv.csproj", dll):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            failed = subprocess.CalledProcessError(1, "dotnet")
+            with mock.patch("iron_skies_env.subprocess.run", side_effect=failed):
+                for _ in range(2):
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        ensure_training_env_dll(Path(tmp))
 
 
 class TrainingEnvBridgeTests(unittest.TestCase):

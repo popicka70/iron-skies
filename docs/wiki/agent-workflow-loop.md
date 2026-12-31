@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-30
+updated: 2026-12-31
 covers:
   - "tools/workflow/**"
   - ".claude/**"
@@ -86,6 +86,13 @@ way is impossible). Text that did not help is not rewritten, it moves up.
   (`tests/python/structures_fixture_content.py`): 3.13 starts merged rings at another corner, so there the decoded
   content is compared with `fixture_content.json` (1 mm). Never re-pin the digests on such a host, and prove host drift
   before you list a version: the code of the pin date must give the same bytes there as today's code.
+- **A detect rule can miss what it should count.** Until 2026-12-31 `owner-finds-defect` matched none of the four sessions of 2026-12-30 in
+  which the owner reported a defect, so the lesson looked better than it was (really 0.78 per 1,000 commands before and after its first fix). `retro.py report` now lists the newest owner messages that no
+  lesson matches: read them before you believe a falling rate. Four of the five defects need a state without a standard picture (flaps
+  down, a distant aircraft with the engine running, motion online); the skill `aircraft-visual-review` now covers these states.
+- **A test helper that builds must look at all sources.** The training environment was rebuilt only for its own files, not for the flight
+  model it contains. The `python` gate then tested an old model, and failed with 8 errors on 2026-12-30 when newer aircraft data came
+  (reproduced and fixed 2026-12-31, `ensure_training_env_dll`). When a gate check fails and then passes, look for an old build first.
 - **The merge guard asks the server** (`merge-behind-main`). `gh pr merge` passes only as its own standalone command, with the literal 40-character commit id written out (not `$SHA` or `$(git rev-parse HEAD)`), and when that commit contains `main` as it is on GitHub at that moment. A printed "behind 9" in the same line as the merge stopped nobody (2026-12-26). It does not check that the gate ran on that commit. Commands targeting another repository via `-R`/`--repo` (including repos whose names start with `iron-skies-`) or run from another repository's working directory are skipped.
 - **Stop hook checks the owner's checkout after merges and `/swarm` runs (`owner-asks-for-status`).** `status.py` always prints the owner's checkout branch (flagging off-`main`, behind-`origin/main`, and stale build/import state, while rolling up failed/lost jobs older than 24 h into one line at session start). When a session runs `gh pr merge ... --match-head-commit <sha>` for this repository or coordinates a `/swarm` and tries to stop while the owner's checkout is off `main`, behind `origin/main`, missing `<sha>`, or stale, `hook.py stop` prompts once to pull/rebuild/reimport (if clean on `main`) or report its exact branch/HEAD/rebuild status.
 - **Heavy cross-worktree gates serialize automatically (`tools/run_gates.sh`).** Running heavy gates from sibling worktrees simultaneously pushed CPU load above 30, timing out `test_airframe_skin.py` (300 s) and preempting `timing` (`LearnedPilotTests` 20 µs budget). `run_gates.sh` now wraps heavy checks in `flock -o /tmp/iron-skies-gate-runner.lock` with `DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER=1` (so MSBuild servers never inherit the lock fd); light `docs`/`licenses`/`sizes` runs and `--print-plan`/`--check-worktree` fail-fast checks bypass the lock (`--no-lock` opts out). Both `gate_unittest` and `gate_timing` also run with `DOTNET_TieredCompilation=0` (matching shipped `game/IronSkies.Game.csproj`, ADR-0007) so tiered-JIT OSR bookkeeping (~7 KiB) does not flake zero-allocation tests under parallel gate load.

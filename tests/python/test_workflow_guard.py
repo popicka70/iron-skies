@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import contextlib
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 import io
 import json
 import os
@@ -245,6 +245,14 @@ class LedgerTests(unittest.TestCase):
         # The stop on the day of the fix must not hide the command that passed a day later.
         self.assertEqual((row["before_per_1000"], row["after_per_1000"], row["stopped"]), (1000.0, 1.0, 1))
 
+    def test_owner_messages_without_a_lesson_are_listed_and_stay_out_of_the_scorecard(self) -> None:
+        now = datetime.now(timezone.utc).isoformat()
+        found = [transcripts.Event("owner", text, now, "s") for text in
+                 ("The rudder has the wrong shape.", "The horn is silent\nafter a restart.")]
+        with mock.patch.object(retro, "all_transcripts", lambda _: [Path("s.jsonl")]), \
+                mock.patch.object(retro, "events", lambda _: iter(found)):
+            self.assertEqual([text for _, text in retro.measure(14)["_owner"]], ["The horn is silent after a restart."])
+
     def test_committed_scorecard_holds_only_known_fields(self) -> None:
         if not retro.SCORECARD.is_file():
             self.skipTest("no retro yet")
@@ -476,12 +484,19 @@ class TranscriptTests(unittest.TestCase):
             "The 3D model sports unexpected shapes around the fuselage.",
             "This fighter has a distorted nose and the wrong shape of the tail.",
             "I still don't see any change in the output.",
+            "The wheels turn at a strange angle.",
+            "When flying online I noticed heavy shaking of the view.",
+            "In game it looks like two separate levers, that would not work.",
+            "Other players are moving in steps.",
+            "Look at the photo of the tail wheel. Our version is straight.",
         ):
             self.assertIn("owner-finds-defect", retro.lesson_hits("owner", msg, lessons), msg)
         for routine in (
             "Merge PR 42 and rebuild my checkout.",
             "Pull main and create a new release.",
             "Check the gun arcs on every bomber.",
+            "Measure the performance, the goal is a game without stuttering.",
+            "See the two images and tell me which effects the second one uses.",
         ):
             self.assertNotIn("owner-finds-defect", retro.lesson_hits("owner", routine, lessons), routine)
 
