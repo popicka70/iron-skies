@@ -50,7 +50,7 @@ uniform float weather_time = 0.0;
 uniform vec2 weather_flow = vec2(0.0);
 uniform vec3 weather_eye_ref = vec3(0.0, 0.72, 0.05);
 // Glass behind this z (m, mesh space) went with the rear fuselage; only set on glass that also reaches the front.
-instance uniform float lost_behind_z = 1000.0;
+instance uniform float lost_behind_z : instance_index(4) = 1000.0;
 
 varying vec3 vertex_local;
 varying vec3 eye_local;
