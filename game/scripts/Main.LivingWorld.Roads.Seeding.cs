@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
+using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Traffic;
@@ -781,6 +783,8 @@ public partial class Main : Node3D
             return 0;
         }
 
+        _roadDrapeJobs.Clear(); // a recycled route index gets other roads
+
         // Recycle the farthest Tier-2 actors first so near/mid traffic stays untouched.
         _topUpRecycleScratch.Sort((a, b) => b.DistSq.CompareTo(a.DistSq));
 
@@ -935,10 +939,16 @@ public partial class Main : Node3D
         return bestProg;
     }
 
-    private int BuildDrapedSimRoute(
+    /// <summary>
+    /// The route window around an actor, laid on the ground and registered with the vehicle simulation.
+    /// Returns -1 when there is none, and also (with <paramref name="wait"/> false) while a worker still
+    /// lays it: a window of 28 km reads several water tiles and samples thousands of heights.
+    /// </summary>
+    private int TryGetDrapedSimRoute(
         int macroRouteIdx,
         double focusProgressM,
         bool reverse,
+        bool wait,
         out double windowStartM,
         out double windowEndM)
     {
@@ -947,6 +957,28 @@ public partial class Main : Node3D
         if (_groundVehicles is null || _groundRailRouteTable is null || _roadGraph is null)
         {
             return -1;
+        }
+
+        if (_roadDrapeJobs.TryGetValue((macroRouteIdx, reverse), out RoadDrapeJob? job))
+        {
+            if (!job.Work.IsCompleted)
+            {
+                return -1;
+            }
+
+            _roadDrapeJobs.Remove((macroRouteIdx, reverse));
+            if (job.Work.IsFaulted)
+            {
+                GD.PushError($"[living-world] road route {macroRouteIdx}: {job.Work.Exception?.GetBaseException()}");
+                return -1;
+            }
+
+            windowStartM = job.WindowStartM;
+            windowEndM = job.WindowEndM;
+            if (focusProgressM >= windowStartM && focusProgressM <= windowEndM && job.Work.Result.Length > 0)
+            {
+                return _groundVehicles.RegisterRoute(job.Work.Result, loopShuttle: true);
+            }
         }
 
         int edgeCnt = _groundRailRouteTable.CopyRouteEdges(macroRouteIdx, _roadAStarEdgesScratch, _roadAStarFwdScratch);
@@ -986,16 +1018,53 @@ public partial class Main : Node3D
             windowEndM = cumS;
         }
 
-        _roadDrapeScratch.Clear();
-        int step = reverse ? -1 : 1;
-        int startIdx = reverse ? lastEdge : firstEdge;
-        int endIdx = reverse ? firstEdge - 1 : lastEdge + 1;
-
-        for (int i = startIdx; i != endIdx; i += step)
+        int count = lastEdge - firstEdge + 1;
+        int[] edges = _roadAStarEdgesScratch.AsSpan(firstEdge, count).ToArray();
+        bool[] forward = _roadAStarFwdScratch.AsSpan(firstEdge, count).ToArray();
+        RoadNetworkGraph graph = _roadGraph;
+        IGroundSurface ground = _heightmap;
+        if (!wait)
         {
-            int eIdx = _roadAStarEdgesScratch[i];
-            bool fwd = _roadAStarFwdScratch[i] ^ reverse;
-            ref readonly RoadEdge edge = ref _roadGraph.GetEdge(eIdx);
+            if (_roadDrapeJobs.Count >= MaxRoadDrapeJobs)
+            {
+                DropFinishedRoadDrapeJobs();
+            }
+
+            if (_roadDrapeJobs.Count < MaxRoadDrapeJobs)
+            {
+                _roadDrapeJobs[(macroRouteIdx, reverse)] = new RoadDrapeJob(
+                    Task.Run(() => DrapeRoadRoute(graph, ground, edges, forward, reverse)), windowStartM, windowEndM);
+            }
+
+            return -1;
+        }
+
+        RoadEdgeSpan[] spans = DrapeRoadRoute(graph, ground, edges, forward, reverse);
+        return spans.Length == 0 ? -1 : _groundVehicles.RegisterRoute(spans, loopShuttle: true);
+    }
+
+    /// <summary>Frees the places of finished routes whose vehicle has left the bubble meanwhile.</summary>
+    private void DropFinishedRoadDrapeJobs()
+    {
+        foreach ((int, bool) key in _roadDrapeJobs.Keys) // removing while enumerating is allowed
+        {
+            if (_roadDrapeJobs[key].Work.IsCompleted)
+            {
+                _roadDrapeJobs.Remove(key);
+            }
+        }
+    }
+
+    /// <summary>Lays the given edges on the ground. Reads shared data only, so it may run on a worker.</summary>
+    private static RoadEdgeSpan[] DrapeRoadRoute(
+        RoadNetworkGraph graph, IGroundSurface ground, int[] edges, bool[] forward, bool reverse)
+    {
+        var spans = new List<RoadEdgeSpan>(512);
+        for (int n = 0; n < edges.Length; n++)
+        {
+            int i = reverse ? edges.Length - 1 - n : n;
+            bool fwd = forward[i] ^ reverse;
+            ref readonly RoadEdge edge = ref graph.GetEdge(edges[i]);
             int vStart = (int)edge.VertexStart;
             int vCount = edge.VertexCount;
             if (vCount < 2) continue;
@@ -1004,18 +1073,18 @@ public partial class Main : Node3D
             double speedLimit = RoadRoutePlanner.SpeedLimitForClass(edge.RoadClass);
             if (edge.BridgeStructureId != 0UL)
             {
-                RoadVertex a = _roadGraph.GetVertex(fwd ? vStart : vStart + vCount - 1);
-                RoadVertex b = _roadGraph.GetVertex(fwd ? vStart + vCount - 1 : vStart);
-                _roadDrapeScratch.Add(new RoadEdgeSpan(
+                RoadVertex a = graph.GetVertex(fwd ? vStart : vStart + vCount - 1);
+                RoadVertex b = graph.GetVertex(fwd ? vStart + vCount - 1 : vStart);
+                spans.Add(new RoadEdgeSpan(
                     edge.EdgeId, a.EastMeters, a.NorthMeters, b.EastMeters, b.NorthMeters, speedLimit, edge.BridgeStructureId));
                 continue;
             }
 
             var relPts = new float[vCount * 2];
-            RoadVertex originV = _roadGraph.GetVertex(fwd ? vStart : vStart + vCount - 1);
+            RoadVertex originV = graph.GetVertex(fwd ? vStart : vStart + vCount - 1);
             for (int k = 0; k < vCount; k++)
             {
-                RoadVertex rv = _roadGraph.GetVertex(fwd ? vStart + k : vStart + vCount - 1 - k);
+                RoadVertex rv = graph.GetVertex(fwd ? vStart + k : vStart + vCount - 1 - k);
                 relPts[k * 2] = (float)(rv.EastMeters - originV.EastMeters);
                 relPts[k * 2 + 1] = (float)(rv.NorthMeters - originV.NorthMeters);
             }
@@ -1027,15 +1096,10 @@ public partial class Main : Node3D
                 _ => StructureCell.LineKind.Tertiary,
             };
             RoadRoute.Append(
-                _roadDrapeScratch, _heightmap, relPts, originV.EastMeters, originV.NorthMeters,
+                spans, ground, relPts, originV.EastMeters, originV.NorthMeters,
                 widthM, StructureNetwork.Lift(lk), speedLimit);
         }
 
-        if (_roadDrapeScratch.Count == 0)
-        {
-            return -1;
-        }
-
-        return _groundVehicles.RegisterRoute(_roadDrapeScratch.ToArray(), loopShuttle: true);
+        return spans.ToArray();
     }
 }

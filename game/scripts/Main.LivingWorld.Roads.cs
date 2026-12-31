@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
@@ -24,6 +25,8 @@ public partial class Main : Node3D
     private const int MaxRoadMeta = 1024;
     private const int MaxAStarRoadEdges = 4096;
     private const double RoadTier0WindowHalfM = 14_000.0;
+    private const int MaxRoadDrapeJobs = 6;
+    private const double VehicleGroundReachM = 100.0;
 
     private struct RoadActorMeta
     {
@@ -61,9 +64,13 @@ public partial class Main : Node3D
     private double _roadBubbleSyncAccumSec;
     private readonly int[] _roadAStarEdgesScratch = new int[MaxAStarRoadEdges];
     private readonly bool[] _roadAStarFwdScratch = new bool[MaxAStarRoadEdges];
-    private readonly List<RoadEdgeSpan> _roadDrapeScratch = new(512);
     private readonly List<(ulong ActorId, int DirectorIndex, int MacroSlot)> _recyclableMovingRoadSlots = new(256);
     private readonly List<(ulong ActorId, int DirectorIndex)> _recyclableParkedRoadSlots = new(256);
+
+    /// <summary>A road route being laid on the ground by a worker, see <see cref="TryGetDrapedSimRoute"/>.</summary>
+    private sealed record RoadDrapeJob(Task<RoadEdgeSpan[]> Work, double WindowStartM, double WindowEndM);
+
+    private readonly Dictionary<(int Route, bool Reverse), RoadDrapeJob> _roadDrapeJobs = new();
 
     private bool IsStagedRoadShowcase() =>
         _lwShowcaseScenario is "convoy-strike" or "convoy-interdiction";
@@ -78,6 +85,7 @@ public partial class Main : Node3D
         _roadBubbleSyncAccumSec = 0.0;
         _recyclableMovingRoadSlots.Clear();
         _recyclableParkedRoadSlots.Clear();
+        _roadDrapeJobs.Clear();
         _groundRailRouteTable?.Clear();
         if (!IsStagedRoadShowcase())
         {
@@ -160,6 +168,7 @@ public partial class Main : Node3D
         _roadTopUpCenterN = focusNorthM;
         _roadTopUpInitialized = true;
         _roadActorCount = 0;
+        _roadDrapeJobs.Clear();
         _groundVehicles.ClearRoutes();
         _groundRailRouteTable ??= new TrafficRouteTable(maxHubs: 1024, maxRoutes: 1024, maxRouteEdges: 131_072, maxActors: 2048);
         _groundRailRouteTable.ClearHubs();
@@ -244,7 +253,7 @@ public partial class Main : Node3D
 
             if (rec.IsPromoted && !m.Promoted)
             {
-                PromoteRoadActorToTier0(ref m, in rec);
+                PromoteRoadActorToTier0(ref m, in rec, wait: force);
             }
             else if (!rec.IsPromoted && m.Promoted)
             {
@@ -992,9 +1001,21 @@ public partial class Main : Node3D
         return true;
     }
 
-    private void PromoteRoadActorToTier0(ref RoadActorMeta m, in TrafficActorRecord rec)
+    /// <summary>
+    /// Turns a distant record into a simulated vehicle. In flight (<paramref name="wait"/> false) it stays a
+    /// record until workers have loaded the ground there and laid its route, usually one sync later: doing
+    /// both here was a frame of 10-20 ms.
+    /// </summary>
+    private void PromoteRoadActorToTier0(ref RoadActorMeta m, in TrafficActorRecord rec, bool wait)
     {
         if (_groundVehicles is null || _groundVehicles.Count >= _groundVehicles.Capacity)
+        {
+            return;
+        }
+
+        double east = m.IsParked ? m.EastM : rec.EastMeters;
+        double north = m.IsParked ? m.NorthM : rec.NorthMeters;
+        if (!wait && !GroundReadyNear(east, north, VehicleGroundReachM))
         {
             return;
         }
@@ -1051,10 +1072,11 @@ public partial class Main : Node3D
             }
             else
             {
-                m.SimRouteIndex = BuildDrapedSimRoute(
+                m.SimRouteIndex = TryGetDrapedSimRoute(
                     m.RouteIndex,
                     rec.ProgressMeters,
                     actorReverse,
+                    wait,
                     out m.SimRouteWindowStartM,
                     out m.SimRouteWindowEndM);
                 m.SimRouteReversed = actorReverse;

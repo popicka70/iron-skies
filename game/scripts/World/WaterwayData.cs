@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 using FileAccess = Godot.FileAccess;
@@ -162,9 +163,16 @@ internal sealed class WaterwayData
 
     private readonly Dictionary<Vector2I, string> _paths = new();
     private readonly HashSet<Vector2I> _inland = new();
-    private readonly ConcurrentDictionary<Vector2I, Tile?> _cache = new(); // read without a lock on every ground query
-    private readonly Queue<Vector2I> _order = new();
+    private readonly ConcurrentDictionary<Vector2I, CachedTile> _cache = new(); // read without a lock on every ground query
+    private readonly ConcurrentDictionary<Vector2I, bool> _preparing = new();
     private readonly object _gate = new();
+    private long _loads; // the clock of the cache: it advances with every loaded tile
+
+    private sealed class CachedTile(Tile? tile, long lastUsed)
+    {
+        internal readonly Tile? Tile = tile;
+        internal long LastUsed = lastUsed;
+    }
 
     private sealed class ParsedWaterPack
     {
@@ -461,24 +469,84 @@ internal sealed class WaterwayData
         }
     }
 
+    /// <summary>
+    /// The tile, read from disk when it is not in memory. The read takes 1-10 ms, so code on the main
+    /// thread asks <see cref="Prepare"/> first when the place may be far from the aircraft.
+    /// </summary>
     internal Tile? Get(Vector2I key)
     {
         if (!_paths.TryGetValue(key, out string? path))
             return null;
-        if (_cache.TryGetValue(key, out Tile? cached))
-            return cached;
+        if (_cache.TryGetValue(key, out CachedTile? cached))
+        {
+            long now = Volatile.Read(ref _loads);
+            if (Volatile.Read(ref cached.LastUsed) != now)
+                Volatile.Write(ref cached.LastUsed, now);
+            return cached.Tile;
+        }
+        using PerfTrace.MainSpan span = PerfTrace.LoadSpan("water-tile-load");
         var geometry = ReadGeometryFile(path);
         Tile? decoded = geometry is { } mesh ? new Tile(mesh.Vertices, mesh.Indices) : null;
         lock (_gate)
         {
-            if (_cache.TryGetValue(key, out Tile? tile))
-                return tile;
-            if (_order.Count == CacheSize)
-                _cache.TryRemove(_order.Dequeue(), out _);
-            _order.Enqueue(key);
-            _cache[key] = decoded;
+            if (_cache.TryGetValue(key, out CachedTile? other))
+                return other.Tile;
+            // Drop the tile that nobody asked for the longest. In plain load order, a burst of far queries
+            // pushed out the tiles under the aircraft, and the next frames read them again.
+            if (_cache.Count >= CacheSize)
+                _cache.TryRemove(LeastRecentlyUsed(), out _);
+            _cache[key] = new CachedTile(decoded, Interlocked.Increment(ref _loads));
             return decoded;
         }
+    }
+
+    private Vector2I LeastRecentlyUsed()
+    {
+        Vector2I oldest = default;
+        long used = long.MaxValue;
+        foreach ((Vector2I key, CachedTile tile) in _cache)
+        {
+            long last = Volatile.Read(ref tile.LastUsed);
+            if (last < used)
+            {
+                used = last;
+                oldest = key;
+            }
+        }
+        return oldest;
+    }
+
+    /// <summary>
+    /// True when a ground query within <paramref name="reach"/> of the point needs no disk read.
+    /// Otherwise a worker starts to load the missing tiles and the caller tries again later.
+    /// </summary>
+    internal bool Prepare(double east, double north, double reach)
+    {
+        bool ready = true;
+        Vector2I low = Key(east - reach, north - reach), high = Key(east + reach, north + reach);
+        for (int y = low.Y; y <= high.Y; y++)
+        for (int x = low.X; x <= high.X; x++)
+        {
+            var key = new Vector2I(x, y);
+            if (!_paths.ContainsKey(key) || _cache.ContainsKey(key))
+                continue;
+            ready = false;
+            if (_preparing.TryAdd(key, true))
+            {
+                Task.Run(() =>
+                {
+                    try
+                    {
+                        Get(key);
+                    }
+                    finally
+                    {
+                        _preparing.TryRemove(key, out _);
+                    }
+                });
+            }
+        }
+        return ready;
     }
 
     // The render-only far mask must not churn the ground-query tile cache.

@@ -100,8 +100,8 @@ internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
                 if (_entries.TryGetValue(key, out Entry? cached))
                 {
                     long now = Volatile.Read(ref _clock);
-                    if (now - Volatile.Read(ref cached.LastUsed) > 256)
-                        Volatile.Write(ref cached.LastUsed, Interlocked.Increment(ref _clock));
+                    if (Volatile.Read(ref cached.LastUsed) != now)
+                        Volatile.Write(ref cached.LastUsed, now);
                     return cached.Data;
                 }
             }
@@ -110,6 +110,7 @@ internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
                 _lock.ExitReadLock();
             }
 
+            using PerfTrace.MainSpan span = PerfTrace.LoadSpan("height-page-load");
             var data = GC.AllocateUninitializedArray<short>((density + 1) * (density + 1));
             string path = $"{directory}/h{density}/{key.West}_{key.South}.bin";
             string global = ProjectSettings.GlobalizePath(path);
@@ -513,24 +514,41 @@ internal sealed class GeodeticTerrain : ITerrainSource, IGeodeticHeightBounds
         _lastInsetPrefetchNorth = north;
 
         int maxTiles = _authoritative ? 4 : 6;
-        if (!_inset30.HasUncachedGlobeInsetTiles(east, north, 12_000.0, maxTiles))
+        if (!_inset30.HasUncachedGlobeInsetTiles(east, north, InsetPrefetchRadiusM, maxTiles))
             return;
 
         if (Interlocked.CompareExchange(ref _insetPrefetchBusy, 1, 0) != 0)
             return;
 
-        StartInsetPrefetch(_inset30, east, north, maxTiles, stop);
+        StartInsetPrefetch(_inset30, east, north, InsetPrefetchRadiusM, maxTiles, stop);
+    }
+
+    private const double InsetPrefetchRadiusM = 12_000.0;
+
+    /// <summary>
+    /// True when a ground query within <paramref name="reach"/> of the point needs no 30 m tile from disk.
+    /// Otherwise a worker starts to load the missing tiles and the caller tries again later.
+    /// </summary>
+    internal bool PrepareNear(double east, double north, double reach)
+    {
+        const int maxTiles = 4;
+        if (_inset30 is null || !_inset30.HasUncachedGlobeInsetTiles(east, north, reach, maxTiles))
+            return true;
+
+        if (Interlocked.CompareExchange(ref _insetPrefetchBusy, 1, 0) == 0)
+            StartInsetPrefetch(_inset30, east, north, reach, maxTiles, CancellationToken.None);
+        return false;
     }
 
     // Keeps the closure out of QueueInset30Prefetch, which runs on every focus update.
     private void StartInsetPrefetch(
-        TiledDetailTerrain inset, double east, double north, int maxTiles, CancellationToken stop)
+        TiledDetailTerrain inset, double east, double north, double radius, int maxTiles, CancellationToken stop)
     {
         _ = Task.Run(() =>
         {
             try
             {
-                inset.PrefetchGlobeInset(east, north, 12_000.0, maxTiles, stop);
+                inset.PrefetchGlobeInset(east, north, radius, maxTiles, stop);
             }
             catch (Exception error)
             {
