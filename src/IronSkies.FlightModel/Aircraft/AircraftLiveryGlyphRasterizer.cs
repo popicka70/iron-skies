@@ -24,12 +24,12 @@ public static class AircraftLiveryGlyphRasterizer
     public const int FinBandHeight = 112;
 
     // Normalized strip-V bounds exported for shader sampling consistency.
-    public const float PortV0 = 0.0f;
-    public const float PortV1 = 200.0f / 512.0f;
-    public const float StarboardV0 = 200.0f / 512.0f;
-    public const float StarboardV1 = 400.0f / 512.0f;
-    public const float FinV0 = 400.0f / 512.0f;
-    public const float FinV1 = 1.0f;
+    public const double PortV0 = 0.0;
+    public const double PortV1 = 200.0 / 512.0;
+    public const double StarboardV0 = 200.0 / 512.0;
+    public const double StarboardV1 = 400.0 / 512.0;
+    public const double FinV0 = 400.0 / 512.0;
+    public const double FinV1 = 1.0;
 
     /// <summary>
     /// Rasterizes the resolved livery's fuselage tactical markings and fin serial into a
@@ -52,41 +52,41 @@ public static class AircraftLiveryGlyphRasterizer
 
         // Compute horizontal centers relative to fuselage insignia position inside [ImmatZMin, ImmatZMax].
         AircraftLiveryPlacement p = resolved.Placement;
-        float zSpan = System.Math.Max(0.5f, p.ImmatZMax - p.ImmatZMin);
-        float insigniaU = System.Math.Clamp((p.FuseZ - p.ImmatZMin) / zSpan, 0.25f, 0.75f);
-        float insigniaHalfU = System.Math.Clamp((p.FuseSize * 0.56f) / zSpan, 0.06f, 0.16f);
+        double zSpan = System.Math.Max(0.5, p.ImmatZMax - p.ImmatZMin);
+        double insigniaU = System.Math.Clamp((p.FuseZ - p.ImmatZMin) / zSpan, 0.25, 0.75);
+        double insigniaHalfU = System.Math.Clamp((p.FuseSize * 0.56) / zSpan, 0.06, 0.16);
 
         // Leading slot sits forward of the national insignia (smaller Z -> smaller U on port, larger U on starboard).
-        float portLeadMaxU = System.Math.Max(0.08f, insigniaU - insigniaHalfU - 0.025f);
-        float portLeadMinU = 0.04f;
-        float portLeadCenterU = 0.5f * (portLeadMinU + portLeadMaxU);
-        float leadMaxWidthPx = System.Math.Max(70.0f, (portLeadMaxU - portLeadMinU) * StripWidth);
+        double portLeadMaxU = System.Math.Max(0.08, insigniaU - insigniaHalfU - 0.025);
+        double portLeadMinU = 0.04;
+        double portLeadCenterU = 0.5 * (portLeadMinU + portLeadMaxU);
+        double leadMaxWidthPx = System.Math.Max(70.0, (portLeadMaxU - portLeadMinU) * StripWidth);
 
         // Trailing slot sits cleanly between the national insignia and the aft theatre band.
-        float portTrailMinU = System.Math.Min(0.76f, insigniaU + insigniaHalfU + 0.022f);
-        float portTrailMaxU = 0.79f;
-        float portTrailCenterU = 0.5f * (portTrailMinU + portTrailMaxU);
-        float trailMaxWidthPx = System.Math.Max(70.0f, (portTrailMaxU - portTrailMinU) * StripWidth);
+        double portTrailMinU = System.Math.Min(0.76, insigniaU + insigniaHalfU + 0.022);
+        double portTrailMaxU = 0.79;
+        double portTrailCenterU = 0.5 * (portTrailMinU + portTrailMaxU);
+        double trailMaxWidthPx = System.Math.Max(70.0, (portTrailMaxU - portTrailMinU) * StripWidth);
 
         // Vertical center inside fuselage strip aligns with fuselage insignia height (FuseY).
-        float ySpan = System.Math.Max(0.25f, p.ImmatYMax - p.ImmatYMin);
-        float centerVFrac = System.Math.Clamp((p.ImmatYMax - p.FuseY) / ySpan, 0.25f, 0.75f);
+        double ySpan = System.Math.Max(0.25, p.ImmatYMax - p.ImmatYMin);
+        double centerVFrac = System.Math.Clamp((p.ImmatYMax - p.FuseY) / ySpan, 0.25, 0.75);
 
         // Port side (top band): u increases nose->tail.
-        float portCy = PortBandY0 + centerVFrac * PortBandHeight;
+        double portCy = PortBandY0 + centerVFrac * PortBandHeight;
         if (lead.Length > 0)
         {
             DrawStringToMask(
                 fillMask, lead,
                 portLeadCenterU * StripWidth, portCy,
                 maxWidthPx: leadMaxWidthPx,
-                targetHeightPx: 126.0f,
+                targetHeightPx: 126.0,
                 minY: PortBandY0 + 6, maxY: PortBandY0 + PortBandHeight - 6);
         }
 
         if (trail.Length > 0)
         {
-            float trailH = IsSymbolOnly(trail) ? 88.0f : (trail.Length >= 3 ? 86.0f : 98.0f);
+            double trailH = IsSymbolOnly(trail) ? 88.0 : (trail.Length >= 3 ? 86.0 : 98.0);
             DrawStringToMask(
                 fillMask, trail,
                 portTrailCenterU * StripWidth, portCy,
@@ -96,23 +96,23 @@ public static class AircraftLiveryGlyphRasterizer
         }
 
         // Starboard side (middle band): u increases tail->nose so digits read LEFT-TO-RIGHT naturally!
-        float stbdCy = StarboardBandY0 + centerVFrac * StarboardBandHeight;
+        double stbdCy = StarboardBandY0 + centerVFrac * StarboardBandHeight;
         if (lead.Length > 0)
         {
             DrawStringToMask(
                 fillMask, lead,
-                (1.0f - portLeadCenterU) * StripWidth, stbdCy,
+                (1.0 - portLeadCenterU) * StripWidth, stbdCy,
                 maxWidthPx: leadMaxWidthPx,
-                targetHeightPx: 126.0f,
+                targetHeightPx: 126.0,
                 minY: StarboardBandY0 + 6, maxY: StarboardBandY0 + StarboardBandHeight - 6);
         }
 
         if (trail.Length > 0)
         {
-            float trailH = IsSymbolOnly(trail) ? 88.0f : (trail.Length >= 3 ? 86.0f : 98.0f);
+            double trailH = IsSymbolOnly(trail) ? 88.0 : (trail.Length >= 3 ? 86.0 : 98.0);
             DrawStringToMask(
                 fillMask, trail,
-                (1.0f - portTrailCenterU) * StripWidth, stbdCy,
+                (1.0 - portTrailCenterU) * StripWidth, stbdCy,
                 maxWidthPx: trailMaxWidthPx,
                 targetHeightPx: trailH,
                 minY: StarboardBandY0 + 6, maxY: StarboardBandY0 + StarboardBandHeight - 6);
@@ -129,12 +129,12 @@ public static class AircraftLiveryGlyphRasterizer
         // Fin serial / Werknummer (bottom band): crisp matte stencil numerals, thin dark shadow/no heavy outline.
         if (fin.Length > 0)
         {
-            float finCy = FinBandY0 + FinBandHeight * 0.5f;
+            double finCy = FinBandY0 + FinBandHeight * 0.5;
             DrawStringToMask(
                 fillMask, fin,
-                StripWidth * 0.5f, finCy,
-                maxWidthPx: StripWidth * 0.86f,
-                targetHeightPx: 72.0f,
+                StripWidth * 0.5, finCy,
+                maxWidthPx: StripWidth * 0.86,
+                targetHeightPx: 72.0,
                 minY: FinBandY0 + 6, maxY: StripHeight - 6);
 
             // Fin Werknummer uses matte black or off-white contrasting stencil with subtle 1 px outline.
@@ -163,10 +163,10 @@ public static class AircraftLiveryGlyphRasterizer
     private static void DrawStringToMask(
         byte[] mask,
         string text,
-        float centerX,
-        float centerY,
-        float maxWidthPx,
-        float targetHeightPx,
+        double centerX,
+        double centerY,
+        double maxWidthPx,
+        double targetHeightPx,
         int minY,
         int maxY)
     {
@@ -179,28 +179,28 @@ public static class AircraftLiveryGlyphRasterizer
         // Special full-width tactical Gruppe symbols ('-' bar, '~' wave, '+' cross, '<' chevron).
         if (n == 1 && text[0] is '-' or '~' or '+' or '<')
         {
-            float symW = System.Math.Min(maxWidthPx * 0.82f, targetHeightPx * 1.45f);
-            float symH = targetHeightPx;
-            DrawTacticalSymbol(mask, text[0], centerX - symW * 0.5f, centerY - symH * 0.5f, symW, symH, minY, maxY);
+            double symW = System.Math.Min(maxWidthPx * 0.82, targetHeightPx * 1.45);
+            double symH = targetHeightPx;
+            DrawTacticalSymbol(mask, text[0], centerX - symW * 0.5, centerY - symH * 0.5, symW, symH, minY, maxY);
             return;
         }
 
-        float glyphAspect = 0.62f;
-        float spacingFrac = 0.18f;
-        float totalAspect = n * glyphAspect + (n - 1) * spacingFrac;
-        float h = System.Math.Min(targetHeightPx, maxWidthPx / System.Math.Max(0.5f, totalAspect));
-        h = System.Math.Clamp(h, 24.0f, targetHeightPx);
-        float w = h * glyphAspect;
-        float gap = h * spacingFrac;
-        float totalW = n * w + (n - 1) * gap;
-        float startX = centerX - totalW * 0.5f;
-        float topY = centerY - h * 0.5f;
-        float stroke = System.Math.Max(4.5f, h * 0.175f);
+        double glyphAspect = 0.62;
+        double spacingFrac = 0.18;
+        double totalAspect = n * glyphAspect + (n - 1) * spacingFrac;
+        double h = System.Math.Min(targetHeightPx, maxWidthPx / System.Math.Max(0.5, totalAspect));
+        h = System.Math.Clamp(h, 24.0, targetHeightPx);
+        double w = h * glyphAspect;
+        double gap = h * spacingFrac;
+        double totalW = n * w + (n - 1) * gap;
+        double startX = centerX - totalW * 0.5;
+        double topY = centerY - h * 0.5;
+        double stroke = System.Math.Max(4.5, h * 0.175);
 
         for (int i = 0; i < n; i++)
         {
             char ch = text[i];
-            float gx = startX + i * (w + gap);
+            double gx = startX + i * (w + gap);
             if (ch != ' ')
             {
                 DrawGlyph(mask, ch, gx, topY, w, h, stroke, minY, maxY);
@@ -209,34 +209,34 @@ public static class AircraftLiveryGlyphRasterizer
     }
 
     private static void DrawTacticalSymbol(
-        byte[] mask, char sym, float x0, float y0, float w, float h, int minY, int maxY)
+        byte[] mask, char sym, double x0, double y0, double w, double h, int minY, int maxY)
     {
-        float cx = x0 + w * 0.5f;
-        float cy = y0 + h * 0.5f;
+        double cx = x0 + w * 0.5;
+        double cy = y0 + h * 0.5;
         switch (sym)
         {
             case '-':
                 // II. Gruppe horizontal tactical bar
-                FillCapsule(mask, x0 + w * 0.06f, cy, x0 + w * 0.94f, cy, h * 0.145f, minY, maxY);
+                FillCapsule(mask, x0 + w * 0.06, cy, x0 + w * 0.94, cy, h * 0.145, minY, maxY);
                 break;
             case '+':
                 // III. Gruppe upright tactical cross
-                float arm = System.Math.Min(w, h) * 0.44f;
-                float r = System.Math.Min(w, h) * 0.125f;
+                double arm = System.Math.Min(w, h) * 0.44;
+                double r = System.Math.Min(w, h) * 0.125;
                 FillCapsule(mask, cx - arm, cy, cx + arm, cy, r, minY, maxY);
                 FillCapsule(mask, cx, cy - arm, cx, cy + arm, r, minY, maxY);
                 break;
             case '~':
                 // IV. / III. Gruppe sinuous wavy bar
                 const int steps = 24;
-                float waveR = h * 0.12f;
-                float prevX = x0 + w * 0.05f;
-                float prevY = cy;
+                double waveR = h * 0.12;
+                double prevX = x0 + w * 0.05;
+                double prevY = cy;
                 for (int s = 1; s <= steps; s++)
                 {
-                    float t = s / (float)steps;
-                    float nx = x0 + w * (0.05f + 0.90f * t);
-                    float ny = cy + (float)DeterministicMath.Sin(t * 2.0 * System.Math.PI) * (h * 0.22f);
+                    double t = s / (double)steps;
+                    double nx = x0 + w * (0.05 + 0.90 * t);
+                    double ny = cy + DeterministicMath.Sin(t * 2.0 * System.Math.PI) * (h * 0.22);
                     FillCapsule(mask, prevX, prevY, nx, ny, waveR, minY, maxY);
                     prevX = nx;
                     prevY = ny;
@@ -245,26 +245,26 @@ public static class AircraftLiveryGlyphRasterizer
                 break;
             case '<':
                 // Geschwaderstab chevron pointing toward nose
-                float chevR = h * 0.115f;
-                FillCapsule(mask, x0 + w * 0.85f, y0 + h * 0.10f, x0 + w * 0.12f, cy, chevR, minY, maxY);
-                FillCapsule(mask, x0 + w * 0.12f, cy, x0 + w * 0.85f, y0 + h * 0.90f, chevR, minY, maxY);
+                double chevR = h * 0.115;
+                FillCapsule(mask, x0 + w * 0.85, y0 + h * 0.10, x0 + w * 0.12, cy, chevR, minY, maxY);
+                FillCapsule(mask, x0 + w * 0.12, cy, x0 + w * 0.85, y0 + h * 0.90, chevR, minY, maxY);
                 break;
         }
     }
 
     private static void DrawGlyph(
-        byte[] mask, char ch, float x0, float y0, float w, float h, float stroke, int minY, int maxY)
+        byte[] mask, char ch, double x0, double y0, double w, double h, double stroke, int minY, int maxY)
     {
-        float r = stroke * 0.5f;
-        float xL = x0 + r;
-        float xR = x0 + w - r;
-        float xM = x0 + w * 0.5f;
-        float yT = y0 + r;
-        float yB = y0 + h - r;
-        float yM = y0 + h * 0.5f;
-        float c = System.Math.Min(w, h) * 0.18f;
+        double r = stroke * 0.5;
+        double xL = x0 + r;
+        double xR = x0 + w - r;
+        double xM = x0 + w * 0.5;
+        double yT = y0 + r;
+        double yB = y0 + h - r;
+        double yM = y0 + h * 0.5;
+        double c = System.Math.Min(w, h) * 0.18;
 
-        void Seg(float ax, float ay, float bx, float by) =>
+        void Seg(double ax, double ay, double bx, double by) =>
             FillCapsule(mask, ax, ay, bx, by, r, minY, maxY);
 
         switch (ch)
@@ -281,38 +281,38 @@ public static class AircraftLiveryGlyphRasterizer
                 break;
             case '1':
                 Seg(xM, yT, xM, yB);
-                Seg(xL + w * 0.08f, yT + h * 0.22f, xM, yT);
-                Seg(xL + w * 0.12f, yB, xR - w * 0.12f, yB);
+                Seg(xL + w * 0.08, yT + h * 0.22, xM, yT);
+                Seg(xL + w * 0.12, yB, xR - w * 0.12, yB);
                 break;
             case '2':
                 Seg(xL, yT + c, xL + c, yT);
                 Seg(xL + c, yT, xR - c, yT);
                 Seg(xR - c, yT, xR, yT + c);
-                Seg(xR, yT + c, xR, yM - c * 0.3f);
-                Seg(xR, yM - c * 0.3f, xL, yB);
+                Seg(xR, yT + c, xR, yM - c * 0.3);
+                Seg(xR, yM - c * 0.3, xL, yB);
                 Seg(xL, yB, xR, yB);
                 break;
             case '3':
                 Seg(xL, yT, xR - c, yT);
                 Seg(xR - c, yT, xR, yT + c);
-                Seg(xR, yT + c, xR, yM - c * 0.5f);
-                Seg(xR, yM - c * 0.5f, xM - w * 0.06f, yM);
-                Seg(xM - w * 0.06f, yM, xR, yM + c * 0.5f);
-                Seg(xR, yM + c * 0.5f, xR, yB - c);
+                Seg(xR, yT + c, xR, yM - c * 0.5);
+                Seg(xR, yM - c * 0.5, xM - w * 0.06, yM);
+                Seg(xM - w * 0.06, yM, xR, yM + c * 0.5);
+                Seg(xR, yM + c * 0.5, xR, yB - c);
                 Seg(xR, yB - c, xR - c, yB);
                 Seg(xR - c, yB, xL, yB);
                 break;
             case '4':
-                Seg(xR - w * 0.18f, yT, xR - w * 0.18f, yB);
-                Seg(xR - w * 0.18f, yT, xL, yM + h * 0.14f);
-                Seg(xL, yM + h * 0.14f, xR, yM + h * 0.14f);
+                Seg(xR - w * 0.18, yT, xR - w * 0.18, yB);
+                Seg(xR - w * 0.18, yT, xL, yM + h * 0.14);
+                Seg(xL, yM + h * 0.14, xR, yM + h * 0.14);
                 break;
             case '5':
                 Seg(xR, yT, xL, yT);
-                Seg(xL, yT, xL, yM - h * 0.04f);
-                Seg(xL, yM - h * 0.04f, xR - c, yM - h * 0.04f);
-                Seg(xR - c, yM - h * 0.04f, xR, yM + c * 0.7f);
-                Seg(xR, yM + c * 0.7f, xR, yB - c);
+                Seg(xL, yT, xL, yM - h * 0.04);
+                Seg(xL, yM - h * 0.04, xR - c, yM - h * 0.04);
+                Seg(xR - c, yM - h * 0.04, xR, yM + c * 0.7);
+                Seg(xR, yM + c * 0.7, xR, yB - c);
                 Seg(xR, yB - c, xR - c, yB);
                 Seg(xR - c, yB, xL, yB);
                 break;
@@ -323,35 +323,35 @@ public static class AircraftLiveryGlyphRasterizer
                 Seg(xL, yB - c, xL + c, yB);
                 Seg(xL + c, yB, xR - c, yB);
                 Seg(xR - c, yB, xR, yB - c);
-                Seg(xR, yB - c, xR, yM + c * 0.5f);
-                Seg(xR, yM + c * 0.5f, xR - c, yM);
+                Seg(xR, yB - c, xR, yM + c * 0.5);
+                Seg(xR, yM + c * 0.5, xR - c, yM);
                 Seg(xR - c, yM, xL, yM);
                 break;
             case '7':
                 Seg(xL, yT, xR, yT);
-                Seg(xR, yT, xL + w * 0.30f, yB);
+                Seg(xR, yT, xL + w * 0.30, yB);
                 break;
             case '8':
                 Seg(xL + c, yT, xR - c, yT);
                 Seg(xR - c, yT, xR, yT + c);
-                Seg(xR, yT + c, xR, yM - c * 0.4f);
-                Seg(xR, yM - c * 0.4f, xR - c, yM);
+                Seg(xR, yT + c, xR, yM - c * 0.4);
+                Seg(xR, yM - c * 0.4, xR - c, yM);
                 Seg(xR - c, yM, xL + c, yM);
-                Seg(xL + c, yM, xL, yM - c * 0.4f);
-                Seg(xL, yM - c * 0.4f, xL, yT + c);
+                Seg(xL + c, yM, xL, yM - c * 0.4);
+                Seg(xL, yM - c * 0.4, xL, yT + c);
                 Seg(xL, yT + c, xL + c, yT);
-                Seg(xR - c, yM, xR, yM + c * 0.4f);
-                Seg(xR, yM + c * 0.4f, xR, yB - c);
+                Seg(xR - c, yM, xR, yM + c * 0.4);
+                Seg(xR, yM + c * 0.4, xR, yB - c);
                 Seg(xR, yB - c, xR - c, yB);
                 Seg(xR - c, yB, xL + c, yB);
                 Seg(xL + c, yB, xL, yB - c);
-                Seg(xL, yB - c, xL, yM + c * 0.4f);
-                Seg(xL, yM + c * 0.4f, xL + c, yM);
+                Seg(xL, yB - c, xL, yM + c * 0.4);
+                Seg(xL, yM + c * 0.4, xL + c, yM);
                 break;
             case '9':
                 Seg(xR, yM, xL + c, yM);
-                Seg(xL + c, yM, xL, yM - c * 0.6f);
-                Seg(xL, yM - c * 0.6f, xL, yT + c);
+                Seg(xL + c, yM, xL, yM - c * 0.6);
+                Seg(xL, yM - c * 0.6, xL, yT + c);
                 Seg(xL, yT + c, xL + c, yT);
                 Seg(xL + c, yT, xR - c, yT);
                 Seg(xR - c, yT, xR, yT + c);
@@ -362,17 +362,17 @@ public static class AircraftLiveryGlyphRasterizer
             case 'A':
                 Seg(xL, yB, xM, yT);
                 Seg(xM, yT, xR, yB);
-                Seg(xL + w * 0.18f, yM + h * 0.14f, xR - w * 0.18f, yM + h * 0.14f);
+                Seg(xL + w * 0.18, yM + h * 0.14, xR - w * 0.18, yM + h * 0.14);
                 break;
             case 'B':
                 Seg(xL, yT, xL, yB);
                 Seg(xL, yT, xR - c, yT);
                 Seg(xR - c, yT, xR, yT + c);
-                Seg(xR, yT + c, xR, yM - c * 0.4f);
-                Seg(xR, yM - c * 0.4f, xR - c, yM);
+                Seg(xR, yT + c, xR, yM - c * 0.4);
+                Seg(xR, yM - c * 0.4, xR - c, yM);
                 Seg(xL, yM, xR - c, yM);
-                Seg(xR - c, yM, xR, yM + c * 0.4f);
-                Seg(xR, yM + c * 0.4f, xR, yB - c);
+                Seg(xR - c, yM, xR, yM + c * 0.4);
+                Seg(xR, yM + c * 0.4, xR, yB - c);
                 Seg(xR, yB - c, xR - c, yB);
                 Seg(xL, yB, xR - c, yB);
                 break;
@@ -387,22 +387,22 @@ public static class AircraftLiveryGlyphRasterizer
                 break;
             case 'D':
                 Seg(xL, yT, xL, yB);
-                Seg(xL, yT, xR - c * 1.3f, yT);
-                Seg(xR - c * 1.3f, yT, xR, yT + c * 1.3f);
-                Seg(xR, yT + c * 1.3f, xR, yB - c * 1.3f);
-                Seg(xR, yB - c * 1.3f, xR - c * 1.3f, yB);
-                Seg(xL, yB, xR - c * 1.3f, yB);
+                Seg(xL, yT, xR - c * 1.3, yT);
+                Seg(xR - c * 1.3, yT, xR, yT + c * 1.3);
+                Seg(xR, yT + c * 1.3, xR, yB - c * 1.3);
+                Seg(xR, yB - c * 1.3, xR - c * 1.3, yB);
+                Seg(xL, yB, xR - c * 1.3, yB);
                 break;
             case 'E':
                 Seg(xL, yT, xL, yB);
                 Seg(xL, yT, xR, yT);
-                Seg(xL, yM, xR - w * 0.16f, yM);
+                Seg(xL, yM, xR - w * 0.16, yM);
                 Seg(xL, yB, xR, yB);
                 break;
             case 'F':
                 Seg(xL, yT, xL, yB);
                 Seg(xL, yT, xR, yT);
-                Seg(xL, yM, xR - w * 0.16f, yM);
+                Seg(xL, yM, xR - w * 0.16, yM);
                 break;
             case 'G':
                 Seg(xR, yT + c, xR - c, yT);
@@ -422,20 +422,20 @@ public static class AircraftLiveryGlyphRasterizer
                 break;
             case 'I':
                 Seg(xM, yT, xM, yB);
-                Seg(xL + w * 0.15f, yT, xR - w * 0.15f, yT);
-                Seg(xL + w * 0.15f, yB, xR - w * 0.15f, yB);
+                Seg(xL + w * 0.15, yT, xR - w * 0.15, yT);
+                Seg(xL + w * 0.15, yB, xR - w * 0.15, yB);
                 break;
             case 'J':
-                Seg(xL + w * 0.15f, yT, xR, yT);
-                Seg(xR - w * 0.12f, yT, xR - w * 0.12f, yB - c);
-                Seg(xR - w * 0.12f, yB - c, xR - w * 0.12f - c, yB);
-                Seg(xR - w * 0.12f - c, yB, xL + c, yB);
+                Seg(xL + w * 0.15, yT, xR, yT);
+                Seg(xR - w * 0.12, yT, xR - w * 0.12, yB - c);
+                Seg(xR - w * 0.12, yB - c, xR - w * 0.12 - c, yB);
+                Seg(xR - w * 0.12 - c, yB, xL + c, yB);
                 Seg(xL + c, yB, xL, yB - c);
                 break;
             case 'K':
                 Seg(xL, yT, xL, yB);
-                Seg(xR, yT, xL, yM + h * 0.04f);
-                Seg(xL + w * 0.28f, yM - h * 0.04f, xR, yB);
+                Seg(xR, yT, xL, yM + h * 0.04);
+                Seg(xL + w * 0.28, yM - h * 0.04, xR, yB);
                 break;
             case 'L':
                 Seg(xL, yT, xL, yB);
@@ -443,8 +443,8 @@ public static class AircraftLiveryGlyphRasterizer
                 break;
             case 'M':
                 Seg(xL, yB, xL, yT);
-                Seg(xL, yT, xM, yM + h * 0.08f);
-                Seg(xM, yM + h * 0.08f, xR, yT);
+                Seg(xL, yT, xM, yM + h * 0.08);
+                Seg(xM, yM + h * 0.08, xR, yT);
                 Seg(xR, yT, xR, yB);
                 break;
             case 'N':
@@ -459,27 +459,27 @@ public static class AircraftLiveryGlyphRasterizer
                 Seg(xL, yT, xL, yB);
                 Seg(xL, yT, xR - c, yT);
                 Seg(xR - c, yT, xR, yT + c);
-                Seg(xR, yT + c, xR, yM - c * 0.3f);
-                Seg(xR, yM - c * 0.3f, xR - c, yM + h * 0.04f);
-                Seg(xL, yM + h * 0.04f, xR - c, yM + h * 0.04f);
+                Seg(xR, yT + c, xR, yM - c * 0.3);
+                Seg(xR, yM - c * 0.3, xR - c, yM + h * 0.04);
+                Seg(xL, yM + h * 0.04, xR - c, yM + h * 0.04);
                 break;
             case 'Q':
                 DrawGlyph(mask, '0', x0, y0, w, h, stroke, minY, maxY);
-                Seg(xM + w * 0.05f, yM + h * 0.14f, xR, yB);
+                Seg(xM + w * 0.05, yM + h * 0.14, xR, yB);
                 break;
             case 'R':
                 DrawGlyph(mask, 'P', x0, y0, w, h, stroke, minY, maxY);
-                Seg(xM + w * 0.02f, yM + h * 0.04f, xR, yB);
+                Seg(xM + w * 0.02, yM + h * 0.04, xR, yB);
                 break;
             case 'S':
                 Seg(xR, yT + c, xR - c, yT);
                 Seg(xR - c, yT, xL + c, yT);
                 Seg(xL + c, yT, xL, yT + c);
-                Seg(xL, yT + c, xL, yM - c * 0.5f);
-                Seg(xL, yM - c * 0.5f, xL + c, yM);
+                Seg(xL, yT + c, xL, yM - c * 0.5);
+                Seg(xL, yM - c * 0.5, xL + c, yM);
                 Seg(xL + c, yM, xR - c, yM);
-                Seg(xR - c, yM, xR, yM + c * 0.5f);
-                Seg(xR, yM + c * 0.5f, xR, yB - c);
+                Seg(xR - c, yM, xR, yM + c * 0.5);
+                Seg(xR, yM + c * 0.5, xR, yB - c);
                 Seg(xR, yB - c, xR - c, yB);
                 Seg(xR - c, yB, xL + c, yB);
                 Seg(xL + c, yB, xL, yB - c);
@@ -500,10 +500,10 @@ public static class AircraftLiveryGlyphRasterizer
                 Seg(xM, yB, xR, yT);
                 break;
             case 'W':
-                Seg(xL, yT, xL + w * 0.24f, yB);
-                Seg(xL + w * 0.24f, yB, xM, yM);
-                Seg(xM, yM, xR - w * 0.24f, yB);
-                Seg(xR - w * 0.24f, yB, xR, yT);
+                Seg(xL, yT, xL + w * 0.24, yB);
+                Seg(xL + w * 0.24, yB, xM, yM);
+                Seg(xM, yM, xR - w * 0.24, yB);
+                Seg(xR - w * 0.24, yB, xR, yT);
                 break;
             case 'X':
                 Seg(xL, yT, xR, yB);
@@ -520,57 +520,57 @@ public static class AircraftLiveryGlyphRasterizer
                 Seg(xL, yB, xR, yB);
                 break;
             case '-':
-                Seg(xL + w * 0.08f, yM, xR - w * 0.08f, yM);
+                Seg(xL + w * 0.08, yM, xR - w * 0.08, yM);
                 break;
             case '+':
-                Seg(xL + w * 0.08f, yM, xR - w * 0.08f, yM);
-                Seg(xM, yM - w * 0.42f, xM, yM + w * 0.42f);
+                Seg(xL + w * 0.08, yM, xR - w * 0.08, yM);
+                Seg(xM, yM - w * 0.42, xM, yM + w * 0.42);
                 break;
             case '.':
-                FillCapsule(mask, xM, yB - r * 0.4f, xM, yB - r * 0.4f, r * 1.05f, minY, maxY);
+                FillCapsule(mask, xM, yB - r * 0.4, xM, yB - r * 0.4, r * 1.05, minY, maxY);
                 break;
             case '<':
-                Seg(xR, yT + h * 0.14f, xL, yM);
-                Seg(xL, yM, xR, yB - h * 0.14f);
+                Seg(xR, yT + h * 0.14, xL, yM);
+                Seg(xL, yM, xR, yB - h * 0.14);
                 break;
             case '~':
-                Seg(xL, yM, xL + w * 0.33f, yM - h * 0.18f);
-                Seg(xL + w * 0.33f, yM - h * 0.18f, xR - w * 0.33f, yM + h * 0.18f);
-                Seg(xR - w * 0.33f, yM + h * 0.18f, xR, yM);
+                Seg(xL, yM, xL + w * 0.33, yM - h * 0.18);
+                Seg(xL + w * 0.33, yM - h * 0.18, xR - w * 0.33, yM + h * 0.18);
+                Seg(xR - w * 0.33, yM + h * 0.18, xR, yM);
                 break;
         }
     }
 
     private static void FillCapsule(
-        byte[] mask, float ax, float ay, float bx, float by, float radius, int minY, int maxY)
+        byte[] mask, double ax, double ay, double bx, double by, double radius, int minY, int maxY)
     {
-        float pad = radius + 1.5f;
+        double pad = radius + 1.5;
         int xStart = System.Math.Max(0, (int)System.Math.Floor(System.Math.Min(ax, bx) - pad));
         int xEnd = System.Math.Min(StripWidth - 1, (int)System.Math.Ceiling(System.Math.Max(ax, bx) + pad));
         int yStart = System.Math.Max(minY, (int)System.Math.Floor(System.Math.Min(ay, by) - pad));
         int yEnd = System.Math.Min(maxY, (int)System.Math.Ceiling(System.Math.Max(ay, by) + pad));
 
-        float dx = bx - ax;
-        float dy = by - ay;
-        float lenSq = dx * dx + dy * dy;
+        double dx = bx - ax;
+        double dy = by - ay;
+        double lenSq = dx * dx + dy * dy;
 
         for (int y = yStart; y <= yEnd; y++)
         {
             int row = y * StripWidth;
-            float py = y + 0.5f;
+            double py = y + 0.5;
             for (int x = xStart; x <= xEnd; x++)
             {
-                float px = x + 0.5f;
-                float t = lenSq > 1e-6f
-                    ? System.Math.Clamp(((px - ax) * dx + (py - ay) * dy) / lenSq, 0.0f, 1.0f)
-                    : 0.0f;
-                float cx = ax + dx * t;
-                float cy = ay + dy * t;
-                float dist = (float)DeterministicMath.Sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
-                float cov = System.Math.Clamp(radius + 0.65f - dist, 0.0f, 1.0f);
-                if (cov > 0.0f)
+                double px = x + 0.5;
+                double t = lenSq > 1e-6
+                    ? System.Math.Clamp(((px - ax) * dx + (py - ay) * dy) / lenSq, 0.0, 1.0)
+                    : 0.0;
+                double cx = ax + dx * t;
+                double cy = ay + dy * t;
+                double dist = DeterministicMath.Sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
+                double cov = System.Math.Clamp(radius + 0.65 - dist, 0.0, 1.0);
+                if (cov > 0.0)
                 {
-                    byte v = (byte)System.Math.Clamp((int)System.Math.Round(cov * 255.0f), 0, 255);
+                    byte v = (byte)System.Math.Clamp((int)System.Math.Round(cov * 255.0), 0, 255);
                     if (v > mask[row + x])
                     {
                         mask[row + x] = v;
@@ -645,7 +645,7 @@ public static class AircraftLiveryGlyphRasterizer
                 }
                 else
                 {
-                    float t = fillA / 255.0f;
+                    double t = fillA / 255.0;
                     rgba[idx] = (byte)System.Math.Round(orR + (fr - orR) * t);
                     rgba[idx + 1] = (byte)System.Math.Round(orG + (fg - orG) * t);
                     rgba[idx + 2] = (byte)System.Math.Round(orB + (fb - orB) * t);

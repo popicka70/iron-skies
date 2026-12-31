@@ -150,11 +150,11 @@ public readonly record struct AircraftLiverySelection(
         };
 }
 
-public readonly record struct LiveryColorRgb(float R, float G, float B)
+public readonly record struct LiveryColorRgb(double R, double G, double B)
 {
-    public static readonly LiveryColorRgb White = new(0.83f, 0.82f, 0.78f);
-    public static readonly LiveryColorRgb Black = new(0.09f, 0.095f, 0.10f);
-    public static readonly LiveryColorRgb Rlm70 = new(0.094f, 0.118f, 0.102f);
+    public static readonly LiveryColorRgb White = new(0.83, 0.82, 0.78);
+    public static readonly LiveryColorRgb Black = new(0.09, 0.095, 0.10);
+    public static readonly LiveryColorRgb Rlm70 = new(0.094, 0.118, 0.102);
 
     public static LiveryColorRgb FromHex(string? hex, LiveryColorRgb fallback = default)
     {
@@ -177,12 +177,12 @@ public readonly record struct LiveryColorRgb(float R, float G, float B)
             return fallback;
         }
 
-        return new LiveryColorRgb(r / 255.0f, g / 255.0f, b / 255.0f);
+        return new LiveryColorRgb(r / 255.0, g / 255.0, b / 255.0);
     }
 
-    public byte RByte => (byte)System.Math.Clamp((int)System.Math.Round(R * 255.0f), 0, 255);
-    public byte GByte => (byte)System.Math.Clamp((int)System.Math.Round(G * 255.0f), 0, 255);
-    public byte BByte => (byte)System.Math.Clamp((int)System.Math.Round(B * 255.0f), 0, 255);
+    public byte RByte => (byte)System.Math.Clamp((int)System.Math.Round(R * 255.0), 0, 255);
+    public byte GByte => (byte)System.Math.Clamp((int)System.Math.Round(G * 255.0), 0, 255);
+    public byte BByte => (byte)System.Math.Clamp((int)System.Math.Round(B * 255.0), 0, 255);
 }
 
 public sealed record LiveryCamouflageEntry(
@@ -192,7 +192,7 @@ public sealed record LiveryCamouflageEntry(
     string TextureFile,
     LiveryColorRgb BaseSpinnerColor,
     bool IsBareMetal = false,
-    float RoughnessBias = 0.0f);
+    double RoughnessBias = 0.0);
 
 public sealed record LiveryMarkingsEntry(
     string Id,
@@ -205,7 +205,7 @@ public sealed record LiveryMarkingsEntry(
     bool HasFuselage,
     bool HasFinRudder,
     LiveryColorRgb OverpaintPatchColor,
-    float OverpaintStrength);
+    double OverpaintStrength);
 
 public sealed record LiveryImmatriculationEntry(
     string Id,
@@ -229,39 +229,39 @@ public sealed record LiveryImmatriculationEntry(
 /// Aircraft-root rest-pose Godot coordinates (+X right, +Y up, -Z forward) for GPU livery projection.
 /// </summary>
 public readonly record struct AircraftLiveryPlacement(
-    float WingAbsX,
-    float WingZ,
-    float WingUpperSize,
-    float WingLowerSize,
-    float WingAbsXMin,
-    float WingAbsXMax,
-    float WingZMin,
-    float WingZMax,
-    float FuseZ,
-    float FuseY,
-    float FuseSize,
-    float FuseAbsXMax,
-    float FinZMin,
-    float FinZMax,
-    float FinYMin,
-    float FinYMax,
-    float FinAbsXMax,
-    float ImmatZMin,
-    float ImmatZMax,
-    float ImmatYMin,
-    float ImmatYMax,
-    float FinSerialZMin,
-    float FinSerialZMax,
-    float FinSerialYMin,
-    float FinSerialYMax,
-    float BandZMin,
-    float BandZMax,
-    float NoseZMin,
-    float NoseZMax,
-    float NoseLowerYMax,
-    float SpinnerZTip,
-    float SpinnerZBack,
-    float SpinnerCenterY);
+    double WingAbsX,
+    double WingZ,
+    double WingUpperSize,
+    double WingLowerSize,
+    double WingAbsXMin,
+    double WingAbsXMax,
+    double WingZMin,
+    double WingZMax,
+    double FuseZ,
+    double FuseY,
+    double FuseSize,
+    double FuseAbsXMax,
+    double FinZMin,
+    double FinZMax,
+    double FinYMin,
+    double FinYMax,
+    double FinAbsXMax,
+    double ImmatZMin,
+    double ImmatZMax,
+    double ImmatYMin,
+    double ImmatYMax,
+    double FinSerialZMin,
+    double FinSerialZMax,
+    double FinSerialYMin,
+    double FinSerialYMax,
+    double BandZMin,
+    double BandZMax,
+    double NoseZMin,
+    double NoseZMax,
+    double NoseLowerYMax,
+    double SpinnerZTip,
+    double SpinnerZBack,
+    double SpinnerCenterY);
 
 public sealed record AircraftLiveryConfig(
     string AircraftId,
@@ -349,7 +349,7 @@ public sealed class AircraftLiveryCatalog
                 HasFuselage: GetBool(el, "fuselage", true),
                 HasFinRudder: GetBool(el, "finRudder", false),
                 OverpaintPatchColor: LiveryColorRgb.FromHex(GetString(el, "overpaintHex", ""), LiveryColorRgb.Rlm70),
-                OverpaintStrength: GetFloat(el, "overpaintStrength", 0.0f));
+                OverpaintStrength: GetDouble(el, "overpaintStrength", 0.0));
             _markings.Add(entry);
             _markingsById[id] = entry;
         }
@@ -421,7 +421,7 @@ public sealed class AircraftLiveryCatalog
                     TextureFile: GetString(el, "texture", $"{cid}.png"),
                     BaseSpinnerColor: LiveryColorRgb.FromHex(GetString(el, "baseSpinnerHex", "#181E1A"), LiveryColorRgb.Rlm70),
                     IsBareMetal: GetBool(el, "isBareMetal", false),
-                    RoughnessBias: System.Math.Clamp(GetFloat(el, "roughnessBias", 0.0f), -0.30f, 0.30f)));
+                    RoughnessBias: System.Math.Clamp(GetDouble(el, "roughnessBias", 0.0), -0.30, 0.30)));
             }
         }
 
@@ -431,39 +431,39 @@ public sealed class AircraftLiveryCatalog
 
         JsonElement p = root.TryGetProperty("placement", out JsonElement pEl) ? pEl : root;
         var placement = new AircraftLiveryPlacement(
-            WingAbsX: GetFloat(p, "wingAbsX", 3.25f),
-            WingZ: GetFloat(p, "wingZ", -0.76f),
-            WingUpperSize: GetFloat(p, "wingUpperSize", 0.88f),
-            WingLowerSize: GetFloat(p, "wingLowerSize", 0.90f),
-            WingAbsXMin: GetFloat(p, "wingAbsXMin", 1.85f),
-            WingAbsXMax: GetFloat(p, "wingAbsXMax", 4.75f),
-            WingZMin: GetFloat(p, "wingZMin", -1.55f),
-            WingZMax: GetFloat(p, "wingZMax", 0.20f),
-            FuseZ: GetFloat(p, "fuseZ", 2.35f),
-            FuseY: GetFloat(p, "fuseY", 0.09f),
-            FuseSize: GetFloat(p, "fuseSize", 0.72f),
-            FuseAbsXMax: GetFloat(p, "fuseAbsXMax", 0.48f),
-            FinZMin: GetFloat(p, "finZMin", 4.70f),
-            FinZMax: GetFloat(p, "finZMax", 5.38f),
-            FinYMin: GetFloat(p, "finYMin", 0.26f),
-            FinYMax: GetFloat(p, "finYMax", 1.54f),
-            FinAbsXMax: GetFloat(p, "finAbsXMax", 0.16f),
-            ImmatZMin: GetFloat(p, "immatZMin", 0.75f),
-            ImmatZMax: GetFloat(p, "immatZMax", 4.15f),
-            ImmatYMin: GetFloat(p, "immatYMin", -0.34f),
-            ImmatYMax: GetFloat(p, "immatYMax", 0.56f),
-            FinSerialZMin: GetFloat(p, "finSerialZMin", 4.16f),
-            FinSerialZMax: GetFloat(p, "finSerialZMax", 4.66f),
-            FinSerialYMin: GetFloat(p, "finSerialYMin", 0.98f),
-            FinSerialYMax: GetFloat(p, "finSerialYMax", 1.22f),
-            BandZMin: GetFloat(p, "bandZMin", 3.30f),
-            BandZMax: GetFloat(p, "bandZMax", 3.74f),
-            NoseZMin: GetFloat(p, "noseZMin", -3.04f),
-            NoseZMax: GetFloat(p, "noseZMax", -1.45f),
-            NoseLowerYMax: GetFloat(p, "noseLowerYMax", 0.04f),
-            SpinnerZTip: GetFloat(p, "spinnerZTip", -3.596f),
-            SpinnerZBack: GetFloat(p, "spinnerZBack", -3.026f),
-            SpinnerCenterY: GetFloat(p, "spinnerCenterY", 0.06f));
+            WingAbsX: GetDouble(p, "wingAbsX", 3.25),
+            WingZ: GetDouble(p, "wingZ", -0.76),
+            WingUpperSize: GetDouble(p, "wingUpperSize", 0.88),
+            WingLowerSize: GetDouble(p, "wingLowerSize", 0.90),
+            WingAbsXMin: GetDouble(p, "wingAbsXMin", 1.85),
+            WingAbsXMax: GetDouble(p, "wingAbsXMax", 4.75),
+            WingZMin: GetDouble(p, "wingZMin", -1.55),
+            WingZMax: GetDouble(p, "wingZMax", 0.20),
+            FuseZ: GetDouble(p, "fuseZ", 2.35),
+            FuseY: GetDouble(p, "fuseY", 0.09),
+            FuseSize: GetDouble(p, "fuseSize", 0.72),
+            FuseAbsXMax: GetDouble(p, "fuseAbsXMax", 0.48),
+            FinZMin: GetDouble(p, "finZMin", 4.70),
+            FinZMax: GetDouble(p, "finZMax", 5.38),
+            FinYMin: GetDouble(p, "finYMin", 0.26),
+            FinYMax: GetDouble(p, "finYMax", 1.54),
+            FinAbsXMax: GetDouble(p, "finAbsXMax", 0.16),
+            ImmatZMin: GetDouble(p, "immatZMin", 0.75),
+            ImmatZMax: GetDouble(p, "immatZMax", 4.15),
+            ImmatYMin: GetDouble(p, "immatYMin", -0.34),
+            ImmatYMax: GetDouble(p, "immatYMax", 0.56),
+            FinSerialZMin: GetDouble(p, "finSerialZMin", 4.16),
+            FinSerialZMax: GetDouble(p, "finSerialZMax", 4.66),
+            FinSerialYMin: GetDouble(p, "finSerialYMin", 0.98),
+            FinSerialYMax: GetDouble(p, "finSerialYMax", 1.22),
+            BandZMin: GetDouble(p, "bandZMin", 3.30),
+            BandZMax: GetDouble(p, "bandZMax", 3.74),
+            NoseZMin: GetDouble(p, "noseZMin", -3.04),
+            NoseZMax: GetDouble(p, "noseZMax", -1.45),
+            NoseLowerYMax: GetDouble(p, "noseLowerYMax", 0.04),
+            SpinnerZTip: GetDouble(p, "spinnerZTip", -3.596),
+            SpinnerZBack: GetDouble(p, "spinnerZBack", -3.026),
+            SpinnerCenterY: GetDouble(p, "spinnerCenterY", 0.06));
 
         var config = new AircraftLiveryConfig(
             AircraftId: id,
@@ -501,7 +501,7 @@ public sealed class AircraftLiveryCatalog
 
         markings ??= _markings.Count > 0
             ? _markings[0]
-            : new LiveryMarkingsEntry("none", "None", "", "", "", false, false, false, false, LiveryColorRgb.Rlm70, 0.0f);
+            : new LiveryMarkingsEntry("none", "None", "", "", "", false, false, false, false, LiveryColorRgb.Rlm70, 0.0);
 
         string immatId = req.ImmatriculationId.Length > 0 ? req.ImmatriculationId : cfg.DefaultSelection.ImmatriculationId;
         LiveryImmatriculationEntry? immat = null;
@@ -608,9 +608,9 @@ public sealed class AircraftLiveryCatalog
             ? v.GetBoolean()
             : fallback;
 
-    private static float GetFloat(JsonElement el, string prop, float fallback) =>
+    private static double GetDouble(JsonElement el, string prop, double fallback) =>
         el.TryGetProperty(prop, out JsonElement v) && v.ValueKind == JsonValueKind.Number
-            ? (float)v.GetDouble()
+            ? v.GetDouble()
             : fallback;
 
     private static int GetInt(JsonElement el, string prop, int fallback) =>

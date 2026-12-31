@@ -106,12 +106,12 @@ public static class AircraftLiveryRuntime
         mat.SetShaderParameter(ParamLiveryActive, true);
 
         AircraftLiveryPlacement p = resolved.Placement;
-        mat.SetShaderParameter(ParamLiveryWingRect, new Vector4(p.WingAbsX, p.WingZ, p.WingUpperSize, p.WingLowerSize));
-        mat.SetShaderParameter(ParamLiveryWingBounds, new Vector4(p.WingAbsXMin, p.WingAbsXMax, p.WingZMin, p.WingZMax));
-        mat.SetShaderParameter(ParamLiveryFuseRect, new Vector4(p.FuseZ, p.FuseY, p.FuseSize, p.FuseAbsXMax));
-        mat.SetShaderParameter(ParamLiveryFinRect, new Vector4(p.FinZMin, p.FinZMax, p.FinYMin, p.FinYMax));
-        mat.SetShaderParameter(ParamLiveryImmatRect, new Vector4(p.ImmatZMin, p.ImmatZMax, p.ImmatYMin, p.ImmatYMax));
-        mat.SetShaderParameter(ParamLiveryFinSerialRect, new Vector4(p.FinSerialZMin, p.FinSerialZMax, p.FinSerialYMin, p.FinSerialYMax));
+        mat.SetShaderParameter(ParamLiveryWingRect, new Vector4((float)p.WingAbsX, (float)p.WingZ, (float)p.WingUpperSize, (float)p.WingLowerSize));
+        mat.SetShaderParameter(ParamLiveryWingBounds, new Vector4((float)p.WingAbsXMin, (float)p.WingAbsXMax, (float)p.WingZMin, (float)p.WingZMax));
+        mat.SetShaderParameter(ParamLiveryFuseRect, new Vector4((float)p.FuseZ, (float)p.FuseY, (float)p.FuseSize, (float)p.FuseAbsXMax));
+        mat.SetShaderParameter(ParamLiveryFinRect, new Vector4((float)p.FinZMin, (float)p.FinZMax, (float)p.FinYMin, (float)p.FinYMax));
+        mat.SetShaderParameter(ParamLiveryImmatRect, new Vector4((float)p.ImmatZMin, (float)p.ImmatZMax, (float)p.ImmatYMin, (float)p.ImmatYMax));
+        mat.SetShaderParameter(ParamLiveryFinSerialRect, new Vector4((float)p.FinSerialZMin, (float)p.FinSerialZMax, (float)p.FinSerialYMin, (float)p.FinSerialYMax));
 
         // Layer 2: National Markings 2x2 atlas.
         LiveryMarkingsEntry mk = resolved.Markings;
@@ -129,10 +129,10 @@ public static class AircraftLiveryRuntime
                 mk.HasFuselage ? 1.0f : 0.0f,
                 mk.HasFinRudder ? 1.0f : 0.0f));
             mat.SetShaderParameter(ParamLiveryOverpaint, new Color(
-                mk.OverpaintPatchColor.R,
-                mk.OverpaintPatchColor.G,
-                mk.OverpaintPatchColor.B,
-                mk.OverpaintStrength));
+                (float)mk.OverpaintPatchColor.R,
+                (float)mk.OverpaintPatchColor.G,
+                (float)mk.OverpaintPatchColor.B,
+                (float)mk.OverpaintStrength));
         }
         else
         {
@@ -157,8 +157,8 @@ public static class AircraftLiveryRuntime
             "tricolour-swiss" => 3.0f,
             _ => 0.0f,
         };
-        mat.SetShaderParameter(ParamLiveryBandParams, new Vector4(p.BandZMin, p.BandZMax, bandStyle, p.FinAbsXMax));
-        mat.SetShaderParameter(ParamLiveryBandColor, new Color(im.FuselageBandColor.R, im.FuselageBandColor.G, im.FuselageBandColor.B, 1.0f));
+        mat.SetShaderParameter(ParamLiveryBandParams, new Vector4((float)p.BandZMin, (float)p.BandZMax, bandStyle, (float)p.FinAbsXMax));
+        mat.SetShaderParameter(ParamLiveryBandColor, new Color((float)im.FuselageBandColor.R, (float)im.FuselageBandColor.G, (float)im.FuselageBandColor.B, 1.0f));
 
         float noseStyle = im.NoseAccentStyle switch
         {
@@ -166,8 +166,8 @@ public static class AircraftLiveryRuntime
             "full-nose" => 2.0f,
             _ => 0.0f,
         };
-        mat.SetShaderParameter(ParamLiveryNoseParams, new Vector4(p.NoseZMin, p.NoseZMax, p.NoseLowerYMax, noseStyle));
-        mat.SetShaderParameter(ParamLiveryNoseColor, new Color(im.NoseAccentColor.R, im.NoseAccentColor.G, im.NoseAccentColor.B, 1.0f));
+        mat.SetShaderParameter(ParamLiveryNoseParams, new Vector4((float)p.NoseZMin, (float)p.NoseZMax, (float)p.NoseLowerYMax, noseStyle));
+        mat.SetShaderParameter(ParamLiveryNoseColor, new Color((float)im.NoseAccentColor.R, (float)im.NoseAccentColor.G, (float)im.NoseAccentColor.B, 1.0f));
 
         float spinnerStyle = im.SpinnerStyle switch
         {
@@ -177,12 +177,12 @@ public static class AircraftLiveryRuntime
             "segmented" => 4.0f,
             _ => 0.0f,
         };
-        mat.SetShaderParameter(ParamLiverySpinnerParams, new Vector4(p.SpinnerZTip, p.SpinnerZBack, p.SpinnerCenterY, spinnerStyle));
-        mat.SetShaderParameter(ParamLiverySpinnerColor, new Color(im.SpinnerColor.R, im.SpinnerColor.G, im.SpinnerColor.B, 1.0f));
+        mat.SetShaderParameter(ParamLiverySpinnerParams, new Vector4((float)p.SpinnerZTip, (float)p.SpinnerZBack, (float)p.SpinnerCenterY, spinnerStyle));
+        mat.SetShaderParameter(ParamLiverySpinnerColor, new Color((float)im.SpinnerColor.R, (float)im.SpinnerColor.G, (float)im.SpinnerColor.B, 1.0f));
 
         mat.SetShaderParameter(ParamLiverySurfaceParams, new Vector4(
             resolved.Camouflage.IsBareMetal ? 0.85f : 0.0f,
-            resolved.Camouflage.RoughnessBias,
+            (float)resolved.Camouflage.RoughnessBias,
             0.0f,
             0.0f));
     }
