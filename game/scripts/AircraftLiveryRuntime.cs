@@ -217,7 +217,7 @@ public static class AircraftLiveryRuntime
         mat.SetShaderParameter(ParamLiverySurfaceParams, new Vector4(
             camo.IsBareMetal ? 0.85f : 0.0f,
             (float)camo.RoughnessBias,
-            0.0f,
+            p.IsMultiWing ? 1.0f : 0.0f,
             0.0f));
 
         // Pure pass-through when Original Baked is paired with no markings, no immatriculation, and no accents.

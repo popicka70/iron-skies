@@ -331,11 +331,52 @@ VVS_CAMOS: list[dict[str, Any]] = [
 ]
 
 
+WW1_CENTRAL_CAMOS: list[dict[str, Any]] = [
+    _camo("ww1-richthofen-crimson", "Jasta 11 Richthofen Crimson Red (1918)", "1918 WW1",
+          "usaaf_solid", "#8F1E1A", "#7A1815", "#8B1D19",
+          demarc=-0.50, softness=0.06, spinner_hex="#8F1E1A", rough_bias=0.06),
+    _camo("ww1-fokker-streaked-olive", "Fokker Factory Streaked Olive / Turquoise (1917)", "1917 WW1",
+          "vvs_wave", "#4B5636", "#6A7049", "#8BB8C4",
+          demarc=-0.12, softness=0.14, spinner_hex="#4B5636", rough_bias=0.08),
+    _camo("ww1-jasta11-lothar", "Jasta 11 Lothar Red & Yellow Trim (1918)", "1918 WW1",
+          "usaaf_solid", "#92221D", "#801C18", "#8AB4BE", accent="#CCA224",
+          demarc=-0.15, softness=0.07, extra_trim="anti-glare-trim", spinner_hex="#CCA224", rough_bias=0.06),
+    _camo("ww1-jasta7-jacobs-black", "Jasta 7 Josef Jacobs Matte Jet Black (1918)", "1918 WW1",
+          "night_bomber", "#1E2022", "#17181A", "#151618",
+          demarc=0.45, softness=0.08, spinner_hex="#18191A", rough_bias=0.10),
+    _camo("ww1-jasta10-voss-olive", "Jasta 10 Werner Voss Streaked Olive & Yellow Nose", "1917 WW1",
+          "vvs_wave", "#4E5939", "#696E48", "#8BB8C4", accent="#CCA224",
+          demarc=-0.14, softness=0.12, extra_trim="anti-glare-trim", spinner_hex="#CCA224", rough_bias=0.08),
+    _camo("ww1-jasta5-green-tail", "Jasta 5 Varnished Plywood & Emerald Green Trim", "1917 WW1",
+          "usaaf_solid", "#B48B4E", "#9C753D", "#A88147", accent="#2B6B38",
+          demarc=-0.40, softness=0.10, extra_trim="anti-glare-trim", spinner_hex="#2B6B38", rough_bias=-0.04),
+    _camo("ww1-jasta18-rabens", "Jasta 18 Raben Red & White (1918)", "1918 WW1",
+          "usaaf_solid", "#96201C", "#851B18", "#D0CEC6", accent="#D0CEC6",
+          demarc=0.18, softness=0.06, extra_trim="anti-glare-trim", spinner_hex="#96201C", rough_bias=0.06),
+    _camo("ww1-jasta15-blue", "Jasta 15 Prussian Blue & Crimson Trim (1918)", "1918 WW1",
+          "usaaf_solid", "#223862", "#1B2E52", "#223862", accent="#98221D",
+          demarc=-0.50, softness=0.06, extra_trim="anti-glare-trim", spinner_hex="#98221D", rough_bias=0.04),
+    _camo("ww1-albatros-plywood-mauve", "Albatros Varnished Plywood / Mauve & Green (1917)", "1917 WW1",
+          "raf_disruptive", "#5E4F5E", "#3F5438", "#B48C50",
+          demarc=0.22, softness=0.08, spinner_hex="#4A4E38", rough_bias=-0.02),
+    _camo("ww1-lozenge-5color", "Late-War Multi-Tone Tactical Lozenge (1918)", "1918 WW1",
+          "vvs_wave", "#4B5D4A", "#685662", "#7FA4B4", accent="#8C7E52",
+          demarc=-0.12, softness=0.04, extra_trim="vvs-3tone", spinner_hex="#363B34", rough_bias=0.08),
+    _camo("ww1-winter-whitewash", "Western Front Winter Distemper Whitewash", "1917-1918 WW1",
+          "winter_whitewash", "#CCCAC2", "#4B5636", "#8BB8C4",
+          demarc=-0.12, softness=0.10, spinner_hex="#C8CAC6", rough_bias=0.10),
+    _original_baked_entry(),
+]
+
+
 # ---------------------------------------------------------------------------
-# Per-aircraft family & default selection registry (all 44 non-Bf 109 models)
+# Per-aircraft family & default selection registry (all 46 non-Bf 109 models)
 # ---------------------------------------------------------------------------
 
 AIRCRAFT_PROFILES: dict[str, tuple[list[dict[str, Any]], str, str, str]] = {
+    # WW1 Central Powers (2)
+    "fokker-dr1":     (WW1_CENTRAL_CAMOS, "ww1-richthofen-crimson", "ww1-german-1917", "none"),
+    "albatros-dva":   (WW1_CENTRAL_CAMOS, "ww1-albatros-plywood-mauve", "ww1-german-1917", "none"),
     # RAF Fighters (7)
     "spitfire-mk2a":  (RAF_FIGHTER_CAMOS, "raf-bob-temperate", "raf-1940", "raf-zd-b"),
     "spitfire-mk9":   (RAF_FIGHTER_CAMOS, "raf-day-fighter", "raf-1944", "raf-du-n-cz312"),
@@ -554,8 +595,8 @@ def compute_placement(aircraft_id: str, aircraft_dir: pathlib.Path) -> dict[str,
     wing_slice_mask = (np.abs(ax - wing_abs_x) <= band_hw)
     if wing_u is not None:
         wing_slice_mask &= (vz >= wing_u[4] - 0.6) & (vz <= wing_u[5] + 0.6)
-    # For biplane (po2), isolate the upper wing chord (top half of wing Y range)
-    if aircraft_id == "po2" and wing_u is not None:
+    # For biplanes & triplanes, isolate the top wing chord (top half of wing Y range)
+    if aircraft_id in ("po2", "fokker-dr1", "albatros-dva") and wing_u is not None:
         wing_slice_mask &= (vy >= wing_y)
     wing_slice = verts[wing_slice_mask]
     if wing_slice.shape[0] >= 12:
@@ -757,6 +798,7 @@ def compute_placement(aircraft_id: str, aircraft_dir: pathlib.Path) -> dict[str,
         "airframeNoseZ": _r(nose_z),
         "airframeTailZ": _r(tail_z),
         "airframeWingY": _r(wing_y),
+        "isMultiWing": aircraft_id in ("po2", "fokker-dr1", "albatros-dva"),
     }
 
 
@@ -816,7 +858,7 @@ def main() -> None:
             f"sp={placement['spinnerZTip']:.2f}..{placement['spinnerZBack']:.2f}"
         )
 
-    print(f"DONE: Generated/updated {len(dirs)}/47 aircraft livery.json manifests.")
+    print(f"DONE: Generated/updated {len(dirs)}/{len(expected_ids)} aircraft livery.json manifests.")
 
 
 if __name__ == "__main__":

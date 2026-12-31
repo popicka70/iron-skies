@@ -279,7 +279,8 @@ public readonly record struct AircraftLiveryPlacement(
     double AirframeHalfSpan = 5.0,
     double AirframeNoseZ = -3.6,
     double AirframeTailZ = 5.4,
-    double AirframeWingY = -0.35);
+    double AirframeWingY = -0.35,
+    bool IsMultiWing = false);
 
 public sealed record AircraftLiveryConfig(
     string AircraftId,
@@ -504,7 +505,8 @@ public sealed class AircraftLiveryCatalog
             AirframeHalfSpan: GetDouble(p, "airframeHalfSpan", 5.0),
             AirframeNoseZ: GetDouble(p, "airframeNoseZ", -3.6),
             AirframeTailZ: GetDouble(p, "airframeTailZ", 5.4),
-            AirframeWingY: GetDouble(p, "airframeWingY", -0.35));
+            AirframeWingY: GetDouble(p, "airframeWingY", -0.35),
+            IsMultiWing: GetBool(p, "isMultiWing", false));
 
         var config = new AircraftLiveryConfig(
             AircraftId: id,

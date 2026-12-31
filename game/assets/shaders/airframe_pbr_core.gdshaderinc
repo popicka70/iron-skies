@@ -633,8 +633,9 @@ void fragment() {
 
 				// 2. Layer 2 — National Markings (fleet-shared 2x2 RGBA insignia atlas).
 				if (livery_has_marking) {
-					// 2a. Upper wing insignia (Q0: u in [0, 0.5], v in [0, 0.5])
+					// 2a. Upper wing insignia (Q0: u in [0, 0.5], v in [0, 0.5]); top wing only on biplanes/triplanes.
 					if (livery_marking_flags.x > 0.5 && v_local_n.y > 0.35
+							&& (livery_surface_params.z < 0.5 || py > af_wing_y + 0.35)
 							&& abs_px > livery_wing_bounds.x && abs_px < livery_wing_bounds.y
 							&& pz > livery_wing_bounds.z && pz < livery_wing_bounds.w) {
 						float sz = max(livery_wing_rect.z, 0.15);
@@ -651,8 +652,9 @@ void fragment() {
 						}
 					}
 
-					// 2b. Lower wing insignia (Q1: u in [0.5, 1.0], v in [0, 0.5])
+					// 2b. Lower wing insignia (Q1: u in [0.5, 1.0], v in [0, 0.5]); bottom wing only on biplanes/triplanes.
 					if (livery_marking_flags.y > 0.5 && v_local_n.y < -0.35
+							&& (livery_surface_params.z < 0.5 || py < af_wing_y - 0.35)
 							&& abs_px > livery_wing_bounds.x && abs_px < livery_wing_bounds.y
 							&& pz > livery_wing_bounds.z && pz < livery_wing_bounds.w) {
 						float sz = max(livery_wing_rect.w, 0.15);

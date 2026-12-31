@@ -267,6 +267,7 @@
     "airframeHalfSpan": 4.891,
     "airframeNoseZ": -2.791,
     "airframeTailZ": 5.882,
-    "airframeWingY": -0.298
+    "airframeWingY": -0.298,
+    "isMultiWing": false
   }
 }

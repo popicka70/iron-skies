@@ -309,6 +309,41 @@ def draw_finnish_1945_roundel() -> Image.Image:
 
 # --- Axis & Neutral Markings ---
 
+def draw_ww1_iron_cross() -> Image.Image:
+    """WW1 Imperial German Luftstreitkraefte 1914-1918 Eisernes Kreuz (curved-arm cross on white)."""
+    img, draw, s = _new_quad()
+    c = s * 0.5
+
+    def _curved_cross(scale: float, col: tuple[int, int, int, int]) -> None:
+        r_outer = s * 0.44 * scale
+        half_tip = s * 0.215 * scale
+        half_waist = s * 0.082 * scale
+        pts: list[tuple[float, float]] = []
+        steps = 10
+        for rot in range(4):
+            ang = rot * math.pi * 0.5
+            ca, sa = math.cos(ang), math.sin(ang)
+
+            def _rot(x: float, y: float) -> tuple[float, float]:
+                return (c + x * ca - y * sa, c + x * sa + y * ca)
+
+            for i in range(steps + 1):
+                t = i / steps
+                y = half_waist + (r_outer - half_waist) * t
+                x = half_waist + (half_tip - half_waist) * (t * t)
+                pts.append(_rot(x, y))
+            for i in range(steps, -1, -1):
+                t = i / steps
+                y = half_waist + (r_outer - half_waist) * t
+                x = -(half_waist + (half_tip - half_waist) * (t * t))
+                pts.append(_rot(x, y))
+        draw.polygon(pts, fill=col)
+
+    _curved_cross(1.06, WHITE)
+    _curved_cross(0.93, BLACK)
+    return _finish_quad(img)
+
+
 def draw_balkenkreuz(outline_only: bool = False, outer_black_trim: bool = False) -> Image.Image:
     img, draw, s = _new_quad()
     c = s * 0.5
@@ -459,6 +494,7 @@ def main() -> None:
     lw_outline = draw_balkenkreuz(outline_only=True)
     lw_solid = draw_balkenkreuz(outline_only=False, outer_black_trim=False)
     lw_early = draw_balkenkreuz(outline_only=False, outer_black_trim=True)
+    ww1_iron = draw_ww1_iron_cross()
     hun_cross = draw_hungarian_mkhl_cross()
     hun_rudder = draw_hungarian_rudder()
     rom_cross = draw_romanian_arr_cross()
@@ -482,6 +518,7 @@ def main() -> None:
         "free-french-1944": compose_atlas(fr_roundel, fr_roundel, fr_roundel, fr_rudder),
         "luftwaffe-1944": compose_atlas(lw_outline, lw_solid, lw_solid, None),
         "luftwaffe-1941": compose_atlas(lw_early, lw_early, lw_early, None),
+        "ww1-german-1917": compose_atlas(ww1_iron, ww1_iron, ww1_iron, None),
         "hungarian-mkhl": compose_atlas(hun_cross, hun_cross, hun_cross, hun_rudder),
         "romanian-arr": compose_atlas(rom_cross, rom_cross, rom_cross, rom_rudder),
         "italian-anr": compose_atlas(it_roundel, it_roundel, it_roundel, it_rudder),
@@ -511,6 +548,7 @@ def main() -> None:
             {"id": "free-french-1944", "displayName": "Free French Air Force (FAFL)", "nation": "France", "era": "1942-1945", "atlas": "free-french-1944.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
             {"id": "luftwaffe-1944", "displayName": "Luftwaffe (1944 Late-War)", "nation": "Germany", "era": "1944-1945", "atlas": "luftwaffe-1944.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
             {"id": "luftwaffe-1941", "displayName": "Luftwaffe (1941-1943 Mid-War)", "nation": "Germany", "era": "1941-1943", "atlas": "luftwaffe-1941.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
+            {"id": "ww1-german-1917", "displayName": "Luftstreitkräfte (WW1 1917 Eisernes Kreuz)", "nation": "German Empire (WW1)", "era": "1914-1918", "atlas": "ww1-german-1917.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
             {"id": "hungarian-mkhl", "displayName": "Royal Hungarian Air Force (MKHL)", "nation": "Hungary", "era": "1942-1945", "atlas": "hungarian-mkhl.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
             {"id": "romanian-arr", "displayName": "Royal Romanian Air Force (ARR)", "nation": "Romania", "era": "1941-1944", "atlas": "romanian-arr.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
             {"id": "italian-anr", "displayName": "Italian Co-Belligerent Air Force (1944)", "nation": "Italy", "era": "1943-1945", "atlas": "italian-anr.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
