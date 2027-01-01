@@ -134,6 +134,7 @@
     <Compile Include="..\..\game\scripts\SpitfireAudioMath.DiveSiren.cs" Link="SpitfireAudioMath.DiveSiren.cs" />
     <Compile Include="..\..\game\scripts\SpitfireSoundscapeSynth.cs" Link="SpitfireSoundscapeSynth.cs" />
     <Compile Include="..\..\game\scripts\SpitfireSoundscapeSynth.Damage.cs" Link="SpitfireSoundscapeSynth.Damage.cs" />
+    <Compile Include="..\..\game\scripts\SpitfireSoundscapeSynth.Weapons.cs" Link="SpitfireSoundscapeSynth.Weapons.cs" />
     <Compile Include="..\..\game\scripts\SpitfireSoundscapeSynth.DiveSiren.cs" Link="SpitfireSoundscapeSynth.DiveSiren.cs" />
     <Compile Include="..\..\game\scripts\Audio\AaaAudioSynth.cs" Link="AaaAudioSynth.cs" />
     <Compile Include="..\..\game\scripts\Audio\CrewStationAudio.cs" Link="CrewStationAudio.cs" />

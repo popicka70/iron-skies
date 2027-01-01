@@ -371,7 +371,7 @@ void RenderSfxAudit(string outputDir)
         AircraftPos: Vec3.Zero, AircraftVel: Vec3.Zero, ListenerPos: Vec3.Zero,
         ListenerVel: Vec3.Zero, ListenerRight: Vec3.UnitX);
 
-    // 1. Weapons burst sequence: 7.7mm -> 12.7mm -> 20mm -> 30mm (cockpit & exterior)
+    // 1. Full 7-caliber weapons burst ladder: 7.7 -> 12.7 -> 15 -> 20 -> 23 -> 30 -> 37 mm (cockpit & exterior)
     foreach (bool cockpit in new[] { true, false })
     {
         var ss = new SpitfireSoundscapeSynth(
@@ -388,16 +388,19 @@ void RenderSfxAudit(string outputDir)
             for (int i = 0; i < block; i++) ss.Next(out _, out _);
         }
 
-        int totalSec = 8;
+        int totalSec = 14;
         int totalFrames = rate * totalSec;
         string suffix = cockpit ? "cockpit" : "exterior";
         using var wav = new WaveFile(Path.Combine(outputDir, $"weapons-ladder-{suffix}.wav"), totalFrames);
-        var stages = new (double Start, double End, double Period, SpitfireAudioMath.GunCalibre Cal)[]
+        var stages = new (double Start, double End, double Period, SpitfireAudioMath.GunCalibre Cal, double CalMm)[]
         {
-            (0.20, 1.40, 0.065, SpitfireAudioMath.GunCalibre.Browning303),
-            (2.20, 3.40, 0.080, SpitfireAudioMath.GunCalibre.Browning50),
-            (4.20, 5.40, 0.110, SpitfireAudioMath.GunCalibre.Hispano20mm),
-            (6.20, 7.40, 0.165, SpitfireAudioMath.GunCalibre.Cannon30mm),
+            (0.20, 1.35, 0.060, SpitfireAudioMath.GunCalibre.Browning303, 7.7),
+            (2.20, 3.35, 0.080, SpitfireAudioMath.GunCalibre.Browning50, 12.7),
+            (4.20, 5.35, 0.095, SpitfireAudioMath.GunCalibre.Hispano20mm, 15.0),
+            (6.20, 7.35, 0.115, SpitfireAudioMath.GunCalibre.Hispano20mm, 20.0),
+            (8.20, 9.35, 0.135, SpitfireAudioMath.GunCalibre.Hispano20mm, 23.0),
+            (10.20, 11.40, 0.175, SpitfireAudioMath.GunCalibre.Cannon30mm, 30.0),
+            (12.20, 13.50, 0.360, SpitfireAudioMath.GunCalibre.Cannon30mm, 37.0),
         };
         double[] nextShot = stages.Select(s => s.Start).ToArray();
         for (int offset = 0; offset < totalFrames; offset += block)
@@ -408,7 +411,7 @@ void RenderSfxAudit(string outputDir)
             {
                 if (t >= stages[s].Start && t <= stages[s].End && t >= nextShot[s])
                 {
-                    ss.TriggerGunShot(stages[s].Cal, (s & 1) == 0 ? -0.25 : 0.25);
+                    ss.TriggerGunShot(stages[s].Cal, (s & 1) == 0 ? -0.25 : 0.25, 1.0, stages[s].CalMm);
                     nextShot[s] += stages[s].Period;
                 }
             }
@@ -420,6 +423,41 @@ void RenderSfxAudit(string outputDir)
             }
         }
         Console.WriteLine($"  weapons-ladder-{suffix}.wav");
+    }
+
+    // 1b. Defensive bomber turret ladder via CrewStationAudio (7.7 -> 12.7 -> 20 mm)
+    {
+        var crew = new CrewStationAudio();
+        crew.SetAcoustics(inInteriorStation: true, isOpenSlipstream: false, stationBodyX: -3.0f, stationBodyY: 0.0f, iasMs: 0.0f);
+        int totalFrames = rate * 6;
+        using var wav = new WaveFile(Path.Combine(outputDir, "turret-ladder.wav"), totalFrames);
+        var stages = new (double Start, double End, double Period, float CalMm)[]
+        {
+            (0.20, 1.35, 0.065, 7.7f),
+            (2.20, 3.35, 0.085, 12.7f),
+            (4.20, 5.40, 0.125, 20.0f),
+        };
+        double[] nextShot = stages.Select(s => s.Start).ToArray();
+        for (int offset = 0; offset < totalFrames; offset += block)
+        {
+            double t = offset / (double)rate;
+            for (int s = 0; s < stages.Length; s++)
+            {
+                if (t >= stages[s].Start && t <= stages[s].End && t >= nextShot[s])
+                {
+                    crew.PlayCue(GunnerAudioCue.BreechShot, stages[s].CalMm, 0.0f);
+                    nextShot[s] += stages[s].Period;
+                }
+            }
+            int n = Math.Min(block, totalFrames - offset);
+            for (int i = 0; i < n; i++)
+            {
+                float l = 0f, r = 0f;
+                crew.ProcessSample(ref l, ref r);
+                wav.Frame(l, r);
+            }
+        }
+        Console.WriteLine("  turret-ladder.wav");
     }
 
     // 2. Typed physical airframe damage showcase (all 9 DamageImpactKind voices + flak airburst + shrapnel)

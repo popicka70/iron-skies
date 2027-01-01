@@ -110,20 +110,20 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             return;
         }
 
+        double calMm = SpitfireAudioMath.InferWeaponCaliberMm(gunName, projectileMassKg);
         if (_soundscape is not null && _soundscape.Profile.HasForwardGuns)
         {
             SpitfireAudioMath.GunCalibre calibre = SpitfireAudioMath.ClassifyGunCalibre(0, gunName, projectileMassKg);
             lock (_synthLock)
             {
-                _soundscape.TriggerGunShot(calibre, stereoPan);
+                _soundscape.TriggerGunShot(calibre, stereoPan, 1.0, calMm);
             }
             return;
         }
 
-        float caliberMm = InferCaliberMmFromAudio(gunName, projectileMassKg);
         lock (_synthLock)
         {
-            _crewStationAudio.PlayCue(GunnerAudioCue.BreechShot, caliberMm, (float)stereoPan);
+            _crewStationAudio.PlayCue(GunnerAudioCue.BreechShot, (float)calMm, (float)stereoPan);
         }
     }
 
@@ -198,18 +198,6 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         }
     }
 
-    private static float InferCaliberMmFromAudio(string gunName, double projectileMassKg)
-    {
-        SpitfireAudioMath.GunCalibre cal = SpitfireAudioMath.ClassifyGunCalibre(0, gunName, projectileMassKg);
-        return cal switch
-        {
-            SpitfireAudioMath.GunCalibre.Cannon30mm => 30.0f,
-            SpitfireAudioMath.GunCalibre.Hispano20mm => 20.0f,
-            SpitfireAudioMath.GunCalibre.Browning50 => 12.7f,
-            _ => 7.7f,
-        };
-    }
-
     public void Configure(AircraftDefinition aircraft, bool legacy, bool roarOff, bool allowShowcaseSoundscape = true)
     {
         // The worker renders the current synth; stop it before replacing it (respawn in MP).
@@ -228,6 +216,9 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         _weaponTrackerInit = false;
         _lastHitTotal = 0;
         _lastPlayerHealth = -1.0;
+        _lastGroundContactDamage = -1.0;
+        _groundCrunchCooldownSec = 0.0;
+        _waterSmashCooldownSec = 0.0;
         _tailwheelLegIndex = -1;
         _hasPrevGroundSpeed = false;
         _prevGroundSpeedMs = 0.0;

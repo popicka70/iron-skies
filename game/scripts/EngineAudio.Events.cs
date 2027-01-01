@@ -66,7 +66,7 @@ public sealed partial class EngineAudio
                         {
                             for (int k = 0; k < emit; k++)
                             {
-                                soundscape.TriggerGunShot(_slotCalibres[s], _slotPans[s]);
+                                soundscape.TriggerGunShot(_slotCalibres[s], _slotPans[s], 1.0, _slotCalibersMm[s]);
                             }
                         }
                     }
