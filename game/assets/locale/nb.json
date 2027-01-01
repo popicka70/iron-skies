@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "OPPDRAG FULLFØRT  {0} — R FOR Å FLY IGJEN",
     "hud.banner.shot_down_resetting": "SKUTT NED — TILBAKESTILLER",
     "hud.banner.shot_down_respawning": "SKUTT NED — gjenoppstår",
+    "hud.banner.pilot_killed_resetting": "PILOT DREPT — TILBAKESTILLER",
+    "hud.banner.pilot_killed_respawning": "PILOT DREPT — gjenoppstår",
     "hud.banner.bombers_down": "BOMBEFLY NEDE",
     "hud.banner.all_bandits_down": "ALLE BANDITTER NEDE",
     "hud.alert.flameout": "MOTOR STOPPET",

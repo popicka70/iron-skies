@@ -1736,7 +1736,7 @@ public static partial class NetProtocol
             frame.FreeFloatingMask = state.FreeFloatingMask;
             frame.BurningMask = state.BurningMask;
             frame.EquipmentFailureMask = (ushort)state.EquipmentFailures;
-            frame.Pilot = (byte)state.Pilot;
+            frame.Pilot = state.PackPilotWireByte();
             frame.OverstressByte = (byte)System.Math.Clamp(System.Math.Round(state.OverstressFraction * 255.0), 0.0, 255.0);
             state.CopyPartNibbles(frame.PartNibbles16);
             state.PackEngineFluidBytes(frame.EngineFluidBytes4);
@@ -1745,7 +1745,7 @@ public static partial class NetProtocol
 
         public void ApplyTo(AirframeDamageState state) => state.ApplyWireState(
             DetachedMask, JammedMask, FreeFloatingMask, BurningMask,
-            (PilotCondition)System.Math.Clamp((int)Pilot, 0, (int)PilotCondition.Killed),
+            Pilot,
             OverstressByte / 255.0, PartNibbles16, EngineFluidBytes4,
             (EquipmentFailureFlags)EquipmentFailureMask);
     }

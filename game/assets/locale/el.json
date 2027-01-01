@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "ΕΠΙΤΥΧΙΑ ΑΠΟΣΤΟΛΗΣ  {0} — R ΓΙΑ ΝΕΑ ΠΤΗΣΗ",
     "hud.banner.shot_down_resetting": "ΚΑΤΑΡΡΙΦΘΗΚΑΤΕ — ΕΠΑΝΕΚΚΙΝΗΣΗ",
     "hud.banner.shot_down_respawning": "ΚΑΤΑΡΡΙΦΘΗΚΑΤΕ — επανεμφάνιση",
+    "hud.banner.pilot_killed_resetting": "ΠΙΛΟΤΟΣ ΝΕΚΡΟΣ — ΕΠΑΝΕΚΚΙΝΗΣΗ",
+    "hud.banner.pilot_killed_respawning": "ΠΙΛΟΤΟΣ ΝΕΚΡΟΣ — επανεμφάνιση",
     "hud.banner.bombers_down": "ΤΑ ΒΟΜΒΑΡΔΙΣΤΙΚΑ ΚΑΤΑΡΡΙΦΘΗΚΑΝ",
     "hud.banner.all_bandits_down": "ΟΛΑ ΤΑ ΕΧΘΡΙΚΑ ΚΑΤΑΡΡΙΦΘΗΚΑΝ",
     "hud.alert.flameout": "ΣΒΗΣΙΜΟ ΚΙΝΗΤ.",

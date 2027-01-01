@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "MISSION FULDFØRT  {0} — R FOR AT FLYVE IGEN",
     "hud.banner.shot_down_resetting": "SKUDT NED — NULSTILLER",
     "hud.banner.shot_down_respawning": "SKUDT NED — genopstår",
+    "hud.banner.pilot_killed_resetting": "PILOT DRÆBT — NULSTILLER",
+    "hud.banner.pilot_killed_respawning": "PILOT DRÆBT — genopstår",
     "hud.banner.bombers_down": "BOMBEFLY NEDE",
     "hud.banner.all_bandits_down": "ALLE BANDITTER NEDE",
     "hud.alert.flameout": "MOTOR STOPPET",

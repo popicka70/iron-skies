@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "MISIONI U KRYE  {0} — R PËR FLUTURIM TË RI",
     "hud.banner.shot_down_resetting": "U RRËZUAT — DUKE RIVENDOSUR",
     "hud.banner.shot_down_respawning": "U RRËZUAT — duke u rishfaqur",
+    "hud.banner.pilot_killed_resetting": "PILOTI U VRA — DUKE RIVENDOSUR",
+    "hud.banner.pilot_killed_respawning": "PILOTI U VRA — duke u rishfaqur",
     "hud.banner.bombers_down": "BOMBARDUESIT U RRËZUAN",
     "hud.banner.all_bandits_down": "TË GJITHË BANDITËT U RRËZUAN",
     "hud.alert.flameout": "SHUARJE",

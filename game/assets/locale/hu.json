@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "KÜLDETÉS TELJESÍTVE  {0} — R: ÚJRA",
     "hud.banner.shot_down_resetting": "LELŐTTEK — VISSZAÁLLÍTÁS",
     "hud.banner.shot_down_respawning": "LELŐTTEK — újjászületés",
+    "hud.banner.pilot_killed_resetting": "PILÓTA ELESETT — VISSZAÁLLÍTÁS",
+    "hud.banner.pilot_killed_respawning": "PILÓTA ELESETT — újjászületés",
     "hud.banner.bombers_down": "BOMBÁZÓK LELŐVE",
     "hud.banner.all_bandits_down": "MINDEN ELLENSÉG LELŐVE",
     "hud.alert.flameout": "LÁNGKIALVÁS",

@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "MISIÓN COMPLETADA  {0} — R PARA VOLAR DE NUEVO",
     "hud.banner.shot_down_resetting": "DERRIBADO — REINICIANDO",
     "hud.banner.shot_down_respawning": "DERRIBADO — reapareciendo",
+    "hud.banner.pilot_killed_resetting": "PILOTO ABATIDO — REINICIANDO",
+    "hud.banner.pilot_killed_respawning": "PILOTO ABATIDO — reapareciendo",
     "hud.banner.bombers_down": "BOMBARDEROS DERRIBADOS",
     "hud.banner.all_bandits_down": "TODOS LOS BANDIDOS DERRIBADOS",
     "hud.alert.flameout": "APAGADO",

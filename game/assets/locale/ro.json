@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "MISIUNE ÎNDEPLINITĂ  {0} — R PENTRU A ZBURA DIN NOU",
     "hud.banner.shot_down_resetting": "DOBORÂT — RESETARE",
     "hud.banner.shot_down_respawning": "DOBORÂT — reînviere",
+    "hud.banner.pilot_killed_resetting": "PILOT UCIS — RESETARE",
+    "hud.banner.pilot_killed_respawning": "PILOT UCIS — reînviere",
     "hud.banner.bombers_down": "BOMBARDIERELE AU FOST DOBORÂTE",
     "hud.banner.all_bandits_down": "TOȚI INAMICII AU FOST DOBORÂȚI",
     "hud.alert.flameout": "OPRIRE MOTOR",

@@ -101,7 +101,8 @@ public sealed class AirframeHitVolumeDataTests
             Assert.True(v.PartId == last || seen.Add(v.PartId), $"{v.PartId}: pieces must stand next to each other");
             last = v.PartId;
             DamagePartVolume old = before.Single(b => b.PartId == v.PartId);
-            Assert.True(double.IsFinite(v.ArmorMmRha) && v.ArmorMmRha > 0.0, $"{id}/{v.PartId}: invalid armor");
+            bool validArmor = v.PartId == AirframePartId.Cockpit ? v.ArmorMmRha >= 0.0 : v.ArmorMmRha > 0.0;
+            Assert.True(double.IsFinite(v.ArmorMmRha) && validArmor, $"{id}/{v.PartId}: invalid armor");
             Assert.True(double.IsFinite(v.StructuralHp) && v.StructuralHp > 0.0, $"{id}/{v.PartId}: invalid structuralHp");
             Assert.Equal(old, v with
             {

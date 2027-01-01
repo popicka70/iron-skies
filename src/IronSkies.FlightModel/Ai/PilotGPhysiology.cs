@@ -27,8 +27,17 @@ public struct PilotGPhysiology
     /// <summary>Reduced sustained positive-G full blackout threshold when wounded (Spec 0157).</summary>
     public const double WoundedPositiveGFull = 6.8;
 
+    /// <summary>Severely wounded / hypovolemic positive-G onset threshold (<c>pilotHealth &lt;= 0.45</c>).</summary>
+    public const double SeverelyWoundedPositiveGOnset = 2.3;
+
+    /// <summary>Severely wounded / hypovolemic full blackout threshold (<c>pilotHealth &lt;= 0.45</c>).</summary>
+    public const double SeverelyWoundedPositiveGFull = 5.8;
+
     /// <summary>Arterial recovery rate multiplier when wounded (halved recovery, Spec 0157).</summary>
     public const double WoundedRecoveryRateScale = 0.5;
+
+    /// <summary>Arterial recovery rate multiplier when severely wounded / bleeding heavily.</summary>
+    public const double SeverelyWoundedRecoveryRateScale = 0.35;
 
     /// <summary>Negative-G onset threshold below which cranial capillary blood-rush accumulates.</summary>
     public const double NegativeGOnset = -1.6;
@@ -90,22 +99,33 @@ public struct PilotGPhysiology
     /// <c>wounded == true</c> lowers positive-G onset/full thresholds (3.8-&gt;2.8 g, 8.8-&gt;6.8 g)
     /// and halves arterial recovery rate.
     /// </summary>
-    public void Step(double safeG, double dt, bool wounded)
+    public void Step(double safeG, double dt, bool wounded) =>
+        Step(safeG, dt, wounded, pilotHealth01: wounded ? 0.55 : 1.0);
+
+    /// <summary>
+    /// Advances both integrators with graded pilot-health G-tolerance: healthy (<c>!wounded</c>)
+    /// is bit-identical to <see cref="Step(double, double)"/>; moderate wounds lower onset to 2.8 g
+    /// and halve recovery; severe wounds (<paramref name="pilotHealth01"/> &lt;= 0.45) lower onset
+    /// further toward 2.3 g and slow arterial recovery to 0.35x.
+    /// </summary>
+    public void Step(double safeG, double dt, bool wounded, double pilotHealth01)
     {
         if (dt <= 0.0)
         {
             return;
         }
 
-        StepPositiveDeficit(safeG, dt, wounded);
-        StepNegativeCongestion(safeG, dt, wounded);
+        bool severe = wounded && double.IsFinite(pilotHealth01) && pilotHealth01 <= 0.45;
+        StepPositiveDeficit(safeG, dt, wounded, severe);
+        StepNegativeCongestion(safeG, dt, wounded, severe);
     }
 
-    private void StepPositiveDeficit(double safeG, double dt, bool wounded)
+    private void StepPositiveDeficit(double safeG, double dt, bool wounded, bool severe)
     {
-        double onset = wounded ? WoundedPositiveGOnset : PositiveGOnset;
-        double full = wounded ? WoundedPositiveGFull : PositiveGFull;
-        double target = PositiveTarget(safeG, wounded);
+        double onset = severe ? SeverelyWoundedPositiveGOnset : (wounded ? WoundedPositiveGOnset : PositiveGOnset);
+        double full = severe ? SeverelyWoundedPositiveGFull : (wounded ? WoundedPositiveGFull : PositiveGFull);
+        double recoveryScale = severe ? SeverelyWoundedRecoveryRateScale : (wounded ? WoundedRecoveryRateScale : 1.0);
+        double target = PositiveTarget(safeG, wounded, severe ? 0.35 : (wounded ? 0.55 : 1.0));
         if (target > _positiveDeficit)
         {
             double u = DeterministicMath.Clamp(
@@ -118,17 +138,13 @@ public struct PilotGPhysiology
         {
             // Arterial perfusion restores faster when unloaded toward 1 G or negative G.
             double unloadFactor = DeterministicMath.Clamp((onset - safeG) / 2.8, 0.0, 1.4);
-            double rate = 0.60 + 0.65 * unloadFactor;
-            if (wounded)
-            {
-                rate *= WoundedRecoveryRateScale;
-            }
+            double rate = (0.60 + 0.65 * unloadFactor) * recoveryScale;
             double alpha = FirstOrderBlend(rate * dt);
             _positiveDeficit += (target - _positiveDeficit) * alpha;
 
             if (target == 0.0)
             {
-                double linearTail = wounded ? 0.012 * WoundedRecoveryRateScale : 0.012;
+                double linearTail = 0.012 * recoveryScale;
                 _positiveDeficit = DeterministicMath.Max(0.0, _positiveDeficit - linearTail * dt);
                 if (_positiveDeficit <= StateZeroSnap)
                 {
@@ -140,8 +156,9 @@ public struct PilotGPhysiology
         _positiveDeficit = DeterministicMath.Clamp(_positiveDeficit, 0.0, 1.0);
     }
 
-    private void StepNegativeCongestion(double safeG, double dt, bool wounded)
+    private void StepNegativeCongestion(double safeG, double dt, bool wounded, bool severe)
     {
+        double recoveryScale = severe ? SeverelyWoundedRecoveryRateScale : (wounded ? WoundedRecoveryRateScale : 1.0);
         double target = NegativeTarget(safeG);
         if (target > _negativeCongestion)
         {
@@ -155,17 +172,13 @@ public struct PilotGPhysiology
         {
             // Venous drainage accelerates promptly once back near +1 G or positive G.
             double drainFactor = DeterministicMath.Clamp((safeG - NegativeGOnset) / 2.6, 0.0, 1.5);
-            double rate = 0.70 + 0.65 * drainFactor;
-            if (wounded)
-            {
-                rate *= WoundedRecoveryRateScale;
-            }
+            double rate = (0.70 + 0.65 * drainFactor) * recoveryScale;
             double alpha = FirstOrderBlend(rate * dt);
             _negativeCongestion += (target - _negativeCongestion) * alpha;
 
             if (target == 0.0)
             {
-                double linearTail = wounded ? 0.015 * WoundedRecoveryRateScale : 0.015;
+                double linearTail = 0.015 * recoveryScale;
                 _negativeCongestion = DeterministicMath.Max(0.0, _negativeCongestion - linearTail * dt);
                 if (_negativeCongestion <= StateZeroSnap)
                 {
@@ -184,10 +197,15 @@ public struct PilotGPhysiology
     public static double PositiveTarget(double safeG) => PositiveTarget(safeG, wounded: false);
 
     /// <summary>Equilibrium positive-G deficit accounting for <paramref name="wounded"/> pilot state (Spec 0157).</summary>
-    public static double PositiveTarget(double safeG, bool wounded)
+    public static double PositiveTarget(double safeG, bool wounded) =>
+        PositiveTarget(safeG, wounded, pilotHealth01: wounded ? 0.55 : 1.0);
+
+    /// <summary>Equilibrium positive-G deficit accounting for graded <paramref name="pilotHealth01"/>.</summary>
+    public static double PositiveTarget(double safeG, bool wounded, double pilotHealth01)
     {
-        double onset = wounded ? WoundedPositiveGOnset : PositiveGOnset;
-        double full = wounded ? WoundedPositiveGFull : PositiveGFull;
+        bool severe = wounded && double.IsFinite(pilotHealth01) && pilotHealth01 <= 0.45;
+        double onset = severe ? SeverelyWoundedPositiveGOnset : (wounded ? WoundedPositiveGOnset : PositiveGOnset);
+        double full = severe ? SeverelyWoundedPositiveGFull : (wounded ? WoundedPositiveGFull : PositiveGFull);
         if (safeG <= onset)
         {
             return 0.0;

@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "MISE SPLNĚNA  {0} — R PRO DALŠÍ LET",
     "hud.banner.shot_down_resetting": "SESTŘELEN — RESTARTOVÁNÍ",
     "hud.banner.shot_down_respawning": "SESTŘELEN — znovunasazení",
+    "hud.banner.pilot_killed_resetting": "PILOT ZABIT — RESTARTOVÁNÍ",
+    "hud.banner.pilot_killed_respawning": "PILOT ZABIT — znovunasazení",
     "hud.banner.bombers_down": "BOMBARDÉRY ZNIČENY",
     "hud.banner.all_bandits_down": "VŠICHNI NEPŘÁTELÉ SESTŘELENI",
     "hud.alert.flameout": "ZHASNUTÍ MOTORU",

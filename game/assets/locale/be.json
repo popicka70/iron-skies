@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "МІСІЯ ВЫКАНАНА  {0} — R ДЛЯ НОВАГА ВЫЛЕТУ",
     "hud.banner.shot_down_resetting": "ЗБІТЫ — ПЕРАЗАПУСК",
     "hud.banner.shot_down_respawning": "ЗБІТЫ — адраджэнне",
+    "hud.banner.pilot_killed_resetting": "ПІЛОТ ЗАГІНУЎ — ПЕРАЗАПУСК",
+    "hud.banner.pilot_killed_respawning": "ПІЛОТ ЗАГІНУЎ — адраджэнне",
     "hud.banner.bombers_down": "БАМБАРДЗІРОЎШЧЫКІ ЗБІТЫЯ",
     "hud.banner.all_bandits_down": "УСЕ ВОРАГІ ЗБІТЫЯ",
     "hud.alert.flameout": "ЗГАСАННЕ РУХ.",

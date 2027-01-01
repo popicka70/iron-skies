@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "MISSÃO CONCLUÍDA  {0} — R PARA VOAR DE NOVO",
     "hud.banner.shot_down_resetting": "ABATIDO — A REINICIAR",
     "hud.banner.shot_down_respawning": "ABATIDO — a reaparecer",
+    "hud.banner.pilot_killed_resetting": "PILOTO ABATIDO — A REINICIAR",
+    "hud.banner.pilot_killed_respawning": "PILOTO ABATIDO — a reaparecer",
     "hud.banner.bombers_down": "BOMBARDEIROS ABATIDOS",
     "hud.banner.all_bandits_down": "TODOS OS BANDIDOS ABATIDOS",
     "hud.alert.flameout": "EXTINÇÃO",

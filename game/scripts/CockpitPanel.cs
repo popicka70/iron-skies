@@ -291,8 +291,11 @@ public sealed partial class CockpitPanel : Control
         if (sim.State.FuelKg <= 0.001) m |= 1UL << 11;
 
         if ((eq & EquipmentFailureFlags.CockpitSmoke) != 0 || af.CockpitTemperatureC >= 55.0) m |= 1UL << 12;
-        if (af.Pilot == PilotCondition.Wounded) m |= 1UL << 13;
-        else if (af.Pilot == PilotCondition.Killed) m |= 1UL << 14;
+        PilotHealthStatus pilotStatus = af.PilotStatus;
+        if (pilotStatus == PilotHealthStatus.Incapacitated) m |= 1UL << 14;
+        else if (pilotStatus == PilotHealthStatus.SeverelyWounded) m |= 1UL << 18;
+        else if (pilotStatus == PilotHealthStatus.Wounded) m |= 1UL << 13;
+        if (af.IsPilotBleeding) m |= 1UL << 19;
         if (af.FlutterFatigue > 0.02 || af.HasEvent(AirframeDamageEventFlags.FlutterOnset)) m |= 1UL << 15;
         if (af.OverstressFraction > 0.35 || af.WingFatigue(0) > 0.15 || af.WingFatigue(1) > 0.15
             || af.HasEvent(AirframeDamageEventFlags.SparYieldCrack)) m |= 1UL << 16;
@@ -310,7 +313,7 @@ public sealed partial class CockpitPanel : Control
         if (fire == 3UL) AddLabel("ENG/FUEL FIRE");
         else if (fire == 1UL) AddLabel("ENG FIRE");
         else if (fire == 2UL) AddLabel("FIRE");
-        Add(17, "EXT DISCH"); Add(12, "SMOKE"); Add(14, "PILOT KIA"); Add(13, "WOUNDED");
+        Add(17, "EXT DISCH"); Add(12, "SMOKE"); Add(14, "PILOT KIA"); Add(18, "PILOT CRIT"); Add(13, "WOUNDED"); Add(19, "BLEEDING");
         Add(15, "FLUTTER"); Add(16, "OVERSTRESS");
         for (int e = 0; e < AirframeDamageState.MaxEngines; e++)
         {

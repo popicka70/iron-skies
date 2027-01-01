@@ -88,7 +88,8 @@ public sealed class TacticalIntentLayer
                 && damage.MinEngineIntegrity >= 0.70
                 && !damage.AnyFire
                 && !damage.AnyThermalOrLeakStress
-                && !damage.HasControlDamage)
+                && !damage.HasControlDamage
+                && !damage.PilotWounded)
             {
                 _rtbLatched = false;
             }

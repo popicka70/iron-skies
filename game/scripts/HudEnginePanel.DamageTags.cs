@@ -152,10 +152,13 @@ public sealed partial class HudEnginePanel
         if ((eq & EquipmentFailureFlags.FuelTransfer) != 0) mask |= 1UL << 14;
         if ((af.DetachedMask & WingTailLossMask) != 0u) mask |= 1UL << 15;
 
-        // Spec 0160 expanded tags: SMOKE, WOUNDED/KIA, FLUTTER, OVERSTRESS, EXT DISCH.
+        // Spec 0160 expanded tags: SMOKE, WOUNDED/PILOT CRIT/BLEEDING/PILOT KIA, FLUTTER, OVERSTRESS, EXT DISCH.
         if ((eq & EquipmentFailureFlags.CockpitSmoke) != 0 || af.CockpitTemperatureC >= 55.0) mask |= 1UL << 16;
-        if (af.Pilot == PilotCondition.Wounded) mask |= 1UL << 17;
-        else if (af.Pilot == PilotCondition.Killed) mask |= 1UL << 18;
+        PilotHealthStatus pilotStatus = af.PilotStatus;
+        if (pilotStatus == PilotHealthStatus.Incapacitated) mask |= 1UL << 18;
+        else if (pilotStatus == PilotHealthStatus.SeverelyWounded) mask |= 1UL << 22;
+        else if (pilotStatus == PilotHealthStatus.Wounded) mask |= 1UL << 17;
+        if (af.IsPilotBleeding) mask |= 1UL << 23;
         if (af.FlutterFatigue > 0.02 || af.HasEvent(AirframeDamageEventFlags.FlutterOnset)) mask |= 1UL << 19;
         if (af.OverstressFraction > 0.35 || af.WingFatigue(0) > 0.15 || af.WingFatigue(1) > 0.15
             || af.HasEvent(AirframeDamageEventFlags.SparYieldCrack)) mask |= 1UL << 20;
@@ -194,7 +197,9 @@ public sealed partial class HudEnginePanel
         Add(21, "EXT DISCH");
         Add(16, "SMOKE");
         Add(18, "PILOT KIA");
+        Add(22, "PILOT CRIT");
         Add(17, "WOUNDED");
+        Add(23, "BLEEDING");
         Add(19, "FLUTTER");
         Add(20, "OVERSTRESS");
 

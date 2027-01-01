@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "MISJA UKOŃCZONA  {0} — R ABY LECIEĆ PONOWNIE",
     "hud.banner.shot_down_resetting": "ZESTRZELONY — RESETOWANIE",
     "hud.banner.shot_down_respawning": "ZESTRZELONY — odrodzenie",
+    "hud.banner.pilot_killed_resetting": "PILOT POLEGŁ — RESETOWANIE",
+    "hud.banner.pilot_killed_respawning": "PILOT POLEGŁ — odrodzenie",
     "hud.banner.bombers_down": "BOMBOWCE ZESTRZELONE",
     "hud.banner.all_bandits_down": "WSZYSCY WROGOWIE ZESTRZELENI",
     "hud.alert.flameout": "ZGAŚNIĘCIE SILNIKA",

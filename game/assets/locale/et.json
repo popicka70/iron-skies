@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "MISSIOON TÄIDETUD  {0} — R UUEKS LENNUKS",
     "hud.banner.shot_down_resetting": "ALLA TULISTATUD — TAASKÄIVITAMINE",
     "hud.banner.shot_down_respawning": "ALLA TULISTATUD — taastamine",
+    "hud.banner.pilot_killed_resetting": "PILOOT HUKKUS — TAASKÄIVITAMINE",
+    "hud.banner.pilot_killed_respawning": "PILOOT HUKKUS — taastamine",
     "hud.banner.bombers_down": "POMMITAJAD ALLA TULISTATUD",
     "hud.banner.all_bandits_down": "KÕIK VAENLASED ALLA TULISTATUD",
     "hud.alert.flameout": "LEEGIKUST.",

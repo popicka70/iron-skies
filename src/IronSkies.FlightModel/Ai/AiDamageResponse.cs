@@ -574,6 +574,10 @@ public static class AiDamageResponse
         // 5. Pilot, cockpit breach, RTB & bailout classification.
         bool pilotWounded = af.Pilot == PilotCondition.Wounded;
         bool pilotKilled = af.Pilot == PilotCondition.Killed;
+        if (pilotWounded && af.PilotStatus == PilotHealthStatus.SeverelyWounded)
+        {
+            safePosG = DeterministicMath.Min(safePosG, 2.2);
+        }
         bool cockpitSmoke = af.IsEquipmentFailed(EquipmentFailureFlags.CockpitSmoke);
         byte dischargingMask = af.EngineExtinguisherActiveMask;
 
@@ -673,7 +677,8 @@ public static class AiDamageResponse
             && a.MinEngineIntegrity >= 0.70
             && !a.AnyFire
             && !a.AnyThermalOrLeakStress
-            && !a.HasControlDamage)
+            && !a.HasControlDamage
+            && !a.PilotWounded)
         {
             state.RtbLatched = false;
         }

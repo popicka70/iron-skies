@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "MISIJA USPEŠNA  {0} — R ZA NOV LET",
     "hud.banner.shot_down_resetting": "SESTRELJEN — PONASTAVLJANJE",
     "hud.banner.shot_down_respawning": "SESTRELJEN — ponovni pojav",
+    "hud.banner.pilot_killed_resetting": "PILOT UBIT — PONASTAVLJANJE",
+    "hud.banner.pilot_killed_respawning": "PILOT UBIT — ponovni pojav",
     "hud.banner.bombers_down": "BOMBNIKI SESTRELJENI",
     "hud.banner.all_bandits_down": "VSI BANDITI SESTRELJENI",
     "hud.alert.flameout": "UGASNITEV",

@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "МІСІЮ ВИКОНАНО  {0} — R ДЛЯ НОВОГО ВИЛЬОТУ",
     "hud.banner.shot_down_resetting": "ЗБИТО — ПЕРЕЗАПУСК",
     "hud.banner.shot_down_respawning": "ЗБИТО — відродження",
+    "hud.banner.pilot_killed_resetting": "ПІЛОТ ЗАГИНУВ — ПЕРЕЗАПУСК",
+    "hud.banner.pilot_killed_respawning": "ПІЛОТ ЗАГИНУВ — відродження",
     "hud.banner.bombers_down": "БОМБАРДУВАЛЬНИКИ ЗБИТО",
     "hud.banner.all_bandits_down": "УСІХ ВОРОГІВ ЗБИТО",
     "hud.alert.flameout": "ЗУПИНКА ДВИГ.",

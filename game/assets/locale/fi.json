@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "TEHTÄVÄ SUORITETTU  {0} — R LENNÄ UUDELLEEN",
     "hud.banner.shot_down_resetting": "AMMUTTU ALAS — NOLLATAAN",
     "hud.banner.shot_down_respawning": "AMMUTTU ALAS — palataan peliin",
+    "hud.banner.pilot_killed_resetting": "LENTÄJÄ KAATUI — NOLLATAAN",
+    "hud.banner.pilot_killed_respawning": "LENTÄJÄ KAATUI — palataan peliin",
     "hud.banner.bombers_down": "POMMIKONEET ALAS",
     "hud.banner.all_bandits_down": "KAIKKI VIHOLLISET ALAS",
     "hud.alert.flameout": "SAMMUNUT",

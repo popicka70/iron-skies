@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "MISIJA ĮVYKDYTA  {0} — R NAUJAM SKRYDŽIUI",
     "hud.banner.shot_down_resetting": "NUMUŠTAS — ATSTATOMA",
     "hud.banner.shot_down_respawning": "NUMUŠTAS — atgimstama",
+    "hud.banner.pilot_killed_resetting": "PILOTAS ŽUVO — ATSTATOMA",
+    "hud.banner.pilot_killed_respawning": "PILOTAS ŽUVO — atgimstama",
     "hud.banner.bombers_down": "BOMBONEŠIAI NUMUŠTI",
     "hud.banner.all_bandits_down": "VISI PRIEŠAI NUMUŠTI",
     "hud.alert.flameout": "GESIMAS",
