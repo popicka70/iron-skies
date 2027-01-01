@@ -381,7 +381,7 @@ public sealed partial class MultiplayerMain : Node3D
                 else
                 {
                     LaunchConfig.OpenOnlineSetup = true;
-                    LoadingScreen.Go("res://scenes/Launcher.tscn", LocalizationService.Tr("single.disabled.globe_not_installed"));
+                    LoadingScreen.Go("res://scenes/Launcher.tscn", TheatreCatalog.FormatMissingPackMessage(theatreId));
                 }
                 return;
             }

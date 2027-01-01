@@ -190,6 +190,18 @@ public static class TheatreCatalog
         return id;
     }
 
+    public static string FormatMissingPackMessage(string? theatreId)
+    {
+        string id = string.IsNullOrWhiteSpace(theatreId) ? EuropeId : theatreId.Trim();
+        string packKey = $"theatre.pack.{id}";
+        string displayName = LocalizationService.Catalog.ContainsKey(packKey)
+            ? LocalizationService.Tr(packKey)
+            : LocalizationService.Catalog.ContainsKey($"theatre.{id}")
+                ? LocalizationService.Tr($"theatre.{id}")
+                : Name(id);
+        return LocalizationService.Tr("mp.theatre_pack_not_installed", displayName);
+    }
+
     public static bool TryGetLayer(
         ITerrainSource source, string id, out TerrainLayer layer)
     {

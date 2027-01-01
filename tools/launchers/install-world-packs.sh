@@ -3,8 +3,10 @@
 #
 # Usage:
 #   ./install-world-packs.sh                     # auto-selects 'server' for server package, 'full' for client
-#   ./install-world-packs.sh --profile full      # full Europe & North Africa desktop world
+#   ./install-world-packs.sh --profile full      # full Europe, North Africa & Solomon Islands desktop world
 #   ./install-world-packs.sh --profile server    # simulation/collision packs for dedicated server
+#   ./install-world-packs.sh --group <name>      # select specific pack group(s) (repeatable)
+#   ./install-world-packs.sh --unpack-to <dir>   # fetch, verify, and unpack selected packs into <dir> (e.g. game/)
 #   ./install-world-packs.sh --list              # list packs and sizes
 #   ./install-world-packs.sh --verify            # verify SHA-256 of already-installed packs
 #   ./install-world-packs.sh --source-dir <dir>  # install from local downloaded pack directory
@@ -34,14 +36,19 @@ import hashlib
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
 
 USER_AGENT = "IronSkies-PackInstaller/1.0 (open-source flight sim; contact via repo)"
 CHUNK_SIZE = 4 * 1024 * 1024
+PCK_MAGIC = b"GDPC"
+PCK_VERSION = 4
+PCK_FLAGS_REL_FILEBASE = 0x2
 
 
 def sha256_file(path: Path) -> str:
@@ -190,13 +197,99 @@ def install_pack(pack: dict, repo: str, packs_dir: Path, source_dir: Path | None
         tmp_pck.unlink(missing_ok=True)
 
 
+def _safe_unpack_dest(unpack_root: Path, rel_path: str) -> Path:
+    cleaned = rel_path[6:] if rel_path.startswith("res://") else rel_path
+    if not cleaned or "\x00" in cleaned or "\\" in cleaned or cleaned.startswith("/"):
+        raise ValueError(f"Unsafe PCK entry path: {rel_path!r}")
+    parts = cleaned.split("/")
+    if ":" in parts[0]:
+        raise ValueError(f"Unsafe drive-qualified PCK entry path: {rel_path!r}")
+    for part in parts:
+        if part in ("", ".", ".."):
+            raise ValueError(f"Path traversal in PCK entry path: {rel_path!r}")
+
+    root = unpack_root.resolve()
+    cur = root
+    for part in parts[:-1]:
+        cur = cur / part
+        if cur.is_symlink() and not cur.resolve().is_relative_to(root):
+            raise ValueError(f"Symlink escape while unpacking PCK entry: {rel_path!r}")
+    dest = root.joinpath(*parts)
+    if dest.is_symlink():
+        raise ValueError(f"Refusing to overwrite symlink while unpacking PCK entry: {rel_path!r}")
+    if not dest.resolve(strict=False).is_relative_to(root):
+        raise ValueError(f"PCK entry escapes target directory: {rel_path!r}")
+    return dest
+
+
+def unpack_pck_v4(pck_path: Path, unpack_root: Path) -> int:
+    """Verify and unpack a Godot PCK v4 archive into ``unpack_root`` with traversal guards."""
+    file_size = pck_path.stat().st_size
+    with pck_path.open("rb") as f:
+        hdr = f.read(40)
+        if len(hdr) < 40:
+            raise ValueError(f"Truncated PCK header in {pck_path.name}")
+        magic, ver, _maj, _min, _patch, flags, file_base, dir_base = struct.unpack(
+            "<4sIIIIIQQ", hdr
+        )
+        if magic != PCK_MAGIC or ver != PCK_VERSION:
+            raise ValueError(f"Unsupported PCK header in {pck_path.name}: magic={magic!r} ver={ver}")
+        if dir_base >= file_size:
+            raise ValueError(f"Invalid PCK directory offset {dir_base} in {pck_path.name}")
+
+        f.seek(dir_base)
+        count_raw = f.read(4)
+        if len(count_raw) < 4:
+            raise ValueError(f"Truncated PCK directory count in {pck_path.name}")
+        count = struct.unpack("<I", count_raw)[0]
+        entries: list[tuple[str, int, int, bytes]] = []
+        for _ in range(count):
+            plen = struct.unpack("<I", f.read(4))[0]
+            raw_path = f.read(plen)
+            rel_path = raw_path.rstrip(b"\x00").decode("utf-8")
+            ofs, size = struct.unpack("<QQ", f.read(16))
+            md5_bytes = f.read(16)
+            _eflags = struct.unpack("<I", f.read(4))[0]
+            abs_ofs = (file_base + ofs) if (flags & PCK_FLAGS_REL_FILEBASE) else ofs
+            if abs_ofs < 0 or size < 0 or abs_ofs + size > file_size:
+                raise ValueError(f"Out-of-bounds PCK entry {rel_path!r} in {pck_path.name}")
+            entries.append((rel_path, abs_ofs, size, md5_bytes))
+
+        unpack_root.mkdir(parents=True, exist_ok=True)
+        for rel_path, abs_ofs, size, expected_md5 in entries:
+            dest = _safe_unpack_dest(unpack_root, rel_path)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            tmp_dest = dest.parent / f".{dest.name}.pck-tmp"
+            md5 = hashlib.md5()
+            f.seek(abs_ofs)
+            remaining = size
+            try:
+                with tmp_dest.open("wb") as out:
+                    while remaining > 0:
+                        chunk = f.read(min(CHUNK_SIZE, remaining))
+                        if not chunk:
+                            raise ValueError(f"Unexpected EOF reading {rel_path!r} from {pck_path.name}")
+                        out.write(chunk)
+                        md5.update(chunk)
+                        remaining -= len(chunk)
+                if expected_md5 != (b"\x00" * 16) and md5.digest() != expected_md5:
+                    raise RuntimeError(f"MD5 mismatch unpacking {rel_path!r} from {pck_path.name}")
+                os.replace(tmp_dest, dest)
+            finally:
+                tmp_dest.unlink(missing_ok=True)
+
+    return len(entries)
+
+
 def main() -> int:
     base_dir = Path(sys.argv[1])
     default_profile = sys.argv[2]
     parser = argparse.ArgumentParser(prog="install-world-packs.sh")
     parser.add_argument("--manifest", type=Path, default=base_dir / "world-packs.json")
-    parser.add_argument("--packs-dir", type=Path, default=base_dir / "packs")
-    parser.add_argument("--profile", default=default_profile)
+    parser.add_argument("--packs-dir", type=Path, default=None)
+    parser.add_argument("--profile", default=None)
+    parser.add_argument("--group", action="append", default=[], dest="groups")
+    parser.add_argument("--unpack-to", type=Path, default=None)
     parser.add_argument("--source-dir", type=Path, default=None)
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--verify", action="store_true")
@@ -207,27 +300,69 @@ def main() -> int:
         print(f"error: manifest not found: {args.manifest}", file=sys.stderr)
         return 1
 
-    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
-    profiles = manifest.get("profiles", {})
-    if args.profile not in profiles:
-        print(f"error: unknown profile '{args.profile}' (available: {', '.join(profiles)})", file=sys.stderr)
+    if args.verify and args.unpack_to is not None:
+        print("error: --verify checks installed .pck files in --packs-dir and cannot be combined with --unpack-to", file=sys.stderr)
         return 2
 
-    roles = set(profiles[args.profile]["roles"])
-    selected = [p for p in manifest.get("packs", []) if p.get("role") in roles]
+    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+    all_packs = manifest.get("packs", [])
+    profiles = manifest.get("profiles", {})
+
+    requested_groups: list[str] = []
+    for raw in args.groups:
+        for item in raw.split(","):
+            name = item.strip()
+            if name:
+                requested_groups.append(name)
+
+    available_groups = sorted({p["group"] for p in all_packs if "group" in p})
+    if requested_groups:
+        unknown = sorted(set(requested_groups) - set(available_groups))
+        if unknown:
+            print(
+                f"error: unknown group(s) '{', '.join(unknown)}' (available: {', '.join(available_groups)})",
+                file=sys.stderr,
+            )
+            return 2
+
+    selected = list(all_packs)
+    profile_label = args.profile
+    if args.profile is not None or not requested_groups:
+        profile_name = args.profile if args.profile is not None else default_profile
+        if profile_name not in profiles:
+            print(f"error: unknown profile '{profile_name}' (available: {', '.join(profiles)})", file=sys.stderr)
+            return 2
+        roles = set(profiles[profile_name]["roles"])
+        selected = [p for p in selected if p.get("role") in roles]
+        profile_label = profile_name
+
+    if requested_groups:
+        group_set = set(requested_groups)
+        selected = [p for p in selected if p.get("group") in group_set]
+
+    selection_desc = (
+        f"profile={profile_label}, groups={','.join(requested_groups)}"
+        if (profile_label and requested_groups)
+        else (f"groups={','.join(requested_groups)}" if requested_groups else f"profile={profile_label}")
+    )
 
     if args.list:
         dl_total = sum(p["downloadBytes"] for p in selected)
         pck_total = sum(p["pckBytes"] for p in selected)
-        print(f"Profile '{args.profile}': {len(selected)} pack(s), download {fmt_gib(dl_total)}, installed {fmt_gib(pck_total)}")
+        print(f"Selection ({selection_desc}): {len(selected)} pack(s), download {fmt_gib(dl_total)}, installed {fmt_gib(pck_total)}")
         for p in selected:
-            print(f"  {p['pckFile']:42s} role={p['role']:6s} dl={fmt_gib(p['downloadBytes']):>9s} pck={fmt_gib(p['pckBytes']):>9s}")
+            print(
+                f"  {p['pckFile']:42s} group={p.get('group', ''):20s} role={p['role']:6s} "
+                f"dl={fmt_gib(p['downloadBytes']):>9s} pck={fmt_gib(p['pckBytes']):>9s}"
+            )
         return 0
+
+    packs_dir = args.packs_dir if args.packs_dir is not None else (base_dir / "packs")
 
     if args.verify:
         bad = 0
         for p in selected:
-            path = args.packs_dir / p["pckFile"]
+            path = packs_dir / p["pckFile"]
             if not path.is_file():
                 print(f"  MISSING: {p['pckFile']}")
                 bad += 1
@@ -239,17 +374,42 @@ def main() -> int:
         print(f"Verified {len(selected) - bad}/{len(selected)} pack(s).")
         return 1 if bad else 0
 
-    args.packs_dir.mkdir(parents=True, exist_ok=True)
     repo = manifest.get("release", {}).get("repo", "popicka70/iron-skies")
     dl_total = sum(p["downloadBytes"] for p in selected)
     pck_total = sum(p["pckBytes"] for p in selected)
-    print(f"Installing Iron Skies world packs (profile={args.profile}, {len(selected)} pack(s), download {fmt_gib(dl_total)}, disk {fmt_gib(pck_total)}) -> {args.packs_dir}")
 
-    for idx, pack in enumerate(selected, 1):
-        print(f"[{idx}/{len(selected)}] {pack['id']}")
-        install_pack(pack, repo, args.packs_dir, args.source_dir, args.force)
+    tmp_ctx = None
+    if args.unpack_to is not None and args.packs_dir is None:
+        tmp_ctx = tempfile.TemporaryDirectory(prefix="iron-skies-pck-")
+        active_packs_dir = Path(tmp_ctx.name)
+    else:
+        active_packs_dir = packs_dir
+        active_packs_dir.mkdir(parents=True, exist_ok=True)
 
-    print("All world packs installed and verified. Launch Iron Skies normally to fly across Europe & North Africa.")
+    try:
+        dest_desc = f"unpack -> {args.unpack_to}" if args.unpack_to is not None else f"-> {active_packs_dir}"
+        print(
+            f"Installing Iron Skies world packs ({selection_desc}, {len(selected)} pack(s), "
+            f"download {fmt_gib(dl_total)}, disk {fmt_gib(pck_total)}) {dest_desc}"
+        )
+
+        unpacked_files = 0
+        for idx, pack in enumerate(selected, 1):
+            print(f"[{idx}/{len(selected)}] {pack['id']}")
+            install_pack(pack, repo, active_packs_dir, args.source_dir, args.force)
+            if args.unpack_to is not None:
+                pck_path = active_packs_dir / pack["pckFile"]
+                n_files = unpack_pck_v4(pck_path, args.unpack_to)
+                unpacked_files += n_files
+                print(f"  UNPACKED: {pack['pckFile']} ({n_files:,} file(s) -> {args.unpack_to})")
+    finally:
+        if tmp_ctx is not None:
+            tmp_ctx.cleanup()
+
+    if args.unpack_to is not None:
+        print(f"All selected world packs verified and unpacked ({unpacked_files:,} file(s) -> {args.unpack_to}).")
+    else:
+        print("All world packs installed and verified. Launch Iron Skies normally to fly across Europe, North Africa & Solomon Islands.")
     return 0
 
 

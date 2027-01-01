@@ -165,6 +165,234 @@ class ModularPckPackTests(unittest.TestCase):
             rows = bpp.read_pck_v4_index(full_packs / "world-continental-heights.pck")
             self.assertIn("assets/terrain/alps-1944/heightmap.r16", [r[0] for r in rows])
 
+    def test_solomons_packs_additive_only_groups_and_unpack_roundtrip(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tdp = Path(td)
+            game = tdp / "game"
+
+            def put(rel: str, data: bytes) -> None:
+                p = game / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(data)
+
+            # Committed Minimal-base files must NOT be packaged into world-solomons-*.
+            put("assets/terrain/solomons-1942/meta.json", b'{"id":"solomons-1942"}')
+            put("assets/terrain/solomons-1942/LICENSE-DATA.txt", b"base license")
+
+            # Solomons heights (sim)
+            sol_heights_files = {
+                "assets/terrain/solomons-geodetic-1942/catalog.json": b'{"theatre":"solomons-1942"}',
+                "assets/terrain/solomons-geodetic-1942/LICENSE-DATA.txt": b"copernicus dem",
+                "assets/terrain/solomons-geodetic-1942/h75/h_s10_e160.bin": b"H75DATA" * 8,
+                "assets/terrain/solomons-geodetic-1942/h300/h_s09_e159.bin": b"H300DATA" * 8,
+            }
+            # Solomons visual (RGB + detail RGB + forests)
+            sol_visual_files = {
+                "assets/terrain/solomons-geodetic-1942/rgb225/rgb_s10_e160.bin": b"RGB225" * 16,
+                "assets/terrain/solomons-geodetic-1942/rgb900/rgb_s09_e159.bin": b"RGB900" * 16,
+                "assets/terrain/solomons-geodetic-detail-1942/catalog.json": b'{"detail":true}',
+                "assets/terrain/solomons-geodetic-detail-1942/LICENSE-DATA.txt": b"sentinel-2",
+                "assets/terrain/solomons-geodetic-detail-1942/rgb3600/d_0_0.jpg.bin": b"\xff\xd8DETAIL",
+                "assets/terrain/solomons-1942/forests/manifest.json": b'{"version":1}',
+                "assets/terrain/solomons-1942/forests/LICENSE-DATA.txt": b"worldcover",
+                "assets/terrain/solomons-1942/forests/canopy.png.bin": b"\x89PNGCANOPY",
+                "assets/terrain/solomons-1942/forests/tiles/f_0_0.bin.gz": b"\x1f\x8bFOREST",
+            }
+            for rel, data in {**sol_heights_files, **sol_visual_files}.items():
+                put(rel, data)
+
+            # Mutated Europe file on disk to prove --only-groups preserves previous Europe entries verbatim.
+            put("assets/terrain/alps-1944/heightmap.r16", b"CHANGED_LOCALLY" * 32)
+
+            prior_euro_sim = {
+                "id": "world-continental-heights",
+                "group": "continental-heights",
+                "role": "sim",
+                "description": "Continental Europe heights",
+                "pckFile": "world-continental-heights.pck",
+                "pckBytes": 12345,
+                "pckSha256": "1" * 64,
+                "asset": "world-continental-heights.pck.gz",
+                "compression": "gzip",
+                "downloadBytes": 4567,
+                "downloadSha256": "2" * 64,
+                "files": 10,
+                "tag": "world-pck-2026.12.19",
+                "url": "https://github.com/owner/repo/releases/download/world-pck-2026.12.19/world-continental-heights.pck.gz",
+            }
+            prior_euro_vis = {
+                "id": "world-baked-lod",
+                "group": "baked-lod",
+                "role": "visual",
+                "description": "Baked LOD",
+                "pckFile": "world-baked-lod.pck",
+                "pckBytes": 23456,
+                "pckSha256": "3" * 64,
+                "asset": "world-baked-lod.pck",
+                "compression": "none",
+                "downloadBytes": 23456,
+                "downloadSha256": "3" * 64,
+                "files": 20,
+                "tag": "world-pck-2026.12.19",
+                "url": "https://github.com/owner/repo/releases/download/world-pck-2026.12.19/world-baked-lod.pck",
+            }
+            prev_manifest_path = tdp / "prev-world-packs.json"
+            prev_manifest_path.write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "release": {"repo": "owner/repo", "tag": "world-pck-2026.12.19"},
+                        "packs": [prior_euro_sim, prior_euro_vis],
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+
+            # --only-groups without --previous must fail cleanly.
+            with self.assertRaises(SystemExit) as ctx:
+                bpp.main([
+                    "--game-root", str(game),
+                    "--tag", "world-pck-2027.01.01",
+                    "--only-groups", "solomons-heights",
+                ])
+            self.assertEqual(ctx.exception.code, 2)
+
+            specs = bpp.plan_packs(game, only_groups={"solomons-heights", "solomons-visual"})
+            self.assertEqual([s.pack_id for s in specs], ["world-solomons-heights", "world-solomons-visual"])
+            self.assertEqual([s.role for s in specs], ["sim", "visual"])
+            self.assertEqual([s.compress for s in specs], ["none", "none"])
+            h_rels = {e.rel_path for e in specs[0].entries}
+            v_rels = {e.rel_path for e in specs[1].entries}
+            self.assertEqual(h_rels, set(sol_heights_files))
+            self.assertEqual(v_rels, set(sol_visual_files))
+            self.assertNotIn("assets/terrain/solomons-1942/meta.json", h_rels | v_rels)
+            self.assertNotIn("assets/terrain/solomons-1942/LICENSE-DATA.txt", h_rels | v_rels)
+
+            out = tdp / "out-additive"
+            rc = bpp.main([
+                "--game-root", str(game),
+                "--out", str(out),
+                "--repo", "owner/repo",
+                "--tag", "world-pck-2027.01.01",
+                "--previous", str(prev_manifest_path),
+                "--only-groups", "solomons-heights,solomons-visual",
+                "--jobs", "2",
+            ])
+            self.assertEqual(rc, 0)
+
+            manifest = json.loads((out / "world-packs.json").read_text(encoding="utf-8"))
+            self.assertIn("Solomon Islands", manifest["profiles"]["full"]["description"])
+            self.assertEqual(
+                [p["id"] for p in manifest["packs"]],
+                [
+                    "world-continental-heights",
+                    "world-solomons-heights",
+                    "world-baked-lod",
+                    "world-solomons-visual",
+                ],
+            )
+            by_id = {p["id"]: p for p in manifest["packs"]}
+            # Preserved Europe packs must remain byte-for-byte identical to --previous.
+            self.assertEqual(by_id["world-continental-heights"], prior_euro_sim)
+            self.assertEqual(by_id["world-baked-lod"], prior_euro_vis)
+            self.assertEqual(by_id["world-solomons-heights"]["tag"], "world-pck-2027.01.01")
+            self.assertEqual(by_id["world-solomons-visual"]["tag"], "world-pck-2027.01.01")
+
+            upload_plan = json.loads((out / "upload-plan.json").read_text(encoding="utf-8"))
+            self.assertEqual(
+                [u["asset"] for u in upload_plan["upload"]],
+                ["world-solomons-heights.pck", "world-solomons-visual.pck"],
+            )
+            self.assertEqual(
+                [(r["asset"], r["tag"]) for r in upload_plan["reused"]],
+                [
+                    ("world-continental-heights.pck.gz", "world-pck-2026.12.19"),
+                    ("world-baked-lod.pck", "world-pck-2026.12.19"),
+                ],
+            )
+
+            # Dev-checkout hydration round-trip via install-world-packs.sh --group ... --unpack-to
+            installer = ROOT / "tools" / "launchers" / "install-world-packs.sh"
+            hydrated_game = tdp / "hydrated_game"
+            res_unpack = subprocess.run(
+                [
+                    "bash", str(installer),
+                    "--manifest", str(out / "world-packs.json"),
+                    "--source-dir", str(out),
+                    "--group", "solomons-heights",
+                    "--group", "solomons-visual",
+                    "--unpack-to", str(hydrated_game),
+                ],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(res_unpack.returncode, 0, res_unpack.stderr + res_unpack.stdout)
+            for rel, expected in {**sol_heights_files, **sol_visual_files}.items():
+                got_path = hydrated_game / rel
+                self.assertTrue(got_path.is_file(), f"Missing unpacked file: {rel}")
+                self.assertEqual(got_path.read_bytes(), expected)
+            self.assertFalse((ROOT / "tools" / "launchers" / "packs").exists())
+
+            # Unknown --group must exit non-zero cleanly.
+            res_bad_grp = subprocess.run(
+                [
+                    "bash", str(installer),
+                    "--manifest", str(out / "world-packs.json"),
+                    "--group", "nonexistent-group",
+                    "--list",
+                ],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(res_bad_grp.returncode, 2)
+
+            # Path-traversal guard: reject a crafted PCK containing '../escape.txt'.
+            evil_src = tdp / "evil_src.bin"
+            evil_src.write_bytes(b"pwned")
+            evil_pck = tdp / "evil.pck"
+            evil_size, evil_sha = bpp.write_pck_v4(
+                evil_pck, [bpp.SourceEntry("../escape.txt", evil_src, 5)]
+            )
+            evil_manifest = tdp / "evil-manifest.json"
+            evil_manifest.write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "release": {"repo": "owner/repo", "tag": "world-pck-test"},
+                        "profiles": {"full": {"roles": ["sim", "visual"]}},
+                        "packs": [
+                            {
+                                "id": "evil",
+                                "group": "evil",
+                                "role": "sim",
+                                "pckFile": "evil.pck",
+                                "pckBytes": evil_size,
+                                "pckSha256": evil_sha,
+                                "asset": "evil.pck",
+                                "compression": "none",
+                                "downloadBytes": evil_size,
+                                "downloadSha256": evil_sha,
+                                "tag": "world-pck-test",
+                                "url": "https://example.invalid/evil.pck",
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            sandbox_target = tdp / "sandbox" / "game"
+            res_evil = subprocess.run(
+                [
+                    "bash", str(installer),
+                    "--manifest", str(evil_manifest),
+                    "--source-dir", str(tdp),
+                    "--group", "evil",
+                    "--unpack-to", str(sandbox_target),
+                ],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(res_evil.returncode, 0)
+            self.assertFalse((tdp / "sandbox" / "escape.txt").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -154,10 +154,19 @@ and `user://packs/` (plus any `--packs-dir <path>` or `IRON_SKIES_PACKS_DIR`, di
 with `--no-packs`) via `ProjectSettings.LoadResourcePack(..., replaceFiles: true)`.
 
 Shared platform-independent world `.pck` packs (strictly `< 2 GiB` per file) are built
-and published separately from code releases:
+and published separately from code releases. Use `--previous content/world-packs.json`
+with `--only-groups` when adding a new theatre so unchanged Europe packs stay pinned to
+their prior `world-pck-*` release without rebuilding or re-uploading:
 
 ```bash
+# Full world-pack rebuild:
 python3 tools/build_pck_packs.py --tag world-pck-YYYY.MM.DD --jobs 6
+
+# Additive theatre update (e.g. Solomon Islands only, reusing Europe packs verbatim):
+python3 tools/build_pck_packs.py --tag world-pck-YYYY.MM.DD \
+  --previous content/world-packs.json --only-groups solomons-heights,solomons-visual \
+  --out ~/.cache/iron-skies/world-pck/world-pck-YYYY.MM.DD
+
 cp ~/.cache/iron-skies/world-pck/world-pck-YYYY.MM.DD/world-packs.json content/world-packs.json
 tools/publish_pck_release.sh --world-tag world-pck-YYYY.MM.DD \
   --world-dir ~/.cache/iron-skies/world-pck/world-pck-YYYY.MM.DD
@@ -168,6 +177,16 @@ Each minimal release package bundles `world-packs.json` and zero-dependency inst
 `install-world-packs.cmd` on Windows) that download, SHA-256 verify, and decompress packs
 into `packs/`. Dedicated servers default to `--profile server` (`sim` role packs only),
 skipping ~13.5 GiB of client-only visual packs.
+
+To hydrate selected theatre packs directly into a development checkout's `game/` folder
+(fetch, SHA-256 verify, and unpack with path-traversal guards):
+
+```bash
+tools/launchers/install-world-packs.sh \
+  --manifest content/world-packs.json \
+  --group solomons-heights --group solomons-visual \
+  --unpack-to game
+```
 
 ### Automated end-user installers (Windows & Linux)
 

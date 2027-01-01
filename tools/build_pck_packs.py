@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """Build modular Godot 4.7.2 PCK v4 world content packs for GitHub Releases (ADR-0028).
 
-Packages all optional Europe & North Africa terrain, structure, waterway, forest,
-geodetic, airfield-ortho, and baked-LOD layers (everything outside the Minimal base
+Packages all optional Europe, North Africa & Solomon Islands terrain, structure, waterway,
+forest, geodetic, airfield-ortho, and baked-LOD layers (everything outside the Minimal base
 presets) into deterministic, platform-independent Godot ``.pck`` packs strictly under
 GitHub's 2 GiB release asset limit. Raw high-compressibility layers (``.r16`` heightmaps,
-``.water`` polygons, geodetic heights) are wrapped in deterministic ``gzip`` (``.pck.gz``)
-for upload; already-compressed layers (``.r16z``, ``.jpg.bin``, zlib structure ``.bin``,
-``.bin.gz`` forests) ship directly as plain ``.pck`` files.
+``.water`` polygons) are wrapped in deterministic ``gzip`` (``.pck.gz``) for upload;
+already-compressed layers (``.r16z``, ``.jpg.bin``, zlib structure ``.bin``, ``.bin.gz``
+forests, geodetic ``.bin`` tiles) ship directly as plain ``.pck`` files.
 
 Usage:
     python3 tools/build_pck_packs.py --tag world-pck-2026.12.19 --dry-run
     python3 tools/build_pck_packs.py --tag world-pck-2026.12.19 --out ~/.cache/iron-skies/world-pck/world-pck-2026.12.19
+    python3 tools/build_pck_packs.py --tag world-pck-2027.01.01 --previous content/world-packs.json --only-groups solomons-heights,solomons-visual
 """
 
 from __future__ import annotations
@@ -54,6 +55,23 @@ CONTINENTAL_PATCH_DIRS = (
 
 HEIGHT_SIM_NAMES = frozenset({"heightmap.r16", "meta.json", "osm.json", "LICENSE-DATA.txt"})
 VISUAL_PATCH_NAMES = frozenset({"ortho.jpg.bin", "landcover.png.bin"})
+
+GROUP_ORDER: tuple[str, ...] = (
+    "continental-heights",
+    "europe-90m",
+    "europe-30m-heights",
+    "geodetic-heights",
+    "structures",
+    "water",
+    "solomons-heights",
+    "continental-ortho",
+    "europe-30m-ortho",
+    "geodetic-rgb",
+    "geodetic-detail",
+    "forests",
+    "baked-lod",
+    "solomons-visual",
+)
 
 
 @dataclass(frozen=True)
@@ -332,257 +350,340 @@ def _shard_grouped_units(
 def plan_packs(
     game_root: Path,
     max_pack_bytes: int = DEFAULT_MAX_PACK_BYTES,
+    only_groups: set[str] | frozenset[str] | None = None,
 ) -> list[PackSpec]:
     """Discover all optional terrain layers and partition them into <= max_pack_bytes PCK specs."""
     terrain = game_root / "assets" / "terrain"
     packs: list[PackSpec] = []
 
+    def want(group: str) -> bool:
+        return only_groups is None or group in only_groups
+
     # 1. Continental & mountain heightmaps + metadata (sim)
     cont_height_units: list[tuple[str, list[SourceEntry]]] = []
     cont_visual_entries: list[SourceEntry] = []
-    for name in CONTINENTAL_PATCH_DIRS:
-        d = terrain / name
-        if not d.is_dir():
-            continue
-        sim_files: list[SourceEntry] = []
-        for fn in sorted(HEIGHT_SIM_NAMES):
-            p = d / fn
-            if p.is_file():
-                sim_files.append(SourceEntry(p.relative_to(game_root).as_posix(), p, p.stat().st_size))
-        if sim_files:
-            cont_height_units.append((name, sim_files))
-        for fn in sorted(VISUAL_PATCH_NAMES):
-            p = d / fn
-            if p.is_file():
-                cont_visual_entries.append(SourceEntry(p.relative_to(game_root).as_posix(), p, p.stat().st_size))
+    if want("continental-heights") or want("continental-ortho"):
+        for name in CONTINENTAL_PATCH_DIRS:
+            d = terrain / name
+            if not d.is_dir():
+                continue
+            if want("continental-heights"):
+                sim_files: list[SourceEntry] = []
+                for fn in sorted(HEIGHT_SIM_NAMES):
+                    p = d / fn
+                    if p.is_file():
+                        sim_files.append(SourceEntry(p.relative_to(game_root).as_posix(), p, p.stat().st_size))
+                if sim_files:
+                    cont_height_units.append((name, sim_files))
+            if want("continental-ortho"):
+                for fn in sorted(VISUAL_PATCH_NAMES):
+                    p = d / fn
+                    if p.is_file():
+                        cont_visual_entries.append(SourceEntry(p.relative_to(game_root).as_posix(), p, p.stat().st_size))
 
-    packs.extend(_shard_grouped_units(
-        "world-continental-heights",
-        "continental-heights",
-        "sim",
-        "Continental Europe, France NW & 17 mountain range heightmaps",
-        "gzip",
-        cont_height_units,
-        max_pack_bytes,
-    ))
+    if want("continental-heights"):
+        packs.extend(_shard_grouped_units(
+            "world-continental-heights",
+            "continental-heights",
+            "sim",
+            "Continental Europe, France NW & 17 mountain range heightmaps",
+            "gzip",
+            cont_height_units,
+            max_pack_bytes,
+        ))
 
     # 2. Europe 90m tiles (sim, gzip)
-    e90_entries = _scan_dir(
-        game_root,
-        terrain / "europe-90m-tiles-1944",
-        lambda p: p.name in {"catalog.json", "LICENSE-DATA.txt"} or p.suffix == ".r16",
-    )
-    packs.extend(_shard_entries(
-        "world-europe-90m",
-        "europe-90m",
-        "sim",
-        "Europe 90 m GLO-90 streamed height tiles",
-        "gzip",
-        e90_entries,
-        max_pack_bytes,
-    ))
+    if want("europe-90m"):
+        e90_entries = _scan_dir(
+            game_root,
+            terrain / "europe-90m-tiles-1944",
+            lambda p: p.name in {"catalog.json", "LICENSE-DATA.txt"} or p.suffix == ".r16",
+        )
+        packs.extend(_shard_entries(
+            "world-europe-90m",
+            "europe-90m",
+            "sim",
+            "Europe 90 m GLO-90 streamed height tiles",
+            "gzip",
+            e90_entries,
+            max_pack_bytes,
+        ))
 
     # 3. Europe 30m height tiles (sim, plain .pck — already .r16z compressed)
-    e30h_entries = _scan_dir(
-        game_root,
-        terrain / "europe-30m-tiles-1944",
-        lambda p: (
-            (p.parent.name == "europe-30m-tiles-1944" and p.name in {"catalog.json", "LICENSE-DATA.txt"})
-            or (p.parent.name == "tiles" and p.suffix == ".r16z")
-        ),
-    )
-    packs.extend(_shard_entries(
-        "world-europe-30m-heights",
-        "europe-30m-heights",
-        "sim",
-        "Europe 30 m GLO-30 streamed height tiles",
-        "none",
-        e30h_entries,
-        max_pack_bytes,
-    ))
+    if want("europe-30m-heights"):
+        e30h_entries = _scan_dir(
+            game_root,
+            terrain / "europe-30m-tiles-1944",
+            lambda p: (
+                (p.parent.name == "europe-30m-tiles-1944" and p.name in {"catalog.json", "LICENSE-DATA.txt"})
+                or (p.parent.name == "tiles" and p.suffix == ".r16z")
+            ),
+        )
+        packs.extend(_shard_entries(
+            "world-europe-30m-heights",
+            "europe-30m-heights",
+            "sim",
+            "Europe 30 m GLO-30 streamed height tiles",
+            "none",
+            e30h_entries,
+            max_pack_bytes,
+        ))
 
     # 4. Geodetic heights (sim, plain .pck — h*/*.bin are already internally compressed)
-    geo_h_entries = _scan_dir(
-        game_root,
-        terrain / "europe-geodetic-1944",
-        lambda p: (
-            (p.parent.name == "europe-geodetic-1944" and p.name in {"catalog.json", "LICENSE-DATA.txt"})
-            or (p.parent.name.startswith("h") and p.suffix == ".bin")
-        ),
-    )
-    packs.extend(_shard_entries(
-        "world-geodetic-heights",
-        "geodetic-heights",
-        "sim",
-        "WGS84 --globe geodetic elevation tiles (Europe & North Africa)",
-        "none",
-        geo_h_entries,
-        max_pack_bytes,
-    ))
+    if want("geodetic-heights"):
+        geo_h_entries = _scan_dir(
+            game_root,
+            terrain / "europe-geodetic-1944",
+            lambda p: (
+                (p.parent.name == "europe-geodetic-1944" and p.name in {"catalog.json", "LICENSE-DATA.txt"})
+                or (p.parent.name.startswith("h") and p.suffix == ".bin")
+            ),
+        )
+        packs.extend(_shard_entries(
+            "world-geodetic-heights",
+            "geodetic-heights",
+            "sim",
+            "WGS84 --globe geodetic elevation tiles (Europe & North Africa)",
+            "none",
+            geo_h_entries,
+            max_pack_bytes,
+        ))
 
     # 5. World structures for all non-Normandy regions (sim, plain .pck — already zlib .bin)
-    struct_units: list[tuple[str, list[SourceEntry]]] = []
-    if terrain.is_dir():
-        for region_dir in sorted(terrain.iterdir()):
-            if not region_dir.is_dir() or region_dir.name == "normandy-1944":
-                continue
-            sdir = region_dir / "structures"
-            if not sdir.is_dir():
-                continue
-            items = _scan_dir(
-                game_root,
-                sdir,
-                lambda p: (
-                    (p.parent.name == "structures" and p.name in {"manifest.json", "LICENSE-DATA.txt", "landmarks.json"})
-                    or (p.parent.name in {"cells", "blocks"} and p.suffix == ".bin")
-                ),
-            )
-            if items:
-                struct_units.append((region_dir.name, items))
-    packs.extend(_shard_grouped_units(
-        "world-structures",
-        "structures",
-        "sim",
-        "1944 OSM world structures, networks & landmarks (Europe & North Africa)",
-        "none",
-        struct_units,
-        max_pack_bytes,
-    ))
+    if want("structures"):
+        struct_units: list[tuple[str, list[SourceEntry]]] = []
+        if terrain.is_dir():
+            for region_dir in sorted(terrain.iterdir()):
+                if not region_dir.is_dir() or region_dir.name == "normandy-1944":
+                    continue
+                sdir = region_dir / "structures"
+                if not sdir.is_dir():
+                    continue
+                items = _scan_dir(
+                    game_root,
+                    sdir,
+                    lambda p: (
+                        (p.parent.name == "structures" and p.name in {"manifest.json", "LICENSE-DATA.txt", "landmarks.json"})
+                        or (p.parent.name in {"cells", "blocks"} and p.suffix == ".bin")
+                    ),
+                )
+                if items:
+                    struct_units.append((region_dir.name, items))
+        packs.extend(_shard_grouped_units(
+            "world-structures",
+            "structures",
+            "sim",
+            "1944 OSM world structures, networks & landmarks (Europe & North Africa)",
+            "none",
+            struct_units,
+            max_pack_bytes,
+        ))
 
     # 6. Waterways (sim, gzip) + collect visual .quays for continental-ortho
     water_units: list[tuple[str, list[SourceEntry]]] = []
     quays_entries: list[SourceEntry] = []
-    if terrain.is_dir():
+    if (want("water") or want("continental-ortho")) and terrain.is_dir():
         for wdir in sorted(terrain.glob("water-*")):
             inner = wdir / "water"
             if not inner.is_dir():
                 continue
-            sim_items = _scan_dir(
-                game_root,
-                inner,
-                lambda p: p.name in {"manifest.json", "LICENSE-DATA.txt"} or p.suffix == ".water",
-            )
-            if sim_items:
-                water_units.append((wdir.name, sim_items))
-            quays_entries.extend(_scan_dir(game_root, inner, lambda p: p.suffix == ".quays"))
-    packs.extend(_shard_grouped_units(
-        "world-water",
-        "water",
-        "sim",
-        "Continental bank-bounded waterways & coastlines",
-        "gzip",
-        water_units,
-        max_pack_bytes,
-    ))
+            if want("water"):
+                sim_items = _scan_dir(
+                    game_root,
+                    inner,
+                    lambda p: p.name in {"manifest.json", "LICENSE-DATA.txt"} or p.suffix == ".water",
+                )
+                if sim_items:
+                    water_units.append((wdir.name, sim_items))
+            if want("continental-ortho"):
+                quays_entries.extend(_scan_dir(game_root, inner, lambda p: p.suffix == ".quays"))
+    if want("water"):
+        packs.extend(_shard_grouped_units(
+            "world-water",
+            "water",
+            "sim",
+            "Continental bank-bounded waterways & coastlines",
+            "gzip",
+            water_units,
+            max_pack_bytes,
+        ))
 
-    # 7. Visual continental orthos + landcover + airfield-ortho + water quays (visual, plain .pck)
-    airfield_ortho = _scan_dir(
-        game_root,
-        terrain / "airfield-ortho-1944",
-        lambda p: p.name in {"manifest.json", "LICENSE-DATA.txt"} or p.name.endswith(".jpg.bin"),
-    )
-    visual_extras = sorted(
-        cont_visual_entries + airfield_ortho + quays_entries,
-        key=lambda e: e.rel_path,
-    )
-    packs.extend(_shard_entries(
-        "world-continental-ortho",
-        "continental-ortho",
-        "visual",
-        "Continental/mountain orthos, landcover, airfield orthos & canal quays",
-        "none",
-        visual_extras,
-        max_pack_bytes,
-    ))
+    # 7. Solomon Islands geodetic heights (sim, plain .pck — h*/*.bin already compressed)
+    # Note: assets/terrain/solomons-1942/{meta.json, LICENSE-DATA.txt} are committed and
+    # shipped in Minimal base exports (tools/gen_export_presets.py), so omit them here.
+    if want("solomons-heights"):
+        sol_h_entries = _scan_dir(
+            game_root,
+            terrain / "solomons-geodetic-1942",
+            lambda p: (
+                (p.parent.name == "solomons-geodetic-1942" and p.name in {"catalog.json", "LICENSE-DATA.txt"})
+                or (p.parent.name.startswith("h") and p.suffix == ".bin")
+            ),
+        )
+        packs.extend(_shard_entries(
+            "world-solomons-heights",
+            "solomons-heights",
+            "sim",
+            "WGS84 --globe geodetic elevation tiles (Solomon Islands 1942)",
+            "none",
+            sol_h_entries,
+            max_pack_bytes,
+        ))
 
-    # 8. Europe 30m ortho tiles (visual, plain .pck)
-    e30o_entries = _scan_dir(
-        game_root,
-        terrain / "europe-30m-tiles-1944" / "ortho",
-        lambda p: p.name.endswith(".jpg.bin"),
-    )
-    packs.extend(_shard_entries(
-        "world-europe-30m-ortho",
-        "europe-30m-ortho",
-        "visual",
-        "Europe 30 m Sentinel-2 streamed ortho imagery",
-        "none",
-        e30o_entries,
-        max_pack_bytes,
-    ))
+    # 8. Visual continental orthos + landcover + airfield-ortho + water quays (visual, plain .pck)
+    if want("continental-ortho"):
+        airfield_ortho = _scan_dir(
+            game_root,
+            terrain / "airfield-ortho-1944",
+            lambda p: p.name in {"manifest.json", "LICENSE-DATA.txt"} or p.name.endswith(".jpg.bin"),
+        )
+        visual_extras = sorted(
+            cont_visual_entries + airfield_ortho + quays_entries,
+            key=lambda e: e.rel_path,
+        )
+        packs.extend(_shard_entries(
+            "world-continental-ortho",
+            "continental-ortho",
+            "visual",
+            "Continental/mountain orthos, landcover, airfield orthos & canal quays",
+            "none",
+            visual_extras,
+            max_pack_bytes,
+        ))
 
-    # 9. Geodetic RGB imagery (visual, plain .pck)
-    geo_rgb_entries = _scan_dir(
-        game_root,
-        terrain / "europe-geodetic-1944",
-        lambda p: p.parent.name.startswith("rgb") and p.suffix == ".bin",
-    )
-    packs.extend(_shard_entries(
-        "world-geodetic-rgb",
-        "geodetic-rgb",
-        "visual",
-        "WGS84 --globe geodetic base imagery",
-        "none",
-        geo_rgb_entries,
-        max_pack_bytes,
-    ))
+    # 9. Europe 30m ortho tiles (visual, plain .pck)
+    if want("europe-30m-ortho"):
+        e30o_entries = _scan_dir(
+            game_root,
+            terrain / "europe-30m-tiles-1944" / "ortho",
+            lambda p: p.name.endswith(".jpg.bin"),
+        )
+        packs.extend(_shard_entries(
+            "world-europe-30m-ortho",
+            "europe-30m-ortho",
+            "visual",
+            "Europe 30 m Sentinel-2 streamed ortho imagery",
+            "none",
+            e30o_entries,
+            max_pack_bytes,
+        ))
 
-    # 10. Geodetic detail imagery (visual, plain .pck)
-    geo_det_entries = _scan_dir(
-        game_root,
-        terrain / "europe-geodetic-detail-1944",
-        lambda p: (
-            (p.parent.name == "europe-geodetic-detail-1944" and p.name in {"catalog.json", "LICENSE-DATA.txt"})
-            or (p.parent.name == "rgb3600" and p.name.endswith(".jpg.bin"))
-        ),
-    )
-    packs.extend(_shard_entries(
-        "world-geodetic-detail",
-        "geodetic-detail",
-        "visual",
-        "WGS84 --globe 0.5 deg Sentinel-2 detail imagery",
-        "none",
-        geo_det_entries,
-        max_pack_bytes,
-    ))
+    # 10. Geodetic RGB imagery (visual, plain .pck)
+    if want("geodetic-rgb"):
+        geo_rgb_entries = _scan_dir(
+            game_root,
+            terrain / "europe-geodetic-1944",
+            lambda p: p.parent.name.startswith("rgb") and p.suffix == ".bin",
+        )
+        packs.extend(_shard_entries(
+            "world-geodetic-rgb",
+            "geodetic-rgb",
+            "visual",
+            "WGS84 --globe geodetic base imagery",
+            "none",
+            geo_rgb_entries,
+            max_pack_bytes,
+        ))
 
-    # 11. Continental forests (visual, plain .pck — already .bin.gz)
-    forest_entries = _scan_dir(
-        game_root,
-        terrain / "europe-1944" / "forests",
-        lambda p: (
-            (p.parent.name == "forests" and (p.name == "manifest.json" or p.name.endswith(".png.bin")))
-            or (p.parent.name == "tiles" and p.name.endswith(".bin.gz"))
-        ),
-    )
-    packs.extend(_shard_entries(
-        "world-forests",
-        "forests",
-        "visual",
-        "Europe satellite-fused forest canopy & tiles (43 regions)",
-        "none",
-        forest_entries,
-        max_pack_bytes,
-    ))
+    # 11. Geodetic detail imagery (visual, plain .pck)
+    if want("geodetic-detail"):
+        geo_det_entries = _scan_dir(
+            game_root,
+            terrain / "europe-geodetic-detail-1944",
+            lambda p: (
+                (p.parent.name == "europe-geodetic-detail-1944" and p.name in {"catalog.json", "LICENSE-DATA.txt"})
+                or (p.parent.name == "rgb3600" and p.name.endswith(".jpg.bin"))
+            ),
+        )
+        packs.extend(_shard_entries(
+            "world-geodetic-detail",
+            "geodetic-detail",
+            "visual",
+            "WGS84 --globe 0.5 deg Sentinel-2 detail imagery",
+            "none",
+            geo_det_entries,
+            max_pack_bytes,
+        ))
 
-    # 12. World-baked distant-LOD urban imagery (visual, plain .pck — already .jpg.bin)
-    baked_entries = _scan_dir(
-        game_root,
-        terrain / "baked-lod-1944",
-        lambda p: (
-            (p.parent.name == "baked-lod-1944" and p.name in {"manifest.json", "LICENSE-DATA.txt"})
-            or (p.parent.name == "tiles" and p.name.endswith(".jpg.bin"))
-        ),
-    )
-    packs.extend(_shard_entries(
-        "world-baked-lod",
-        "baked-lod",
-        "visual",
-        "World-baked 8 km distant-LOD urban blocks (17,716 tiles)",
-        "none",
-        baked_entries,
-        max_pack_bytes,
-    ))
+    # 12. Continental forests (visual, plain .pck — already .bin.gz)
+    if want("forests"):
+        forest_entries = _scan_dir(
+            game_root,
+            terrain / "europe-1944" / "forests",
+            lambda p: (
+                (p.parent.name == "forests" and (p.name == "manifest.json" or p.name.endswith(".png.bin")))
+                or (p.parent.name == "tiles" and p.name.endswith(".bin.gz"))
+            ),
+        )
+        packs.extend(_shard_entries(
+            "world-forests",
+            "forests",
+            "visual",
+            "Europe satellite-fused forest canopy & tiles (43 regions)",
+            "none",
+            forest_entries,
+            max_pack_bytes,
+        ))
+
+    # 13. World-baked distant-LOD urban imagery (visual, plain .pck — already .jpg.bin)
+    if want("baked-lod"):
+        baked_entries = _scan_dir(
+            game_root,
+            terrain / "baked-lod-1944",
+            lambda p: (
+                (p.parent.name == "baked-lod-1944" and p.name in {"manifest.json", "LICENSE-DATA.txt"})
+                or (p.parent.name == "tiles" and p.name.endswith(".jpg.bin"))
+            ),
+        )
+        packs.extend(_shard_entries(
+            "world-baked-lod",
+            "baked-lod",
+            "visual",
+            "World-baked 8 km distant-LOD urban blocks (17,716 tiles)",
+            "none",
+            baked_entries,
+            max_pack_bytes,
+        ))
+
+    # 14. Solomon Islands visual bundle: geodetic RGB + detail RGB + tropical forests (visual, plain .pck)
+    if want("solomons-visual"):
+        sol_rgb_entries = _scan_dir(
+            game_root,
+            terrain / "solomons-geodetic-1942",
+            lambda p: p.parent.name.startswith("rgb") and p.suffix == ".bin",
+        )
+        sol_det_entries = _scan_dir(
+            game_root,
+            terrain / "solomons-geodetic-detail-1942",
+            lambda p: (
+                (p.parent.name == "solomons-geodetic-detail-1942" and p.name in {"catalog.json", "LICENSE-DATA.txt"})
+                or (p.parent.name == "rgb3600" and p.name.endswith(".jpg.bin"))
+            ),
+        )
+        sol_forest_entries = _scan_dir(
+            game_root,
+            terrain / "solomons-1942" / "forests",
+            lambda p: (
+                (
+                    p.parent.name == "forests"
+                    and (p.name in {"manifest.json", "LICENSE-DATA.txt"} or p.name.endswith(".png.bin"))
+                )
+                or (p.parent.name == "tiles" and p.name.endswith(".bin.gz"))
+            ),
+        )
+        sol_visual_entries = sorted(
+            sol_rgb_entries + sol_det_entries + sol_forest_entries,
+            key=lambda e: e.rel_path,
+        )
+        packs.extend(_shard_entries(
+            "world-solomons-visual",
+            "solomons-visual",
+            "visual",
+            "Solomon Islands 1942 geodetic imagery, detail imagery & tropical forests",
+            "none",
+            sol_visual_entries,
+            max_pack_bytes,
+        ))
 
     return packs
 
@@ -670,6 +771,47 @@ def _apply_previous_reuse(
     return final_packs, to_upload
 
 
+def _merge_additive_groups(
+    built_packs: list[dict],
+    previous_manifest: dict,
+    only_groups: set[str] | frozenset[str],
+) -> tuple[list[dict], list[dict]]:
+    """Preserve all non-selected groups verbatim from ``previous_manifest`` and merge built groups deterministically."""
+    kept_packs = [
+        dict(p)
+        for p in previous_manifest.get("packs", [])
+        if p.get("group") not in only_groups
+    ]
+    resolved_built, to_upload = _apply_previous_reuse(built_packs, previous_manifest)
+
+    group_rank = {g: idx for idx, g in enumerate(GROUP_ORDER)}
+    combined: list[tuple[tuple[int, int], dict]] = []
+    for idx, pack in enumerate(kept_packs):
+        rank = group_rank.get(pack.get("group", ""), len(GROUP_ORDER))
+        combined.append(((rank, idx), pack))
+    offset = len(kept_packs)
+    for idx, pack in enumerate(resolved_built):
+        rank = group_rank.get(pack.get("group", ""), len(GROUP_ORDER))
+        combined.append(((rank, offset + idx), pack))
+
+    combined.sort(key=lambda item: item[0])
+    final_packs = [pack for _key, pack in combined]
+
+    seen_ids: set[str] = set()
+    seen_assets: set[str] = set()
+    for pack in final_packs:
+        pid = pack["id"]
+        asset = pack["asset"]
+        if pid in seen_ids:
+            raise RuntimeError(f"Duplicate pack id after additive merge: {pid}")
+        if asset in seen_assets:
+            raise RuntimeError(f"Duplicate pack asset after additive merge: {asset}")
+        seen_ids.add(pid)
+        seen_assets.add(asset)
+
+    return final_packs, to_upload
+
+
 def verify_no_overlap(packs: list[PackSpec]) -> int:
     seen: dict[str, str] = {}
     for spec in packs:
@@ -689,22 +831,63 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo", default="popicka70/iron-skies")
     parser.add_argument("--tag", required=True, help="Release tag, e.g. world-pck-2026.12.19")
     parser.add_argument("--previous", type=Path, default=None, help="Previous world-packs.json for pack reuse")
+    parser.add_argument(
+        "--only-groups",
+        default=None,
+        help="Comma-separated pack group names to build additively (requires --previous); other groups stay verbatim",
+    )
     parser.add_argument("--jobs", type=int, default=min(6, os.cpu_count() or 4))
     parser.add_argument("--max-pack-bytes", type=int, default=DEFAULT_MAX_PACK_BYTES)
     parser.add_argument("--keep-raw-pck", action="store_true", help="Keep uncompressed .pck alongside .pck.gz")
     parser.add_argument("--dry-run", action="store_true", help="Print pack plan and exit without writing")
     args = parser.parse_args(argv)
 
+    only_groups: set[str] | None = None
+    if args.only_groups is not None:
+        parsed_groups = [g.strip() for g in args.only_groups.split(",") if g.strip()]
+        if not parsed_groups:
+            parser.error("--only-groups must specify at least one group name")
+        if args.previous is None or not args.previous.is_file():
+            parser.error("--only-groups requires an existing --previous world-packs.json")
+        unknown_groups = sorted(set(parsed_groups) - set(GROUP_ORDER))
+        if unknown_groups:
+            parser.error(
+                f"--only-groups contains unknown group(s): {', '.join(unknown_groups)} "
+                f"(known: {', '.join(GROUP_ORDER)})"
+            )
+        only_groups = set(parsed_groups)
+
+    prev_manifest = (
+        json.loads(args.previous.read_text(encoding="utf-8"))
+        if (args.previous and args.previous.is_file())
+        else None
+    )
+
     t_start = time.monotonic()
-    specs = plan_packs(args.game_root, max_pack_bytes=args.max_pack_bytes)
+    specs = plan_packs(args.game_root, max_pack_bytes=args.max_pack_bytes, only_groups=only_groups)
+    if only_groups is not None:
+        missing_groups = sorted(only_groups - {s.group for s in specs})
+        if missing_groups:
+            print(
+                f"error: no source files found for requested --only-groups: {', '.join(missing_groups)}",
+                file=sys.stderr,
+            )
+            return 2
+
     total_files = verify_no_overlap(specs)
     raw_total = sum(sum(e.size for e in s.entries) for s in specs)
     sim_total = sum(sum(e.size for e in s.entries) for s in specs if s.role == "sim")
 
+    kept_count = (
+        sum(1 for p in prev_manifest.get("packs", []) if p.get("group") not in only_groups)
+        if (only_groups is not None and prev_manifest is not None)
+        else 0
+    )
+    suffix = f" (+ {kept_count} pack(s) preserved verbatim from {args.previous})" if only_groups else ""
     print(
         f"Planned {len(specs)} modular PCK pack(s): {total_files:,} files, "
         f"{raw_total / 2**30:.2f} GiB raw ({sim_total / 2**30:.2f} GiB sim / "
-        f"{(raw_total - sim_total) / 2**30:.2f} GiB visual)"
+        f"{(raw_total - sim_total) / 2**30:.2f} GiB visual){suffix}"
     )
     for spec in specs:
         sz = sum(e.size for e in spec.entries)
@@ -731,8 +914,11 @@ def main(argv: list[str] | None = None) -> int:
             built_by_id[rec["id"]] = rec
 
     ordered_packs = [built_by_id[s.pack_id] for s in specs]
-    prev_manifest = json.loads(args.previous.read_text(encoding="utf-8")) if (args.previous and args.previous.is_file()) else None
-    final_packs, to_upload = _apply_previous_reuse(ordered_packs, prev_manifest)
+    if only_groups is not None:
+        assert prev_manifest is not None
+        final_packs, to_upload = _merge_additive_groups(ordered_packs, prev_manifest, only_groups)
+    else:
+        final_packs, to_upload = _apply_previous_reuse(ordered_packs, prev_manifest)
 
     manifest = {
         "version": 1,
@@ -745,7 +931,7 @@ def main(argv: list[str] | None = None) -> int:
         },
         "profiles": {
             "full": {
-                "description": "Full Europe & North Africa desktop client (all sim + visual packs)",
+                "description": "Full Europe, North Africa & Solomon Islands desktop client (all sim + visual packs)",
                 "roles": ["sim", "visual"],
             },
             "server": {
@@ -763,13 +949,14 @@ def main(argv: list[str] | None = None) -> int:
     sha_path = out_dir / "SHA256SUMS"
     sha_path.write_text("\n".join(sha_lines) + "\n", encoding="utf-8")
 
+    upload_assets = {p["asset"] for p in to_upload}
     upload_plan = {
         "tag": args.tag,
         "repo": args.repo,
         "upload": [{"asset": p["asset"], "bytes": p["downloadBytes"], "sha256": p["downloadSha256"]} for p in to_upload],
-        "reused": [{"asset": p["asset"], "tag": p["tag"], "bytes": p["downloadBytes"]} for p in final_packs if p not in to_upload],
+        "reused": [{"asset": p["asset"], "tag": p["tag"], "bytes": p["downloadBytes"]} for p in final_packs if p["asset"] not in upload_assets],
         "uploadBytes": sum(p["downloadBytes"] for p in to_upload),
-        "reusedBytes": sum(p["downloadBytes"] for p in final_packs if p not in to_upload),
+        "reusedBytes": sum(p["downloadBytes"] for p in final_packs if p["asset"] not in upload_assets),
         "totalPckBytes": sum(p["pckBytes"] for p in final_packs),
         "totalDownloadBytes": sum(p["downloadBytes"] for p in final_packs),
     }
