@@ -6,6 +6,8 @@ public enum LauncherScreen
 {
     MainMenu,
     SinglePlayer,
+    SinglePlayerWeather,
+    SinglePlayerAircraft,
     Online,
     Missions,
     Settings,

@@ -53,6 +53,44 @@ public sealed class LauncherNavigationTests
     }
 
     [Fact]
+    public void SinglePlayerNestedDialogsReturnToSinglePlayerSetup()
+    {
+        foreach (LauncherScreen child in new[]
+                 {
+                     LauncherScreen.SinglePlayerWeather,
+                     LauncherScreen.SinglePlayerAircraft,
+                 })
+        {
+            var navigation = new LauncherNavigation();
+            navigation.Navigate(LauncherScreen.SinglePlayer);
+            navigation.Navigate(child);
+            Assert.Equal(child, navigation.Current);
+            Assert.True(navigation.Back());
+            Assert.Equal(LauncherScreen.SinglePlayer, navigation.Current);
+            Assert.True(navigation.Back());
+            Assert.Equal(LauncherScreen.MainMenu, navigation.Current);
+            Assert.False(navigation.Back());
+        }
+    }
+
+    [Fact]
+    public void SinglePlayerNestedRoundTripsPreserveHistory()
+    {
+        var navigation = new LauncherNavigation();
+        navigation.Navigate(LauncherScreen.SinglePlayer);
+        navigation.Navigate(LauncherScreen.SinglePlayerAircraft);
+        Assert.True(navigation.Back());
+        Assert.Equal(LauncherScreen.SinglePlayer, navigation.Current);
+
+        navigation.Navigate(LauncherScreen.SinglePlayerWeather);
+        Assert.True(navigation.Back());
+        Assert.Equal(LauncherScreen.SinglePlayer, navigation.Current);
+
+        Assert.True(navigation.Back());
+        Assert.Equal(LauncherScreen.MainMenu, navigation.Current);
+    }
+
+    [Fact]
     public void OnlineSettingsReturnToOnlineDialog()
     {
         var navigation = new LauncherNavigation();
