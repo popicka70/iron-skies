@@ -598,6 +598,16 @@ public sealed partial class MultiplayerMain : Node3D
             _message.Text = debriefBanner;
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(GameSettings.CurrentPalette.Caution));
         }
+        else if (_hudVisible && TryFormatBlitzArrivalToast(out string blitzToast))
+        {
+            float hudScale = Mathf.Clamp(GameSettings.HudScale, 0.8f, 1.6f);
+            float bannerW = MathF.Min(viewport.X - 40.0f, 1080.0f);
+            _message.Visible = true;
+            _message.Size = new Vector2(bannerW, 44.0f);
+            _message.Position = new Vector2((viewport.X - bannerW) * 0.5f, 84.0f * hudScale);
+            _message.Text = blitzToast;
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(GameSettings.CurrentPalette.Accent));
+        }
         else
         {
             _message.Visible = false;

@@ -158,7 +158,10 @@ internal sealed partial class OnlineBriefingMapCanvas : Control
 
     private void DrawLandAndCoastlines()
     {
-        WeatherMapPolyline[] polys = EuropeanCoastlinesData.Polygons;
+        bool useSolomons = _model.Briefing is { } br
+            && (string.Equals(br.EffectiveTheatreId, AirfieldCatalog.SolomonsTheatreId, StringComparison.OrdinalIgnoreCase)
+                || (br.AoBounds.MinLat < 0.0 && br.AoBounds.MinLon > 140.0));
+        WeatherMapPolyline[] polys = useSolomons ? SolomonsCoastlinesData.Polygons : EuropeanCoastlinesData.Polygons;
         var ptsBuf = new List<Vector2>(256);
         for (int i = 0; i < polys.Length; i++)
         {

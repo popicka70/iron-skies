@@ -422,6 +422,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         if (!TryGetSelectedAirfield(out OnlineBriefingAirfield af)) { _spawnModeDetailLabel.Text = string.Empty; return; }
         string airGateKey = _briefing?.MissionProfile switch
         {
+            OnlineMissionProfile.BlitzWaveDefense => "online.ready.spawn_desc.air_gate_blitz",
             OnlineMissionProfile.FastAirCombat => "online.ready.spawn_desc.air_gate_fast",
             OnlineMissionProfile.LongRangeBomber => "online.ready.spawn_desc.air_gate_bomber",
             OnlineMissionProfile.BomberSwarmDefense => "online.ready.spawn_desc.air_gate_defense",
@@ -435,6 +436,15 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
                 airGateKey, Mathf.RoundToInt((float)af.AirGateAltitudeM), Mathf.RoundToInt((float)af.AirGateHeadingDeg)),
             _ => string.Empty,
         };
+        if (_briefing is { MissionAssignedAircraft: true } && !string.IsNullOrWhiteSpace(_selectedAircraftId))
+        {
+            string note = LocalizationService.Tr(
+                "online.blitz.assigned_aircraft_note",
+                AircraftRegistry.DisplayNameFor(_selectedAircraftId));
+            _spawnModeDetailLabel.Text = string.IsNullOrEmpty(_spawnModeDetailLabel.Text)
+                ? note
+                : $"{_spawnModeDetailLabel.Text}\n{note}";
+        }
     }
 
     private void PopulateAircraftForAirfield(OnlineBriefingAirfield af)
@@ -457,8 +467,20 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
         }
 
         int pick = matchIdx >= 0 ? matchIdx : firstAvailIdx;
+        if (_briefing is { MissionAssignedAircraft: true } && !string.IsNullOrWhiteSpace(_briefing.AssignedAircraftId))
+        {
+            for (int i = 0; i < _aircraftOption.ItemCount; i++)
+            {
+                if (string.Equals(_aircraftOption.GetItemMetadata(i).AsString(), _briefing.AssignedAircraftId, StringComparison.OrdinalIgnoreCase))
+                {
+                    pick = i;
+                    break;
+                }
+            }
+        }
         if (pick >= 0) { _aircraftOption.Selected = pick; _selectedAircraftId = _aircraftOption.GetItemMetadata(pick).AsString(); }
         else _selectedAircraftId = string.Empty;
+        _aircraftOption.Disabled = _briefing is { MissionAssignedAircraft: true };
     }
 
     private void PopulateLoadoutsForSelectedAircraft()
@@ -775,6 +797,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
 
             (string paceKey, Color paceCol, Color paceBg) = _briefing.EffectiveMissionPace switch
             {
+                OnlineMissionPace.Blitz => ("online.pace.blitz_badge", new Color(1.00f, 0.38f, 0.24f, 1.0f), new Color(0.30f, 0.08f, 0.06f, 0.96f)),
                 OnlineMissionPace.Fast => ("online.pace.fast_badge", new Color(0.99f, 0.64f, 0.22f, 1.0f), new Color(0.26f, 0.14f, 0.05f, 0.95f)),
                 OnlineMissionPace.Medium => ("online.pace.medium_badge", new Color(0.36f, 0.78f, 0.98f, 1.0f), new Color(0.08f, 0.19f, 0.27f, 0.95f)),
                 _ => ("online.pace.long_term_badge", BrassAccent, new Color(0.19f, 0.16f, 0.09f, 0.95f)),
@@ -786,6 +809,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
 
             (string profKey, Color profCol) = _briefing.MissionProfile switch
             {
+                OnlineMissionProfile.BlitzWaveDefense => ("online.profile.blitz_wave_defense", new Color(1.00f, 0.42f, 0.24f, 1.0f)),
                 OnlineMissionProfile.FastAirCombat => ("online.profile.fast_air_combat", ContestedColor),
                 OnlineMissionProfile.LongRangeBomber => ("online.profile.long_range_bomber", AlliesColor),
                 OnlineMissionProfile.BomberSwarmDefense => ("online.profile.bomber_swarm_defense", AxisColor),
