@@ -449,13 +449,13 @@ def build_exterior_hardware(mats: dict[str, bpy.types.Material], col: bpy.types.
 
 
 def build_exterior_cockpit_legacy(mats: dict[str, bpy.types.Material], col: bpy.types.Collection) -> bpy.types.Object:
-    """Exterior-only seated IJN pilot figure + simplified tub (hidden in hero cockpit view)."""
-    parts = []
-    tub = box("LegacyTub", (0.0, -0.35, 0.16), (0.56, 1.15, 0.56), col, mats["cockpit_dark"])
-    parts.append(tub)
-    torso = cylinder("LegacyPilotTorso", (0.0, -0.46, 0.48), 0.15, 0.36, col, mats["pilot_suit"], axis=(0, 0, 1), vertices=12)
-    head = cylinder("LegacyPilotHead", (0.0, -0.42, 0.74), 0.105, 0.17, col, mats["pilot_helmet"], axis=(0, 0, 1), vertices=12)
-    parts.extend([torso, head])
+    """Exterior-only simplified cockpit tub (hidden in hero cockpit view).
+
+    The sculpted IJN pilot ships in ``a6m2_pilot.glb`` (see ``build_fleet_pilots.py``).
+    """
+    parts = [
+        box("LegacyTub", (0.0, -0.35, 0.16), (0.56, 1.15, 0.56), col, mats["cockpit_dark"]),
+    ]
     for p in parts:
         ensure_box_uvs(p)
     return join_objects(parts, "CanopyFrameLegacy", col)
