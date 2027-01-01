@@ -596,6 +596,45 @@ def build_tailwheel(mats: dict[str, bpy.types.Material], col: bpy.types.Collecti
     return fork, tyre, hub, tw_ctr
 
 
+def strip_internal_cockpit_junk(fc: bpy.types.Object) -> None:
+    """Remove leftover SolidWorks internal cockpit wall & centerline mirror faces from FuselageCenter."""
+    bm = bmesh.new()
+    bm.from_mesh(fc.data)
+    bm.faces.ensure_lookup_table()
+    visited: set[int] = set()
+    del_faces: set[bmesh.types.BMFace] = set()
+    for f0 in bm.faces:
+        if f0.index in visited:
+            continue
+        comp = []
+        stack = [f0]
+        visited.add(f0.index)
+        while stack:
+            f = stack.pop()
+            comp.append(f)
+            for e in f.edges:
+                for nf in e.link_faces:
+                    if nf.index not in visited:
+                        visited.add(nf.index)
+                        stack.append(nf)
+        pts = [v.co for f in comp for v in f.verts]
+        mn = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+        mx = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+        # Disconnected SolidWorks internal cockpit side walls strictly inside outer fuselage skin
+        if max(abs(mn.x), abs(mx.x)) < 0.405 and mn.y > -0.62 and mx.y < 0.46 and mn.z > -0.35 and mx.z < 0.45:
+            del_faces.update(comp)
+    # Strictly internal SolidWorks centerline mirror-plane closing sheet at X = +0.004
+    for f in bm.faces:
+        if all(abs(v.co.x - 0.004) < 0.005 for v in f.verts):
+            del_faces.add(f)
+    if del_faces:
+        bmesh.ops.delete(bm, geom=list(del_faces), context="FACES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        bm.to_mesh(fc.data)
+        fc.data.update()
+    bm.free()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--src", default=DEFAULT_SRC_GLB)
@@ -802,6 +841,7 @@ def main() -> None:
         f_mid_aft, Vector((0, FUSE_CUT_AFT_Y, 0)), Vector((0, 1, 0)),
         "FuselageCenter", "FuselageRear", col_ext,
     )
+    strip_internal_cockpit_junk(f_center)
 
     rotor_obj = named["Rotor_Rotor_0"]
     decimate(rotor_obj, 0.25)
@@ -958,8 +998,18 @@ def main() -> None:
     ci_root = empty_node("CockpitInterior", (0.0, -0.35, 0.40), col_cock)
     empty_node("CockpitStatic", (0.0, -0.35, 0.40), col_cock, parent=ci_root)
     build_exterior_cockpit_legacy(mats, col_ext)
-    add_fallback_floor(col_cock, mats, center=(0.0, -0.35, -0.05), size=(0.48, 1.05, 0.03))
+    fb_floor = add_fallback_floor(col_cock, mats, center=(0.0, -0.35, -0.05), size=(0.48, 1.05, 0.03))
     add_needle_stubs(col_cock, mats, origin=(0.0, 0.16, 0.48))
+    # Parent legacy FallbackFloor & Needle* stubs cleanly under CockpitInterior so hero cockpit hides them
+    ci_loc = ci_root.location.copy()
+    for stub in (fb_floor, *(bpy.data.objects.get(n) for n in (
+        "NeedleAirspeed", "NeedleAltimeter", "NeedleCoolant",
+        "NeedleFuel", "NeedleManifold", "NeedleOil", "NeedleRpm",
+    ))):
+        if stub is not None and stub.parent is None:
+            wpos = stub.matrix_world.translation.copy()
+            stub.parent = ci_root
+            stub.location = wpos - ci_loc
     empty_node("DamageSmokeAnchor", (0.0, 1.75, 0.06), col_ext)
 
     if col_tmp is not None:

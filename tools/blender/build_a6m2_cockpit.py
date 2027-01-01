@@ -763,13 +763,20 @@ def build_tub_and_controls(c: "A6m2ShowcaseCockpit", ext: dict) -> None:
 
     def tub_half_ring(y: float) -> list[tuple[float, float, float]]:
         sx_sill, sz_sill = canopy_sill_point(y, canopy_bvh, fuse_bvh)
-        z_levels = [-0.14, -0.02, 0.10, 0.22, 0.34, min(0.41, sz_sill - 0.025), sz_sill - 0.005]
+        z_levels = [-0.14, -0.02, 0.10, 0.22, 0.34, min(0.41, sz_sill - 0.025), sz_sill - 0.004]
         inset = 0.018 if (y < -1.60 or y > 0.62) else 0.014
         pts = [_clamp_inside_hull(0.0, y, -0.150, hull_bvh, margin=0.024)]
-        for z in z_levels:
+        for zi, z in enumerate(z_levels):
             ox = fuselage_outer_x(y, z, fuse_bvh)
-            x = max(0.06, min(ox, sx_sill + 0.09) - inset)
-            pts.append(_clamp_inside_hull(x, y, z, hull_bvh, margin=inset))
+            if zi == len(z_levels) - 1:
+                # Top rim meets the canopy sill rail directly (no detached floating sill ledge!)
+                x = max(0.06, min(ox - inset, sx_sill - 0.004))
+            elif zi == len(z_levels) - 2:
+                x = max(0.06, min(ox - inset, sx_sill + 0.012))
+            else:
+                # Smooth stressed-skin sidewall tightly backing port/starboard equipment
+                x = max(0.06, min(ox - inset, sx_sill + 0.028))
+            pts.append(_clamp_inside_hull(x, y, z, hull_bvh, margin=0.007 if zi == len(z_levels) - 1 else inset))
         return pts
 
     rings = []
@@ -803,27 +810,44 @@ def build_tub_and_controls(c: "A6m2ShowcaseCockpit", ext: dict) -> None:
     fw_ring = rings[13]
     c.plate("Aft seat bulkhead", [(p[0] * 0.95, min(p[2] - 0.004, 0.450)) for p in fw_ring], -0.820, .012, "frame", .002)
 
-    # Forward anti-glare cowl deck sealing top of instrument panel (y=+0.335) to windscreen foot (y=+0.722)
-    cowl_ys = [0.335, 0.405, 0.480, 0.560, 0.640, 0.722]
+    # Forward anti-glare cowl deck sealing top of instrument panel (y=+0.362, flush behind the
+    # panel front face so it never crosses in front of the top-row dials) to windscreen foot (y=+0.714).
+    # Contoured tightly inside the canopy sill (zero overhanging side tabs or canopy-protruding plates)
+    # and matching the upper panel octagon (+-0.172 @ 0.606, +-0.236 @ 0.562, +-0.254 @ 0.445).
+    cowl_ys = [0.362, 0.410, 0.480, 0.555, 0.635, 0.714]
     cowl_rings = []
-    n_cx = 21
+    n_cx = 25
     for cy in cowl_ys:
         sx, sz = canopy_sill_point(cy, canopy_bvh, fuse_bvh)
-        ox_s = fuselage_outer_x(cy, sz - 0.02, fuse_bvh)
-        sx_wide = max(sx + 0.020, ox_s - 0.006)
-        t = (cy - 0.335) / (0.722 - 0.335)
-        zc = 0.618 * (1.0 - t) + 0.585 * t
+        sx_deck = max(0.18, sx - 0.006)
+        t = (cy - 0.362) / (0.714 - 0.362)
+        zc = 0.612 * (1.0 - t) + 0.584 * t
+        z_sh = 0.566 * (1.0 - t) + (sz + 0.025) * t
+        z_sill = sz - 0.010
         row = []
         for j in range(n_cx):
             u = -1.0 + 2.0 * j / (n_cx - 1)
-            x = u * sx_wide
-            if abs(u) > 0.88:
-                # Dip outer skirt edges cleanly down inside the cabin wall to seal 100% of sill slits
-                z_prof = sz - 0.045 * ((abs(u) - 0.88) / 0.12)
+            x = u * sx_deck
+            ax = abs(x)
+            if ax <= 0.172:
+                # Flat/gently crowned top clearing the main panel crown (0.606)
+                z_prof = zc - 0.006 * ((ax / 0.172) ** 2)
+            elif ax <= 0.236:
+                # Hug panel chamfer from (0.172, 0.606) to (0.236, 0.562)
+                s = (ax - 0.172) / (0.236 - 0.172)
+                z_prof = (zc - 0.006) * (1.0 - s) + z_sh * s
+            elif ax <= 0.256:
+                # Drop sharply down behind panel outer shoulder into sill level (<= 0.460)
+                s = (ax - 0.236) / (0.256 - 0.236)
+                z_prof = z_sh * (1.0 - s) + z_sill * s
             else:
-                un = u / 0.88
-                z_prof = sz + (zc - sz) * (max(0.0, 1.0 - un * un) ** 0.36)
-            row.append(_clamp_inside_hull(x, cy, z_prof, hull_bvh, margin=0.004))
+                edge_t = min(1.0, (ax - 0.256) / max(0.02, sx_deck - 0.256))
+                z_prof = z_sill - 0.018 * edge_t
+            # Clamp cleanly below exterior fuselage top skin (when present) to prevent cowl z-fighting
+            h_top, _, _, _ = fuse_bvh.ray_cast(Vector((x, cy, 1.5)), Vector((0.0, 0.0, -1.0)), 2.0)
+            if h_top is not None and h_top.z > 0.45:
+                z_prof = min(z_prof, h_top.z - 0.004)
+            row.append(_clamp_inside_hull(x, cy, z_prof, hull_bvh, margin=0.006))
         cowl_rings.append(row)
     c.skin("Forward cowl glare deck", cowl_rings, "black", thickness=0.006, smooth=True)
 
@@ -847,27 +871,21 @@ def build_tub_and_controls(c: "A6m2ShowcaseCockpit", ext: dict) -> None:
     c.disk("DF loop outer ring", (0.0, -1.16, 0.65), 0.135, 0.018, "black", 24, (0, 1, 0))
     c.disk("DF loop inner core", (0.0, -1.16, 0.65), 0.112, 0.022, "paint", 24, (0, 1, 0))
 
-    # Structural formers, stringers & sill ledges
+    # Structural formers & longitudinal stringers hugging the curved cabin shell (zero floating sill blades)
     frame_ys = (-0.80, -0.50, -0.20, +0.12, +0.44)
     for side in (-1, 1):
         sname = "Port" if side < 0 else "Starboard"
         u_nodes, m_nodes, l_nodes = [], [], []
         for ty in frame_ys:
             sb = tub_half_ring(ty)
-            l_nodes.append((side * max(0.18, abs(sb[2][0]) - 0.016), ty, sb[2][2] + 0.010))
-            m_nodes.append((side * max(0.20, abs(sb[4][0]) - 0.014), ty, sb[4][2]))
-            u_nodes.append((side * max(0.20, abs(sb[6][0]) - 0.014), ty, sb[6][2]))
+            l_nodes.append((side * max(0.18, abs(sb[2][0]) - 0.014), ty, sb[2][2] + 0.010))
+            m_nodes.append((side * max(0.20, abs(sb[4][0]) - 0.012), ty, sb[4][2]))
+            u_nodes.append((side * max(0.20, abs(sb[6][0]) - 0.010), ty, sb[6][2]))
         c.tube(f"{sname} upper longeron", u_nodes, .010, "frame", 3)
         c.tube(f"{sname} mid stringer", m_nodes, .0075, "frame", 3)
         c.tube(f"{sname} lower longeron", l_nodes, .010, "frame", 3)
         for idx in range(len(frame_ys)):
             c.rod(f"{sname} cabin former", l_nodes[idx], u_nodes[idx], .0095, "frame", 12)
-        sill_in, sill_out = [], []
-        for y in ys[0:-1:2]:
-            sx, sz = canopy_sill_point(y, canopy_bvh, fuse_bvh)
-            sill_in.append(_clamp_inside_hull(side * (sx - 0.028), y, sz - 0.005, hull_bvh, margin=0.009))
-            sill_out.append(_clamp_inside_hull(side * (sx - 0.004), y, sz - 0.002, hull_bvh, margin=0.007))
-        c.skin("Cockpit sill ledge", [sill_in, sill_out] if side > 0 else [sill_out, sill_in], "frame", thickness=0.004, smooth=False)
 
     # Ribbed aluminum cockpit floor pan (z = -0.065)
     floor_rings = []
@@ -1001,9 +1019,11 @@ def build_panel_and_sight(c: "A6m2ShowcaseCockpit") -> None:
     c.panel_plate("Main instrument panel", main_outline, panel_y, .016, "panel", "frame", .003)
     c.panel_plate("Blind-flying subpanel", [(-.134, 0.425), (.134, 0.425), (.134, 0.592), (-.134, 0.592)], panel_y - .004, .005, "blind", "frame", .002)
 
+    # Compact interior mounting gussets strictly below the canopy sill (z <= 0.430) recessed
+    # cleanly behind the lower instrument panel edges into the curved interior green cabin shell
+    # (never rising above the sill or protruding into the side windscreen glazing!).
     for side in (-1, 1):
-        c.box(f"Panel side bracket {'R' if side > 0 else 'L'}", (side * .282, panel_y + .014, 0.445), (.095, .036, .275), "frame", .003)
-        c.box(f"Panel lower skirt {'R' if side > 0 else 'L'}", (side * .265, panel_y + .016, 0.280), (.115, .028, .185), "frame", .003)
+        c.box(f"Panel mount gusset {'R' if side > 0 else 'L'}", (side * .292, panel_y + .022, 0.380), (.116, .022, .096), "frame", .003)
     c.placard_front("Type", 0.0, panel_y - .007, 0.596, 0.110, 0.025)
     c.placard_front("Weapons", 0.0, panel_y - .006, 0.342, 0.125, 0.028)
 
@@ -1172,27 +1192,36 @@ def build_greenhouse_canopy(c: "A6m2ShowcaseCockpit", ext: dict) -> None:
             )
             shadows.append(c.tube(f"{seg_name}{sfx} shadow", sh_pts, .005, "frame", 2))
 
-    # Strictly symmetric longitudinal sliding-hood side reinforcing bars (y_rear_hoop -> y_bow)
+    # Strictly symmetric longitudinal sliding-hood side reinforcing bars split cleanly at
+    # Inner HoodMid (y_rear_hoop -> y_hood_mid -> y_bow) so every span is kink-free and hugs
+    # the curved glazing tightly within section-depth allowance.
     hbar_prof = [(-0.006, 0.0), (0.006, 0.0), (0.006, 0.009), (-0.006, 0.009)]
-    pts_left = []
-    for k in range(13):
-        t = k / 12.0
-        yh = y_rear_hoop + (y_bow - y_rear_hoop) * t
-        zh = 0.725 - 0.015 * t
-        h = hood_bvh.ray_cast(Vector((-0.9, yh, zh)), Vector((1.0, 0.0, 0.0)), 1.0)[0]
-        if h is not None:
-            inw = Vector((0.88, 0.0, -0.25)).normalized()
-            pts_left.append(tuple(Vector((-abs(h.x), yh, zh)) + inw * 0.003))
-    if len(pts_left) >= 3:
-        pts_left[0] = min(rear_bow, key=lambda p: (Vector(p) - Vector(pts_left[0])).length)
-        pts_left[-1] = min(wind_bow, key=lambda p: (Vector(p) - Vector(pts_left[-1])).length)
-        pts_right = [(-p[0], p[1], p[2]) for p in pts_left]
-        for side, sfx, pts_h in ((-1, "L", pts_left), (+1, "R", pts_right)):
-            c.swept_section(
-                f"Inner HoodShoulderBar{sfx}", pts_h, hbar_prof,
-                lambda _p, s=side: Vector((-s * 0.88, 0.0, -0.25)).normalized(),
-                "frame", split_deg=26.0, flange_mat="flange", flange_edges=(1, 2),
-            )
+    mid_bow = bows["Inner HoodMid"][0]
+    p_aft = min((p for p in rear_bow if p[0] < -0.05), key=lambda p: abs(p[2] - 0.725))
+    p_mid = min((p for p in mid_bow if p[0] < -0.05), key=lambda p: abs(p[2] - 0.720))
+    p_fwd = min((p for p in wind_bow if p[0] < -0.05), key=lambda p: abs(p[2] - 0.712))
+    for seg_tag, y0, y1, pa, pb in (
+        ("HoodShoulderAft", y_rear_hoop, y_hood_mid, p_aft, p_mid),
+        ("HoodShoulderFwd", y_hood_mid, y_bow, p_mid, p_fwd),
+    ):
+        pts_left = [pa]
+        for k in range(1, 7):
+            t = k / 7.0
+            yh = y0 + (y1 - y0) * t
+            zh = pa[2] * (1.0 - t) + pb[2] * t
+            h = hood_bvh.ray_cast(Vector((-0.9, yh, zh)), Vector((1.0, 0.0, 0.0)), 1.0)[0]
+            if h is not None:
+                inw = Vector((0.88, 0.0, -0.25)).normalized()
+                pts_left.append(tuple(Vector((-abs(h.x), yh, zh)) + inw * 0.003))
+        pts_left.append(pb)
+        if len(pts_left) >= 3:
+            pts_right = [(-p[0], p[1], p[2]) for p in pts_left]
+            for side, sfx, pts_h in ((-1, "L", pts_left), (+1, "R", pts_right)):
+                c.swept_section(
+                    f"Inner {seg_tag}{sfx}", pts_h, hbar_prof,
+                    lambda _p, s=side: Vector((-s * 0.88, 0.0, -0.25)).normalized(),
+                    "frame", split_deg=26.0, flange_mat="flange", flange_edges=(1, 2),
+                )
 
     c.live.append(join_cockpit_meshes("CabinShadowCanopy", shadows, c.group))
 
