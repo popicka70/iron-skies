@@ -898,12 +898,15 @@ public partial class Main : Node3D
             PublishCombatTarget(bomber.Target, bomber.Sim.State, bomber.Globe);
         }
 
+        int enemyIndex = 0;
         foreach (Enemy enemy in _enemies)
         {
-            if (_globe)
+            if (_globe && (!enemy.WeatherInitialized || ((_tick + enemyIndex) % 24) == 0))
             {
                 ApplyWeather(enemy.Sim, enemy.Globe);
+                enemy.WeatherInitialized = true;
             }
+            enemyIndex++;
 
             enemy.Sim.Damage.SetComponents(
                 enemy.Target.EngineDamage,
@@ -958,9 +961,10 @@ public partial class Main : Node3D
 
         foreach (Bomber bomber in _bombers)
         {
-            if (_globe)
+            if (_globe && (!bomber.WeatherInitialized || ((_tick + bomberIndex) % 24) == 0))
             {
                 ApplyWeather(bomber.Sim, bomber.Globe);
+                bomber.WeatherInitialized = true;
             }
 
             bomber.Sim.Damage.SetComponents(
@@ -986,12 +990,15 @@ public partial class Main : Node3D
             bomberIndex++;
         }
 
+        int wingmanIndex = 0;
         foreach (Wingman wingman in _wingmen)
         {
-            if (_globe)
+            if (_globe && (!wingman.WeatherInitialized || ((_tick + wingmanIndex) % 24) == 0))
             {
                 ApplyWeather(wingman.Sim, wingman.Globe);
+                wingman.WeatherInitialized = true;
             }
+            wingmanIndex++;
 
             SyncWingmanDamageInputs(wingman);
             Controls wingControls;

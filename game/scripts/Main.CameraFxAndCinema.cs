@@ -259,12 +259,38 @@ public partial class Main : Node3D
         return Math.Max(groundH, mapH);
     }
 
-    private CinemaTargetInput ResolveTrackCinemaTarget(Vec3 playerPos)
+    private void ResetTrackCinemaTargetHysteresis()
     {
-        // Priority 1: Active bomber formation (formation centroid near the closest alive bomber).
+        _trackHeldKind = CinemaTargetKind.None;
+        _trackHeldBomber = null;
+        _trackHeldEnemy = null;
+        _trackHeldStrike = null;
+        _trackCandKind = CinemaTargetKind.None;
+        _trackCandBomber = null;
+        _trackCandEnemy = null;
+        _trackCandStrike = null;
+        _trackCandHoldSec = 0.0;
+    }
+
+    private void ClearTrackCandidate()
+    {
+        _trackCandKind = CinemaTargetKind.None;
+        _trackCandBomber = null;
+        _trackCandEnemy = null;
+        _trackCandStrike = null;
+        _trackCandHoldSec = 0.0;
+    }
+
+    private CinemaTargetInput ResolveTrackCinemaTarget(Vec3 playerPos, double deltaSeconds)
+    {
+        // Priority 1: Active bomber formation (formation centroid near the selected alive bomber).
+        Bomber? nearestBomber = null;
         double nearestBomberDistSq = double.PositiveInfinity;
         Vec3 nearestBomberPos = Vec3.Zero;
-        bool hasBomber = false;
+        double heldBomberDistSq = double.PositiveInfinity;
+        Vec3 heldBomberPos = Vec3.Zero;
+        bool heldBomberAlive = false;
+
         for (int i = 0; i < _bombers.Count; i++)
         {
             Bomber b = _bombers[i];
@@ -279,12 +305,55 @@ public partial class Main : Node3D
             {
                 nearestBomberDistSq = dSq;
                 nearestBomberPos = bp;
-                hasBomber = true;
+                nearestBomber = b;
+            }
+
+            if (_trackHeldKind == CinemaTargetKind.BomberFormation && ReferenceEquals(b, _trackHeldBomber))
+            {
+                heldBomberAlive = true;
+                heldBomberDistSq = dSq;
+                heldBomberPos = bp;
             }
         }
 
-        if (hasBomber)
+        if (nearestBomber is not null)
         {
+            Bomber selectedBomber = nearestBomber;
+            Vec3 selectedPos = nearestBomberPos;
+            if (heldBomberAlive && !ReferenceEquals(nearestBomber, _trackHeldBomber))
+            {
+                bool sameCand = _trackCandKind == CinemaTargetKind.BomberFormation
+                    && ReferenceEquals(_trackCandBomber, nearestBomber);
+                bool switchNow = CameraCinemaModel.UpdateTargetSwitchHysteresis(
+                    sameCand,
+                    DeterministicMath.Sqrt(nearestBomberDistSq),
+                    DeterministicMath.Sqrt(heldBomberDistSq),
+                    deltaSeconds,
+                    ref _trackCandHoldSec);
+                if (!switchNow)
+                {
+                    _trackCandKind = CinemaTargetKind.BomberFormation;
+                    _trackCandBomber = nearestBomber;
+                    _trackCandEnemy = null;
+                    _trackCandStrike = null;
+                    selectedBomber = _trackHeldBomber!;
+                    selectedPos = heldBomberPos;
+                }
+                else
+                {
+                    ClearTrackCandidate();
+                }
+            }
+            else
+            {
+                ClearTrackCandidate();
+            }
+
+            _trackHeldKind = CinemaTargetKind.BomberFormation;
+            _trackHeldBomber = selectedBomber;
+            _trackHeldEnemy = null;
+            _trackHeldStrike = null;
+
             const double clusterRadiusSq = 1500.0 * 1500.0;
             Vec3 sum = Vec3.Zero;
             int count = 0;
@@ -297,21 +366,25 @@ public partial class Main : Node3D
                 }
 
                 Vec3 bp = RenderTimePosition(b.Sim);
-                if ((bp - nearestBomberPos).LengthSquared <= clusterRadiusSq)
+                if ((bp - selectedPos).LengthSquared <= clusterRadiusSq)
                 {
                     sum += bp;
                     count++;
                 }
             }
 
-            Vec3 centroid = count > 0 ? sum / count : nearestBomberPos;
+            Vec3 centroid = count > 0 ? sum / count : selectedPos;
             return new CinemaTargetInput(true, centroid, CinemaTargetKind.BomberFormation);
         }
 
-        // Priority 2: Nearest active enemy bandit.
+        // Priority 2: Nearest active enemy bandit (with 0.72x distance / 0.5 s hysteresis).
+        Enemy? nearestEnemy = null;
         double nearestEnemyDistSq = double.PositiveInfinity;
         Vec3 nearestEnemyPos = Vec3.Zero;
-        bool hasEnemy = false;
+        double heldEnemyDistSq = double.PositiveInfinity;
+        Vec3 heldEnemyPos = Vec3.Zero;
+        bool heldEnemyAlive = false;
+
         for (int i = 0; i < _enemies.Count; i++)
         {
             Enemy e = _enemies[i];
@@ -326,19 +399,65 @@ public partial class Main : Node3D
             {
                 nearestEnemyDistSq = dSq;
                 nearestEnemyPos = ep;
-                hasEnemy = true;
+                nearestEnemy = e;
+            }
+
+            if (_trackHeldKind == CinemaTargetKind.EnemyBandit && ReferenceEquals(e, _trackHeldEnemy))
+            {
+                heldEnemyAlive = true;
+                heldEnemyDistSq = dSq;
+                heldEnemyPos = ep;
             }
         }
 
-        if (hasEnemy)
+        if (nearestEnemy is not null)
         {
-            return new CinemaTargetInput(true, nearestEnemyPos, CinemaTargetKind.EnemyBandit);
+            Enemy selectedEnemy = nearestEnemy;
+            Vec3 selectedPos = nearestEnemyPos;
+            if (heldEnemyAlive && !ReferenceEquals(nearestEnemy, _trackHeldEnemy))
+            {
+                bool sameCand = _trackCandKind == CinemaTargetKind.EnemyBandit
+                    && ReferenceEquals(_trackCandEnemy, nearestEnemy);
+                bool switchNow = CameraCinemaModel.UpdateTargetSwitchHysteresis(
+                    sameCand,
+                    DeterministicMath.Sqrt(nearestEnemyDistSq),
+                    DeterministicMath.Sqrt(heldEnemyDistSq),
+                    deltaSeconds,
+                    ref _trackCandHoldSec);
+                if (!switchNow)
+                {
+                    _trackCandKind = CinemaTargetKind.EnemyBandit;
+                    _trackCandBomber = null;
+                    _trackCandEnemy = nearestEnemy;
+                    _trackCandStrike = null;
+                    selectedEnemy = _trackHeldEnemy!;
+                    selectedPos = heldEnemyPos;
+                }
+                else
+                {
+                    ClearTrackCandidate();
+                }
+            }
+            else
+            {
+                ClearTrackCandidate();
+            }
+
+            _trackHeldKind = CinemaTargetKind.EnemyBandit;
+            _trackHeldBomber = null;
+            _trackHeldEnemy = selectedEnemy;
+            _trackHeldStrike = null;
+            return new CinemaTargetInput(true, selectedPos, CinemaTargetKind.EnemyBandit);
         }
 
-        // Priority 3: Nearest active strike target.
+        // Priority 3: Nearest active strike target (with 0.72x distance / 0.5 s hysteresis).
+        DamageTarget? nearestStrike = null;
         double nearestStrikeDistSq = double.PositiveInfinity;
         Vec3 nearestStrikePos = Vec3.Zero;
-        bool hasStrike = false;
+        double heldStrikeDistSq = double.PositiveInfinity;
+        Vec3 heldStrikePos = Vec3.Zero;
+        bool heldStrikeAlive = false;
+
         for (int i = 0; i < _missionTargets.Count; i++)
         {
             DamageTarget t = _missionTargets[i];
@@ -353,15 +472,58 @@ public partial class Main : Node3D
             {
                 nearestStrikeDistSq = dSq;
                 nearestStrikePos = tp;
-                hasStrike = true;
+                nearestStrike = t;
+            }
+
+            if (_trackHeldKind == CinemaTargetKind.StrikeTarget && ReferenceEquals(t, _trackHeldStrike))
+            {
+                heldStrikeAlive = true;
+                heldStrikeDistSq = dSq;
+                heldStrikePos = tp;
             }
         }
 
-        if (hasStrike)
+        if (nearestStrike is not null)
         {
-            return new CinemaTargetInput(true, nearestStrikePos, CinemaTargetKind.StrikeTarget);
+            DamageTarget selectedStrike = nearestStrike;
+            Vec3 selectedPos = nearestStrikePos;
+            if (heldStrikeAlive && !ReferenceEquals(nearestStrike, _trackHeldStrike))
+            {
+                bool sameCand = _trackCandKind == CinemaTargetKind.StrikeTarget
+                    && ReferenceEquals(_trackCandStrike, nearestStrike);
+                bool switchNow = CameraCinemaModel.UpdateTargetSwitchHysteresis(
+                    sameCand,
+                    DeterministicMath.Sqrt(nearestStrikeDistSq),
+                    DeterministicMath.Sqrt(heldStrikeDistSq),
+                    deltaSeconds,
+                    ref _trackCandHoldSec);
+                if (!switchNow)
+                {
+                    _trackCandKind = CinemaTargetKind.StrikeTarget;
+                    _trackCandBomber = null;
+                    _trackCandEnemy = null;
+                    _trackCandStrike = nearestStrike;
+                    selectedStrike = _trackHeldStrike!;
+                    selectedPos = heldStrikePos;
+                }
+                else
+                {
+                    ClearTrackCandidate();
+                }
+            }
+            else
+            {
+                ClearTrackCandidate();
+            }
+
+            _trackHeldKind = CinemaTargetKind.StrikeTarget;
+            _trackHeldBomber = null;
+            _trackHeldEnemy = null;
+            _trackHeldStrike = selectedStrike;
+            return new CinemaTargetInput(true, selectedPos, CinemaTargetKind.StrikeTarget);
         }
 
+        ResetTrackCinemaTargetHysteresis();
         return CinemaTargetInput.None;
     }
 

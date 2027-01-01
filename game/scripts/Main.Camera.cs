@@ -92,6 +92,7 @@ public partial class Main : Node3D
         _flybyDistance = 28.0f;
         _flybyFovOffsetDeg = 0.0f;
         _trackState.Reset();
+        ResetTrackCinemaTargetHysteresis();
         _bombardierLookYawRad = 0.0;
         _bombardierLookPitchRad = 0.0;
         _observerLookYawRad = 0.0;
@@ -644,7 +645,7 @@ public partial class Main : Node3D
                 UpEnu: -_viewOrientation.Rotate(Vec3.UnitZ),
                 GroundHeightM: SampleCinemaGroundHeight(acPos.X, acPos.Y));
             TrackConfig trkCfg = TrackConfig.Default;
-            CinemaTargetInput targetInput = ResolveTrackCinemaTarget(acPos);
+            CinemaTargetInput targetInput = ResolveTrackCinemaTarget(acPos, delta);
             (double camE, double camN) = CameraCinemaModel.PredictTrackCameraHorizontal(
                 in _trackState, in acInput, in targetInput, delta, in trkCfg);
             double camGroundH = SampleCinemaGroundHeight(camE, camN);

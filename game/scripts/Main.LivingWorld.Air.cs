@@ -404,6 +404,11 @@ public partial class Main : Node3D
     /// Steps all active Tier-0 ambient AI aircraft on the exact 240 Hz 6-DOF
     /// <see cref="AircraftSimulator"/> + <see cref="AirTrafficPilot"/> loop. Zero allocations.
     /// </summary>
+    private double _airPlayerGroundCacheZ;
+    private double _airPlayerGroundCacheE = double.NaN;
+    private double _airPlayerGroundCacheN = double.NaN;
+    private int _airPlayerGroundCacheTick = -1000;
+
     internal void StepLivingWorldAirFixedTick()
     {
         if (!_livingWorldEnabled || _airActiveSlotCount == 0 || _sim is null)
@@ -418,7 +423,16 @@ public partial class Main : Node3D
         }
 
         Vec3 playerLocal = ResolveLivingWorldPlayerFocusLocal();
-        double playerAgl = playerLocal.Z - _ground.HeightAt(playerLocal.X, playerLocal.Y);
+        double pdx = playerLocal.X - _airPlayerGroundCacheE;
+        double pdy = playerLocal.Y - _airPlayerGroundCacheN;
+        if (_tick - _airPlayerGroundCacheTick >= 24 || double.IsNaN(_airPlayerGroundCacheE) || pdx * pdx + pdy * pdy > 100.0)
+        {
+            _airPlayerGroundCacheZ = _ground.HeightAt(playerLocal.X, playerLocal.Y);
+            _airPlayerGroundCacheE = playerLocal.X;
+            _airPlayerGroundCacheN = playerLocal.Y;
+            _airPlayerGroundCacheTick = _tick;
+        }
+        double playerAgl = playerLocal.Z - _airPlayerGroundCacheZ;
         double nowSec = _airTrafficPlanner.SimTimeSeconds;
 
         for (int i = 0; i < _airTrafficSlots.Length; i++)

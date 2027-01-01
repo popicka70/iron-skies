@@ -207,10 +207,19 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
         destination.AngularVelocityBody = source.AngularVelocityBody;
     }
 
+    private bool _hasStepOriginContact;
+    private GroundContact _cachedStepOriginContact;
+    private double _cachedOriginClearanceM;
+    private double _publishedGridEast;
+    private double _publishedGridNorth;
+    private double _publishedGridScale = 1.0;
+    private bool _hasPublishedGrid;
+
     internal void Step(AircraftSimulator sim, Controls controls, double dt)
     {
         double flatAtmosphereAltitude = sim.State.Position.Z;
         _integrationFrame = _gridFrame with { Origin = _position };
+        _hasStepOriginContact = false;
         Reanchors++;
         Vec3 localVelocity = _integrationFrame.ToLocalVector(_velocity);
         MaxRebaseError = Math.Max(MaxRebaseError,
@@ -248,6 +257,7 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
         Vec3 trackPoint = ToEcef(_geodetic with { Height = 0 });
         GroundTrackMetres += (trackPoint - _trackPoint).Length;
         _trackPoint = trackPoint;
+        _hasStepOriginContact = false;
         Publish(sim.State);
     }
 
@@ -258,7 +268,11 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
         _gridFrame = Tangent(_geodetic, grid.Convergence);
         _integrationFrame = _gridFrame with { Origin = _position };
         PositionMsl = _geodetic with { Height = _datum.OrthometricHeight(_geodetic) };
-        state.Position = new Vec3(grid.East - _origin.Easting, grid.North - _origin.Northing,
+        _publishedGridEast = grid.East - _origin.Easting;
+        _publishedGridNorth = grid.North - _origin.Northing;
+        _publishedGridScale = grid.Scale;
+        _hasPublishedGrid = true;
+        state.Position = new Vec3(_publishedGridEast, _publishedGridNorth,
             PositionMsl.Height);
         state.VelocityEnu = _gridFrame.ToLocalVector(_velocity);
         state.Orientation = AttitudeIn(_gridFrame);
@@ -295,10 +309,57 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
 
     public GroundContact ContactAt(Vec3 point)
     {
-        GroundContact contact = _diagnostics.FlatContact
-            ? FlatContactAt(point)
-            : _ground.AtEcef(_integrationFrame.ToEcef(point));
-        return new(_integrationFrame.ToLocal(contact.Point), _integrationFrame.ToLocalVector(contact.Normal));
+        if (!_diagnostics.FlatContact && _hasStepOriginContact)
+        {
+            if (point == Vec3.Zero || (_cachedOriginClearanceM > 80.0 && point.LengthSquared < 25.0))
+                return _cachedStepOriginContact;
+        }
+        else if (point == Vec3.Zero && _hasStepOriginContact)
+        {
+            return _cachedStepOriginContact;
+        }
+
+        GroundContact local;
+        if (_diagnostics.FlatContact)
+        {
+            GroundContact contact = FlatContactAt(point);
+            local = new(_integrationFrame.ToLocal(contact.Point), _integrationFrame.ToLocalVector(contact.Normal));
+            if (point == Vec3.Zero)
+            {
+                _cachedStepOriginContact = local;
+                _cachedOriginClearanceM = double.NaN;
+                _hasStepOriginContact = true;
+            }
+            return local;
+        }
+
+        double clearance = double.NaN;
+        GroundContact contactEcef;
+        bool usePrecomputed = _hasPublishedGrid && point.LengthSquared <= 400.0;
+        if (usePrecomputed)
+        {
+            double invR = 1.0 / (A + _geodetic.Height);
+            double horizScale = _publishedGridScale * (1.0 - point.Z * invR);
+            double localEast = _publishedGridEast + point.X * horizScale;
+            double localNorth = _publishedGridNorth + point.Y * horizScale;
+            double localAltMsl = PositionMsl.Height + point.Z
+                + (point.X * point.X + point.Y * point.Y) * 0.5 * invR;
+            contactEcef = _ground.AtPrecomputed(_geodetic, localEast, localNorth, localAltMsl, out clearance);
+        }
+        else
+        {
+            contactEcef = _ground.AtEcef(_integrationFrame.ToEcef(point));
+        }
+
+        if (point == Vec3.Zero && _hasPublishedGrid)
+        {
+            local = new(_integrationFrame.ToLocal(contactEcef.Point), _integrationFrame.ToLocalVector(contactEcef.Normal));
+            _cachedStepOriginContact = local;
+            _cachedOriginClearanceM = clearance;
+            _hasStepOriginContact = true;
+            return local;
+        }
+        return new(_integrationFrame.ToLocal(contactEcef.Point), _integrationFrame.ToLocalVector(contactEcef.Normal));
     }
 
     /// <summary>Surface material under an integration-frame point, looked up in the source grid.</summary>

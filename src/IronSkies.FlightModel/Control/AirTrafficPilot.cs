@@ -51,6 +51,14 @@ public sealed partial class AirTrafficPilot
     private double _crossTrackIntegral;
     private double _vacateTargetAlongM;
     private bool _vacateTargetSet;
+    private double _cachedGroundZ;
+    private double _cachedGroundE = double.NaN;
+    private double _cachedGroundN = double.NaN;
+    private int _groundCacheAge;
+    private double _cachedLookGroundZ;
+    private double _cachedLookE = double.NaN;
+    private double _cachedLookN = double.NaN;
+    private int _lookCacheAge;
 
     public AirTrafficPilot(AircraftDefinition definition)
     {
@@ -99,6 +107,12 @@ public sealed partial class AirTrafficPilot
         _crossTrackIntegral = 0.0;
         _vacateTargetAlongM = 0.0;
         _vacateTargetSet = false;
+        _cachedGroundE = double.NaN;
+        _cachedGroundN = double.NaN;
+        _groundCacheAge = 0;
+        _cachedLookE = double.NaN;
+        _cachedLookN = double.NaN;
+        _lookCacheAge = 0;
         MaxTakeoffCenterlineErrorM = 0.0;
         LastTouchdownSinkRateMs = 0.0;
         HasTouchedDown = false;
@@ -141,7 +155,21 @@ public sealed partial class AirTrafficPilot
         double bank = DeterministicMath.Atan2(-right.Z, up.Z);
         double horizSpeed = DeterministicMath.Sqrt(vel.X * vel.X + vel.Y * vel.Y);
         double airspeed = telemetry.SpeedMs;
-        double groundZ = ground.HeightAt(pos.X, pos.Y);
+        double gdx = pos.X - _cachedGroundE;
+        double gdy = pos.Y - _cachedGroundN;
+        bool nearSurface = double.IsNaN(_cachedGroundE) || (pos.Z - _cachedGroundZ) < 60.0;
+        if (nearSurface || _groundCacheAge >= 24 || gdx * gdx + gdy * gdy > 256.0)
+        {
+            _cachedGroundZ = ground.HeightAt(pos.X, pos.Y);
+            _cachedGroundE = pos.X;
+            _cachedGroundN = pos.Y;
+            _groundCacheAge = 0;
+        }
+        else
+        {
+            _groundCacheAge++;
+        }
+        double groundZ = _cachedGroundZ;
         double agl = pos.Z - groundZ;
         double wheelAgl = agl - _gearHeightM;
 
@@ -490,9 +518,20 @@ public sealed partial class AirTrafficPilot
         double lookDist = DeterministicMath.Max(800.0, airspeed * 10.0);
         double lookE = pos.X + DeterministicMath.Sin(heading) * lookDist;
         double lookN = pos.Y + DeterministicMath.Cos(heading) * lookDist;
-        double terrainFloor = DeterministicMath.Max(
-            ground.HeightAt(pos.X, pos.Y),
-            ground.HeightAt(lookE, lookN)) + 150.0;
+        double ldx = lookE - _cachedLookE;
+        double ldy = lookN - _cachedLookN;
+        if (double.IsNaN(_cachedLookE) || _lookCacheAge >= 24 || ldx * ldx + ldy * ldy > 400.0)
+        {
+            _cachedLookGroundZ = ground.HeightAt(lookE, lookN);
+            _cachedLookE = lookE;
+            _cachedLookN = lookN;
+            _lookCacheAge = 0;
+        }
+        else
+        {
+            _lookCacheAge++;
+        }
+        double terrainFloor = DeterministicMath.Max(_cachedGroundZ, _cachedLookGroundZ) + 150.0;
 
         double targetAlt;
         double targetSpeed;

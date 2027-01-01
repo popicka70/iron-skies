@@ -138,6 +138,8 @@ public struct TrackState
     public Vec3 SmoothedAxisEnu;
     public Vec3 SmoothedCamOffsetEnu;
     public Vec3 SmoothedLookOffsetEnu;
+    public Vec3 SmoothedLookDirEnu;
+    public bool HasSmoothedLookDir;
     public double CurrentFovDegrees;
     public double SideSign;
 
@@ -147,6 +149,8 @@ public struct TrackState
         SmoothedAxisEnu = Vec3.UnitY;
         SmoothedCamOffsetEnu = Vec3.Zero;
         SmoothedLookOffsetEnu = Vec3.Zero;
+        SmoothedLookDirEnu = Vec3.UnitY;
+        HasSmoothedLookDir = false;
         CurrentFovDegrees = TrackConfig.Default.TargetFovDegrees;
         SideSign = 1.0;
     }
@@ -190,6 +194,61 @@ public static class CameraCinemaModel
     private const double MinHorizontalSpeedMs = 5.0;
     private const double MinTargetDistanceSq = 16.0;
     private const double VerticalDotGuard = 0.96;
+
+    /// <summary>Maximum angular slew rate of the Target Track framing axis (rad/s).</summary>
+    public const double MaxTrackAxisAngularRateRadS = 1.6;
+
+    /// <summary>Maximum angular slew rate of the Target Track camera look ray (rad/s).</summary>
+    public const double MaxTrackLookAngularRateRadS = 2.2;
+
+    /// <summary>Shared look-ray length (m) in both target and solo Track modes to prevent toggle jumps.</summary>
+    public const double TrackLookRayLengthM = 200.0;
+
+    /// <summary>Target distance (m) below which axis rotation begins damping to prevent close-pass whip.</summary>
+    public const double TrackCloseOvershootRadiusM = 55.0;
+
+    /// <summary>Target distance (m) below which axis rotation holds steady during a close overshoot.</summary>
+    public const double TrackCloseOvershootHoldRadiusM = 12.0;
+
+    /// <summary>Hysteresis distance ratio: a rival target must be closer than 0.72x the current target.</summary>
+    public const double TrackTargetSwitchDistanceRatio = 0.72;
+
+    /// <summary>Continuous time (s) a closer rival must beat the 0.72x threshold before switching.</summary>
+    public const double TrackTargetSwitchHoldSeconds = 0.5;
+
+    /// <summary>
+    /// Evaluates distance-ratio + dwell-time hysteresis for Target Track switching.
+    /// Zero-allocation and deterministic.
+    /// </summary>
+    public static bool UpdateTargetSwitchHysteresis(
+        bool sameCandidateAsPending,
+        double candidateDistanceM,
+        double currentDistanceM,
+        double deltaSeconds,
+        ref double holdTimerSeconds)
+    {
+        if (!double.IsFinite(candidateDistanceM) || !double.IsFinite(currentDistanceM) || currentDistanceM <= 1e-6)
+        {
+            holdTimerSeconds = 0.0;
+            return true;
+        }
+
+        if (candidateDistanceM >= currentDistanceM * TrackTargetSwitchDistanceRatio)
+        {
+            holdTimerSeconds = 0.0;
+            return false;
+        }
+
+        double dt = SanitizeNonNegative(deltaSeconds, 0.0);
+        holdTimerSeconds = sameCandidateAsPending ? holdTimerSeconds + dt : dt;
+        if (holdTimerSeconds >= TrackTargetSwitchHoldSeconds)
+        {
+            holdTimerSeconds = 0.0;
+            return true;
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Returns true if the Fly-By camera has no valid anchor, the aircraft has passed
@@ -408,7 +467,9 @@ public static class CameraCinemaModel
 
         bool hasTarget = target.HasTarget && IsFiniteVec(target.PositionEnu);
         Vec3 toTargetVec = hasTarget ? target.PositionEnu - pos : Vec3.Zero;
-        if (hasTarget && toTargetVec.LengthSquared < MinTargetDistanceSq)
+        double targetDistSq = hasTarget ? toTargetVec.LengthSquared : 0.0;
+        double targetDist = hasTarget ? DeterministicMath.Sqrt(targetDistSq) : double.PositiveInfinity;
+        if (hasTarget && targetDistSq < MinTargetDistanceSq)
         {
             hasTarget = false;
         }
@@ -444,8 +505,18 @@ public static class CameraCinemaModel
         else
         {
             double axisAlpha = SmoothAlpha(dt, config.AxisSmoothingTauSeconds);
-            Vec3 blended = LerpVec(state.SmoothedAxisEnu, desiredAxis, axisAlpha);
-            state.SmoothedAxisEnu = NormalizeOrFallback(blended, desiredAxis);
+            double maxAxisStep = MaxTrackAxisAngularRateRadS * dt;
+            if (hasTarget && targetDist < TrackCloseOvershootRadiusM)
+            {
+                double span = TrackCloseOvershootRadiusM - TrackCloseOvershootHoldRadiusM;
+                double tClose = Clamp((targetDist - TrackCloseOvershootHoldRadiusM) / span, 0.0, 1.0);
+                double damping = tClose * tClose;
+                axisAlpha *= damping;
+                maxAxisStep *= damping;
+            }
+
+            state.SmoothedAxisEnu = RotateTowardUnitVector(
+                state.SmoothedAxisEnu, desiredAxis, axisAlpha, maxAxisStep);
         }
 
         Vec3 axis = state.SmoothedAxisEnu;
@@ -509,32 +580,36 @@ public static class CameraCinemaModel
             }
         }
 
-        Vec3 desiredLookOffset;
+        Vec3 desiredLookDir;
         if (hasTarget)
         {
             double blend = Clamp(SanitizeDouble(config.TargetLookBlend, 0.42), 0.0, 0.85);
             Vec3 toPlayer = NormalizeOrFallback(pos - camPosEnu, axis);
             Vec3 toTarget = NormalizeOrFallback(target.PositionEnu - camPosEnu, axis);
-            Vec3 lookDir = NormalizeOrFallback(
+            desiredLookDir = NormalizeOrFallback(
                 toPlayer * (1.0 - blend) + toTarget * blend,
                 toPlayer);
-            desiredLookOffset = (camPosEnu - pos) + lookDir * 200.0;
         }
         else
         {
             double lookAhead = Clamp(SanitizeDouble(config.SoloLookAheadM, 8.0), 0.0, 120.0);
-            desiredLookOffset = axis * lookAhead;
+            desiredLookDir = NormalizeOrFallback((pos + axis * lookAhead) - camPosEnu, axis);
         }
 
-        if (firstInit)
+        if (firstInit || !state.HasSmoothedLookDir || !IsFiniteVec(state.SmoothedLookDirEnu))
         {
-            state.SmoothedLookOffsetEnu = desiredLookOffset;
+            state.SmoothedLookDirEnu = desiredLookDir;
+            state.HasSmoothedLookDir = true;
         }
         else
         {
             double lookAlpha = SmoothAlpha(dt, config.LookSmoothingTauSeconds);
-            state.SmoothedLookOffsetEnu = LerpVec(state.SmoothedLookOffsetEnu, desiredLookOffset, lookAlpha);
+            double maxLookStep = MaxTrackLookAngularRateRadS * dt;
+            state.SmoothedLookDirEnu = RotateTowardUnitVector(
+                state.SmoothedLookDirEnu, desiredLookDir, lookAlpha, maxLookStep);
         }
+
+        state.SmoothedLookOffsetEnu = (camPosEnu - pos) + state.SmoothedLookDirEnu * TrackLookRayLengthM;
 
         double targetFov = Clamp(SanitizeDouble(config.TargetFovDegrees, 54.0), 30.0, 85.0);
         double soloFov = Clamp(SanitizeDouble(config.SoloFovDegrees, 58.0), 30.0, 85.0);
@@ -927,6 +1002,60 @@ public static class CameraCinemaModel
 
     private static Vec3 LerpVec(Vec3 a, Vec3 b, double t) =>
         new(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.Z + (b.Z - a.Z) * t);
+
+    /// <summary>
+    /// Rotates unit vector <paramref name="current"/> toward <paramref name="desired"/> along a
+    /// great circle by <c>min(angle * alpha, maxAngleRad)</c>. Handles exact 180 deg flips
+    /// deterministically via an orthogonal axis so the vector never collapses through zero.
+    /// </summary>
+    private static Vec3 RotateTowardUnitVector(Vec3 current, Vec3 desired, double alpha, double maxAngleRad)
+    {
+        Vec3 cur = NormalizeOrFallback(current, Vec3.UnitY);
+        Vec3 des = NormalizeOrFallback(desired, cur);
+        if (!double.IsFinite(alpha) || alpha <= 0.0 || !double.IsFinite(maxAngleRad) || maxAngleRad <= 0.0)
+        {
+            return cur;
+        }
+
+        Vec3 cross = Vec3.Cross(cur, des);
+        double crossLen = DeterministicMath.Sqrt(cross.LengthSquared);
+        double dot = Clamp(cur.Dot(des), -1.0, 1.0);
+        double angle = DeterministicMath.Atan2(crossLen, dot);
+        if (angle <= 1e-9)
+        {
+            return des;
+        }
+
+        double step = angle * Clamp(alpha, 0.0, 1.0);
+        if (step > maxAngleRad)
+        {
+            step = maxAngleRad;
+        }
+
+        if (step >= angle)
+        {
+            return des;
+        }
+
+        Vec3 rotAxis;
+        if (crossLen > 1e-6)
+        {
+            double invCross = 1.0 / crossLen;
+            rotAxis = new Vec3(cross.X * invCross, cross.Y * invCross, cross.Z * invCross);
+        }
+        else
+        {
+            // Antiparallel (180 deg): choose a deterministic horizontal/orthogonal turn axis.
+            Vec3 fallback = DeterministicMath.Abs(cur.Z) < 0.9 ? Vec3.UnitZ : Vec3.UnitX;
+            rotAxis = NormalizeOrFallback(Vec3.Cross(cur, fallback), Vec3.UnitX);
+        }
+
+        double cosS = DeterministicMath.Cos(step);
+        double sinS = DeterministicMath.Sin(step);
+        // Rodrigues' rotation formula (cur is perpendicular to rotAxis).
+        Vec3 rotated = cur * cosS + Vec3.Cross(rotAxis, cur) * sinS;
+        return NormalizeOrFallback(rotated, cur);
+    }
 
     private static Vec3 NormalizeOrFallback(Vec3 v, Vec3 fallback)
     {

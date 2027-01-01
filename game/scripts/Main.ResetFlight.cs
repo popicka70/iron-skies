@@ -781,6 +781,7 @@ public partial class Main : Node3D
         _flybyDistance = 28.0f;
         _flybyFovOffsetDeg = 0.0f;
         _trackState.Reset();
+        ResetTrackCinemaTargetHysteresis();
         _camFixedAnchorInitialized = false;
         _camFixedSpawnRight = Vec3.UnitX;
         _camFixedSpawnFwd = Vec3.UnitY;
