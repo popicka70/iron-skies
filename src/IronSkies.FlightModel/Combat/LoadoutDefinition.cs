@@ -108,6 +108,19 @@ public sealed class LoadoutDefinition
 
     public WeaponAddition[] WeaponAdditions { get; init; } = Array.Empty<WeaponAddition>();
 
+    /// <summary>
+    /// When true, the loadout replaces the aircraft's default fixed forward weapons
+    /// (<c>aircraft.json</c> <c>weapons[]</c>) with <see cref="WeaponAdditions"/> (Spec 0188,
+    /// e.g. RFC Nieuport 17 overwing Lewis-only fit with fuselage Vickers removed).
+    /// </summary>
+    public bool ReplaceFixedWeapons { get; init; }
+
+    /// <summary>
+    /// Mass (kg) removed when <see cref="ReplaceFixedWeapons"/> strips the default fixed gun(s),
+    /// subtracted from <c>StoreSystem.AttachedMassKg</c>.
+    /// </summary>
+    public double ReplacedFixedMassKg { get; init; }
+
     /// <summary>Citation for the loadout (the aircraft's published fit).</summary>
     public string Source { get; init; } = "";
 
@@ -126,6 +139,11 @@ public sealed class LoadoutDefinition
         for (int i = 0; i < Stations.Length; i++)
         {
             Stations[i].Validate(Name, i);
+        }
+
+        if (!double.IsFinite(ReplacedFixedMassKg) || ReplacedFixedMassKg < 0.0)
+        {
+            throw new InvalidOperationException($"{Name}: replacedFixedMassKg must be finite and >= 0.");
         }
 
         for (int i = 0; i < WeaponAdditions.Length; i++)

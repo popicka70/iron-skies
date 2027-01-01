@@ -38,6 +38,8 @@ public static class HullSkinModel
             "CockpitInterior", "NeedleAirspeed", "NeedleAltimeter", "NeedleRpm",
             "NeedleManifold", "NeedleCoolant", "NeedleFuel", "NeedleOil",
             "BallTurretLift", "DamageSmokeAnchor",
+            "OptionalVickersGun", "OptionalLewisFoster",
+            "SightOpticalTube", "SightIronRing", "SightIronBackup", "SightIronMinimal",
         };
 
     /// <summary>The one contract node that is hull: it carries the cockpit and stays in cockpit view.</summary>

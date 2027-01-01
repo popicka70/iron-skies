@@ -19,13 +19,13 @@ whitelist = { "ReflectorPane*" = "WW1 scout with physical 3D ring-and-bead / Ald
 
 [skin]
 intrusion_objects = ["ExteriorStatic"]
-intrusion_box = { min_m = [-0.308, -0.660, -0.086], max_m = [0.308, 0.060, 0.825] }
+intrusion_box = { min_m = [-0.308, -0.660, -0.086], max_m = [0.308, 0.060, 0.742] }
 penetration_exceptions = { "ReflectorPane*" = "WW1 scout with physical 3D sight: hidden eye-line reference quad", "CabinShadow*" = "non-visible shadow proxy" }
 
 [pilot]
 open_cockpit = true
 eye_m = [0.0, -0.460, 0.770]
-windscreen_bow_z_m = 0.825
+windscreen_bow_z_m = 0.740
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*CockpitPanelFace*"]
@@ -61,7 +61,7 @@ item = [
   { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.101, 0.025], y_mid = [-0.164, 0.030], z_mid = [0.334, 0.025], source = "Air Ministry Camel 1917" },
   { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [0.101, 0.025], y_mid = [-0.164, 0.030], z_mid = [0.334, 0.025], source = "Air Ministry Camel 1917" },
   { name = "main instrument panel", objects = ["Instrument panel face"], x_size = [0.520, 0.040], y_mid = [-0.105, 0.035], z_max = [0.575, 0.025], z_min = [0.295, 0.025], source = "Air Ministry Camel 1917" },
-  { name = "front center windscreen", objects = ["ArmourPane"], x_size = [0.240, 0.025], y_min = [-0.092, 0.030], y_max = [0.003, 0.030], z_min = [0.605, 0.025], z_max = [0.825, 0.025], source = "Air Ministry Camel 1917" },
+  { name = "front center windscreen", objects = ["ArmourPane"], x_size = [0.232, 0.025], y_min = [-0.147, 0.030], y_max = [-0.074, 0.030], z_min = [0.600, 0.025], z_max = [0.740, 0.025], source = "Air Ministry Camel 1917" },
   { name = "spruce floorboards", objects = ["Spruce floor deck"], z_min = [-0.076, 0.040], source = "Air Ministry Camel 1917" },
   { name = "pilot seat pan", objects = ["Seat pan"], y_mid = [-0.480, 0.050], z_min = [0.048, 0.045], source = "Air Ministry Camel 1917" },
   { name = "port throttle quadrant", objects = ["Port throttle quadrant assembly"], x_mid = [-0.255, 0.040], y_mid = [-0.260, 0.050], z_mid = [0.295, 0.040], source = "Air Ministry Camel 1917" },

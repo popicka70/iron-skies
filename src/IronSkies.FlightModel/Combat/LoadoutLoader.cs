@@ -116,6 +116,7 @@ public static class LoadoutLoader
                             BeltId = wa.Weapon.BeltId,
                             DragFactorM2PerKg = wa.Weapon.DragFactorM2PerKg,
                             ConvergenceDistanceM = wa.Weapon.ConvergenceDistanceM,
+                            Synchronized = wa.Weapon.Synchronized,
                             Group = string.Equals(wa.Weapon.Group, "secondary", StringComparison.OrdinalIgnoreCase)
                                 ? WeaponGroup.Secondary
                                 : WeaponGroup.Primary,
@@ -131,6 +132,8 @@ public static class LoadoutLoader
                 ReleaseMode = ParseMode(row.ReleaseMode),
                 ReleaseIntervalSeconds = row.ReleaseIntervalSeconds,
                 WeaponAdditions = weaponAdditions,
+                ReplaceFixedWeapons = row.ReplaceFixedWeapons,
+                ReplacedFixedMassKg = row.ReplacedFixedMassKg,
                 Source = row.Source ?? "",
             };
             loadout.Validate();
@@ -170,6 +173,8 @@ internal sealed class LoadoutDto
     public double ReleaseIntervalSeconds { get; init; }
     public StationDto[]? Stations { get; init; }
     public WeaponAdditionDto[]? WeaponAdditions { get; init; }
+    public bool ReplaceFixedWeapons { get; init; }
+    public double ReplacedFixedMassKg { get; init; }
     public string? Source { get; init; }
 }
 
@@ -194,6 +199,7 @@ internal sealed class PodWeaponDto
     public string? BeltId { get; init; }
     public double DragFactorM2PerKg { get; init; }
     public double ConvergenceDistanceM { get; init; }
+    public bool Synchronized { get; init; }
     public string? Group { get; init; }
 }
 

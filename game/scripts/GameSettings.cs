@@ -37,8 +37,46 @@ public static class GameSettings
     public static bool LiveryHistoricalFilter { get; set; } = true;
     private static readonly Dictionary<string, AircraftLiverySelection> s_aircraftLiveries = new(StringComparer.Ordinal);
     private static AircraftLiverySelection s_cliLiveryOverride = AircraftLiverySelection.Empty;
+    private static readonly Dictionary<string, string> s_aircraftGunsights = new(StringComparer.Ordinal);
+    private static string s_cliGunsightOverride = "";
+    private static string s_cliGalleryLoadoutOverride = "";
 
     public static bool HasCliLiveryOverride => !s_cliLiveryOverride.IsEmpty;
+    public static bool HasCliGunsightOverride => !string.IsNullOrEmpty(s_cliGunsightOverride);
+    public static string CliGalleryLoadoutOverride => s_cliGalleryLoadoutOverride;
+
+    public static string GetAircraftGunsight(string aircraftId) =>
+        !string.IsNullOrEmpty(aircraftId) && s_aircraftGunsights.TryGetValue(aircraftId, out string? sight)
+            ? sight
+            : "";
+
+    public static void SetAircraftGunsight(string aircraftId, string? sightId)
+    {
+        if (string.IsNullOrEmpty(aircraftId))
+        {
+            return;
+        }
+
+        string clean = AircraftGunsightModel.SanitizeId(sightId);
+        if (string.IsNullOrEmpty(clean))
+        {
+            s_aircraftGunsights.Remove(aircraftId);
+        }
+        else
+        {
+            s_aircraftGunsights[aircraftId] = clean;
+        }
+    }
+
+    public static string GetEffectiveGunsight(string aircraftId)
+    {
+        string requested = !string.IsNullOrEmpty(s_cliGunsightOverride)
+            ? s_cliGunsightOverride
+            : GetAircraftGunsight(aircraftId);
+        return AircraftGunsightModel.TryResolve(aircraftId, requested, out GunsightOption resolved)
+            ? resolved.Id
+            : "";
+    }
 
     public static AircraftLiverySelection GetAircraftLivery(string aircraftId) =>
         !string.IsNullOrEmpty(aircraftId) && s_aircraftLiveries.TryGetValue(aircraftId, out AircraftLiverySelection sel)
@@ -329,6 +367,20 @@ public static class GameSettings
             }
         }
 
+        s_aircraftGunsights.Clear();
+        if (config.HasSection("gunsight"))
+        {
+            foreach (string key in config.GetSectionKeys("gunsight"))
+            {
+                string rawSight = config.GetValue("gunsight", key, "").AsString();
+                string clean = AircraftGunsightModel.SanitizeId(rawSight);
+                if (!string.IsNullOrEmpty(clean))
+                {
+                    s_aircraftGunsights[AircraftLiverySelection.SanitizeId(key)] = clean;
+                }
+            }
+        }
+
         FlightInput.Load(config);
         HotasInput.Load(config);
     }
@@ -441,6 +493,14 @@ public static class GameSettings
             if (!string.IsNullOrEmpty(kv.Key) && !kv.Value.IsEmpty)
             {
                 config.SetValue("livery", kv.Key, kv.Value.ToConfigString());
+            }
+        }
+
+        foreach (KeyValuePair<string, string> kv in s_aircraftGunsights)
+        {
+            if (!string.IsNullOrEmpty(kv.Key) && !string.IsNullOrEmpty(kv.Value))
+            {
+                config.SetValue("gunsight", kv.Key, kv.Value);
             }
         }
 
@@ -657,6 +717,14 @@ public static class GameSettings
             else if (arg == "--livery-historical-only")
             {
                 LiveryHistoricalFilter = true;
+            }
+            else if (arg is "--gunsight" or "--gallery-gunsight" && i + 1 < args.Length)
+            {
+                s_cliGunsightOverride = AircraftGunsightModel.SanitizeId(args[++i]);
+            }
+            else if (arg == "--gallery-loadout" && i + 1 < args.Length)
+            {
+                s_cliGalleryLoadoutOverride = (args[++i] ?? "").Trim();
             }
         }
     }

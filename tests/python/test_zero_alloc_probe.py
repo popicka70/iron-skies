@@ -37,7 +37,7 @@ LEGACY_BARE_CALLS: dict[str, int] = {
     "tests/IronSkies.FlightModel.Tests/IcingTests.cs": 2,
     "tests/IronSkies.FlightModel.Tests/LandingGearRigTests.cs": 2,
     "tests/IronSkies.FlightModel.Tests/LocalAirTests.cs": 2,
-    "tests/IronSkies.FlightModel.Tests/RailNetworkTests.cs": 4,
+    "tests/IronSkies.FlightModel.Tests/RailNetworkTests.cs": 2,
     "tests/IronSkies.FlightModel.Tests/RocketEngineModelTests.cs": 2,
     "tests/IronSkies.FlightModel.Tests/StrategicHazardTests.cs": 2,
     "tests/IronSkies.FlightModel.Tests/WeatherGeneratorTests.cs": 2,

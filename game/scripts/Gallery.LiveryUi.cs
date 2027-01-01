@@ -15,6 +15,10 @@ public sealed partial class Gallery : Node3D
     private Control? _galleryCustomRow;
     private LineEdit? _galleryCustomCodeInput;
     private OptionButton? _galleryCustomColorOption;
+    private Label? _galleryGunsightLabel;
+    private OptionButton? _galleryGunsightOption;
+    private Label? _galleryArmamentLabel;
+    private OptionButton? _galleryArmamentOption;
     private bool _syncingGalleryLivery;
 
     private void BuildLiveryCard(StyleBoxFlat baseStyle)
@@ -95,6 +99,32 @@ public sealed partial class Gallery : Node3D
         resetBtn.Pressed += OnGalleryLiveryReset;
         vbox.AddChild(resetBtn);
 
+        (_galleryGunsightLabel, _galleryGunsightOption) = AddGalleryLabeledDropdown(vbox, LocalizationService.Tr("gunsight.label"));
+        _galleryGunsightLabel.Visible = false;
+        _galleryGunsightOption.Visible = false;
+        _galleryGunsightOption.ItemSelected += idx =>
+        {
+            if (_syncingGalleryLivery) return;
+            string acId = Aircraft[_aircraftIndex].Id;
+            string sightId = _galleryGunsightOption.GetItemMetadata((int)idx).AsString();
+            _visual?.ApplyGunsight(sightId);
+            if (!_batchMode)
+            {
+                GameSettings.SetAircraftGunsight(acId, sightId);
+                GameSettings.Save();
+            }
+        };
+
+        (_galleryArmamentLabel, _galleryArmamentOption) = AddGalleryLabeledDropdown(vbox, LocalizationService.Tr("single.loadout"));
+        _galleryArmamentLabel.Visible = false;
+        _galleryArmamentOption.Visible = false;
+        _galleryArmamentOption.ItemSelected += idx =>
+        {
+            if (_syncingGalleryLivery) return;
+            string loadoutName = _galleryArmamentOption.GetItemMetadata((int)idx).AsString();
+            _visual?.ApplyOptionalLoadoutVisuals(null, loadoutName);
+        };
+
         _galleryMarkingsOption.ItemSelected += idx =>
         {
             if (_syncingGalleryLivery) return;
@@ -126,7 +156,10 @@ public sealed partial class Gallery : Node3D
         };
     }
 
-    private static OptionButton AddGalleryLiveryDropdown(VBoxContainer parent, string labelText)
+    private static OptionButton AddGalleryLiveryDropdown(VBoxContainer parent, string labelText) =>
+        AddGalleryLabeledDropdown(parent, labelText).Option;
+
+    private static (Label Label, OptionButton Option) AddGalleryLabeledDropdown(VBoxContainer parent, string labelText)
     {
         var label = new Label { Text = labelText };
         label.AddThemeFontSizeOverride("font_size", 11);
@@ -143,7 +176,7 @@ public sealed partial class Gallery : Node3D
         };
         opt.AddThemeFontSizeOverride("font_size", 12);
         parent.AddChild(opt);
-        return opt;
+        return (label, opt);
     }
 
     private void ApplyAndSyncGalleryLivery(string aircraftId)
@@ -158,6 +191,14 @@ public sealed partial class Gallery : Node3D
         }
 
         _visual?.ApplyLivery(effective);
+        string effectiveSight = GameSettings.GetEffectiveGunsight(aircraftId);
+        _visual?.ApplyGunsight(effectiveSight);
+        string galleryLoadout = !string.IsNullOrEmpty(GameSettings.CliGalleryLoadoutOverride)
+            ? GameSettings.CliGalleryLoadoutOverride
+            : (string.Equals(aircraftId, GameSettings.PlayerAircraft, StringComparison.Ordinal) && !_batchMode
+                ? GameSettings.PlayerLoadout
+                : "");
+        _visual?.ApplyOptionalLoadoutVisuals(null, galleryLoadout);
 
         if (_liveryCard is null || _galleryHistoricalFilterCheck is null
             || _galleryCamoOption is null || _galleryMarkingsOption is null
@@ -213,6 +254,39 @@ public sealed partial class Gallery : Node3D
             if (_galleryCustomColorOption.ItemCount > 0)
             {
                 _galleryCustomColorOption.Selected = colorIdx;
+            }
+
+            if (_galleryGunsightLabel is not null && _galleryGunsightOption is not null)
+            {
+                GunsightOption[] sightOpts = AircraftGunsightModel.GetOptions(aircraftId);
+                bool hasSights = sightOpts.Length > 0;
+                _galleryGunsightLabel.Visible = hasSights;
+                _galleryGunsightOption.Visible = hasSights;
+                if (hasSights)
+                {
+                    PopulateGalleryOption(
+                        _galleryGunsightOption,
+                        sightOpts,
+                        s => (s.Id, LocalizationService.Tr(s.LocaleKey)),
+                        effectiveSight);
+                }
+            }
+
+            if (_galleryArmamentLabel is not null && _galleryArmamentOption is not null)
+            {
+                bool isNieuport = string.Equals(aircraftId, "nieuport-17", StringComparison.Ordinal);
+                _galleryArmamentLabel.Visible = isNieuport;
+                _galleryArmamentOption.Visible = isNieuport;
+                if (isNieuport)
+                {
+                    var n17Opts = new (string Id, string Label)[]
+                    {
+                        ("", LocalizationService.Tr("gunsight.nieuport_vickers")),
+                        ("lewis-overwing", LocalizationService.Tr("gunsight.nieuport_lewis")),
+                        ("vickers+lewis", LocalizationService.Tr("gunsight.nieuport_both")),
+                    };
+                    PopulateGalleryOption(_galleryArmamentOption, n17Opts, o => o, galleryLoadout);
+                }
             }
         }
         finally

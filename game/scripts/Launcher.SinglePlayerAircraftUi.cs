@@ -45,6 +45,8 @@ public sealed partial class Launcher : Control
     private Label _acDefensiveGunsKey = null!;
     private Label _acDefensiveGunsVal = null!;
     private Label _acLoadoutDetailLabel = null!;
+    private Label _acGunsightLabel = null!;
+    private OptionButton _acGunsightOption = null!;
     private Label _acLiverySectionHeader = null!;
     private Button _aircraftDialogBackButton = null!;
 
@@ -367,6 +369,40 @@ public sealed partial class Launcher : Control
         _acLoadoutDetailLabel.AddThemeColorOverride("font_color", new Color(0.74f, 0.85f, 0.76f));
         armBox.AddChild(_acLoadoutDetailLabel);
 
+        _acGunsightLabel = new Label
+        {
+            Text = LocalizationService.Tr("gunsight.label"),
+            Visible = false,
+        };
+        RegisterFontScale(_acGunsightLabel, 12);
+        _acGunsightLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        armBox.AddChild(_acGunsightLabel);
+
+        _acGunsightOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(0.0f, 30.0f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            FitToLongestItem = false,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+            Visible = false,
+        };
+        RegisterFontScale(_acGunsightOption, 13);
+        _acGunsightOption.ItemSelected += index =>
+        {
+            if (_syncingAircraftPickers)
+            {
+                return;
+            }
+
+            string sightId = _acGunsightOption.GetItemMetadata((int)index).AsString();
+            string acId = GameSettings.PlayerAircraft;
+            GameSettings.SetAircraftGunsight(acId, sightId);
+            GameSettings.Save();
+            _aircraftPreviewViewport?.ApplyGunsight(sightId);
+        };
+        armBox.AddChild(_acGunsightOption);
+
         // Card 2: Camouflage, National Markings & Immatriculation
         PanelContainer liveryCard = CreateSubCardPanel(12.0f, 10.0f);
         rightCol.AddChild(liveryCard);
@@ -614,9 +650,12 @@ public sealed partial class Launcher : Control
 
         if (_acFixedGunsVal is not null)
         {
-            _acFixedGunsVal.Text = string.IsNullOrEmpty(specs.FixedArmamentSummary)
-                ? LocalizationService.Tr("gallery.armament.none")
+            string fixedSummary = loadoutSummary.ReplaceFixedWeapons && !string.IsNullOrEmpty(loadoutSummary.WeaponAdditionsText)
+                ? loadoutSummary.WeaponAdditionsText
                 : specs.FixedArmamentSummary;
+            _acFixedGunsVal.Text = string.IsNullOrEmpty(fixedSummary)
+                ? LocalizationService.Tr("gallery.armament.none")
+                : fixedSummary;
         }
 
         if (_acDefensiveGunsKey is not null && _acDefensiveGunsVal is not null)
@@ -638,17 +677,22 @@ public sealed partial class Launcher : Control
             _acLoadoutDetailLabel.Text = FormatLocalizedLoadoutDetail(loadoutSummary);
         }
 
+        SyncAircraftDialogGunsightPicker(aircraftId);
+
         if (_aircraftPreviewViewport is not null)
         {
             AircraftLiverySelection effective = GameSettings.GetEffectiveLivery(aircraftId);
+            string effectiveSight = GameSettings.GetEffectiveGunsight(aircraftId);
             if (reloadPreview)
             {
+                _aircraftPreviewViewport.ApplyGunsight(effectiveSight);
                 _aircraftPreviewViewport.ShowAircraft(aircraftId, effective, loadout);
             }
             else
             {
                 _aircraftPreviewViewport.ApplyLivery(effective);
                 _aircraftPreviewViewport.ApplyLoadout(loadout);
+                _aircraftPreviewViewport.ApplyGunsight(effectiveSight);
             }
         }
 
@@ -729,14 +773,19 @@ public sealed partial class Launcher : Control
 
         if (!string.IsNullOrEmpty(summary.WeaponAdditionsText))
         {
-            parts.Add(LocalizationService.Tr("single.aircraft_dialog.loadout_pods", summary.WeaponAdditionsText));
+            parts.Add(summary.ReplaceFixedWeapons
+                ? summary.WeaponAdditionsText
+                : LocalizationService.Tr("single.aircraft_dialog.loadout_pods", summary.WeaponAdditionsText));
         }
 
-        if (summary.TotalMassKg > 0.5)
+        if (Math.Abs(summary.TotalMassKg) > 0.5)
         {
-            parts.Add(LocalizationService.Tr(
-                "single.aircraft_dialog.loadout_mass",
-                summary.TotalMassKg.ToString("N0", CultureInfo.InvariantCulture)));
+            string massText = summary.TotalMassKg > 0.0
+                ? LocalizationService.Tr(
+                    "single.aircraft_dialog.loadout_mass",
+                    summary.TotalMassKg.ToString("N0", CultureInfo.InvariantCulture))
+                : string.Format(CultureInfo.InvariantCulture, "{0:N0} kg", summary.TotalMassKg);
+            parts.Add(massText);
         }
 
         return string.Join(" · ", parts);
@@ -781,11 +830,56 @@ public sealed partial class Launcher : Control
 
         if (_acFixedGunsKey is not null) _acFixedGunsKey.Text = LocalizationService.Tr("single.aircraft_dialog.fixed_guns");
         if (_acDefensiveGunsKey is not null) _acDefensiveGunsKey.Text = LocalizationService.Tr("single.aircraft_dialog.defensive_guns");
+        if (_acGunsightLabel is not null) _acGunsightLabel.Text = LocalizationService.Tr("gunsight.label");
         if (_acLiverySectionHeader is not null) _acLiverySectionHeader.Text = LocalizationService.Tr("livery.section");
         if (_aircraftDialogBackButton is not null) _aircraftDialogBackButton.Text = LocalizationService.Tr("single.weather_dialog.done");
 
         _aircraftPreviewViewport?.ApplyLocalizedTexts();
         PopulateAircraftDialogList();
         RefreshAircraftDialogDetails(reloadPreview: false);
+    }
+
+    private void SyncAircraftDialogGunsightPicker(string aircraftId)
+    {
+        if (_acGunsightLabel is null || _acGunsightOption is null)
+        {
+            return;
+        }
+
+        GunsightOption[] options = AircraftGunsightModel.GetOptions(aircraftId);
+        bool hasSights = options.Length > 0;
+        _acGunsightLabel.Visible = hasSights;
+        _acGunsightOption.Visible = hasSights;
+        if (!hasSights)
+        {
+            return;
+        }
+
+        string effective = GameSettings.GetEffectiveGunsight(aircraftId);
+        bool prevSync = _syncingAircraftPickers;
+        _syncingAircraftPickers = true;
+        try
+        {
+            _acGunsightOption.Clear();
+            int selIdx = 0;
+            for (int i = 0; i < options.Length; i++)
+            {
+                _acGunsightOption.AddItem(LocalizationService.Tr(options[i].LocaleKey));
+                _acGunsightOption.SetItemMetadata(i, options[i].Id);
+                if (string.Equals(options[i].Id, effective, StringComparison.Ordinal))
+                {
+                    selIdx = i;
+                }
+            }
+
+            if (_acGunsightOption.ItemCount > 0)
+            {
+                _acGunsightOption.Selected = selIdx;
+            }
+        }
+        finally
+        {
+            _syncingAircraftPickers = prevSync;
+        }
     }
 }

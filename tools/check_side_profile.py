@@ -30,7 +30,7 @@ from check_airframe_skin import load  # noqa: E402
 
 STEP = 0.005  # metres between samples along the fuselage
 SKIP = ("Needle", "Cockpit", "Fallback", "CanopyFrameLegacy")
-APART = ("Propeller", "Prop", "Gear", "Hardware")  # not in the outline; ``[[part]]`` can look at them
+APART = ("Propeller", "Prop", "Gear", "Hardware", "Optional", "Sight")  # not in the outline; ``[[part]]`` can look at them
 
 
 def silhouette(tri: np.ndarray, across: bool = False) -> np.ndarray:

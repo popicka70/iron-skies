@@ -23,7 +23,8 @@ public sealed class LoadoutLoaderTests
         foreach (LoadoutDefinition loadout in loadouts)
         {
             Assert.False(string.IsNullOrWhiteSpace(loadout.Source), $"{loadout.Name} has no source");
-            Assert.NotEmpty(loadout.Stations);
+            Assert.True(loadout.Stations.Length > 0 || loadout.WeaponAdditions.Length > 0,
+                $"{loadout.Name} must declare at least one store station or weapon addition");
             foreach (StoreStation station in loadout.Stations)
             {
                 Assert.True(ids.Contains(station.StoreId),
@@ -57,7 +58,7 @@ public sealed class LoadoutLoaderTests
         {
             string id = Path.GetFileName(dir);
             LoadoutDefinition[] loadouts = Load(id);
-            if (id is "me163-b1a" or "p47b" or "spitfire-mk2a" or "yak9" or "yak3" or "fokker-dr1" or "albatros-dva" or "nieuport-17" or "sopwith-triplane" or "sopwith-camel")
+            if (id is "me163-b1a" or "p47b" or "spitfire-mk2a" or "yak9" or "yak3" or "fokker-dr1" or "albatros-dva" or "sopwith-triplane" or "sopwith-camel")
             {
                 Assert.Empty(loadouts);
                 continue;
@@ -69,8 +70,9 @@ public sealed class LoadoutLoaderTests
 
             foreach (LoadoutDefinition loadout in loadouts)
             {
-                double totalMassKg = loadout.Stations.Sum(s => s.Count * byId[s.StoreId].MassKg);
-                Assert.True(totalMassKg > 0.0, $"{id}/{loadout.Name}: total store mass must be positive");
+                double totalMassKg = loadout.Stations.Sum(s => s.Count * byId[s.StoreId].MassKg)
+                    + loadout.WeaponAdditions.Sum(w => w.PodMassKg);
+                Assert.True(totalMassKg > 0.0, $"{id}/{loadout.Name}: total store/weapon mass must be positive");
 
                 if (loadout.ReleaseMode == ReleaseMode.Pairs)
                 {
@@ -90,7 +92,7 @@ public sealed class LoadoutLoaderTests
             }
         }
 
-        Assert.Equal(44, armedCount);
+        Assert.Equal(45, armedCount);
     }
 
     [Fact]
