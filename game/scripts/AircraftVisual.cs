@@ -257,6 +257,7 @@ public sealed partial class AircraftVisual : Node3D
     private FleetExteriorKinematicsModel.GearRetractableMask _gearRetractable =
         FleetExteriorKinematicsModel.GearRetractableMask.AllRetractable;
     private readonly List<FleetControlRig> _fleetControlRigs = new();
+    private readonly HashSet<Node> _boundRigNodes = new();
     private SpitfireExteriorMotionModel.CanopyState _canopyState;
     private SpitfireExteriorMotionModel.WheelSpinState _wheelLeftSpin;
     private SpitfireExteriorMotionModel.WheelSpinState _wheelRightSpin;
@@ -404,6 +405,7 @@ public sealed partial class AircraftVisual : Node3D
         _exhaustState.Reset();
         _gearRigs.Clear();
         _plainGear.Clear();
+        _boundRigNodes.Clear();
         _gearRigModel = LoadGearRigModel(aircraftId);
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_lod0.glb";
         if (!ResourceLoader.Exists(path) || ResourceLoader.Load<PackedScene>(path) is not PackedScene scene)

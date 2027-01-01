@@ -170,6 +170,20 @@ public static class ArmoredWindscreenOptics
     /// pane's bottom edge.
     /// </summary>
     public const double FrameEdgeBlendOutsetM = 0.5 * DefaultEdgeBlendM;
+    /// <summary>
+    /// Angular clearance (degrees) from the camera look ray to the nearest point on
+    /// <c>ArmourPane</c> within which <see cref="ComputeCockpitEyeShift"/> holds full periscope
+    /// lift (<c>Weight == 1</c>). Covers 6-DOF head translation, default/panel-glance pitch, and
+    /// moderate off-axis forward look angles across the entire armoured-windscreen fleet.
+    /// </summary>
+    public const double DefaultViewportFullAngleDeg = 25.0;
+    /// <summary>
+    /// Angular clearance (degrees) from the camera look ray to the nearest point on
+    /// <c>ArmourPane</c> at which <see cref="ComputeCockpitEyeShift"/> has faded smoothly to zero
+    /// (looking out side glazing, checking six, or looking straight up/down with the windscreen
+    /// out of view).
+    /// </summary>
+    public const double DefaultViewportFadeEndAngleDeg = 50.0;
 
     private const double Inch = 0.0254;
 
@@ -385,6 +399,140 @@ public static class ArmoredWindscreenOptics
     }
 
     /// <summary>
+    /// Smallest angle (radians, in <c>[0, π]</c>) between <paramref name="lookDirection"/> and any
+    /// ray from <paramref name="eye"/> through the <paramref name="pane"/> rectangle. Returns
+    /// <c>0</c> whenever the ray intersects the pane interior, and <see cref="DeterministicMath.Pi"/>
+    /// when the pane is invalid, <paramref name="lookDirection"/> is degenerate, or
+    /// <paramref name="eye"/> is not on the cockpit (interior) side of the pane plane.
+    /// </summary>
+    public static double AngularDistanceToPaneRad(
+        in ArmoredWindscreenPane pane,
+        Vec3 eye,
+        Vec3 lookDirection)
+    {
+        if (!pane.IsValid || !IsFinite(eye) || !IsFinite(lookDirection))
+        {
+            return DeterministicMath.Pi;
+        }
+
+        double lookLength = lookDirection.Length;
+        if (lookLength < 1e-12)
+        {
+            return DeterministicMath.Pi;
+        }
+
+        double planeDist = (pane.Centre - eye).Dot(pane.OutwardNormal);
+        if (planeDist <= 1e-6)
+        {
+            return DeterministicMath.Pi;
+        }
+
+        Vec3 ray = lookDirection / lookLength;
+        double cosA = ray.Dot(pane.OutwardNormal);
+        if (cosA > 1e-6)
+        {
+            Vec3 hit = eye + ray * (planeDist / cosA) - pane.Centre;
+            if (DeterministicMath.Abs(hit.Dot(pane.AxisU)) <= pane.HalfU
+                && DeterministicMath.Abs(hit.Dot(pane.AxisV)) <= pane.HalfV)
+            {
+                return 0.0;
+            }
+        }
+
+        // Since every point Q on the pane plane satisfies (Q - eye)·n = planeDist > 0, the only
+        // interior stationary point of ray·normalize(Q - eye) is the ray-plane intersection itself.
+        // Outside the pane (including ray·n <= 0), the global maximum lies on one of the four edges.
+        double bestCos = -1.0;
+        Vec3 halfU = pane.AxisU * pane.HalfU;
+        Vec3 halfV = pane.AxisV * pane.HalfV;
+        double lenU = 2.0 * pane.HalfU;
+        double lenV = 2.0 * pane.HalfV;
+        Vec3 bl = pane.Centre - halfU - halfV;
+        Vec3 tl = pane.Centre - halfU + halfV;
+        Vec3 br = pane.Centre + halfU - halfV;
+
+        bestCos = DeterministicMath.Max(bestCos, MaxCosineOnSegment(bl - eye, pane.AxisU, lenU, ray));
+        bestCos = DeterministicMath.Max(bestCos, MaxCosineOnSegment(tl - eye, pane.AxisU, lenU, ray));
+        bestCos = DeterministicMath.Max(bestCos, MaxCosineOnSegment(bl - eye, pane.AxisV, lenV, ray));
+        bestCos = DeterministicMath.Max(bestCos, MaxCosineOnSegment(br - eye, pane.AxisV, lenV, ray));
+
+        return DeterministicMath.Acos(DeterministicMath.Clamp(bestCos, -1.0, 1.0));
+    }
+
+    /// <summary>
+    /// Viewport-aware cockpit eye displacement for single-camera periscope compensation.
+    /// Holds full Snell's-law periscope lift along <paramref name="forwardDirection"/> while
+    /// <paramref name="pane"/> sits within <paramref name="fullAngleDeg"/> of
+    /// <paramref name="lookDirection"/> from the pilot's actual displaced <paramref name="eye"/>,
+    /// then fades smoothly to zero by <paramref name="fadeEndAngleDeg"/> as the pilot looks out
+    /// thin side, rear, or overhead glazing. Because the plane-parallel slab shift is evaluated on
+    /// the forward optical axis rather than only the single centre pixel, off-center 6-DOF head
+    /// translation, instrument-panel glances, and off-axis forward looks keep the cowling locked
+    /// down without jumping.
+    /// </summary>
+    public static ArmoredWindscreenEyeShift ComputeCockpitEyeShift(
+        in ArmoredWindscreenPane pane,
+        in ArmoredWindscreenSpec spec,
+        Vec3 eye,
+        Vec3 lookDirection,
+        Vec3 forwardDirection,
+        double fullAngleDeg = DefaultViewportFullAngleDeg,
+        double fadeEndAngleDeg = DefaultViewportFadeEndAngleDeg)
+    {
+        if (!pane.IsValid || spec.GlassThicknessM <= 0.0
+            || !IsFinite(eye) || !IsFinite(lookDirection) || !IsFinite(forwardDirection)
+            || !double.IsFinite(fullAngleDeg) || !double.IsFinite(fadeEndAngleDeg))
+        {
+            return ArmoredWindscreenEyeShift.None;
+        }
+
+        if ((pane.Centre - eye).Dot(pane.OutwardNormal) <= 1e-6 || lookDirection.Length < 1e-12)
+        {
+            return ArmoredWindscreenEyeShift.None;
+        }
+
+        double fwdLength = forwardDirection.Length;
+        if (fwdLength < 1e-12)
+        {
+            return ArmoredWindscreenEyeShift.None;
+        }
+
+        Vec3 fwdRay = forwardDirection / fwdLength;
+        double cosFwd = fwdRay.Dot(pane.OutwardNormal);
+        if (cosFwd <= 1e-6)
+        {
+            return ArmoredWindscreenEyeShift.None;
+        }
+
+        double angleRad = AngularDistanceToPaneRad(pane, eye, lookDirection);
+        double fullRad = DeterministicMath.Max(0.0, fullAngleDeg) * DeterministicMath.DegToRad;
+        double fadeEndRad = DeterministicMath.Max(fullRad, fadeEndAngleDeg * DeterministicMath.DegToRad);
+
+        double weight;
+        if (angleRad <= fullRad)
+        {
+            weight = 1.0;
+        }
+        else if (angleRad >= fadeEndRad)
+        {
+            return ArmoredWindscreenEyeShift.None;
+        }
+        else
+        {
+            weight = 1.0 - SmoothStep(fullRad, fadeEndRad, angleRad);
+            if (weight <= 0.0)
+            {
+                return ArmoredWindscreenEyeShift.None;
+            }
+        }
+
+        Vec3 shift = ShiftVector(fwdRay, pane.OutwardNormal, spec);
+        double shiftLength = shift.Length;
+        double incidence = DeterministicMath.Acos(DeterministicMath.Clamp(cosFwd, -1.0, 1.0));
+        return new ArmoredWindscreenEyeShift(shift * weight, weight, incidence, shiftLength);
+    }
+
+    /// <summary>
     /// Fits the pane rectangle to a triangle soup (3 vertices per triangle, e.g. Godot <c>Mesh.GetFaces()</c>).
     /// Face normals are oriented along <paramref name="forward"/> and area-weighted; a slab's thin edge faces
     /// are rejected by a second pass, so single-sheet and two-face slab meshes give the same plane.
@@ -503,6 +651,37 @@ public static class ArmoredWindscreenOptics
         // Incoherent multiple reflections between the two faces: T = (1 − R) / (1 + R) per polarisation.
         return 0.5 * ((1.0 - rs) / (1.0 + rs) + (1.0 - rp) / (1.0 + rp));
     }
+
+    private static double MaxCosineOnSegment(Vec3 startOffset, Vec3 unitDir, double length, Vec3 unitRay)
+    {
+        double a0 = startOffset.Dot(unitRay);
+        double dl = unitDir.Dot(unitRay);
+        double ad = startOffset.Dot(unitDir);
+        double a2 = startOffset.LengthSquared;
+
+        double best = EvaluateRayCosine(a0, a2);
+        double endLenSq = a2 + 2.0 * length * ad + length * length;
+        best = DeterministicMath.Max(best, EvaluateRayCosine(a0 + length * dl, endLenSq));
+
+        double denom = dl * ad - a0;
+        if (DeterministicMath.Abs(denom) > 1e-12)
+        {
+            double s = (a0 * ad - dl * a2) / denom;
+            if (s > 0.0 && s < length)
+            {
+                double midLenSq = a2 + 2.0 * s * ad + s * s;
+                best = DeterministicMath.Max(best, EvaluateRayCosine(a0 + s * dl, midLenSq));
+            }
+        }
+
+        return best;
+    }
+
+    private static double EvaluateRayCosine(double dot, double lengthSquared) =>
+        lengthSquared > 1e-24 ? dot / DeterministicMath.Sqrt(lengthSquared) : -1.0;
+
+    private static bool IsFinite(Vec3 v) =>
+        double.IsFinite(v.X) && double.IsFinite(v.Y) && double.IsFinite(v.Z);
 
     private static double SmoothStep(double edge0, double edge1, double x)
     {

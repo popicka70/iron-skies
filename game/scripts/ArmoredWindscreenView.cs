@@ -15,7 +15,11 @@ namespace IronSkies.Game;
 /// by the same offset (<see cref="AircraftVisual.SetCockpitPanelOffset"/>), so the
 /// interior, the gunsight reticle and the instruments stay exactly where the bare eye sees
 /// them while the cowling, terrain and targets beyond the glass are seen through the
-/// periscope. Zero extra draw calls; the simulation is untouched.
+/// periscope. Evaluation uses <see cref="ArmoredWindscreenOptics.ComputeCockpitEyeShift"/>
+/// so off-center 6-DOF head translation, instrument-panel glances, and off-axis forward
+/// looks preserve full cowling periscope lift without jumping, while looking genuinely away
+/// through side/rear/overhead glazing fades smoothly back to the bare eye. Zero extra draw
+/// calls; the simulation is untouched.
 /// <para>The pane plane comes from the cockpit's own <c>ArmourPane</c> mesh (measured
 /// once per cockpit instance); thickness and refractive index from
 /// <see cref="ArmoredWindscreenOptics.TryGetSpec"/>. All vectors are in the aircraft
@@ -71,12 +75,11 @@ internal sealed class ArmoredWindscreenView
             return Vector3.Zero;
         }
 
-        LastShift = ArmoredWindscreenOptics.ComputeEyeShift(
+        LastShift = ArmoredWindscreenOptics.ComputeCockpitEyeShift(
             _pane, _spec,
             new Vec3(eyeLocal.X, eyeLocal.Y, eyeLocal.Z),
             new Vec3(lookLocal.X, lookLocal.Y, lookLocal.Z),
-            ArmoredWindscreenOptics.DefaultEdgeBlendM,
-            ArmoredWindscreenOptics.FrameEdgeBlendOutsetM);
+            Forward);
         Vec3 o = LastShift.Offset;
         return new Vector3((float)o.X, (float)o.Y, (float)o.Z);
     }

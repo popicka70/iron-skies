@@ -402,14 +402,20 @@ Per frame, in the cockpit camera code (`Main.UpdateCamera` and `MultiplayerMain`
    a second pass rejects a slab's edge faces). It checks the fitted rake against the database
    and warns if they differ by more than 3°. The fit is self-correcting when a cockpit GLB is
    rebuilt.
-3. `ComputeEyeShift` intersects the **view-centre ray** with the pane rectangle and computes
-   the exact Snell's-law shift vector `d·ê` for that ray. It weights the result with a smooth
-   10 cm band. The runtime moves that band wholly outside the glass, over the rebate frame,
-   coaming or side glazing (`FrameEdgeBlendOutsetM`, 2026-12-12). Every view-centre ray
-   through the armour gets the full shift, including a level or −2° aim just above the pane's
-   bottom edge. Looking left, right or up through thin glazing still returns smoothly to the
-   bare eye. Called without the outset, `ComputeEyeShift` keeps the original band centred on
-   the border, bit for bit.
+3. `ComputeCockpitEyeShift` (runtime viewport evaluator, 2027-01-01) computes the exact
+   minimum angle `ψ` from the camera gaze ray to the `ArmourPane` rectangle from the pilot's
+   actual displaced eye (`AngularDistanceToPaneRad`, closed-form on the interior + 4 edges,
+   continuous even when `look · normal <= 0`). While `ψ <= 25°` (`DefaultViewportFullAngleDeg`),
+   it holds `Weight = 1.0` and evaluates the slab's Snell's-law shift along the forward optical
+   boreline (`ShiftVector(forward, normal, spec)`), then fades `C¹`-smoothly to `0.0` by
+   `ψ = 50°` (`DefaultViewportFadeEndAngleDeg`) when the pilot turns out to the side canopy,
+   checks six, or looks straight up/down with the windscreen out of view. This replaces the
+   earlier single-centre-pixel test (`ComputeEyeShift` with `FrameEdgeBlendOutsetM`), which
+   dropped refraction — causing the cowling to jump 2–3 cm higher — whenever an off-center
+   6-DOF head offset, default `-5.7°` / panel-glance pitch, or moderate ±15° forward yaw moved
+   the single centre pixel off the narrow `ArmourPane` rectangle (or shrank the vertical shift
+   when pitching up). Single-ray `ComputeEyeShift` remains the gunsight boreline audit tool
+   (`BorelineWeight` and `measure_windscreen_geometry.py --check`, `W 0°/-2° = 1.000`).
 4. The camera moves by `d·ê` and the cockpit root moves by the same vector, using the existing
    `SetCockpitPanelOffset` path that the cockpit-life vibration already uses.
 
@@ -437,7 +443,7 @@ replays are untouched: this is a render-only camera offset. Multiplayer uses the
 
 ## 5. Verification
 
-- **Unit tests:** `ArmoredWindscreenOpticsTests`, 28 cases.
+- **Unit tests:** `ArmoredWindscreenOpticsTests`, 39 cases.
   - Closed form against an independent vector Snell trace, with zero angular deviation.
   - Limits `t→0`, `α→0`, `n→1`, grazing and paraxial; monotonicity.
   - Upward periscope sign, and perpendicularity for depressed rays.
@@ -451,6 +457,16 @@ replays are untouched: this is a render-only camera offset. Multiplayer uses the
       regression case.
     - The measured cowl crown grazes the boreline bare and sits ≥ 1° under the reticle
       through the glass.
+  - 2027-01-01 additions (`ComputeCockpitEyeShift` / `AngularDistanceToPaneRad`):
+    - Centered forward view matches single-ray `ComputeEyeShift` bit-for-bit.
+    - Off-center 6-DOF head translations (`±10 cm` X, `-7..+8 cm` Y, `-12..+6 cm` Z) and
+      off-axis forward looks (`±15°` yaw/pitch) hold `Weight == 1.0` and constant periscope
+      lift across representative fleet fighters (`fw190-d9`, `fw190-a8`, `spitfire-mk9`,
+      `p51d-25`, `bf109-g6`, `me262-a1a`) with zero cowling jump.
+    - Regression contrast on `fw190-d9` proves the old single-ray path dropped `Weight < 0.5`
+      on off-center/angled forward poses while `ComputeCockpitEyeShift` holds `1.0`.
+    - Smooth monotonic fade to `0.0` at 90° side, 145° rear, +75° up, and -60° down; safe
+      handling of out-of-cockpit/degenerate inputs; 0 B allocated and bit-identical repeats.
 - **Boreline audit:** `python3 tools/measure_windscreen_geometry.py --check` (§3.1) and the
   per-cockpit `[cockpit] armoured windscreen … boreline weight` log line.
   - Bit-identical repeat and **0 B** allocated over 2,000 iterations.

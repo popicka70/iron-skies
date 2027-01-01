@@ -187,6 +187,11 @@ public sealed partial class AircraftVisual : Node3D
             {
                 continue;
             }
+            if (_boundRigNodes.Contains(mesh))
+            {
+                GD.PushWarning($"[art] {_aircraftId}: bound rig mesh '{name}' is missing from HullSkinModel.ContractNodes; keeping unmerged.");
+                continue;
+            }
 
             if (!hasCached)
             {
