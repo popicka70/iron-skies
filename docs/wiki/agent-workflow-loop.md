@@ -113,6 +113,8 @@ way is impossible). Text that did not help is not rewritten, it moves up.
   comparing rendered colours after tone-mapping), calibrate it once on a known defect and verify the reported number matches the
   picture. When counting repeated runs of a flaky test, check every run's `Passed` count — not only the failure count — so a run
   that executed zero tests cannot count as green.
+- **Godot 4 spatial shader lint (`tests/python/test_shader_lint.py`):** Rejects `return` directly inside `void fragment()` of `shader_type spatial;` shaders (which fail silently at runtime with no build-time error).
+- **Generic guard-tag parsing (`transcripts.py`):** `GUARD_ID_RE` / `GUARD_DENY_RE` match `[<prefix>-guard:<id>]` pre-tool denial tags (not only `[workflow-guard:<id>]`) so hook denials from wrapper environments count under `stopped` instead of appearing as uncovered error groups.
 - **Session handoff briefs are not owner messages:** `transcripts.py` skips `"Background (from the session..."` handoff preambles in
   `_owner_text()` so delegated continuations do not produce false `owner-asks-for-status` or `owner-finds-defect` hits.
 - **Blender-only scripts, `--python-exit-code 1`, CLI flags, wrapper env placement & JSON/CSV schemas (`blender-script-under-python`, `blender-missing-exit-code`, `aircraft-tool-cli-args`, `cockpit-report-checks-list`, `pacing-trace-csv-header`):** Running
@@ -143,6 +145,10 @@ The loop may not do these alone. Remove an entry when it is decided or done.
   blocks any *new* bare `GetAllocatedBytesForCurrentThread()` usage outside `AllocationProbe.cs`; remaining work: migrate the legacy
   bare brackets in `tests/IronSkies.FlightModel.Tests/` to `AllocationProbe.MinAllocatedBytes` so standalone `dotnet test` runs are
   immune too. Never raise the 0 bytes.
+- **Silent CLI fallbacks & gear-skin heal coverage check:** Validate `--gallery-view` against `Gallery.cs` `Views[]` (exit non-zero
+  in batch mode on unknown view keys), reject or document `--ai-skill` values outside `novice|average|veteran` in
+  `Main.CliOptions.cs`, and verify donor cutout extent / closed-gear underside coverage in `tools/blender/gear_skin.py:heal()`
+  so patches crossing empty space inside a wider cutout do not leave flank holes.
 
 ## Key Entry Points
 

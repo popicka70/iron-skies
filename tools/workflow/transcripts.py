@@ -21,8 +21,8 @@ AGY_PRODUCTS = ("antigravity", "antigravity-cli", "antigravity-ide")
 AGY_EDIT_TOOLS = ("edit_file", "write_file", "replace_file_content",
                   "multi_replace_file_content", "write_to_file")
 GUARD_TAG = "[workflow-guard:"
-GUARD_ID_RE = re.compile(r"\[workflow-guard:([a-z0-9-]+)\]")
-GUARD_DENY_RE = re.compile(r"^(?:[^\n]{0,120})?\[workflow-guard:[a-z0-9-]+\]")
+GUARD_ID_RE = re.compile(r"\[(?:workflow|[a-z0-9]+)-guard:([a-z0-9-]+)\]")
+GUARD_DENY_RE = re.compile(r"^(?:[^\n]{0,120})?\[(?:workflow|[a-z0-9]+)-guard:[a-z0-9-]+\]")
 AGY_EXIT_FAIL_RE = re.compile(r"^Command exited with code [1-9]\d*\.")
 AGY_BG_RESULT_RE = re.compile(
     r'Task id "[^"]+" finished with result:\n(.*?)(?:</SYSTEM_MESSAGE>|$)',
