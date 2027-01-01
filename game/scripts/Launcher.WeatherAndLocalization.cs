@@ -139,15 +139,21 @@ public sealed partial class Launcher : Control
 
     private void RefreshSingleWeatherSummary()
     {
-        if (_singleWeatherSummary is null || _weatherLoadResult is null)
+        if (_weatherLoadResult is null)
         {
             return;
         }
 
         WeatherPreset preset = ResolveLauncherWeather(_selectedWeather);
-        _singleWeatherSummary.Text = WeatherCode.IsCode(preset.Name) || PresetWeatherCode.IsCode(preset.Name)
+        string summaryText = WeatherCode.IsCode(preset.Name) || PresetWeatherCode.IsCode(preset.Name)
             ? FormatWeatherOutlook(preset)
             : FormatLocalizedWeatherSummary(preset);
+        if (_singleWeatherSummary is not null)
+        {
+            _singleWeatherSummary.Text = summaryText;
+        }
+
+        RefreshWeatherCardAndDialogLabels(preset, summaryText);
         UpdateWeatherOptionTooltip(_singleWeatherOption, _selectedWeather);
         RefreshSituationControls(preset);
         if (_singleWeatherMapPreview is not null)

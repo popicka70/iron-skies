@@ -1,16 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Threading;
-using System.Threading.Tasks;
 using Godot;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Mission;
-using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.World;
-using IronSkies.Game.Net;
 using IronSkies.Game.UI;
 using IronSkies.Game.World;
 
@@ -22,29 +18,28 @@ public sealed partial class Launcher : Control
     {
         _singleOverlay = BuildOverlay();
         _singlePanel = (PanelContainer)_singleOverlay.GetChild(1);
-        _singlePanel.OffsetLeft = -610.0f;
-        _singlePanel.OffsetRight = 610.0f;
-        _singlePanel.OffsetTop = -375.0f;
-        _singlePanel.OffsetBottom = 385.0f;
+        _singlePanel.OffsetLeft = -560.0f;
+        _singlePanel.OffsetRight = 560.0f;
+        _singlePanel.OffsetTop = -372.0f;
+        _singlePanel.OffsetBottom = 382.0f;
         var content = (VBoxContainer)_singlePanel.GetChild(0);
-        content.AddThemeConstantOverride("separation", 5);
+        content.AddThemeConstantOverride("separation", 8);
 
         _singleTitleLabel = new Label
         {
             Text = LocalizationService.Tr("single.title"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        _singleTitleLabel.AddThemeFontSizeOverride("font_size", 22);
+        RegisterFontScale(_singleTitleLabel, 22);
         content.AddChild(_singleTitleLabel);
 
-        // Aircraft + loadout pickers (same source & persistence path as Settings).
-        BuildSinglePlayerAircraftAndTheatreRow(content);
-        BuildLiveryRow(content, compact: false);
+        // Top row: Era (WW1 / WW2) + Theatre.
+        BuildSinglePlayerEraAndTheatreRow(content);
 
-        // Month + Weather preset + Time-of-Day picker + condition summary.
-        BuildSinglePlayerWeatherAndTimeRow(content);
+        // Compact Aircraft & Weather summary cards with dedicated nested Setup dialog buttons (spec 0184).
+        BuildSinglePlayerSummaryCardsRow(content);
 
-        // Main body split: left = Scenario + Locations, right = Continental Weather Map (europe-1944 only).
+        // Scenario, Forces, Starting Altitude, and spacious Countries/Locations picker.
         BuildSinglePlayerScenarioAndLocations(content);
 
         _singleStatus = new Label
@@ -53,84 +48,66 @@ public sealed partial class Launcher : Control
             HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        _singleStatus.AddThemeFontSizeOverride("font_size", 12);
+        RegisterFontScale(_singleStatus, 12);
         _singleStatus.AddThemeColorOverride("font_color", new Color(0.62f, 0.72f, 0.64f));
         content.AddChild(_singleStatus);
 
         BuildSinglePlayerActionButtons(content);
         WireSinglePlayerFocusChain();
-
-        SyncAircraftPickers();
     }
 
-    private void BuildSinglePlayerAircraftAndTheatreRow(VBoxContainer content)
+    private void BuildSinglePlayerEraAndTheatreRow(VBoxContainer content)
     {
-        var aircraftRow = new HBoxContainer();
-        aircraftRow.AddThemeConstantOverride("separation", 12);
-        content.AddChild(aircraftRow);
+        var topRow = new HBoxContainer();
+        topRow.AddThemeConstantOverride("separation", 14);
+        content.AddChild(topRow);
 
-        var aircraftBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        aircraftBox.AddThemeConstantOverride("separation", 2);
-        aircraftRow.AddChild(aircraftBox);
-        _singleAircraftLabel = new Label { Text = LocalizationService.Tr("single.aircraft") };
-        _singleAircraftLabel.AddThemeFontSizeOverride("font_size", 12);
-        _singleAircraftLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
-        aircraftBox.AddChild(_singleAircraftLabel);
-        _singleAircraftOption = new OptionButton
+        var eraBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        eraBox.AddThemeConstantOverride("separation", 2);
+        topRow.AddChild(eraBox);
+        _singleEraLabel = new Label { Text = LocalizationService.Tr("single.era") };
+        RegisterFontScale(_singleEraLabel, 12);
+        _singleEraLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        eraBox.AddChild(_singleEraLabel);
+        _singleEraOption = new OptionButton
         {
-            CustomMinimumSize = new Vector2(0.0f, 30.0f),
+            CustomMinimumSize = new Vector2(0.0f, 32.0f),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            FitToLongestItem = false,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
         };
-        PopulateAircraftOption(_singleAircraftOption);
-        _singleAircraftOption.ItemSelected += index =>
+        RegisterFontScale(_singleEraOption, 14);
+        PopulateEraOptionControl(_singleEraOption);
+        _singleEraOption.ItemSelected += index =>
         {
-            if (_syncingAircraftPickers)
+            if (_syncingEraPickers)
             {
                 return;
             }
 
-            SelectPlayerAircraft(_singleAircraftOption.GetItemMetadata((int)index).AsString());
+            AircraftEra era = SinglePlayerMissionSettingsModel.ParseEraSetting(
+                _singleEraOption.GetItemMetadata((int)index).AsString(), _selectedEra);
+            SelectSingleEra(era);
         };
-        aircraftBox.AddChild(_singleAircraftOption);
-
-        var loadoutBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        loadoutBox.AddThemeConstantOverride("separation", 2);
-        aircraftRow.AddChild(loadoutBox);
-        _singleLoadoutLabel = new Label { Text = LocalizationService.Tr("single.loadout") };
-        _singleLoadoutLabel.AddThemeFontSizeOverride("font_size", 12);
-        _singleLoadoutLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
-        loadoutBox.AddChild(_singleLoadoutLabel);
-        _singleLoadoutOption = new OptionButton
-        {
-            CustomMinimumSize = new Vector2(0.0f, 30.0f),
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-        };
-        _singleLoadoutOption.ItemSelected += index =>
-        {
-            if (_syncingAircraftPickers)
-            {
-                return;
-            }
-
-            string loadout = index == 0
-                ? ""
-                : _singleLoadoutOption.GetItemMetadata((int)index).AsString();
-            SelectPlayerLoadout(loadout);
-        };
-        loadoutBox.AddChild(_singleLoadoutOption);
+        eraBox.AddChild(_singleEraOption);
 
         var theatreBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         theatreBox.AddThemeConstantOverride("separation", 2);
-        aircraftRow.AddChild(theatreBox);
+        topRow.AddChild(theatreBox);
         _singleTheatreLabel = new Label { Text = LocalizationService.Tr("settings.theatre") };
-        _singleTheatreLabel.AddThemeFontSizeOverride("font_size", 12);
+        RegisterFontScale(_singleTheatreLabel, 12);
         _singleTheatreLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
         theatreBox.AddChild(_singleTheatreLabel);
         _singleTheatreOption = new OptionButton
         {
-            CustomMinimumSize = new Vector2(0.0f, 30.0f),
+            CustomMinimumSize = new Vector2(0.0f, 32.0f),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            FitToLongestItem = false,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
         };
+        RegisterFontScale(_singleTheatreOption, 14);
         PopulateTheatreOptionControl(_singleTheatreOption);
         _singleTheatreOption.ItemSelected += index =>
         {
@@ -144,189 +121,144 @@ public sealed partial class Launcher : Control
         theatreBox.AddChild(_singleTheatreOption);
     }
 
-    private void BuildSinglePlayerWeatherAndTimeRow(VBoxContainer content)
+    private void BuildSinglePlayerSummaryCardsRow(VBoxContainer content)
     {
+        var cardsRow = new HBoxContainer();
+        cardsRow.AddThemeConstantOverride("separation", 14);
+        content.AddChild(cardsRow);
 
-        // Month + Weather preset + Time-of-Day picker + condition summary.
-        var weatherRow = new HBoxContainer();
-        weatherRow.AddThemeConstantOverride("separation", 10);
-        content.AddChild(weatherRow);
+        // Left summary card: Aircraft description + Setup Aircraft button
+        PanelContainer aircraftCard = CreateSubCardPanel(12.0f, 9.0f);
+        aircraftCard.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        cardsRow.AddChild(aircraftCard);
 
-        var leftControls = new VBoxContainer();
-        leftControls.AddThemeConstantOverride("separation", 3);
-        weatherRow.AddChild(leftControls);
+        var acBox = new VBoxContainer();
+        acBox.AddThemeConstantOverride("separation", 4);
+        aircraftCard.AddChild(acBox);
 
-        var pickersRow = new HBoxContainer();
-        pickersRow.AddThemeConstantOverride("separation", 10);
-        leftControls.AddChild(pickersRow);
+        var acHeader = new HBoxContainer();
+        acHeader.AddThemeConstantOverride("separation", 8);
+        acBox.AddChild(acHeader);
 
-        var monthBox = new VBoxContainer { CustomMinimumSize = new Vector2(132.0f, 0.0f) };
-        monthBox.AddThemeConstantOverride("separation", 2);
-        pickersRow.AddChild(monthBox);
-        _singleMonthLabel = new Label { Text = LocalizationService.Tr("single.weather_month") };
-        _singleMonthLabel.AddThemeFontSizeOverride("font_size", 12);
-        _singleMonthLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
-        monthBox.AddChild(_singleMonthLabel);
-        _singleMonthOption = new OptionButton
+        _singleAircraftCardTitle = new Label
         {
-            CustomMinimumSize = new Vector2(132.0f, 30.0f),
+            Text = LocalizationService.Tr("single.aircraft"),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            VerticalAlignment = VerticalAlignment.Center,
         };
-        _singleMonthOption.ItemSelected += index =>
+        RegisterFontScale(_singleAircraftCardTitle, 12);
+        _singleAircraftCardTitle.AddThemeColorOverride("font_color", new Color(0.66f, 0.84f, 0.90f));
+        acHeader.AddChild(_singleAircraftCardTitle);
+
+        _singleAircraftSetupButton = new Button
         {
-            if (_syncingWeatherPickers)
-            {
-                return;
-            }
-
-            SelectWeatherMonth(_singleMonthOption.GetItemMetadata((int)index).AsInt32());
+            Text = LocalizationService.Tr("single.setup_aircraft"),
+            CustomMinimumSize = new Vector2(150.0f, 28.0f),
         };
-        monthBox.AddChild(_singleMonthOption);
+        RegisterFontScale(_singleAircraftSetupButton, 13);
+        _singleAircraftSetupButton.Pressed += ShowSinglePlayerAircraft;
+        acHeader.AddChild(_singleAircraftSetupButton);
 
-        var weatherBox = new VBoxContainer { CustomMinimumSize = new Vector2(272.0f, 0.0f) };
-        weatherBox.AddThemeConstantOverride("separation", 2);
-        pickersRow.AddChild(weatherBox);
-        _singleWeatherLabel = new Label { Text = LocalizationService.Tr("single.weather") };
-        _singleWeatherLabel.AddThemeFontSizeOverride("font_size", 12);
-        _singleWeatherLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
-        weatherBox.AddChild(_singleWeatherLabel);
-        _singleWeatherOption = new OptionButton
-        {
-            CustomMinimumSize = new Vector2(272.0f, 30.0f),
-        };
-        _singleWeatherOption.ItemSelected += index =>
-        {
-            if (_syncingWeatherPickers || _syncingSinglePlayer)
-            {
-                return;
-            }
-
-            _selectedWeather = WithSeed(_singleWeatherOption.GetItemMetadata((int)index).AsString());
-            LaunchConfig.Weather = _selectedWeather;
-            SaveSinglePlayerSettings();
-            RefreshSingleWeatherSummary();
-            RefreshSinglePlayerSummary();
-        };
-        weatherBox.AddChild(_singleWeatherOption);
-
-        var timeBox = new VBoxContainer { CustomMinimumSize = new Vector2(252.0f, 0.0f) };
-        timeBox.AddThemeConstantOverride("separation", 2);
-        pickersRow.AddChild(timeBox);
-        _singleTimeLabel = new Label { Text = LocalizationService.Tr("single.time_of_day") };
-        _singleTimeLabel.AddThemeFontSizeOverride("font_size", 12);
-        _singleTimeLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
-        timeBox.AddChild(_singleTimeLabel);
-
-        var timeControlsRow = new HBoxContainer();
-        timeControlsRow.AddThemeConstantOverride("separation", 6);
-        timeBox.AddChild(timeControlsRow);
-        _singleTimeOption = new OptionButton
-        {
-            CustomMinimumSize = new Vector2(168.0f, 30.0f),
-        };
-        PopulateSingleTimeOptions();
-        _singleTimeOption.ItemSelected += index =>
-        {
-            if (_syncingTimePicker || _syncingSinglePlayer)
-            {
-                return;
-            }
-
-            double hours = _singleTimeOption.GetItemMetadata((int)index).AsDouble();
-            if (hours >= 0.0)
-            {
-                _selectedTimeOfDayHours = TimeOfDayModel.ClampUtcHours(hours);
-                LaunchConfig.TimeOfDayUtcHours = _selectedTimeOfDayHours;
-                SyncSingleTimePicker();
-                SaveSinglePlayerSettings();
-                RefreshSingleWeatherSummary();
-                RefreshSinglePlayerSummary();
-            }
-        };
-        timeControlsRow.AddChild(_singleTimeOption);
-
-        _singleTimeSpin = new SpinBox
-        {
-            MinValue = TimeOfDayModel.MinUtcHours,
-            MaxValue = TimeOfDayModel.MaxUtcHours,
-            Step = 0.5,
-            Value = _selectedTimeOfDayHours,
-            Suffix = "h",
-            CustomMinimumSize = new Vector2(78.0f, 30.0f),
-        };
-        _singleTimeSpin.ValueChanged += value =>
-        {
-            if (_syncingTimePicker || _syncingSinglePlayer)
-            {
-                return;
-            }
-
-            _selectedTimeOfDayHours = TimeOfDayModel.ClampUtcHours(value);
-            LaunchConfig.TimeOfDayUtcHours = _selectedTimeOfDayHours;
-            SyncSingleTimePicker();
-            SaveSinglePlayerSettings();
-            RefreshSingleWeatherSummary();
-            RefreshSinglePlayerSummary();
-        };
-        timeControlsRow.AddChild(_singleTimeSpin);
-        SyncSingleTimePicker();
-
-        BuildSituationControls(leftControls);
-
-        var weatherSummaryBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        weatherSummaryBox.AddThemeConstantOverride("separation", 2);
-        weatherRow.AddChild(weatherSummaryBox);
-        _singleConditionsLabel = new Label { Text = LocalizationService.Tr("single.conditions") };
-        _singleConditionsLabel.AddThemeFontSizeOverride("font_size", 12);
-        _singleConditionsLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
-        weatherSummaryBox.AddChild(_singleConditionsLabel);
-        _singleWeatherSummary = new Label
+        _singleAircraftCardName = new Label
         {
             Text = "",
-            CustomMinimumSize = new Vector2(0.0f, 30.0f),
-            VerticalAlignment = VerticalAlignment.Center,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
         };
-        _singleWeatherSummary.AddThemeFontSizeOverride("font_size", 12);
-        _singleWeatherSummary.AddThemeColorOverride("font_color", new Color(0.75f, 0.84f, 0.76f));
-        weatherSummaryBox.AddChild(_singleWeatherSummary);
+        RegisterFontScale(_singleAircraftCardName, 14);
+        _singleAircraftCardName.AddThemeColorOverride("font_color", new Color(0.95f, 0.96f, 0.92f));
+        acBox.AddChild(_singleAircraftCardName);
+
+        _singleAircraftCardDetail = new Label
+        {
+            Text = "",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            CustomMinimumSize = new Vector2(0.0f, 36.0f),
+        };
+        RegisterFontScale(_singleAircraftCardDetail, 12);
+        _singleAircraftCardDetail.AddThemeColorOverride("font_color", new Color(0.75f, 0.84f, 0.76f));
+        acBox.AddChild(_singleAircraftCardDetail);
+
+        // Right summary card: Weather description + Setup Weather button
+        PanelContainer weatherCard = CreateSubCardPanel(12.0f, 9.0f);
+        weatherCard.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        cardsRow.AddChild(weatherCard);
+
+        var wxBox = new VBoxContainer();
+        wxBox.AddThemeConstantOverride("separation", 4);
+        weatherCard.AddChild(wxBox);
+
+        var wxHeader = new HBoxContainer();
+        wxHeader.AddThemeConstantOverride("separation", 8);
+        wxBox.AddChild(wxHeader);
+
+        _singleWeatherCardTitle = new Label
+        {
+            Text = LocalizationService.Tr("single.weather"),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        RegisterFontScale(_singleWeatherCardTitle, 12);
+        _singleWeatherCardTitle.AddThemeColorOverride("font_color", new Color(0.66f, 0.84f, 0.90f));
+        wxHeader.AddChild(_singleWeatherCardTitle);
+
+        _singleWeatherSetupButton = new Button
+        {
+            Text = LocalizationService.Tr("single.setup_weather"),
+            CustomMinimumSize = new Vector2(150.0f, 28.0f),
+        };
+        RegisterFontScale(_singleWeatherSetupButton, 13);
+        _singleWeatherSetupButton.Pressed += ShowSinglePlayerWeather;
+        wxHeader.AddChild(_singleWeatherSetupButton);
+
+        _singleWeatherCardHeadline = new Label
+        {
+            Text = "",
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+        };
+        RegisterFontScale(_singleWeatherCardHeadline, 14);
+        _singleWeatherCardHeadline.AddThemeColorOverride("font_color", new Color(0.95f, 0.96f, 0.92f));
+        wxBox.AddChild(_singleWeatherCardHeadline);
+
+        _singleWeatherCardDetail = new Label
+        {
+            Text = "",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            CustomMinimumSize = new Vector2(0.0f, 36.0f),
+        };
+        RegisterFontScale(_singleWeatherCardDetail, 12);
+        _singleWeatherCardDetail.AddThemeColorOverride("font_color", new Color(0.75f, 0.84f, 0.76f));
+        wxBox.AddChild(_singleWeatherCardDetail);
     }
 
     private void BuildSinglePlayerScenarioAndLocations(VBoxContainer content)
     {
-
-        // Main body split: left = Scenario + Locations, right = Continental Weather Map (europe-1944 only).
-        var bodySplit = new HBoxContainer
+        var mainColumn = new VBoxContainer
         {
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
-        bodySplit.AddThemeConstantOverride("separation", 12);
-        content.AddChild(bodySplit);
-
-        var leftColumn = new VBoxContainer
-        {
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ExpandFill,
-        };
-        leftColumn.AddThemeConstantOverride("separation", 5);
-        bodySplit.AddChild(leftColumn);
+        mainColumn.AddThemeConstantOverride("separation", 6);
+        content.AddChild(mainColumn);
 
         // Scenario selector + curated airfield/region preset picker + 1-line summary.
         var scenarioRow = new HBoxContainer();
         scenarioRow.AddThemeConstantOverride("separation", 12);
-        leftColumn.AddChild(scenarioRow);
+        mainColumn.AddChild(scenarioRow);
 
-        var scenarioBox = new VBoxContainer { CustomMinimumSize = new Vector2(265.0f, 0.0f) };
+        var scenarioBox = new VBoxContainer { CustomMinimumSize = new Vector2(300.0f, 0.0f) };
         scenarioBox.AddThemeConstantOverride("separation", 2);
         scenarioRow.AddChild(scenarioBox);
         _singleScenarioLabel = new Label { Text = LocalizationService.Tr("single.scenario") };
-        _singleScenarioLabel.AddThemeFontSizeOverride("font_size", 12);
+        RegisterFontScale(_singleScenarioLabel, 12);
         _singleScenarioLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
         scenarioBox.AddChild(_singleScenarioLabel);
         _singleScenarioOption = new OptionButton
         {
-            CustomMinimumSize = new Vector2(265.0f, 30.0f),
+            CustomMinimumSize = new Vector2(300.0f, 30.0f),
         };
+        RegisterFontScale(_singleScenarioOption, 14);
         PopulateSingleScenarioOptions();
         _singleScenarioOption.ItemSelected += index =>
         {
@@ -343,14 +275,18 @@ public sealed partial class Launcher : Control
         alternativeBox.AddThemeConstantOverride("separation", 2);
         scenarioRow.AddChild(alternativeBox);
         _singleAlternativeLabel = new Label { Text = LocalizationService.Tr("single.alternative") };
-        _singleAlternativeLabel.AddThemeFontSizeOverride("font_size", 12);
+        RegisterFontScale(_singleAlternativeLabel, 12);
         _singleAlternativeLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
         alternativeBox.AddChild(_singleAlternativeLabel);
         _singleAlternativeOption = new OptionButton
         {
             CustomMinimumSize = new Vector2(0.0f, 30.0f),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            FitToLongestItem = false,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
         };
+        RegisterFontScale(_singleAlternativeOption, 14);
         _singleAlternativeOption.ItemSelected += index =>
         {
             if (_syncingScenarioPickers)
@@ -368,23 +304,24 @@ public sealed partial class Launcher : Control
             CustomMinimumSize = new Vector2(0.0f, 18.0f),
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        _singleScenarioSummary.AddThemeFontSizeOverride("font_size", 12);
+        RegisterFontScale(_singleScenarioSummary, 12);
         _singleScenarioSummary.AddThemeColorOverride("font_color", new Color(0.76f, 0.86f, 0.78f));
-        leftColumn.AddChild(_singleScenarioSummary);
+        mainColumn.AddChild(_singleScenarioSummary);
 
         // Forces (Bandits / Allies) + Starting Altitude row (spec 0116).
-        BuildSinglePlayerForcesAndAltitudeRow(leftColumn);
+        BuildSinglePlayerForcesAndAltitudeRow(mainColumn);
 
-        // Cross-country search bar.
+        // Cross-country search bar + Mission date filter.
         var searchRow = new HBoxContainer();
-        searchRow.AddThemeConstantOverride("separation", 6);
-        leftColumn.AddChild(searchRow);
+        searchRow.AddThemeConstantOverride("separation", 8);
+        mainColumn.AddChild(searchRow);
         _singleSearch = new LineEdit
         {
             PlaceholderText = LocalizationService.Tr("single.search_placeholder"),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             CustomMinimumSize = new Vector2(0.0f, 30.0f),
         };
+        RegisterFontScale(_singleSearch, 14);
         _singleSearch.TextChanged += OnSingleSearchChanged;
         searchRow.AddChild(_singleSearch);
         _singleSearchClear = new Button
@@ -393,6 +330,7 @@ public sealed partial class Launcher : Control
             CustomMinimumSize = new Vector2(68.0f, 30.0f),
             Visible = false,
         };
+        RegisterFontScale(_singleSearchClear, 13);
         _singleSearchClear.Pressed += () =>
         {
             _singleSearch.Text = "";
@@ -403,8 +341,12 @@ public sealed partial class Launcher : Control
 
         _singleDateOption = new OptionButton
         {
-            CustomMinimumSize = new Vector2(185.0f, 30.0f),
+            CustomMinimumSize = new Vector2(220.0f, 30.0f),
+            FitToLongestItem = false,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
         };
+        RegisterFontScale(_singleDateOption, 13);
         PopulateSingleMissionDateOptions();
         _singleDateOption.ItemSelected += OnSingleMissionDateSelected;
         searchRow.AddChild(_singleDateOption);
@@ -413,14 +355,14 @@ public sealed partial class Launcher : Control
         var split = new HBoxContainer
         {
             SizeFlagsVertical = SizeFlags.ExpandFill,
-            CustomMinimumSize = new Vector2(0.0f, 150.0f),
+            CustomMinimumSize = new Vector2(0.0f, 200.0f),
         };
-        split.AddThemeConstantOverride("separation", 10);
-        leftColumn.AddChild(split);
+        split.AddThemeConstantOverride("separation", 12);
+        mainColumn.AddChild(split);
 
         var countryPane = new VBoxContainer
         {
-            CustomMinimumSize = new Vector2(190.0f, 0.0f),
+            CustomMinimumSize = new Vector2(240.0f, 0.0f),
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
         countryPane.AddThemeConstantOverride("separation", 4);
@@ -428,7 +370,7 @@ public sealed partial class Launcher : Control
         _singleCountryPane = countryPane;
 
         _singleCountryHeader = new Label { Text = LocalizationService.Tr("single.countries") };
-        _singleCountryHeader.AddThemeFontSizeOverride("font_size", 12);
+        RegisterFontScale(_singleCountryHeader, 12);
         _singleCountryHeader.AddThemeColorOverride("font_color", new Color(0.65f, 0.76f, 0.68f));
         countryPane.AddChild(_singleCountryHeader);
 
@@ -438,7 +380,7 @@ public sealed partial class Launcher : Control
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             AllowRmbSelect = false,
         };
-        _countryList.AddThemeFontSizeOverride("font_size", 14);
+        RegisterFontScale(_countryList, 14);
         _countryList.ItemSelected += OnCountrySelected;
         _countryList.ItemActivated += _ => FocusFirstSelectableLocation();
         countryPane.AddChild(_countryList);
@@ -452,7 +394,7 @@ public sealed partial class Launcher : Control
         split.AddChild(locationPane);
 
         _locationHeader = new Label { Text = LocalizationService.Tr("single.locations") };
-        _locationHeader.AddThemeFontSizeOverride("font_size", 12);
+        RegisterFontScale(_locationHeader, 12);
         _locationHeader.AddThemeColorOverride("font_color", new Color(0.65f, 0.76f, 0.68f));
         locationPane.AddChild(_locationHeader);
 
@@ -462,7 +404,7 @@ public sealed partial class Launcher : Control
             SizeFlagsVertical = SizeFlags.ExpandFill,
             AllowRmbSelect = false,
         };
-        _locationList.AddThemeFontSizeOverride("font_size", 14);
+        RegisterFontScale(_locationList, 14);
         _locationList.ItemSelected += OnLocationSelected;
         _locationList.ItemActivated += index =>
         {
@@ -483,50 +425,22 @@ public sealed partial class Launcher : Control
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             CustomMinimumSize = new Vector2(0.0f, 20.0f),
         };
-        _locationDetail.AddThemeFontSizeOverride("font_size", 12);
+        RegisterFontScale(_locationDetail, 12);
         _locationDetail.AddThemeColorOverride("font_color", new Color(0.75f, 0.84f, 0.76f));
-        leftColumn.AddChild(_locationDetail);
-
-        // Right column: Windy-style interactive continental weather map.
-        var weatherMapPane = new VBoxContainer
-        {
-            CustomMinimumSize = new Vector2(490.0f, 0.0f),
-            SizeFlagsVertical = SizeFlags.ExpandFill,
-        };
-        weatherMapPane.AddThemeConstantOverride("separation", 4);
-        bodySplit.AddChild(weatherMapPane);
-
-        _singleWeatherMapHeader = new Label
-        {
-            Text = LocalizationService.Tr("weather.map.header"),
-            HorizontalAlignment = HorizontalAlignment.Left,
-        };
-        _singleWeatherMapHeader.AddThemeFontSizeOverride("font_size", 12);
-        _singleWeatherMapHeader.AddThemeColorOverride("font_color", new Color(0.66f, 0.84f, 0.90f));
-        weatherMapPane.AddChild(_singleWeatherMapHeader);
-
-        _singleWeatherMapPreview = new WeatherMapPreview
-        {
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ExpandFill,
-        };
-        _singleWeatherMapPreview.SetLayer(GameSettings.SingleWeatherMapLayer);
-        _singleWeatherMapPreview.LayerChanged += _ => SaveSinglePlayerSettings();
-        weatherMapPane.AddChild(_singleWeatherMapPreview);
-        weatherMapPane.AddChild(_weatherLayers = new WeatherLayerDiagram());
+        mainColumn.AddChild(_locationDetail);
     }
 
-    private void BuildSinglePlayerForcesAndAltitudeRow(VBoxContainer leftColumn)
+    private void BuildSinglePlayerForcesAndAltitudeRow(VBoxContainer parent)
     {
         var forcesRow = new HBoxContainer();
-        forcesRow.AddThemeConstantOverride("separation", 10);
-        leftColumn.AddChild(forcesRow);
+        forcesRow.AddThemeConstantOverride("separation", 12);
+        parent.AddChild(forcesRow);
 
-        var banditsBox = new VBoxContainer { CustomMinimumSize = new Vector2(108.0f, 0.0f) };
+        var banditsBox = new VBoxContainer { CustomMinimumSize = new Vector2(128.0f, 0.0f) };
         banditsBox.AddThemeConstantOverride("separation", 2);
         forcesRow.AddChild(banditsBox);
         _singleBanditsLabel = new Label { Text = LocalizationService.Tr("single.bandits") };
-        _singleBanditsLabel.AddThemeFontSizeOverride("font_size", 12);
+        RegisterFontScale(_singleBanditsLabel, 12);
         _singleBanditsLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
         banditsBox.AddChild(_singleBanditsLabel);
         _singleBanditsSpin = new SpinBox
@@ -536,7 +450,7 @@ public sealed partial class Launcher : Control
             Step = 1,
             Rounded = true,
             Value = _selectedBandits,
-            CustomMinimumSize = new Vector2(108.0f, 30.0f),
+            CustomMinimumSize = new Vector2(128.0f, 30.0f),
         };
         _singleBanditsSpin.ValueChanged += value =>
         {
@@ -551,11 +465,11 @@ public sealed partial class Launcher : Control
         };
         banditsBox.AddChild(_singleBanditsSpin);
 
-        var alliesBox = new VBoxContainer { CustomMinimumSize = new Vector2(108.0f, 0.0f) };
+        var alliesBox = new VBoxContainer { CustomMinimumSize = new Vector2(128.0f, 0.0f) };
         alliesBox.AddThemeConstantOverride("separation", 2);
         forcesRow.AddChild(alliesBox);
         _singleAlliesLabel = new Label { Text = LocalizationService.Tr("single.allies") };
-        _singleAlliesLabel.AddThemeFontSizeOverride("font_size", 12);
+        RegisterFontScale(_singleAlliesLabel, 12);
         _singleAlliesLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
         alliesBox.AddChild(_singleAlliesLabel);
         _singleAlliesSpin = new SpinBox
@@ -565,7 +479,7 @@ public sealed partial class Launcher : Control
             Step = 1,
             Rounded = true,
             Value = _selectedAllies,
-            CustomMinimumSize = new Vector2(108.0f, 30.0f),
+            CustomMinimumSize = new Vector2(128.0f, 30.0f),
         };
         _singleAlliesSpin.ValueChanged += value =>
         {
@@ -584,19 +498,20 @@ public sealed partial class Launcher : Control
         altBox.AddThemeConstantOverride("separation", 2);
         forcesRow.AddChild(altBox);
         _singleAltitudeLabel = new Label { Text = LocalizationService.Tr("single.start_altitude") };
-        _singleAltitudeLabel.AddThemeFontSizeOverride("font_size", 12);
+        RegisterFontScale(_singleAltitudeLabel, 12);
         _singleAltitudeLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
         altBox.AddChild(_singleAltitudeLabel);
 
         var altControlsRow = new HBoxContainer();
-        altControlsRow.AddThemeConstantOverride("separation", 6);
+        altControlsRow.AddThemeConstantOverride("separation", 8);
         altBox.AddChild(altControlsRow);
 
         _singleAltitudeOption = new OptionButton
         {
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            CustomMinimumSize = new Vector2(160.0f, 30.0f),
+            CustomMinimumSize = new Vector2(180.0f, 30.0f),
         };
+        RegisterFontScale(_singleAltitudeOption, 14);
         PopulateSingleAltitudeOptions();
         _singleAltitudeOption.ItemSelected += index =>
         {
@@ -626,7 +541,7 @@ public sealed partial class Launcher : Control
             Rounded = true,
             Value = _selectedStartAltitudeM,
             Suffix = " m",
-            CustomMinimumSize = new Vector2(108.0f, 30.0f),
+            CustomMinimumSize = new Vector2(124.0f, 30.0f),
         };
         _singleAltitudeSpin.ValueChanged += value =>
         {
@@ -647,7 +562,6 @@ public sealed partial class Launcher : Control
 
     private void BuildSinglePlayerActionButtons(VBoxContainer content)
     {
-
         var actions = new HBoxContainer();
         actions.AddThemeConstantOverride("separation", 8);
         content.AddChild(actions);
@@ -655,7 +569,7 @@ public sealed partial class Launcher : Control
         var back = new Button
         {
             Text = LocalizationService.Tr("menu.back"),
-            CustomMinimumSize = new Vector2(120.0f, 36.0f),
+            CustomMinimumSize = new Vector2(118.0f, 36.0f),
         };
         RegisterFontScale(back, 14);
         back.Pressed += Back;
@@ -665,7 +579,7 @@ public sealed partial class Launcher : Control
         var configure = new Button
         {
             Text = LocalizationService.Tr("single.settings_theatre"),
-            CustomMinimumSize = new Vector2(180.0f, 36.0f),
+            CustomMinimumSize = new Vector2(170.0f, 36.0f),
         };
         RegisterFontScale(configure, 14);
         configure.Pressed += ShowSettings;
@@ -684,7 +598,7 @@ public sealed partial class Launcher : Control
         _singleMapEditorButton = new Button
         {
             Text = LocalizationService.Tr("single.map_editor"),
-            CustomMinimumSize = new Vector2(124.0f, 36.0f),
+            CustomMinimumSize = new Vector2(120.0f, 36.0f),
         };
         RegisterFontScale(_singleMapEditorButton, 14);
         _singleMapEditorButton.Pressed += () => StartSinglePlayer(_selectedStartId, mapEditor: true);
@@ -704,30 +618,27 @@ public sealed partial class Launcher : Control
 
     private void WireSinglePlayerFocusChain()
     {
-
-        UiAccessibility.WireHorizontalChain(new Control[] { _singleAircraftOption, _singleLoadoutOption, _singleTheatreOption });
-        UiAccessibility.WireHorizontalChain(new Control[] { _singleMonthOption, _singleWeatherOption, _singleTimeOption, _singleTimeSpin });
+        UiAccessibility.WireHorizontalChain(new Control[] { _singleEraOption, _singleTheatreOption });
+        UiAccessibility.WireHorizontalChain(new Control[] { _singleAircraftSetupButton, _singleWeatherSetupButton });
         UiAccessibility.WireHorizontalChain(new Control[] { _singleScenarioOption, _singleAlternativeOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _singleBanditsSpin, _singleAlliesSpin, _singleAltitudeOption, _singleAltitudeSpin });
         UiAccessibility.WireHorizontalChain(new Control[] { _singleSearch, _singleSearchClear, _singleDateOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _countryList, _locationList });
         UiAccessibility.WireHorizontalChain(new Control[] { _singleBackButton, _singleSettingsButton, _singleMissionsButton, _singleMapEditorButton, _singleFlyButton }, wrap: true);
 
-        _singleAircraftOption.FocusNeighborBottom = _singleWeatherOption.GetPath();
-        _singleLoadoutOption.FocusNeighborBottom = _singleTimeOption.GetPath();
-        _singleAircraftOption.FocusNeighborTop = _singleBackButton.GetPath();
-        _singleLoadoutOption.FocusNeighborTop = _singleFlyButton.GetPath();
+        _singleEraOption.FocusNeighborTop = _singleBackButton.GetPath();
+        _singleEraOption.FocusNeighborBottom = _singleAircraftSetupButton.GetPath();
+        _singleTheatreOption.FocusNeighborTop = _singleFlyButton.GetPath();
+        _singleTheatreOption.FocusNeighborBottom = _singleWeatherSetupButton.GetPath();
 
-        _singleWeatherOption.FocusNeighborTop = _singleAircraftOption.GetPath();
-        _singleWeatherOption.FocusNeighborBottom = _singleScenarioOption.GetPath();
-        _singleTimeOption.FocusNeighborTop = _singleLoadoutOption.GetPath();
-        _singleTimeOption.FocusNeighborBottom = _singleAlternativeOption.GetPath();
-        _singleTimeSpin.FocusNeighborTop = _singleLoadoutOption.GetPath();
-        _singleTimeSpin.FocusNeighborBottom = _singleAlternativeOption.GetPath();
+        _singleAircraftSetupButton.FocusNeighborTop = _singleEraOption.GetPath();
+        _singleAircraftSetupButton.FocusNeighborBottom = _singleScenarioOption.GetPath();
+        _singleWeatherSetupButton.FocusNeighborTop = _singleTheatreOption.GetPath();
+        _singleWeatherSetupButton.FocusNeighborBottom = _singleAlternativeOption.GetPath();
 
-        _singleScenarioOption.FocusNeighborTop = _singleWeatherOption.GetPath();
+        _singleScenarioOption.FocusNeighborTop = _singleAircraftSetupButton.GetPath();
         _singleScenarioOption.FocusNeighborBottom = _singleBanditsSpin.GetPath();
-        _singleAlternativeOption.FocusNeighborTop = _singleTimeOption.GetPath();
+        _singleAlternativeOption.FocusNeighborTop = _singleWeatherSetupButton.GetPath();
         _singleAlternativeOption.FocusNeighborBottom = _singleAltitudeOption.GetPath();
 
         _singleBanditsSpin.FocusNeighborTop = _singleScenarioOption.GetPath();
@@ -754,9 +665,9 @@ public sealed partial class Launcher : Control
         _singleBackButton.FocusNeighborTop = _countryList.GetPath();
         _singleSettingsButton.FocusNeighborTop = _locationList.GetPath();
         _singleFlyButton.FocusNeighborTop = _locationList.GetPath();
-        _singleBackButton.FocusNeighborBottom = _singleAircraftOption.GetPath();
-        _singleSettingsButton.FocusNeighborBottom = _singleAircraftOption.GetPath();
-        _singleFlyButton.FocusNeighborBottom = _singleLoadoutOption.GetPath();
+        _singleBackButton.FocusNeighborBottom = _singleEraOption.GetPath();
+        _singleSettingsButton.FocusNeighborBottom = _singleEraOption.GetPath();
+        _singleFlyButton.FocusNeighborBottom = _singleTheatreOption.GetPath();
     }
 
     private void StartSinglePlayer(string locationId, bool mapEditor = false)
@@ -808,6 +719,8 @@ public sealed partial class Launcher : Control
         LaunchConfig.Globe = location.GlobeOnly;
         LaunchConfig.MapEditor = mapEditor;
         HideSinglePlayer();
+        HideSinglePlayerWeather();
+        HideSinglePlayerAircraft();
         string loadingTitle = scenario.Id == SingleMissionScenarioId.FreeFlight
             ? location.Label
             : $"{LocalizedScenarioDisplayName(scenario)} — {location.Label}";
@@ -816,6 +729,19 @@ public sealed partial class Launcher : Control
 
     private void RestoreSinglePlayerSettingsFromGameSettings()
     {
+        AircraftEra aircraftEra = AircraftRegistry.FindById(GameSettings.PlayerAircraft)?.Era
+            ?? AircraftFactionResolver.ResolveEra(GameSettings.PlayerAircraft);
+        _selectedEra = GameSettings.HasSavedSingleEra
+            ? GameSettings.SingleEra
+            : aircraftEra;
+        if (aircraftEra != _selectedEra)
+        {
+            GameSettings.PlayerAircraft = AircraftCatalog.ResolveAircraftForEra(
+                AircraftRegistry.All, _selectedEra, null);
+        }
+
+        _lastAircraftByEra[_selectedEra] = GameSettings.PlayerAircraft;
+
         string savedDate = SinglePlayerMissionSettingsModel.NormalizeMissionDateSetting(GameSettings.SingleMissionDate);
         _selectedMissionDate = !string.IsNullOrEmpty(savedDate) && MissionDate.TryParse(savedDate, out MissionDate parsedDate)
             ? parsedDate
@@ -925,6 +851,8 @@ public sealed partial class Launcher : Control
             return;
         }
 
+        GameSettings.SingleEra = _selectedEra;
+        GameSettings.HasSavedSingleEra = true;
         GameSettings.StartLocation = _selectedStartId;
         GameSettings.WeatherMonth = WeatherPresetHelper.ClampMonthSetting(_selectedWeatherMonth);
         GameSettings.SingleWeather = SinglePlayerMissionSettingsModel.NormalizeWeatherSetting(_selectedWeather);
@@ -1021,7 +949,9 @@ public sealed partial class Launcher : Control
             return;
         }
 
+        SyncEraPickers();
         SyncAircraftPickers();
+        RefreshAircraftDialogDetails(reloadPreview: false);
         string aircraftName = AircraftRegistry.DisplayNameFor(GameSettings.PlayerAircraft);
         string loadout = string.IsNullOrEmpty(GameSettings.PlayerLoadout)
             ? LocalizationService.Tr("single.loadout_none")
@@ -1078,6 +1008,7 @@ public sealed partial class Launcher : Control
             PopulateLocationsForCountry(_selectedCountry);
             SyncSingleScenarioPickers();
             UpdateLocationDetail(TheatreCatalog.FindStartLocation(_selectedStartId));
+            UpdateWeatherDialogLocationBanner();
             RefreshSinglePlayerSummary();
         }
         finally
@@ -1093,5 +1024,4 @@ public sealed partial class Launcher : Control
     }
 
     private void HideSinglePlayer() => _singleOverlay.Visible = false;
-
 }

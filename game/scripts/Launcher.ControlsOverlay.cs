@@ -1113,6 +1113,18 @@ public sealed partial class Launcher : Control
             return;
         }
 
+        if (_navigation.Current == LauncherScreen.SinglePlayerAircraft
+            && _aircraftDialogSearch is not null
+            && !string.IsNullOrEmpty(_aircraftDialogSearch.Text))
+        {
+            _aircraftDialogSearch.Text = "";
+            _aircraftDialogSearchClear.Visible = false;
+            PopulateAircraftDialogList();
+            _aircraftDialogList.GrabFocus();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         Back();
         GetViewport().SetInputAsHandled();
     }
