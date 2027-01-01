@@ -2,6 +2,7 @@ using System;
 using Godot;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
+using IronSkies.Game.World;
 
 namespace IronSkies.Game;
 
@@ -32,6 +33,36 @@ public sealed partial class SpitfireCombatFx
 
     private MultiMeshInstance3D _muzzleNode = null!;
     private MultiMesh _muzzleMm = null!;
+    private Rid _muzzleMmRid;
+    private readonly float[] _muzzleBuffer = new float[MaxMuzzleNodes * MultiMeshBulkUpload.StrideTransformCustom];
+    private int _lastMuzzleVisible;
+
+    // Cached RIDs and flat upload buffers for all SpitfireCombatFx MultiMeshes (zero GPU readbacks).
+    private Rid _casesMmRid;
+    private readonly float[] _casesBuffer = new float[MaxCases * MultiMeshBulkUpload.StrideTransformColor];
+    private int _lastCasesVisible;
+    private Rid _plumesMmRid;
+    private readonly float[] _plumesBuffer = new float[MaxPlumes * MultiMeshBulkUpload.StrideTransformCustom];
+    private int _lastPlumesVisible;
+    private Rid _sparksMmRid;
+    private readonly float[] _sparksBuffer = new float[MaxSparks * MultiMeshBulkUpload.StrideTransform];
+    private int _lastSparksVisible;
+    private Rid _ribbonMmRid;
+    private float[] _ribbonBuffer = Array.Empty<float>();
+    private int _lastRibbonVisible;
+    private Rid _propVapourMmRid;
+    private float[]? _propVapourBuffer;
+    private int _lastPropVapourVisible;
+
+    private void ResetBulkUploadNodes()
+    {
+        if (_muzzleNode is not null) MultiMeshBulkUpload.Commit(_muzzleMmRid, _muzzleNode, _muzzleBuffer, 0, ref _lastMuzzleVisible);
+        if (_casesNode is not null) MultiMeshBulkUpload.Commit(_casesMmRid, _casesNode, _casesBuffer, 0, ref _lastCasesVisible);
+        if (_plumesNode is not null) MultiMeshBulkUpload.Commit(_plumesMmRid, _plumesNode, _plumesBuffer, 0, ref _lastPlumesVisible);
+        if (_sparksNode is not null) MultiMeshBulkUpload.Commit(_sparksMmRid, _sparksNode, _sparksBuffer, 0, ref _lastSparksVisible);
+        if (_ribbonNode is not null) MultiMeshBulkUpload.Commit(_ribbonMmRid, _ribbonNode, _ribbonBuffer, 0, ref _lastRibbonVisible);
+        if (_propVapourNode is not null && _propVapourBuffer is not null) MultiMeshBulkUpload.Commit(_propVapourMmRid, _propVapourNode, _propVapourBuffer, 0, ref _lastPropVapourVisible);
+    }
 
     private static Vector3 BodyToGodot(Vec3 body) => new((float)body.Y, (float)-body.Z, (float)-body.X);
 
@@ -112,6 +143,7 @@ public sealed partial class SpitfireCombatFx
             VisibleInstanceCount = 0,
             Mesh = BuildMuzzleFlashUnitMesh(),
         };
+        _muzzleMmRid = _muzzleMm.GetRid();
         _muzzleNode = new MultiMeshInstance3D
         {
             Name = "SpitfireMuzzleFlashes",

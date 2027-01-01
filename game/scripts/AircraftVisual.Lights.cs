@@ -55,26 +55,29 @@ public sealed partial class AircraftVisual : Node3D
         var stbdPos = new Vector3(_navAnchors.StarboardPosition.X, _navAnchors.StarboardPosition.Y, _navAnchors.StarboardPosition.Z);
         var tailPos = new Vector3(_navAnchors.TailPosition.X, _navAnchors.TailPosition.Y, _navAnchors.TailPosition.Z);
 
-        haloMulti.SetInstanceTransform(0, new Transform3D(Basis.Identity, portPos));
-        haloMulti.SetInstanceColor(0, new Color(
-            FleetExhaustAndPropModel.NavPortRedColor.R,
-            FleetExhaustAndPropModel.NavPortRedColor.G,
-            FleetExhaustAndPropModel.NavPortRedColor.B, 1.0f));
-        haloMulti.SetInstanceCustomData(0, new Color(_navAnchors.HaloDiameterM, 0.25f, 0.13f, 1.35f));
-
-        haloMulti.SetInstanceTransform(1, new Transform3D(Basis.Identity, stbdPos));
-        haloMulti.SetInstanceColor(1, new Color(
-            FleetExhaustAndPropModel.NavStarboardGreenColor.R,
-            FleetExhaustAndPropModel.NavStarboardGreenColor.G,
-            FleetExhaustAndPropModel.NavStarboardGreenColor.B, 1.0f));
-        haloMulti.SetInstanceCustomData(1, new Color(_navAnchors.HaloDiameterM, 0.25f, 0.47f, 1.35f));
-
-        haloMulti.SetInstanceTransform(2, new Transform3D(Basis.Identity, tailPos));
-        haloMulti.SetInstanceColor(2, new Color(
-            FleetExhaustAndPropModel.NavTailWhiteColor.R,
-            FleetExhaustAndPropModel.NavTailWhiteColor.G,
-            FleetExhaustAndPropModel.NavTailWhiteColor.B, 1.0f));
-        haloMulti.SetInstanceCustomData(2, new Color(_navAnchors.HaloDiameterM * 0.72f, 0.25f, 0.79f, 1.00f));
+        var haloBuf = new float[3 * MultiMeshBulkUpload.StrideTransformColorCustom];
+        MultiMeshBulkUpload.WriteTransformColorCustom(
+            haloBuf, 0, new Transform3D(Basis.Identity, portPos),
+            new Color(
+                FleetExhaustAndPropModel.NavPortRedColor.R,
+                FleetExhaustAndPropModel.NavPortRedColor.G,
+                FleetExhaustAndPropModel.NavPortRedColor.B, 1.0f),
+            new Color(_navAnchors.HaloDiameterM, 0.25f, 0.13f, 1.35f));
+        MultiMeshBulkUpload.WriteTransformColorCustom(
+            haloBuf, 1, new Transform3D(Basis.Identity, stbdPos),
+            new Color(
+                FleetExhaustAndPropModel.NavStarboardGreenColor.R,
+                FleetExhaustAndPropModel.NavStarboardGreenColor.G,
+                FleetExhaustAndPropModel.NavStarboardGreenColor.B, 1.0f),
+            new Color(_navAnchors.HaloDiameterM, 0.25f, 0.47f, 1.35f));
+        MultiMeshBulkUpload.WriteTransformColorCustom(
+            haloBuf, 2, new Transform3D(Basis.Identity, tailPos),
+            new Color(
+                FleetExhaustAndPropModel.NavTailWhiteColor.R,
+                FleetExhaustAndPropModel.NavTailWhiteColor.G,
+                FleetExhaustAndPropModel.NavTailWhiteColor.B, 1.0f),
+            new Color(_navAnchors.HaloDiameterM * 0.72f, 0.25f, 0.79f, 1.00f));
+        haloMulti.Buffer = haloBuf;
 
         _navHaloMaterial = new ShaderMaterial
         {
@@ -101,6 +104,10 @@ public sealed partial class AircraftVisual : Node3D
             Visible = false,
         };
         AddChild(_navHalos);
+
+        // Pre-build landing light nodes at aircraft setup (hidden) so enabling landing lights at
+        // dusk/approach never allocates SpotLight3D / ShaderMaterial / MultiMesh mid-flight.
+        EnsureLandingLightNodes(flareShader);
     }
 
     private FleetExhaustAndPropModel.NavLightAnchors ResolveOrCacheNavAnchors(
@@ -236,7 +243,7 @@ public sealed partial class AircraftVisual : Node3D
         return resolved;
     }
 
-    private void EnsureLandingLightNodes()
+    private void EnsureLandingLightNodes(Shader? preloadedFlareShader = null)
     {
         if (_landingSpotLight is not null || !_navAnchorsReady)
         {
@@ -267,7 +274,7 @@ public sealed partial class AircraftVisual : Node3D
         };
         AddChild(_landingSpotLight);
 
-        Shader? flareShader = ResourceLoader.Load<Shader>("res://assets/shaders/airfield_flare.gdshader");
+        Shader? flareShader = preloadedFlareShader ?? ResourceLoader.Load<Shader>("res://assets/shaders/airfield_flare.gdshader");
         if (flareShader is null)
         {
             return;
@@ -283,12 +290,16 @@ public sealed partial class AircraftVisual : Node3D
             InstanceCount = 1,
             Mesh = s_navHaloQuadMesh,
         };
-        lensMulti.SetInstanceTransform(0, new Transform3D(Basis.Identity, pos + new Vector3(0.0f, 0.0f, -0.06f)));
-        lensMulti.SetInstanceColor(0, new Color(
-            FleetExhaustAndPropModel.LandingLightWarmWhiteColor.R,
-            FleetExhaustAndPropModel.LandingLightWarmWhiteColor.G,
-            FleetExhaustAndPropModel.LandingLightWarmWhiteColor.B, 1.0f));
-        lensMulti.SetInstanceCustomData(0, new Color(_navAnchors.HaloDiameterM * 1.45f, 0.25f, 0.31f, 1.75f));
+        var lensBuf = new float[MultiMeshBulkUpload.StrideTransformColorCustom];
+        MultiMeshBulkUpload.WriteTransformColorCustom(
+            lensBuf, 0,
+            new Transform3D(Basis.Identity, pos + new Vector3(0.0f, 0.0f, -0.06f)),
+            new Color(
+                FleetExhaustAndPropModel.LandingLightWarmWhiteColor.R,
+                FleetExhaustAndPropModel.LandingLightWarmWhiteColor.G,
+                FleetExhaustAndPropModel.LandingLightWarmWhiteColor.B, 1.0f),
+            new Color(_navAnchors.HaloDiameterM * 1.45f, 0.25f, 0.31f, 1.75f));
+        lensMulti.Buffer = lensBuf;
 
         _landingHaloMaterial = new ShaderMaterial
         {

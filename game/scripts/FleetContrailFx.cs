@@ -102,11 +102,17 @@ public sealed partial class FleetContrailFx : Node3D
 
     private MultiMeshInstance3D _liveTipNode = null!;
     private MultiMesh _liveTipMm = null!;
+    private Rid _liveTipMmRid;
+    private int _lastLiveTipVisible = -1;
     private MultiMeshInstance3D _historyNode = null!;
     private MultiMesh _historyMm = null!;
+    private Rid _historyMmRid;
+    private int _lastHistoryVisible = -1;
+    private bool _historyDirty;
     private ShaderMaterial _ribbonMat = null!;
 
     private readonly float[] _liveTipBuffer = new float[MaxLiveTips * FloatsPerInstance];
+    private readonly float[] _historyBuffer = new float[MaxHistorySegments * FloatsPerInstance];
     private readonly HistorySlotMeta[] _historyMeta = new HistorySlotMeta[MaxHistorySegments];
 
     private readonly List<AircraftTrack> _tracks = new(64);
@@ -180,6 +186,8 @@ public sealed partial class FleetContrailFx : Node3D
             VisibleInstanceCount = 0,
             Mesh = ribbonMesh,
         };
+        _liveTipMmRid = _liveTipMm.GetRid();
+        _lastLiveTipVisible = 0;
         _liveTipNode = new MultiMeshInstance3D
         {
             Name = "FleetContrailsLiveTips",
@@ -202,6 +210,8 @@ public sealed partial class FleetContrailFx : Node3D
             VisibleInstanceCount = 0,
             Mesh = ribbonMesh,
         };
+        _historyMmRid = _historyMm.GetRid();
+        _lastHistoryVisible = 0;
         _historyNode = new MultiMeshInstance3D
         {
             Name = "FleetContrailsHistory",
@@ -229,11 +239,15 @@ public sealed partial class FleetContrailFx : Node3D
         _historyVisibleCount = 0;
         _maxHistoryExpireTime = 0.0;
         ActiveRibbonSegments = 0;
-        if (_liveTipMm is not null) _liveTipMm.VisibleInstanceCount = 0;
-        if (_historyMm is not null) _historyMm.VisibleInstanceCount = 0;
-        if (_liveTipNode is not null) _liveTipNode.Visible = false;
-        if (_historyNode is not null)
+        _historyDirty = false;
+        if (_built)
         {
+            MultiMeshBulkUpload.Commit(_liveTipMmRid, _liveTipNode, _liveTipBuffer, 0, ref _lastLiveTipVisible);
+            if (_lastHistoryVisible != 0)
+            {
+                RenderingServer.MultimeshSetVisibleInstances(_historyMmRid, 0);
+                _lastHistoryVisible = 0;
+            }
             _historyNode.Position = Vector3.Zero;
             _historyNode.Visible = false;
         }
@@ -256,9 +270,12 @@ public sealed partial class FleetContrailFx : Node3D
         if (!Enabled || delta <= 0.0 || !double.IsFinite(delta))
         {
             ActiveRibbonSegments = 0;
-            _liveTipMm.VisibleInstanceCount = 0;
-            _historyMm.VisibleInstanceCount = 0;
-            _liveTipNode.Visible = false;
+            MultiMeshBulkUpload.Commit(_liveTipMmRid, _liveTipNode, _liveTipBuffer, 0, ref _lastLiveTipVisible);
+            if (_lastHistoryVisible != 0)
+            {
+                RenderingServer.MultimeshSetVisibleInstances(_historyMmRid, 0);
+                _lastHistoryVisible = 0;
+            }
             _historyNode.Visible = false;
             return;
         }
@@ -585,38 +602,43 @@ public sealed partial class FleetContrailFx : Node3D
             _historyVisibleCount = 0;
             _historyCursor = 0;
             _hasHistoryAnchor = false;
-            _historyMm.VisibleInstanceCount = 0;
+            _historyDirty = false;
+            if (_lastHistoryVisible != 0)
+            {
+                RenderingServer.MultimeshSetVisibleInstances(_historyMmRid, 0);
+                _lastHistoryVisible = 0;
+            }
             _historyNode.Visible = false;
         }
 
         ActiveRibbonSegments = _liveTipCount + _historyVisibleCount;
         if (_liveTipCount == 0 && !historyAlive)
         {
-            _liveTipMm.VisibleInstanceCount = 0;
-            _liveTipNode.Visible = false;
+            MultiMeshBulkUpload.Commit(_liveTipMmRid, _liveTipNode, _liveTipBuffer, 0, ref _lastLiveTipVisible);
             return;
         }
 
         long uploadStart = PerfTrace.Enabled ? Stopwatch.GetTimestamp() : 0;
 
         _ribbonMat.SetShaderParameter(SimTimeParam, (float)_simTime);
-
-        if (_liveTipCount > 0)
-        {
-            _liveTipMm.Buffer = _liveTipBuffer;
-            _liveTipMm.VisibleInstanceCount = _liveTipCount;
-            _liveTipNode.Visible = true;
-        }
-        else
-        {
-            _liveTipMm.VisibleInstanceCount = 0;
-            _liveTipNode.Visible = false;
-        }
+        MultiMeshBulkUpload.Commit(_liveTipMmRid, _liveTipNode, _liveTipBuffer, _liveTipCount, ref _lastLiveTipVisible);
 
         if (historyAlive)
         {
-            _historyMm.VisibleInstanceCount = _historyVisibleCount;
-            _historyNode.Visible = true;
+            if (_historyDirty)
+            {
+                RenderingServer.MultimeshSetBuffer(_historyMmRid, _historyBuffer);
+                _historyDirty = false;
+            }
+            if (_historyVisibleCount != _lastHistoryVisible)
+            {
+                RenderingServer.MultimeshSetVisibleInstances(_historyMmRid, _historyVisibleCount);
+                _lastHistoryVisible = _historyVisibleCount;
+            }
+            if (!_historyNode.Visible)
+            {
+                _historyNode.Visible = true;
+            }
         }
 
         if (PerfTrace.Enabled)
@@ -760,9 +782,13 @@ public sealed partial class FleetContrailFx : Node3D
             _historyVisibleCount++;
         }
 
-        _historyMm.SetInstanceTransform(slot, new Transform3D(basis, center));
-        _historyMm.SetInstanceColor(slot, new Color(startWidth, endWidth, invLife, 1.0f));
-        _historyMm.SetInstanceCustomData(slot, new Color(spawnTimeA, kind, dtAtoB, intensity));
+        MultiMeshBulkUpload.WriteTransformColorCustom(
+            _historyBuffer,
+            slot,
+            new Transform3D(basis, center),
+            new Color(startWidth, endWidth, invLife, 1.0f),
+            new Color(spawnTimeA, kind, dtAtoB, intensity));
+        _historyDirty = true;
 
         _historyMeta[slot] = new HistorySlotMeta
         {
@@ -874,7 +900,13 @@ public sealed partial class FleetContrailFx : Node3D
                 if (lenSq < 0.0025f) continue;
                 float len = MathF.Sqrt(lenSq);
                 Basis basis = BuildRibbonBasis(d / len, len);
-                _historyMm.SetInstanceTransform(slot, new Transform3D(basis, 0.5f * (posA + posB)));
+                MultiMeshBulkUpload.WriteTransformColorCustom(
+                    _historyBuffer,
+                    slot,
+                    new Transform3D(basis, 0.5f * (posA + posB)),
+                    new Color(meta.StartWidth, meta.EndWidth, meta.InvLifetime, 1.0f),
+                    new Color(meta.SpawnTimeA, meta.Kind, meta.DtAtoB, meta.Intensity));
+                _historyDirty = true;
             }
         }
 

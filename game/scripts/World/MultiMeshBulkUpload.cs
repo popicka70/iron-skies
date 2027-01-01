@@ -10,9 +10,30 @@ namespace IronSkies.Game.World;
 /// </summary>
 internal static class MultiMeshBulkUpload
 {
+    internal const int StrideTransform = 12;            // 12 Transform3D
     internal const int StrideTransformColor = 16;       // 12 Transform3D + 4 Color
     internal const int StrideTransformCustom = 16;      // 12 Transform3D + 4 CustomData
     internal const int StrideTransformColorCustom = 20; // 12 Transform3D + 4 Color + 4 CustomData
+
+    internal static void WriteTransform(
+        float[] buffer, int index, in Transform3D tf)
+    {
+        int o = index * StrideTransform;
+        Basis b = tf.Basis;
+        Vector3 p = tf.Origin;
+        buffer[o + 0] = b.Row0.X;
+        buffer[o + 1] = b.Row0.Y;
+        buffer[o + 2] = b.Row0.Z;
+        buffer[o + 3] = p.X;
+        buffer[o + 4] = b.Row1.X;
+        buffer[o + 5] = b.Row1.Y;
+        buffer[o + 6] = b.Row1.Z;
+        buffer[o + 7] = p.Y;
+        buffer[o + 8] = b.Row2.X;
+        buffer[o + 9] = b.Row2.Y;
+        buffer[o + 10] = b.Row2.Z;
+        buffer[o + 11] = p.Z;
+    }
 
     internal static void WriteTransformCustom(
         float[] buffer, int index, in Transform3D tf, Color custom)

@@ -108,8 +108,96 @@ public sealed partial class AircraftVisual : Node3D
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
             GIMode = GeometryInstance3D.GIModeEnum.Disabled,
         });
+        // Prewarm FX MultiMesh shaders & SpotLight specialization during loading so first
+        // runway wheel dust, contrails/vortices, weapons, dusk nav lights, or cockpit floodlights
+        // never trigger mid-flight Vulkan PSO compiles.
+        AddFxMultiMeshPrewarm(guard, "res://assets/shaders/wheel_ground_fx.gdshader", useColors: true, useCustom: true);
+        AddFxMultiMeshPrewarm(guard, "res://assets/shaders/spitfire_condensation.gdshader", useColors: false, useCustom: true);
+        AddFxMultiMeshPrewarm(guard, "res://assets/shaders/fleet_condensation.gdshader", useColors: true, useCustom: true);
+        AddFxMultiMeshPrewarm(guard, "res://assets/shaders/spitfire_fx_plume.gdshader", useColors: false, useCustom: true);
+        AddFxMultiMeshPrewarm(guard, "res://assets/shaders/spitfire_muzzle_flash.gdshader", useColors: false, useCustom: true);
+        AddFxMultiMeshPrewarm(guard, "res://assets/shaders/airfield_flare.gdshader", useColors: true, useCustom: true);
+        AddFxMultiMeshPrewarm(guard, "res://assets/shaders/aircraft_silhouette.gdshader", useColors: true, useCustom: true);
+        AddFxMultiMeshPrewarm(guard, "res://assets/shaders/aircraft_glint.gdshader", useColors: true, useCustom: true);
+        AddFxMultiMeshPrewarm(guard, "res://assets/shaders/aircraft_ground_shadow.gdshader", useColors: true, useCustom: true);
+        AddMeshShaderPrewarm(guard, mesh, "res://assets/shaders/spitfire_exhaust.gdshader");
+        AddMeshShaderPrewarm(guard, mesh, "res://assets/shaders/spitfire_exhaust_smoke.gdshader");
+        AddMeshShaderPrewarm(guard, mesh, "res://assets/shaders/spitfire_prop_blur.gdshader");
+        guard.AddChild(new SpotLight3D
+        {
+            Name = "SpotLightPipelinePrewarm",
+            Position = new Vector3(0.0f, -5000.0f, 0.0f),
+            LightEnergy = 0.001f,
+            SpotRange = 1.0f,
+            ShadowEnabled = false,
+            Visible = true,
+        });
+        guard.AddChild(new Decal
+        {
+            Name = "DecalPipelinePrewarm",
+            Position = new Vector3(0.0f, -5000.0f, 0.0f),
+            Size = new Vector3(0.05f, 0.05f, 0.05f),
+            Visible = true,
+        });
         DamageDecals.AddPrewarmMarks(guard);
         return guard;
+    }
+
+    private static void AddMeshShaderPrewarm(Node3D parent, ArrayMesh triMesh, string shaderPath)
+    {
+        Shader? shader = ResourceLoader.Load<Shader>(shaderPath);
+        if (shader is null)
+        {
+            return;
+        }
+
+        parent.AddChild(new MeshInstance3D
+        {
+            Name = "MeshPrewarm_" + System.IO.Path.GetFileNameWithoutExtension(shaderPath),
+            Mesh = triMesh,
+            MaterialOverride = new ShaderMaterial { Shader = shader },
+            Position = new Vector3(0.0f, -5000.0f, 0.0f),
+            ExtraCullMargin = 1_000_000.0f,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+        });
+    }
+
+    private static void AddFxMultiMeshPrewarm(Node3D parent, string shaderPath, bool useColors, bool useCustom)
+    {
+        Shader? shader = ResourceLoader.Load<Shader>(shaderPath);
+        if (shader is null)
+        {
+            return;
+        }
+
+        int stride = 12 + (useColors ? 4 : 0) + (useCustom ? 4 : 0);
+        var buf = new float[stride];
+        buf[0] = 0.01f;
+        buf[5] = 0.01f;
+        buf[10] = 0.01f;
+        var bounds = new Aabb(new Vector3(-1.0f, -1.0f, -1.0f), new Vector3(2.0f, 2.0f, 2.0f));
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = useColors,
+            UseCustomData = useCustom,
+            Mesh = new QuadMesh { Size = new Vector2(0.01f, 0.01f) },
+            CustomAabb = bounds,
+            InstanceCount = 1,
+            VisibleInstanceCount = 1,
+            Buffer = buf,
+        };
+        parent.AddChild(new MultiMeshInstance3D
+        {
+            Name = "FxPrewarm_" + System.IO.Path.GetFileNameWithoutExtension(shaderPath),
+            Multimesh = mm,
+            MaterialOverride = new ShaderMaterial { Shader = shader },
+            Position = new Vector3(0.0f, -5000.0f, 0.0f),
+            ExtraCullMargin = 1_000_000.0f,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+        });
     }
 
     private sealed partial class DamagePipelinePrewarmGuard : Node3D

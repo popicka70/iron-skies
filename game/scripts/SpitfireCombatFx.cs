@@ -381,18 +381,13 @@ public sealed partial class SpitfireCombatFx : Node3D
         _lastMuzzleCentroidLocal = Vector3.Zero;
         _lastEngineFireIntensity = 0.0f;
 
-        if (_muzzleNode is not null) _muzzleNode.Visible = false;
         if (_combatLight is not null)
         {
             _combatLight.Visible = false;
             _combatLight.LightEnergy = 0.0f;
         }
         _combatLightVisible = false;
-        if (_casesNode is not null) _casesNode.Visible = false;
-        if (_plumesNode is not null) _plumesNode.Visible = false;
-        if (_sparksNode is not null) _sparksNode.Visible = false;
-        if (_ribbonNode is not null) _ribbonNode.Visible = false;
-        if (_propVapourNode is not null) _propVapourNode.Visible = false;
+        ResetBulkUploadNodes();
     }
 
     public void UpdateFrom(
@@ -508,6 +503,7 @@ public sealed partial class SpitfireCombatFx : Node3D
             VisibleInstanceCount = 0,
             Mesh = cyl,
         };
+        _casesMmRid = _casesMm.GetRid();
         _casesNode = new MultiMeshInstance3D
         {
             Name = "SpitfireSpentCases",
@@ -537,6 +533,7 @@ public sealed partial class SpitfireCombatFx : Node3D
             VisibleInstanceCount = 0,
             Mesh = new QuadMesh { Size = Vector2.One },
         };
+        _plumesMmRid = _plumesMm.GetRid();
         _plumesNode = new MultiMeshInstance3D
         {
             Name = "SpitfireDamagePlumes",
@@ -567,6 +564,7 @@ public sealed partial class SpitfireCombatFx : Node3D
             VisibleInstanceCount = 0,
             Mesh = new BoxMesh { Size = Vector3.One },
         };
+        _sparksMmRid = _sparksMm.GetRid();
         _sparksNode = new MultiMeshInstance3D
         {
             Name = "SpitfireHitSparks",
@@ -596,6 +594,8 @@ public sealed partial class SpitfireCombatFx : Node3D
             VisibleInstanceCount = 0,
             Mesh = BuildCrossedRibbonSegmentMesh(),
         };
+        _ribbonMmRid = _ribbonMm.GetRid();
+        _ribbonBuffer = new float[_maxRibbonSegments * MultiMeshBulkUpload.StrideTransformCustom];
         _ribbonNode = new MultiMeshInstance3D
         {
             Name = "SpitfireCondensation",
@@ -636,6 +636,8 @@ public sealed partial class SpitfireCombatFx : Node3D
             VisibleInstanceCount = 0,
             Mesh = BuildPropTipVapourRingMesh(),
         };
+        _propVapourMmRid = _propVapourMm.GetRid();
+        _propVapourBuffer = new float[_propCount * MultiMeshBulkUpload.StrideTransformColor];
         _propVapourNode = new MultiMeshInstance3D
         {
             Name = "FleetPropTipVapour",
@@ -1136,10 +1138,7 @@ public sealed partial class SpitfireCombatFx : Node3D
             LastPropTipVapour = 0.0f;
             ActivePropVapourRings = 0;
             if (_propVapourNode.Visible)
-            {
-                _propVapourMm.VisibleInstanceCount = 0;
-                _propVapourNode.Visible = false;
-            }
+                MultiMeshBulkUpload.Commit(_propVapourMmRid, _propVapourNode, _propVapourBuffer!, 0, ref _lastPropVapourVisible);
             return;
         }
 
@@ -1167,18 +1166,15 @@ public sealed partial class SpitfireCombatFx : Node3D
             _propVapourPhases[i] = (_propVapourPhases[i] + (float)(rpms[engIdx] / 60.0) * 0.35f * dt) % Mathf.Tau;
             Basis rot = Basis.FromEuler(new Vector3(0.0f, 0.0f, _propVapourPhases[i]));
             Basis scale = Basis.FromScale(new Vector3(_propellerRadius, _propellerRadius, 1.0f));
-            _propVapourMm.SetInstanceTransform(visible, new Transform3D(rot * scale, _propPositions[i]));
-            _propVapourMm.SetInstanceColor(visible, new Color(0.95f, 0.97f, 1.0f, vap * 0.26f * cockpitAtten));
+            MultiMeshBulkUpload.WriteTransformColor(_propVapourBuffer!, visible,
+                new Transform3D(rot * scale, _propPositions[i]), new Color(0.95f, 0.97f, 1.0f, vap * 0.26f * cockpitAtten));
             visible++;
         }
 
         LastPropTipVapour = maxVapour;
         ActivePropVapourRings = visible;
         if (visible > 0 || _propVapourNode.Visible)
-        {
-            _propVapourMm.VisibleInstanceCount = visible;
-            _propVapourNode.Visible = visible > 0;
-        }
+            MultiMeshBulkUpload.Commit(_propVapourMmRid, _propVapourNode, _propVapourBuffer!, visible, ref _lastPropVapourVisible);
     }
 
     private static bool AgeRing(
@@ -1239,10 +1235,7 @@ public sealed partial class SpitfireCombatFx : Node3D
 
         ActiveRibbonSegments = segCount;
         if (segCount > 0 || _ribbonNode.Visible)
-        {
-            _ribbonMm.VisibleInstanceCount = segCount;
-            _ribbonNode.Visible = segCount > 0;
-        }
+            MultiMeshBulkUpload.Commit(_ribbonMmRid, _ribbonNode, _ribbonBuffer, segCount, ref _lastRibbonVisible);
     }
 
     private void AppendLiveTip(
@@ -1263,8 +1256,8 @@ public sealed partial class SpitfireCombatFx : Node3D
         float midAge = h.Age * 0.5f;
         float width = Mathf.Lerp(startWidth, endWidth, MathF.Pow(midAge, 0.85f));
         Basis basis = new(x * width, y * width, z * len);
-        _ribbonMm.SetInstanceTransform(segCount, new Transform3D(basis, 0.5f * (livePos + h.Pos)));
-        _ribbonMm.SetInstanceCustomData(segCount, new Color(midAge, kind, h.Age, h.Intensity));
+        MultiMeshBulkUpload.WriteTransformCustom(_ribbonBuffer, segCount,
+            new Transform3D(basis, 0.5f * (livePos + h.Pos)), new Color(midAge, kind, h.Age, h.Intensity));
         segCount++;
     }
 
@@ -1300,8 +1293,8 @@ public sealed partial class SpitfireCombatFx : Node3D
             Vector3 y = z.Cross(x);
             float width = Mathf.Lerp(startWidth, endWidth, MathF.Pow(age, 0.85f));
             Basis basis = new(x * width, y * width, z * len);
-            _ribbonMm.SetInstanceTransform(segCount, new Transform3D(basis, 0.5f * (a.Pos + b.Pos)));
-            _ribbonMm.SetInstanceCustomData(segCount, new Color(age, kind, MathF.Max(0.0f, b.Age - a.Age), intensity));
+            MultiMeshBulkUpload.WriteTransformCustom(_ribbonBuffer, segCount,
+                new Transform3D(basis, 0.5f * (a.Pos + b.Pos)), new Color(age, kind, MathF.Max(0.0f, b.Age - a.Age), intensity));
             segCount++;
         }
     }
@@ -1354,15 +1347,13 @@ public sealed partial class SpitfireCombatFx : Node3D
             _cases[i].Euler += _cases[i].Spin * dt;
 
             Basis b = Basis.FromEuler(_cases[i].Euler).Scaled(_cases[i].Scale);
-            _casesMm.SetInstanceTransform(visible, new Transform3D(b, _cases[i].Pos));
-            _casesMm.SetInstanceColor(visible, _cases[i].Tint);
+            MultiMeshBulkUpload.WriteTransformColor(_casesBuffer, visible, new Transform3D(b, _cases[i].Pos), _cases[i].Tint);
             visible++;
         }
 
         _anyCasesActive = visible > 0;
         ActiveCases = visible;
-        _casesMm.VisibleInstanceCount = visible;
-        _casesNode.Visible = visible > 0;
+        MultiMeshBulkUpload.Commit(_casesMmRid, _casesNode, _casesBuffer, visible, ref _lastCasesVisible);
     }
 
     private void SpawnPlume(
@@ -1410,15 +1401,15 @@ public sealed partial class SpitfireCombatFx : Node3D
             float normAge = _plumes[i].Age / _plumes[i].Lifetime;
             float scale = Mathf.Lerp(_plumes[i].StartScale, _plumes[i].EndScale, MathF.Sqrt(normAge));
 
-            _plumesMm.SetInstanceTransform(visible, new Transform3D(Basis.FromScale(Vector3.One * scale), _plumes[i].Pos));
-            _plumesMm.SetInstanceCustomData(visible, new Color(normAge, _plumes[i].Kind, _plumes[i].Seed, _plumes[i].Opacity));
+            MultiMeshBulkUpload.WriteTransformCustom(_plumesBuffer, visible,
+                new Transform3D(Basis.FromScale(Vector3.One * scale), _plumes[i].Pos),
+                new Color(normAge, _plumes[i].Kind, _plumes[i].Seed, _plumes[i].Opacity));
             visible++;
         }
 
         _anyPlumesActive = visible > 0;
         ActivePlumes = visible;
-        _plumesMm.VisibleInstanceCount = visible;
-        _plumesNode.Visible = visible > 0;
+        MultiMeshBulkUpload.Commit(_plumesMmRid, _plumesNode, _plumesBuffer, visible, ref _lastPlumesVisible);
     }
 
     private void SpawnSpark(Vector3 pos, Vector3 vel)
@@ -1462,13 +1453,12 @@ public sealed partial class SpitfireCombatFx : Node3D
             Vector3 x = dir.Cross(helper).Normalized();
             Vector3 y = dir.Cross(x);
             Basis b = new(x * (0.025f * fade), y * (0.025f * fade), dir * (0.28f * fade));
-            _sparksMm.SetInstanceTransform(visible, new Transform3D(b, _sparks[i].Pos));
+            MultiMeshBulkUpload.WriteTransform(_sparksBuffer, visible, new Transform3D(b, _sparks[i].Pos));
             visible++;
         }
 
         _anySparksActive = visible > 0;
-        _sparksMm.VisibleInstanceCount = visible;
-        _sparksNode.Visible = visible > 0;
+        MultiMeshBulkUpload.Commit(_sparksMmRid, _sparksNode, _sparksBuffer, visible, ref _lastSparksVisible);
     }
 
     private float NextFloat()

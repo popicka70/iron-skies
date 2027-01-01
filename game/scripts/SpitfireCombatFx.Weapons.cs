@@ -51,6 +51,9 @@ public sealed partial class SpitfireCombatFx
     // Dedicated cordite smoke ring (MaxCorditePuffs = 256, never contends with engine fire).
     private MultiMeshInstance3D _corditeNode = null!;
     private MultiMesh _corditeMm = null!;
+    private Rid _corditeMmRid;
+    private readonly float[] _corditeBuffer = new float[MaxCorditePuffs * MultiMeshBulkUpload.StrideTransformCustom];
+    private int _lastCorditeVisible;
     private ShaderMaterial _corditeMat = null!;
     private readonly CorditePuffParticle[] _cordite = new CorditePuffParticle[MaxCorditePuffs];
     private int _corditeCursor;
@@ -59,6 +62,9 @@ public sealed partial class SpitfireCombatFx
     // Dedicated night-only incandescent powder embers (3–8 sparks/shot when nightFactor >= 0.25).
     private MultiMeshInstance3D _embersNode = null!;
     private MultiMesh _embersMm = null!;
+    private Rid _embersMmRid;
+    private readonly float[] _embersBuffer = new float[MaxWeaponEmbers * MultiMeshBulkUpload.StrideTransform];
+    private int _lastEmbersVisible;
     private readonly WeaponEmberParticle[] _embers = new WeaponEmberParticle[MaxWeaponEmbers];
     private int _emberCursor;
     private bool _anyEmbersActive;
@@ -92,6 +98,7 @@ public sealed partial class SpitfireCombatFx
             VisibleInstanceCount = 0,
             Mesh = new QuadMesh { Size = Vector2.One },
         };
+        _corditeMmRid = _corditeMm.GetRid();
         _corditeNode = new MultiMeshInstance3D
         {
             Name = "WeaponCorditePuffs",
@@ -119,6 +126,7 @@ public sealed partial class SpitfireCombatFx
             VisibleInstanceCount = 0,
             Mesh = new BoxMesh { Size = Vector3.One },
         };
+        _embersMmRid = _embersMm.GetRid();
         _embersNode = new MultiMeshInstance3D
         {
             Name = "WeaponPowderEmbers",
@@ -151,13 +159,11 @@ public sealed partial class SpitfireCombatFx
         _lastMuzzleShaderShear = -1.0f;
         if (_corditeNode is not null)
         {
-            _corditeMm.VisibleInstanceCount = 0;
-            _corditeNode.Visible = false;
+            MultiMeshBulkUpload.Commit(_corditeMmRid, _corditeNode, _corditeBuffer, 0, ref _lastCorditeVisible);
         }
         if (_embersNode is not null)
         {
-            _embersMm.VisibleInstanceCount = 0;
-            _embersNode.Visible = false;
+            MultiMeshBulkUpload.Commit(_embersMmRid, _embersNode, _embersBuffer, 0, ref _lastEmbersVisible);
         }
     }
 
@@ -495,9 +501,10 @@ public sealed partial class SpitfireCombatFx
                 sample.TransverseRadiusMeters,
                 sample.TransverseRadiusMeters,
                 sample.ForwardLengthMeters));
-            _muzzleMm.SetInstanceTransform(activeFlashes, new Transform3D(rot * scale, _muzzlePositions[i]));
-            _muzzleMm.SetInstanceCustomData(
+            MultiMeshBulkUpload.WriteTransformCustom(
+                _muzzleBuffer,
                 activeFlashes,
+                new Transform3D(rot * scale, _muzzlePositions[i]),
                 new Color(sample.Intensity, calNorm, _muzzlePhase[i], hiderFlag));
             activeFlashes++;
 
@@ -527,8 +534,7 @@ public sealed partial class SpitfireCombatFx
         ActiveMuzzleFlashes = activeFlashes;
         if (activeFlashes > 0 || _muzzleNode.Visible)
         {
-            _muzzleMm.VisibleInstanceCount = activeFlashes;
-            _muzzleNode.Visible = activeFlashes > 0;
+            MultiMeshBulkUpload.Commit(_muzzleMmRid, _muzzleNode, _muzzleBuffer, activeFlashes, ref _lastMuzzleVisible);
         }
     }
 
@@ -579,15 +585,17 @@ public sealed partial class SpitfireCombatFx
             float normAge = _cordite[i].Age / _cordite[i].Lifetime;
             float scale = Mathf.Lerp(_cordite[i].StartScale, _cordite[i].EndScale, MathF.Sqrt(normAge));
 
-            _corditeMm.SetInstanceTransform(visible, new Transform3D(Basis.FromScale(Vector3.One * scale), _cordite[i].Pos));
-            _corditeMm.SetInstanceCustomData(visible, new Color(normAge, 2.0f, _cordite[i].Seed, _cordite[i].Opacity));
+            MultiMeshBulkUpload.WriteTransformCustom(
+                _corditeBuffer,
+                visible,
+                new Transform3D(Basis.FromScale(Vector3.One * scale), _cordite[i].Pos),
+                new Color(normAge, 2.0f, _cordite[i].Seed, _cordite[i].Opacity));
             visible++;
         }
 
         _anyCorditeActive = visible > 0;
         ActiveCorditePuffs = visible;
-        _corditeMm.VisibleInstanceCount = visible;
-        _corditeNode.Visible = visible > 0;
+        MultiMeshBulkUpload.Commit(_corditeMmRid, _corditeNode, _corditeBuffer, visible, ref _lastCorditeVisible);
     }
 
     private void SpawnWeaponEmber(Vector3 pos, Vector3 vel, float lifetime, float lengthScale)
@@ -639,13 +647,12 @@ public sealed partial class SpitfireCombatFx
             float thickness = 0.014f * fade;
             float len = _embers[i].LengthScale * fade;
             Basis b = new(x * thickness, y * thickness, dir * len);
-            _embersMm.SetInstanceTransform(visible, new Transform3D(b, _embers[i].Pos));
+            MultiMeshBulkUpload.WriteTransform(_embersBuffer, visible, new Transform3D(b, _embers[i].Pos));
             visible++;
         }
 
         _anyEmbersActive = visible > 0;
         ActiveWeaponEmbers = visible;
-        _embersMm.VisibleInstanceCount = visible;
-        _embersNode.Visible = visible > 0;
+        MultiMeshBulkUpload.Commit(_embersMmRid, _embersNode, _embersBuffer, visible, ref _lastEmbersVisible);
     }
 }

@@ -441,10 +441,12 @@ public sealed partial class Airfield
                     InstanceCount = items.Count,
                     Mesh = mesh,
                 };
+                var buf = new float[items.Count * MultiMeshBulkUpload.StrideTransform];
                 for (int i = 0; i < items.Count; i++)
                 {
-                    multi.SetInstanceTransform(i, items[i].Transform);
+                    MultiMeshBulkUpload.WriteTransform(buf, i, items[i].Transform);
                 }
+                multi.Buffer = buf;
 
                 AddChild(new MultiMeshInstance3D
                 {
@@ -530,10 +532,12 @@ public sealed partial class Airfield
                 InstanceCount = transforms.Count,
                 Mesh = mesh,
             };
+            var buf = new float[transforms.Count * MultiMeshBulkUpload.StrideTransform];
             for (int i = 0; i < transforms.Count; i++)
             {
-                multi.SetInstanceTransform(i, transforms[i]);
+                MultiMeshBulkUpload.WriteTransform(buf, i, transforms[i]);
             }
+            multi.Buffer = buf;
 
             AddChild(new MultiMeshInstance3D
             {

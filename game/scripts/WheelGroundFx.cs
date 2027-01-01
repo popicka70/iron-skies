@@ -55,6 +55,9 @@ public sealed partial class WheelGroundFx : Node3D
     private int _activeCount;
 
     private MultiMesh _puffMm = null!;
+    private Rid _puffMmRid;
+    private readonly float[] _puffBuffer = new float[MaxPuffs * MultiMeshBulkUpload.StrideTransformColorCustom];
+    private int _lastVisiblePuffs = -1;
     private MultiMeshInstance3D _puffNode = null!;
     private ShaderMaterial? _material;
     private bool _built;
@@ -150,6 +153,8 @@ public sealed partial class WheelGroundFx : Node3D
             VisibleInstanceCount = 0,
             Mesh = quad,
         };
+        _puffMmRid = _puffMm.GetRid();
+        _lastVisiblePuffs = 0;
 
         _puffNode = new MultiMeshInstance3D
         {
@@ -290,10 +295,9 @@ public sealed partial class WheelGroundFx : Node3D
         // Fast zero-cost exit when airborne / parked idle and no lingering puffs remain.
         if (!step.AnyEmission && _activeCount == 0)
         {
-            if (_puffNode.Visible)
+            if (_puffNode.Visible || _lastVisiblePuffs != 0)
             {
-                _puffMm.VisibleInstanceCount = 0;
-                _puffNode.Visible = false;
+                MultiMeshBulkUpload.Commit(_puffMmRid, _puffNode, _puffBuffer, 0, ref _lastVisiblePuffs);
             }
             return;
         }
@@ -730,15 +734,17 @@ public sealed partial class WheelGroundFx : Node3D
             float expand = MathF.Pow(normAge, 0.58f);
             float scale = Mathf.Lerp(_puffs[idx].StartScale, _puffs[idx].EndScale, expand);
 
-            _puffMm.SetInstanceTransform(visible, new Transform3D(Basis.FromScale(Vector3.One * scale), _puffs[idx].Pos));
-            _puffMm.SetInstanceColor(visible, new Color(_puffs[idx].Warmth, 0.0f, 0.0f, 1.0f));
-            _puffMm.SetInstanceCustomData(visible, new Color(normAge, _puffs[idx].Kind, _puffs[idx].Seed, _puffs[idx].Opacity));
+            MultiMeshBulkUpload.WriteTransformColorCustom(
+                _puffBuffer,
+                visible,
+                new Transform3D(Basis.FromScale(Vector3.One * scale), _puffs[idx].Pos),
+                new Color(_puffs[idx].Warmth, 0.0f, 0.0f, 1.0f),
+                new Color(normAge, _puffs[idx].Kind, _puffs[idx].Seed, _puffs[idx].Opacity));
             visible++;
         }
 
-        _puffMm.VisibleInstanceCount = visible;
         bool show = visible > 0 && IsVisibleInTree();
-        _puffNode.Visible = show;
+        MultiMeshBulkUpload.Commit(_puffMmRid, _puffNode, _puffBuffer, show ? visible : 0, ref _lastVisiblePuffs);
         if (show)
         {
             SyncLightingUniformsIfDirty();
@@ -824,8 +830,7 @@ public sealed partial class WheelGroundFx : Node3D
 
         if (_built)
         {
-            _puffMm.VisibleInstanceCount = 0;
-            _puffNode.Visible = false;
+            MultiMeshBulkUpload.Commit(_puffMmRid, _puffNode, _puffBuffer, 0, ref _lastVisiblePuffs);
         }
     }
 

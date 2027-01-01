@@ -336,6 +336,9 @@ internal sealed partial class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHos
         }
     }
 
+    internal const float GearUpLampLitEnergy = 3.4f;
+    internal const float GearDownLampLitEnergy = 3.0f;
+
     internal static StandardMaterial3D? BindGearLamp(Node3D root, string name, Color emissionColor, float energy)
     {
         if (root.FindChild(name, true, false) is not MeshInstance3D mesh || mesh.Mesh is null)
@@ -348,11 +351,11 @@ internal sealed partial class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHos
             AlbedoTexture = atlasTex,
             AlbedoColor = new Color(0.24f, 0.24f, 0.24f),
             Roughness = 0.28f,
-            EmissionEnabled = false,
+            EmissionEnabled = true,
             Emission = emissionColor,
             EmissionTexture = atlasTex,
             EmissionOperator = BaseMaterial3D.EmissionOperatorEnum.Multiply,
-            EmissionEnergyMultiplier = energy,
+            EmissionEnergyMultiplier = 0.0f,
         };
         mesh.MaterialOverride = mat;
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
@@ -451,21 +454,21 @@ internal sealed partial class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHos
             _floodLight.LightEnergy = state.FloodEnergy;
 
             Color dialColor = new(state.DialLumeColor.R, state.DialLumeColor.G, state.DialLumeColor.B);
+            float dialEnergy = state.LumeEnabled ? state.DialLumeEnergy : 0.0f;
             for (int i = 0; i < _dialMaterials.Length; i++)
             {
                 StandardMaterial3D mat = _dialMaterials[i];
-                mat.EmissionEnabled = state.LumeEnabled;
                 mat.Emission = dialColor;
-                mat.EmissionEnergyMultiplier = state.DialLumeEnergy;
+                mat.EmissionEnergyMultiplier = dialEnergy;
             }
 
             Color needleColor = new(state.NeedleLumeColor.R, state.NeedleLumeColor.G, state.NeedleLumeColor.B);
+            float needleEnergy = state.LumeEnabled ? state.NeedleLumeEnergy : 0.0f;
             for (int i = 0; i < _needleMaterials.Length; i++)
             {
                 StandardMaterial3D mat = _needleMaterials[i];
-                mat.EmissionEnabled = state.LumeEnabled;
                 mat.Emission = needleColor;
-                mat.EmissionEnergyMultiplier = state.NeedleLumeEnergy;
+                mat.EmissionEnergyMultiplier = needleEnergy;
             }
 
             if (_horizonMaterial is not null)
@@ -552,7 +555,9 @@ internal sealed partial class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHos
                         copy = (StandardMaterial3D)sourceMat.Duplicate();
                         copy.EmissionTexture = copy.AlbedoTexture;
                         copy.EmissionOperator = BaseMaterial3D.EmissionOperatorEnum.Multiply;
-                        copy.EmissionEnabled = false;
+                        // Keep EmissionEnabled constant so crossing dusk modulates EmissionEnergyMultiplier
+                        // without triggering a mid-flight Vulkan shader specialization recompile.
+                        copy.EmissionEnabled = true;
                         copy.EmissionEnergyMultiplier = 0.0f;
                         dialCopies[sourceMat] = copy;
                     }
@@ -566,7 +571,7 @@ internal sealed partial class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHos
                     if (!needleCopies.TryGetValue(sourceMat, out StandardMaterial3D? copy))
                     {
                         copy = (StandardMaterial3D)sourceMat.Duplicate();
-                        copy.EmissionEnabled = false;
+                        copy.EmissionEnabled = true;
                         copy.EmissionEnergyMultiplier = 0.0f;
                         needleCopies[sourceMat] = copy;
                     }
@@ -1088,14 +1093,14 @@ internal sealed partial class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHos
             _lastGearLampState = lampStateCode;
             if (_gearUpLampMat is not null)
             {
-                _gearUpLampMat.EmissionEnabled = gear.UpLit;
+                _gearUpLampMat.EmissionEnergyMultiplier = gear.UpLit ? GearUpLampLitEnergy : 0.0f;
                 _gearUpLampMat.AlbedoColor = gear.UpLit
                     ? new Color(1.0f, 0.92f, 0.88f)
                     : new Color(0.14f, 0.12f, 0.12f);
             }
             if (_gearDownLampMat is not null)
             {
-                _gearDownLampMat.EmissionEnabled = gear.DownLit;
+                _gearDownLampMat.EmissionEnergyMultiplier = gear.DownLit ? GearDownLampLitEnergy : 0.0f;
                 _gearDownLampMat.AlbedoColor = gear.DownLit
                     ? new Color(0.88f, 1.0f, 0.90f)
                     : new Color(0.11f, 0.13f, 0.11f);
@@ -1236,14 +1241,14 @@ internal sealed partial class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHos
             _lastGearLampState = lampStateCode;
             if (_gearUpLampMat is not null)
             {
-                _gearUpLampMat.EmissionEnabled = gear.UpLit;
+                _gearUpLampMat.EmissionEnergyMultiplier = gear.UpLit ? GearUpLampLitEnergy : 0.0f;
                 _gearUpLampMat.AlbedoColor = gear.UpLit
                     ? new Color(1.0f, 0.92f, 0.88f)
                     : new Color(0.14f, 0.12f, 0.12f);
             }
             if (_gearDownLampMat is not null)
             {
-                _gearDownLampMat.EmissionEnabled = gear.DownLit;
+                _gearDownLampMat.EmissionEnergyMultiplier = gear.DownLit ? GearDownLampLitEnergy : 0.0f;
                 _gearDownLampMat.AlbedoColor = gear.DownLit
                     ? new Color(0.88f, 1.0f, 0.90f)
                     : new Color(0.11f, 0.13f, 0.11f);

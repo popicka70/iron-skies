@@ -302,8 +302,7 @@ public sealed partial class AircraftVisual : Node3D
         {
             if (_debrisNode is not null && _debrisNode.Visible)
             {
-                _debrisMultiMesh!.VisibleInstanceCount = 0;
-                _debrisNode.Visible = false;
+                MultiMeshBulkUpload.Commit(_debrisMmRid, _debrisNode, _debrisBuffer!, 0, ref _debrisLastVisible);
             }
             return;
         }
@@ -317,6 +316,8 @@ public sealed partial class AircraftVisual : Node3D
                 VisibleInstanceCount = 0,
                 Mesh = new BoxMesh { Size = Vector3.One },
             };
+            _debrisMmRid = _debrisMultiMesh.GetRid();
+            _debrisBuffer = new float[AirframeDebrisModel.MaxPieces * MultiMeshBulkUpload.StrideTransform];
             _debrisNode = new MultiMeshInstance3D
             {
                 Name = "AirframeDebrisPool",
@@ -363,12 +364,15 @@ public sealed partial class AircraftVisual : Node3D
                 (float)piece.HalfExtents.Y * 2.0f,
                 (float)piece.HalfExtents.Z * 2.0f,
                 (float)piece.HalfExtents.X * 2.0f);
-            _debrisMultiMesh.SetInstanceTransform(vis++, new Transform3D(pose.Basis.ScaledLocal(scale), pose.Origin));
+            MultiMeshBulkUpload.WriteTransform(_debrisBuffer!, vis++, new Transform3D(pose.Basis.ScaledLocal(scale), pose.Origin));
         }
 
-        _debrisMultiMesh.VisibleInstanceCount = vis;
-        _debrisNode!.Visible = vis > 0;
+        MultiMeshBulkUpload.Commit(_debrisMmRid, _debrisNode, _debrisBuffer!, vis, ref _debrisLastVisible);
     }
+
+    private Rid _debrisMmRid;
+    private float[]? _debrisBuffer;
+    private int _debrisLastVisible;
 
     public void UpdateExternal(double rpm, double flapPosition, double gearPosition, double delta)
     {
