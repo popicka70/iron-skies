@@ -30,6 +30,8 @@ VALID_PATTERNS = {
     "ww1_streaked",
     "ww1_dazzle_stripes",
     "ww2_field_bicolor",
+    "ww1_doped_linen",
+    "ww1_aluminum_dope",
 }
 
 VALID_ROLES = {
@@ -54,6 +56,7 @@ VALID_TRIMS = {
     "plywood-hull",
     "bob-black-white-belly",
     "plywood-hull-trim",
+    "ww1-white-rudder",
 }
 
 
@@ -250,6 +253,12 @@ class LiveryAssetsTests(unittest.TestCase):
                 use_orig = bool(camo.get("useOriginalTexture", False))
                 pattern = str(camo.get("pattern", "original" if use_orig else "texture")).lower()
                 self.assertIn(pattern, VALID_PATTERNS, f"{ac}/{camo['id']} invalid pattern {pattern!r}")
+                if cfg.get("aircraftRole") == "ww1-fighter" and not use_orig:
+                    self.assertNotIn(
+                        pattern,
+                        {"usaaf_solid", "bare_metal"},
+                        f"{ac}/{camo['id']} WW1 fighter must use ww1_doped_linen / ww1_aluminum_dope instead of {pattern!r}",
+                    )
                 extra_trim = str(camo.get("extraTrim", "none")).lower()
                 self.assertIn(extra_trim, VALID_TRIMS, f"{ac}/{camo['id']} invalid extraTrim {extra_trim!r}")
                 if pattern == "texture" and not use_orig:

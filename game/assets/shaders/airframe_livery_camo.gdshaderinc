@@ -9,13 +9,14 @@
 //   4 = usaaf_solid           5 = bare_metal           6 = desert_spots
 //   7 = winter_whitewash      8 = night_bomber         9 = nachtjaeger_squiggle
 //  10 = ww1_lozenge          11 = ww1_streaked        12 = ww1_dazzle_stripes
-//  13 = ww2_field_bicolor
+//  13 = ww2_field_bicolor    14 = ww1_doped_linen     15 = ww1_aluminum_dope
 //
 // Extra trims (livery_camo_params.w):
 //   1 = dday-stripes          2 = sky-tail-band        3 = anti-glare
 //   4 = anti-glare-trim       5 = vvs-3tone            6 = dday-lower
 //   7 = jv44-belly            8 = checker-nose         9 = ww1-bicolor-tail
 //  10 = plywood-hull         11 = bob-black-white-belly 12 = plywood-hull-trim
+//  13 = ww1-white-rudder
 
 vec2 af_hash22(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -107,11 +108,12 @@ void af_eval_procedural_camo(
 	float wing_zone = smoothstep(wroot * 0.85, wroot * 1.35, abs_px);
 	float on_tail_fin = (abs(abs_px - fin_x_center) < max(fin_max_x * 1.5, 0.28)
 		&& pz > fin_rect.x - 0.85 && py > af_wing_y + 0.15) ? 1.0 : 0.0;
-	// On biplanes and triplanes, the upper wing center-section sits above the fuselage decking:
-	// classify it strictly as wing so fuselage plywood, nose rings, and fuselage bands never bleed onto it.
-	if (is_multi_wing && on_tail_fin < 0.5 && pz < fin_rect.x - 0.45) {
-		float upper_wing_y = fuse_rect.y + max(fuse_rect.z * 0.88, 0.42);
-		float above_deck = smoothstep(upper_wing_y - 0.06, upper_wing_y + 0.06, py);
+	// On biplanes and triplanes, the upper wing center-section sits strictly above the fuselage
+	// top decking and inside the wing chord band: keep fuselage spine & cockpit decking strictly
+	// out of wing_zone so Albatros plywood and fuselage paint never bleed onto or off the spine.
+	if (is_multi_wing && on_tail_fin < 0.5 && pz > wing_bounds.z - 0.35 && pz < wing_bounds.w + 0.35) {
+		float upper_wing_y = fuse_rect.y + max(fuse_rect.z * 1.38, 0.66);
+		float above_deck = smoothstep(upper_wing_y - 0.05, upper_wing_y + 0.05, py);
 		wing_zone = max(wing_zone, above_deck);
 	}
 	float wing_upper = smoothstep(-0.08, 0.12, local_n.y);
@@ -219,36 +221,91 @@ void af_eval_procedural_camo(
 		float top_and_flanks = smoothstep(-0.35, 0.15, local_n.y + 0.35) * (1.0 - smoothstep(-0.65, -0.92, local_n.y));
 		base_camo = mix(col_a, col_b, squig * top_and_flanks);
 	} else if (pattern == 10) {
-		// WW1 German 5-colour printed Flugzeugstoff polygon lozenge (upper daytime/night + pastel lower).
-		vec2 lp = (abs(local_n.x) > 0.55 && wing_zone < 0.5)
-			? vec2(pz * 2.45 + 1.3, py * 2.45 - 0.7)
-			: vec2(px * 2.35 + pz * 0.35, pz * 2.45 - px * 0.25);
-		vec3 vor = af_voronoi2(lp);
+		// WW1 German 5-colour / 4-colour printed Flugzeugstoff polygon lozenge (Spec 0186):
+		// Authentic 14-19 cm irregular polygons laid in 1.36 m chordwise bolts with stitched bolt
+		// seams, roller-print ink bleed, muted Methuen organic dye palettes, and crisp 42 mm
+		// chordwise rib tapes (Rippenbaender) every 24 cm breaking up the mosaic.
+		float bolt_id = floor(abs_px / 1.36);
+		float bolt_phase = fract(abs_px / 1.36);
+		float bolt_off = af_hash21(vec2(bolt_id + 3.1, 7.7)) * 4.5;
+		vec2 lp_raw = (abs(local_n.x) > 0.55 && wing_zone < 0.5)
+			? vec2(pz * 6.0 + 1.3, py * 6.2 - 0.7)
+			: vec2(px * 6.1 + pz * 0.42, (pz + bolt_off) * 6.4 - px * 0.22);
+		vec3 vor = af_voronoi2(lp_raw);
 		int cid = int(floor(vor.x * 5.0));
-		vec3 c3 = mix(col_a, col_b, 0.50) * vec3(0.84, 0.96, 1.22);
-		vec3 c4 = mix(col_a, col_ac, 0.52) * vec3(0.95, 1.06, 0.90);
-		vec3 loz_up = (cid == 0) ? col_a : ((cid == 1) ? col_b : ((cid == 2) ? col_ac : ((cid == 3) ? c3 : c4)));
-		vec3 loz_dn = (cid == 0) ? col_lo
-			: ((cid == 1) ? col_lo * vec3(1.06, 0.93, 1.05)
-			: ((cid == 2) ? col_lo * vec3(0.92, 1.05, 0.94)
-			: ((cid == 3) ? col_lo * vec3(1.08, 1.04, 0.90)
-			: col_lo * vec3(0.94, 0.98, 1.08))));
-		float seam_ink = 1.0 - smoothstep(0.0, 0.045, vor.y);
-		loz_up *= (1.0 - seam_ink * 0.08);
-		loz_dn *= (1.0 - seam_ink * 0.06);
-		float weave = (sin(lp.x * 38.0) * sin(lp.y * 38.0)) * 0.018 * detail_fade;
+		bool dark_4col = dot(col_a, vec3(0.299, 0.587, 0.114)) < 0.065;
+		// Linearized Methuen-derived organic Flugzeugstoff dye sets (yellowed under clear dope/varnish).
+		vec3 u0 = dark_4col ? vec3(0.036, 0.062, 0.040) : vec3(0.048, 0.078, 0.042); // dark green
+		vec3 u1 = dark_4col ? vec3(0.072, 0.048, 0.088) : vec3(0.115, 0.064, 0.095); // dusty mauve
+		vec3 u2 = dark_4col ? vec3(0.105, 0.078, 0.044) : vec3(0.165, 0.066, 0.038); // spice brown
+		vec3 u3 = dark_4col ? vec3(0.032, 0.048, 0.082) : vec3(0.038, 0.058, 0.105); // slate blue
+		vec3 u4 = dark_4col ? vec3(0.072, 0.078, 0.045) : vec3(0.265, 0.185, 0.078); // ochre-tan
+		vec3 loz_up = (cid == 0) ? u0 : ((cid == 1) ? u1 : ((cid == 2) ? u2 : ((cid == 3) ? u3 : u4)));
+
+		vec3 d0 = vec3(0.195, 0.265, 0.165); // pale sage
+		vec3 d1 = vec3(0.235, 0.175, 0.220); // pale mauve
+		vec3 d2 = vec3(0.440, 0.355, 0.165); // warm tan
+		vec3 d3 = vec3(0.160, 0.255, 0.365); // sky blue
+		vec3 d4 = vec3(0.375, 0.195, 0.185); // dusty salmon
+		vec3 loz_dn = (cid == 0) ? d0 : ((cid == 1) ? d1 : ((cid == 2) ? d2 : ((cid == 3) ? d3 : d4)));
+
+		// Roller-print edge ink bleed + subtle organic dye mottling & woven linen micro-grain.
+		float bleed = 1.0 - smoothstep(0.0, 0.065, vor.y);
+		float dye_mottle = 0.92 + 0.16 * af_vnoise2(lp_raw * 0.55 + vec2(9.2, -4.1));
+		loz_up *= (1.0 - bleed * 0.12) * dye_mottle;
+		loz_dn *= (1.0 - bleed * 0.09) * dye_mottle;
+		float weave = (sin(px * 210.0) * sin(pz * 210.0)) * 0.024 * detail_fade;
 		base_camo = mix(loz_dn, loz_up, upper_mask) * (1.0 + weave);
+
+		// Chordwise 1.36 m bolt-lap seam & crisp 42 mm rib tapes (Rippenbaender every 24 cm).
+		if (wing_zone > 0.30 && on_tail_fin < 0.5) {
+			float bolt_seam = 1.0 - smoothstep(0.0, 0.012, min(bolt_phase, 1.0 - bolt_phase));
+			base_camo *= (1.0 - bolt_seam * 0.14 * detail_fade);
+			float rib_p = fract(abs_px / 0.24);
+			float rib_d = min(rib_p, 1.0 - rib_p);
+			float rib_tape = (1.0 - smoothstep(0.052, 0.072, rib_d)) * smoothstep(-0.62, -0.35, local_n.z);
+			vec3 tape_col = mix(vec3(0.20, 0.13, 0.12), vec3(0.16, 0.23, 0.28), upper_mask < 0.5 ? 0.72 : 0.18);
+			// Blend subtle translucent salmon/blue doped rib tape over the lozenge & give it slight varnish sheen.
+			base_camo = mix(base_camo, mix(base_camo * 1.04, tape_col, 0.36), rib_tape * 0.72 * detail_fade);
+			local_rough = mix(0.70, 0.54, rib_tape * detail_fade);
+		}
 	} else if (pattern == 11) {
-		// WW1 Fokker hand-brushed longitudinal olive/brown streaking over clear-doped cream linen.
-		vec2 sp = (wing_zone > 0.35 && on_tail_fin < 0.5)
-			? vec2(px * 4.8 + pz * 0.85, pz * 0.55 + 2.1)
-			: vec2(pz * 3.4 - py * 1.4, py * 0.72 + 5.3);
-		float broad = af_vnoise2(sp * vec2(1.0, 0.85));
-		float bristle = af_vnoise2(sp * vec2(3.6, 1.25) + vec2(4.7, -3.1));
-		float fine = af_vnoise2(sp * vec2(8.5, 1.9) + vec2(-2.3, 7.9));
-		float cover = clamp(0.18 + broad * 0.44 + bristle * 0.30 + fine * 0.16, 0.12, 0.96);
-		upper_col = mix(col_b, col_a, cover);
-		base_camo = mix(col_lo, upper_col, upper_mask);
+		// WW1 Fokker hand-brushed Wischtarnung streaking (Spec 0186):
+		// Stiff 85 mm wide flat-brush passes dragged ~20 deg off chord on wings and near-vertical
+		// on fuselage sides, with paint-depletion reload bands + 4 mm bristle hairlines exposing
+		// warm clear-doped linen / pale turquoise primer beneath.
+		bool on_wing_surf = (wing_zone > 0.35 && on_tail_fin < 0.5) || (pz > af_tail_z - body_len * 0.26 && abs(local_n.y) > 0.45);
+		float u_across = on_wing_surf ? (px * 0.9397 + pz * 0.3420) : (pz * 0.985 - py * 0.174);
+		float v_along = on_wing_surf ? (-px * 0.3420 + pz * 0.9397) : (py * 0.985 + pz * 0.174);
+		// 85 mm wide brush passes (~11.8 passes/m) with per-pass phase jitter & dry-brush reload taper.
+		float pass_id = floor(u_across * 11.8);
+		float pass_f = fract(u_across * 11.8);
+		float pass_jit = af_hash21(vec2(pass_id + 13.7, 5.3));
+		float pass_env = smoothstep(0.0, 0.14, pass_f) * (1.0 - smoothstep(0.86, 1.0, pass_f));
+		float reload = af_vnoise2(vec2(pass_id * 0.73 + 2.1, v_along * 1.45 + pass_jit * 6.0));
+		float bristle_mid = af_vnoise2(vec2(u_across * 42.0 + 3.1, v_along * 2.8 - pass_jit * 4.0));
+		float bristle_fine = af_vnoise2(vec2(u_across * 125.0 - 7.4, v_along * 5.5 + 1.9));
+		float stroke = clamp(
+			0.14 + reload * 0.46 * (0.55 + 0.45 * pass_env) + bristle_mid * 0.28 + bristle_fine * 0.18 * detail_fade,
+			0.08, 0.96);
+		// Heavier pigment buildup over wing rib tapes & slight warm linen show-through in thin tails.
+		float rib_p = fract(abs_px / 0.22);
+		float rib_d = min(rib_p, 1.0 - rib_p);
+		float rib_build = on_wing_surf ? (1.0 - smoothstep(0.06, 0.10, rib_d)) * 0.14 : 0.0;
+		stroke = clamp(stroke + rib_build, 0.08, 0.98);
+		// Fokker streaking covers wings, tailplane, upper deck AND upper/mid fuselage flanks down to lower longeron,
+		// while the metal rotary engine cowling is solidly olive-painted around its full perimeter.
+		float fok_fuse_up = smoothstep(-0.55, -0.10, ny + local_n.y * 0.42);
+		float fok_up = mix(max(fok_fuse_up, top_deck_upper), wing_upper, wing_zone * (1.0 - on_tail_fin));
+		if (wing_zone < 0.5 && pz < af_nose_z + body_len * 0.145) {
+			float cowl_m = 1.0 - smoothstep(af_nose_z + body_len * 0.115, af_nose_z + body_len * 0.145, pz);
+			fok_up = mix(fok_up, 0.96, cowl_m);
+			stroke = mix(stroke, 0.88, cowl_m * 0.72);
+		}
+		if (on_tail_fin > 0.5) { fok_up = 0.85; }
+		upper_col = mix(col_b, col_a, stroke);
+		base_camo = mix(col_lo, upper_col, fok_up);
+		local_rough = mix(0.74, 0.54, stroke * 0.7 + rib_build * 2.0);
 	} else if (pattern == 12) {
 		// WW1 Ace / Jasta & RFC dazzle stripes: candy-striped wings, fuselage bands, or zebra dazzle.
 		float stripe_m = 0.0;
@@ -268,8 +325,12 @@ void af_eval_procedural_camo(
 			float phase = fract((px * 1.15 + pz * 1.35) * 1.25);
 			stripe_m = smoothstep(0.46, 0.52, phase) * (1.0 - smoothstep(0.94, 1.0, phase));
 		}
-		upper_col = mix(col_a, col_b, stripe_m);
-		base_camo = mix(col_lo, upper_col, upper_mask);
+		float brush_v = 0.94 + 0.12 * af_vnoise2(vec2(px * 6.0 + pz * 2.5, pz * 14.0 - px * 3.0));
+		upper_col = mix(col_a, col_b, stripe_m) * brush_v;
+		float daz_fuse_up = smoothstep(-0.56, -0.16, local_n.y);
+		float daz_up = mix(max(daz_fuse_up, top_deck_upper), wing_upper, wing_zone * (1.0 - on_tail_fin));
+		if (on_tail_fin > 0.5) { daz_up = 1.0; }
+		base_camo = mix(col_lo, upper_col, daz_up);
 	} else if (pattern == 13) {
 		// WW2 field-mod patchwork & stripped-Alclad transition schemes.
 		if (mottle_str < 0.55) {
@@ -298,6 +359,41 @@ void af_eval_procedural_camo(
 			base_camo = mix(col_lo, upper_col, upper_mask);
 			base_camo = mix(base_camo, col_b, dabs * flank_m * 0.70);
 		}
+	} else if (pattern == 14) {
+		// WW1 Pigmented Doped Linen (Spec 0186): PC10 olive-brown, PC12, NIVO, Fokker crimson,
+		// Prussian blue, clear linen. Wraps full fuselage flanks down to the lower longeron
+		// (keeping clear-doped linen strictly on the belly & wing undersides), with hand-brushed
+		// dope density streaks, sun bleaching on top surfaces, and subtle linen weave.
+		float brush_broad = af_vnoise2(vec2(px * 4.2 + pz * 1.4, pz * 1.15 + py * 2.2));
+		float brush_hair = af_vnoise2(vec2(px * 28.0 + pz * 8.0, pz * 4.5 + py * 18.0));
+		float sun_bleach = smoothstep(0.30, 0.92, local_n.y) * (0.05 + 0.06 * brush_broad);
+		float shade_low = smoothstep(0.15, -0.75, local_n.y) * 0.12;
+		vec3 doped_up = mix(col_b, col_a, clamp(0.32 + brush_broad * 0.44 + brush_hair * 0.24, 0.0, 1.0));
+		doped_up = doped_up * (1.0 + sun_bleach - shade_low);
+		vec3 doped_lo = col_lo * (0.94 + 0.12 * brush_broad);
+		// True WW1 flank wrap: fuselage sides carry upper pigmented dope down to the bottom longeron
+		// (local_n.y ~ -0.52); demarc_h <= -0.35 wraps the belly too (overall crimson/black/blue/CDL).
+		float ww1_fuse_up = (demarc_h <= -0.35)
+			? 1.0
+			: smoothstep(-0.56, -0.22, local_n.y + (brush_broad - 0.5) * 0.08);
+		float ww1_up = mix(max(ww1_fuse_up, top_deck_upper), wing_upper, wing_zone * (1.0 - on_tail_fin));
+		if (on_tail_fin > 0.5) { ww1_up = 1.0; }
+		float weave = (sin(px * 205.0) * sin(pz * 205.0)) * 0.020 * detail_fade;
+		base_camo = mix(doped_lo, doped_up, ww1_up) * (1.0 + weave);
+		local_rough = mix(0.68, 0.62, brush_broad * 0.6 + brush_hair * 0.4);
+	} else if (pattern == 15) {
+		// WW1 French Aluminum-Doped Silver Linen (Spec 0186): pearlescent aluminum powder
+		// suspended in cellulose dope — satin woven fabric sheen (M=0.26, R=0.52) with warm
+		// unbleached-linen undertones on undersides, ZERO WW2 Alclad metal checkerboard tiles.
+		float fab_b = af_vnoise2(vec2(px * 3.2 + py * 1.8, pz * 2.6 - 1.4));
+		float fab_f = af_vnoise2(vec2(px * 24.0 + pz * 6.0, pz * 18.0 - py * 12.0));
+		float warm_under = smoothstep(0.15, -0.78, local_n.y) * 0.34 + (1.0 - fab_b) * 0.14;
+		vec3 sil = mix(col_a, col_b, clamp(warm_under, 0.0, 1.0));
+		sil = mix(sil, col_lo, smoothstep(-0.15, -0.80, local_n.y) * 0.25);
+		float weave = (sin(px * 210.0) * sin(pz * 210.0)) * 0.022 * detail_fade;
+		base_camo = sil * (0.95 + 0.08 * fab_f + weave);
+		local_metal = 0.26;
+		local_rough = 0.52 + (fab_b - 0.5) * 0.10;
 	}
 
 	// Subtle 4K normal-map panel-seam crevice darkening & baked AO seating for crisp surface realism.
@@ -422,28 +518,68 @@ void af_eval_procedural_camo(
 			base_camo = mix(base_camo, col_ac, te * 0.93);
 			trim_painted = max(trim_painted, te * 0.90);
 		}
-	} else if (extra_trim > 9.5 && extra_trim < 10.5 || (extra_trim > 11.5 && extra_trim < 12.5)) {
-		// Albatros varnished honey-birch plywood monocoque hull (+ optional Jasta 5 contrast nose & tail).
-		float hull_m = (1.0 - wing_zone) * (1.0 - on_tail_fin)
-			* smoothstep(af_nose_z + body_len * 0.12, af_nose_z + body_len * 0.16, pz)
-			* (1.0 - smoothstep(af_tail_z - body_len * 0.20, af_tail_z - body_len * 0.14, pz));
+	} else if ((extra_trim > 9.5 && extra_trim < 10.5) || (extra_trim > 11.5 && extra_trim < 12.5)) {
+		// Albatros varnished honey-birch plywood monocoque hull (Spec 0186):
+		// Scarf-jointed birch veneer sheets (0.72 m bulkhead stations x 4 circumferential panels),
+		// warm honey-to-amber per-panel shift, wavy cathedral birch grain, dark seams & brass tack
+		// lines, satin spar varnish (R=0.34), pale grey-green enameled metal nose cowling (never
+		// sky-blue!), and grey-green enameled tubular V-struts.
+		float nose_cut_z = af_nose_z + body_len * 0.215;
+		float tail_taper_x = mix(fuse_max_x * 0.74, 0.15, smoothstep(af_tail_z - body_len * 0.34, af_tail_z - body_len * 0.14, pz));
+		float not_low_wing_root = 1.0 - smoothstep(0.66, 0.84, abs(local_n.y))
+			* smoothstep(fuse_max_x * 0.44, fuse_max_x * 0.64, abs_px)
+			* (1.0 - smoothstep(fuse_rect.y - 0.04, fuse_rect.y + 0.16, py));
+		float not_tailplane = 1.0 - smoothstep(tail_taper_x * 0.82, tail_taper_x * 1.15, abs_px)
+			* smoothstep(af_tail_z - body_len * 0.32, af_tail_z - body_len * 0.25, pz);
+		float hull_m = (1.0 - wing_zone) * (1.0 - on_tail_fin) * not_low_wing_root * not_tailplane
+			* smoothstep(nose_cut_z - 0.03, nose_cut_z + 0.03, pz)
+			* (1.0 - smoothstep(af_tail_z - body_len * 0.17, af_tail_z - body_len * 0.11, pz));
 		if (hull_m > 0.02) {
-			float grain = af_vnoise2(vec2(pz * 1.6 + 2.3, py * 14.0 + px * 10.0));
-			float plank = af_hash21(vec2(floor(pz * 1.75), floor((py + 2.0) * 2.2)));
-			vec3 wood = mix(vec3(0.36, 0.20, 0.055), vec3(0.56, 0.35, 0.115), grain * 0.55 + plank * 0.45);
-			float panel_seam = 1.0 - smoothstep(0.0, 0.04, abs(fract(pz * 1.75) - 0.5) * 2.0);
-			wood *= (1.0 - panel_seam * 0.12);
-			base_camo = mix(base_camo, wood, hull_m * 0.95);
-			local_rough = mix(0.68, 0.44, hull_m);
-			trim_painted = max(trim_painted, hull_m * 0.80);
+			float st_f = (pz - nose_cut_z) / 0.72;
+			float st_id = floor(st_f);
+			float ang_p = atan(py - fuse_rect.y, px);
+			float circ_id = floor((ang_p + 3.14159) / 1.5708);
+			float panel_h = af_hash21(vec2(st_id + 4.3, circ_id * 3.7 + 1.9));
+			float panel_h2 = af_hash21(vec2(st_id * 2.1 - 7.3, circ_id + 11.1));
+			// Longitudinal wavy cathedral birch veneer grain flowing along fuselage axis.
+			float warp_g = af_vnoise2(vec2(pz * 2.2 + panel_h * 5.0, ang_p * 3.6 + panel_h2 * 4.0));
+			float rings_g = sin((ang_p * 18.0 + py * 24.0) + warp_g * 5.8 + sin(pz * 2.6 + panel_h * 6.0) * 1.4) * 0.5 + 0.5;
+			float fine_g = af_vnoise2(vec2(pz * 7.5 + 3.2, (py + px) * 52.0));
+			float t_wood = clamp(0.18 + panel_h * 0.36 + rings_g * 0.32 + fine_g * 0.14, 0.0, 1.0);
+			vec3 wood = mix(vec3(0.24, 0.115, 0.028), vec3(0.58, 0.34, 0.095), t_wood);
+			// Subtle warm amber vs cooler honey-birch per-sheet tint.
+			wood *= mix(vec3(0.92, 0.96, 1.04), vec3(1.06, 0.98, 0.88), panel_h2);
+			// Bulkhead transverse scarf-joint seam + tiny brass tack line darkening.
+			float st_edge = min(fract(st_f), 1.0 - fract(st_f));
+			float seam_t = 1.0 - smoothstep(0.0, 0.022, st_edge);
+			float circ_edge = abs(fract((ang_p + 3.14159) / 1.5708) - 0.5) * 2.0;
+			float seam_c = 1.0 - smoothstep(0.965, 1.0, circ_edge);
+			float tacks = (1.0 - smoothstep(0.024, 0.042, st_edge)) * smoothstep(0.65, 0.92, sin(ang_p * 48.0));
+			wood *= (1.0 - max(seam_t, seam_c * 0.85) * 0.24 - tacks * 0.08 * detail_fade);
+			base_camo = mix(base_camo, wood, hull_m * 0.96);
+			local_rough = mix(0.68, 0.34 + (1.0 - rings_g) * 0.07, hull_m);
+			local_metal = mix(local_metal, 0.02, hull_m);
+			trim_painted = max(trim_painted, hull_m * 0.85);
+		}
+		// Forward aluminum engine cowling ahead of plywood bulkhead (pale grey-green enamel on default,
+		// or squadron accent on plywood-hull-trim; never sky-blue underside paint!).
+		if (wing_zone < 0.5 && abs_px < fuse_max_x * 1.28 && pz >= af_nose_z && pz <= nose_cut_z + 0.03) {
+			float ne = 1.0 - smoothstep(nose_cut_z - 0.03, nose_cut_z + 0.03, pz);
+			vec3 nose_enamel = (extra_trim > 11.5) ? col_ac : vec3(0.24, 0.27, 0.23);
+			float nose_n = 0.94 + 0.12 * af_vnoise2(vec2(pz * 5.0 + 1.2, py * 6.0));
+			base_camo = mix(base_camo, nose_enamel * nose_n, ne * 0.96);
+			local_metal = mix(local_metal, (extra_trim > 11.5) ? 0.22 : 0.30, ne);
+			local_rough = mix(local_rough > 0.0 ? local_rough : 0.68, 0.40, ne);
+			trim_painted = max(trim_painted, ne * 0.92);
+		}
+		// Enamel-painted tubular interplane V-struts (pale grey-green steel, never lozenge/sky-blue).
+		if (wing_zone > 0.5 && abs(local_n.y) < 0.34 && abs_px > 1.65 && py > af_wing_y - 0.18 && py < fuse_rect.y + 0.68) {
+			base_camo = vec3(0.22, 0.25, 0.21);
+			local_metal = 0.28;
+			local_rough = 0.44;
+			trim_painted = max(trim_painted, 0.85);
 		}
 		if (extra_trim > 11.5) {
-			float nose_end = af_nose_z + body_len * 0.16;
-			if (wing_zone < 0.5 && abs_px < fuse_max_x * 1.28 && pz >= af_nose_z && pz <= nose_end) {
-				float ne = 1.0 - smoothstep(nose_end - 0.04, nose_end, pz);
-				base_camo = mix(base_camo, col_ac, ne * 0.94);
-				trim_painted = max(trim_painted, ne * 0.92);
-			}
 			float tail_start = af_nose_z + body_len * 0.68;
 			if (pz >= tail_start) {
 				float te = smoothstep(tail_start, tail_start + 0.06, pz);
@@ -459,6 +595,14 @@ void af_eval_procedural_camo(
 			vec3 bob_lo = mix(vec3(0.014, 0.015, 0.018), vec3(0.66, 0.65, 0.60), stbd);
 			base_camo = mix(base_camo, bob_lo, lower_m * 0.96);
 			trim_painted = max(trim_painted, lower_m * 0.88);
+		}
+	} else if (extra_trim > 12.5 && extra_trim < 13.5) {
+		// WW1 Jasta 11 crisp off-white painted rudder (e.g. Fokker Dr.I tribute).
+		if (on_tail_fin > 0.5 && pz >= fin_rect.x - 0.14) {
+			float re = smoothstep(fin_rect.x - 0.14, fin_rect.x - 0.06, pz);
+			float r_n = 0.95 + 0.10 * af_vnoise2(vec2(pz * 6.0, py * 6.0));
+			base_camo = mix(base_camo, vec3(0.74, 0.71, 0.62) * r_n, re * 0.96);
+			trim_painted = max(trim_painted, re * 0.92);
 		}
 	}
 
