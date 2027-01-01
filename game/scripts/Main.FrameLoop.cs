@@ -223,8 +223,11 @@ public partial class Main : Node3D
         {
             double normalG = _demoGLoadOverride ?? _sim.Telemetry.LoadFactorG;
             bool inCockpit = _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null;
-            bool pilotWounded = _sim.AirframeDamage.Pilot == PilotCondition.Wounded;
-            _pilotGVisionOverlay.Step(normalG, delta, inCockpit, pilotWounded);
+            AirframeDamageState af = _sim.AirframeDamage;
+            bool pilotInjured = af.Pilot != PilotCondition.Ok;
+            _pilotGVisionOverlay.Step(
+                normalG, delta, inCockpit, pilotInjured,
+                af.PilotHealth, af.PilotPainShock, af.IsPilotBleeding);
         }
 
         if (_sortieDebriefPanel is not null && !GetTree().Paused && !_replaying)
@@ -773,7 +776,10 @@ public partial class Main : Node3D
         else if (_playerDown)
         {
             _message.Size = new Vector2(420.0f, 44.0f);
-            _message.Text = LocalizationService.Tr("hud.banner.shot_down_resetting");
+            _message.Text = LocalizationService.Tr(
+                _sim.AirframeDamage.IsPilotKilled
+                    ? "hud.banner.pilot_killed_resetting"
+                    : "hud.banner.shot_down_resetting");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Danger));
         }
         else if (allBombersDown)

@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "MISIA SPLNENÁ  {0} — R PRE ĎALŠÍ LET",
     "hud.banner.shot_down_resetting": "ZOSTRELENÝ — OBNOVUJE SA",
     "hud.banner.shot_down_respawning": "ZOSTRELENÝ — nasadzujem znova",
+    "hud.banner.pilot_killed_resetting": "PILOT ZABITÝ — OBNOVUJE SA",
+    "hud.banner.pilot_killed_respawning": "PILOT ZABITÝ — nasadzujem znova",
     "hud.banner.bombers_down": "BOMBARDÉRY ZOSTRELENÉ",
     "hud.banner.all_bandits_down": "VŠETCI NEPRIATELIA ZOSTRELENÍ",
     "hud.alert.flameout": "ZHASNUTIE MOTORA",

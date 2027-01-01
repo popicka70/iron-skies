@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "MISSION ACCOMPLIE  {0} — R POUR REVOLER",
     "hud.banner.shot_down_resetting": "ABATTU — RÉINITIALISATION",
     "hud.banner.shot_down_respawning": "ABATTU — réapparition",
+    "hud.banner.pilot_killed_resetting": "PILOTE TUÉ — RÉINITIALISATION",
+    "hud.banner.pilot_killed_respawning": "PILOTE TUÉ — réapparition",
     "hud.banner.bombers_down": "BOMBARDIERS ABATTUS",
     "hud.banner.all_bandits_down": "TOUS LES BANDITS ABATTUS",
     "hud.alert.flameout": "EXTINCTION",

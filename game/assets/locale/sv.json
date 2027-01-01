@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "UPPDRAG SLUTFÖRT  {0} — R FÖR ATT FLYGA IGEN",
     "hud.banner.shot_down_resetting": "NEDSKJUTEN — ÅTERSTÄLLER",
     "hud.banner.shot_down_respawning": "NEDSKJUTEN — återuppstår",
+    "hud.banner.pilot_killed_resetting": "PILOT DÖDAD — ÅTERSTÄLLER",
+    "hud.banner.pilot_killed_respawning": "PILOT DÖDAD — återuppstår",
     "hud.banner.bombers_down": "BOMBFÖRBAND NERE",
     "hud.banner.all_bandits_down": "ALLA BANDITER NERE",
     "hud.alert.flameout": "MOTOR STOPP",

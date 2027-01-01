@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "VERKEFNI LOKIÐ  {0} — R TIL AÐ FLJÚGA AFTUR",
     "hud.banner.shot_down_resetting": "SKOTIN NIÐUR — ENDURSTILLI",
     "hud.banner.shot_down_respawning": "SKOTIN NIÐUR — endurræsi",
+    "hud.banner.pilot_killed_resetting": "FLUGMAÐUR FELL — ENDURSTILLI",
+    "hud.banner.pilot_killed_respawning": "FLUGMAÐUR FELL — endurræsi",
     "hud.banner.bombers_down": "SPRENGJUVÉLAR NIÐRI",
     "hud.banner.all_bandits_down": "ALLIR ÓVINIR NIÐRI",
     "hud.alert.flameout": "HREYFILL STOPP",

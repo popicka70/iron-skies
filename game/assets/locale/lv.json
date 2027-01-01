@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "MISIJA PABEIGTA  {0} — R JAUNAM LIDOJUMAM",
     "hud.banner.shot_down_resetting": "NOTRIEKTS — PĀRSTARTĒ",
     "hud.banner.shot_down_respawning": "NOTRIEKTS — atdzimšana",
+    "hud.banner.pilot_killed_resetting": "PILOTS GĀJIS BOJĀ — PĀRSTARTĒ",
+    "hud.banner.pilot_killed_respawning": "PILOTS GĀJIS BOJĀ — atdzimšana",
     "hud.banner.bombers_down": "BUMBVEDĒJI NOTRIEKTI",
     "hud.banner.all_bandits_down": "VISI IENAIDNIEKI NOTRIEKTI",
     "hud.alert.flameout": "DZIN. APSTĀJĀS",

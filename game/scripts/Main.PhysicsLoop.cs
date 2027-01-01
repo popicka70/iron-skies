@@ -953,10 +953,7 @@ public partial class Main : Node3D
                 enemy.Sim.Step(aiControls, PhysicsDt);
             _detonationFx?.CaptureStores(enemy.Sim.Stores, isEcef: enemy.Globe is not null);
             SyncTargetHealthAfterStep(enemy.Sim, enemy.Target, enemyHealthBefore);
-            if (enemy.Globe is { } movedEnemy)
-                movedEnemy.PublishTarget(enemy.Target);
-            else
-                enemy.Target.Position = enemy.Sim.State.Position;
+            PublishCombatTarget(enemy.Target, enemy.Sim.State, enemy.Globe);
         }
 
         foreach (Bomber bomber in _bombers)

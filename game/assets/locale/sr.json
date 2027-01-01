@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "МИСИЈА ЗАВРШЕНА  {0} — R ЗА НОВИ ЛЕТ",
     "hud.banner.shot_down_resetting": "ОБОРЕНИ — ПОНОВНО ПОКРЕТАЊЕ",
     "hud.banner.shot_down_respawning": "ОБОРЕНИ — повратак",
+    "hud.banner.pilot_killed_resetting": "ПИЛОТ ПОГИНУО — ПОНОВНО ПОКРЕТАЊЕ",
+    "hud.banner.pilot_killed_respawning": "ПИЛОТ ПОГИНУО — повратак",
     "hud.banner.bombers_down": "БОМБАРДЕРИ ОБОРЕНИ",
     "hud.banner.all_bandits_down": "СВИ НЕПРИЈАТЕЉИ ОБОРЕНИ",
     "hud.alert.flameout": "ГАШЕЊЕ МОТОРА",

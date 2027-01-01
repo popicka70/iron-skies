@@ -67,9 +67,25 @@ public sealed partial class PilotGVisionOverlay : CanvasLayer
     /// Advances pilot G-vision physiology from the aircraft normal load factor and applies
     /// shader uniforms with zero per-frame managed allocations.
     /// </summary>
-    public void Step(double normalG, double deltaSeconds, bool inCockpit, bool pilotWounded = false)
+    public void Step(double normalG, double deltaSeconds, bool inCockpit, bool pilotWounded = false) =>
+        Step(normalG, deltaSeconds, inCockpit, pilotWounded, pilotHealth01: 1.0, pilotPainShock: 0.0, pilotBleeding: false);
+
+    /// <summary>
+    /// Advances pilot G-vision and wound physiology from aircraft load factor and live
+    /// <see cref="IronSkies.FlightModel.Aircraft.AirframeDamageState"/> pilot health with zero
+    /// per-frame managed allocations.
+    /// </summary>
+    public void Step(
+        double normalG,
+        double deltaSeconds,
+        bool inCockpit,
+        bool pilotWounded,
+        double pilotHealth01,
+        double pilotPainShock = 0.0,
+        bool pilotBleeding = false)
     {
-        PilotGVisionModel.PilotGVisionSample sample = _model.Step(normalG, deltaSeconds, inCockpit, pilotWounded);
+        PilotGVisionModel.PilotGVisionSample sample = _model.Step(
+            normalG, deltaSeconds, inCockpit, pilotWounded, pilotHealth01, pilotPainShock, pilotBleeding);
         _lastSample = sample;
 
         if (!sample.Active || _material is null)
