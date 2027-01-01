@@ -68,8 +68,8 @@ public sealed class EngineSoundTests
 
         double RoarEnergy(EngineSoundInput input, bool cockpit = false)
         {
-            var with = Render(data, input, cockpit: cockpit);
-            var without = Render(data, input, cockpit: cockpit, roarEnabled: false);
+            var with = Render(data, input, cockpit: cockpit, roarEnabled: true, realisticV2: true);
+            var without = Render(data, input, cockpit: cockpit, roarEnabled: false, realisticV2: true);
             return with.Zip(without, (a, b) => (double)(a - b) * (a - b)).Sum();
         }
     }
@@ -169,19 +169,97 @@ public sealed class EngineSoundTests
         Assert.True(Tone(sound, 300) > 10 * Tone(sound, 310));
     }
 
+    [Fact]
+    public void RealisticV2SuppressesHighFrequencyStaticHissOnPistonAndJet()
+    {
+        var merlin = Render(ReadProfile("spitfire-mk9"), new(2850, 0.72, ManifoldInHg: 50));
+        double merlinHi = HighBandEnergyRatio(merlin, cutoffHz: 4000.0);
+        Assert.True(merlinHi < 0.08, $"Expected Merlin v2 >4 kHz hiss ratio < 8%, got {merlinHi:P2}");
+
+        var jet = Render(ReadProfile("me262-a1a"), new(8700, 0.90));
+        double jetHi = HighBandEnergyRatio(jet, cutoffHz: 4000.0);
+        Assert.True(jetHi < 0.16, $"Expected Me 262 v2 >4 kHz hiss ratio < 16%, got {jetHi:P2}");
+        Assert.True(jet.Sum(x => (double)x * x) > 50.0, "Jet v2 should sustain strong propulsion energy");
+    }
+
+    [Theory]
+    [InlineData("spitfire-mk9")]
+    [InlineData("fokker-dr1")]
+    [InlineData("lancaster-b1")]
+    [InlineData("me262-a1a")]
+    public void RealisticV2EngineLoop_AllocatesZeroBytes(string aircraftId)
+    {
+        string dir = Path.Combine(AppContext.BaseDirectory, "aircraft", aircraftId);
+        string json = File.ReadAllText(Path.Combine(dir, "aircraft.json"));
+        var def = AircraftLoader.Parse(json, File.ReadAllText(Path.Combine(dir, "aero.csv")));
+        var data = EngineSoundData.Parse(json, def.EngineCount);
+        double[] diams = def.EngineUnits.Select(e => e.PropellerDiameterM).ToArray();
+        double[] pans = def.EngineUnits.Select(e => System.Math.Clamp(e.PositionBody.Y / 13.0, -0.55, 0.55)).ToArray();
+        double[] rated = def.EngineUnits.Select(e => e.MaxRpm).ToArray();
+        var synth = new EngineSynth(data, diams, pans, rated, roarEnabled: true);
+        var input = new EngineSoundInput(rated[0] * 0.82, 0.78, ManifoldInHg: 44);
+        const int block = 735;
+        const double dt = block / (double)EngineSynth.Rate;
+
+        for (int n = 0; n < 20; n++)
+        {
+            synth.SetEnvironment(110, cockpit: false, dt);
+            for (int e = 0; e < def.EngineCount; e++) synth.SetEngine(e, input, 110, 800, dt);
+            for (int i = 0; i < block; i++) synth.Next(out _, out _);
+        }
+
+        float sink = 0f;
+        long alloc = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            sink = 0f;
+            for (int n = 0; n < 60; n++)
+            {
+                synth.SetEnvironment(110, cockpit: (n & 1) == 0, dt);
+                for (int e = 0; e < def.EngineCount; e++) synth.SetEngine(e, input, 110, 800, dt);
+                for (int i = 0; i < block; i++)
+                {
+                    synth.Next(out float l, out float r);
+                    sink += l + r;
+                }
+            }
+        });
+        Assert.True(float.IsFinite(sink));
+        Assert.Equal(0L, alloc);
+    }
+
     private static EngineSoundData?[] ReadProfile(string id) => EngineSoundData.Parse(
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "aircraft", id, "aircraft.json")), 1);
 
     private static float[] Render(EngineSoundData?[] data, EngineSoundInput input, double altitude = 0,
-        bool cockpit = false, bool roarEnabled = true)
+        bool cockpit = false, bool roarEnabled = true, bool? realisticV2 = null)
     {
-        var synth = new EngineSynth(data, [3.6], [0], [8700], roarEnabled);
+        var synth = realisticV2.HasValue
+            ? new EngineSynth(data, [3.6], [0], [8700], roarEnabled, realisticV2.Value)
+            : new EngineSynth(data, [3.6], [0], [8700], roarEnabled);
         synth.SetEnvironment(0, cockpit, 1);
         synth.SetEngine(0, input, 0, altitude, 1);
         var result = new float[EngineSynth.Rate];
         for (int i = 0; i < result.Length; i++)
             synth.Next(out result[i], out _);
         return result;
+    }
+
+    private static double HighBandEnergyRatio(float[] signal, double cutoffHz)
+    {
+        double a = 1.0 / (1.0 + System.Math.Tau * cutoffHz / EngineSynth.Rate);
+        double prevX = 0.0, hp1 = 0.0, prevHp1 = 0.0, hp2 = 0.0;
+        double totalSq = 0.0, hiSq = 0.0;
+        for (int i = 0; i < signal.Length; i++)
+        {
+            double x = signal[i];
+            hp1 = a * (hp1 + x - prevX);
+            prevX = x;
+            hp2 = a * (hp2 + hp1 - prevHp1);
+            prevHp1 = hp1;
+            totalSq += x * x;
+            hiSq += hp2 * hp2;
+        }
+        return totalSq > 1e-12 ? hiSq / totalSq : 0.0;
     }
 
     private static double Tone(float[] signal, double hz)

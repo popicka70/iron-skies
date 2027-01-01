@@ -179,41 +179,43 @@ public sealed class AaaAudioSynth
         return delaySec;
     }
 
-    /// <summary>Triggers sharp interior metallic aluminum pings when shrapnel strikes the player airframe (0 B alloc).</summary>
+    /// <summary>
+    /// Triggers dry staggered stressed-aluminum shrapnel punctures and dull hull thuds when flak
+    /// fragments strike the player airframe — zero ringing bell chimes (Spec 0187, 0 B alloc).
+    /// </summary>
     public void TriggerShrapnelPing(int fragmentCount, double normalizedDamage, double panHint = 0.0)
     {
         int pings = Math.Clamp(fragmentCount <= 0 ? 1 : fragmentCount, 1, 5);
-        double baseGain = Math.Clamp(0.35 + normalizedDamage * 1.4, 0.28, 1.15);
+        double baseGain = Math.Clamp(0.40 + normalizedDamage * 1.35, 0.30, 1.15);
 
         for (int i = 0; i < pings; i++)
         {
             uint s = NextSeed();
             double r1 = (s & 0xFFFFu) / 65535.0;
             double r2 = ((s >> 16) & 0xFFFFu) / 65535.0;
-            double pan = Math.Clamp(panHint + (r1 - 0.5) * 0.7, -1.0, 1.0);
+            double pan = Math.Clamp(panHint + (r1 - 0.5) * 0.72, -1.0, 1.0);
             double ang = (pan + 1.0) * (Math.PI * 0.25);
 
             int slot = FindSlot();
             ref Voice v = ref _voices[slot];
             bool wasActive = v.Active;
-            double fBase = 1350.0 + r1 * 1850.0;
             v = new Voice
             {
                 Active = true,
                 Kind = VoiceKind.ShrapnelPing,
-                DelayRemainingSec = i * (0.006 + r2 * 0.014),
+                DelayRemainingSec = i * (0.005 + r2 * 0.013),
                 ElapsedSec = 0.0,
-                DurationSec = 0.055 + r2 * 0.045,
+                DurationSec = 0.036 + r2 * 0.024,
                 Gain = baseGain * (0.72 + 0.28 * r2),
                 PanL = Math.Cos(ang),
                 PanR = Math.Sin(ang),
-                BypassCanopy = true, // Hull strikes ring directly inside the airframe!
-                PingFreq1 = fBase,
-                PingFreq2 = fBase * (1.58 + r2 * 0.24),
-                PingFreq3 = fBase * (2.41 + r1 * 0.35),
-                PingDecaySec = 0.014 + r2 * 0.018,
-                LpAlpha = OnePoleAlpha(4800.0 * TwoPoleScale),
-                NoiseState = s,
+                BypassCanopy = true, // Hull strikes puncture directly inside the airframe
+                BodyFreqHi = 175.0 + r1 * 55.0,
+                BodyFreqLo = 82.0 + r2 * 26.0,
+                BodyDecaySec = 0.0075 + r2 * 0.0035,
+                CrackTauSec = 0.0045 + r1 * 0.0038,
+                LpAlpha = OnePoleAlpha((1650.0 + r1 * 650.0) * TwoPoleScale),
+                NoiseState = s | 1u,
             };
             if (!wasActive) _activeCount++;
         }
@@ -392,15 +394,18 @@ public sealed class AaaAudioSynth
         {
             case VoiceKind.ShrapnelPing:
             {
-                v.PingPhase1 += Math.Tau * v.PingFreq1 * InvRate;
-                v.PingPhase2 += Math.Tau * v.PingFreq2 * InvRate;
-                v.PingPhase3 += Math.Tau * v.PingFreq3 * InvRate;
-                double env = Math.Exp(-t / v.PingDecaySec);
-                double strike = white * Math.Exp(-t / 0.0018) * 0.85;
-                double modes = (0.55 * Math.Sin(v.PingPhase1)
-                    + 0.30 * Math.Sin(v.PingPhase2)
-                    + 0.15 * Math.Sin(v.PingPhase3)) * env;
-                return strike + modes;
+                // Dry broadband stressed-aluminum skin puncture + heavily damped dull hull thwack (ZERO bell ring!).
+                v.Lp1 += v.LpAlpha * (white - v.Lp1);
+                v.Lp2 += v.LpAlpha * (v.Lp1 - v.Lp2);
+                double hp = DcBlockAlpha * (v.HpPrevY + v.Lp2 - v.HpPrevX);
+                v.HpPrevX = v.Lp2;
+                v.HpPrevY = hp;
+                double tear = hp * 2.1 * Math.Exp(-t / v.CrackTauSec);
+
+                double freq = v.BodyFreqLo + (v.BodyFreqHi - v.BodyFreqLo) * Math.Exp(-t * 165.0);
+                v.BodyPhase += Math.Tau * freq * InvRate;
+                double thwack = Math.Sin(v.BodyPhase) * Math.Exp(-t / v.BodyDecaySec) * 0.42;
+                return Math.Tanh((tear + thwack) * 1.45) * 0.85;
             }
 
             case VoiceKind.GroundHeavyMuzzle:

@@ -104,34 +104,12 @@ public struct AudioMixMeter
 internal sealed partial class SpitfireSoundscapeSynth
 {
     public const int Rate = SpitfireAudioMath.SampleRate;
-    public const int MaxGunVoices = 16;
-    public const int MaxImpactVoices = 8;
     public const int MaxMechImpulses = 8;
     public const int MaxRemoteVoices = 4;
 
     private const int SineTableSize = 2048;
     private static readonly float[] SineTable = BuildSineTable();
     private static readonly double InvRate = 1.0 / Rate;
-
-    private struct GunVoice
-    {
-        public bool Active;
-        public int SamplesLeft, AgeSamples, CaseDelaySamples;
-        public double EndStep, PitchSpanStep, PitchEnv, PitchDecay;
-        public double ThumpEnv, ThumpDecay, CrackEnv, CrackDecay, CrackCut;
-        public double CaseEnv, CaseDecay, CaseStep1, CaseStep2;
-        public double PanL, PanR, ThumpPhase, CrackLp, CrackHp, CasePhase1, CasePhase2;
-        public uint Rng;
-    }
-
-    private struct ImpactVoice
-    {
-        public bool Active;
-        public int SamplesLeft, AgeSamples;
-        public double PanL, PanR, Strength;
-        public double P1, P2, P3, P4, F1, F2, F3, F4, E1, E2, E3, E4, D1, D2, D3, D4;
-        public uint Rng;
-    }
 
     private struct MechImpulse
     {
@@ -158,12 +136,8 @@ internal sealed partial class SpitfireSoundscapeSynth
     private readonly bool[] _prevEngineBurning;
     private bool _engineTrackerInit;
 
-    private readonly GunVoice[] _guns = new GunVoice[MaxGunVoices];
-    private readonly ImpactVoice[] _impacts = new ImpactVoice[MaxImpactVoices];
     private readonly MechImpulse[] _mechImpulses = new MechImpulse[MaxMechImpulses];
     private readonly RemoteVoice[] _remotes = new RemoteVoice[MaxRemoteVoices];
-    private int _gunCursor;
-    private int _impactCursor;
     private int _mechCursor;
 
     // Sequence states (presentation-only Merlin 66 electric start / shutdown).
@@ -209,7 +183,7 @@ internal sealed partial class SpitfireSoundscapeSynth
     private double _panelRattleGain, _panelPhase, _panelLp, _panelBp, _recoilRattleEnv;
 
     // Engine cockpit & exterior filter states.
-    private double _cabinLpL, _cabinLpR;
+    private double _cabinLpL, _cabinLpR, _cabinLp2L, _cabinLp2R, _cabinBodyL, _cabinBodyR;
     private double _extAirLpL, _extAirLpR;
 
     // Airflow, buffet, g-stress, dive whistle DSP states.
@@ -224,7 +198,7 @@ internal sealed partial class SpitfireSoundscapeSynth
     // Fleet-only propulsion & ground DSP states (strictly bypassed when _profile.IsSpitfireShowcase == true).
     private double _multiHarmonicGain, _multiHarmonicStep, _multiHarmonicPhase, _multiBeatStep, _multiBeatPhase;
     private double _jetWhineGain, _jetWhineStep, _jetWhinePhase, _jetShaftStep, _jetShaftPhase;
-    private double _jetEffluxGain, _jetEffluxLpAlpha, _jetEffluxLp, _jetEffluxHp, _jetStallSeverity, _jetStallEnv;
+    private double _jetEffluxGain, _jetEffluxLpAlpha, _jetEffluxLp, _jetEffluxLp2, _jetEffluxHp, _jetStallSeverity, _jetStallEnv;
     private double _groundRollGain, _groundRollStep, _groundRollPhase, _groundRollLp;
     private double _brakeSquealGain, _brakeSquealStep, _brakeSquealPhase, _brakeSquealLp;
 
@@ -318,135 +292,6 @@ internal sealed partial class SpitfireSoundscapeSynth
     {
         _startupActive = false;
         _shutdownActive = false;
-    }
-
-    /// <summary>Triggers one fixed wing/nose-gun shot synced to <c>WeaponSystem.SlotFiredCount</c>.</summary>
-    public void TriggerGunShot(SpitfireAudioMath.GunCalibre calibre, double pan, double strength = 1.0)
-    {
-        if (!_profile.HasForwardGuns)
-        {
-            return;
-        }
-
-        ref GunVoice v = ref _guns[_gunCursor];
-        _gunCursor = (_gunCursor + 1) % MaxGunVoices;
-        uint seed = NextUInt(ref _rng);
-        double jitter = 0.965 + (seed & 0xFF) / 255.0 * 0.07; // ±3.5% organic pitch spread
-        var stereo = SpitfireAudioMath.ConstantPowerPan(pan);
-        double gainScale = Math.Clamp(strength, 0.2, 1.5);
-
-        double startHz, endHz, thumpDecaySec, crackDecaySec, durSec;
-        double caseHz1 = 5400.0;
-        double caseHz2 = 7850.0;
-        if (calibre == SpitfireAudioMath.GunCalibre.Cannon30mm)
-        {
-            // 30 mm MK 108 heavy low-frequency blast & deep mechanical bolt thump.
-            startHz = 112.0 * jitter;
-            endHz = 36.0 * jitter;
-            thumpDecaySec = 0.044;
-            crackDecaySec = 0.038;
-            durSec = 0.165;
-            v.CrackCut = 0.24;
-            v.ThumpEnv = 0.68;
-            v.CrackEnv = 0.56;
-            caseHz1 = 3400.0;
-            caseHz2 = 5100.0;
-        }
-        else if (calibre == SpitfireAudioMath.GunCalibre.Hispano20mm)
-        {
-            startHz = 165.0 * jitter;
-            endHz = 56.0 * jitter;
-            thumpDecaySec = 0.026;
-            crackDecaySec = 0.028;
-            durSec = 0.115;
-            v.CrackCut = 0.36;
-            v.ThumpEnv = 0.52;
-            v.CrackEnv = 0.62;
-        }
-        else if (calibre == SpitfireAudioMath.GunCalibre.Browning50)
-        {
-            startHz = 235.0 * jitter;
-            endHz = 95.0 * jitter;
-            thumpDecaySec = 0.015;
-            crackDecaySec = 0.016;
-            durSec = 0.068;
-            v.CrackCut = 0.52;
-            v.ThumpEnv = 0.34;
-            v.CrackEnv = 0.44;
-        }
-        else
-        {
-            startHz = 310.0 * jitter;
-            endHz = 135.0 * jitter;
-            thumpDecaySec = 0.011;
-            crackDecaySec = 0.012;
-            durSec = 0.052;
-            v.CrackCut = 0.64;
-            v.ThumpEnv = 0.24;
-            v.CrackEnv = 0.34;
-        }
-
-        v.Active = true;
-        v.SamplesLeft = (int)(durSec * Rate);
-        v.AgeSamples = 0;
-        v.CaseDelaySamples = (int)((0.032 + ((seed >> 8) & 0x3F) / 63.0 * 0.028) * Rate);
-        v.EndStep = endHz * InvRate;
-        v.PitchSpanStep = (startHz - endHz) * InvRate;
-        v.PitchEnv = 1.0;
-        v.PitchDecay = Math.Exp(-InvRate / 0.012);
-        v.ThumpDecay = Math.Exp(-InvRate / thumpDecaySec);
-        v.CrackDecay = Math.Exp(-InvRate / crackDecaySec);
-        v.CaseEnv = 0.032;
-        v.CaseDecay = Math.Exp(-InvRate / 0.014);
-        v.CaseStep1 = caseHz1 * jitter * InvRate;
-        v.CaseStep2 = caseHz2 * jitter * InvRate;
-        v.PanL = stereo.Left * gainScale;
-        v.PanR = stereo.Right * gainScale;
-        v.ThumpPhase = 0.0;
-        v.CrackLp = 0.0;
-        v.CrackHp = 0.0;
-        v.CasePhase1 = 0.0;
-        v.CasePhase2 = 0.0;
-        v.Rng = seed | 1u;
-
-        double recoilBoost = calibre == SpitfireAudioMath.GunCalibre.Cannon30mm
-            ? 0.42
-            : calibre == SpitfireAudioMath.GunCalibre.Hispano20mm
-                ? 0.28
-                : 0.14;
-        _recoilRattleEnv = Math.Min(1.0, _recoilRattleEnv + recoilBoost);
-    }
-
-    /// <summary>Triggers a metallic airframe impact clang at lateral body offset <paramref name="bodyY"/>.</summary>
-    public void TriggerAirframeHit(double bodyY, double strength = 1.0)
-    {
-        ref ImpactVoice v = ref _impacts[_impactCursor];
-        _impactCursor = (_impactCursor + 1) % MaxImpactVoices;
-        uint seed = NextUInt(ref _rng);
-        double pan = Math.Clamp(bodyY / 2.2, -0.85, 0.85);
-        var stereo = SpitfireAudioMath.ConstantPowerPan(pan);
-        double spread = 0.92 + (seed & 0xFF) / 255.0 * 0.18;
-        v.Active = true;
-        v.SamplesLeft = (int)(0.22 * Rate);
-        v.AgeSamples = 0;
-        v.PanL = stereo.Left;
-        v.PanR = stereo.Right;
-        v.Strength = Math.Clamp(strength, 0.35, 1.5) * 0.62;
-        v.P1 = v.P2 = v.P3 = v.P4 = 0.0;
-        v.F1 = 385.0 * spread * InvRate;
-        v.F2 = 880.0 * spread * InvRate;
-        v.F3 = 1710.0 * spread * InvRate;
-        v.F4 = 3140.0 * spread * InvRate;
-        v.E1 = 0.36;
-        v.E2 = 0.30;
-        v.E3 = 0.22;
-        v.E4 = 0.16;
-        v.D1 = Math.Exp(-InvRate / 0.055);
-        v.D2 = Math.Exp(-InvRate / 0.040);
-        v.D3 = Math.Exp(-InvRate / 0.025);
-        v.D4 = Math.Exp(-InvRate / 0.014);
-        v.Rng = seed | 1u;
-        _recoilRattleEnv = Math.Min(1.0, _recoilRattleEnv + 0.45);
     }
 
     /// <summary>Updates one nearby AI/remote aircraft slot [0..MaxRemoteVoices-1] (zero allocations).</summary>
@@ -1252,19 +1097,22 @@ internal sealed partial class SpitfireSoundscapeSynth
                 double jetAdd = 0.0;
                 if (_jetWhineGain > 1e-5)
                 {
+                    // Gentle compressor sheen complementing EngineSynth v2 without piercing multi-sine buzz.
                     _jetWhinePhase = Wrap(_jetWhinePhase + _jetWhineStep);
                     _jetShaftPhase = Wrap(_jetShaftPhase + _jetShaftStep);
-                    double shaftMod = 0.90 + 0.10 * Sin(_jetShaftPhase);
-                    double whine = (Sin(_jetWhinePhase) * 0.62
-                        + Sin(2.0 * _jetWhinePhase) * 0.28
-                        + Sin(3.0 * _jetWhinePhase) * 0.10) * shaftMod;
-                    jetAdd += whine * _jetWhineGain;
+                    double shaftMod = 0.88 + 0.12 * Sin(_jetShaftPhase);
+                    double whine = (Sin(_jetWhinePhase) * 0.78
+                        + Sin(2.0 * _jetWhinePhase) * 0.17
+                        + Sin(3.0 * _jetWhinePhase) * 0.05) * shaftMod;
+                    jetAdd += whine * _jetWhineGain * 0.42;
                 }
                 if (_jetEffluxGain > 1e-5)
                 {
+                    // Two-pole (-12 dB/oct) efflux reinforcement avoids 1-pole high-frequency static hiss.
                     _jetEffluxLp += _jetEffluxLpAlpha * (white - _jetEffluxLp);
-                    _jetEffluxHp += 0.006 * (_jetEffluxLp - _jetEffluxHp);
-                    double efflux = (_jetEffluxLp - _jetEffluxHp) * _jetEffluxGain;
+                    _jetEffluxLp2 += _jetEffluxLpAlpha * (_jetEffluxLp - _jetEffluxLp2);
+                    _jetEffluxHp += 0.006 * (_jetEffluxLp2 - _jetEffluxHp);
+                    double efflux = (_jetEffluxLp2 - _jetEffluxHp) * _jetEffluxGain * 0.45;
                     jetAdd += efflux;
                 }
                 if (_jetStallSeverity > 0.01)
@@ -1274,7 +1122,7 @@ internal sealed partial class SpitfireSoundscapeSynth
                         _jetStallEnv = Math.Min(1.0, _jetStallEnv + 0.55 * _jetStallSeverity);
                     }
                     _jetStallEnv *= 0.9978;
-                    double surge = _jetStallEnv * 0.20 * (_jetEffluxLp + 0.35 * Sin(_jetShaftPhase * 2.0));
+                    double surge = _jetStallEnv * 0.20 * (_jetEffluxLp2 + 0.35 * Sin(_jetShaftPhase * 2.0));
                     engL = engL * (1.0 - 0.30 * _jetStallEnv) + surge;
                     engR = engR * (1.0 - 0.30 * _jetStallEnv) + surge;
                 }
@@ -1290,17 +1138,23 @@ internal sealed partial class SpitfireSoundscapeSynth
                 _multiHarmonicPhase = Wrap(_multiHarmonicPhase + _multiHarmonicStep);
                 _multiBeatPhase = Wrap(_multiBeatPhase + _multiBeatStep);
                 double beat = 0.72 + 0.28 * Sin(_multiBeatPhase);
-                double rumble = (Sin(_multiHarmonicPhase) * 0.65 + Sin(2.0 * _multiHarmonicPhase) * 0.35)
-                    * beat * _multiHarmonicGain;
+                double rumble = (Sin(_multiHarmonicPhase) * 0.72 + Sin(2.0 * _multiHarmonicPhase) * 0.28)
+                    * beat * _multiHarmonicGain * 0.48;
                 engL += rumble * 0.96;
                 engR += rumble * 1.04;
             }
         }
 
+        // Two-pole (-12 dB/oct) cockpit barrier + warm firewall/fuselage structural low-end conduction.
         _cabinLpL += _engineLpAlpha * (engL - _cabinLpL);
+        _cabinLp2L += _engineLpAlpha * (_cabinLpL - _cabinLp2L);
         _cabinLpR += _engineLpAlpha * (engR - _cabinLpR);
-        double cockpitEngL = _cabinLpL * (1.0 - _engineDryLeak * 0.45) + engL * _engineDryLeak;
-        double cockpitEngR = _cabinLpR * (1.0 - _engineDryLeak * 0.45) + engR * _engineDryLeak;
+        _cabinLp2R += _engineLpAlpha * (_cabinLpR - _cabinLp2R);
+        _cabinBodyL += 0.032 * (_cabinLp2L - _cabinBodyL);
+        _cabinBodyR += 0.032 * (_cabinLp2R - _cabinBodyR);
+        double bodyBoost = 0.20 * (1.0 - _canopyOpen);
+        double cockpitEngL = _cabinLp2L * (1.0 - _engineDryLeak * 0.45) + engL * _engineDryLeak + _cabinBodyL * bodyBoost;
+        double cockpitEngR = _cabinLp2R * (1.0 - _engineDryLeak * 0.45) + engR * _engineDryLeak + _cabinBodyR * bodyBoost;
 
         double extMono = 0.5 * (engL + engR);
         _extAirLpL += _extAirLpAlpha * (extMono * _extPanL * 1.41421356 - _extAirLpL);
@@ -1329,39 +1183,7 @@ internal sealed partial class SpitfireSoundscapeSynth
         double rawWepL = 0.0;
         double rawWepR = 0.0;
         double crackTrans = 1.0 - _cockpitMix * (0.66 - 0.44 * _canopyOpen);
-        for (int i = 0; i < MaxGunVoices; i++)
-        {
-            ref GunVoice v = ref _guns[i];
-            if (!v.Active) continue;
-            if (--v.SamplesLeft <= 0) { v.Active = false; continue; }
-
-            double gWhite = NextNoise(ref v.Rng);
-            v.ThumpPhase = Wrap(v.ThumpPhase + v.EndStep + v.PitchSpanStep * v.PitchEnv);
-            double thump = Sin(v.ThumpPhase) * v.ThumpEnv;
-            v.PitchEnv *= v.PitchDecay;
-            v.ThumpEnv *= v.ThumpDecay;
-
-            v.CrackLp += v.CrackCut * (gWhite - v.CrackLp);
-            v.CrackHp += 0.04 * (v.CrackLp - v.CrackHp);
-            double crack = (v.CrackLp - v.CrackHp) * v.CrackEnv;
-            v.CrackEnv *= v.CrackDecay;
-
-            int age = v.AgeSamples++;
-            double bolt = age < 265 ? (gWhite - v.CrackLp) * (1.0 - age * (1.0 / 265.0)) * 0.22 : 0.0;
-
-            double tinkle = 0.0;
-            if (age >= v.CaseDelaySamples)
-            {
-                v.CasePhase1 = Wrap(v.CasePhase1 + v.CaseStep1);
-                v.CasePhase2 = Wrap(v.CasePhase2 + v.CaseStep2);
-                tinkle = v.CaseEnv * (Sin(v.CasePhase1) + 0.65 * Sin(v.CasePhase2));
-                v.CaseEnv *= v.CaseDecay;
-            }
-
-            double sample = thump + crack * crackTrans + bolt + tinkle;
-            rawWepL += sample * v.PanL;
-            rawWepR += sample * v.PanR;
-        }
+        RenderWeaponShots(ref rawWepL, ref rawWepR, crackTrans);
 
         _gunMuffleL += _wepMuffleAlpha * (rawWepL - _gunMuffleL);
         _gunMuffleR += _wepMuffleAlpha * (rawWepR - _gunMuffleR);
@@ -1509,24 +1331,7 @@ internal sealed partial class SpitfireSoundscapeSynth
             airR += sig * m.PanR;
         }
 
-        for (int i = 0; i < MaxImpactVoices; i++)
-        {
-            ref ImpactVoice v = ref _impacts[i];
-            if (!v.Active) continue;
-            if (--v.SamplesLeft <= 0) { v.Active = false; continue; }
-            v.P1 = Wrap(v.P1 + v.F1);
-            v.P2 = Wrap(v.P2 + v.F2);
-            v.P3 = Wrap(v.P3 + v.F3);
-            v.P4 = Wrap(v.P4 + v.F4);
-            double iNoise = NextNoise(ref v.Rng);
-            int age = v.AgeSamples++;
-            double puncture = age < 220 ? iNoise * (1.0 - age * (1.0 / 220.0)) * 0.65 : 0.0;
-            double clang = Sin(v.P1) * v.E1 + Sin(v.P2) * v.E2 + Sin(v.P3) * v.E3 + Sin(v.P4) * v.E4;
-            v.E1 *= v.D1; v.E2 *= v.D2; v.E3 *= v.D3; v.E4 *= v.D4;
-            double sig = (puncture + clang) * v.Strength;
-            airL += sig * v.PanL;
-            airR += sig * v.PanR;
-        }
+        RenderDamageImpacts(ref airL, ref airR);
 
         if (_glycolGain > 1e-4)
         {

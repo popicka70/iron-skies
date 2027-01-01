@@ -372,6 +372,14 @@ public static partial class BallisticHitResolver
             }
         }
 
+        if (anyHit)
+        {
+            double blastStrength = DeterministicMath.Clamp(
+                0.45 + 0.85 * proximity * DeterministicMath.Min(1.6, massCubeRoot * 0.65),
+                0.35, 1.5);
+            state.RecordBlastAudioImpact(blastPosBody.Y, blastStrength);
+        }
+
         return anyHit;
     }
 

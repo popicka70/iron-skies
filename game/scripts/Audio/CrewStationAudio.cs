@@ -63,7 +63,20 @@ internal sealed class CrewStationAudio
         public double NoiseDecay;
         public double NoiseCut;
         public double NoiseLp;
+        public double NoiseLp2;
         public double NoiseHp;
+        public double NoiseHpCut;
+        public double ShockGain;
+        public double ShockPosSec;
+        public double ShockDecayExp;
+        public double ShockHpPrevX;
+        public double ShockHpPrevY;
+        public double BoomEnv;
+        public double BoomDecay;
+        public double BoomCut;
+        public double BoomLp1;
+        public double BoomLp2;
+        public double BodyDrive;
         public uint Rng;
     }
 
@@ -514,73 +527,49 @@ internal sealed class CrewStationAudio
 
     private static void ConfigureBreechShot(ref CueVoice v, double calMm, double jitter)
     {
-        double startHz, endHz, boltHz, thumpDecaySec, crackDecaySec, durSec;
-        if (calMm > 25.0)
-        {
-            startHz = 108.0 * jitter;
-            endHz = 36.0 * jitter;
-            boltHz = 820.0 * jitter;
-            thumpDecaySec = 0.044;
-            crackDecaySec = 0.038;
-            durSec = 0.165;
-            v.Gain = 0.68;
-            v.ToneEnv1 = 0.72;
-            v.ToneEnv2 = 0.42;
-            v.NoiseEnv = 0.56;
-            v.NoiseCut = 0.28;
-        }
-        else if (calMm > 15.0)
-        {
-            startHz = 152.0 * jitter;
-            endHz = 54.0 * jitter;
-            boltHz = 1180.0 * jitter;
-            thumpDecaySec = 0.028;
-            crackDecaySec = 0.026;
-            durSec = 0.125;
-            v.Gain = 0.62;
-            v.ToneEnv1 = 0.62;
-            v.ToneEnv2 = 0.46;
-            v.NoiseEnv = 0.58;
-            v.NoiseCut = 0.38;
-        }
-        else if (calMm > 8.5)
-        {
-            startHz = 225.0 * jitter;
-            endHz = 88.0 * jitter;
-            boltHz = 1650.0 * jitter;
-            thumpDecaySec = 0.017;
-            crackDecaySec = 0.017;
-            durSec = 0.082;
-            v.Gain = 0.52;
-            v.ToneEnv1 = 0.50;
-            v.ToneEnv2 = 0.52;
-            v.NoiseEnv = 0.52;
-            v.NoiseCut = 0.50;
-        }
-        else
-        {
-            startHz = 320.0 * jitter;
-            endHz = 142.0 * jitter;
-            boltHz = 2350.0 * jitter;
-            thumpDecaySec = 0.012;
-            crackDecaySec = 0.012;
-            durSec = 0.056;
-            v.Gain = 0.42;
-            v.ToneEnv1 = 0.40;
-            v.ToneEnv2 = 0.56;
-            v.NoiseEnv = 0.44;
-            v.NoiseCut = 0.62;
-        }
+        double clampedCal = Math.Clamp(double.IsFinite(calMm) && calMm > 1.0 ? calMm : 12.7, 6.5, 45.0);
+        double u = Math.Clamp(Math.Log(clampedCal / 7.7) / Math.Log(37.0 / 7.7), 0.0, 1.0);
+        double cT = Math.Clamp((clampedCal - 13.5) / 6.5, 0.0, 1.0);
+        double cannonMix = cT * cT * (3.0 - 2.0 * cT);
+        double hT = Math.Clamp((clampedCal - 21.0) / 14.0, 0.0, 1.0);
+        double heavyCannon = hT * hT * (3.0 - 2.0 * hT);
+
+        double startHz = (325.0 * Math.Pow(7.7 / clampedCal, 0.88)) * jitter;
+        double endHz = (152.0 * Math.Pow(7.7 / clampedCal, 1.12)) * jitter;
+        double boltHz = Math.Clamp((2300.0 * Math.Pow(7.7 / clampedCal, 0.72)) * jitter, 520.0, 2600.0);
+        double thumpDecaySec = 0.010 + 0.036 * u * u + 0.036 * heavyCannon;
+        double crackDecaySec = 0.011 + 0.038 * u + 0.046 * heavyCannon;
+        double durSec = 0.058 + 0.140 * u * u + 0.145 * heavyCannon;
+
+        double barkHiHz = Math.Clamp((3100.0 * Math.Pow(7.7 / clampedCal, 0.84)) * jitter, 760.0, 3600.0);
+        double barkLoHz = Math.Clamp((580.0 * Math.Pow(7.7 / clampedCal, 1.02)) * jitter, 110.0, 680.0);
+        double boomCutHz = Math.Clamp((410.0 * Math.Pow(7.7 / clampedCal, 0.72)) * jitter, 130.0, 460.0);
 
         v.SamplesLeft = (int)(durSec * SampleRate);
+        v.Gain = 0.48 + 0.32 * u + 0.20 * cannonMix + 0.14 * heavyCannon;
         v.ToneStep1 = endHz * InvRate;
         v.ToneSpanStep1 = (startHz - endHz) * InvRate;
         v.ToneStep2 = boltHz * InvRate;
         v.PitchEnv = 1.0;
-        v.PitchDecay = Math.Exp(-InvRate / 0.012);
+        v.PitchDecay = Math.Exp(-InvRate / (0.008 + 0.014 * u));
+        v.ToneEnv1 = 0.32 + 0.34 * u + 0.24 * cannonMix + 0.14 * heavyCannon;
+        v.ToneEnv2 = 0.36 * (1.0 - 0.65 * cannonMix);
         v.ToneDecay1 = Math.Exp(-InvRate / thumpDecaySec);
-        v.ToneDecay2 = Math.Exp(-InvRate / 0.008);
+        v.ToneDecay2 = Math.Exp(-InvRate / 0.0065);
+        v.BodyDrive = 1.55 + 0.80 * cannonMix;
+
+        v.ShockGain = 0.14 + 0.28 * u + 0.40 * cannonMix + 0.32 * heavyCannon;
+        v.ShockPosSec = 0.0012 + 0.0042 * u + 0.0050 * u * u;
+        v.ShockDecayExp = 2.30 - 0.50 * cannonMix;
+
+        v.NoiseEnv = 0.64 + 0.32 * u + 0.28 * cannonMix + 0.12 * heavyCannon;
         v.NoiseDecay = Math.Exp(-InvRate / crackDecaySec);
+        v.NoiseCut = 1.0 - Math.Exp(-Math.Tau * barkHiHz * InvRate);
+        v.NoiseHpCut = 1.0 - Math.Exp(-Math.Tau * barkLoHz * InvRate);
+
+        v.BoomEnv = 0.08 + 0.22 * u + 0.52 * cannonMix + 0.42 * heavyCannon;
+        v.BoomDecay = Math.Exp(-InvRate / (0.018 + 0.048 * cannonMix + 0.085 * heavyCannon));
+        v.BoomCut = 1.0 - Math.Exp(-Math.Tau * boomCutHz * InvRate);
     }
 
     private static void ConfigureBrassClink(ref CueVoice v, double calMm, double jitter, uint seed)
@@ -638,6 +627,48 @@ internal sealed class CrewStationAudio
         v.TonePhase2 = Wrap(v.TonePhase2 + v.ToneStep2);
         v.PitchEnv *= v.PitchDecay;
 
+        if (v.Kind == GunnerAudioCue.BreechShot)
+        {
+            double t = age * InvRate;
+            double shock = 0.0;
+            if (v.ShockGain > 0.0 && t < v.ShockPosSec * 5.0)
+            {
+                double rise = t < 0.00025 ? (t / 0.00025) : 1.0;
+                double tau = t / Math.Max(1e-4, v.ShockPosSec);
+                double pRaw = rise * (1.0 - tau) * Math.Exp(-v.ShockDecayExp * tau);
+                double dcAlpha = 1.0 / (1.0 + Math.Tau * 24.0 * InvRate);
+                double pHpf = dcAlpha * (v.ShockHpPrevY + pRaw - v.ShockHpPrevX);
+                v.ShockHpPrevX = pRaw;
+                v.ShockHpPrevY = pHpf;
+                shock = Math.Tanh((pHpf + 0.30 * pHpf * pHpf) * 2.0) * v.ShockGain;
+            }
+
+            double bodyRaw = (Sin(v.TonePhase1) + 0.36 * Sin(2.0 * v.TonePhase1) + 0.14 * Sin(3.0 * v.TonePhase1)) * v.ToneEnv1;
+            double drive = v.BodyDrive > 0.1 ? v.BodyDrive : 1.6;
+            double body = Math.Tanh(bodyRaw * drive) * (1.0 / drive);
+            double boltTone = Sin(v.TonePhase2) * v.ToneEnv2 * 0.35;
+            v.ToneEnv1 *= v.ToneDecay1;
+            v.ToneEnv2 *= v.ToneDecay2;
+
+            v.NoiseLp += v.NoiseCut * (white - v.NoiseLp);
+            v.NoiseLp2 += v.NoiseCut * (v.NoiseLp - v.NoiseLp2);
+            double hpCut = v.NoiseHpCut > 0.0 ? v.NoiseHpCut : 0.045;
+            v.NoiseHp += hpCut * (v.NoiseLp2 - v.NoiseHp);
+            double bark = (v.NoiseLp2 - v.NoiseHp) * 2.2 * v.NoiseEnv;
+            v.NoiseEnv *= v.NoiseDecay;
+
+            v.BoomLp1 += v.BoomCut * (white - v.BoomLp1);
+            v.BoomLp2 += v.BoomCut * (v.BoomLp1 - v.BoomLp2);
+            double boom = v.BoomLp2 * 3.0 * v.BoomEnv;
+            v.BoomEnv *= v.BoomDecay;
+
+            double boltBurst = age < 220
+                ? (white - v.NoiseLp2) * (1.0 - age * (1.0 / 220.0)) * 0.24
+                : 0.0;
+
+            return Math.Tanh((shock + body + bark + boom + boltTone + boltBurst) * 1.05) * v.Gain;
+        }
+
         double t1 = Sin(v.TonePhase1) * v.ToneEnv1;
         double t2 = Sin(v.TonePhase2) * v.ToneEnv2;
         v.ToneEnv1 *= v.ToneDecay1;
@@ -648,12 +679,7 @@ internal sealed class CrewStationAudio
         double noise = (v.NoiseLp - v.NoiseHp) * v.NoiseEnv;
         v.NoiseEnv *= v.NoiseDecay;
 
-        // Sharp mechanical breech clack burst during first ~5 ms of BreechShot.
-        double boltBurst = v.Kind == GunnerAudioCue.BreechShot && age < 220
-            ? (white - v.NoiseLp) * (1.0 - age * (1.0 / 220.0)) * 0.26
-            : 0.0;
-
-        return (t1 + t2 + noise + boltBurst) * v.Gain;
+        return (t1 + t2 + noise) * v.Gain;
     }
 
     private static float[] BuildSineTable()

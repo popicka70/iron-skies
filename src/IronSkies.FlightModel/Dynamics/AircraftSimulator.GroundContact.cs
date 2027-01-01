@@ -367,6 +367,7 @@ public sealed partial class AircraftSimulator
                 if (catastrophicSlam)
                 {
                     CollapseGearLeg(legIndex);
+                    AirframeDamage.RaiseEvent(AirframeDamageEventFlags.GroundImpactHit);
                     MarkCrashed(State.Position, diveWithGearDown ? CrashCause.Terrain : CrashCause.GearCollapse);
                     Damage.Update(Health, Definition.StructuralHealth, GroundContactDamage);
                     return true;
@@ -386,6 +387,7 @@ public sealed partial class AircraftSimulator
                     if (overVertUlt || overSideUlt || overVle)
                     {
                         CollapseGearLeg(legIndex);
+                        AirframeDamage.RaiseEvent(AirframeDamageEventFlags.GroundImpactHit);
                         double collapseLoss = Definition.StructuralHealth * (leg.IsMainLeg ? 0.14 : 0.08);
                         Health = DeterministicMath.Max(0.0, Health - collapseLoss);
                         _groundContactDamage += collapseLoss;
@@ -410,6 +412,10 @@ public sealed partial class AircraftSimulator
                         Health = DeterministicMath.Max(0.0, Health - limitLoss);
                         _groundContactDamage += limitLoss;
                         _gearLegPeakLoadN[legIndex] = strutLoadN;
+                        if (limitLoss > 0.25)
+                        {
+                            AirframeDamage.RaiseEvent(AirframeDamageEventFlags.GroundImpactHit);
+                        }
                         Damage.Update(Health, Definition.StructuralHealth, GroundContactDamage);
                         if (Health <= 0.0)
                         {
@@ -627,6 +633,9 @@ public sealed partial class AircraftSimulator
                         || (uprightDot < FatalWingtipCartwheelUprightDot && speed > FatalWingtipCartwheelMinSpeedMs)));
                 if (fatalImpact)
                 {
+                    AirframeDamage.RaiseEvent(isWater
+                        ? AirframeDamageEventFlags.WaterImpactHit
+                        : AirframeDamageEventFlags.GroundImpactHit);
                     MarkCrashed(State.Position, isWater ? CrashCause.Water : CrashCause.Terrain);
                     Damage.Update(Health, Definition.StructuralHealth, GroundContactDamage);
                     return true;
@@ -665,6 +674,9 @@ public sealed partial class AircraftSimulator
                         * (0.08 / DeterministicMath.Max(1, _engineModels.Length));
                     Health = DeterministicMath.Max(0.0, Health - propDamage);
                     _groundContactDamage += propDamage;
+                    AirframeDamage.RaiseEvent(isWater
+                        ? AirframeDamageEventFlags.WaterImpactHit
+                        : AirframeDamageEventFlags.GroundImpactHit);
                     Damage.Update(Health, Definition.StructuralHealth, GroundContactDamage);
                     if (Health <= 0.0)
                     {
@@ -735,6 +747,12 @@ public sealed partial class AircraftSimulator
                 {
                     Health = DeterministicMath.Max(0.0, Health - healthLoss);
                     _groundContactDamage += healthLoss;
+                    if (healthLoss > 0.15)
+                    {
+                        AirframeDamage.RaiseEvent(isWater
+                            ? AirframeDamageEventFlags.WaterImpactHit
+                            : AirframeDamageEventFlags.GroundImpactHit);
+                    }
                     Damage.Update(Health, Definition.StructuralHealth, GroundContactDamage);
                     if (Health <= 0.0)
                     {
@@ -839,6 +857,9 @@ public sealed partial class AircraftSimulator
             if (!externalPose && -State.VelocityEnu.Z >= FatalNormalClosingSpeedMs
                 && State.VelocityEnu.LengthSquared > FatalInvertedMinSpeedMs * FatalInvertedMinSpeedMs)
             {
+                AirframeDamage.RaiseEvent(isWaterBody
+                    ? AirframeDamageEventFlags.WaterImpactHit
+                    : AirframeDamageEventFlags.GroundImpactHit);
                 MarkCrashed(State.Position + Vec3.UnitZ * bodyDepth, isWaterBody ? CrashCause.Water : CrashCause.Terrain);
                 Damage.Update(Health, Definition.StructuralHealth, GroundContactDamage);
                 return;
@@ -902,6 +923,9 @@ public sealed partial class AircraftSimulator
             if (!externalPose && -inwardSpeed >= FatalNormalClosingSpeedMs
                 && State.VelocityEnu.LengthSquared > FatalInvertedMinSpeedMs * FatalInvertedMinSpeedMs)
             {
+                AirframeDamage.RaiseEvent(isWaterBody
+                    ? AirframeDamageEventFlags.WaterImpactHit
+                    : AirframeDamageEventFlags.GroundImpactHit);
                 MarkCrashed(State.Position + body.Normal * bodyDepth, isWaterBody ? CrashCause.Water : CrashCause.Terrain);
                 Damage.Update(Health, Definition.StructuralHealth, GroundContactDamage);
                 return;

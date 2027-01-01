@@ -130,9 +130,14 @@
     <Compile Include="..\..\game\scripts\FleetExteriorKinematicsModel.Wave3.cs" Link="FleetExteriorKinematicsModel.Wave3.cs" />
     <Compile Include="..\..\game\scripts\WheelGroundFxModel.cs" Link="WheelGroundFxModel.cs" />
     <Compile Include="..\..\game\scripts\SpitfireAudioMath.cs" Link="SpitfireAudioMath.cs" />
+    <Compile Include="..\..\game\scripts\SpitfireAudioMath.Combat.cs" Link="SpitfireAudioMath.Combat.cs" />
     <Compile Include="..\..\game\scripts\SpitfireAudioMath.DiveSiren.cs" Link="SpitfireAudioMath.DiveSiren.cs" />
     <Compile Include="..\..\game\scripts\SpitfireSoundscapeSynth.cs" Link="SpitfireSoundscapeSynth.cs" />
+    <Compile Include="..\..\game\scripts\SpitfireSoundscapeSynth.Damage.cs" Link="SpitfireSoundscapeSynth.Damage.cs" />
+    <Compile Include="..\..\game\scripts\SpitfireSoundscapeSynth.Weapons.cs" Link="SpitfireSoundscapeSynth.Weapons.cs" />
     <Compile Include="..\..\game\scripts\SpitfireSoundscapeSynth.DiveSiren.cs" Link="SpitfireSoundscapeSynth.DiveSiren.cs" />
+    <Compile Include="..\..\game\scripts\Audio\AaaAudioSynth.cs" Link="AaaAudioSynth.cs" />
+    <Compile Include="..\..\game\scripts\Audio\CrewStationAudio.cs" Link="CrewStationAudio.cs" />
     <Compile Include="..\..\game\scripts\GalleryShowcaseModel.cs" Link="GalleryShowcaseModel.cs" />
     <Compile Include="..\..\game\scripts\FlakAndSearchlightModel.cs" Link="FlakAndSearchlightModel.cs" />
     <Compile Include="..\..\game\scripts\PilotGVisionModel.cs" Link="PilotGVisionModel.cs" />
