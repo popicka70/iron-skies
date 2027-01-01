@@ -211,22 +211,41 @@ def tokenize(s: str) -> tuple[list[tuple[str, str]], list[tuple[int, str]], list
 
 
 def _strip_wrappers(argv: list[str], env: dict[str, str]) -> tuple[list[str], str]:
-    """Remove `VAR=x`, env, timeout, nohup, flock … so argv[0] is the program that matters."""
+    """Remove `VAR=x`, env, timeout, nohup, flock … so argv[0] is the program that matters.
+
+    Only shell-prefix assignments and assignments after `env` are valid environment variables;
+    `VAR=x` placed directly after `flock`/`timeout`/etc. fails at runtime (execvp treats it as a
+    command name), so it is not recorded in `env` even though we keep scanning to the real binary.
+    """
     argv = list(argv)
     limits: list[str] = []
+    allow_assign = True
     while argv:
         head = os.path.basename(argv[0])
         if head == "command" and len(argv) > 1 and re.fullmatch(r"-p?[vV]", argv[1]):
             break  # `command -v godot` looks the program up and does not run it
         if ASSIGN_RE.match(argv[0]):
             key, value = argv.pop(0).split("=", 1)
-            env[key.rstrip("+")] = value
-        elif head in ("nohup", "setsid", "command", "exec", "stdbuf", "ionice", "env", "nice", "time"):
+            if allow_assign:
+                env[key.rstrip("+")] = value
+        elif head == "env":
             argv.pop(0)
             while argv and argv[0].startswith("-"):
                 flag = argv.pop(0)
-                if flag in ("-n", "-u", "-c") and argv:
+                if flag in ("-u", "-C", "-S") and argv:
                     argv.pop(0)
+            allow_assign = True
+        elif head == "time":
+            argv.pop(0)
+            while argv and argv[0].startswith("-"):
+                argv.pop(0)
+        elif head in ("nohup", "setsid", "command", "exec", "stdbuf", "ionice", "nice"):
+            argv.pop(0)
+            while argv and argv[0].startswith("-"):
+                flag = argv.pop(0)
+                if flag in ("-n", "-u", "-c", "-i", "-o", "-e") and argv:
+                    argv.pop(0)
+            allow_assign = False
         elif head in ("timeout", "flock"):
             argv.pop(0)
             limits.append(head)
@@ -239,6 +258,7 @@ def _strip_wrappers(argv: list[str], env: dict[str, str]) -> tuple[list[str], st
                 argv.pop(0)  # duration or lock file
             if head == "flock" and argv and argv[0] == "-c":
                 argv = ["bash"] + argv
+            allow_assign = False
         else:
             break
     return argv, " ".join(limits)

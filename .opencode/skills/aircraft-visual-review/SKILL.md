@@ -88,8 +88,9 @@ review also covers:
 
 | State | Look | Measure |
 | --- | --- | --- |
-| Parts in operation: flaps, gear, ailerons | `--gallery-gear <0..1>`, `--gallery-aileron <-1..1>`; flaps only in flight | `tools/check_flap_kinematics.py`, `tools/blender/audit_gear.py` |
+| Parts in operation: flaps, gear, ailerons | `--gallery-gear <0..1>`, `--gallery-aileron <-1..1>`; flaps only in flight | `tools/check_flap_kinematics.py`, `tools/check_flap_protrusions.py`, `tools/blender/audit_gear.py` |
 | Controls on one shaft or linkage | the control group next to its reference photo | `tests/python/test_bf109_handwheels.py` as the pattern |
+| New or edited cockpit & exterior canopy | live cockpit camera view + exterior side/3/4 crop (checks pilot eye & floating plates) | `HullSkinModelTests`, `tools/measure_windscreen_geometry.py --check`, `tools/blender/check_cockpit_geometry.py -- --aircraft <id>` |
 | Far away with the engine running (LOD1, LOD2) | another aircraft beyond 140 m, not the gallery | `FleetExhaustAndPropTests`, `tests/python/test_aircraft_model_integrity.py` |
 | Online: own cockpit and other aircraft in motion | `tools/online_pacing_bench.sh <dir> --seconds 45` | `RenderPoseModelTests`, `RemotePoseInterpolatorTests` |
 

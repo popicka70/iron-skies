@@ -29,6 +29,7 @@ CONDITIONS = (
     "inline-python-quote-escape",
     "blender-missing-exit-code",
     "pacing-csv-raw-reader",
+    "aircraft-tool-cli-args",
 )
 FSTRING_BSLASH_QUOTE_RE = re.compile(
     r'(?<![A-Za-z0-9_])(?:[rR]?[fF]|[fF][rR])(?:"(?:[^"\\\n]|\\.)*\{[^}\n]*\\"|'
@@ -231,21 +232,55 @@ def _python_inline_code(cmd: Command) -> tuple[list[str], str]:
     return flags, code
 
 
-def _python_script_arg(cmd: Command) -> str:
-    """First script path passed to `python3 <script>`, or empty for `-c`, `-m`, `-`, or none."""
+def _python_script_and_args(cmd: Command) -> tuple[str, list[str]]:
+    """First script path and its trailing args for `python3 <script> [args...]`, else ('', [])."""
     k = 1
     while k < len(cmd.argv):
         arg = cmd.argv[k]
         if arg in ("-c", "-m", "-"):
-            return ""
+            return "", []
         if arg in ("-W", "-X", "--check-hash-based-pycs"):
             k += 2
             continue
         if arg.startswith("-"):
             k += 1
             continue
-        return arg
-    return ""
+        return arg, cmd.argv[k + 1:]
+    return "", []
+
+
+def _python_script_arg(cmd: Command) -> str:
+    """First script path passed to `python3 <script>`, or empty for `-c`, `-m`, `-`, or none."""
+    return _python_script_and_args(cmd)[0]
+
+
+def _blender_python_script_and_args(argv: list[str]) -> tuple[str, list[str]]:
+    """Script path passed to `blender ... (-P|--python) <script> [-- <args...>]` and its args."""
+    args = argv[1:]
+    sep = args.index("--") if "--" in args else len(args)
+    pre, post = args[:sep], args[sep + 1:]
+    script = ""
+    i = 0
+    while i < len(pre):
+        a = pre[i]
+        if a in ("-P", "--python") and i + 1 < len(pre):
+            script = pre[i + 1]
+            i += 2
+            continue
+        if a.startswith("--python="):
+            script = a.split("=", 1)[1]
+        elif a.startswith("-P") and len(a) > 2:
+            script = a[2:]
+        i += 1
+    return script, post
+
+
+def _has_flag(args: list[str], flag: str) -> bool:
+    return any(a == flag or a.startswith(flag + "=") for a in args)
+
+
+def _has_bulk_var(args: list[str]) -> bool:
+    return any(a in ("$@", "$*") or a.startswith("${") for a in args)
 
 
 def _hits(guard: Guard, cmd: Command, branch_of: Callable[[str | None], str | None] | None,
@@ -354,6 +389,34 @@ def _hits(guard: Guard, cmd: Command, branch_of: Callable[[str | None], str | No
         if PACING_CSV_COMMENT_FILTER_RE.search(code) or PACING_CSV_DICT_SKIP_LINE1_RE.search(code):
             return False
         return True
+    if guard.when == "aircraft-tool-cli-args":
+        prog = os.path.basename(cmd.argv[0]) if cmd.argv else ""
+        if prog == "blender":
+            script, sargs = _blender_python_script_and_args(cmd.argv)
+            if not script:
+                return False
+            name = os.path.basename(script)
+            if name == "check_cockpit_geometry.py":
+                if any(a in ("-h", "--help") for a in sargs) or _has_bulk_var(sargs):
+                    return False
+                return not _has_flag(sargs, "--aircraft")
+            if name == "validate_aircraft.py":
+                if any(a in ("-h", "--help") for a in sargs) or _has_bulk_var(sargs):
+                    return False
+                return not all(_has_flag(sargs, f) for f in ("--glb", "--id", "--span", "--length"))
+            return False
+        if prog in ("python", "python3"):
+            script, sargs = _python_script_and_args(cmd)
+            if not script:
+                return False
+            name = os.path.basename(script)
+            if name == "blueprint_score.py":
+                if any(a in ("-h", "--help") for a in sargs) or _has_bulk_var(sargs):
+                    return False
+                return not _has_flag(sargs, "--aircraft")
+            if name == "measure_windscreen_geometry.py":
+                return _has_flag(sargs, "--aircraft")
+        return False
     if guard.when == "tail-obsolete-count":
         args = cmd.argv[1:]
         i, has_obsolete, other_flags, files = 0, False, False, []
