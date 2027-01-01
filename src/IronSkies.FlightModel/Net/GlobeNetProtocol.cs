@@ -19,6 +19,7 @@ public static class GlobeNetProtocol
     public const byte RequiresGlobe = 2;
     public const byte RequiresFlat = 3;
     public const byte WrongVersion = 4;
+    public const byte GlobeSolomonsMode = 12;
     public const int MaxEntities = 48;
     private const int HeaderSize = 4;
     private const int EntitySize = 14;
@@ -32,10 +33,34 @@ public static class GlobeNetProtocol
     public static byte[] EncodeModeQuery() => [TypeJoin, 0, 0];
 
     /// <summary>Reads the refusal of <see cref="EncodeModeQuery"/>; false for unrelated reasons.</summary>
-    public static bool TryReadServerMode(byte authFailedReason, out bool globe)
+    public static bool TryReadServerMode(byte authFailedReason, out bool globe) =>
+        TryReadServerMode(authFailedReason, out globe, out _);
+
+    /// <summary>Reads both world frame (flat/globe) and globe theatre hint from a mode-query refusal.</summary>
+    public static bool TryReadServerMode(byte authFailedReason, out bool globe, out string theatreId)
     {
-        globe = authFailedReason == WrongVersion;
-        return globe || authFailedReason == RequiresFlat;
+        if (authFailedReason == GlobeSolomonsMode)
+        {
+            globe = true;
+            theatreId = "solomons-1942";
+            return true;
+        }
+        if (authFailedReason == WrongVersion)
+        {
+            globe = true;
+            theatreId = "europe-1944";
+            return true;
+        }
+        if (authFailedReason == RequiresFlat)
+        {
+            globe = false;
+            theatreId = string.Empty;
+            return true;
+        }
+
+        globe = false;
+        theatreId = string.Empty;
+        return false;
     }
 
     public static byte[] EncodeWelcome(byte playerId, NetPlayerState state, string loadout)

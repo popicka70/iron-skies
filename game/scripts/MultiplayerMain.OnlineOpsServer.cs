@@ -190,6 +190,37 @@ public sealed partial class MultiplayerMain
 
                 playlist = loadedPlaylist;
                 operations = catalog.ResolvePlaylist(playlist);
+                if (_globe && operations.Count > 1)
+                {
+                    var installedOps = new List<OperationDefinition>(operations.Count);
+                    var installedIds = new List<string>(operations.Count);
+                    for (int oi = 0; oi < operations.Count; oi++)
+                    {
+                        string opTheatre = TheatreCatalog.Resolve(operations[oi].Theatre);
+                        if (TheatreCatalog.SupportsGlobe(opTheatre))
+                        {
+                            installedOps.Add(operations[oi]);
+                            installedIds.Add(operations[oi].Id);
+                        }
+                        else
+                        {
+                            GD.PushWarning($"[online-ops] Skipping playlist operation '{operations[oi].Id}': globe theatre '{opTheatre}' pack is not installed on this host.");
+                        }
+                    }
+
+                    if (installedOps.Count == 0)
+                    {
+                        GD.PushError($"[online-ops] None of the operations in playlist '{playlist.Id}' have an installed globe theatre pack.");
+                        return false;
+                    }
+
+                    if (installedOps.Count < operations.Count)
+                    {
+                        operations = installedOps;
+                        playlist = new OperationPlaylist(
+                            playlist.Version, playlist.Id, playlist.Loop, installedIds.ToArray(), playlist.Title);
+                    }
+                }
                 if (!string.IsNullOrWhiteSpace(rawOperation)
                     && !playlist.TrySelectOperation(rawOperation.Trim()))
                 {
@@ -338,7 +369,7 @@ public sealed partial class MultiplayerMain
 
         server.OnlineOpsConfig = _pendingOnlineOpsConfig with
         {
-            AirfieldCatalog = Airfield.LoadCatalog(),
+            AirfieldCatalog = Airfield.RegisteredCatalog ?? Airfield.LoadCatalog(),
         };
         return true;
     }

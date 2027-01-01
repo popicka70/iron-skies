@@ -93,6 +93,7 @@ public sealed partial class MultiplayerMain : Node3D
     private readonly RenderOrigin _renderOrigin = new();
     private MountainPatchManager? _patchManager;
     private WaterMask? _waterMask;
+    private string _activeTheatreId = TheatreCatalog.EuropeId;
     private string _terrainDirectory = "res://assets/terrain/normandy-1944";
     private string _terrainOsmPath = "res://assets/terrain/normandy-1944/osm.json";
     private RiverData _riverData = new();
@@ -335,8 +336,36 @@ public sealed partial class MultiplayerMain : Node3D
             _screenshotTicks = screenshotDelay * 240;
         }
 
+        MissionDate? missionDate = null;
+        if (ReadOption("--mission-date") is { } rawMissionDate)
+        {
+            if (MissionDate.TryParse(rawMissionDate, out MissionDate parsedDate))
+            {
+                missionDate = parsedDate;
+            }
+            else
+            {
+                GD.PushError("--mission-date requires YYYY-MM-DD (or YYYY / YYYY-MM)");
+            }
+        }
+        else if (LaunchConfig.MissionDate is { } launchDate)
+        {
+            missionDate = launchDate;
+        }
+
+        if (_serverMode && !TryPrepareServerOnlineOps(ref missionDate))
+        {
+            GetTree().Quit(2);
+            return;
+        }
+
+        string? explicitTheatre = ReadOption("--theatre");
         string theatreId = TheatreCatalog.Resolve(
-            ReadOption("--theatre") ?? (_globe ? TheatreCatalog.EuropeId : LaunchConfig.CurrentTheatre));
+            explicitTheatre
+            ?? (_serverMode && _pendingOnlineOpsConfig is { Operations.Count: > 0 }
+                ? _pendingOnlineOpsConfig.InitialOperation.Theatre
+                : (_globe ? (LaunchConfig.ServerTheatre ?? TheatreCatalog.EuropeId) : LaunchConfig.CurrentTheatre)));
+        _activeTheatreId = theatreId;
         GeodeticTerrain.Catalog? catalog = null;
         LoadingScreen.Step(LocalizationService.Tr("loading.step.terrain"));
         if (_globe)
@@ -368,32 +397,12 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         GD.Print($"Theatre: {theatreId}");
-        MissionDate? missionDate = null;
-        if (ReadOption("--mission-date") is { } rawMissionDate)
-        {
-            if (MissionDate.TryParse(rawMissionDate, out MissionDate parsedDate))
-            {
-                missionDate = parsedDate;
-            }
-            else
-            {
-                GD.PushError("--mission-date requires YYYY-MM-DD (or YYYY / YYYY-MM)");
-            }
-        }
-        else if (LaunchConfig.MissionDate is { } launchDate)
-        {
-            missionDate = launchDate;
-        }
 
-        if (_serverMode && !TryPrepareServerOnlineOps(ref missionDate))
-        {
-            GetTree().Quit(2);
-            return;
-        }
-
-        AirfieldCatalog airfieldCatalog = Airfield.LoadCatalog().FilterForDate(missionDate);
-        AirfieldPlacementSpec[] resolvedAirfields = airfieldCatalog.ResolveAll(
-            _map.Meta.Origin.Easting, _map.Meta.Origin.Northing);
+        AirfieldCatalog airfieldCatalog = Airfield.LoadCatalog()
+            .FilterForTheatre(theatreId)
+            .FilterForDate(missionDate);
+        AirfieldPlacementSpec[] resolvedAirfields = airfieldCatalog.ResolveAllForTheatre(
+            theatreId, _map.Meta.Origin.Easting, _map.Meta.Origin.Northing, _map.Meta.Crs);
         Airfield.RegisterCatalog(resolvedAirfields, airfieldCatalog);
 
         _waterMask = WaterMaskLoader.Load(_map.Meta.WaterMaskFile);
@@ -425,7 +434,9 @@ public sealed partial class MultiplayerMain : Node3D
             Func<GlobeNetworkGround>? groundFactory = null;
             if (catalog is { } globeCatalog)
             {
-                Heightmap normandy = Heightmap.Load(TheatreCatalog.Directory(TheatreCatalog.DefaultId));
+                Heightmap? normandy = string.Equals(theatreId, TheatreCatalog.EuropeId, StringComparison.OrdinalIgnoreCase)
+                    ? Heightmap.Load(TheatreCatalog.Directory(TheatreCatalog.DefaultId))
+                    : null;
                 // ADR-0066 Pillar 1: one shared, thread-safe server GeodeticTerrain (mid=64, fine=24, inset30=16, <= 250 MiB).
                 GlobeNetworkGround sharedServerGround = GlobeNetworkGround.Create(
                     GeodeticTerrain.CreateServerShared(_map.Meta, globeCatalog, normandy),
@@ -508,6 +519,7 @@ public sealed partial class MultiplayerMain : Node3D
             }
             _server = new NetworkServer
             {
+                ActiveTheatreId = theatreId,
                 GlobeGroundFactory = groundFactory,
                 GlobeOrigin = _map.Meta.Origin,
                 GlobeTest = _globeNetTest,

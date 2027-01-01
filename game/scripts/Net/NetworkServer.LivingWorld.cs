@@ -137,13 +137,21 @@ public sealed partial class NetworkServer
             bool isGlobeNative = GlobeGeodesy.ActiveProjection != GlobeGeodesy.EuropeUtm30N;
             if (!DisableAaa)
             {
+                OperationDefinition? activeOp = _onlineDirector?.Operation;
+                (int maxRingSites, double ringDensity, bool includeTier3, double fireTempoScale) =
+                    ResolveOnlineAaaProfile(activeOp);
+
                 var activeSites = new List<AaaSiteSpec>();
                 catalogs.Aaa.GetActiveSites(date, activeSites);
                 if (isGlobeNative)
                 {
                     activeSites.RemoveAll(s => s.ExactLocalEast.HasValue || !GlobeGeodesy.IsWithinProjection(s.Latitude, s.Longitude));
                 }
-                var siteOrigins = new List<Vec3>(activeSites.Count + 64);
+                if (activeOp is not null)
+                {
+                    activeSites.RemoveAll(s => !IsAaaSiteInOperationScope(s, activeOp));
+                }
+                var siteOrigins = new List<Vec3>(activeSites.Count + 32);
                 for (int i = 0; i < activeSites.Count; i++)
                 {
                     Vec3 pos = activeSites[i].ExactLocalEast is double e && activeSites[i].ExactLocalNorth is double n
@@ -152,12 +160,12 @@ public sealed partial class NetworkServer
                     siteOrigins.Add(new Vec3(pos.X, pos.Y, _map.HeightAt(pos.X, pos.Y)));
                 }
 
-                // Append deterministic seeded procedural airfield point-defence rings (skipping curated sites within 4 km).
-                AirfieldPlacementSpec[] airfields = Airfield.RegisteredAirfields;
-                if (airfields.Length > 0)
+                // Append deterministic seeded procedural airfield point-defence rings scoped to operation airfields & AAA intensity.
+                AirfieldPlacementSpec[] airfields = FilterOperationAirfieldsForAaa(Airfield.RegisteredAirfields, activeOp);
+                if (airfields.Length > 0 && maxRingSites > 0 && ringDensity > 0.0)
                 {
-                    var ringSites = new List<AaaSiteSpec>(64);
-                    var ringPositions = new List<Vec3>(64);
+                    var ringSites = new List<AaaSiteSpec>(32);
+                    var ringPositions = new List<Vec3>(32);
                     AaaAirfieldRingGenerator.GenerateRings(
                         airfields,
                         activeSites.ToArray(),
@@ -167,7 +175,9 @@ public sealed partial class NetworkServer
                         date,
                         ringSites,
                         ringPositions,
-                        maxGeneratedSites: 128);
+                        maxGeneratedSites: maxRingSites,
+                        gunDensityScale: ringDensity,
+                        includeTier3: includeTier3);
                     for (int r = 0; r < ringSites.Count; r++)
                     {
                         Vec3 rp = ringPositions[r];
@@ -184,7 +194,10 @@ public sealed partial class NetworkServer
                     _lwAaaSiteElevations[i] = _lwAaaOrigins[i].Z;
                 }
                 catalogs.Aaa.PrewarmAllBallisticsTables();
-                _lwAaa = new AaaBatteryModel(_lwAaaSites, _lwAaaOrigins, catalogs.Aaa, missionDate: date);
+                _lwAaa = new AaaBatteryModel(_lwAaaSites, _lwAaaOrigins, catalogs.Aaa, missionDate: date)
+                {
+                    FireTempoScale = fireTempoScale,
+                };
                 SyncOnlineAaaSiteFactions();
             }
 
@@ -218,8 +231,9 @@ public sealed partial class NetworkServer
         }
 
         RoadNetworkGraph? roadGraph = null;
+        bool isEuropeTheatre = !TheatreCatalog.IsGlobeNativeTheatre(ActiveTheatreId);
         const string defaultRoadPath = "res://assets/terrain/normandy-1944/roads.isrd";
-        if (FileAccess.FileExists(defaultRoadPath))
+        if (isEuropeTheatre && FileAccess.FileExists(defaultRoadPath))
         {
             roadGraph = StructureStreamer.TryLoadRoadGraphFile(defaultRoadPath);
         }
@@ -230,9 +244,10 @@ public sealed partial class NetworkServer
             originEasting: origin.Easting,
             originNorthing: origin.Northing,
             roadGraph: roadGraph,
-            maritimeLanes: catalogs?.MaritimeLanes,
+            maritimeLanes: isEuropeTheatre ? catalogs?.MaritimeLanes : null,
             nominalBytesPerSecond: 5800.0,
-            burstBytes: 4096.0);
+            burstBytes: 4096.0,
+            crs: ActiveTheatreCrs);
         _twCachedEntitySink = SendTrafficWorldPacketToActivePeer;
 
         OperationDefinition seedOp = _onlineDirector?.Operation ?? BuildFallbackTrafficOperation(origin, date);

@@ -8,6 +8,7 @@ internal enum ServerModeResult
 {
     Flat,
     Globe,
+    GlobeSolomons,
 
     /// <summary>The server answered, but not with its mode (banned, full). Join shows the reason.</summary>
     Refused,
@@ -100,9 +101,19 @@ internal sealed partial class ServerModeProbe : Node
         // A password challenge can arrive first; the server answers the query without it.
         if (NetProtocol.TryDecodeAuthFailed(packet, out byte reason))
         {
-            Finish(GlobeNetProtocol.TryReadServerMode(reason, out bool globe)
-                ? globe ? ServerModeResult.Globe : ServerModeResult.Flat
-                : ServerModeResult.Refused);
+            if (GlobeNetProtocol.TryReadServerMode(reason, out bool globe, out string theatreId))
+            {
+                ServerModeResult res = !globe
+                    ? ServerModeResult.Flat
+                    : string.Equals(theatreId, "solomons-1942", StringComparison.OrdinalIgnoreCase)
+                        ? ServerModeResult.GlobeSolomons
+                        : ServerModeResult.Globe;
+                Finish(res);
+            }
+            else
+            {
+                Finish(ServerModeResult.Refused);
+            }
         }
     }
 

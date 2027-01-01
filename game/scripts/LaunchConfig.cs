@@ -13,6 +13,9 @@ public static class LaunchConfig
 
     /// <summary>World frame of the server that the launcher joins; null = the <c>--globe</c> flag decides.</summary>
     public static bool? ServerGlobe { get; set; }
+
+    /// <summary>Globe theatre hinted by the probed server (e.g. <c>solomons-1942</c>); null = default.</summary>
+    public static string? ServerTheatre { get; set; }
     public static string Mission { get; set; } = "";
     public static string MissionId { get; set; } = "";
     public static string Scenario { get; set; } = SingleMissionScenarioModel.DefaultKey;
@@ -53,6 +56,7 @@ public static class LaunchConfig
         Port = DefaultPort;
         Password = "";
         ServerGlobe = null;
+        ServerTheatre = null;
         Mission = "";
         MissionId = "";
         Scenario = SingleMissionScenarioModel.DefaultKey;
