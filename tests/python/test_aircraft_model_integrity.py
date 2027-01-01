@@ -260,6 +260,90 @@ class AircraftModelIntegrityTests(unittest.TestCase):
 
         self.assertEqual(failures, [], "Multi-LOD propeller parity failures:\n  " + "\n  ".join(failures))
 
+    def test_all_shipped_aircraft_have_exterior_pilot(self) -> None:
+        """All 54 shipped aircraft must provide an exterior pilot (either separate
+        `<id>_pilot.glb` + `<id>_pilot_lod1.glb` registered in `ShowcasePilotAircraft`
+        within triangle budgets, or embedded pilot geometry in `<id>_lod0.glb`), and
+        `a6m2`/`he177` must not carry legacy cylinder-stub pilots."""
+        av_text = (ROOT / "game" / "scripts" / "AircraftVisual.cs").read_text(encoding="utf-8")
+        marker = "ShowcasePilotAircraft = new(StringComparer.Ordinal)"
+        pos = av_text.index(marker)
+        block = av_text[av_text.index("{", pos) + 1 : av_text.index("};", pos)]
+        showcase_ids = set(ast.literal_eval("[" + block + "]"))
+
+        def glb_tris(path: Path) -> int:
+            gltf, _ = _read_glb_chunks(path)
+            total = 0
+            for mesh in gltf.get("meshes", []):
+                for prim in mesh.get("primitives", []):
+                    if "indices" in prim:
+                        total += gltf["accessors"][prim["indices"]]["count"] // 3
+                    else:
+                        total += gltf["accessors"][prim["attributes"]["POSITION"]]["count"] // 3
+            return total
+
+        failures: list[str] = []
+        for aid in _shipped_aircraft_ids():
+            model_dir = AIRCRAFT_ROOT / aid / "model"
+            p0 = model_dir / f"{aid}_pilot.glb"
+            p1 = model_dir / f"{aid}_pilot_lod1.glb"
+            if aid in showcase_ids:
+                if not p0.is_file() or not p1.is_file():
+                    failures.append(f"{aid}: in ShowcasePilotAircraft but missing pilot GLB(s)")
+                    continue
+                t0 = glb_tris(p0)
+                t1 = glb_tris(p1)
+                if t0 <= 0 or t0 > 8000:
+                    failures.append(f"{aid}: {p0.name} tris={t0} outside 1..8000")
+                if t1 <= 0 or t1 > 2500:
+                    failures.append(f"{aid}: {p1.name} tris={t1} outside 1..2500")
+            else:
+                if p0.is_file() or p1.is_file():
+                    failures.append(f"{aid}: has separate pilot GLB but missing from ShowcasePilotAircraft")
+                gltf, _ = _read_glb_chunks(model_dir / f"{aid}_lod0.glb")
+                names = [n.get("name", "").lower() for n in gltf.get("nodes", [])]
+                mats = [m.get("name", "").lower() for m in gltf.get("materials", [])]
+                has_pilot = any("pilot" in x or "extcrew" in x for x in names) or any(
+                    any(tok in m for tok in ("pilot", "pilotskin", "pilotflightsuit")) for m in mats
+                )
+                if not has_pilot:
+                    failures.append(f"{aid}: no separate pilot GLB and no embedded pilot in {aid}_lod0.glb")
+
+        # Verify legacy cylinder stubs were removed from builders and LOD0/1/2 GLBs.
+        for aid in ("a6m2", "he177"):
+            builder_src = (ROOT / "tools" / "blender" / f"build_{aid}.py").read_text(encoding="utf-8")
+            for stub in ("LegacyPilotTorso", "LegacyPilotHead", "LegacyObsTorso", "LegacyObsHead"):
+                if stub in builder_src:
+                    failures.append(f"build_{aid}.py still contains {stub}")
+            for lod in (0, 1, 2):
+                gltf, bin_data = _read_glb_chunks(AIRCRAFT_ROOT / aid / "model" / f"{aid}_lod{lod}.glb")
+                mats = [m.get("name", "") for m in gltf.get("materials", [])]
+                for mat_name in ("pilot_suit", "pilot_helmet"):
+                    if mat_name in mats:
+                        failures.append(f"{aid}_lod{lod}.glb still contains material {mat_name}")
+                for node in gltf.get("nodes", []):
+                    if node.get("name") == "CanopyFrameLegacy":
+                        mesh = gltf["meshes"][node["mesh"]]
+                        if not mesh["primitives"]:
+                            failures.append(f"{aid}_lod{lod}.glb CanopyFrameLegacy has no primitives")
+                        if lod > 0:
+                            pr = mesh["primitives"][0]
+                            acc = gltf["accessors"][pr["attributes"]["POSITION"]]
+                            idx_acc = gltf["accessors"][pr["indices"]]
+                            bv = gltf["bufferViews"][acc["bufferView"]]
+                            ibv = gltf["bufferViews"][idx_acc["bufferView"]]
+                            off = bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
+                            ioff = ibv.get("byteOffset", 0) + idx_acc.get("byteOffset", 0)
+                            pos = np.frombuffer(bin_data, dtype=np.float32, count=acc["count"] * 3, offset=off).reshape((-1, 3))
+                            idx = np.frombuffer(bin_data, dtype=np.uint16, count=idx_acc["count"], offset=ioff).reshape((-1, 3))
+                            used_pos = pos[idx.reshape(-1)]
+                            if aid == "a6m2" and used_pos[:, 1].max() > 0.30:
+                                failures.append(f"a6m2_lod{lod}.glb CanopyFrameLegacy still has pilot cylinder stub (max_y={used_pos[:,1].max():.3f})")
+                            if aid == "he177" and ((used_pos[:, 1] >= 0.40) & (used_pos[:, 2] >= -0.35)).any():
+                                failures.append(f"he177_lod{lod}.glb CanopyFrameLegacy still has pilot/obs cylinder stub")
+
+        self.assertEqual(failures, [], "Exterior pilot coverage/stub failures:\n  " + "\n  ".join(failures))
+
 
 if __name__ == "__main__":
     unittest.main()

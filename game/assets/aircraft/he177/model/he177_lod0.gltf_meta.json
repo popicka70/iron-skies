@@ -20,7 +20,7 @@
   },
   "expected_span_m": 31.44,
   "expected_length_m": 22.0,
-  "triangles": 56516,
+  "triangles": 56340,
   "objects": 62,
   "meshes": 41,
   "materials": [
@@ -33,8 +33,6 @@
     "metal_hub",
     "metal_strut",
     "needle",
-    "pilot_helmet",
-    "pilot_suit",
     "port_lens",
     "prop_blade",
     "starboard_lens",
