@@ -1217,7 +1217,7 @@ def build_jumo_cowl_and_details(
                                      0.0024, exterior, mats["dark"], vertices=6))
     hw_parts.append(tapered_tube("FuG25aAerial", (0.0, -2.84, -0.39), (0.0, -2.87, -0.71),
                                  0.010, 0.003, exterior, mats["dark"], segments=8))
-    hw_parts.append(cylinder_between("MoraneWhip", (-2.42, 0.20, -0.25), (-2.42, 0.00, -0.49),
+    hw_parts.append(cylinder_between("MoraneWhip", (-2.42, 0.56, -0.25), (-2.42, 0.36, -0.49),
                                      0.005, exterior, mats["dark"], vertices=8))
 
     return af_parts, hw_parts
@@ -2402,6 +2402,8 @@ def main() -> None:
     )
 
     bpy.context.preferences.filepaths.save_version = 0
+    from fix_flap_protrusions import repair_scene as repair_flap_protrusions  # noqa: E402
+    repair_flap_protrusions(ID)
     blend_path = str(source_dir / f"{ID}.blend")
     close_skin()  # spec 0119: nothing see-through where the game culls back faces
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)

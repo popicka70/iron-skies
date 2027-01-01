@@ -954,13 +954,17 @@ def tail_panel_loft(name: str, xs: list[float], c0: float, c1: float, exterior, 
 
 def build_wing_root_fairing(exterior, mat):
     """Deep sculpted Douglas C-47 wing-root fillet bridging fuselage belly and wing."""
-    xs = [-4.60, -3.60, -2.50, -1.50, -0.70, 0.0, 0.70, 1.50, 2.50, 3.60, 4.60]
+    xs = [-4.60, -3.60, -2.50, -1.50, -1.14, -1.12, -0.70, 0.0, 0.70, 1.12, 1.14, 1.50, 2.50, 3.60, 4.60]
     rings = []
     for x in xs:
         ax = abs(x)
         le_y, te_y = WING.edges(ax)
-        # Extend fillet gently aft along fuselage side for iconic DC-3 teardrop fairings
-        te_ext = te_y - 0.65 * max(0.0, 1.0 - ax / 2.2) ** 1.4
+        # Keep iconic DC-3 teardrop fairing inboard of |x| <= 1.12; outboard of |x| >= 1.13
+        # stop strictly ahead of the 0.755c flap hinge so the fairing never protrudes through FlapL/R.
+        if ax <= 1.125:
+            te_ext = te_y - 0.65 * max(0.0, 1.0 - ax / 2.2) ** 1.4
+        else:
+            te_ext = le_y - 0.73 * (le_y - te_y)
         chord = max(le_y - te_ext, 0.2)
         zc = wing_planform(x / SPAN_HALF)[3]
         depth = 0.77 * max(0.0, 1.0 - ax / 4.85) ** 0.55
@@ -2120,6 +2124,8 @@ def main():
     bpy.context.scene["model_variant"] = (
         "C-47A-15-DK 42-92847 'That's All, Brother' (3X-W, 87th TCS / 438th TCG, June 1944, Protected ADR-0015)"
     )
+    from fix_flap_protrusions import repair_scene as repair_flap_protrusions  # noqa: E402
+    repair_flap_protrusions(ID)
     bpy.context.preferences.filepaths.save_version = 0
     blend_path = str(source_dir / f"{ID}.blend")
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)

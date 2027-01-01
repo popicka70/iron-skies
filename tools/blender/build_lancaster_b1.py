@@ -2514,6 +2514,8 @@ def main():
     bpy.context.scene["model_variant"] = (
         "Lancaster B Mk I R5868 (PO-S 'S for Sugar', No. 467 Sqn RAAF, mid-1944, Protected ADR-0015)"
     )
+    from fix_flap_protrusions import repair_scene as repair_flap_protrusions  # noqa: E402
+    repair_flap_protrusions(ID)
     bpy.context.preferences.filepaths.save_version = 0
     blend_path = str(source_dir / f"{ID}.blend")
     close_skin()  # spec 0119: nothing see-through where the game culls back faces

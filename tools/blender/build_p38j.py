@@ -2396,6 +2396,8 @@ def main():
     bpy.context.scene["model_variant"] = (
         "P-38J-25-LO 42-68131 (KI-V, 55th FS / 20th FG, June 1944, Protected ADR-0015)"
     )
+    from fix_flap_protrusions import repair_scene as repair_flap_protrusions  # noqa: E402
+    repair_flap_protrusions(ID)
     bpy.context.preferences.filepaths.save_version = 0
     blend_path = str(root / "art/aircraft" / ID / f"{ID}.blend")
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)

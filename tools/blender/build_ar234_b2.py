@@ -2004,6 +2004,8 @@ def main():
     bpy.context.scene["model_variant"] = (
         "Ar 234 B-2 Blitz, W.Nr. 140312 (F1+GS, 8./KG 76, twin Jumo 004B-1, CC BY-SA 4.0)"
     )
+    from fix_flap_protrusions import repair_scene as repair_flap_protrusions  # noqa: E402
+    repair_flap_protrusions(ID)
     bpy.context.preferences.filepaths.save_version = 0
     blend_path = str(root / "art/aircraft" / ID / f"{ID}.blend")
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)

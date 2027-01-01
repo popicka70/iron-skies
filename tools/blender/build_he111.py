@@ -2240,6 +2240,8 @@ def main():
     bpy.context.scene["model_variant"] = (
         "He 111 H-16 A1+AF (KG 53 'Legion Condor', mid-1944 Night Scheme, Protected ADR-0015)"
     )
+    from fix_flap_protrusions import repair_scene as repair_flap_protrusions  # noqa: E402
+    repair_flap_protrusions(ID)
     bpy.context.preferences.filepaths.save_version = 0
     blend_path = str(source_dir / f"{ID}.blend")
     close_skin()  # spec 0119: nothing see-through where the game culls back faces
