@@ -353,14 +353,29 @@ public partial class Main : Node3D
                 | AirframePartHierarchy.Mask(AirframePartId.ElevatorR)
                 | AirframePartHierarchy.Mask(AirframePartId.Rudder))) != 0u;
 
+            PilotHealthStatus pilotStatus = af.PilotStatus;
+            bool pilotInjured = pilotStatus != PilotHealthStatus.Healthy;
             if (damage.EngineSeized || zoneFire || engFire || activeFuelLeakKgS > 0.0
-                || fuelEmpty || coolantLoss || oilLoss || overheat
+                || fuelEmpty || coolantLoss || oilLoss || overheat || pilotInjured
                 || elecFail || hydFail || instFail || radioOut || gunsJam
                 || cableDmg || engControls || fuelXfer || wingTailLoss
                 || damage.TrimJammed || damage.RudderJammed
                 || damage.AileronJammed || damage.ElevatorJammed)
             {
                 _hudText.Append("Status    ");
+                if (pilotStatus == PilotHealthStatus.Incapacitated) _hudText.Append("PILOT KIA   ");
+                else if (pilotStatus == PilotHealthStatus.SeverelyWounded)
+                {
+                    _hudText.Append("PILOT CRIT ");
+                    AppendNumber(_hudText, af.PilotHealth * 100.0, "F0");
+                    _hudText.Append(af.IsPilotBleeding ? "% BLEEDING   " : "%   ");
+                }
+                else if (pilotStatus == PilotHealthStatus.Wounded)
+                {
+                    _hudText.Append("PILOT WOUNDED ");
+                    AppendNumber(_hudText, af.PilotHealth * 100.0, "F0");
+                    _hudText.Append(af.IsPilotBleeding ? "% BLEEDING   " : "%   ");
+                }
                 if (damage.EngineSeized) _hudText.Append("ENGINE SEIZED   ");
                 if (engFire && zoneFire) _hudText.Append("ENG/FUEL FIRE   ");
                 else if (engFire) _hudText.Append("ENG FIRE   ");

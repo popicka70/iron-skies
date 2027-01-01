@@ -456,6 +456,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
         if (onlineOps) _mixture = 0.9;
         _flightAssist.Reset();
+        _pilotGVisionOverlay?.Reset();
         _mpAssistedControls = null;
         if (_globe)
             _netEngineDamage = new double[_localSim.EngineCount];

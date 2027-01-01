@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "MISIJA USPJEŠNA  {0} — R ZA NOVI LET",
     "hud.banner.shot_down_resetting": "OBORENI — PONOVNO POSTAVLJANJE",
     "hud.banner.shot_down_respawning": "OBORENI — ponovno pojavljivanje",
+    "hud.banner.pilot_killed_resetting": "PILOT POGINUO — PONOVNO POSTAVLJANJE",
+    "hud.banner.pilot_killed_respawning": "PILOT POGINUO — ponovno pojavljivanje",
     "hud.banner.bombers_down": "BOMBARDERI OBORENI",
     "hud.banner.all_bandits_down": "SVI BANDITI OBORENI",
     "hud.alert.flameout": "GAŠENJE",

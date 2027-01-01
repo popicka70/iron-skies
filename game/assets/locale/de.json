@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "EINSATZ ERFÜLLT  {0} — R FÜR ERNEUTEN FLUG",
     "hud.banner.shot_down_resetting": "ABGESCHOSSEN — NEUSTART",
     "hud.banner.shot_down_respawning": "ABGESCHOSSEN — Wiedereinstieg",
+    "hud.banner.pilot_killed_resetting": "PILOT GEFALLEN — NEUSTART",
+    "hud.banner.pilot_killed_respawning": "PILOT GEFALLEN — Wiedereinstieg",
     "hud.banner.bombers_down": "BOMBER ABGESCHOSSEN",
     "hud.banner.all_bandits_down": "ALLE FEINDE ABGESCHOSSEN",
     "hud.alert.flameout": "TRIEBWERK AUS",

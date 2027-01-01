@@ -106,8 +106,16 @@ public sealed class LearnedPilot
         AiDamageAssessment damage = AiDamageResponse.Assess(selfSim);
         AiDamageResponse.UpdateStateAndActuateFeather(selfSim, in damage, ref _damageState);
 
+        if (damage.PilotKilled)
+        {
+            _heldControls = Controls.Neutral;
+            _lastThrottle = 0.0;
+            FireRequested = false;
+            return Controls.Neutral;
+        }
+
         UpdatePerception(in selfState, selfSim.Telemetry.LoadFactorG, toTarget, target.VelocityEnu, dt,
-            sunDirection, lineOfSight, damage.PilotWounded);
+            sunDirection, lineOfSight, damage.PilotWounded, selfSim.AirframeDamage.PilotHealth);
 
         bool tacticalOverride = false;
         PerceivedContact contact = default;
@@ -280,11 +288,12 @@ public sealed class LearnedPilot
         double dt,
         Vec3? sunDirection,
         ILineOfSightQuery? lineOfSight,
-        bool pilotWounded = false)
+        bool pilotWounded = false,
+        double pilotHealth01 = 1.0)
     {
         if (Perception is not null)
         {
-            Perception.Update(self, loadFactorG, toTarget, targetVelEnu, dt, sunDirection, lineOfSight, pilotWounded);
+            Perception.Update(self, loadFactorG, toTarget, targetVelEnu, dt, sunDirection, lineOfSight, pilotWounded, pilotHealth01);
             PerceivedContact contact = Perception.Contact;
             Searching = !contact.Known;
             DistanceMeters = contact.Known ? contact.RelativePosition.Length : double.PositiveInfinity;

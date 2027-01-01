@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "МИССИЯ ВЫПОЛНЕНА  {0} — R: ЕЩЁ РАЗ",
     "hud.banner.shot_down_resetting": "СБИТ — СБРОС",
     "hud.banner.shot_down_respawning": "СБИТ — возврат в бой",
+    "hud.banner.pilot_killed_resetting": "ПИЛОТ ПОГИБ — СБРОС",
+    "hud.banner.pilot_killed_respawning": "ПИЛОТ ПОГИБ — возврат в бой",
     "hud.banner.bombers_down": "БОМБАРДИРОВЩИКИ СБИТЫ",
     "hud.banner.all_bandits_down": "ВСЕ ПРОТИВНИКИ СБИТЫ",
     "hud.alert.flameout": "СРЫВ ПЛАМЕНИ",

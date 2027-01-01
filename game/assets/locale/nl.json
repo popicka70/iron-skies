@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "MISSIE VOLTOOID  {0} — R OM OPNIEUW TE VLIEGEN",
     "hud.banner.shot_down_resetting": "NEERGESCHOTEN — HERSTELLEN",
     "hud.banner.shot_down_respawning": "NEERGESCHOTEN — opnieuw starten",
+    "hud.banner.pilot_killed_resetting": "PILOOT GESNEUVELD — HERSTELLEN",
+    "hud.banner.pilot_killed_respawning": "PILOOT GESNEUVELD — opnieuw starten",
     "hud.banner.bombers_down": "BOMMENWERPERS NEER",
     "hud.banner.all_bandits_down": "ALLE BANDIETEN NEER",
     "hud.alert.flameout": "MOTOR UIT",

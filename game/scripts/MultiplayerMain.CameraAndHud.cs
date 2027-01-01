@@ -18,6 +18,8 @@ namespace IronSkies.Game;
 
 public sealed partial class MultiplayerMain : Node3D
 {
+    private PilotGVisionOverlay? _pilotGVisionOverlay;
+
     private void ResetView()
     {
         if (!IsHeadTrackingBypassed())
@@ -106,6 +108,7 @@ public sealed partial class MultiplayerMain : Node3D
         using PerfTrace.MainSpan span = PerfTrace.Span("render-origin");
         if (_localSim is null)
         {
+            _pilotGVisionOverlay?.Reset();
             return;
         }
 
@@ -164,6 +167,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (_localSim is null)
         {
+            _pilotGVisionOverlay?.Reset();
             return;
         }
 
@@ -179,6 +183,24 @@ public sealed partial class MultiplayerMain : Node3D
             : _hudVisible;
         _hud.Visible = showLegacyHud;
         bool cockpit = _cameraMode == CameraMode.Cockpit;
+        if (!_serverMode && !_headlessClient)
+        {
+            if (_pilotGVisionOverlay is null)
+            {
+                _pilotGVisionOverlay = new PilotGVisionOverlay();
+                AddChild(_pilotGVisionOverlay);
+                _pilotGVisionOverlay.Build();
+            }
+            AirframeDamageState afVis = _localSim.AirframeDamage;
+            _pilotGVisionOverlay.Step(
+                _localSim.Telemetry.LoadFactorG,
+                delta,
+                cockpit,
+                afVis.Pilot != PilotCondition.Ok,
+                afVis.PilotHealth,
+                afVis.PilotPainShock,
+                afVis.IsPilotBleeding);
+        }
         bool interiorStation = IsInInteriorCrewStation();
         if (_keyLegend is not null)
         {
@@ -454,10 +476,24 @@ public sealed partial class MultiplayerMain : Node3D
                 _hudText.Append('\n');
             }
 
-            if (damage.EngineSeized || damage.Fire > 0.15 || damage.TrimJammed
+            AirframeDamageState localAf = _localSim.AirframeDamage;
+            PilotHealthStatus localPilotStatus = localAf.PilotStatus;
+            bool localPilotInjured = localPilotStatus != PilotHealthStatus.Healthy;
+            if (damage.EngineSeized || damage.Fire > 0.15 || localPilotInjured || damage.TrimJammed
                 || damage.RudderJammed || damage.AileronJammed || damage.ElevatorJammed)
             {
                 _hudText.Append("Status    ");
+                if (localPilotStatus == PilotHealthStatus.Incapacitated) _hudText.Append("PILOT KIA   ");
+                else if (localPilotStatus == PilotHealthStatus.SeverelyWounded)
+                {
+                    _hudText.Append("PILOT CRIT ").Append((localAf.PilotHealth * 100.0).ToString("F0"))
+                        .Append(localAf.IsPilotBleeding ? "% BLEEDING   " : "%   ");
+                }
+                else if (localPilotStatus == PilotHealthStatus.Wounded)
+                {
+                    _hudText.Append("PILOT WOUNDED ").Append((localAf.PilotHealth * 100.0).ToString("F0"))
+                        .Append(localAf.IsPilotBleeding ? "% BLEEDING   " : "%   ");
+                }
                 if (damage.EngineSeized)
                 {
                     _hudText.Append("ENGINE SEIZED   ");
@@ -540,13 +576,16 @@ public sealed partial class MultiplayerMain : Node3D
                     _inGameMenu.IsOpen || GetTree().Paused, _visualCaptionsPanel.ActiveCount);
         }
 
-        bool dead = _localSim.Health <= 0.0;
+        bool dead = _localSim.Health <= 0.0 || _localSim.AirframeDamage.IsPilotKilled;
         if (_hudVisible && dead)
         {
             _message.Visible = true;
             _message.Size = new Vector2(640.0f, 44.0f);
             _message.Position = new Vector2((viewport.X - 640.0f) * 0.5f, viewport.Y * 0.46f);
-            _message.Text = LocalizationService.Tr("hud.banner.shot_down_respawning");
+            _message.Text = LocalizationService.Tr(
+                _localSim.AirframeDamage.IsPilotKilled
+                    ? "hud.banner.pilot_killed_respawning"
+                    : "hud.banner.shot_down_respawning");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(GameSettings.CurrentPalette.Danger));
         }
         else if (_hudVisible && TryFormatActiveOperationDebriefBanner(out string debriefBanner))

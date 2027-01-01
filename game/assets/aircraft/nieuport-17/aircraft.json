@@ -155,7 +155,7 @@
       "muzzleVelocity": 744,
       "rpm": 500,
       "ammo": 400,
-      "damage": 1.10,
+      "damage": 2.15,
       "dispersion": 0.0040,
       "projectileMassKg": 0.011,
       "muzzle": [1.064, 0.000, -0.595],

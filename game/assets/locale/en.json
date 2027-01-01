@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "MISSION COMPLETE  {0} — R TO FLY AGAIN",
     "hud.banner.shot_down_resetting": "SHOT DOWN — RESETTING",
     "hud.banner.shot_down_respawning": "SHOT DOWN — respawning",
+    "hud.banner.pilot_killed_resetting": "PILOT KILLED — RESETTING",
+    "hud.banner.pilot_killed_respawning": "PILOT KILLED — respawning",
     "hud.banner.bombers_down": "BOMBERS DOWN",
     "hud.banner.all_bandits_down": "ALL BANDITS DOWN",
     "hud.alert.flameout": "FLAMEOUT",

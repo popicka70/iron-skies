@@ -288,7 +288,7 @@ public sealed partial class AirframeDamageState
         _equipmentFailures = EquipmentFailureFlags.None;
         _overstressFraction = 0.0;
         _flutterFatigue = 0.0;
-        _pilot = PilotCondition.Ok;
+        ResetPilotState();
         ResetControlsAndStructure();
         ResetFluidsAndPropulsion();
         ResetFireAndThermals();
@@ -710,10 +710,19 @@ public sealed partial class AirframeDamageState
 
     public void DamagePilot(bool severe)
     {
-        PilotCondition next = severe ? PilotCondition.Killed : PilotCondition.Wounded;
-        if (next > _pilot)
+        if (severe)
         {
-            _pilot = next;
+            ApplyPilotDamage(1.0, 0.0, PilotTraumaFlags.None, painShock: 1.0);
+            return;
+        }
+
+        if (_pilot == PilotCondition.Ok)
+        {
+            _pilot = PilotCondition.Wounded;
+            _pilotHealth = DeterministicMath.Min(_pilotHealth, 0.55);
+            _pilotPainShock = DeterministicMath.Max(_pilotPainShock, 0.35);
+            RaiseEvent(AirframeDamageEventFlags.PilotWounded);
+            _lastSyncedPilotByte = PackPilotWireByte();
             _revision++;
         }
     }
@@ -840,6 +849,21 @@ public sealed partial class AirframeDamageState
         double overstressFraction,
         ReadOnlySpan<byte> partNibbles16,
         ReadOnlySpan<byte> engineFluidBytes4,
+        EquipmentFailureFlags equipmentFailures = EquipmentFailureFlags.None) =>
+        ApplyWireState(
+            detachedMask, jammedMask, freeMask, burningMask, (byte)pilot,
+            overstressFraction, partNibbles16, engineFluidBytes4, equipmentFailures);
+
+    /// <summary>Applies authoritative wire masks, packed pilot-health byte, and 4-bit part integrities.</summary>
+    public void ApplyWireState(
+        uint detachedMask,
+        uint jammedMask,
+        uint freeMask,
+        uint burningMask,
+        byte pilotWireByte,
+        double overstressFraction,
+        ReadOnlySpan<byte> partNibbles16,
+        ReadOnlySpan<byte> engineFluidBytes4,
         EquipmentFailureFlags equipmentFailures = EquipmentFailureFlags.None)
     {
         _detachedMask = detachedMask;
@@ -847,7 +871,7 @@ public sealed partial class AirframeDamageState
         _freeMask = freeMask;
         _burningMask = burningMask;
         _equipmentFailures = equipmentFailures;
-        _pilot = pilot;
+        ApplyPilotWireByte(pilotWireByte);
         _overstressFraction = DeterministicMath.Clamp(overstressFraction, 0.0, 1.0);
 
         for (int i = 0; i < 16 && i < partNibbles16.Length; i++)

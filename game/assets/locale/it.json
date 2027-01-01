@@ -473,6 +473,8 @@
     "hud.banner.mission_complete": "MISSIONE COMPLETATA  {0} — R PER RIVOLARE",
     "hud.banner.shot_down_resetting": "ABBATTUTO — RIPRISTINO",
     "hud.banner.shot_down_respawning": "ABBATTUTO — rientro in volo",
+    "hud.banner.pilot_killed_resetting": "PILOTA UCCISO — RIPRISTINO",
+    "hud.banner.pilot_killed_respawning": "PILOTA UCCISO — rientro in volo",
     "hud.banner.bombers_down": "BOMBARDIERI ABBATTUTI",
     "hud.banner.all_bandits_down": "TUTTI I BANDITI ABBATTUTI",
     "hud.alert.flameout": "SPEGNIMENTO",

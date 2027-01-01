@@ -38,6 +38,7 @@ public sealed partial class AirframeDamageState
     private AmmoPropellantType _ammoPropellantType = AmmoPropellantType.Nitrocellulose;
     private bool _deltaDrevesina;
     private bool _hasFabricSkin;
+    private bool _isWw1Era;
     private double _ambientPressureKpa = AirframeFireModel.SeaLevelPressureKpa;
     private double _ambientTempC = DefaultAmbientTempC;
     private bool _fireThermalStateDirty;
@@ -202,7 +203,8 @@ public sealed partial class AirframeDamageState
         _hasUllageInerting = definition.HasUllageInerting;
         _ammoPropellantType = definition.AmmoPropellantType;
         _deltaDrevesina = definition.DeltaDrevesina;
-        _hasFabricSkin = definition.StructuralArchetype == StructuralArchetype.GeodeticFabric;
+        _isWw1Era = definition.Era == AircraftEra.Ww1;
+        _hasFabricSkin = definition.StructuralArchetype == StructuralArchetype.GeodeticFabric || _isWw1Era;
 
         double fuseHalfY = AirframePartHierarchy.ResolveFuselageHalfWidthY(layout);
         EngineDefinition[] engines = definition.EngineUnits;
@@ -851,15 +853,17 @@ public sealed partial class AirframeDamageState
         int sideSign = host == AirframePartId.WingInnerL ? -1 : (host == AirframePartId.WingInnerR ? 1 : 0);
         double psiSlip = AirframeFireModel.ComputeSideslipPlumeFactor(betaRad, sideSign);
 
-        double qFw = 18.5 * fireIntensity * (0.85 + 0.15 * phiO2) * psiSlip * fanMult;
+        double qFw = (_isWw1Era ? 29.5 : 18.5) * fireIntensity * (0.85 + 0.15 * phiO2) * psiSlip * fanMult;
         _firewallTempC[e] = DeterministicMath.Clamp(
             _firewallTempC[e] + (qFw - 0.022 * (_firewallTempC[e] - _ambientTempC)) * dt,
             -70.0, 950.0);
 
-        if (_firewallTempC[e] > 320.0 && _firewallIntegrity[e] > 0.0)
+        double fwThresholdC = _isWw1Era ? 200.0 : 320.0;
+        if (_firewallTempC[e] > fwThresholdC && _firewallIntegrity[e] > 0.0)
         {
-            double degRate = 0.0135
-                * DeterministicMath.Clamp((_firewallTempC[e] - 320.0) / 380.0, 0.15, 1.5)
+            double fwRateMult = _isWw1Era ? 5.0 : 1.0;
+            double degRate = 0.0135 * fwRateMult
+                * DeterministicMath.Clamp((_firewallTempC[e] - fwThresholdC) / 380.0, 0.15, 1.5)
                 * (0.5 + 0.5 * fireIntensity);
             double nextFw = DeterministicMath.Max(0.0, _firewallIntegrity[e] - degRate * dt);
             _firewallIntegrity[e] = nextFw;
@@ -1004,10 +1008,12 @@ public sealed partial class AirframeDamageState
         }
         if (_cockpitTempC >= 110.0)
         {
+            _pilotTrauma |= PilotTraumaFlags.Thermal;
             DamagePilot(severe: false);
         }
         if (_cockpitTempC >= 195.0)
         {
+            _pilotTrauma |= PilotTraumaFlags.Thermal;
             DamagePilot(severe: true);
         }
     }

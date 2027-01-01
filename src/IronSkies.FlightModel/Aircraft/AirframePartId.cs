@@ -58,6 +58,26 @@ public enum PilotCondition : byte
     Killed = 2,
 }
 
+/// <summary>Graded pilot health status driving flight degradation, bleeding, AI RTB, and HUD cues.</summary>
+public enum PilotHealthStatus : byte
+{
+    Healthy = 0,
+    Wounded = 1,
+    SeverelyWounded = 2,
+    Incapacitated = 3,
+}
+
+/// <summary>Anatomical trauma channels affecting stick force, bleeding, and vision impairment.</summary>
+[Flags]
+public enum PilotTraumaFlags : byte
+{
+    None = 0,
+    Limb = 1 << 0,
+    Torso = 1 << 1,
+    Head = 1 << 2,
+    Thermal = 1 << 3,
+}
+
 /// <summary>Spatially routed per-axis control linkage run (Spec 0157).</summary>
 public enum ControlRunAxis : byte
 {
@@ -118,6 +138,8 @@ public enum AirframeDamageEventFlags : uint
     FireExtinguishedByAgent = 1u << 14,
     FirewallBreached = 1u << 15,
     AmmoCookOff = 1u << 16,
+    PilotWounded = 1u << 17,
+    PilotKilled = 1u << 18,
 }
 
 /// <summary>

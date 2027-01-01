@@ -143,7 +143,7 @@ public sealed partial class AirframeDamageState
     }
 
     private bool ControlsAndStructureAreIntact =>
-        _pilot == PilotCondition.Ok
+        PilotIsIntact
         && _engineControlsStuckMask == 0
         && _wingFatigue[0] == 0.0 && _wingFatigue[1] == 0.0
         && _sparThermalStrengthFactor[0] == 1.0 && _sparThermalStrengthFactor[1] == 1.0
