@@ -55,10 +55,16 @@ public sealed partial class AircraftVisual : Node3D
         ShowcasePropBlurAircraft.Contains(aircraftId);
 
     // Per-aircraft opt-in for the exterior seated pilot mesh (LOD0 + LOD1, dropped at LOD2,
-    // hidden in cockpit view). Leaves all other aircraft unchanged.
+    // hidden in cockpit view). All other 34 shipped aircraft carry embedded exterior pilots.
     private static readonly HashSet<string> ShowcasePilotAircraft = new(StringComparer.Ordinal)
     {
-        "spitfire-mk9",
+        "a6m2", "albatros-dva",
+        "bf109-f2", "bf109-g6", "bf109-k4",
+        "fokker-dr1", "fw190-a8", "fw190-d9",
+        "he177", "hs129", "il4", "ju87d",
+        "me262-a1a", "nieuport-17", "po2",
+        "sopwith-camel", "sopwith-triplane", "spitfire-mk9",
+        "tu2", "wellington-bx",
     };
 
     public static bool UsesShowcasePilot(string aircraftId) =>

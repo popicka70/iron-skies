@@ -618,14 +618,13 @@ def build_exterior_hardware(oil_intake: bpy.types.Object, nav_objs: list[bpy.typ
 
 
 def build_exterior_cockpit_legacy(mats: dict[str, bpy.types.Material], col: bpy.types.Collection) -> bpy.types.Object:
-    """Exterior-only RLM 66 cabin floor + pilot & observer figures (hidden in hero cockpit view)."""
+    """Exterior-only RLM 66 cabin floor and panel (hidden in hero cockpit view).
+
+    The sculpted Luftwaffe pilot and observer ship in ``he177_pilot.glb`` (see ``build_fleet_pilots.py``).
+    """
     parts = [
         box("LegacyCabinFloor", (0.0, 6.20, -0.78), (1.28, 2.30, 0.06), col, mats["cockpit_dark"]),
         box("LegacyPanel", (-0.32, 6.82, 0.05), (0.62, 0.08, 0.45), col, mats["cockpit_dark"]),
-        cylinder("LegacyPilotTorso", (-0.34, 6.08, -0.10), 0.18, 0.48, col, mats["pilot_suit"], axis=(0, 0, 1), vertices=12),
-        cylinder("LegacyPilotHead", (-0.34, 6.10, 0.30), 0.12, 0.22, col, mats["pilot_helmet"], axis=(0, 0, 1), vertices=12),
-        cylinder("LegacyObsTorso", (+0.34, 6.32, -0.14), 0.17, 0.45, col, mats["pilot_suit"], axis=(0, 0, 1), vertices=12),
-        cylinder("LegacyObsHead", (+0.34, 6.35, 0.24), 0.115, 0.20, col, mats["pilot_helmet"], axis=(0, 0, 1), vertices=12),
     ]
     for p in parts:
         ensure_box_uvs(p)
