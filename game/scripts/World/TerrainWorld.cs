@@ -256,6 +256,7 @@ public sealed partial class TerrainWorld : Node3D
         _map = map;
         _textureDirectory = textureDirectory.TrimEnd('/');
         _patchManager = patchManager;
+        _waterMaskBound.Clear();
         _waterMask = waterMask;
         _legacyFar = legacyFar;
         string[] args = OS.GetCmdlineUserArgs();
@@ -272,6 +273,7 @@ public sealed partial class TerrainWorld : Node3D
         if (map is CarvedTerrain carved && carved.Waterways is { } waterways)
         {
             _profiledTerrain = carved;
+            _waterMaskBound.Clear();
             _inlandMask = waterways.CreateInlandMask();
             _waterwayData = waterways;
             _waterways = new WaterwayStreamer { Name = "Waterways", Globe = Globe };

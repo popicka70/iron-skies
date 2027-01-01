@@ -706,28 +706,42 @@ public sealed partial class TerrainWorld : Node3D
         material.SetShaderParameter(ParamRainRippleTime, 0.0f);
     }
 
-    private void ApplyWaterMask(ShaderMaterial material, bool isSea = false)
+    private readonly HashSet<ShaderMaterial> _waterMaskBound = new();
+
+    private void ApplyWaterMask(ShaderMaterial material, bool isSea = false, bool rectsOnly = false)
     {
+        bool bindTextures = !rectsOnly || !_waterMaskBound.Contains(material);
         if (_inlandMask is { } inland)
         {
             Vector4 rect = inland.Rect;
             rect.X -= (float)(_renderOrigin?.East ?? 0);
             rect.Y += (float)(_renderOrigin?.North ?? 0);
-            material.SetShaderParameter("inland_tex", inland.Texture);
+            if (bindTextures)
+            {
+                material.SetShaderParameter("inland_tex", inland.Texture);
+                material.SetShaderParameter("inland_enabled", true);
+            }
             material.SetShaderParameter("inland_rect", rect);
-            material.SetShaderParameter("inland_enabled", true);
         }
 
         Texture2D? tex = isSea ? (_seaMaskTexture ?? _waterMaskTexture) : _waterMaskTexture;
         if (_waterMask is null || tex is null)
         {
-            material.SetShaderParameter("mask_enabled", 0.0f);
+            if (bindTextures)
+            {
+                material.SetShaderParameter("mask_enabled", 0.0f);
+                _waterMaskBound.Add(material);
+            }
             return;
         }
 
-        material.SetShaderParameter("mask_tex", tex);
+        if (bindTextures)
+        {
+            material.SetShaderParameter("mask_tex", tex);
+            material.SetShaderParameter("mask_enabled", 1.0f);
+            _waterMaskBound.Add(material);
+        }
         material.SetShaderParameter("mask_rect", WaterMaskLoader.Rect(_waterMask, _renderOrigin));
-        material.SetShaderParameter("mask_enabled", 1.0f);
     }
 
     /// <summary>
@@ -757,10 +771,10 @@ public sealed partial class TerrainWorld : Node3D
         ApplyCanopyEastRect(_lowlandMaterial);
         SetTerrainParameter("forest_page_origin",
             new Vector2((float)origin.East, (float)-origin.North));
-        ApplyWaterMask(_material);
-        ApplyWaterMask(_lowlandMaterial);
+        ApplyWaterMask(_material, rectsOnly: true);
+        ApplyWaterMask(_lowlandMaterial, rectsOnly: true);
         if (_seaNode?.MaterialOverride is ShaderMaterial seaMaterial)
-            ApplyWaterMask(seaMaterial, isSea: true);
+            ApplyWaterMask(seaMaterial, isSea: true, rectsOnly: true);
         if (_seaMaterial is not null)
         {
             ApplyWaterOrtho(_seaMaterial);
