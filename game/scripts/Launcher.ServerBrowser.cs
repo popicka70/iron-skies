@@ -654,7 +654,7 @@ public sealed partial class Launcher : Control
             return;
         }
 
-        if (mode == ServerModeResult.GlobeSolomons && !TheatreCatalog.SupportsGlobe(TheatreCatalog.SolomonsId))
+        if (mode == ServerModeResult.GlobeSolomons && !TheatreCatalog.IsInstalled(TheatreCatalog.SolomonsId))
         {
             ShowJoinStatus(LocalizationService.Tr("single.disabled.globe_not_installed"));
             return;

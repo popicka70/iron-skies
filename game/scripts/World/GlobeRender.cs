@@ -88,6 +88,19 @@ internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
             p.Height - Datum.Undulation(p.Latitude, p.Longitude, renderEdge: true));
     }
 
+    internal bool TryGridAt(Geodetic p, out Vec3 grid)
+    {
+        if (!TryProject(p, out Utm u))
+        {
+            grid = default;
+            return false;
+        }
+
+        grid = new(u.East - sourceOrigin.Easting, u.North - sourceOrigin.Northing,
+            p.Height - Datum.Undulation(p.Latitude, p.Longitude, renderEdge: true));
+        return true;
+    }
+
     internal Vector3 Position(Vec3 grid) =>
         SimBridge.ToGodot(_frame.ToLocal(SurfaceAt(grid.X, grid.Y).ToEcef(new Vec3(0, 0, grid.Z))));
 

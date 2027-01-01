@@ -137,7 +137,10 @@ public sealed partial class MultiplayerMain : Node3D
         double northM = det.Position.Y;
         if (det.IsEcef && _renderOrigin.Globe is { } globe)
         {
-            Vec3 grid = globe.GridAt(GlobeGeodesy.FromEcef(det.Position));
+            if (!globe.TryGridAt(GlobeGeodesy.FromEcef(det.Position), out Vec3 grid))
+            {
+                return;
+            }
             eastM = grid.X;
             northM = grid.Y;
         }
@@ -154,20 +157,65 @@ public sealed partial class MultiplayerMain : Node3D
         _entityDestructionFx?.SetQualityPreset(preset);
     }
 
+    private void DetachExplosionsAndDestructionForWorldRebuild()
+    {
+        if (_detonationFx is not null && GodotObject.IsInstanceValid(_detonationFx))
+        {
+            if (_cachedEpicenterHandler is not null)
+            {
+                _detonationFx.EpicenterRecorded -= _cachedEpicenterHandler;
+            }
+            _detonationFx.SetVolumetricCloudBuffer(null, false);
+        }
+        if (_targetDestructionAnimator is not null && GodotObject.IsInstanceValid(_targetDestructionAnimator))
+        {
+            _targetDestructionAnimator.SetVolumetricCloudBuffer(null, false);
+        }
+        if (_entityDestructionFx is not null && GodotObject.IsInstanceValid(_entityDestructionFx))
+        {
+            _entityDestructionFx.SetVolumetricCloudBuffer(null, false);
+        }
+        if (_mpAaaAudio is not null && GodotObject.IsInstanceValid(_mpAaaAudio))
+        {
+            _mpAaaAudio.GetParent()?.RemoveChild(_mpAaaAudio);
+            _mpAaaAudio.Free();
+        }
+        _shockwaveRefraction?.ClearWaves();
+        _targetDestructionAnimator = null;
+        _entityDestructionFx = null;
+        _mpFlakBurstPoolFx = null;
+        _mpAaaBallisticVisuals = null;
+        _mpAaaSearchlightFx = null;
+        _mpAaaAudio = null;
+        _mpStrategicFacilityKit = null;
+        _mpStrategicPlumeRenderer = null;
+        _hasCachedExplosionsAtmo = false;
+        _hadVolumetricCloudBindingsLastFrame = false;
+        _hadActiveBlastLightsLastFrame = false;
+    }
+
     private void DisposeExplosionsAndDestructionOnExit()
     {
-        if (_detonationFx is not null && _cachedEpicenterHandler is not null)
+        if (_detonationFx is not null && GodotObject.IsInstanceValid(_detonationFx))
         {
-            _detonationFx.EpicenterRecorded -= _cachedEpicenterHandler;
+            if (_cachedEpicenterHandler is not null)
+            {
+                _detonationFx.EpicenterRecorded -= _cachedEpicenterHandler;
+            }
+            _detonationFx.SetVolumetricCloudBuffer(null, false);
         }
         if (_clientDestructionSync is not null && _cachedNetDetonationHandler is not null)
         {
             _clientDestructionSync.DetonationReceived -= _cachedNetDetonationHandler;
         }
-
-        _detonationFx?.SetVolumetricCloudBuffer(null, false);
-        _targetDestructionAnimator?.SetVolumetricCloudBuffer(null, false);
-        _entityDestructionFx?.SetVolumetricCloudBuffer(null, false);
+        if (_targetDestructionAnimator is not null && GodotObject.IsInstanceValid(_targetDestructionAnimator))
+        {
+            _targetDestructionAnimator.SetVolumetricCloudBuffer(null, false);
+        }
+        if (_entityDestructionFx is not null && GodotObject.IsInstanceValid(_entityDestructionFx))
+        {
+            _entityDestructionFx.SetVolumetricCloudBuffer(null, false);
+        }
         _shockwaveRefraction?.DisposeGpuResources();
     }
 

@@ -18,6 +18,7 @@ namespace IronSkies.Game.Net;
 public sealed partial class NetworkServer
 {
     internal string ActiveTheatreId { get; set; } = TheatreCatalog.EuropeId;
+    internal bool StructuresEnabled { get; init; } = true;
 
     private string? ActiveTheatreCrs =>
         TheatreCatalog.IsGlobeNativeTheatre(ActiveTheatreId)
@@ -288,8 +289,10 @@ public sealed partial class NetworkServer
         _aiGlobeNav = new GlobeNavigation(terrain.Meta.Origin);
         _map = newSharedGround.Surface;
 
-        bool enableStructures = _structureObstacles is not null;
-        _obstacles = StructureObstacleBootstrap.Build(terrain, enableStructures, terrainSource: terrain);
+        bool enableStructures = StructuresEnabled && !TheatreCatalog.IsGlobeNativeTheatre(targetTheatre);
+        _obstacles = enableStructures
+            ? StructureObstacleBootstrap.Build(terrain, enabled: true, terrainSource: terrain)
+            : NoObstacles.Instance;
         _structureObstacles = _obstacles as StructureObstacleField;
         if (_structureObstacles is not null)
         {

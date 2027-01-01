@@ -88,6 +88,34 @@ public sealed partial class MultiplayerMain : Node3D
         ResetOnlineTrafficAirVisuals();
     }
 
+    private void DisposeOnlineTrafficRenderersForTheatreSwitch()
+    {
+        if (_mpOnlineRoadRenderer is not null && GodotObject.IsInstanceValid(_mpOnlineRoadRenderer))
+        {
+            _mpOnlineRoadRenderer.GetParent()?.RemoveChild(_mpOnlineRoadRenderer);
+            _mpOnlineRoadRenderer.Free();
+        }
+        if (_mpOnlineTrainRenderer is not null && GodotObject.IsInstanceValid(_mpOnlineTrainRenderer))
+        {
+            _mpOnlineTrainRenderer.GetParent()?.RemoveChild(_mpOnlineTrainRenderer);
+            _mpOnlineTrainRenderer.Free();
+        }
+        if (_mpOnlineVesselRenderer is not null && GodotObject.IsInstanceValid(_mpOnlineVesselRenderer))
+        {
+            _mpOnlineVesselRenderer.GetParent()?.RemoveChild(_mpOnlineVesselRenderer);
+            _mpOnlineVesselRenderer.Free();
+        }
+        _mpOnlineRoadRenderer = null;
+        _mpOnlineTrainRenderer = null;
+        _mpOnlineVesselRenderer = null;
+        _mpOnlineRoadSim = null;
+        _mpOnlineTrainSim = null;
+        _mpOnlineVesselList.Clear();
+        _mpVessels.Clear();
+        _mpVesselLastPos.Clear();
+        _mpOnlineRenderersInitialized = false;
+    }
+
     private void OnOnlineTrafficSpawnBatch(ReadOnlySpan<EntitySpawnEntry> entries)
     {
         EnsureOnlineTrafficPoolInitialized();

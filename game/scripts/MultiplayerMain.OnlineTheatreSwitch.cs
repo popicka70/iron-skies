@@ -33,6 +33,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void ResetBlitzClientStateOnOperationChange()
     {
+        _blitzPausedInReadyRoom = false;
         _blitzAutoDeploySentForOp = string.Empty;
         _blitzAutoRespawnBannerRemainingS = 0.0;
         _blitzArrivalToastRemainingS = 0.0;
@@ -75,6 +76,11 @@ public sealed partial class MultiplayerMain : Node3D
         {
             _readyRoomPanel?.Close();
             _onlineDebriefOverlay?.HideOverlay();
+            if (_inGameMenu is { IsOpen: true })
+            {
+                _inGameMenu.Close();
+            }
+            _hudDirty = true;
         }
 
         _client.SendSelectCoalition(coalition);
@@ -250,25 +256,34 @@ public sealed partial class MultiplayerMain : Node3D
     /// Hot-switches the multiplayer client's active globe theatre when the server's
     /// <see cref="OnlineBriefingPacket"/> targets another theatre (e.g., <c>europe-1944</c> &lt;-&gt;
     /// <c>solomons-1942</c>), rebuilding terrain, airfields, collision ground, and world visuals cleanly.
+    /// Returns <c>false</c> if the target theatre pack is not installed on this client.
     /// </summary>
-    private void EnsureClientTheatreForBriefing(OnlineBriefingPacket briefing)
+    private bool EnsureClientTheatreForBriefing(OnlineBriefingPacket briefing)
     {
-        if (!_globe || _serverMode) return;
-        string targetTheatre = TheatreCatalog.Resolve(briefing.EffectiveTheatreId);
-        if (string.Equals(targetTheatre, _activeTheatreId, StringComparison.OrdinalIgnoreCase))
+        if (!_globe || _serverMode) return true;
+        string requestedTheatre = string.IsNullOrWhiteSpace(briefing.EffectiveTheatreId)
+            ? TheatreCatalog.EuropeId
+            : briefing.EffectiveTheatreId.Trim();
+        if (string.Equals(requestedTheatre, _activeTheatreId, StringComparison.OrdinalIgnoreCase))
         {
-            return;
+            return true;
         }
 
-        GeodeticTerrain.Catalog? catalog = GeodeticTerrain.Catalog.Load(targetTheatre);
-        if (!TheatreCatalog.SupportsGlobe(targetTheatre) || catalog is null)
+        bool installed = TheatreCatalog.IsInstalled(requestedTheatre);
+        GeodeticTerrain.Catalog? catalog = installed ? GeodeticTerrain.Catalog.Load(requestedTheatre) : null;
+        if (!installed || !TheatreCatalog.SupportsGlobe(requestedTheatre) || catalog is null)
         {
-            GD.PushError($"[online-client] Cannot switch to theatre '{targetTheatre}': geodetic pack not installed.");
-            return;
+            GD.PushError($"[online-client] Cannot switch to theatre '{requestedTheatre}': geodetic pack not installed.");
+            _client?.Disconnect();
+            OnAuthenticationFailed(LocalizationService.Tr("single.disabled.globe_not_installed"));
+            return false;
         }
 
+        string targetTheatre = TheatreCatalog.Resolve(requestedTheatre);
         string prevTheatre = _activeTheatreId;
         ClearLocalFlightForOperationSwitch();
+        ClearRemotesAndWrecksForTheatreSwitch();
+        ResetClientLivingWorldForTheatreSwitch();
 
         _activeTheatreId = targetTheatre;
         _cachedBriefingCatalogDate = string.Empty;
@@ -278,12 +293,22 @@ public sealed partial class MultiplayerMain : Node3D
             catalog, targetTheatre, out _geographicCollision, out _terrainDirectory, out _terrainOsmPath);
         _renderOrigin.Globe = new GlobeRender(_map.Meta.Origin, showHorizon: false);
         _patchManager = _map as MountainPatchManager;
-        _riverData = TheatreCatalog.IsGlobeNativeTheatre(targetTheatre)
+        bool isGlobeNative = TheatreCatalog.IsGlobeNativeTheatre(targetTheatre);
+        _riverData = isGlobeNative
             ? new RiverData()
             : RiverData.Load("res://assets/water/europe-rivers.json", _terrainOsmPath, _map);
         if (_riverData.Lines.Count > 0 || _riverData.Waterways is not null)
         {
             _map = new CarvedTerrain(_map, new RiverCarver(_riverData));
+        }
+
+        if (_aircraftWeather is not null)
+        {
+            var prevEffects = _aircraftWeather.Effects;
+            _aircraftWeather = new AircraftWeather(() => _weatherSessionSeed, _map.Meta.Origin)
+            {
+                Effects = prevEffects,
+            };
         }
 
         MissionDate? opDate = MissionDate.TryParse(briefing.MissionDate, out MissionDate parsedDate)
@@ -299,7 +324,7 @@ public sealed partial class MultiplayerMain : Node3D
         RiverData? collisionRivers = _geographicCollision is { } collision
             ? (collision.HalfExtent == _map.HalfExtent
                 ? _riverData
-                : (TheatreCatalog.IsGlobeNativeTheatre(targetTheatre)
+                : (isGlobeNative
                     ? new RiverData()
                     : RiverData.Load("res://assets/water/europe-rivers.json", _terrainOsmPath, collision)))
             : null;
@@ -308,8 +333,14 @@ public sealed partial class MultiplayerMain : Node3D
             : null;
         _ground = _clientGlobeGround?.Surface
             ?? new AirfieldSurface(CarvedTerrain.GroundSurface(_map, _waterMask), resolvedAirfields);
-        _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"), terrainSource: _map);
+        _obstacles = isGlobeNative
+            ? NoObstacles.Instance
+            : StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"), terrainSource: _map);
         _structureObstacles = _obstacles as StructureObstacleField;
+        if (_structureObstacles is not null && _clientDestructionState is not null)
+        {
+            _structureObstacles.DamageReader = _clientDestructionState;
+        }
         ConfigureMpClientObstacleCache();
 
         if (!_headlessClient)
@@ -318,22 +349,51 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         GD.Print($"[online-client] theatre_switched from={prevTheatre} to={targetTheatre} op={briefing.OperationId}");
+        return true;
     }
 
     private void RebuildClientVisualWorldForTheatreSwitch(AirfieldPlacementSpec[] resolvedAirfields)
     {
         if (_worldRoot is null) return;
 
-        // Release old theatre world nodes cleanly before building the new theatre's terrain/water/airfields.
+        // 1. Cleanly detach GPU bindings, handlers, and non-_worldRoot renderers before freeing old nodes.
+        if (_terrain is not null && GodotObject.IsInstanceValid(_terrain))
+        {
+            _terrain.SetVolumetricCloudBuffer(null, false);
+        }
+        if (_damHydrologyRenderer is not null && GodotObject.IsInstanceValid(_damHydrologyRenderer))
+        {
+            _damHydrologyRenderer.SetVolumetricCloudBuffer(null, false);
+        }
+        if (_alpineOutcrops is not null && GodotObject.IsInstanceValid(_alpineOutcrops))
+        {
+            _alpineOutcrops.DisposeResources();
+        }
+        DetachExplosionsAndDestructionForWorldRebuild();
+        DisposeOnlineTrafficRenderersForTheatreSwitch();
+
+        // 2. Release old theatre world nodes synchronously (already detached from tree) so
+        // no orphaned QueueFree zombies linger across CompactMpHeapForFlight GC sweeps.
         foreach (Node child in _worldRoot.GetChildren())
         {
             _worldRoot.RemoveChild(child);
-            child.QueueFree();
+            child.Free();
         }
+        _terrain = null!;
+        _structures = null;
+        _detonationFx = null;
+        _structureDamageFx = null;
+        _damHydrologyRenderer = null;
+        _osm = null!;
         _airfields = null;
         _clouds = null;
+        _groundClutter = null;
+        _alpineOutcrops = null;
+        _combat = null!;
 
         bool isGlobeNative = TheatreCatalog.IsGlobeNativeTheatre(_map.Meta.Id);
+        SkyAtmosphereState atmosphere = SkyAtmosphereModel.Current;
+
         _terrain = new TerrainWorld
         {
             Globe = _renderOrigin.Globe,
@@ -343,6 +403,24 @@ public sealed partial class MultiplayerMain : Node3D
         };
         _terrain.Build(_map, _terrainDirectory, _patchManager, _waterMask);
         _terrain.SetRenderOrigin(_renderOrigin);
+        if (_sun is not null)
+        {
+            _terrain.SetSkyAndSun(
+                _sun.GlobalTransform.Basis.Z.Normalized(),
+                SkyAtmosphereApplier.ToColor(atmosphere.SunDiscColor),
+                atmosphere.DirectionalLightEnergy,
+                SkyAtmosphereApplier.ToColor(atmosphere.SkyTopColor),
+                SkyAtmosphereApplier.ToColor(atmosphere.SkyHorizonColor),
+                SkyAtmosphereApplier.ToColor(atmosphere.SkySolarHorizonColor),
+                SkyAtmosphereApplier.ToColor(atmosphere.SkyAntiSolarHorizonColor),
+                SkyAtmosphereApplier.ToColor(atmosphere.FogLightColor),
+                atmosphere.LowSunFactor * (1.0f - atmosphere.NightFactor),
+                _environment.FogSkyAffect);
+        }
+        if (_weatherPreset is not null)
+        {
+            _terrain.SetWind(_weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
+        }
         _worldRoot.AddChild(_terrain);
 
         _structures = new StructureStreamer
@@ -354,6 +432,14 @@ public sealed partial class MultiplayerMain : Node3D
         if (!HasFlag("--no-structures") && !isGlobeNative)
         {
             _structures.Build(_map);
+        }
+        if (_clientDestructionState is not null)
+        {
+            _structures.SetDestructionState(_clientDestructionState);
+        }
+        if (_clientDestructionSync is not null)
+        {
+            _structures.SetDestructionSync(_clientDestructionSync);
         }
         _worldRoot.AddChild(_structures);
 
@@ -367,6 +453,14 @@ public sealed partial class MultiplayerMain : Node3D
         _detonationFx.SetRenderOrigin(_renderOrigin);
         _detonationFx.SetQualityPreset(GameSettings.GraphicsQuality);
         _detonationFx.ConfigureClassifier(_map, _waterMask, null, _ground as AirfieldSurface, _weatherPreset?.Name);
+        if (_weatherPreset is not null)
+        {
+            _detonationFx.SetWind(_weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
+        }
+
+        // Rebuilds _targetDestructionAnimator, _entityDestructionFx, AAA presentation & audio,
+        // and strategic targets / plumes on the new theatre's GlobeRender.
+        BuildExplosionsAndDestructionSystems();
 
         _structureDamageFx = new StructureDamageFx
         {
@@ -377,6 +471,15 @@ public sealed partial class MultiplayerMain : Node3D
         _worldRoot.AddChild(_structureDamageFx);
         _structureDamageFx.SetMap(_map);
         _structureDamageFx.SetRenderOrigin(_renderOrigin);
+        if (_clientDestructionState is not null && _clientDestructionSync is not null)
+        {
+            _structureDamageFx.Bind(
+                _structures, _clientDestructionState, _clientDestructionSync, _map, _renderOrigin);
+        }
+        if (_weatherPreset is not null)
+        {
+            _structureDamageFx.SetWind(_weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
+        }
 
         _damHydrologyRenderer = new DamReservoirAndFloodRenderer
         {
@@ -384,6 +487,15 @@ public sealed partial class MultiplayerMain : Node3D
             Globe = _renderOrigin.Globe,
         };
         _worldRoot.AddChild(_damHydrologyRenderer);
+        if (_clientDestructionState is not null)
+        {
+            _damHydrologyRenderer.Initialize(_structures.CollectLoadedDams(), _map, _clientDestructionState);
+            if (_map is CarvedTerrain carvedTerrain)
+            {
+                carvedTerrain.DynamicWaterSampler = _damHydrologyRenderer.TryGetWaterSurface;
+                carvedTerrain.DynamicWaterUpperBound = _damHydrologyRenderer.UpperBoundWaterHeightAt;
+            }
+        }
 
         _osm = new OsmDetail
         {
@@ -397,6 +509,20 @@ public sealed partial class MultiplayerMain : Node3D
 
         BuildGlobeAirfieldStreamer(Airfield.LoadProfileLibrary(), resolvedAirfields);
 
+        if (!HasFlag("--no-clouds") && _volumetricClouds is null)
+        {
+            _clouds = new Cloudscape();
+            _clouds.Build(
+                clouds: 180,
+                tint: SkyAtmosphereApplier.ToColor(atmosphere.CloudTint, 0.90f),
+                atmosphere: atmosphere,
+                sunDirection: _sun?.GlobalTransform.Basis.Z.Normalized(),
+                globe: _renderOrigin.Globe,
+                weather: _weatherPreset,
+                origin: _map.Meta.Origin);
+            _worldRoot.AddChild(_clouds);
+        }
+
         var rivers = new RiverNetwork { Globe = _renderOrigin.Globe };
         _worldRoot.AddChild(rivers);
         rivers.Build(_map, _riverData, _terrain.WaterMaterial);
@@ -407,6 +533,8 @@ public sealed partial class MultiplayerMain : Node3D
             _map as CarvedTerrain, _structures, forests: null, _renderOrigin.Globe,
             enabled: !HasFlag("--no-clutter"),
             gradedGround: _ground);
+        _groundClutter.SetWindParams(
+            _weatherPreset?.SurfaceWindSpeedMs ?? 0.0, _weatherPreset?.SurfaceWindDirectionDeg ?? 0.0);
         _groundClutter.SetLighting(_sunElevationDeg);
         _worldRoot.AddChild(_groundClutter);
 
@@ -426,6 +554,8 @@ public sealed partial class MultiplayerMain : Node3D
         _worldRoot.AddChild(_combat);
         _combat.TopLevel = true;
         _combat.GlobalTransform = Transform3D.Identity;
+
+        _volumetricClouds?.RequestHistoryReset();
 
         _weatherVisual = new WeatherVisualController(
             _environment, _sun, _terrain, null, _clouds,
@@ -453,5 +583,44 @@ public sealed partial class MultiplayerMain : Node3D
             sampleProvider: () => _weatherVisual?.LatestSample);
         ApplyGraphicsQuality();
         RefreshOnlineKneeboardCatalog();
+    }
+
+    private void ClearRemotesAndWrecksForTheatreSwitch()
+    {
+        foreach (RemotePlayer remote in _remotes.Values)
+        {
+            if (remote.PendingVisual is { } pending && GodotObject.IsInstanceValid(pending))
+            {
+                pending.Free();
+                remote.PendingVisual = null;
+            }
+            if (remote.Visual is { } vis && GodotObject.IsInstanceValid(vis))
+            {
+                vis.GetParent()?.RemoveChild(vis);
+                vis.Free();
+            }
+        }
+        _remotes.Clear();
+        foreach (DamageTarget target in _remoteTargets.Values)
+        {
+            target.Health = 0.0;
+            _localSim?.RemoveTarget(target);
+        }
+        _remoteTargets.Clear();
+        for (int i = _wrecks.Count - 1; i >= 0; i--)
+        {
+            RemoveWreckAt(i);
+        }
+    }
+
+    private bool SyncRemoteInActiveGlobe(IronSkies.FlightModel.Math.Vec3 position, AircraftVisual visual)
+    {
+        if (_renderOrigin.Globe is { } globe && !globe.TryGridAt(GlobeGeodesy.FromEcef(position), out _))
+        {
+            visual.Visible = false;
+            return false;
+        }
+        visual.Visible = true;
+        return true;
     }
 }

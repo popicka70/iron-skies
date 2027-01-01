@@ -94,6 +94,17 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
+        if (TheatreCatalog.IsGlobeNativeTheatre(_activeTheatreId))
+        {
+            _mpActiveFacilities = Array.Empty<StrategicFacilitySpec>();
+            _mpFacilityOrigins = Array.Empty<Vec3>();
+            _mpFacilityCompGroundZ = Array.Empty<double[]>();
+            _mpFacilityIndexById.Clear();
+            _mpStratKitSyncAccumSec = 1.0;
+            _mpStratPlumesDirty = true;
+            return;
+        }
+
         var active = new List<StrategicFacilitySpec>(32);
         _mpStrategicCatalogs.StrategicFacilities.GetActiveFacilities(date, active);
         active.RemoveAll(fac => !GlobeGeodesy.IsWithinProjection(fac.Latitude, fac.Longitude));
@@ -222,9 +233,10 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         Vec3 localPos = evt.Position;
-        if (evt.IsEcef && _renderOrigin.Globe is { } globe)
+        if (evt.IsEcef && _renderOrigin.Globe is { } globe
+            && !globe.TryGridAt(GlobeGeodesy.FromEcef(evt.Position), out localPos))
         {
-            localPos = globe.GridAt(GlobeGeodesy.FromEcef(evt.Position));
+            return;
         }
 
         _mpStrategicFacilityKit?.NotifyStrategicCascade(
