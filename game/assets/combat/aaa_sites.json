@@ -21,7 +21,6 @@
         { "equipmentId": "gl-mk2", "offsetEastM": 40.0, "offsetNorthM": 20.0, "headingDeg": 120.0, "revetment": true },
         { "equipmentId": "kerrison-predictor", "offsetEastM": 65.0, "offsetNorthM": -15.0, "headingDeg": 120.0, "revetment": true },
         { "equipmentId": "qf-3-7in", "offsetEastM": 110.0, "offsetNorthM": 45.0, "headingDeg": 120.0, "revetment": true },
-        { "equipmentId": "qf-3-7in", "offsetEastM": 150.0, "offsetNorthM": 15.0, "headingDeg": 120.0, "revetment": true },
         { "equipmentId": "bofors-40mm", "offsetEastM": 25.0, "offsetNorthM": -65.0, "headingDeg": 90.0, "revetment": true },
         { "equipmentId": "barrage-balloon", "offsetEastM": 210.0, "offsetNorthM": -130.0, "headingDeg": 270.0, "revetment": false }
       ]
@@ -43,8 +42,6 @@
         { "equipmentId": "scr-584", "offsetEastM": -40.0, "offsetNorthM": 30.0, "headingDeg": 90.0, "revetment": true },
         { "equipmentId": "kerrison-predictor", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 90.0, "revetment": true },
         { "equipmentId": "qf-3-7in", "offsetEastM": 55.0, "offsetNorthM": 35.0, "headingDeg": 90.0, "revetment": true },
-        { "equipmentId": "qf-3-7in", "offsetEastM": 55.0, "offsetNorthM": -35.0, "headingDeg": 90.0, "revetment": true },
-        { "equipmentId": "90mm-m1", "offsetEastM": -55.0, "offsetNorthM": -40.0, "headingDeg": 90.0, "revetment": true },
         { "equipmentId": "bofors-40mm", "offsetEastM": 95.0, "offsetNorthM": 0.0, "headingDeg": 90.0, "revetment": true },
         { "equipmentId": "oerlikon-20mm", "offsetEastM": -95.0, "offsetNorthM": 20.0, "headingDeg": 0.0, "revetment": true },
         { "equipmentId": "barrage-balloon", "offsetEastM": 160.0, "offsetNorthM": 120.0, "headingDeg": 240.0, "revetment": false }
@@ -69,8 +66,7 @@
         { "equipmentId": "flakscheinwerfer-150", "offsetEastM": -60.0, "offsetNorthM": -95.0, "headingDeg": 300.0, "revetment": true },
         { "equipmentId": "flak-105-39", "offsetEastM": 60.0, "offsetNorthM": 40.0, "headingDeg": 315.0, "revetment": true },
         { "equipmentId": "flak-88-36", "offsetEastM": 90.0, "offsetNorthM": -25.0, "headingDeg": 315.0, "revetment": true },
-        { "equipmentId": "flakvierling-20mm", "offsetEastM": -35.0, "offsetNorthM": 85.0, "headingDeg": 315.0, "revetment": true },
-        { "equipmentId": "flak-37mm", "offsetEastM": 130.0, "offsetNorthM": -60.0, "headingDeg": 300.0, "revetment": true }
+        { "equipmentId": "flakvierling-20mm", "offsetEastM": -35.0, "offsetNorthM": 85.0, "headingDeg": 315.0, "revetment": true }
       ]
     },
     {
@@ -89,9 +85,7 @@
         { "equipmentId": "wurzburg", "offsetEastM": -140.0, "offsetNorthM": 60.0, "headingDeg": 0.0, "revetment": true },
         { "equipmentId": "kommandogeraet-40", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 0.0, "revetment": true },
         { "equipmentId": "flak-88-36", "offsetEastM": 55.0, "offsetNorthM": 55.0, "headingDeg": 0.0, "revetment": true },
-        { "equipmentId": "flak-88-36", "offsetEastM": -55.0, "offsetNorthM": -55.0, "headingDeg": 0.0, "revetment": true },
-        { "equipmentId": "flak-38-20mm", "offsetEastM": 115.0, "offsetNorthM": -25.0, "headingDeg": 90.0, "revetment": true },
-        { "equipmentId": "flakvierling-20mm", "offsetEastM": -115.0, "offsetNorthM": -40.0, "headingDeg": 270.0, "revetment": true }
+        { "equipmentId": "flak-38-20mm", "offsetEastM": 115.0, "offsetNorthM": -25.0, "headingDeg": 90.0, "revetment": true }
       ]
     },
     {
@@ -109,7 +103,6 @@
       "units": [
         { "equipmentId": "wurzburg-riese", "offsetEastM": -130.0, "offsetNorthM": 90.0, "headingDeg": 340.0, "revetment": true },
         { "equipmentId": "flakscheinwerfer-150", "offsetEastM": 140.0, "offsetNorthM": 80.0, "headingDeg": 340.0, "revetment": true },
-        { "equipmentId": "flak-105-39", "offsetEastM": 45.0, "offsetNorthM": 30.0, "headingDeg": 0.0, "revetment": true },
         { "equipmentId": "flak-88-36", "offsetEastM": -45.0, "offsetNorthM": -25.0, "headingDeg": 0.0, "revetment": true },
         { "equipmentId": "flak-37mm", "offsetEastM": 90.0, "offsetNorthM": -50.0, "headingDeg": 0.0, "revetment": true }
       ]
@@ -130,7 +123,6 @@
         { "equipmentId": "wurzburg", "offsetEastM": -100.0, "offsetNorthM": 110.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "kommandogeraet-40", "offsetEastM": 20.0, "offsetNorthM": 40.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "flak-88-36", "offsetEastM": 65.0, "offsetNorthM": 0.0, "headingDeg": 270.0, "revetment": true },
-        { "equipmentId": "flak-88-36", "offsetEastM": -65.0, "offsetNorthM": -25.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "flakvierling-20mm", "offsetEastM": 15.0, "offsetNorthM": -65.0, "headingDeg": 225.0, "revetment": true }
       ]
     },
@@ -152,7 +144,6 @@
         { "equipmentId": "kommandogeraet-40", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "flakscheinwerfer-150", "offsetEastM": -110.0, "offsetNorthM": -120.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "flak-128-40", "offsetEastM": 75.0, "offsetNorthM": 55.0, "headingDeg": 270.0, "revetment": true },
-        { "equipmentId": "flak-105-39", "offsetEastM": 75.0, "offsetNorthM": -55.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "flak-88-36", "offsetEastM": -75.0, "offsetNorthM": 50.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "flakvierling-20mm", "offsetEastM": 140.0, "offsetNorthM": 0.0, "headingDeg": 270.0, "revetment": true }
       ]
@@ -173,7 +164,6 @@
         { "equipmentId": "wurzburg-riese", "offsetEastM": -145.0, "offsetNorthM": 80.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "kommandogeraet-40", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "flakscheinwerfer-150", "offsetEastM": 135.0, "offsetNorthM": -95.0, "headingDeg": 270.0, "revetment": true },
-        { "equipmentId": "flak-105-39", "offsetEastM": 60.0, "offsetNorthM": 45.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "flak-88-36", "offsetEastM": -65.0, "offsetNorthM": -45.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "flak-37mm", "offsetEastM": 95.0, "offsetNorthM": 10.0, "headingDeg": 270.0, "revetment": true }
       ]
@@ -193,8 +183,7 @@
       "units": [
         { "equipmentId": "kommandogeraet-40", "offsetEastM": -40.0, "offsetNorthM": 75.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "flak-88-36", "offsetEastM": 90.0, "offsetNorthM": 60.0, "headingDeg": 270.0, "revetment": true },
-        { "equipmentId": "flak-38-20mm", "offsetEastM": -90.0, "offsetNorthM": -45.0, "headingDeg": 0.0, "revetment": true },
-        { "equipmentId": "flakvierling-20mm", "offsetEastM": 110.0, "offsetNorthM": -35.0, "headingDeg": 0.0, "revetment": true }
+        { "equipmentId": "flak-38-20mm", "offsetEastM": -90.0, "offsetNorthM": -45.0, "headingDeg": 0.0, "revetment": true }
       ]
     },
     {
@@ -210,7 +199,6 @@
       "sectorId": "ruhr-dams",
       "pairedFacilityId": 0,
       "units": [
-        { "equipmentId": "flak-38-20mm", "offsetEastM": -65.0, "offsetNorthM": 55.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "flak-37mm", "offsetEastM": 70.0, "offsetNorthM": -45.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "flakscheinwerfer-150", "offsetEastM": 10.0, "offsetNorthM": 120.0, "headingDeg": 270.0, "revetment": true }
       ]
@@ -230,7 +218,6 @@
       "units": [
         { "equipmentId": "wurzburg-riese", "offsetEastM": -150.0, "offsetNorthM": 90.0, "headingDeg": 300.0, "revetment": true },
         { "equipmentId": "flak-128-40", "offsetEastM": 85.0, "offsetNorthM": 65.0, "headingDeg": 300.0, "revetment": true },
-        { "equipmentId": "flak-88-36", "offsetEastM": -85.0, "offsetNorthM": -55.0, "headingDeg": 300.0, "revetment": true },
         { "equipmentId": "flakvierling-20mm", "offsetEastM": 120.0, "offsetNorthM": -45.0, "headingDeg": 300.0, "revetment": true }
       ]
     },
@@ -250,7 +237,6 @@
         { "equipmentId": "scr-584", "offsetEastM": -90.0, "offsetNorthM": 20.0, "headingDeg": 135.0, "revetment": true },
         { "equipmentId": "90mm-m1", "offsetEastM": 45.0, "offsetNorthM": 30.0, "headingDeg": 135.0, "revetment": true },
         { "equipmentId": "bofors-40mm", "offsetEastM": -35.0, "offsetNorthM": -45.0, "headingDeg": 135.0, "revetment": true },
-        { "equipmentId": "m45-quadmount", "offsetEastM": 85.0, "offsetNorthM": -35.0, "headingDeg": 180.0, "revetment": true },
         { "equipmentId": "barrage-balloon", "offsetEastM": 140.0, "offsetNorthM": 110.0, "headingDeg": 180.0, "revetment": false }
       ]
     },
@@ -271,9 +257,7 @@
         { "equipmentId": "gl-mk2", "offsetEastM": -55.0, "offsetNorthM": 35.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "kerrison-predictor", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "qf-3-7in", "offsetEastM": 60.0, "offsetNorthM": 40.0, "headingDeg": 270.0, "revetment": true },
-        { "equipmentId": "qf-3-7in", "offsetEastM": 60.0, "offsetNorthM": -40.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "bofors-40mm", "offsetEastM": 115.0, "offsetNorthM": 15.0, "headingDeg": 270.0, "revetment": true },
-        { "equipmentId": "bofors-40mm", "offsetEastM": -95.0, "offsetNorthM": -55.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "oerlikon-20mm", "offsetEastM": 20.0, "offsetNorthM": -85.0, "headingDeg": 270.0, "revetment": true }
       ]
     },
@@ -294,9 +278,7 @@
         { "equipmentId": "wurzburg", "offsetEastM": -95.0, "offsetNorthM": 45.0, "headingDeg": 90.0, "revetment": true },
         { "equipmentId": "kommandogeraet-40", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 90.0, "revetment": true },
         { "equipmentId": "flak-88-36", "offsetEastM": 65.0, "offsetNorthM": 45.0, "headingDeg": 90.0, "revetment": true },
-        { "equipmentId": "flak-88-36", "offsetEastM": 65.0, "offsetNorthM": -45.0, "headingDeg": 90.0, "revetment": true },
-        { "equipmentId": "flak-37mm", "offsetEastM": 120.0, "offsetNorthM": 0.0, "headingDeg": 90.0, "revetment": true },
-        { "equipmentId": "flakvierling-20mm", "offsetEastM": -70.0, "offsetNorthM": -65.0, "headingDeg": 90.0, "revetment": true }
+        { "equipmentId": "flak-37mm", "offsetEastM": 120.0, "offsetNorthM": 0.0, "headingDeg": 90.0, "revetment": true }
       ]
     },
     {
@@ -316,9 +298,7 @@
         { "equipmentId": "son-2", "offsetEastM": -65.0, "offsetNorthM": 40.0, "headingDeg": 180.0, "revetment": true },
         { "equipmentId": "puazo-3", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 180.0, "revetment": true },
         { "equipmentId": "85mm-52k", "offsetEastM": 65.0, "offsetNorthM": 35.0, "headingDeg": 180.0, "revetment": true },
-        { "equipmentId": "85mm-52k", "offsetEastM": -55.0, "offsetNorthM": -45.0, "headingDeg": 180.0, "revetment": true },
         { "equipmentId": "37mm-61k", "offsetEastM": 110.0, "offsetNorthM": -25.0, "headingDeg": 180.0, "revetment": true },
-        { "equipmentId": "37mm-61k", "offsetEastM": -115.0, "offsetNorthM": -20.0, "headingDeg": 180.0, "revetment": true },
         { "equipmentId": "25mm-72k", "offsetEastM": 25.0, "offsetNorthM": -80.0, "headingDeg": 180.0, "revetment": true },
         { "equipmentId": "dshk-12-7mm", "offsetEastM": -30.0, "offsetNorthM": 80.0, "headingDeg": 180.0, "revetment": true }
       ]
@@ -340,9 +320,7 @@
         { "equipmentId": "wurzburg-riese", "offsetEastM": -110.0, "offsetNorthM": 55.0, "headingDeg": 0.0, "revetment": true },
         { "equipmentId": "kommandogeraet-40", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 0.0, "revetment": true },
         { "equipmentId": "flak-88-36", "offsetEastM": 65.0, "offsetNorthM": 50.0, "headingDeg": 0.0, "revetment": true },
-        { "equipmentId": "flak-88-36", "offsetEastM": -65.0, "offsetNorthM": -50.0, "headingDeg": 0.0, "revetment": true },
-        { "equipmentId": "flak-37mm", "offsetEastM": 115.0, "offsetNorthM": -20.0, "headingDeg": 0.0, "revetment": true },
-        { "equipmentId": "flakvierling-20mm", "offsetEastM": -95.0, "offsetNorthM": -60.0, "headingDeg": 0.0, "revetment": true }
+        { "equipmentId": "flak-37mm", "offsetEastM": 115.0, "offsetNorthM": -20.0, "headingDeg": 0.0, "revetment": true }
       ]
     },
     {
@@ -362,9 +340,7 @@
         { "equipmentId": "scr-584", "offsetEastM": -70.0, "offsetNorthM": 30.0, "headingDeg": 110.0, "revetment": true },
         { "equipmentId": "kerrison-predictor", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 110.0, "revetment": true },
         { "equipmentId": "90mm-m1", "offsetEastM": 60.0, "offsetNorthM": 40.0, "headingDeg": 110.0, "revetment": true },
-        { "equipmentId": "90mm-m1", "offsetEastM": 60.0, "offsetNorthM": -40.0, "headingDeg": 110.0, "revetment": true },
-        { "equipmentId": "bofors-40mm", "offsetEastM": 110.0, "offsetNorthM": 0.0, "headingDeg": 110.0, "revetment": true },
-        { "equipmentId": "m45-quadmount", "offsetEastM": -85.0, "offsetNorthM": -55.0, "headingDeg": 110.0, "revetment": true }
+        { "equipmentId": "bofors-40mm", "offsetEastM": 110.0, "offsetNorthM": 0.0, "headingDeg": 110.0, "revetment": true }
       ]
     },
     {
@@ -383,10 +359,8 @@
         { "equipmentId": "freya", "offsetEastM": -230.0, "offsetNorthM": 115.0, "headingDeg": 270.0, "revetment": false },
         { "equipmentId": "wurzburg-riese", "offsetEastM": -115.0, "offsetNorthM": 60.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "kommandogeraet-40", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 270.0, "revetment": true },
-        { "equipmentId": "flak-105-39", "offsetEastM": 65.0, "offsetNorthM": 45.0, "headingDeg": 270.0, "revetment": true },
         { "equipmentId": "flak-88-36", "offsetEastM": -65.0, "offsetNorthM": -45.0, "headingDeg": 270.0, "revetment": true },
-        { "equipmentId": "flak-37mm", "offsetEastM": 120.0, "offsetNorthM": -25.0, "headingDeg": 270.0, "revetment": true },
-        { "equipmentId": "flakvierling-20mm", "offsetEastM": -90.0, "offsetNorthM": -65.0, "headingDeg": 270.0, "revetment": true }
+        { "equipmentId": "flak-37mm", "offsetEastM": 120.0, "offsetNorthM": -25.0, "headingDeg": 270.0, "revetment": true }
       ]
     },
     {
@@ -406,9 +380,7 @@
         { "equipmentId": "scr-584", "offsetEastM": -65.0, "offsetNorthM": 30.0, "headingDeg": 90.0, "revetment": true },
         { "equipmentId": "kerrison-predictor", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 90.0, "revetment": true },
         { "equipmentId": "90mm-m1", "offsetEastM": 60.0, "offsetNorthM": 40.0, "headingDeg": 90.0, "revetment": true },
-        { "equipmentId": "90mm-m1", "offsetEastM": 60.0, "offsetNorthM": -40.0, "headingDeg": 90.0, "revetment": true },
-        { "equipmentId": "bofors-40mm", "offsetEastM": 115.0, "offsetNorthM": 0.0, "headingDeg": 90.0, "revetment": true },
-        { "equipmentId": "m45-quadmount", "offsetEastM": -85.0, "offsetNorthM": -50.0, "headingDeg": 90.0, "revetment": true }
+        { "equipmentId": "bofors-40mm", "offsetEastM": 115.0, "offsetNorthM": 0.0, "headingDeg": 90.0, "revetment": true }
       ]
     }
   ]

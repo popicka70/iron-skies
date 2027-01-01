@@ -167,7 +167,8 @@ public static class AaaLightGunnerModel
         ref int fireCount,
         bool enforceDeckArc = false,
         double deckArcCenterAzRad = 0.0,
-        double deckArcHalfRad = DeterministicMath.Pi)
+        double deckArcHalfRad = DeterministicMath.Pi,
+        double fireTempoScale = 1.0)
     {
         if (dt <= 0.0 || !double.IsFinite(dt))
         {
@@ -555,7 +556,8 @@ public static class AaaLightGunnerModel
             return;
         }
 
-        if (gunner.ReloadRemainingSec > 0.0 || gunner.OverheatCooldownSec > 0.0 || !turret.LaidToleranceMet)
+        double clampedTempo = double.IsFinite(fireTempoScale) ? DeterministicMath.Clamp(fireTempoScale, 0.0, 2.0) : 1.0;
+        if (clampedTempo <= 0.0 || gunner.ReloadRemainingSec > 0.0 || gunner.OverheatCooldownSec > 0.0 || !turret.LaidToleranceMet)
         {
             gunner.BurstActive = false;
             gunner.WalkInSec = DeterministicMath.Max(0.0, gunner.WalkInSec - dt * 0.25);
@@ -571,12 +573,14 @@ public static class AaaLightGunnerModel
             {
                 double bMin = spec.BurstMinSec > 0.2 ? spec.BurstMinSec : 1.1;
                 double bMax = spec.BurstMaxSec >= bMin ? spec.BurstMaxSec : bMin + 0.9;
-                gunner.BurstTimerSec = DeterministicMath.Lerp(bMin, bMax, rng.NextDouble());
+                double burstScale = clampedTempo < 1.0 ? DeterministicMath.Sqrt(clampedTempo) : 1.0;
+                gunner.BurstTimerSec = DeterministicMath.Max(0.30, DeterministicMath.Lerp(bMin, bMax, rng.NextDouble()) * burstScale);
             }
             else
             {
-                // Brief pause (0.5..1.1 s) to observe tracer curve before next burst.
-                gunner.BurstTimerSec = 0.50 + 0.60 * rng.NextDouble();
+                // Brief pause (0.5..1.1 s at 1.0 tempo) to observe tracer curve before next burst.
+                double pauseScale = clampedTempo < 1.0 ? (1.0 / DeterministicMath.Max(0.15, clampedTempo)) : 1.0;
+                gunner.BurstTimerSec = (0.50 + 0.60 * rng.NextDouble()) * pauseScale;
                 gunner.RoundAccum = 0.0;
             }
         }

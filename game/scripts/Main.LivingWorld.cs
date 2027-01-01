@@ -272,7 +272,9 @@ public partial class Main : Node3D
                 date,
                 ringSites,
                 ringPositions,
-                maxGeneratedSites: 128);
+                maxGeneratedSites: 64,
+                gunDensityScale: 0.50,
+                includeTier3: false);
             for (int r = 0; r < ringSites.Count; r++)
             {
                 Vec3 rp = ringPositions[r];
@@ -302,7 +304,10 @@ public partial class Main : Node3D
         }
         _aaaRenderScratch = new AaaSiteUnitRenderItem[System.Math.Min(totalUnits, AaaSiteRenderer.MaxUnitsPerBatch)];
         catalogs.Aaa.PrewarmAllBallisticsTables();
-        _aaaModel = new AaaBatteryModel(_aaaActiveSites, _aaaSiteOrigins, catalogs.Aaa, missionDate: date);
+        _aaaModel = new AaaBatteryModel(_aaaActiveSites, _aaaSiteOrigins, catalogs.Aaa, missionDate: date)
+        {
+            FireTempoScale = 0.62,
+        };
     }
 
     private void BuildLivingWorldStrategicFacilities(

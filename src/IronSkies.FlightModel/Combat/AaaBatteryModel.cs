@@ -321,6 +321,18 @@ public sealed partial class AaaBatteryModel
     }
 
     public MissionDate MissionDate { get; set; }
+
+    /// <summary>
+    /// Sustained AAA firing cadence scale (<c>1.0</c> = full historical battery tempo;
+    /// <c>&lt; 1.0</c> lengthens heavy-gun reload intervals and light-gun observation pauses
+    /// while preserving authentic shell ballistics; <c>0.0</c> holds all fire while keeping
+    /// sensors/radars active for GCI; Spec 0185).
+    /// </summary>
+    public double FireTempoScale { get; set; } = 1.0;
+
+    internal double EffectiveFireTempoScale =>
+        double.IsFinite(FireTempoScale) ? DeterministicMath.Clamp(FireTempoScale, 0.0, 2.0) : 1.0;
+
     public int SiteCount => _sites.Length;
     public int TotalUnitCount => _units.Length;
     public int FireEventCount => _fireEventCount;
@@ -361,7 +373,8 @@ public sealed partial class AaaBatteryModel
             _projectiles,
             ref _rng,
             _fireEvents,
-            ref _fireEventCount);
+            ref _fireEventCount,
+            EffectiveFireTempoScale);
     }
 
     /// <summary>Inspects one airborne shell slot without allocations (used by visuals and tests).</summary>

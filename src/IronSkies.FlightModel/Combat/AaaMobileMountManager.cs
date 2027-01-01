@@ -107,7 +107,8 @@ public sealed class AaaMobileMountManager
         AaaProjectilePool pool,
         ref DeterministicRandom rng,
         Span<AaaFireRecord> fireOut,
-        ref int fireCount)
+        ref int fireCount,
+        double fireTempoScale = 1.0)
     {
         if (!double.IsFinite(dt) || dt <= 0.0)
         {
@@ -306,7 +307,7 @@ public sealed class AaaMobileMountManager
             {
                 StepMobileHeavyMount(
                     ref slot, dt, targets, sunElevationDeg, cloudSight, surfaceWindEnu,
-                    terrainLos, missionDate, pool, ref rng, fireOut, ref fireCount);
+                    terrainLos, missionDate, pool, ref rng, fireOut, ref fireCount, fireTempoScale);
             }
             else
             {
@@ -355,7 +356,8 @@ public sealed class AaaMobileMountManager
                     ref fireCount,
                     slot.EnforceDeckArc,
                     slot.DeckArcCenterAzRad,
-                    slot.DeckArcHalfRad);
+                    slot.DeckArcHalfRad,
+                    fireTempoScale);
             }
         }
 
@@ -374,7 +376,8 @@ public sealed class AaaMobileMountManager
         AaaProjectilePool pool,
         ref DeterministicRandom rng,
         Span<AaaFireRecord> fireOut,
-        ref int fireCount)
+        ref int fireCount,
+        double fireTempoScale = 1.0)
     {
         if (slot.HeavyCooldownSec > 0.0)
         {
@@ -449,7 +452,8 @@ public sealed class AaaMobileMountManager
 
         AaaTurretKinematics.StepSlew(ref slot.Turret, sol.AzimuthRad, sol.ElevationRad, slot.Spec, 1.0, dt);
 
-        if (slot.Gunner.AcquisitionRemainingSec > 0.0 || !slot.Turret.LaidToleranceMet || slot.HeavyCooldownSec > 0.0)
+        double clampedTempo = double.IsFinite(fireTempoScale) ? DeterministicMath.Clamp(fireTempoScale, 0.0, 2.0) : 1.0;
+        if (clampedTempo <= 0.0 || slot.Gunner.AcquisitionRemainingSec > 0.0 || !slot.Turret.LaidToleranceMet || slot.HeavyCooldownSec > 0.0)
         {
             return;
         }
@@ -488,7 +492,8 @@ public sealed class AaaMobileMountManager
             vtWorks,
             seed);
 
-        slot.HeavyCooldownSec = 60.0 / DeterministicMath.Max(1.0, slot.Spec.FireRateRpm);
+        slot.HeavyCooldownSec = (60.0 / DeterministicMath.Max(1.0, slot.Spec.FireRateRpm))
+            / DeterministicMath.Max(0.10, clampedTempo);
         if (fireCount < fireOut.Length)
         {
             byte calCode = AaaFireRecord.EncodeCaliberCode(slot.Spec.CaliberMm);

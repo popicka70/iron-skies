@@ -37,17 +37,31 @@ public static class AaaAirfieldRingGenerator
         List<AaaSiteSpec> outputSites,
         List<Vec3>? outputPositionsLocal = null,
         double exclusionRadiusM = CuratedSiteExclusionRadiusM,
-        int maxGeneratedSites = 256)
+        int maxGeneratedSites = 256,
+        double gunDensityScale = 1.0,
+        bool includeTier3 = true)
     {
         ArgumentNullException.ThrowIfNull(aaaCatalog);
         ArgumentNullException.ThrowIfNull(outputSites);
 
+        if (!double.IsFinite(gunDensityScale) || gunDensityScale <= 0.0 || maxGeneratedSites <= 0)
+        {
+            return 0;
+        }
+
+        double clampedDensity = DeterministicMath.Clamp(gunDensityScale, 0.0, 2.0);
         double exclR2 = exclusionRadiusM * exclusionRadiusM;
         int generated = 0;
 
         for (int i = 0; i < airfields.Length && generated < maxGeneratedSites; i++)
         {
             ref readonly AirfieldPlacementSpec af = ref airfields[i];
+            int tier = af.Tier is >= 1 and <= 3 ? af.Tier : 2;
+            if (!includeTier3 && tier >= 3)
+            {
+                continue;
+            }
+
             if (IsNearCuratedSite(af.CenterEast, af.CenterNorth, af.Latitude, af.Longitude, curatedSites, curatedSitePositionsLocal, exclR2, exclusionRadiusM))
             {
                 continue;
@@ -57,14 +71,18 @@ public static class AaaAirfieldRingGenerator
             ulong seed = HashAirfieldSeed(af.Id, date);
             var rng = new DeterministicRandom(seed);
 
-            int tier = af.Tier is >= 1 and <= 3 ? af.Tier : 2;
             int gunCount = tier switch
             {
                 1 => 3 + (int)(rng.NextUInt64() & 1UL), // 3..4 light/medium guns
                 2 => 2 + (int)(rng.NextUInt64() % 3UL), // 2..4 light/medium guns
                 _ => 1 + (int)(rng.NextUInt64() & 1UL), // 1..2 light guns
             };
-            bool addSearchlight = tier == 1 || (tier == 2 && (rng.NextUInt64() & 1UL) == 0UL);
+            if (clampedDensity != 1.0)
+            {
+                gunCount = (int)DeterministicMath.Floor(gunCount * clampedDensity + 0.5);
+                if (gunCount < 1) gunCount = 1;
+            }
+            bool addSearchlight = tier == 1 || (tier == 2 && clampedDensity > 0.65 && (rng.NextUInt64() & 1UL) == 0UL);
             string? searchlightId = ResolveSearchlightId(faction, aaaCatalog);
             if (searchlightId is null)
             {
