@@ -163,6 +163,7 @@ public sealed partial class AircraftSimulator
                 Rudder = 0.0,
                 Throttle = 0.0,
                 Fire = false,
+                FireRockets = false,
                 Release = false,
                 Jettison = false,
                 BlipSwitch = false,

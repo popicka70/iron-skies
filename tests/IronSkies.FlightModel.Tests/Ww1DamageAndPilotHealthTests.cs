@@ -452,6 +452,65 @@ public sealed class Ww1DamageAndPilotHealthTests
         // External camera strictly disables overlay.
         PilotGVisionModel.PilotGVisionSample extSample = vision.Step(1.0, 1.0 / 60.0, inCockpit: false, pilotWounded: true, pilotHealth01: 0.0);
         Assert.False(extSample.Active);
+
+        // Respawn reset immediately clears incapacitation fadeout without blackout carryover.
+        for (int i = 0; i < 120; i++)
+        {
+            vision.Step(1.0, 1.0 / 60.0, inCockpit: true, pilotWounded: true, pilotHealth01: 0.0);
+        }
+        vision.Reset();
+        PilotGVisionModel.PilotGVisionSample respawnedSample = vision.Step(1.0, 1.0 / 60.0, inCockpit: true, pilotWounded: false, pilotHealth01: 1.0);
+        Assert.False(respawnedSample.Active);
+        Assert.Equal(0.0f, respawnedSample.Blackout);
+    }
+
+    [Fact]
+    public void KilledPilot_CannotLaunchRocketsOrReleaseStores_EvenOnBleedOutTick()
+    {
+        AircraftDefinition spit = Load("spitfire-mk9");
+        IReadOnlyDictionary<string, StoreDefinition> storeCat = StoreLoader
+            .LoadFromDirectory(Path.Combine(FindRepoRoot(), "game", "assets", "stores"))
+            .ToDictionary(s => s.Id, StringComparer.Ordinal);
+        var rocketLoadout = new LoadoutDefinition
+        {
+            Name = "test-rockets",
+            ReleaseMode = ReleaseMode.Pairs,
+            Stations = new[]
+            {
+                new StoreStation { StoreId = "rs-82", Count = 1, PositionBody = new Vec3(0.1, -2.0, 0.5) },
+                new StoreStation { StoreId = "rs-82", Count = 1, PositionBody = new Vec3(0.1, 2.0, 0.5) },
+            },
+        };
+
+        // Sanity: live pilot launches rockets with FireRockets=true.
+        var aliveSim = new AircraftSimulator(
+            spit, AircraftState.CreateAirborne(spit, 1500.0, 110.0),
+            loadout: rocketLoadout, storeCatalogue: storeCat);
+        aliveSim.Step(new Controls(Throttle: 0.8, GearDown: 0.0, FireRockets: true), Dt);
+        Assert.Equal(0, aliveSim.Stores.RemainingStores);
+
+        // Pilot already killed: FireRockets, Release, Jettison, and Fire are all suppressed.
+        var deadSim = new AircraftSimulator(
+            spit, AircraftState.CreateAirborne(spit, 1500.0, 110.0),
+            loadout: rocketLoadout, storeCatalogue: storeCat);
+        deadSim.AirframeDamage.DamagePilot(severe: true);
+        int ammoBefore = deadSim.Weapons.TotalAmmo;
+        for (int i = 0; i < 10; i++)
+        {
+            deadSim.Step(new Controls(Throttle: 1.0, GearDown: 0.0, Fire: true, FireRockets: true, Release: true, Jettison: true), Dt);
+        }
+        Assert.Equal(2, deadSim.Stores.RemainingStores);
+        Assert.Equal(ammoBefore, deadSim.Weapons.TotalAmmo);
+
+        // Pilot dies mid-step via bleeding on the exact tick FireRockets=true is pressed -> 0 rockets launched.
+        var bleedOutSim = new AircraftSimulator(
+            spit, AircraftState.CreateAirborne(spit, 1500.0, 110.0),
+            loadout: rocketLoadout, storeCatalogue: storeCat);
+        bleedOutSim.AirframeDamage.ApplyPilotDamage(0.9999, bleedRatePerSec: 0.05, PilotTraumaFlags.Torso, painShock: 0.9);
+        Assert.False(bleedOutSim.AirframeDamage.IsPilotKilled);
+        bleedOutSim.Step(new Controls(Throttle: 1.0, GearDown: 0.0, Fire: true, FireRockets: true, Release: true), Dt);
+        Assert.True(bleedOutSim.AirframeDamage.IsPilotKilled);
+        Assert.Equal(2, bleedOutSim.Stores.RemainingStores);
     }
 
     // ---- 5. AI pilots share pilot health: wounded disengages, killed goes hands-off ----------
