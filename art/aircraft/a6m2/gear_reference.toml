@@ -1,0 +1,58 @@
+aircraft = "a6m2"
+
+[main]
+retracts = true
+motion = "inward"
+well = "wing"
+legs_per_side = 1
+wheels_per_side = 1
+wheel_twist_deg = 0.0
+stowed = "flush"
+track_m = 3.50
+tyre_diameter_m = 0.600
+tyre_width_m = 0.175
+actuator = "hydraulic"
+brace = "scissor"
+doors_on_leg = true
+doors_on_airframe = true
+airframe_doors_closed_when_down = false
+
+[third]
+kind = "tail"
+retracts = true
+motion = "forward"
+stowed = "flush"
+tyre_diameter_m = 0.240
+tyre_width_m = 0.075
+wheelbase_m = 6.00
+doors = true
+
+[confidence]
+motion = "high"
+wheel_twist_deg = "high"
+stowed = "high"
+track_m = "high"
+tyre_diameter_m = "high"
+tyre_width_m = "high"
+actuator = "high"
+brace = "high"
+doors_on_leg = "high"
+doors_on_airframe = "high"
+airframe_doors_closed_when_down = "high"
+"third.retracts" = "high"
+"third.motion" = "high"
+"third.stowed" = "high"
+"third.tyre_diameter_m" = "high"
+"third.tyre_width_m" = "high"
+"third.wheelbase_m" = "high"
+"third.doors" = "high"
+
+[[source]]
+id = "S1"
+title = "U.S. Navy Technical Air Intelligence Center (TAIC) / NACA Akutan Zero engineering reports (1942-43, Public Domain)"
+url = "https://en.wikipedia.org/wiki/Mitsubishi_A6M_Zero"
+
+[[source]]
+id = "S2"
+title = "U.S. War Dept. FM 30-30 / ONI 208-J Japanese Aircraft Identification (1942-44, Public Domain)"
+url = "https://en.wikipedia.org/wiki/Mitsubishi_A6M_Zero"

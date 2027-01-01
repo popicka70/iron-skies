@@ -23,9 +23,11 @@ axis Z = 0.000 m, exact 12.000 m span x 9.060 m length):
 - Builds Nakajima Sakae 12 twin-row radial detail, 2x synchronized 7.7 mm Type 97
   cowling blast troughs, 2x protruding wing-mounted 20 mm Type 99 Model 1 cannon
   barrels, lower-cowl collector exhausts, port wingtip pitot, dorsal aerial mast,
-  carrier arresting tailhook, Aotake wheel-well recesses, and articulated main &
-  tail undercarriage (`GearMainL/R`, `GearOleoL/R`, `GearWheelL/R`, `GearDoorsL/R`,
-  `GearTail`, `GearWheelTail`).
+  carrier arresting tailhook, Aotake wheel-well recesses, and Stage 1 placeholder
+  undercarriage (`GearMainL/R`, `GearOleoL/R`, `GearWheelL/R`, `GearDoorL/R`,
+  `GearTail`, `GearWheelTail`). The shipped undercarriage, wheel wells, leg doors,
+  and independently belly-hinged `GearInnerDoorL/R` / `GearTailDoorL/R` are owned
+  by Stage 2 `art/aircraft/a6m2/gear.toml` + `tools/blender/build_gear.py` (Spec 0136).
 - Packs unified 4K `UVMap`, bakes world pos/nrm/tag + Cycles AO, synthesizes 100%
   original Protected ADR-0015 December 1941 IJN Akagi `AI-101` J3 Ameiro PBR skin,
   and exports `game/assets/aircraft/a6m2/model/a6m2_lod0.glb` + `art/aircraft/a6m2/a6m2.blend`.
@@ -555,7 +557,10 @@ def build_main_gear_pair(leg_d: bpy.types.Object, leg_g: bpy.types.Object,
         hub_obj = cylinder(f"GearWheel{side}_hub", (wh_x_ctr, wh_y_ctr, wh_z_ctr), 0.145, 0.125, col, axis=(1, 0, 0), vertices=20)
         set_smooth_shading(hub_obj)
 
-        # Contoured outer strut fairing door hugging the outside of the oleo leg + lower spats
+        # Contoured outer strut fairing door hugging the outside of the oleo leg + lower spats.
+        # Do NOT attach inboard belly doors to GearMainL/R — swinging them around the wing trunnion
+        # projects floating plates above the wing beside the cockpit. Stage 2 `art/aircraft/a6m2/gear.toml`
+        # + `tools/blender/build_gear.py` builds the shipped airframe-hinged GearInnerDoorL/R (Spec 0136).
         outer_door = box(
             f"GearOuterDoor{side}",
             (wh_x_ctr + sgn * 0.088, wh_y_ctr - 0.01, -0.86),
@@ -568,14 +573,7 @@ def build_main_gear_pair(leg_d: bpy.types.Object, leg_g: bpy.types.Object,
             (0.020, 0.42, 0.34),
             col,
         )
-        # Inner belly wheel-well door hanging nearly vertical beside the wheel bay
-        inner_door = box(
-            f"GearInnerDoor{side}",
-            (sgn * 0.62, wh_y_ctr, -0.68),
-            (0.022, 0.56, 0.38),
-            col,
-        )
-        door_obj = join_objects([outer_door, wheel_spat, inner_door], f"GearDoor{side}", col)
+        door_obj = join_objects([outer_door, wheel_spat], f"GearDoor{side}", col)
 
         # Metallic Aotake wheel-well recess inside lower wing
         well_obj = box(f"GearWell_{side}", (sgn * 1.18, wh_y_ctr, -0.43), (1.06, 0.58, 0.04), col, mats["wheel_well"])

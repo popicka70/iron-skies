@@ -1,0 +1,116 @@
+# Mitsubishi A6M2 Model 21 Zero ("Zeke"): inward-retracting wide-track main gear (3.50 m track, 600 x 175 mm tyres)
+# and forward-retracting steerable tailwheel (240 x 75 mm tyre). Spec 0136 / ADR-0065.
+base = "d314655662cdbc689d407bded7a6908421722f2647fc0a9e2d70e6e03efbe64a"
+base_size = 4661981
+close_skin = true
+remove = ["ExteriorGearBay_wheel_well"]
+
+[materials]
+chrome = [0.80, 0.82, 0.84]
+wheel_well = [0.18, 0.48, 0.54]
+wheel_well_rib = [0.24, 0.56, 0.62]
+door_inner = [0.18, 0.48, 0.54]
+
+# Strip the donor's recessed circular wheel-well dome and strut channel strictly below upper wing skin (z <= -0.34).
+[[clean]]
+object = "ExteriorStatic"
+box = [0.26, 2.16, 0.26, 0.80, -0.47, -0.34]
+
+[[clean]]
+object = "FuselageCenter"
+box = [0.26, 0.65, 0.26, 0.735, -0.47, -0.33]
+
+[[clean]]
+object = "FuselageFront"
+box = [0.26, 0.65, 0.735, 0.88, -0.47, -0.33]
+
+# Strip leftover SolidWorks internal tunnel/bulkhead/well-roof faces inside FuselageRear without touching outer skin.
+[[clean]]
+object = "FuselageRear"
+box = [0.0, 0.128, -5.55, -4.60, -0.31, 0.15]
+
+[[clean]]
+object = "FuselageRear"
+box = [0.0, 0.092, -5.85, -5.55, -0.29, 0.00]
+
+# Close the donor's wing wheel well & strut channel cleanly along the flat outer lower wing skin (0.00 mm step).
+[[heal]]
+name = "wing well inner"
+outline = [[0.31, 0.22], [1.05, 0.22], [1.05, 0.92], [0.31, 0.92]]
+donor = [0.0, -0.80]
+range = [-0.585, -0.475]
+ring = 0.03
+step = 0.05
+
+[[heal]]
+name = "wing well outer"
+outline = [[1.00, 0.28], [2.18, 0.28], [2.18, 0.86], [1.00, 0.86]]
+donor = [0.0, -0.80]
+range = [-0.51, -0.36]
+ring = 0.04
+step = 0.05
+
+# Close the ventral tailcone cutout ahead of the rudder post (donor +2.80 samples pure Ameiro ahead of the red Akagi stripe at y = -3.48..-3.26).
+[[heal]]
+name = "tail wheel bay"
+mirror = false
+outline = [
+  [-0.05, -5.84], [0.05, -5.84],
+  [0.18, -5.45],
+  [0.265, -5.33], [0.265, -4.82],
+  [0.18, -4.66], [-0.18, -4.66],
+  [-0.265, -4.82], [-0.265, -5.33],
+  [-0.18, -5.45],
+]
+donor = [0.0, 2.80]
+range = [-0.58, -0.22]
+ring = 0.05
+step = 0.04
+
+[main]
+retracts = true
+pivot = [1.808, 0.435, -0.275]
+wheel = [1.750, 0.580, -1.420]
+stowed = [0.661, 0.350, -0.386]
+axle = [1.0, 0.0, 0.0]
+stowed_axle = [-0.030, 0.080, 0.996]
+window = [0.08, 0.86]
+node = [{ name = "GearOleo", pivot = [1.772, 0.525, -0.985], dir = [0.050, -0.125, 0.991], oleo = 0.22 }]
+tyre = { dia = 0.600, width = 0.166, rim = 0.30, style = "holes:8", tread = "ribs", out = -1, seg = 28 }
+part = [
+  { kind = "tube", a = [1.808, 0.370, -0.275], b = [1.808, 0.500, -0.275], r = 0.032 },
+  { kind = "oleo", low_on = "GearOleo", a = [1.808, 0.435, -0.275], b = [1.761, 0.553, -1.210], r = 0.038, stroke = 0.22, split = 0.68 },
+  { kind = "bar", on = "GearOleo", a = [1.808, 0.553, -1.160], b = [1.835, 0.580, -1.420], width = 0.064, height = 0.016, wide = [0, 1, 0] },
+  { kind = "tube", on = "GearOleo", a = [1.842, 0.580, -1.420], b = [1.750, 0.580, -1.420], r = 0.025 },
+]
+link = [
+  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [1.775, 0.486, -0.910], b = [1.762, 0.510, -1.190], knee = [1.768, 0.455, -1.050], bend = [0, -1, 0], width = 0.048, r = 0.008 },
+  # Telescoping hydraulic retraction jack stays strictly inside the wing strut channel throughout travel.
+  { name = "GearJack", kind = "slide", a = [0.950, 0.420, -0.340], b = [1.789, 0.470, -0.580], r = 0.022 },
+]
+well = [
+  { outline = [[0.335, 0.030], [0.980, 0.030], [0.980, 0.680], [0.335, 0.680]], depth = 0.220, ribs = 0.0, range = [-0.585, -0.45], under = "ExteriorStatic" },
+  { outline = [[0.980, 0.270], [1.815, 0.270], [1.815, 0.560], [0.980, 0.560]], depth = 0.165, ribs = 0.0, range = [-0.52, -0.36], under = "ExteriorStatic" },
+]
+door = [
+  { name = "GearLegDoor", on = "GearMain", thickness = 0.005, range = [-0.585, -0.36], outline = [[0.675, 0.030], [0.980, 0.030], [0.980, 0.270], [1.815, 0.270], [1.815, 0.560], [0.980, 0.560], [0.980, 0.680], [0.675, 0.680]] },
+  { name = "GearInnerDoor", thickness = 0.005, range = [-0.585, -0.45], outline = [[0.335, 0.030], [0.675, 0.030], [0.675, 0.680], [0.335, 0.680]], hinge = [[0.335, 0.050, -0.558], [0.335, 0.660, -0.561]], open = 88, keys = [[0, 1], [0.88, 1], [1, 0]] },
+]
+
+[third]
+retracts = true
+pivot = [0.0, -5.180, -0.220]
+wheel = [0.0, -5.420, -0.473]
+stowed = [0.0, -4.841, -0.140]
+window = [0.08, 0.86]
+tyre = { dia = 0.240, width = 0.075, rim = 0.12, style = "disc" }
+part = [
+  { kind = "tube", a = [0.0, -5.180, -0.220], b = [0.0, -5.290, -0.340], r = 0.020 },
+  { kind = "fork", a = [0.0, -5.290, -0.340], b = [0.0, -5.420, -0.473], gap = 0.095, r = 0.009 },
+]
+well = [
+  { outline = [[-0.096, -5.560], [0.096, -5.560], [0.096, -4.700], [-0.096, -4.700]], depth = 0.340, ribs = 0.0, range = [-0.58, -0.25] },
+]
+door = [
+  { name = "GearTailDoor", pair = true, thickness = 0.005, range = [-0.58, -0.25], outline = [[0.0, -5.560], [0.096, -5.560], [0.096, -4.700], [0.0, -4.700]], hinge = [[0.092, -5.540], [0.092, -4.720]], open = 92 },
+]
