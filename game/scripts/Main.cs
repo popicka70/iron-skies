@@ -60,6 +60,7 @@ public partial class Main : Node3D
         public PursuitPilot Pilot { get; init; } = new();
         public LearnedPilot? LearnedPilot { get; init; }
         public bool Down;
+        public bool WeatherInitialized;
         public RenderPoseTrack Pose;
     }
 
@@ -161,6 +162,7 @@ public partial class Main : Node3D
         public GunnerSystem? Gunner;
         public Vec3 Waypoint;
         public bool Down;
+        public bool WeatherInitialized;
         public RenderPoseTrack Pose;
     }
 
@@ -175,6 +177,7 @@ public partial class Main : Node3D
         public int SlotIndex;
         public int Side;
         public bool Down;
+        public bool WeatherInitialized;
         public TargetMemory LastSeen;
         public RenderPoseTrack Pose;
     }
@@ -609,6 +612,15 @@ public partial class Main : Node3D
     private FlybyState _flybyState;
     private TrackState _trackState;
     private CinemaTargetKind _lastTrackTargetKind;
+    private CinemaTargetKind _trackHeldKind;
+    private Bomber? _trackHeldBomber;
+    private Enemy? _trackHeldEnemy;
+    private DamageTarget? _trackHeldStrike;
+    private CinemaTargetKind _trackCandKind;
+    private Bomber? _trackCandBomber;
+    private Enemy? _trackCandEnemy;
+    private DamageTarget? _trackCandStrike;
+    private double _trackCandHoldSec;
     private CameraCinemaPose _lastFlybyPose;
     private bool _hasLastFlybyPose;
     private Label? _cinemaCameraBadge;

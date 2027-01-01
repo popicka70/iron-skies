@@ -111,6 +111,17 @@ public sealed partial class AircraftSimulator
             return false;
         }
 
+        // Fast airborne early-out: when CoG is safely above max gear leg reach (+10 m margin),
+        // no leg can touch the terrain; avoids 3-4 per-leg ContactAt/HeightAt calls per tick.
+        if (HeightAboveSurface(State.Position) > _maxGearReachMeters + 10.0)
+        {
+            for (int i = 0; i < _gearLegPeakLoadN.Length; i++)
+            {
+                _gearLegPeakLoadN[i] = 0.0;
+            }
+            return false;
+        }
+
         Vec3 omegaWorld = q.Rotate(omega);
         Vec3 centerWorld = !useCustomInertia ? Vec3.Zero : q.Rotate(center);
         Vec3 bodyForward = q.Rotate(Vec3.UnitX);
@@ -793,9 +804,25 @@ public sealed partial class AircraftSimulator
         return new Vec3(-eastRise, -northRise, 2.0 * halfSample).NormalizedOrZero();
     }
 
-    private double HeightAboveSurface(Vec3 point) => _ground is ICurvedGroundSurface curved
-        ? -curved.ContactAt(point).DepthAt(point)
-        : point.Z - _ground.HeightAt(point.X, point.Y);
+    private double HeightAboveSurface(Vec3 point)
+    {
+        if (_hasStepAgl && point == _stepAglPosition)
+        {
+            return _stepAglValue;
+        }
+
+        double agl = _ground is ICurvedGroundSurface curved
+            ? -curved.ContactAt(point).DepthAt(point)
+            : point.Z - _ground.HeightAt(point.X, point.Y);
+        if (point == State.Position)
+        {
+            _hasStepAgl = true;
+            _stepAglPosition = point;
+            _stepAglValue = agl;
+        }
+
+        return agl;
+    }
 
     /// <summary>
     /// Recover an unexpected terrain crossing. Continuous compression (including
@@ -810,7 +837,11 @@ public sealed partial class AircraftSimulator
         }
 
         double correction = 0.0;
-        if ((_gearPosition > 0.95 || _hasFixedGear) && State.Orientation.Rotate(Vec3.UnitZ).Z < 0.0)
+        double bodyDepth = _ground.HeightAt(State.Position.X, State.Position.Y) - State.Position.Z;
+        bool checkLegs = (externalPose || -bodyDepth <= _maxGearReachMeters + 10.0)
+            && (_gearPosition > 0.95 || _hasFixedGear)
+            && State.Orientation.Rotate(Vec3.UnitZ).Z < 0.0;
+        if (checkLegs)
         {
             for (int legIndex = 0; legIndex < Definition.GearLegs.Length; legIndex++)
             {
@@ -849,7 +880,6 @@ public sealed partial class AircraftSimulator
             }
         }
 
-        double bodyDepth = _ground.HeightAt(State.Position.X, State.Position.Y) - State.Position.Z;
         if (bodyDepth > DeterministicMath.Max(0.0, previousPosition.Z - State.Position.Z))
         {
             bool isWaterBody = _ground is ISurfaceMaterialQuery matQuery
@@ -873,6 +903,13 @@ public sealed partial class AircraftSimulator
         {
             LastTunnelCorrectionMeters += correction;
             State.Position += Vec3.UnitZ * correction;
+            _hasStepAgl = false;
+        }
+        else
+        {
+            _hasStepAgl = true;
+            _stepAglPosition = State.Position;
+            _stepAglValue = -bodyDepth;
         }
     }
 
@@ -881,8 +918,12 @@ public sealed partial class AircraftSimulator
     {
         GroundContact body = ground.ContactAt(State.Position);
         Vec3 normal = body.Normal;
+        double bodyDepth = body.DepthAt(State.Position);
         double correction = 0;
-        if ((_gearPosition > 0.95 || _hasFixedGear) && State.Orientation.Rotate(Vec3.UnitZ).Dot(normal) < 0)
+        bool checkLegs = (externalPose || -bodyDepth <= _maxGearReachMeters + 10.0)
+            && (_gearPosition > 0.95 || _hasFixedGear)
+            && State.Orientation.Rotate(Vec3.UnitZ).Dot(normal) < 0;
+        if (checkLegs)
         {
             for (int legIndex = 0; legIndex < Definition.GearLegs.Length; legIndex++)
             {
@@ -914,7 +955,6 @@ public sealed partial class AircraftSimulator
             }
         }
 
-        double bodyDepth = body.DepthAt(State.Position);
         if (bodyDepth > DeterministicMath.Max(0.0, (previousPosition - State.Position).Dot(body.Normal)))
         {
             double inwardSpeed = State.VelocityEnu.Dot(body.Normal);
@@ -943,6 +983,13 @@ public sealed partial class AircraftSimulator
         {
             LastTunnelCorrectionMeters += correction;
             State.Position += normal * correction;
+            _hasStepAgl = false;
+        }
+        else
+        {
+            _hasStepAgl = true;
+            _stepAglPosition = State.Position;
+            _stepAglValue = -bodyDepth;
         }
     }
 }

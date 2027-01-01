@@ -547,6 +547,175 @@ public class CameraCinemaTests
         Assert.Equal(0.0, CameraCinemaModel.ComputeSmoothPanAlpha(double.NaN, 4.0, 6.0), 6);
     }
 
+    [Fact]
+    public void Track_180DegreeFlip_NeverCollapsesAndClampsAxisAngularRate()
+    {
+        var state = new TrackState();
+        TrackConfig cfg = TrackConfig.Default;
+        CinemaAircraftInput ac = LevelNorthFlight(east: 0.0, north: 0.0, altitudeM: 1200.0, speedMs: 0.0);
+        var ahead = new CinemaTargetInput(true, new Vec3(0.0, 500.0, 1200.0), CinemaTargetKind.EnemyBandit);
+        var behind = new CinemaTargetInput(true, new Vec3(0.0, -500.0, 1200.0), CinemaTargetKind.EnemyBandit);
+
+        const double dt = 1.0 / 60.0;
+        CameraCinemaPose p0 = CameraCinemaModel.StepTrack(ref state, in ac, in ahead, 50.0, dt, in cfg);
+        AssertFinitePose(in p0);
+        Vec3 prevAxis = state.SmoothedAxisEnu;
+        Vec3 prevLook = state.SmoothedLookDirEnu;
+        double maxAxisStepSeen = 0.0;
+        double maxLookStepSeen = 0.0;
+
+        for (int i = 0; i < 180; i++)
+        {
+            CameraCinemaPose pose = CameraCinemaModel.StepTrack(ref state, in ac, in behind, 50.0, dt, in cfg);
+            AssertFinitePose(in pose);
+            Assert.InRange(state.SmoothedAxisEnu.Length, 0.9999, 1.0001);
+            Assert.InRange(state.SmoothedLookDirEnu.Length, 0.9999, 1.0001);
+
+            double axisStep = System.Math.Acos(System.Math.Clamp(prevAxis.Dot(state.SmoothedAxisEnu), -1.0, 1.0));
+            double lookStep = System.Math.Acos(System.Math.Clamp(prevLook.Dot(state.SmoothedLookDirEnu), -1.0, 1.0));
+            maxAxisStepSeen = System.Math.Max(maxAxisStepSeen, axisStep);
+            maxLookStepSeen = System.Math.Max(maxLookStepSeen, lookStep);
+            Assert.True(axisStep <= CameraCinemaModel.MaxTrackAxisAngularRateRadS * dt + 1e-6,
+                $"Axis step {axisStep:F5} rad exceeded clamp {CameraCinemaModel.MaxTrackAxisAngularRateRadS * dt:F5}");
+            Assert.True(lookStep <= CameraCinemaModel.MaxTrackLookAngularRateRadS * dt + 1e-6,
+                $"Look step {lookStep:F5} rad exceeded clamp {CameraCinemaModel.MaxTrackLookAngularRateRadS * dt:F5}");
+
+            prevAxis = state.SmoothedAxisEnu;
+            prevLook = state.SmoothedLookDirEnu;
+        }
+
+        Assert.True(maxAxisStepSeen > 0.01);
+        Assert.True(maxLookStepSeen > 0.005);
+        // After 3 seconds at up to 1.6 rad/s, camera has rotated cleanly onto the rear target (pi rad = ~1.96 s).
+        Assert.True(state.SmoothedAxisEnu.Dot(new Vec3(0.0, -1.0, 0.0)) > 0.95,
+            $"Axis did not converge to rear target: {state.SmoothedAxisEnu}");
+    }
+
+    [Fact]
+    public void Track_CloseOvershootPass_DampsAndHoldsAxisWithoutWhip()
+    {
+        var state = new TrackState();
+        TrackConfig cfg = TrackConfig.Default;
+        CinemaAircraftInput ac = LevelNorthFlight(east: 0.0, north: 0.0, altitudeM: 1200.0, speedMs: 0.0);
+        var farAhead = new CinemaTargetInput(true, new Vec3(0.0, 400.0, 1200.0), CinemaTargetKind.EnemyBandit);
+        const double dt = 1.0 / 60.0;
+
+        _ = CameraCinemaModel.StepTrack(ref state, in ac, in farAhead, 50.0, dt, in cfg);
+        Vec3 baselineAxis = state.SmoothedAxisEnu;
+
+        // Within the 12 m hold radius, opposite azimuth must not whip the axis at all.
+        var insideHold = new CinemaTargetInput(true, new Vec3(8.0, -2.0, 1200.0), CinemaTargetKind.EnemyBandit);
+        CameraCinemaPose held = CameraCinemaModel.StepTrack(ref state, in ac, in insideHold, 50.0, dt, in cfg);
+        AssertFinitePose(in held);
+        double heldDelta = System.Math.Acos(System.Math.Clamp(baselineAxis.Dot(state.SmoothedAxisEnu), -1.0, 1.0));
+        Assert.True(heldDelta < 1e-6, $"Expected axis held inside 12 m, got {heldDelta:F6} rad");
+
+        // Between 12 m and 55 m (e.g. 25 m abeam), step must be strictly damped well below 1.6 rad/s.
+        var closeAbeam = new CinemaTargetInput(true, new Vec3(25.0, 0.0, 1200.0), CinemaTargetKind.EnemyBandit);
+        CameraCinemaPose damped = CameraCinemaModel.StepTrack(ref state, in ac, in closeAbeam, 50.0, dt, in cfg);
+        AssertFinitePose(in damped);
+        double dampedDelta = System.Math.Acos(System.Math.Clamp(baselineAxis.Dot(state.SmoothedAxisEnu), -1.0, 1.0));
+        Assert.True(dampedDelta < CameraCinemaModel.MaxTrackAxisAngularRateRadS * dt * 0.25,
+            $"Expected damped step at 25 m, got {dampedDelta:F6} rad");
+    }
+
+    [Fact]
+    public void Track_HasTargetToggle_KeepsConsistent200mLookRayAndBoundedRate()
+    {
+        var state = new TrackState();
+        TrackConfig cfg = TrackConfig.Default;
+        CinemaAircraftInput ac = LevelNorthFlight(east: 0.0, north: 0.0, altitudeM: 1200.0, speedMs: 110.0);
+        var sideTarget = new CinemaTargetInput(true, new Vec3(600.0, 200.0, 1240.0), CinemaTargetKind.EnemyBandit);
+        const double dt = 1.0 / 60.0;
+
+        CameraCinemaPose withTarget = CameraCinemaModel.StepTrack(ref state, in ac, in sideTarget, 50.0, dt, in cfg);
+        double targetRayLen = (withTarget.LookTargetEnu - withTarget.PositionEnu).Length;
+        Assert.InRange(targetRayLen, 199.9, 200.1);
+
+        Vec3 prevLookDir = (withTarget.LookTargetEnu - withTarget.PositionEnu).NormalizedOrZero();
+        for (int i = 0; i < 60; i++)
+        {
+            CameraCinemaPose solo = CameraCinemaModel.StepTrack(
+                ref state, in ac, CinemaTargetInput.None, 50.0, dt, in cfg);
+            AssertFinitePose(in solo);
+            double soloRayLen = (solo.LookTargetEnu - solo.PositionEnu).Length;
+            Assert.InRange(soloRayLen, 199.9, 200.1);
+
+            Vec3 lookDir = (solo.LookTargetEnu - solo.PositionEnu).NormalizedOrZero();
+            double stepRad = System.Math.Acos(System.Math.Clamp(prevLookDir.Dot(lookDir), -1.0, 1.0));
+            Assert.True(stepRad <= CameraCinemaModel.MaxTrackLookAngularRateRadS * dt + 1e-6,
+                $"Look toggle step {stepRad:F5} rad exceeded clamp {CameraCinemaModel.MaxTrackLookAngularRateRadS * dt:F5}");
+            prevLookDir = lookDir;
+        }
+    }
+
+    [Fact]
+    public void UpdateTargetSwitchHysteresis_EnforcesRatioAndHoldTime()
+    {
+        double hold = 0.0;
+        // Rival at 0.75x distance (> 0.72x threshold) must never switch.
+        Assert.False(CameraCinemaModel.UpdateTargetSwitchHysteresis(false, 750.0, 1000.0, 0.25, ref hold));
+        Assert.False(CameraCinemaModel.UpdateTargetSwitchHysteresis(true, 750.0, 1000.0, 1.0, ref hold));
+        Assert.Equal(0.0, hold);
+
+        // Rival at 0.60x distance (< 0.72x) must wait >= 0.5 s continuously.
+        Assert.False(CameraCinemaModel.UpdateTargetSwitchHysteresis(false, 600.0, 1000.0, 0.2, ref hold));
+        Assert.False(CameraCinemaModel.UpdateTargetSwitchHysteresis(true, 600.0, 1000.0, 0.2, ref hold));
+        Assert.True(hold >= 0.39 && hold < 0.5);
+
+        // Switching candidate resets timer.
+        Assert.False(CameraCinemaModel.UpdateTargetSwitchHysteresis(false, 500.0, 1000.0, 0.2, ref hold));
+        Assert.InRange(hold, 0.19, 0.21);
+
+        // Slipping back above 0.72x clears timer.
+        Assert.False(CameraCinemaModel.UpdateTargetSwitchHysteresis(true, 800.0, 1000.0, 0.4, ref hold));
+        Assert.Equal(0.0, hold);
+
+        // Holding < 0.72x for >= 0.5 s switches cleanly and resets timer.
+        Assert.False(CameraCinemaModel.UpdateTargetSwitchHysteresis(false, 550.0, 1000.0, 0.3, ref hold));
+        Assert.True(CameraCinemaModel.UpdateTargetSwitchHysteresis(true, 550.0, 1000.0, 0.25, ref hold));
+        Assert.Equal(0.0, hold);
+    }
+
+    [Fact]
+    public void AllocationProbe_TrackAntiWhipAndHysteresisAllocateZeroBytes()
+    {
+        TrackConfig cfg = TrackConfig.Default;
+        var state = new TrackState();
+        CinemaAircraftInput ac = LevelNorthFlight(altitudeM: 1200.0, speedMs: 110.0);
+        var ahead = new CinemaTargetInput(true, new Vec3(0.0, 500.0, 1200.0), CinemaTargetKind.EnemyBandit);
+        var behind = new CinemaTargetInput(true, new Vec3(0.0, -500.0, 1200.0), CinemaTargetKind.EnemyBandit);
+        var close = new CinemaTargetInput(true, new Vec3(20.0, -5.0, 1200.0), CinemaTargetKind.EnemyBandit);
+        double hold = 0.0;
+
+        // Warm up JIT.
+        CameraCinemaModel.StepTrack(ref state, in ac, in ahead, 50.0, 1.0 / 60.0, in cfg);
+        CameraCinemaModel.StepTrack(ref state, in ac, in behind, 50.0, 1.0 / 60.0, in cfg);
+        CameraCinemaModel.StepTrack(ref state, in ac, in close, 50.0, 1.0 / 60.0, in cfg);
+        CameraCinemaModel.StepTrack(ref state, in ac, CinemaTargetInput.None, 50.0, 1.0 / 60.0, in cfg);
+        _ = CameraCinemaModel.UpdateTargetSwitchHysteresis(true, 500.0, 1000.0, 1.0 / 60.0, ref hold);
+
+        long bytes = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () => { state.Reset(); hold = 0.0; },
+            body: () =>
+            {
+                for (int i = 0; i < 600; i++)
+                {
+                    CinemaTargetInput tgt = (i & 3) switch
+                    {
+                        0 => ahead,
+                        1 => behind,
+                        2 => close,
+                        _ => CinemaTargetInput.None,
+                    };
+                    _ = CameraCinemaModel.StepTrack(ref state, in ac, in tgt, 50.0, 1.0 / 60.0, in cfg);
+                    _ = CameraCinemaModel.UpdateTargetSwitchHysteresis((i & 1) == 0, 500.0, 1000.0, 1.0 / 60.0, ref hold);
+                }
+            });
+
+        Assert.Equal(0L, bytes);
+    }
+
     private static void AssertFinitePose(in CameraCinemaPose pose)
     {
         Assert.True(double.IsFinite(pose.PositionEnu.X) && double.IsFinite(pose.PositionEnu.Y) && double.IsFinite(pose.PositionEnu.Z));

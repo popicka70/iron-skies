@@ -134,6 +134,7 @@ public partial class Main : Node3D
             {
                 _cameraMode = CameraMode.Track;
                 _trackState.Reset();
+                ResetTrackCinemaTargetHysteresis();
             }
         }
         _prevCamF4Key = camF4Key;
