@@ -203,6 +203,13 @@ def build_full_include() -> str:
         "assets/terrain/europe-geodetic-detail-1944/catalog.json",
         "assets/terrain/europe-geodetic-detail-1944/LICENSE-DATA.txt",
         "assets/terrain/europe-geodetic-detail-1944/rgb3600/*.jpg.bin",
+        "assets/terrain/solomons-geodetic-1942/catalog.json",
+        "assets/terrain/solomons-geodetic-1942/LICENSE-DATA.txt",
+        "assets/terrain/solomons-geodetic-1942/h*/*.bin",
+        "assets/terrain/solomons-geodetic-1942/rgb*/*.bin",
+        "assets/terrain/solomons-geodetic-detail-1942/catalog.json",
+        "assets/terrain/solomons-geodetic-detail-1942/LICENSE-DATA.txt",
+        "assets/terrain/solomons-geodetic-detail-1942/rgb3600/*.jpg.bin",
         "assets/terrain/airfield-ortho-1944/manifest.json",
         "assets/terrain/airfield-ortho-1944/LICENSE-DATA.txt",
         "assets/terrain/airfield-ortho-1944/*.jpg.bin",
@@ -239,6 +246,9 @@ def build_minimal_exclude(theatres_dir: Path = THEATRES) -> str:
         "assets/terrain/airfield-ortho-1944/*",
         "assets/terrain/baked-lod-1944/*",
         "assets/terrain/europe-*/*",
+        "assets/terrain/solomons-1942/forests/*",
+        "assets/terrain/solomons-1942/structures/*",
+        "assets/terrain/solomons-geodetic-*/*",
         "assets/terrain/water-*/*",
         "assets/terrain/normandy-1944/ortho.jpg",
         "assets/terrain/normandy-1944/landcover.png",
@@ -248,7 +258,7 @@ def build_minimal_exclude(theatres_dir: Path = THEATRES) -> str:
             if not path.is_dir():
                 continue
             name = path.name
-            if name == "normandy-1944" or name.startswith("europe-"):
+            if name in {"normandy-1944", "solomons-1942"} or name.startswith("europe-"):
                 continue
             patterns.append(f"assets/terrain/{name}/*")
     return ",".join(dict.fromkeys(patterns))
@@ -270,6 +280,8 @@ SERVER_EXCLUDE = ",".join((
     "assets/terrain/europe-30m-tiles-1944/ortho/*",
     "assets/terrain/europe-geodetic-1944/rgb*/*",
     "assets/terrain/europe-geodetic-detail-1944/*",
+    "assets/terrain/solomons-geodetic-1942/rgb*/*",
+    "assets/terrain/solomons-geodetic-detail-1942/*",
     "assets/terrain/water-*/water/*.quays",
     "assets/terrain/airfield-ortho-1944/*",
     "assets/terrain/baked-lod-1944/*",

@@ -123,6 +123,8 @@ class ExportPresetTests(unittest.TestCase):
         common_runtime_files.extend(_tracked_files("game/assets/missions/*.json"))
         common_runtime_files.extend(_tracked_files("game/assets/online_operations/*.json"))
         common_runtime_files.extend(_tracked_files("game/assets/geodesy/*"))
+        common_runtime_files.extend(_tracked_files("game/assets/terrain/solomons-1942/meta.json"))
+        common_runtime_files.extend(_tracked_files("game/assets/terrain/solomons-1942/LICENSE-DATA.txt"))
         common_runtime_files.extend(_tracked_files("game/assets/water/*"))
         for pattern in (
             "game/assets/aircraft/*/aircraft.json",
@@ -176,11 +178,16 @@ class ExportPresetTests(unittest.TestCase):
 
         online_op_files = _tracked_files("game/assets/online_operations/*.json")
         self.assertTrue(online_op_files)
+        solomons_meta_files = (
+            _tracked_files("game/assets/terrain/solomons-1942/meta.json")
+            + _tracked_files("game/assets/terrain/solomons-1942/LICENSE-DATA.txt")
+        )
+        self.assertEqual(len(solomons_meta_files), 2)
         for preset_name in ("Linux Server", "Linux Server Minimal"):
             preset = self.presets[preset_name]
             includes = _split_patterns(preset["include_filter"])
             excludes = _split_patterns(preset["exclude_filter"])
-            for path in online_op_files:
+            for path in online_op_files + solomons_meta_files:
                 rel = path.relative_to(ROOT / "game").as_posix()
                 with self.subTest(preset=preset_name, file=rel):
                     self.assertTrue(_matches_any(rel, includes))
@@ -266,6 +273,11 @@ class ExportPresetTests(unittest.TestCase):
                 )
             self.assertTrue(_matches_any("assets/terrain/water-paris-1944/water/manifest.json", excludes))
             self.assertTrue(_matches_any("assets/terrain/baked-lod-1944/manifest.json", excludes))
+            self.assertTrue(_matches_any("assets/terrain/solomons-1942/forests/manifest.json", excludes))
+            self.assertTrue(_matches_any("assets/terrain/solomons-geodetic-1942/catalog.json", excludes))
+            self.assertTrue(_matches_any("assets/terrain/solomons-geodetic-detail-1942/catalog.json", excludes))
+            self.assertFalse(_matches_any("assets/terrain/solomons-1942/meta.json", excludes))
+            self.assertFalse(_matches_any("assets/terrain/solomons-1942/LICENSE-DATA.txt", excludes))
             self.assertTrue(_matches_any("assets/terrain/normandy-1944/ortho.jpg", excludes))
             self.assertTrue(_matches_any("assets/terrain/normandy-1944/landcover.png", excludes))
             self.assertTrue(_matches_any("assets/terrain/europe-30m-tiles-1944/ortho/tile_0_0.jpg", excludes))
