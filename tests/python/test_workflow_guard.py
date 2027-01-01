@@ -704,6 +704,10 @@ class TranscriptTests(unittest.TestCase):
                 "Created At: t\nHook denied: [workflow-guard:broad-git-add] Stage explicit paths",
                 status="DONE",
             )
+            ext_deny = _agy_generic(
+                "Created At: t\ntool call denied by pre-tool hook: [ext-guard:godot-owner-profile] Run Godot with an absolute XDG_DATA_HOME",
+                status="DONE",
+            )
             cmd_ok = _agy_generic(
                 "Created At: t\nCompleted At: t\nCommand exited with code 0.\n\nCommand output:\nall good",
                 status="DONE",
@@ -716,12 +720,13 @@ class TranscriptTests(unittest.TestCase):
                 "Created At: t\nShowing lines 1-5 of 5\nCommand exited with code 1.\nnot an error",
                 status="DONE",
             )
-            path.write_text(planner + read_source + grep_ok + real_deny + cmd_ok + cmd_fail + read_exit_text)
+            path.write_text(planner + read_source + grep_ok + real_deny + ext_deny + cmd_ok + cmd_fail + read_exit_text)
             evs = list(transcripts.events(path))
-            self.assertEqual([e.kind for e in evs], ["command", "error", "error"])
+            self.assertEqual([e.kind for e in evs], ["command", "error", "error", "error"])
             self.assertTrue(evs[0].text.startswith("cd /repo && python3 - <<'PY'\nprint(\"hi\")\nPY\n"))
             self.assertIn("[workflow-guard:broad-git-add]", evs[1].text)
-            self.assertIn("remote ref does not exist", evs[2].text)
+            self.assertEqual(transcripts.GUARD_ID_RE.search(evs[2].text).group(1), "godot-owner-profile")
+            self.assertIn("remote ref does not exist", evs[3].text)
 
     def test_agy_background_task_and_truncated_failures(self) -> None:
         def sys_msg(body: str) -> str:
@@ -834,6 +839,14 @@ class TranscriptTests(unittest.TestCase):
         real = "WARN docs/specs/0147-b.md [duplicate-number]: 0147 is also 0147-a.md\n"
         self.assertNotIn("number-collision", retro.lesson_hits("error", synthetic, lessons))
         self.assertIn("number-collision", retro.lesson_hits("error", real, lessons))
+
+    def test_owner_finds_defect_catches_join_and_crash_reports(self) -> None:
+        lessons, _ = ledger.load()
+        self.assertIn("owner-finds-defect", retro.lesson_hits("owner", "I can't join the match after switching", lessons))
+        self.assertIn("owner-finds-defect", retro.lesson_hits("owner", "The next attempt crashes the game", lessons))
+        self.assertIn("owner-finds-defect", retro.lesson_hits("owner", "the game crashed on startup", lessons))
+        self.assertNotIn("owner-finds-defect", retro.lesson_hits("owner", "Pull latest versions and rebuild", lessons))
+        self.assertNotIn("owner-finds-defect", retro.lesson_hits("owner", "Release a new version", lessons))
 
     def test_new_retro_guards_match_nested_and_heredoc_cases(self) -> None:
         known = {x.id: [x] for x in ledger.load()[0]}

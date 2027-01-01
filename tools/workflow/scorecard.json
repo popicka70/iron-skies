@@ -2010,10 +2010,10 @@
   {
    "date": "2027-01-01",
    "days": 14,
-   "sessions": 165,
-   "commands": 15602,
-   "errors": 1117,
-   "owner_messages": 127,
+   "sessions": 176,
+   "commands": 16298,
+   "errors": 1222,
+   "owner_messages": 136,
    "lessons": {
     "wait-by-process-name": {
      "stage": "guard",
@@ -2026,7 +2026,7 @@
      "stage": "guard",
      "before_per_1000": 3.12,
      "after_per_1000": 0.0,
-     "stopped": 13,
+     "stopped": 14,
      "verdict": "working"
     },
     "broad-git-add": {
@@ -2047,13 +2047,13 @@
      "stage": "guard",
      "before_per_1000": 2.86,
      "after_per_1000": 0.0,
-     "stopped": 0,
+     "stopped": 1,
      "verdict": "working"
     },
     "merge-behind-main": {
      "stage": "guard",
      "before_per_1000": 2.48,
-     "after_per_1000": 0.0,
+     "after_per_1000": 0.29,
      "stopped": 7,
      "verdict": "working"
     },
@@ -2088,8 +2088,8 @@
     "godot-owner-profile": {
      "stage": "guard",
      "before_per_1000": 1.04,
-     "after_per_1000": 0.1,
-     "stopped": 2,
+     "after_per_1000": 0.0,
+     "stopped": 14,
      "verdict": "working"
     },
     "headless-test-missing-scene": {
@@ -2130,14 +2130,14 @@
     "owner-finds-defect": {
      "stage": "gate",
      "before_per_1000": 0.84,
-     "after_per_1000": 2.04,
+     "after_per_1000": 2.53,
      "stopped": 0,
      "verdict": "not working"
     },
     "stale-artifact": {
      "stage": "gate",
      "before_per_1000": 0.78,
-     "after_per_1000": 0.1,
+     "after_per_1000": 0.09,
      "stopped": 0,
      "verdict": "working"
     },
@@ -2194,7 +2194,7 @@
      "stage": "guard",
      "before_per_1000": 2.03,
      "after_per_1000": 0.0,
-     "stopped": 3,
+     "stopped": 4,
      "verdict": "working"
     },
     "cockpit-report-checks-list": {
@@ -2208,7 +2208,7 @@
      "stage": "guard",
      "before_per_1000": 23.81,
      "after_per_1000": 0.0,
-     "stopped": 1,
+     "stopped": 2,
      "verdict": "working"
     },
     "pacing-trace-csv-header": {
@@ -2222,7 +2222,7 @@
      "stage": "guard",
      "before_per_1000": 0.99,
      "after_per_1000": 0.0,
-     "stopped": 0,
+     "stopped": 1,
      "verdict": "too early"
     },
     "flightmodel-core-determinism": {
