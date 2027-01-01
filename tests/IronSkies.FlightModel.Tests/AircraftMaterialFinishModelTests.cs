@@ -100,6 +100,17 @@ public class AircraftMaterialFinishModelTests
         // Full-fabric Po-2 stays nearly all-fabric with minimal metal edge wear.
         Assert.True(po2.FabricControlBlend > 0.90);
         Assert.True(po2.EdgeWearStrength < spitfire.EdgeWearStrength * 0.5);
+
+        // Spec 0186: WW1 scouts use Ww1DopedFabricScout allowing bare spun-aluminum cowls & wet oil
+        // while keeping WW2 Po-2 unchanged.
+        ExteriorMaterialParams camel = AircraftMaterialFinishModel.Resolve("sopwith-camel", SquadronWearPreset.Used);
+        ExteriorMaterialParams albatros = AircraftMaterialFinishModel.Resolve("albatros-dva", SquadronWearPreset.Used);
+        Assert.Equal(AirframeFinishClass.DopedFabricAndWood, camel.FinishClass);
+        Assert.Equal(AirframeFinishClass.DopedFabricAndWood, albatros.FinishClass);
+        Assert.True(camel.RoughnessMin <= 0.22);
+        Assert.True(po2.RoughnessMin >= 0.55);
+        Assert.True(camel.BrushedAnisotropyStrength > 0.50);
+        Assert.True(camel.ExhaustAndOilStrength > 0.65);
     }
 
     [Fact]
@@ -181,6 +192,37 @@ public class AircraftMaterialFinishModelTests
         Assert.Equal(
             expected,
             AircraftMaterialFinishModel.ClassifyExteriorMaterial(name, transparent, unshaded, emission));
+    }
+
+    [Fact]
+    public void Ww1ExteriorMaterialClassifierRoutesPropWoodVarnishedWoodLeatherAndWheelCovers()
+    {
+        // WW1-specific material slots route to dedicated procedural PBR roles (Spec 0186).
+        Assert.Equal(
+            ExteriorSurfaceRole.LaminatedWoodProp,
+            AircraftMaterialFinishModel.ClassifyExteriorMaterial("prop_wood", false, false, false, isWw1: true));
+        Assert.Equal(
+            ExteriorSurfaceRole.VarnishedWood,
+            AircraftMaterialFinishModel.ClassifyExteriorMaterial("wood_strut", false, false, false, isWw1: true));
+        Assert.Equal(
+            ExteriorSurfaceRole.VarnishedWood,
+            AircraftMaterialFinishModel.ClassifyExteriorMaterial("varnished_mahogany", false, false, false, isWw1: true));
+        Assert.Equal(
+            ExteriorSurfaceRole.WornLeather,
+            AircraftMaterialFinishModel.ClassifyExteriorMaterial("leather", false, false, false, isWw1: true));
+        Assert.Equal(
+            ExteriorSurfaceRole.FabricWheelCover,
+            AircraftMaterialFinishModel.ClassifyExteriorMaterial("wheel_pc10", false, false, false, isWw1: true));
+        Assert.Equal(
+            ExteriorSurfaceRole.FabricWheelCover,
+            AircraftMaterialFinishModel.ClassifyExteriorMaterial("wheel_red", false, false, false, isWw1: true));
+        // WW2 aircraft retain existing exclusion / classification behavior unchanged.
+        Assert.Equal(
+            ExteriorSurfaceRole.Excluded,
+            AircraftMaterialFinishModel.ClassifyExteriorMaterial("prop_wood", false, false, false, isWw1: false));
+        Assert.Equal(
+            ExteriorSurfaceRole.Excluded,
+            AircraftMaterialFinishModel.ClassifyExteriorMaterial("leather", false, false, false, isWw1: false));
     }
 
     [Fact]

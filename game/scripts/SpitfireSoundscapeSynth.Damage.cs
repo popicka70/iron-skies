@@ -49,7 +49,7 @@ internal sealed partial class SpitfireSoundscapeSynth
 
     /// <summary>
     /// Triggers one physically typed damage impact voice at lateral body offset <paramref name="bodyY"/>
-    /// with zero heap allocations and zero comical bell ringing (Spec 0186).
+    /// with zero heap allocations and zero comical bell ringing (Spec 0187).
     /// </summary>
     public void TriggerDamageImpact(
         SpitfireAudioMath.DamageImpactKind kind,

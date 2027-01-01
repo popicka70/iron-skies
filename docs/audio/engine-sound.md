@@ -236,7 +236,7 @@ The centroid uses the wide band. The envelope reports the coefficient of
 variation of 5 ms RMS and its strongest feature from 2–45 Hz; flyby dynamics
 confound it as a measure of engine lope.
 
-| Reference | Recording centroid · envelope | Legacy | 0020 | With roar (Spec 0186 v2) |
+| Reference | Recording centroid · envelope | Legacy | 0020 | With roar (Spec 0187 v2) |
 | --- | --- | --- | --- | --- |
 | Merlin | 966 · .38 @ 15.0 | .868 / .879 · 204 · .13 @ 26.5 | .744 / .759 · 245 · .30 @ 19.3 | .393 / .391 · 812 · .21 @ 13.0 |
 | DB 605 | 515 · .26 @ 31.0 | .878 / .878 · 197 · .14 @ 13.0 | .641 / .639 · 257 · .34 @ 36.8 | .287 / .295 · 497 · .27 @ 30.5 |
@@ -245,7 +245,7 @@ confound it as a measure of engine lope.
 | R-2600 | 2,833 · .07 @ 14.3 | .912 / .941 · 188 · .15 @ 23.8 | .601 / .726 · 238 · .39 @ 11.0 | .276 / .378 · 1,215 · .17 @ 11.3 |
 | GE jet proxy | 1,478 · .18 @ 2.5 | .828 / .844 · 563 · .02 @ 17.0 | .316 / .430 · 2,788 · .14 @ 25.5 | .307 / .292 · 1,185 · .15 @ 34.0 |
 
-Spec [0186](../specs/0186-realistic-engine-damage-and-cannon-audio.md) calibrated the default
+Spec [0187](../specs/0187-realistic-engine-damage-and-cannon-audio.md) calibrated the default
 (`roarEnabled == true`) v2 engine path from 43 open-license recordings: keeping coherent
 tonal prop/firing orders strictly below ~400–500 Hz (2-pole LP strips synthetic kazoo buzz),
 driving the 200–1,200 Hz exhaust growl and 800–3,000 Hz tip rip with blowdown-chopped

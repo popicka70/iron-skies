@@ -407,7 +407,10 @@ public sealed class AircraftLiveryTests
         Assert.Contains(dr1Marks, m => m.Id == "ww1-german-1917");
         Assert.Contains(cat.GetAllowedImmatriculations("fokker-dr1", "ww1-german-1917", true), i => i.Id == "ww1-jasta11-425");
         Assert.Contains(cat.GetAllowedCamouflages("fokker-dr1", "ww1-german-1917", true), c => c.Id == "ww1-jasta4-udet-lo" && c.Pattern == "ww1_dazzle_stripes");
+        Assert.Contains(cat.GetAllowedCamouflages("fokker-dr1", "ww1-german-1917", true), c => c.Id == "ww1-richthofen-crimson" && c.Pattern == "ww1_doped_linen");
         Assert.Contains(cat.GetAllowedCamouflages("albatros-dva", "ww1-german-1917", true), c => c.Id == "ww1-albatros-plywood-lozenge" && c.Pattern == "ww1_lozenge" && c.ExtraTrim == "plywood-hull");
+        Assert.Contains(cat.GetAllowedCamouflages("nieuport-17", "ww1-french-1916", true), c => c.Id == "ww1-nieuport-aluminum-dope" && c.Pattern == "ww1_aluminum_dope" && !c.IsBareMetal);
+        Assert.Contains(cat.GetAllowedCamouflages("sopwith-camel", "ww1-rfc-1917", true), c => c.Id == "ww1-rfc-pc10-linen" && c.Pattern == "ww1_doped_linen");
         Assert.DoesNotContain(cat.GetAllowedCamouflages("nieuport-17", "ww1-french-1916", true), c => c.Id == "ww1-camel-209sqn-brown");
         Assert.Contains(cat.GetAllowedCamouflages("fw190-d9", "luftwaffe-1944", true), c => c.Id == "lw-jv44-papagei-red-belly" && c.ExtraTrim == "jv44-belly");
         Assert.Contains(cat.GetAllowedCamouflages("spitfire-mk2a", "raf-1940", true), c => c.Id == "raf-bob-black-white-belly" && c.ExtraTrim == "bob-black-white-belly");

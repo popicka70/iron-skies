@@ -63,6 +63,11 @@ public sealed partial class MultiplayerMain : Node3D
         _mpAaaSearchlightFx.SetRenderOrigin(_renderOrigin);
         _mpAaaSearchlightFx.SetMap(_map);
 
+        if (_mpAaaAudio is not null && GodotObject.IsInstanceValid(_mpAaaAudio))
+        {
+            _mpAaaAudio.GetParent()?.RemoveChild(_mpAaaAudio);
+            _mpAaaAudio.QueueFree();
+        }
         _mpAaaAudio = new AaaAudio
         {
             Name = "MpAaaAudio",
@@ -76,6 +81,15 @@ public sealed partial class MultiplayerMain : Node3D
         {
             _mpFlakBurstPoolFx.SetWind(_weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
         }
+    }
+
+    private void ResetClientLivingWorldForTheatreSwitch()
+    {
+        _mpAaaSiteStates.Clear();
+        _mpHazardStates.Clear();
+        _mpLastRailRev = 0u;
+        _mpLastAaaRev = 0;
+        _mpLastHazardRev = 0;
     }
 
     private void UpdateClientAaaPresentation(double delta)

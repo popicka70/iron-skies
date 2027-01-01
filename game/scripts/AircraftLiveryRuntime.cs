@@ -231,11 +231,12 @@ public static class AircraftLiveryRuntime
         mat.SetShaderParameter(ParamLiverySpinnerParams, new Vector4((float)p.SpinnerZTip, (float)p.SpinnerZBack, (float)p.SpinnerCenterY, spinnerStyle));
         mat.SetShaderParameter(ParamLiverySpinnerColor, new Color((float)im.SpinnerColor.R, (float)im.SpinnerColor.G, (float)im.SpinnerColor.B, 1.0f));
 
+        bool isWw1 = IronSkies.FlightModel.Combat.AircraftFactionResolver.IsWw1Aircraft(resolved.AircraftId);
         mat.SetShaderParameter(ParamLiverySurfaceParams, new Vector4(
             camo.IsBareMetal ? 0.85f : 0.0f,
             (float)camo.RoughnessBias,
             p.IsMultiWing ? 1.0f : 0.0f,
-            0.0f));
+            isWw1 ? 1.0f : 0.0f));
 
         // Pure pass-through when Original Baked is paired with no markings, no immatriculation, and no accents.
         bool anyOverlay = patternCode > 0 || !camo.UseOriginalTexture || hasMarking || immatTex is not null
@@ -261,6 +262,8 @@ public static class AircraftLiveryRuntime
         "ww1_streaked" => 11,
         "ww1_dazzle_stripes" => 12,
         "ww2_field_bicolor" => 13,
+        "ww1_doped_linen" => 14,
+        "ww1_aluminum_dope" => 15,
         _ => 0,
     };
 
@@ -278,6 +281,7 @@ public static class AircraftLiveryRuntime
         "plywood-hull" => 10.0f,
         "bob-black-white-belly" => 11.0f,
         "plywood-hull-trim" => 12.0f,
+        "ww1-white-rudder" => 13.0f,
         _ => 0.0f,
     };
 

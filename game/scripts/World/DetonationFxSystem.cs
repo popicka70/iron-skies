@@ -445,7 +445,10 @@ public sealed partial class DetonationFxSystem : Node3D
         double altM = rawEvt.Position.Z;
         if (isEcef && origin.Globe is { } globe)
         {
-            Vec3 grid = globe.GridAt(GlobeGeodesy.FromEcef(rawEvt.Position));
+            if (!globe.TryGridAt(GlobeGeodesy.FromEcef(rawEvt.Position), out Vec3 grid))
+            {
+                return false;
+            }
             eastM = grid.X;
             northM = grid.Y;
             altM = grid.Z;

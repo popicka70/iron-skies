@@ -212,11 +212,11 @@ public sealed class DamageTarget
     public Vec3 HitPointBody(int index) =>
         (uint)index < (uint)_hitPointCount ? _hitPointsBody[index] : Vec3.Zero;
 
-    /// <summary>Recorded striking projectile caliber (mm) for ring-buffer entry <paramref name="index"/> (Spec 0186).</summary>
+    /// <summary>Recorded striking projectile caliber (mm) for ring-buffer entry <paramref name="index"/> (Spec 0187).</summary>
     public double HitPointCaliberMm(int index) =>
         (uint)index < (uint)_hitPointCount ? _hitPointsCaliberMm[index] : 12.7;
 
-    /// <summary>Whether ring-buffer entry <paramref name="index"/> was an explosive shell hit (Spec 0186).</summary>
+    /// <summary>Whether ring-buffer entry <paramref name="index"/> was an explosive shell hit (Spec 0187).</summary>
     public bool HitPointExplosive(int index) =>
         (uint)index < (uint)_hitPointCount && _hitPointsExplosive[index];
 

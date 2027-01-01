@@ -47,7 +47,7 @@ internal sealed partial class SpitfireSoundscapeSynth
     /// <summary>
     /// Triggers one fixed gun shot continuously scaled by physical bore diameter
     /// (<c>7.7 .. 37.0 mm</c>) so machine guns stay crisp and snappy while autocannons and heavy
-    /// cannons hit progressively lower, louder, and more explosive (Spec 0186, 0 B alloc).
+    /// cannons hit progressively lower, louder, and more explosive (Spec 0187, 0 B alloc).
     /// </summary>
     public void TriggerGunShot(
         SpitfireAudioMath.GunCalibre calibre,

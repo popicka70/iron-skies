@@ -181,7 +181,7 @@ public sealed class AaaAudioSynth
 
     /// <summary>
     /// Triggers dry staggered stressed-aluminum shrapnel punctures and dull hull thuds when flak
-    /// fragments strike the player airframe — zero ringing bell chimes (Spec 0186, 0 B alloc).
+    /// fragments strike the player airframe — zero ringing bell chimes (Spec 0187, 0 B alloc).
     /// </summary>
     public void TriggerShrapnelPing(int fragmentCount, double normalizedDamage, double panHint = 0.0)
     {

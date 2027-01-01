@@ -8,7 +8,7 @@ public static partial class SpitfireAudioMath
 {
     /// <summary>
     /// Physical provenance of an airframe damage event, replacing the legacy generic metallic "ding"
-    /// with distinct physically grounded acoustics (Spec 0186).
+    /// with distinct physically grounded acoustics (Spec 0187).
     /// </summary>
     public enum DamageImpactKind : byte
     {
@@ -63,7 +63,7 @@ public static partial class SpitfireAudioMath
     /// <summary>
     /// Resolves physical weapon bore diameter in millimetres (<c>7.7 .. 37.0 mm</c>) from
     /// authoritative weapon name and projectile mass (kg) so gun acoustics scale continuously
-    /// across all WW2 machine-gun and autocannon calibers (Spec 0186).
+    /// across all WW2 machine-gun and autocannon calibers (Spec 0187).
     /// </summary>
     public static double InferWeaponCaliberMm(string? weaponName, double projectileMassKg)
     {

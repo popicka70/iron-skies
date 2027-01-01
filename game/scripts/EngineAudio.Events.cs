@@ -77,7 +77,7 @@ public sealed partial class EngineAudio
 
         // 2. Drain deterministic airframe damage events (blasts, ground/water crashes, ullage blasts,
         //    ammo cook-offs, spar cracks, cable snaps) BEFORE checking ballistic hits so explosions
-        //    and fire burns NEVER trigger generic bullet/bell sounds (Spec 0186).
+        //    and fire burns NEVER trigger generic bullet/bell sounds (Spec 0187).
         FlightTelemetry tel = sim.Telemetry;
         AirframeDamageState af = sim.AirframeDamage;
         AirframeDamageEventFlags dmgEvents = af.ConsumeAudioEvents();

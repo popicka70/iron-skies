@@ -63,10 +63,10 @@ public sealed partial class AirframeDamageState
         }
     }
 
-    /// <summary>Latest blast origin lateral body offset (m, +Y right) for directional audio (Spec 0186).</summary>
+    /// <summary>Latest blast origin lateral body offset (m, +Y right) for directional audio (Spec 0187).</summary>
     public double LastBlastBodyY => _lastBlastBodyY;
 
-    /// <summary>Latest normalized blast impact strength [0.25..1.5] for audio (Spec 0186).</summary>
+    /// <summary>Latest normalized blast impact strength [0.25..1.5] for audio (Spec 0187).</summary>
     public double LastBlastStrength => _lastBlastStrength;
 
     /// <summary>Records blast shock audio metadata and raises <see cref="AirframeDamageEventFlags.BlastShockHit"/> (0 B alloc).</summary>

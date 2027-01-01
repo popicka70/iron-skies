@@ -277,7 +277,10 @@ public sealed partial class MultiplayerMain : Node3D
             ResetBlitzClientStateOnOperationChange();
         }
 
-        EnsureClientTheatreForBriefing(briefing);
+        if (!EnsureClientTheatreForBriefing(briefing))
+        {
+            return;
+        }
         _activeOnlineOperationId = briefing.OperationId;
         _inGameMenu?.UpdateAdminPlaylist(
             _client?.LatestLogbook?.PlaylistOperationIds,
@@ -434,6 +437,7 @@ public sealed partial class MultiplayerMain : Node3D
                 break;
 
             case SortieResultKind.SpawnRejected:
+                _blitzAutoDeploySentForOp = string.Empty;
                 _readyRoomPanel?.ShowRejectReason(result.RejectReason);
                 break;
 
@@ -450,6 +454,11 @@ public sealed partial class MultiplayerMain : Node3D
         {
             _readyRoomPanel?.Close();
             _onlineDebriefOverlay?.HideOverlay();
+            if (_inGameMenu is { IsOpen: true } && _client?.LatestBriefing is { AutoDeployOnJoin: true })
+            {
+                _inGameMenu.Close();
+            }
+            _hudDirty = true;
             _audio.StreamPaused = false;
             if (_inGameMenu is { IsOpen: false })
             {
@@ -565,11 +574,17 @@ public sealed partial class MultiplayerMain : Node3D
         _inGameMenu?.OpenAdminDirectly();
     }
 
-    private void OnInGameAdminNextOperationRequested() =>
+    private void OnInGameAdminNextOperationRequested()
+    {
+        _blitzPausedInReadyRoom = false;
         _client?.SendAdminNextOperation();
+    }
 
-    private void OnInGameAdminSwitchOperationRequested(string operationId) =>
+    private void OnInGameAdminSwitchOperationRequested(string operationId)
+    {
+        _blitzPausedInReadyRoom = false;
         _client?.SendAdminSwitchOperation(operationId);
+    }
 
     private void OnInGameAdminSetPlayModeRequested(OnlinePlayMode mode, string coopCoalition) =>
         _client?.SendAdminSetPlayMode(mode, coopCoalition);
