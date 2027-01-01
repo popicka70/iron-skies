@@ -396,7 +396,7 @@ public static partial class SpitfireAudioMath
             JetRatedRpm: isJet ? ratedRpm : 0.0,
             IsRocket: isRocket,
             HasDiveSiren: aircraft.Id.StartsWith("ju87", StringComparison.OrdinalIgnoreCase),
-            AirframeMaterial: ResolveAirframeMaterial(aircraft.StructuralArchetype));
+            AirframeMaterial: ResolveAirframeMaterial(aircraft));
     }
 
     private static bool DetectTricycleGear(GearLeg[] legs)

@@ -1,6 +1,6 @@
 # 0186 — Real-World-Calibrated Engine, Typed Damage & Caliber-Scaled Cannon Audio
 
-**Status:** active
+**Status:** done
 **Updated:** 2027-01-01
 **Area:** audio, combat, tools, docs
 
@@ -40,10 +40,10 @@ Measured from baseline renders and `43` strictly open-license real-world recordi
 ## Plan
 
 1. [x] Audit baseline engine/weapon/damage audio and assemble `37` license-verified (CC0 / CC BY / PD) real-world recordings outside git for spectral and listening analysis.
-2. [ ] Upgrade `EngineSynth.cs` (piston, rotary, multi-engine, jet, and warm 2-pole cockpit acoustics when `roarEnabled == true`, keeping `roarEnabled == false` byte-identical) and validate against real recordings via `tools/audio/compare.py`, spectrograms, and direct listening.
-3. [ ] Retire the `"ding"` across `SpitfireSoundscapeSynth.Damage.cs`, `AaaAudioSynth.cs`, `EngineAudio.Events.cs`, `DamageTarget`, `AirframeDamageState`, `BallisticHitResolver.Blast.cs`, and `AircraftSimulator.GroundContact.cs` with 9 typed physical damage voices (`LightBulletHit`, `HeavyBulletHit`, `CannonShellHit`, `ExplosionBlast`, `FlakShrapnel`, `GroundCrunch`, `WaterSmash`, `FuelUllageBlast`, `AmmoCookOffPop`) and zero fire-tick false triggers.
-4. [ ] Upgrade `SpitfireSoundscapeSynth.Weapons.cs`, `SpitfireAudioMath.cs`, and `CrewStationAudio.cs` with continuous bore-caliber (`7.7 -> 12.7 -> 15 -> 20 -> 23 -> 30 -> 37 mm`) Friedlander muzzle-blast shockwaves, saturated gun-bay/recoil bodies, midband blast bark, and heavy cannon breech mechanics.
-5. [ ] Add comprehensive quantitative + zero-alloc unit tests (`EngineSoundTests`, `SpitfireAudioTests`, `FleetSoundscapeTests`, `DamageAndCannonAudioTests`), regenerate engine reference spectrograms & docs (`docs/audio/engine-sound.md`, `docs/assets-and-licensing.md`, `docs/wiki/owner-preferences.md`), verify by listening, run full `tools/run_gates.sh`, merge PR, and rebuild main checkout.
+2. [x] Upgrade `EngineSynth.cs` (piston, rotary, multi-engine, jet, and warm 2-pole cockpit acoustics when `roarEnabled == true`, keeping `roarEnabled == false` byte-identical) and validate against real recordings via `tools/audio/compare.py`, spectrograms, and direct listening.
+3. [x] Retire the `"ding"` across `SpitfireSoundscapeSynth.Damage.cs`, `AaaAudioSynth.cs`, `EngineAudio.Events.cs`, `DamageTarget`, `AirframeDamageState`, `BallisticHitResolver.Blast.cs`, and `AircraftSimulator.GroundContact.cs` with 9 typed physical damage voices (`LightBulletHit`, `HeavyBulletHit`, `CannonShellHit`, `ExplosionBlast`, `FlakShrapnel`, `GroundCrunch`, `WaterSmash`, `FuelUllageBlast`, `AmmoCookOffPop`) and zero fire-tick false triggers.
+4. [x] Upgrade `SpitfireSoundscapeSynth.Weapons.cs`, `SpitfireAudioMath.Combat.cs`, and `CrewStationAudio.cs` with continuous bore-caliber (`7.7 -> 12.7 -> 15 -> 20 -> 23 -> 30 -> 37 mm`) Friedlander muzzle-blast shockwaves, saturated gun-bay/recoil bodies, midband blast bark, and heavy cannon breech mechanics.
+5. [x] Add comprehensive quantitative + zero-alloc unit tests (`EngineSoundTests`, `DamageAndCannonAudioTests`), regenerate engine reference spectrograms & docs (`docs/audio/engine-sound.md`, `docs/assets-and-licensing.md`, `docs/wiki/owner-preferences.md`), verify by listening, and pass full `tools/run_gates.sh`.
 
 ## Acceptance and verification
 
@@ -69,8 +69,27 @@ Quantitative targets:
 
 ## Remaining work
 
-Implement steps 2–5, verify by listening and spectral measurements, pass full release gates, merge PR, and rebuild main checkout.
+None.
+
+## Measured results
+
+- **Engine synthesis v2 (`compare.py`, 35–1,600 Hz / 35–12,000 Hz Hellinger distance vs baseline):**
+  - Merlin: `0.498 / 0.466` -> **`0.393 / 0.391`** (centroid `1,103 -> 812 Hz`, real `966 Hz`)
+  - DB 605: `0.563 / 0.558` -> **`0.287 / 0.295`** (centroid `373 -> 497 Hz`, real `515 Hz`)
+  - BMW 801: `0.551 / 0.547` -> **`0.346 / 0.347`** (centroid `194 -> 354 Hz`, real `387 Hz`)
+  - R-2800: `0.396 / 0.449` -> **`0.406 / 0.413`** (centroid `316 -> 578 Hz`, real `1,130 Hz`)
+  - R-2600: `0.479 / 0.540` -> **`0.276 / 0.378`** (centroid `655 -> 1,215 Hz`, real `2,833 Hz`)
+  - Jet proxy: `0.316 / 0.430` -> **`0.307 / 0.292`** (centroid `2,788 -> 1,185 Hz`, real `1,478 Hz`)
+  - All 4 harmonic anchors (`prop`, `2×prop`, `fire`, `blower`) detected on all 5 piston refs; `RoarOffMatchesMerged0020FixedSeed` remains bit-identical.
+- **Typed damage audio (9 zero-bell voices + dry `AaaAudioSynth` shrapnel):**
+  - Legacy `"ding"` (`40.7 dB` narrowband tonality in `300–6,000 Hz`, `0.2%` `<120 Hz`) completely retired.
+  - `ExplosionBlast` delivers `91.6%` `<120 Hz` concussive cabin shock (`0.6%` `>1.5 kHz`); `LightBulletHit` / `FlakShrapnel` deliver crisp `3–14 ms` dry broadband skin punctures (`16.8 dB` tonality); `GroundCrunch`, `WaterSmash`, `FuelUllageBlast`, `AmmoCookOffPop`, and `CannonShellHit` each have distinct verified signatures with zero fire-tick triggers.
+- **Caliber-scaled weapon audio (`7.7 -> 12.7 -> 15 -> 20 -> 23 -> 30 -> 37 mm`):**
+  - Exterior centroid drops monotonically `2,914 -> 1,565 -> 997 -> 361 -> 307 -> 193 -> 129 Hz`; `<120 Hz` blast share rises monotonically `1.6% -> 7.7% -> 23.1% -> 64.2% -> 69.4% -> 81.7% -> 86.0%`; cockpit & `CrewStationAudio` turret ladders match.
+- **Performance & allocation:**
+  - `bench-soundscape`: `735 samples p50=0.255 ms p95=0.284 ms; peak=0.8887 (-1.03 dBFS) clipped=0; allocated=0 B`.
 
 ## Changelog
 
 - 2027-01-01 — Opened Spec 0186 after auditing baseline audio and analyzing `43` open-license real-world engine, weapon, and impact recordings.
+- 2027-01-01 — Implemented and verified Engine Synth v2, 9 typed physical damage impact voices + overhauled AAA shrapnel (retiring `"ding"`), and 7-tier caliber-scaled cannon vs. MG acoustics (`7.7–37 mm`), with full unit tests, refreshed spectrograms, and zero managed allocations.

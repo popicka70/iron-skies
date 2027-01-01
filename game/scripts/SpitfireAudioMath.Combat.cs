@@ -1,5 +1,6 @@
 using System;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Combat;
 
 namespace IronSkies.Game;
 
@@ -32,6 +33,13 @@ public static partial class SpitfireAudioMath
     /// <summary>Maps an aircraft structural archetype to its primary damage acoustic material.</summary>
     public static AirframeMaterialKind ResolveAirframeMaterial(StructuralArchetype archetype) =>
         archetype is StructuralArchetype.GeodeticFabric or StructuralArchetype.WoodMonocoque
+            ? AirframeMaterialKind.FabricWood
+            : AirframeMaterialKind.MetalSkin;
+
+    /// <summary>Maps an <see cref="AircraftDefinition"/> to its primary damage acoustic material.</summary>
+    public static AirframeMaterialKind ResolveAirframeMaterial(AircraftDefinition aircraft) =>
+        aircraft.Era == AircraftEra.Ww1
+            || aircraft.StructuralArchetype is StructuralArchetype.GeodeticFabric or StructuralArchetype.WoodMonocoque
             ? AirframeMaterialKind.FabricWood
             : AirframeMaterialKind.MetalSkin;
 

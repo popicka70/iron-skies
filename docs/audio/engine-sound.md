@@ -236,23 +236,24 @@ The centroid uses the wide band. The envelope reports the coefficient of
 variation of 5 ms RMS and its strongest feature from 2–45 Hz; flyby dynamics
 confound it as a measure of engine lope.
 
-| Reference | Recording centroid · envelope | Legacy | 0020 | With roar |
+| Reference | Recording centroid · envelope | Legacy | 0020 | With roar (Spec 0186 v2) |
 | --- | --- | --- | --- | --- |
-| Merlin | 966 · .38 @ 15.0 | .868 / .879 · 204 · .13 @ 26.5 | .744 / .759 · 245 · .30 @ 19.3 | .498 / .466 · 1,103 · .18 @ 19.3 |
-| DB 605 | 515 · .26 @ 31.0 | .878 / .878 · 197 · .14 @ 13.0 | .641 / .639 · 257 · .34 @ 36.8 | .563 / .558 · 373 · .30 @ 36.8 |
-| BMW 801 | 387 · .10 @ 39.0 | .885 / .887 · 153 · .22 @ 34.0 | .579 / .582 · 154 · .39 @ 18.8 | .551 / .547 · 194 · .37 @ 34.5 |
-| R-2800 | 1,130 · .21 @ 4.5 | .799 / .828 · 177 · .17 @ 26.0 | .466 / .535 · 224 · .27 @ 33.8 | .396 / .449 · 316 · .25 @ 33.8 |
-| R-2600 | 2,833 · .07 @ 14.3 | .912 / .941 · 188 · .15 @ 23.8 | .601 / .726 · 238 · .39 @ 11.0 | .479 / .540 · 655 · .30 @ 11.0 |
-| GE jet proxy | 1,478 · .18 @ 2.5 | .828 / .844 · 563 · .02 @ 17.0 | .316 / .430 · 2,788 · .14 @ 25.5 | .316 / .430 · 2,788 · .14 @ 25.5 |
+| Merlin | 966 · .38 @ 15.0 | .868 / .879 · 204 · .13 @ 26.5 | .744 / .759 · 245 · .30 @ 19.3 | .393 / .391 · 812 · .21 @ 13.0 |
+| DB 605 | 515 · .26 @ 31.0 | .878 / .878 · 197 · .14 @ 13.0 | .641 / .639 · 257 · .34 @ 36.8 | .287 / .295 · 497 · .27 @ 30.5 |
+| BMW 801 | 387 · .10 @ 39.0 | .885 / .887 · 153 · .22 @ 34.0 | .579 / .582 · 154 · .39 @ 18.8 | .346 / .347 · 354 · .34 @ 36.3 |
+| R-2800 | 1,130 · .21 @ 4.5 | .799 / .828 · 177 · .17 @ 26.0 | .466 / .535 · 224 · .27 @ 33.8 | .406 / .413 · 578 · .32 @ 41.5 |
+| R-2600 | 2,833 · .07 @ 14.3 | .912 / .941 · 188 · .15 @ 23.8 | .601 / .726 · 238 · .39 @ 11.0 | .276 / .378 · 1,215 · .17 @ 11.3 |
+| GE jet proxy | 1,478 · .18 @ 2.5 | .828 / .844 · 563 · .02 @ 17.0 | .316 / .430 · 2,788 · .14 @ 25.5 | .307 / .292 · 1,185 · .15 @ 34.0 |
 
-Both distances improve for all five piston references, and all five centroids move
-closer. The Merlin overshoots by 137 Hz; the radial recordings, especially the B-25,
-remain brighter. Detected blade-pass and firing bins are unchanged; the DB 605
-blower estimate moves one FFT bin. The new layer does not reproduce flyby envelope
-peaks or the B-25's drifting split. Stop at a physically plausible noise level
-rather than trying to reproduce broadband energy from microphone clipping, wind,
-crowd or compressed source audio. The GE-powered replica is not a basis for
-retuning the Jumo 004; the two synthetic jet renders are byte-identical.
+Spec [0186](../specs/0186-realistic-engine-damage-and-cannon-audio.md) calibrated the default
+(`roarEnabled == true`) v2 engine path from 43 open-license recordings: keeping coherent
+tonal prop/firing orders strictly below ~400–500 Hz (2-pole LP strips synthetic kazoo buzz),
+driving the 200–1,200 Hz exhaust growl and 800–3,000 Hz tip rip with blowdown-chopped
+broadband turbulence, adding per-cylinder IMEP dispersion and idle burble, replacing flat
+jet white-noise hiss with a 3-layer billowing efflux model, and upgrading cockpit muffling
+to a 2-pole (-12 dB/oct) barrier with warm firewall conduction. All six references improve
+wide-band and narrow-band Hellinger distance over both legacy and 0020 while keeping
+`--engine-roar-off` bit-identical to merged 0020 (`EngineSoundTests.RoarOffMatchesMerged0020FixedSeed`).
 
 Each 1085 × 800 sheet has four rows with independently normalised panels and cyan
 lines at the predicted orders. On the fighters sheet, the new Merlin and DB 605 rows
