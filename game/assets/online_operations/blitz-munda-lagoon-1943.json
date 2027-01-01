@@ -40,14 +40,14 @@
   },
   "coalitions": [
     {
-      "id": "axis",
-      "displayName": "IJN — New Georgia Air Defense",
+      "id": "allies",
+      "displayName": "Allies — Solomons Strike Command",
       "initialTickets": 500,
       "sectorGoal": 0
     },
     {
-      "id": "allies",
-      "displayName": "Allies — Solomons Strike Command",
+      "id": "axis",
+      "displayName": "IJN — New Georgia Air Defense",
       "initialTickets": 500,
       "sectorGoal": 0
     }

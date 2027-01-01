@@ -40,14 +40,14 @@
   },
   "coalitions": [
     {
-      "id": "axis",
-      "displayName": "Luftwaffe — Reich Defense Jagdgruppen",
+      "id": "allies",
+      "displayName": "Allies — 2nd TAF Jabo & Medium Wing",
       "initialTickets": 500,
       "sectorGoal": 0
     },
     {
-      "id": "allies",
-      "displayName": "Allies — 2nd TAF Jabo & Medium Wing",
+      "id": "axis",
+      "displayName": "Luftwaffe — Reich Defense Jagdgruppen",
       "initialTickets": 500,
       "sectorGoal": 0
     }

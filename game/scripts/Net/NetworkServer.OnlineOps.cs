@@ -167,7 +167,7 @@ public sealed partial class NetworkServer
             : string.Empty;
         string aaaStr = OnlineMissionModeHelpers.FormatAaaIntensity(op.EffectiveAiTuning.AaaIntensity);
         GD.Print(FormattableString.Invariant(
-            $"[online-ops] active op={op.Id} theatre={op.Theatre} date={director.CurrentMissionDate.ToIsoString()} airfields={op.Airfields.Length} targets={op.StaticTargets.Length} tickets={c0}/{c1} mode={modeStr} profile={profileStr} pace={paceStr} aaa={aaaStr}{coopSuffix}"));
+            $"[online-ops] active op={op.Id} date={director.CurrentMissionDate.ToIsoString()} airfields={op.Airfields.Length} targets={op.StaticTargets.Length} tickets={c0}/{c1} mode={modeStr} profile={profileStr} pace={paceStr}{coopSuffix} theatre={op.Theatre} aaa={aaaStr}"));
     }
 
     private bool ShouldAdvanceOnlineOperationClock()

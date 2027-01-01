@@ -40,14 +40,14 @@
   },
   "coalitions": [
     {
-      "id": "axis",
-      "displayName": "IJN — Kolombangara Defense Force",
+      "id": "allies",
+      "displayName": "Allies — Kula Gulf Strike Wing",
       "initialTickets": 500,
       "sectorGoal": 0
     },
     {
-      "id": "allies",
-      "displayName": "Allies — Kula Gulf Strike Wing",
+      "id": "axis",
+      "displayName": "IJN — Kolombangara Defense Force",
       "initialTickets": 500,
       "sectorGoal": 0
     }

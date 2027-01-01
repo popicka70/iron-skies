@@ -831,7 +831,7 @@ public sealed partial class MultiplayerMain : Node3D
             director.ApplyStaticTargetHealth("omaha-gold-aaa", 0.85, attackerPeerId: 201);
         }
 
-        director.Tick(1140.0); // 19 minutes into operation
+        director.Tick(System.Math.Min(1140.0, op.DurationSeconds * 0.25)); // 19 min into theatre ops, 25% into short Blitz rounds
 
         WeatherLibrary weatherLib = WeatherPresetDiscovery.Load(logDiagnostics: false).Library;
         WeatherPreset preset = weatherLib.TryResolve(op.Weather.Preset, out WeatherPreset resolved)
