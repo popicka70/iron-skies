@@ -10,7 +10,11 @@
     <Compile Include="../../game/scripts/EngineSoundData.cs" Link="EngineSoundData.cs" />
     <Compile Include="../../game/scripts/EngineSynth.cs" Link="EngineSynth.cs" />
     <Compile Include="../../game/scripts/SpitfireAudioMath.cs" Link="SpitfireAudioMath.cs" />
+    <Compile Include="../../game/scripts/SpitfireAudioMath.DiveSiren.cs" Link="SpitfireAudioMath.DiveSiren.cs" />
     <Compile Include="../../game/scripts/SpitfireSoundscapeSynth.cs" Link="SpitfireSoundscapeSynth.cs" />
+    <Compile Include="../../game/scripts/SpitfireSoundscapeSynth.DiveSiren.cs" Link="SpitfireSoundscapeSynth.DiveSiren.cs" />
+    <Compile Include="../../game/scripts/Audio/AaaAudioSynth.cs" Link="AaaAudioSynth.cs" />
+    <Compile Include="../../game/scripts/Audio/CrewStationAudio.cs" Link="CrewStationAudio.cs" />
     <Compile Include="../../game/scripts/World/DetonationAudioSynth.cs" Link="DetonationAudioSynth.cs" />
     <ProjectReference Include="../../src/IronSkies.FlightModel/IronSkies.FlightModel.csproj" />
   </ItemGroup>

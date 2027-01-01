@@ -209,7 +209,7 @@ internal sealed partial class SpitfireSoundscapeSynth
     private double _panelRattleGain, _panelPhase, _panelLp, _panelBp, _recoilRattleEnv;
 
     // Engine cockpit & exterior filter states.
-    private double _cabinLpL, _cabinLpR;
+    private double _cabinLpL, _cabinLpR, _cabinLp2L, _cabinLp2R, _cabinBodyL, _cabinBodyR;
     private double _extAirLpL, _extAirLpR;
 
     // Airflow, buffet, g-stress, dive whistle DSP states.
@@ -224,7 +224,7 @@ internal sealed partial class SpitfireSoundscapeSynth
     // Fleet-only propulsion & ground DSP states (strictly bypassed when _profile.IsSpitfireShowcase == true).
     private double _multiHarmonicGain, _multiHarmonicStep, _multiHarmonicPhase, _multiBeatStep, _multiBeatPhase;
     private double _jetWhineGain, _jetWhineStep, _jetWhinePhase, _jetShaftStep, _jetShaftPhase;
-    private double _jetEffluxGain, _jetEffluxLpAlpha, _jetEffluxLp, _jetEffluxHp, _jetStallSeverity, _jetStallEnv;
+    private double _jetEffluxGain, _jetEffluxLpAlpha, _jetEffluxLp, _jetEffluxLp2, _jetEffluxHp, _jetStallSeverity, _jetStallEnv;
     private double _groundRollGain, _groundRollStep, _groundRollPhase, _groundRollLp;
     private double _brakeSquealGain, _brakeSquealStep, _brakeSquealPhase, _brakeSquealLp;
 
@@ -1252,19 +1252,22 @@ internal sealed partial class SpitfireSoundscapeSynth
                 double jetAdd = 0.0;
                 if (_jetWhineGain > 1e-5)
                 {
+                    // Gentle compressor sheen complementing EngineSynth v2 without piercing multi-sine buzz.
                     _jetWhinePhase = Wrap(_jetWhinePhase + _jetWhineStep);
                     _jetShaftPhase = Wrap(_jetShaftPhase + _jetShaftStep);
-                    double shaftMod = 0.90 + 0.10 * Sin(_jetShaftPhase);
-                    double whine = (Sin(_jetWhinePhase) * 0.62
-                        + Sin(2.0 * _jetWhinePhase) * 0.28
-                        + Sin(3.0 * _jetWhinePhase) * 0.10) * shaftMod;
-                    jetAdd += whine * _jetWhineGain;
+                    double shaftMod = 0.88 + 0.12 * Sin(_jetShaftPhase);
+                    double whine = (Sin(_jetWhinePhase) * 0.78
+                        + Sin(2.0 * _jetWhinePhase) * 0.17
+                        + Sin(3.0 * _jetWhinePhase) * 0.05) * shaftMod;
+                    jetAdd += whine * _jetWhineGain * 0.42;
                 }
                 if (_jetEffluxGain > 1e-5)
                 {
+                    // Two-pole (-12 dB/oct) efflux reinforcement avoids 1-pole high-frequency static hiss.
                     _jetEffluxLp += _jetEffluxLpAlpha * (white - _jetEffluxLp);
-                    _jetEffluxHp += 0.006 * (_jetEffluxLp - _jetEffluxHp);
-                    double efflux = (_jetEffluxLp - _jetEffluxHp) * _jetEffluxGain;
+                    _jetEffluxLp2 += _jetEffluxLpAlpha * (_jetEffluxLp - _jetEffluxLp2);
+                    _jetEffluxHp += 0.006 * (_jetEffluxLp2 - _jetEffluxHp);
+                    double efflux = (_jetEffluxLp2 - _jetEffluxHp) * _jetEffluxGain * 0.45;
                     jetAdd += efflux;
                 }
                 if (_jetStallSeverity > 0.01)
@@ -1274,7 +1277,7 @@ internal sealed partial class SpitfireSoundscapeSynth
                         _jetStallEnv = Math.Min(1.0, _jetStallEnv + 0.55 * _jetStallSeverity);
                     }
                     _jetStallEnv *= 0.9978;
-                    double surge = _jetStallEnv * 0.20 * (_jetEffluxLp + 0.35 * Sin(_jetShaftPhase * 2.0));
+                    double surge = _jetStallEnv * 0.20 * (_jetEffluxLp2 + 0.35 * Sin(_jetShaftPhase * 2.0));
                     engL = engL * (1.0 - 0.30 * _jetStallEnv) + surge;
                     engR = engR * (1.0 - 0.30 * _jetStallEnv) + surge;
                 }
@@ -1290,17 +1293,23 @@ internal sealed partial class SpitfireSoundscapeSynth
                 _multiHarmonicPhase = Wrap(_multiHarmonicPhase + _multiHarmonicStep);
                 _multiBeatPhase = Wrap(_multiBeatPhase + _multiBeatStep);
                 double beat = 0.72 + 0.28 * Sin(_multiBeatPhase);
-                double rumble = (Sin(_multiHarmonicPhase) * 0.65 + Sin(2.0 * _multiHarmonicPhase) * 0.35)
-                    * beat * _multiHarmonicGain;
+                double rumble = (Sin(_multiHarmonicPhase) * 0.72 + Sin(2.0 * _multiHarmonicPhase) * 0.28)
+                    * beat * _multiHarmonicGain * 0.48;
                 engL += rumble * 0.96;
                 engR += rumble * 1.04;
             }
         }
 
+        // Two-pole (-12 dB/oct) cockpit barrier + warm firewall/fuselage structural low-end conduction.
         _cabinLpL += _engineLpAlpha * (engL - _cabinLpL);
+        _cabinLp2L += _engineLpAlpha * (_cabinLpL - _cabinLp2L);
         _cabinLpR += _engineLpAlpha * (engR - _cabinLpR);
-        double cockpitEngL = _cabinLpL * (1.0 - _engineDryLeak * 0.45) + engL * _engineDryLeak;
-        double cockpitEngR = _cabinLpR * (1.0 - _engineDryLeak * 0.45) + engR * _engineDryLeak;
+        _cabinLp2R += _engineLpAlpha * (_cabinLpR - _cabinLp2R);
+        _cabinBodyL += 0.032 * (_cabinLp2L - _cabinBodyL);
+        _cabinBodyR += 0.032 * (_cabinLp2R - _cabinBodyR);
+        double bodyBoost = 0.20 * (1.0 - _canopyOpen);
+        double cockpitEngL = _cabinLp2L * (1.0 - _engineDryLeak * 0.45) + engL * _engineDryLeak + _cabinBodyL * bodyBoost;
+        double cockpitEngR = _cabinLp2R * (1.0 - _engineDryLeak * 0.45) + engR * _engineDryLeak + _cabinBodyR * bodyBoost;
 
         double extMono = 0.5 * (engL + engR);
         _extAirLpL += _extAirLpAlpha * (extMono * _extPanL * 1.41421356 - _extAirLpL);
