@@ -28,25 +28,37 @@ public sealed partial class AircraftVisual : Node3D
         Node3D? RadiatorFlapL,
         Node3D? RadiatorFlapR);
 
+    private Node3D? ProtectRigNode(Node3D? node)
+    {
+        if (node is not null)
+        {
+            _boundRigNodes.Add(node);
+        }
+        return node;
+    }
+
+    private BoundSurface BindProtectedSurface(Node3D? node) =>
+        BoundSurface.Bind(ProtectRigNode(node));
+
     private void BindSpitfireExterior(Node3D model)
     {
-        var canopyHood = model.FindChild("CanopyHood", true, false) as Node3D;
+        var canopyHood = ProtectRigNode(model.FindChild("CanopyHood", true, false) as Node3D);
         _spitfireExteriorRigs.Add(new SpitfireExteriorRig(
-            AileronL: model.FindChild("AileronL", true, false) as Node3D,
-            AileronR: model.FindChild("AileronR", true, false) as Node3D,
-            ElevatorL: model.FindChild("ElevatorL", true, false) as Node3D,
-            ElevatorR: model.FindChild("ElevatorR", true, false) as Node3D,
-            Rudder: model.FindChild("Rudder", true, false) as Node3D,
-            FlapL: model.FindChild("FlapL", true, false) as Node3D,
-            FlapR: model.FindChild("FlapR", true, false) as Node3D,
-            PropBlade0: model.FindChild("PropBlade0", true, false) as Node3D,
-            PropBlade1: model.FindChild("PropBlade1", true, false) as Node3D,
-            PropBlade2: model.FindChild("PropBlade2", true, false) as Node3D,
-            PropBlade3: model.FindChild("PropBlade3", true, false) as Node3D,
+            AileronL: ProtectRigNode(model.FindChild("AileronL", true, false) as Node3D),
+            AileronR: ProtectRigNode(model.FindChild("AileronR", true, false) as Node3D),
+            ElevatorL: ProtectRigNode(model.FindChild("ElevatorL", true, false) as Node3D),
+            ElevatorR: ProtectRigNode(model.FindChild("ElevatorR", true, false) as Node3D),
+            Rudder: ProtectRigNode(model.FindChild("Rudder", true, false) as Node3D),
+            FlapL: ProtectRigNode(model.FindChild("FlapL", true, false) as Node3D),
+            FlapR: ProtectRigNode(model.FindChild("FlapR", true, false) as Node3D),
+            PropBlade0: ProtectRigNode(model.FindChild("PropBlade0", true, false) as Node3D),
+            PropBlade1: ProtectRigNode(model.FindChild("PropBlade1", true, false) as Node3D),
+            PropBlade2: ProtectRigNode(model.FindChild("PropBlade2", true, false) as Node3D),
+            PropBlade3: ProtectRigNode(model.FindChild("PropBlade3", true, false) as Node3D),
             CanopyHood: canopyHood,
             CanopyHoodRest: canopyHood?.Position ?? Vector3.Zero,
-            RadiatorFlapL: model.FindChild("RadiatorFlapL", true, false) as Node3D,
-            RadiatorFlapR: model.FindChild("RadiatorFlapR", true, false) as Node3D));
+            RadiatorFlapL: ProtectRigNode(model.FindChild("RadiatorFlapL", true, false) as Node3D),
+            RadiatorFlapR: ProtectRigNode(model.FindChild("RadiatorFlapR", true, false) as Node3D)));
     }
 
     private void UpdateShowcaseExterior(
@@ -291,28 +303,28 @@ public sealed partial class AircraftVisual : Node3D
         }
 
         _fleetControlRigs.Add(new FleetControlRig(
-            AileronL: BoundSurface.Bind(model.FindChild("AileronL", true, false) as Node3D),
-            AileronR: BoundSurface.Bind(model.FindChild("AileronR", true, false) as Node3D),
-            AileronMidL: BoundSurface.Bind(model.FindChild("AileronMidL", true, false) as Node3D),
-            AileronMidR: BoundSurface.Bind(model.FindChild("AileronMidR", true, false) as Node3D),
-            AileronLowerL: BoundSurface.Bind(model.FindChild("AileronLowerL", true, false) as Node3D),
-            AileronLowerR: BoundSurface.Bind(model.FindChild("AileronLowerR", true, false) as Node3D),
-            ElevatorL: BoundSurface.Bind(model.FindChild("ElevatorL", true, false) as Node3D),
-            ElevatorR: BoundSurface.Bind(model.FindChild("ElevatorR", true, false) as Node3D),
-            RudderLeftOrSingle: BoundSurface.Bind(rudderLeftOrSingle),
-            RudderRight: BoundSurface.Bind(rudderRight),
-            FlapL: BoundSurface.Bind(model.FindChild("FlapL", true, false) as Node3D),
-            FlapR: BoundSurface.Bind(model.FindChild("FlapR", true, false) as Node3D),
-            DragRudderUpperL: BoundSurface.Bind(dragUpperL),
-            DragRudderLowerL: BoundSurface.Bind(dragLowerL),
-            DragRudderUpperR: BoundSurface.Bind(dragUpperR),
-            DragRudderLowerR: BoundSurface.Bind(dragLowerR),
-            RadiatorFlapLOrCenter: BoundSurface.Bind(radLeftOrCenter),
-            RadiatorFlapR: BoundSurface.Bind(radRight),
-            WheelLeft: BoundSurface.Bind(wheelL),
-            WheelRight: BoundSurface.Bind(wheelR),
-            WheelThird: BoundSurface.Bind(wheelThird),
-            CanopyHood: canopyHood,
+            AileronL: BindProtectedSurface(model.FindChild("AileronL", true, false) as Node3D),
+            AileronR: BindProtectedSurface(model.FindChild("AileronR", true, false) as Node3D),
+            AileronMidL: BindProtectedSurface(model.FindChild("AileronMidL", true, false) as Node3D),
+            AileronMidR: BindProtectedSurface(model.FindChild("AileronMidR", true, false) as Node3D),
+            AileronLowerL: BindProtectedSurface(model.FindChild("AileronLowerL", true, false) as Node3D),
+            AileronLowerR: BindProtectedSurface(model.FindChild("AileronLowerR", true, false) as Node3D),
+            ElevatorL: BindProtectedSurface(model.FindChild("ElevatorL", true, false) as Node3D),
+            ElevatorR: BindProtectedSurface(model.FindChild("ElevatorR", true, false) as Node3D),
+            RudderLeftOrSingle: BindProtectedSurface(rudderLeftOrSingle),
+            RudderRight: BindProtectedSurface(rudderRight),
+            FlapL: BindProtectedSurface(model.FindChild("FlapL", true, false) as Node3D),
+            FlapR: BindProtectedSurface(model.FindChild("FlapR", true, false) as Node3D),
+            DragRudderUpperL: BindProtectedSurface(dragUpperL),
+            DragRudderLowerL: BindProtectedSurface(dragLowerL),
+            DragRudderUpperR: BindProtectedSurface(dragUpperR),
+            DragRudderLowerR: BindProtectedSurface(dragLowerR),
+            RadiatorFlapLOrCenter: BindProtectedSurface(radLeftOrCenter),
+            RadiatorFlapR: BindProtectedSurface(radRight),
+            WheelLeft: BindProtectedSurface(wheelL),
+            WheelRight: BindProtectedSurface(wheelR),
+            WheelThird: BindProtectedSurface(wheelThird),
+            CanopyHood: ProtectRigNode(canopyHood),
             CanopyHoodRest: canopyHood?.Position ?? Vector3.Zero));
     }
 
@@ -540,6 +552,7 @@ public sealed partial class AircraftVisual : Node3D
     {
         if (model.FindChild("BallTurretLift", true, false) is Node3D ball)
         {
+            ProtectRigNode(ball);
             _liberatorBalls.Add((ball, ball.Position.Y));
         }
     }

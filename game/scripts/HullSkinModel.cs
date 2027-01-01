@@ -21,7 +21,7 @@ public static class HullSkinModel
         {
             "Propeller", "PropellerL", "PropellerR", "PropellerL1", "PropellerR1",
             "PropellerL2", "PropellerR2", "PropBlade0", "PropBlade1", "PropBlade2", "PropBlade3",
-            "FlapL", "FlapR", "AileronL", "AileronR", "AileronLowerL", "AileronLowerR",
+            "FlapL", "FlapR", "AileronL", "AileronR", "AileronMidL", "AileronMidR", "AileronLowerL", "AileronLowerR",
             "ElevatorL", "ElevatorR", "Rudder", "RudderL", "RudderR",
             "DragRudderUpperL", "DragRudderUpperR", "DragRudderLowerL", "DragRudderLowerR",
             "GearMainL",

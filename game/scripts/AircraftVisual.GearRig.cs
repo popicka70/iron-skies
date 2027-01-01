@@ -56,9 +56,9 @@ public sealed partial class AircraftVisual
         if (_gearRigModel is null)
         {
             _plainGear.Add([
-                model.FindChild("GearMainL", true, false) as Node3D,
-                model.FindChild("GearMainR", true, false) as Node3D,
-                model.FindChild("GearTail", true, false) as Node3D]);
+                ProtectRigNode(model.FindChild("GearMainL", true, false) as Node3D),
+                ProtectRigNode(model.FindChild("GearMainR", true, false) as Node3D),
+                ProtectRigNode(model.FindChild("GearTail", true, false) as Node3D)]);
             return;
         }
 
@@ -69,7 +69,7 @@ public sealed partial class AircraftVisual
             legs[i] = new Node3D?[names.Length];
             for (int n = 0; n < names.Length; n++)
             {
-                legs[i][n] = model.FindChild(names[n], true, false) as Node3D;
+                legs[i][n] = ProtectRigNode(model.FindChild(names[n], true, false) as Node3D);
                 if (legs[i][n] is null)
                 {
                     GD.PushError($"[art] {_aircraftId}: gear node {names[n]} is not in the model");
