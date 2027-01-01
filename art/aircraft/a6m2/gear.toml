@@ -24,10 +24,14 @@ box = [0.26, 0.65, 0.26, 0.735, -0.47, -0.33]
 object = "FuselageFront"
 box = [0.26, 0.65, 0.735, 0.88, -0.47, -0.33]
 
-# Strip leftover SolidWorks internal tunnel/bulkhead faces inside FuselageRear tailcone cavity.
+# Strip leftover SolidWorks internal tunnel/bulkhead/well-roof faces inside FuselageRear without touching outer skin.
 [[clean]]
 object = "FuselageRear"
-box = [0.0, 0.16, -5.60, -4.60, -0.30, 0.15]
+box = [0.0, 0.128, -5.55, -4.60, -0.31, 0.15]
+
+[[clean]]
+object = "FuselageRear"
+box = [0.0, 0.092, -5.85, -5.55, -0.29, 0.00]
 
 # Close the donor's wing wheel well & strut channel cleanly along the flat outer lower wing skin (0.00 mm step).
 [[heal]]
@@ -50,10 +54,17 @@ step = 0.05
 [[heal]]
 name = "tail wheel bay"
 mirror = false
-outline = [[-0.18, -5.62], [0.18, -5.62], [0.18, -4.72], [-0.18, -4.72]]
+outline = [
+  [-0.05, -5.84], [0.05, -5.84],
+  [0.18, -5.45],
+  [0.265, -5.33], [0.265, -4.82],
+  [0.18, -4.66], [-0.18, -4.66],
+  [-0.265, -4.82], [-0.265, -5.33],
+  [-0.18, -5.45],
+]
 donor = [0.0, 2.80]
-range = [-0.58, -0.08]
-ring = 0.06
+range = [-0.58, -0.22]
+ring = 0.05
 step = 0.04
 
 [main]
@@ -98,8 +109,8 @@ part = [
   { kind = "fork", a = [0.0, -5.290, -0.340], b = [0.0, -5.420, -0.473], gap = 0.095, r = 0.009 },
 ]
 well = [
-  { outline = [[-0.082, -5.560], [0.082, -5.560], [0.082, -4.680], [-0.082, -4.680]], depth = 0.340, ribs = 0.0, range = [-0.58, -0.08] },
+  { outline = [[-0.096, -5.560], [0.096, -5.560], [0.096, -4.700], [-0.096, -4.700]], depth = 0.340, ribs = 0.0, range = [-0.58, -0.25] },
 ]
 door = [
-  { name = "GearTailDoor", pair = true, thickness = 0.005, range = [-0.58, -0.08], outline = [[0.0, -5.560], [0.082, -5.560], [0.082, -4.680], [0.0, -4.680]], hinge = [[0.078, -5.540], [0.078, -4.700]], open = 88 },
+  { name = "GearTailDoor", pair = true, thickness = 0.005, range = [-0.58, -0.25], outline = [[0.0, -5.560], [0.096, -5.560], [0.096, -4.700], [0.0, -4.700]], hinge = [[0.092, -5.540], [0.092, -4.720]], open = 92 },
 ]
