@@ -119,8 +119,9 @@ internal sealed class SpitfireMk14Cockpit : IShowcaseHeroCockpit, IMirrorHostCoc
             {
                 AlbedoColor = new Color("#6b1812"),
                 Roughness = 0.32f,
+                EmissionEnabled = true,
                 Emission = new Color("#c62f22"),
-                EmissionEnergyMultiplier = 0.62f,
+                EmissionEnergyMultiplier = 0.0f,
             };
             fuelLamp.MaterialOverride = _fuelPressureLamp;
             fuelLamp.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
@@ -454,7 +455,8 @@ internal sealed class SpitfireMk14Cockpit : IShowcaseHeroCockpit, IMirrorHostCoc
             if (_fuelPressureLamp is not null)
             {
                 bool elecOk = (sim.AirframeDamage.EquipmentFailures & EquipmentFailureFlags.Electrical) == 0;
-                _fuelPressureLamp.EmissionEnabled = elecOk && (sim.EngineRpm < 300.0 || sim.EngineFuelStarvedAt(0));
+                bool lit = elecOk && (sim.EngineRpm < 300.0 || sim.EngineFuelStarvedAt(0));
+                _fuelPressureLamp.EmissionEnergyMultiplier = lit ? 0.62f : 0.0f;
             }
         }
 
@@ -538,14 +540,14 @@ internal sealed class SpitfireMk14Cockpit : IShowcaseHeroCockpit, IMirrorHostCoc
         _lastGearLampState = lampStateCode;
         if (_gearUpLampMat is not null)
         {
-            _gearUpLampMat.EmissionEnabled = gear.UpLit;
+            _gearUpLampMat.EmissionEnergyMultiplier = gear.UpLit ? SpitfireCockpit.GearUpLampLitEnergy : 0.0f;
             _gearUpLampMat.AlbedoColor = gear.UpLit
                 ? new Color(1.0f, 0.92f, 0.88f)
                 : new Color(0.14f, 0.12f, 0.12f);
         }
         if (_gearDownLampMat is not null)
         {
-            _gearDownLampMat.EmissionEnabled = gear.DownLit;
+            _gearDownLampMat.EmissionEnergyMultiplier = gear.DownLit ? SpitfireCockpit.GearDownLampLitEnergy : 0.0f;
             _gearDownLampMat.AlbedoColor = gear.DownLit
                 ? new Color(0.88f, 1.0f, 0.90f)
                 : new Color(0.11f, 0.13f, 0.11f);

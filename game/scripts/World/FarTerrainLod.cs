@@ -906,15 +906,33 @@ public sealed partial class FarTerrainLod : Node3D
         }
         else
         {
-            // Commit at most 1 ring upload per frame (inner-most first).
-            for (int k = 0; k < MaxRings; k++)
+            // Commit at most 1 ring upload per frame (inner-most first), respecting StreamBudget
+            // so a 2-3 ms far-ring upload never piles onto a rebase or busy structure/terrain frame.
+            bool hasPendingRings = HasPendingRingCommits();
+            if (hasPendingRings)
             {
-                if (_pendingRingResults[k] is { } ringRes)
+                if (StreamBudget.IsRebaseSuppressed
+                    || (StreamBudget.RemainingMilliseconds < 0.75 && _ringCommitDeferFrames < 3))
                 {
-                    _pendingRingResults[k] = null;
-                    CommitRing(ringRes, deferClear: true);
-                    break;
+                    _ringCommitDeferFrames++;
                 }
+                else
+                {
+                    _ringCommitDeferFrames = 0;
+                    for (int k = 0; k < MaxRings; k++)
+                    {
+                        if (_pendingRingResults[k] is { } ringRes)
+                        {
+                            _pendingRingResults[k] = null;
+                            CommitRing(ringRes, deferClear: true);
+                            break;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                _ringCommitDeferFrames = 0;
             }
         }
 
@@ -929,6 +947,8 @@ public sealed partial class FarTerrainLod : Node3D
         StreamBudget.Consume(elapsed);
         PerfTrace.AddFar(elapsed);
     }
+
+    private int _ringCommitDeferFrames;
 
     private void ApplyResultImmediate(Result result)
     {

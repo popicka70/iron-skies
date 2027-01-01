@@ -87,12 +87,15 @@ internal sealed class TempestCockpit : IShowcaseHeroCockpit
         }
     }
 
+    private const float LampLitEmissionEnergy = 0.62f;
+
     private static StandardMaterial3D CreateLamp(Color colour) => new()
     {
         AlbedoColor = colour.Darkened(0.65f),
         Roughness = 0.32f,
+        EmissionEnabled = true,
         Emission = colour,
-        EmissionEnergyMultiplier = 0.62f,
+        EmissionEnergyMultiplier = 0.0f,
     };
 
     public Node3D Root { get; }
@@ -279,11 +282,13 @@ internal sealed class TempestCockpit : IShowcaseHeroCockpit
             SetAngle("NeedleFuel", Linear(76 * fraction, 0, 76));
             if (_fuelPressureLamp is not null)
             {
-                _fuelPressureLamp.EmissionEnabled = sim.EngineRpm < 300.0 || sim.EngineFuelStarvedAt(0);
+                bool lit = sim.EngineRpm < 300.0 || sim.EngineFuelStarvedAt(0);
+                _fuelPressureLamp.EmissionEnergyMultiplier = lit ? LampLitEmissionEnergy : 0.0f;
             }
             if (_powerFailureLamp is not null)
             {
-                _powerFailureLamp.EmissionEnabled = sim.EngineRpm < 300.0 || (eqFail & EquipmentFailureFlags.Electrical) != 0;
+                bool lit = sim.EngineRpm < 300.0 || (eqFail & EquipmentFailureFlags.Electrical) != 0;
+                _powerFailureLamp.EmissionEnergyMultiplier = lit ? LampLitEmissionEnergy : 0.0f;
             }
         }
         UpdateControls(controls, sim.EngineRpm, sim.Definition.IdleRpm, sim.Definition.MaxRpm, sim.FlapPosition, sim.GearPosition);

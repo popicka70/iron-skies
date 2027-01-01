@@ -16,6 +16,8 @@ namespace IronSkies.Game.World;
 public sealed class RenderOrigin
 {
     public const double CellSizeMeters = 16000.0;
+    public const double HysteresisMeters = 2000.0;
+    public const double RebaseThresholdMeters = CellSizeMeters * 0.5 + HysteresisMeters;
     public const double PrecisionBudgetMeters = 0.01;
 
     /// <summary>Origin cell in absolute ENU metres (east, north).</summary>
@@ -23,16 +25,30 @@ public sealed class RenderOrigin
     public double North { get; private set; }
     internal GlobeRender? Globe { get; set; }
     internal long Epoch { get; set; }
+    private bool _snapped;
 
     /// <summary>
     /// Snaps the origin to the 16 km cell containing the given absolute position.
+    /// After the initial snap, applies a 2 km hysteresis deadband
+    /// (<see cref="RebaseThresholdMeters"/> = 10 km from current origin) so
+    /// orbiting or banking near a cell boundary does not ping-pong the scene BVH while
+    /// keeping float32 coordinates well inside the ADR-0006 10 mm precision budget
+    /// (worst 2D error &lt; 0.7 mm at 10 km).
     /// Returns true when the cell changed (the caller must rebase static nodes and
     /// refresh the terrain shader rects).
     /// </summary>
     public bool Update(double absoluteEast, double absoluteNorth)
     {
+        if (_snapped
+            && Math.Abs(absoluteEast - East) < RebaseThresholdMeters
+            && Math.Abs(absoluteNorth - North) < RebaseThresholdMeters)
+        {
+            return false;
+        }
+
         double east = Math.Round(absoluteEast / CellSizeMeters) * CellSizeMeters;
         double north = Math.Round(absoluteNorth / CellSizeMeters) * CellSizeMeters;
+        _snapped = true;
         if (east == East && north == North)
         {
             return false;
@@ -50,6 +66,7 @@ public sealed class RenderOrigin
         East = 0.0;
         North = 0.0;
         Epoch = 0;
+        _snapped = false;
     }
 
     /// <summary>Position for the single parent of all static world geometry.</summary>

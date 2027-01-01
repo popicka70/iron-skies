@@ -36,16 +36,22 @@ public sealed partial class AircraftVisibilityFx : Node3D
     private static readonly StringName ParamCloudVolTex = new("cloud_vol_tex");
 
     private MultiMesh _silMm = null!;
+    private Rid _silMmRid;
+    private int _silLastVisible = -1;
     private MultiMeshInstance3D _silNode = null!;
     private ShaderMaterial _silMat = null!;
     private readonly float[] _silBuffer = new float[MaxAircraft * FloatsPerInstance];
 
     private MultiMesh _glintMm = null!;
+    private Rid _glintMmRid;
+    private int _glintLastVisible = -1;
     private MultiMeshInstance3D _glintNode = null!;
     private ShaderMaterial _glintMat = null!;
     private readonly float[] _glintBuffer = new float[MaxAircraft * FloatsPerInstance];
 
     private MultiMesh _shadowMm = null!;
+    private Rid _shadowMmRid;
+    private int _shadowLastVisible = -1;
     private MultiMeshInstance3D _shadowNode = null!;
     private ShaderMaterial _shadowMat = null!;
     private readonly float[] _shadowBuffer = new float[MaxAircraft * FloatsPerInstance];
@@ -110,8 +116,11 @@ public sealed partial class AircraftVisibilityFx : Node3D
         ArrayMesh shadowMesh = BuildUnitQuadMesh(horizontal: true, halfExtent: 0.65f);
 
         (_silMm, _silNode) = CreatePool("AircraftSilhouettes", silMesh, _silMat);
+        _silMmRid = _silMm.GetRid();
         (_glintMm, _glintNode) = CreatePool("AircraftSunGlints", glintMesh, _glintMat);
+        _glintMmRid = _glintMm.GetRid();
         (_shadowMm, _shadowNode) = CreatePool("AircraftGroundShadows", shadowMesh, _shadowMat);
+        _shadowMmRid = _shadowMm.GetRid();
     }
 
     public void SetVolumetricCloudBuffer(Texture2D? cloudTex, bool active)
@@ -448,27 +457,9 @@ public sealed partial class AircraftVisibilityFx : Node3D
         ActiveGlints = _glintCount;
         ActiveGroundShadows = _shadowCount;
 
-        CommitPool(_silMm, _silNode, _silBuffer, _silCount);
-        CommitPool(_glintMm, _glintNode, _glintBuffer, _glintCount);
-        CommitPool(_shadowMm, _shadowNode, _shadowBuffer, _shadowCount);
-    }
-
-    private static void CommitPool(
-        MultiMesh mm,
-        MultiMeshInstance3D node,
-        float[] buffer,
-        int count)
-    {
-        if (count <= 0)
-        {
-            mm.VisibleInstanceCount = 0;
-            node.Visible = false;
-            return;
-        }
-
-        mm.Buffer = buffer;
-        mm.VisibleInstanceCount = count;
-        node.Visible = true;
+        MultiMeshBulkUpload.Commit(_silMmRid, _silNode, _silBuffer, _silCount, ref _silLastVisible);
+        MultiMeshBulkUpload.Commit(_glintMmRid, _glintNode, _glintBuffer, _glintCount, ref _glintLastVisible);
+        MultiMeshBulkUpload.Commit(_shadowMmRid, _shadowNode, _shadowBuffer, _shadowCount, ref _shadowLastVisible);
     }
 
     private static void WriteInstance(

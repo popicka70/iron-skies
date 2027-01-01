@@ -17,10 +17,10 @@ namespace IronSkies.Game;
 public sealed partial class AircraftVisual
 {
     /// <summary>Main-thread time a preload step may use. One surface or stage is the smallest unit.</summary>
-    private const double PreloadStepMilliseconds = 3.0;
+    private const double PreloadStepMilliseconds = 1.2;
 
     /// <summary>Frames a preload waits for the shared streaming budget before it takes its turn anyway.</summary>
-    private const int PreloadMaxDeferredFrames = 2;
+    private const int PreloadMaxDeferredFrames = 4;
 
     private static readonly List<PreloadJob> s_preloads = new();
     private static int s_preloadDeferredFrames;
@@ -52,15 +52,27 @@ public sealed partial class AircraftVisual
     /// </summary>
     public static bool StepAsyncPreload(out string aircraftId, out AircraftVisual? built)
     {
+        StepAsyncPreload(out aircraftId, out built, out bool finished);
+        return finished;
+    }
+
+    /// <summary>
+    /// Advances the preloads by one small step. Returns true if main-thread preload work ran
+    /// this frame; <paramref name="finished"/> is true when a type completed.
+    /// </summary>
+    public static bool StepAsyncPreload(out string aircraftId, out AircraftVisual? built, out bool finished)
+    {
         aircraftId = "";
         built = null;
+        finished = false;
         if (s_preloads.Count == 0)
         {
             return false;
         }
 
-        if (StreamBudget.RemainingMilliseconds < PreloadStepMilliseconds
-            && s_preloadDeferredFrames < PreloadMaxDeferredFrames)
+        if (StreamBudget.IsRebaseSuppressed
+            || (StreamBudget.RemainingMilliseconds < 0.75
+                && s_preloadDeferredFrames < PreloadMaxDeferredFrames))
         {
             s_preloadDeferredFrames++;
             return false;
@@ -76,13 +88,13 @@ public sealed partial class AircraftVisual
         }
 
         long start = Stopwatch.GetTimestamp();
-        bool finished = job.Step(PreloadStepMilliseconds);
+        finished = job.Step(PreloadStepMilliseconds);
         double spent = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         StreamBudget.Consume(spent);
         PerfTrace.AddAircraftMerge(spent);
         if (!finished)
         {
-            return false;
+            return true;
         }
 
         s_preloads.Remove(job);

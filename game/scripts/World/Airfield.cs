@@ -1316,6 +1316,7 @@ public sealed partial class Airfield : Node3D
             ContactShadowOpacity: 0.0f);
 
         bool hasControlBalconyLight = false;
+        var flareBuf = new float[planned.Count * MultiMeshBulkUpload.StrideTransformColorCustom];
 
         for (int i = 0; i < planned.Count; i++)
         {
@@ -1325,8 +1326,6 @@ public sealed partial class Airfield : Node3D
             double lightY = groundY + item.HeightAboveGroundMeters;
             float relX = (float)(east - _placement.CenterEast);
             float relZ = (float)-(north - _placement.CenterNorth);
-
-            flareMulti.SetInstanceTransform(i, new Transform3D(Basis.Identity, new Vector3(relX, (float)lightY, relZ)));
 
             (Color hue, float kindCode) = item.Kind switch
             {
@@ -1339,8 +1338,11 @@ public sealed partial class Airfield : Node3D
                 _ => (new Color(1.00f, 0.74f, 0.36f, 1.0f), 1.00f),
             };
 
-            flareMulti.SetInstanceColor(i, hue);
-            flareMulti.SetInstanceCustomData(i, new Color(item.SizeMeters, kindCode, item.PhaseSeed, item.Intensity));
+            MultiMeshBulkUpload.WriteTransformColorCustom(
+                flareBuf, i,
+                new Transform3D(Basis.Identity, new Vector3(relX, (float)lightY, relZ)),
+                hue,
+                new Color(item.SizeMeters, kindCode, item.PhaseSeed, item.Intensity));
 
             if (item.HasGroundPot)
             {
@@ -1371,6 +1373,8 @@ public sealed partial class Airfield : Node3D
                 AddChild(_controlBalconyLight);
             }
         }
+
+        flareMulti.Buffer = flareBuf;
 
         _nightFlareMaterial = new ShaderMaterial
         {
@@ -1406,10 +1410,12 @@ public sealed partial class Airfield : Node3D
                 InstanceCount = potTransforms.Count,
                 Mesh = _gooseneckPotMesh,
             };
+            var potBuf = new float[potTransforms.Count * MultiMeshBulkUpload.StrideTransform];
             for (int i = 0; i < potTransforms.Count; i++)
             {
-                potMulti.SetInstanceTransform(i, potTransforms[i]);
+                MultiMeshBulkUpload.WriteTransform(potBuf, i, potTransforms[i]);
             }
+            potMulti.Buffer = potBuf;
 
             _nightPotsMesh = new MultiMeshInstance3D
             {

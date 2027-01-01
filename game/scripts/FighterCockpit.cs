@@ -548,12 +548,15 @@ internal sealed class FighterCockpit
         }
     }
 
+    private const float LampLitEmissionEnergy = 0.62f;
+
     private static StandardMaterial3D CreateLamp(Color colour) => new()
     {
         AlbedoColor = colour.Darkened(0.65f),
         Roughness = 0.32f,
+        EmissionEnabled = true,
         Emission = colour,
-        EmissionEnergyMultiplier = 0.62f,
+        EmissionEnergyMultiplier = 0.0f,
     };
 
     internal static ShaderMaterial SetPassiveGlazing(
@@ -618,19 +621,19 @@ internal sealed class FighterCockpit
     {
         if (_gearUp is not null)
         {
-            _gearUp.EmissionEnabled = gearPosition <= 0.005;
+            _gearUp.EmissionEnergyMultiplier = gearPosition <= 0.005 ? LampLitEmissionEnergy : 0.0f;
         }
         if (_gearDown is not null)
         {
-            _gearDown.EmissionEnabled = gearPosition >= 0.995;
+            _gearDown.EmissionEnergyMultiplier = gearPosition >= 0.995 ? LampLitEmissionEnergy : 0.0f;
         }
         if (_fit is Fit.Fw190 or Fit.Fw190D9 && _flapLamps.Length >= 3)
         {
             FighterCockpitMotionModel.Fw190FlapLampState lamps =
                 FighterCockpitMotionModel.ComputeFw190FlapLamps(flapPosition);
-            _flapLamps[0].EmissionEnabled = lamps.RetractedLit;
-            _flapLamps[1].EmissionEnabled = lamps.TakeoffLit;
-            _flapLamps[2].EmissionEnabled = lamps.LandingLit;
+            _flapLamps[0].EmissionEnergyMultiplier = lamps.RetractedLit ? LampLitEmissionEnergy : 0.0f;
+            _flapLamps[1].EmissionEnergyMultiplier = lamps.TakeoffLit ? LampLitEmissionEnergy : 0.0f;
+            _flapLamps[2].EmissionEnergyMultiplier = lamps.LandingLit ? LampLitEmissionEnergy : 0.0f;
         }
     }
 
@@ -739,11 +742,11 @@ internal sealed class FighterCockpit
 
         if (_gearUp is not null)
         {
-            _gearUp.EmissionEnabled = sim.GearPosition <= 0.005;
+            _gearUp.EmissionEnergyMultiplier = sim.GearPosition <= 0.005 ? LampLitEmissionEnergy : 0.0f;
         }
         if (_gearDown is not null)
         {
-            _gearDown.EmissionEnabled = sim.GearPosition >= 0.995;
+            _gearDown.EmissionEnergyMultiplier = sim.GearPosition >= 0.995 ? LampLitEmissionEnergy : 0.0f;
         }
         if (_fit == Fit.Ar234)
         {
@@ -847,7 +850,8 @@ internal sealed class FighterCockpit
             SetAngle("NeedleFuel", Linear(sim.State.FuelKg, 0.0, 2010.0));
             if (_lowFuelLamp is not null)
             {
-                _lowFuelLamp.EmissionEnabled = sim.State.FuelKg <= sim.Definition.FuelMassKg * 0.10;
+                _lowFuelLamp.EmissionEnergyMultiplier = sim.State.FuelKg <= sim.Definition.FuelMassKg * 0.10
+                    ? LampLitEmissionEnergy : 0.0f;
             }
             return;
         }
@@ -883,7 +887,8 @@ internal sealed class FighterCockpit
         if (_lowFuelLamp is not null)
         {
             // K-4 Part 9A §II.9: lamp warns at roughly 10 minutes remaining; proxy from fuel fraction.
-            _lowFuelLamp.EmissionEnabled = sim.State.FuelKg <= sim.Definition.FuelMassKg * 0.10;
+            _lowFuelLamp.EmissionEnergyMultiplier = sim.State.FuelKg <= sim.Definition.FuelMassKg * 0.10
+                ? LampLitEmissionEnergy : 0.0f;
         }
         if (_fit == Fit.Mustang)
         {
@@ -900,9 +905,9 @@ internal sealed class FighterCockpit
         {
             FighterCockpitMotionModel.Fw190FlapLampState lamps =
                 FighterCockpitMotionModel.ComputeFw190FlapLamps(sim.FlapPosition);
-            _flapLamps[0].EmissionEnabled = lamps.RetractedLit;
-            _flapLamps[1].EmissionEnabled = lamps.TakeoffLit;
-            _flapLamps[2].EmissionEnabled = lamps.LandingLit;
+            _flapLamps[0].EmissionEnergyMultiplier = lamps.RetractedLit ? LampLitEmissionEnergy : 0.0f;
+            _flapLamps[1].EmissionEnergyMultiplier = lamps.TakeoffLit ? LampLitEmissionEnergy : 0.0f;
+            _flapLamps[2].EmissionEnergyMultiplier = lamps.LandingLit ? LampLitEmissionEnergy : 0.0f;
         }
         else
         {

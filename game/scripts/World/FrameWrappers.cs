@@ -12,14 +12,29 @@ internal static class FrameWrappers
 {
     private static RenderData? s_data;
     private static RenderSceneData? s_scene;
+    private static RenderData? s_sceneOwner;
 
     /// <summary>First call of every render callback, also of one that has nothing to draw.</summary>
-    internal static void Begin(RenderData data) => Replace(ref s_data, data);
+    internal static void Begin(RenderData data)
+    {
+        if (!ReferenceEquals(s_data, data))
+        {
+            Replace(ref s_data, data);
+            Replace(ref s_scene, null);
+            s_sceneOwner = null;
+        }
+    }
 
     internal static RenderSceneDataRD? SceneOf(RenderDataRD data)
     {
+        if (ReferenceEquals(s_sceneOwner, data) && s_scene is RenderSceneDataRD cached)
+        {
+            return cached;
+        }
+
         RenderSceneData? scene = data.GetRenderSceneData();
         Replace(ref s_scene, scene);
+        s_sceneOwner = data;
         return scene as RenderSceneDataRD;
     }
 

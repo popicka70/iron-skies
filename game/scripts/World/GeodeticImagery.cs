@@ -439,7 +439,8 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
             return;
         }
 
-        if (StreamBudget.RemainingMilliseconds <= 0.5 && _uploadDeferFrames < 2)
+        if (StreamBudget.IsRebaseSuppressed
+            || (StreamBudget.RemainingMilliseconds <= 0.5 && _uploadDeferFrames < 2))
         {
             _uploadDeferFrames++;
             return;

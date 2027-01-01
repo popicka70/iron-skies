@@ -19,22 +19,55 @@ namespace IronSkies.Game.World;
 public static class StreamBudget
 {
     /// <summary>
-    /// Total main-thread milliseconds the streamers may use in one frame. The base
-    /// frame is ~6 ms, so 8 ms leaves ~2.5 ms of headroom under the 16.7 ms 60 Hz
-    /// budget while still filling detail quickly (time-to-full-detail is measured in
-    /// the spec; the value is the single tuning knob).
+    /// Total main-thread milliseconds the streamers may use in one frame. Sized for
+    /// 120-160 Hz displays (6.25-8.33 ms frame budget) so terrain, structures, forests,
+    /// waterways, and aircraft preloads cannot stack 6-9 ms onto a single frame while
+    /// still filling detail smoothly across consecutive frames.
     /// </summary>
-    public const double FrameBudgetMilliseconds = 8.0;
+    public const double FrameBudgetMilliseconds = 3.0;
 
     private static double _remaining = FrameBudgetMilliseconds;
+    private static int _suppressFrames;
+    private static bool _rebaseSuppressedThisFrame;
 
     /// <summary>Main-thread milliseconds still available to streamers this frame.</summary>
     public static double RemainingMilliseconds => _remaining;
 
+    /// <summary>
+    /// True while floating-origin rebase suppression is active on this frame.
+    /// Streamers with starvation-deferral fallbacks must honour this flag instead of
+    /// forcing an upload onto a rebase frame.
+    /// </summary>
+    public static bool IsRebaseSuppressed => _rebaseSuppressedThisFrame;
+
     /// <summary>Resets the shared budget. Call once per frame, before any streamer runs.</summary>
     public static void BeginFrame()
     {
+        if (_suppressFrames > 0)
+        {
+            _suppressFrames--;
+            _remaining = 0.0;
+            _rebaseSuppressedThisFrame = true;
+            return;
+        }
+
+        _rebaseSuppressedThisFrame = false;
         _remaining = FrameBudgetMilliseconds;
+    }
+
+    /// <summary>
+    /// Suppresses streamer work for the rest of this frame and the following
+    /// <paramref name="additionalFrames"/> frames (e.g. across a floating-origin rebase
+    /// while Godot's render thread re-indexes shifted world-root AABBs).
+    /// </summary>
+    public static void SuppressForRebase(int additionalFrames = 1)
+    {
+        _remaining = 0.0;
+        _rebaseSuppressedThisFrame = true;
+        if (additionalFrames > _suppressFrames)
+        {
+            _suppressFrames = additionalFrames;
+        }
     }
 
     /// <summary>Subtracts work already done this frame from the shared budget.</summary>

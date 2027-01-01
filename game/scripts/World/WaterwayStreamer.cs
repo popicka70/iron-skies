@@ -9,14 +9,18 @@ namespace IronSkies.Game.World;
 internal sealed partial class WaterwayStreamer : Node3D
 {
     internal GlobeRender? Globe { get; init; }
-    internal bool IsPending => _read is not null || _build is not null || _pendingQuay is not null;
+    internal bool IsPending => _read is not null || _build is not null || _pendingCommit is not null;
     private int _radius;
     private bool _fadeToMask;
     private const int BankBin = 128;
     private const int BankBins = WaterwayData.TileSize / BankBin;
     private const int HeightCell = 100;
     private const int HeightCells = WaterwayData.TileSize / HeightCell;
-    private readonly Dictionary<Vector2I, MeshInstance3D> _meshes = new();
+    // Slice dense urban river tiles (e.g. Thames) into compact chunks uploaded 1 per frame
+    // so main-thread ArrayMesh marshaling stays <= 1 ms instead of stalling 4-5 ms.
+    private const int WaterChunkMaxTriangles = 6_000;
+    private const int QuayChunkMaxEdges = 600; // 600 * 30 = 18,000 verts per chunk
+    private readonly Dictionary<Vector2I, Node3D> _meshes = new();
     private readonly HashSet<Vector2I> _failed = new();
     private readonly List<Vector2I> _remove = new();
     private WaterwayData _data = null!;
@@ -28,16 +32,52 @@ internal sealed partial class WaterwayStreamer : Node3D
     private Vector2I _reading;
     // Stream-stall: the heavy per-tile shading-array computation runs on a worker
     // thread (it was 20-72 ms of synchronous main-thread work per tile, the dominant
-    // startup stall). Only the cheap ArrayMesh/node creation stays on the main thread.
+    // startup stall). Only sliced ArrayMesh/node creation stays on the main thread.
     private Task<TileMesh>? _build;
     private Vector2I _building;
-    private PendingQuay? _pendingQuay;
+    private PendingCommit? _pendingCommit;
     private int _deferredFrames;
 
-    private readonly record struct PendingQuay(Vector2I Key, MeshInstance3D Parent, QuayMesh Quay);
+    [ThreadStatic]
+    private static WorkerScratch? t_scratch;
 
-    /// <summary>The computed render arrays for one water tile (main-thread-independent).</summary>
-    private sealed class TileMesh
+    private sealed class WorkerScratch
+    {
+        public readonly Dictionary<long, int> EdgeUse = new(16_384);
+        public readonly HashSet<long> Engineered = new(4_096);
+        public readonly HashSet<long> Natural = new(4_096);
+        public readonly List<int> BankA = new(4_096);
+        public readonly List<int> BankB = new(4_096);
+        public readonly int[] BinCounts = new int[BankBins * BankBins];
+        public readonly int[] BinOffsets = new int[BankBins * BankBins + 1];
+        public readonly int[] BinCursor = new int[BankBins * BankBins];
+        public int[] BinEntries = new int[16_384];
+        public readonly float[] Height = new float[HeightCells * HeightCells];
+        public readonly int[] Counts = new int[HeightCells * HeightCells];
+        public readonly bool[] Filled = new bool[HeightCells * HeightCells];
+        public readonly float[] WidthGrid = new float[HeightCells * HeightCells];
+        public readonly int[] WidthCounts = new int[HeightCells * HeightCells];
+        public readonly bool[] WidthFilled = new bool[HeightCells * HeightCells];
+        public readonly float[] FillNext = new float[HeightCells * HeightCells];
+        public readonly bool[] FillNextFilled = new bool[HeightCells * HeightCells];
+        public readonly float[] BlurTemp = new float[HeightCells * HeightCells];
+        public byte[] BankFlags = Array.Empty<byte>();
+        public int[] RemapSlot = Array.Empty<int>();
+        public int[] RemapStamp = Array.Empty<int>();
+        public int RemapEpoch;
+    }
+
+    private sealed class PendingCommit
+    {
+        public required Vector2I Key { get; init; }
+        public required Node3D Container { get; init; }
+        public required WaterChunk[] WaterChunks { get; init; }
+        public required QuayMesh[]? QuayChunks { get; init; }
+        public int NextWaterChunk;
+        public int NextQuayChunk;
+    }
+
+    private sealed class WaterChunk
     {
         public required Vector3[] Vertices { get; init; }
         public required Vector3[] Normals { get; init; }
@@ -46,7 +86,13 @@ internal sealed partial class WaterwayStreamer : Node3D
         public required int[] Indices { get; init; }
         public required float[] BankDistances { get; init; }
         public float[]? Grid { get; init; }
-        public QuayMesh? Quays { get; init; }
+    }
+
+    /// <summary>The computed render chunks for one water tile (main-thread-independent).</summary>
+    private sealed class TileMesh
+    {
+        public required WaterChunk[] WaterChunks { get; init; }
+        public QuayMesh[]? Quays { get; init; }
     }
 
     private sealed record QuayMesh(Vector3[] Vertices, Vector3[] Normals, Color[] Colours);
@@ -71,15 +117,21 @@ internal sealed partial class WaterwayStreamer : Node3D
         _focus = focus;
         _remove.Clear();
         foreach (Vector2I key in _meshes.Keys)
-            if (!InRange(key))
+            if (!InKeepRange(key))
                 _remove.Add(key);
         foreach (Vector2I key in _remove)
         {
-            _meshes[key].QueueFree();
+            Node3D node = _meshes[key];
+            if (node is GeometryInstance3D rootGi)
+                MeshRelease.ReleaseOwnedGeometry(rootGi);
+            foreach (Node child in node.GetChildren())
+                if (child is GeometryInstance3D childGi)
+                    MeshRelease.ReleaseOwnedGeometry(childGi);
+            node.QueueFree();
             _meshes.Remove(key);
         }
-        if (_pendingQuay is { } pending && !InRange(pending.Key))
-            _pendingQuay = null;
+        if (_pendingCommit is { } pending && !InKeepRange(pending.Key))
+            _pendingCommit = null;
         SetProcess(true);
     }
 
@@ -110,17 +162,23 @@ internal sealed partial class WaterwayStreamer : Node3D
     private bool InRange(Vector2I key) =>
         System.Math.Abs(key.X - _focus.X) <= _radius && System.Math.Abs(key.Y - _focus.Y) <= _radius;
 
+    // 1-tile eviction hysteresis prevents circling over an 8 km boundary from freeing and
+    // rebuilding dense urban river tiles (e.g. Thames) every 20 seconds.
+    private bool InKeepRange(Vector2I key) =>
+        System.Math.Abs(key.X - _focus.X) <= _radius + 1 && System.Math.Abs(key.Y - _focus.Y) <= _radius + 1;
+
     public override void _Process(double delta)
     {
         using PerfTrace.MainSpan span = PerfTrace.Span("water");
-        if (_pendingQuay is { } pendingQuay)
+        if (_pendingCommit is { } pending)
         {
-            if (!InRange(pendingQuay.Key) || !GodotObject.IsInstanceValid(pendingQuay.Parent) || !_meshes.ContainsKey(pendingQuay.Key))
+            if (!InKeepRange(pending.Key) || !GodotObject.IsInstanceValid(pending.Container) || !_meshes.ContainsKey(pending.Key))
             {
-                _pendingQuay = null;
+                _pendingCommit = null;
                 _deferredFrames = 0;
             }
-            else if (StreamBudget.RemainingMilliseconds <= 0.25 && _deferredFrames < 2)
+            else if (StreamBudget.IsRebaseSuppressed
+                || (StreamBudget.RemainingMilliseconds <= 0.25 && _deferredFrames < 4))
             {
                 _deferredFrames++;
                 return;
@@ -128,25 +186,41 @@ internal sealed partial class WaterwayStreamer : Node3D
             else
             {
                 _deferredFrames = 0;
-                _pendingQuay = null;
-                long quayStart = System.Diagnostics.Stopwatch.GetTimestamp();
-                CreateQuayChild(pendingQuay.Parent, pendingQuay.Quay);
-                double quayMs = (System.Diagnostics.Stopwatch.GetTimestamp() - quayStart)
+                long stepStart = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (pending.NextWaterChunk < pending.WaterChunks.Length)
+                {
+                    int idx = pending.NextWaterChunk++;
+                    CreateWaterChunkChild(pending.Container, pending.WaterChunks[idx], idx);
+                }
+                else if (pending.QuayChunks is { } quays && pending.NextQuayChunk < quays.Length)
+                {
+                    int idx = pending.NextQuayChunk++;
+                    CreateQuayChild(pending.Container, quays[idx], idx);
+                }
+
+                if (pending.NextWaterChunk >= pending.WaterChunks.Length
+                    && (pending.QuayChunks is null || pending.NextQuayChunk >= pending.QuayChunks.Length))
+                {
+                    _pendingCommit = null;
+                }
+
+                double stepMs = (System.Diagnostics.Stopwatch.GetTimestamp() - stepStart)
                     * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                StreamBudget.Consume(quayMs);
-                PerfTrace.AddWater(quayMs);
+                StreamBudget.Consume(stepMs);
+                PerfTrace.AddWater(stepMs);
                 return;
             }
         }
 
-        // Stream-stall: apply a finished worker build (cheap ArrayMesh/node creation
-        // only; the 20-72 ms shading-array computation already ran off-thread).
+        // Stream-stall: apply a finished worker build one chunk per frame so dense
+        // urban river tiles never stall the main thread for 4-5 ms in one AddSurface call.
         if (_build is not null)
         {
             if (!_build.IsCompleted)
                 return;
 
-            if (StreamBudget.RemainingMilliseconds <= 0.25 && _deferredFrames < 2)
+            if (StreamBudget.IsRebaseSuppressed
+                || (StreamBudget.RemainingMilliseconds <= 0.25 && _deferredFrames < 4))
             {
                 _deferredFrames++;
                 return;
@@ -156,11 +230,27 @@ internal sealed partial class WaterwayStreamer : Node3D
             long createStart = System.Diagnostics.Stopwatch.GetTimestamp();
             TileMesh mesh = _build.GetAwaiter().GetResult();
             _build = null;
-            if (InRange(_building) && !_meshes.ContainsKey(_building))
+            if (InKeepRange(_building) && !_meshes.ContainsKey(_building))
             {
-                MeshInstance3D node = CreateWaterNode(_building, mesh);
-                if (mesh.Quays is { Vertices.Length: > 0 } quay)
-                    _pendingQuay = new PendingQuay(_building, node, quay);
+                Node3D container = CreateWaterContainer(_building);
+                if (mesh.WaterChunks.Length > 0)
+                {
+                    CreateWaterChunkChild(container, mesh.WaterChunks[0], 0);
+                }
+                bool moreWater = mesh.WaterChunks.Length > 1;
+                bool hasQuays = mesh.Quays is { Length: > 0 };
+                if (moreWater || hasQuays)
+                {
+                    _pendingCommit = new PendingCommit
+                    {
+                        Key = _building,
+                        Container = container,
+                        WaterChunks = mesh.WaterChunks,
+                        QuayChunks = mesh.Quays,
+                        NextWaterChunk = Math.Min(1, mesh.WaterChunks.Length),
+                        NextQuayChunk = 0,
+                    };
+                }
             }
             double createMs = (System.Diagnostics.Stopwatch.GetTimestamp() - createStart)
                 * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
@@ -209,7 +299,7 @@ internal sealed partial class WaterwayStreamer : Node3D
 
     /// <summary>
     /// Builds the render mesh with the bank distance and flow derived from the
-    /// water triangles, and a separate wall mesh for classified quay edges.
+    /// water triangles, and sliced wall meshes for classified quay edges.
     /// </summary>
     private TileMesh ComputeTileMesh(WaterwayData.Tile tile, int[] quays, Vector2I key)
     {
@@ -217,7 +307,10 @@ internal sealed partial class WaterwayStreamer : Node3D
         int[] indices = tile.Indices;
         int triangleCount = indices.Length / 3;
 
-        var edgeUse = new Dictionary<long, int>(indices.Length);
+        WorkerScratch scratch = t_scratch ??= new WorkerScratch();
+        Dictionary<long, int> edgeUse = scratch.EdgeUse;
+        edgeUse.Clear();
+        edgeUse.EnsureCapacity(indices.Length);
         for (int i = 0; i < indices.Length; i += 3)
         {
             AddEdge(indices[i], indices[i + 1]);
@@ -225,13 +318,19 @@ internal sealed partial class WaterwayStreamer : Node3D
             AddEdge(indices[i + 2], indices[i]);
         }
 
-        var engineered = new HashSet<long>();
+        HashSet<long> engineered = scratch.Engineered;
+        engineered.Clear();
         for (int i = 0; i < quays.Length; i += 2)
             engineered.Add(EdgeKey(quays[i], quays[i + 1]));
-        var natural = new HashSet<long>();
-        var bankA = new List<int>();
-        var bankB = new List<int>();
-        var bankBins = new List<int>?[BankBins * BankBins];
+        HashSet<long> natural = scratch.Natural;
+        natural.Clear();
+        List<int> bankA = scratch.BankA;
+        List<int> bankB = scratch.BankB;
+        bankA.Clear();
+        bankB.Clear();
+        int[] binCounts = scratch.BinCounts;
+        Array.Clear(binCounts);
+        int totalBinEntries = 0;
         foreach ((long packed, int uses) in edgeUse)
         {
             if (uses != 1)
@@ -242,7 +341,6 @@ internal sealed partial class WaterwayStreamer : Node3D
                 continue;
             if (!engineered.Contains(packed))
                 natural.Add(packed);
-            int edge = bankA.Count;
             bankA.Add(a);
             bankB.Add(b);
             Vector3 pa = vertices[a], pb = vertices[b];
@@ -254,14 +352,49 @@ internal sealed partial class WaterwayStreamer : Node3D
             int y1 = Math.Clamp((int)(n1 / BankBin), 0, BankBins - 1);
             for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
-                (bankBins[y * BankBins + x] ??= new List<int>()).Add(edge);
+            {
+                binCounts[y * BankBins + x]++;
+                totalBinEntries++;
+            }
+        }
+
+        int[] binOffsets = scratch.BinOffsets;
+        int[] binCursor = scratch.BinCursor;
+        int runningOffset = 0;
+        for (int bIdx = 0; bIdx < binCounts.Length; bIdx++)
+        {
+            binOffsets[bIdx] = runningOffset;
+            binCursor[bIdx] = runningOffset;
+            runningOffset += binCounts[bIdx];
+        }
+        binOffsets[binCounts.Length] = runningOffset;
+        if (scratch.BinEntries.Length < totalBinEntries)
+        {
+            scratch.BinEntries = new int[Math.Max(totalBinEntries, scratch.BinEntries.Length * 2)];
+        }
+        int[] binEntries = scratch.BinEntries;
+        for (int edge = 0; edge < bankA.Count; edge++)
+        {
+            Vector3 pa = vertices[bankA[edge]], pb = vertices[bankB[edge]];
+            float e0 = Mathf.Min(pa.X, pb.X), e1 = Mathf.Max(pa.X, pb.X);
+            float n0 = Mathf.Min(-pa.Z, -pb.Z), n1 = Mathf.Max(-pa.Z, -pb.Z);
+            int x0 = Math.Clamp((int)(e0 / BankBin), 0, BankBins - 1);
+            int x1 = Math.Clamp((int)(e1 / BankBin), 0, BankBins - 1);
+            int y0 = Math.Clamp((int)(n0 / BankBin), 0, BankBins - 1);
+            int y1 = Math.Clamp((int)(n1 / BankBin), 0, BankBins - 1);
+            for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+                binEntries[binCursor[y * BankBins + x]++] = edge;
         }
 
         // Height field on a 100 m grid: the surface heights encode the downhill
         // profile, so the gradient gives the flow direction and a rough speed.
-        var height = new float[HeightCells * HeightCells];
-        var counts = new int[height.Length];
-        var filled = new bool[height.Length];
+        float[] height = scratch.Height;
+        int[] counts = scratch.Counts;
+        bool[] filled = scratch.Filled;
+        Array.Clear(height);
+        Array.Clear(counts);
+        Array.Clear(filled);
         for (int i = 0; i < vertices.Length; i++)
         {
             Vector3 p = vertices[i];
@@ -275,21 +408,24 @@ internal sealed partial class WaterwayStreamer : Node3D
         for (int i = 0; i < height.Length; i++)
             if (filled[i])
                 height[i] /= counts[i];
-        FillHeightGaps(height, filled);
+        FillHeightGaps(height, filled, scratch.FillNext, scratch.FillNextFilled);
 
         // Per-triangle shading attributes. Width is averaged over a few hundred
         // metres afterwards: a raw per-triangle distance to the bank steps at every
         // large triangle and reads as facets on a broad river.
-        var widthGrid = new float[HeightCells * HeightCells];
-        var widthCounts = new int[widthGrid.Length];
-        var widthFilled = new bool[widthGrid.Length];
+        float[] widthGrid = scratch.WidthGrid;
+        int[] widthCounts = scratch.WidthCounts;
+        bool[] widthFilled = scratch.WidthFilled;
+        Array.Clear(widthGrid);
+        Array.Clear(widthCounts);
+        Array.Clear(widthFilled);
         for (int t = 0; t < triangleCount; t++)
         {
             int ia = indices[t * 3], ib = indices[t * 3 + 1], ic = indices[t * 3 + 2];
             Vector3 a = vertices[ia], b = vertices[ib], c = vertices[ic];
             float east = (a.X + b.X + c.X) / 3.0f;
             float north = -(a.Z + b.Z + c.Z) / 3.0f;
-            NearestBank(east, north, vertices, bankA, bankB, bankBins,
+            NearestBank(east, north, vertices, bankA, bankB, binOffsets, binEntries,
                 out float bankDistance);
             int x = Math.Clamp((int)(east / HeightCell), 0, HeightCells - 1);
             int y = Math.Clamp((int)(north / HeightCell), 0, HeightCells - 1);
@@ -301,18 +437,22 @@ internal sealed partial class WaterwayStreamer : Node3D
         for (int i = 0; i < widthGrid.Length; i++)
             if (widthFilled[i])
                 widthGrid[i] /= widthCounts[i];
-        FillHeightGaps(widthGrid, widthFilled);
-        BoxBlur(widthGrid, radius: 2, passes: 3);
+        FillHeightGaps(widthGrid, widthFilled, scratch.FillNext, scratch.FillNextFilled);
+        BoxBlur(widthGrid, scratch.BlurTemp, radius: 2, passes: 3);
 
-        var bankFlags = new byte[triangleCount];
+        if (scratch.BankFlags.Length < triangleCount)
+            scratch.BankFlags = new byte[Math.Max(triangleCount, scratch.BankFlags.Length * 2)];
+        byte[] bankFlags = scratch.BankFlags;
         int extra = 0;
         for (int t = 0; t < triangleCount; t++)
         {
             int i = t * 3;
+            byte flags = 0;
             for (int e = 0; e < 3; e++)
                 if (natural.Contains(EdgeKey(indices[i + e], indices[i + (e + 1) % 3])))
-                    bankFlags[t] |= (byte)(1 << e);
-            if (bankFlags[t] != 0)
+                    flags |= (byte)(1 << e);
+            bankFlags[t] = flags;
+            if (flags != 0)
                 extra += 3;
         }
 
@@ -374,7 +514,7 @@ internal sealed partial class WaterwayStreamer : Node3D
             }
         }
 
-        QuayMesh? quayMesh = quays.Length == 0 ? null : BuildQuays(vertices, quays);
+        QuayMesh[]? quayChunks = quays.Length == 0 ? null : BuildQuays(vertices, quays);
         float[]? grid = null;
         if (Globe is { } globe)
         {
@@ -387,19 +527,19 @@ internal sealed partial class WaterwayStreamer : Node3D
             }
             var anchor = globe.UnitAt(east, north).Basis;
             globe.ProjectMesh(east, north, anchor, renderVertices, outNormals);
-            if (quayMesh is not null)
-                globe.ProjectMesh(east, north, anchor, quayMesh.Vertices, quayMesh.Normals);
+            if (quayChunks is not null)
+            {
+                for (int q = 0; q < quayChunks.Length; q++)
+                    globe.ProjectMesh(east, north, anchor, quayChunks[q].Vertices, quayChunks[q].Normals);
+            }
         }
+
+        WaterChunk[] waterChunks = SplitWaterChunks(
+            renderVertices, outNormals, outUv, outUv2, renderIndices, bankDistances, grid, scratch);
         return new TileMesh
         {
-            Vertices = renderVertices,
-            Normals = outNormals,
-            Uv = outUv,
-            Uv2 = outUv2,
-            Indices = renderIndices,
-            BankDistances = bankDistances,
-            Grid = grid,
-            Quays = quayMesh,
+            WaterChunks = waterChunks,
+            Quays = quayChunks,
         };
 
         void AddEdge(int a, int b)
@@ -409,59 +549,221 @@ internal sealed partial class WaterwayStreamer : Node3D
         }
     }
 
+    private static WaterChunk[] SplitWaterChunks(
+        Vector3[] vertices, Vector3[] normals, Vector2[] uv, Vector2[] uv2,
+        int[] indices, float[] bankDistances, float[]? grid, WorkerScratch scratch)
+    {
+        int totalTriangles = indices.Length / 3;
+        if (totalTriangles <= WaterChunkMaxTriangles)
+        {
+            return new[]
+            {
+                new WaterChunk
+                {
+                    Vertices = vertices,
+                    Normals = normals,
+                    Uv = uv,
+                    Uv2 = uv2,
+                    Indices = indices,
+                    BankDistances = bankDistances,
+                    Grid = grid,
+                },
+            };
+        }
+
+        int chunkCount = (totalTriangles + WaterChunkMaxTriangles - 1) / WaterChunkMaxTriangles;
+        var chunks = new WaterChunk[chunkCount];
+        if (scratch.RemapSlot.Length < vertices.Length)
+        {
+            int newCap = Math.Max(vertices.Length, scratch.RemapSlot.Length * 2);
+            scratch.RemapSlot = new int[newCap];
+            scratch.RemapStamp = new int[newCap];
+        }
+        int[] remapSlot = scratch.RemapSlot;
+        int[] remapStamp = scratch.RemapStamp;
+
+        for (int c = 0; c < chunkCount; c++)
+        {
+            int triStart = c * WaterChunkMaxTriangles;
+            int triCount = Math.Min(WaterChunkMaxTriangles, totalTriangles - triStart);
+            int idxStart = triStart * 3;
+            int idxCount = triCount * 3;
+
+            int epoch = ++scratch.RemapEpoch;
+            if (epoch == 0)
+            {
+                Array.Clear(remapStamp);
+                epoch = ++scratch.RemapEpoch;
+            }
+
+            var localIndices = new int[idxCount];
+            int uniqueVerts = 0;
+            for (int k = 0; k < idxCount; k++)
+            {
+                int srcV = indices[idxStart + k];
+                if (remapStamp[srcV] != epoch)
+                {
+                    remapStamp[srcV] = epoch;
+                    remapSlot[srcV] = uniqueVerts++;
+                }
+                localIndices[k] = remapSlot[srcV];
+            }
+
+            var cVerts = new Vector3[uniqueVerts];
+            var cNorms = new Vector3[uniqueVerts];
+            var cUv = new Vector2[uniqueVerts];
+            var cUv2 = new Vector2[uniqueVerts];
+            var cBank = new float[uniqueVerts * 3];
+            float[]? cGrid = grid is not null ? new float[uniqueVerts * 3] : null;
+
+            int copyEpoch = ++scratch.RemapEpoch;
+            if (copyEpoch == 0)
+            {
+                Array.Clear(remapStamp);
+                copyEpoch = ++scratch.RemapEpoch;
+            }
+
+            for (int k = 0; k < idxCount; k++)
+            {
+                int srcV = indices[idxStart + k];
+                if (remapStamp[srcV] == copyEpoch)
+                    continue;
+                remapStamp[srcV] = copyEpoch;
+                int dstV = localIndices[k];
+                cVerts[dstV] = vertices[srcV];
+                cNorms[dstV] = normals[srcV];
+                cUv[dstV] = uv[srcV];
+                cUv2[dstV] = uv2[srcV];
+                int sb = srcV * 3, db = dstV * 3;
+                cBank[db] = bankDistances[sb];
+                cBank[db + 1] = bankDistances[sb + 1];
+                cBank[db + 2] = bankDistances[sb + 2];
+                if (cGrid is not null && grid is not null)
+                {
+                    cGrid[db] = grid[sb];
+                    cGrid[db + 1] = grid[sb + 1];
+                    cGrid[db + 2] = grid[sb + 2];
+                }
+            }
+
+            chunks[c] = new WaterChunk
+            {
+                Vertices = cVerts,
+                Normals = cNorms,
+                Uv = cUv,
+                Uv2 = cUv2,
+                Indices = localIndices,
+                BankDistances = cBank,
+                Grid = cGrid,
+            };
+        }
+
+        return chunks;
+    }
+
     private static long EdgeKey(int a, int b) =>
         ((long)Math.Min(a, b) << 32) | (uint)Math.Max(a, b);
 
-    private static QuayMesh BuildQuays(Vector3[] surface, int[] edges)
+    private static QuayMesh[]? BuildQuays(Vector3[] surface, int[] edges)
     {
-        var vertices = new List<Vector3>(edges.Length * 15);
-        var normals = new List<Vector3>(vertices.Capacity);
-        var colours = new List<Color>(vertices.Capacity);
+        // Pass 1: count valid non-degenerate quay edges so we allocate exact-sized chunk
+        // arrays once (eliminates the double LOH allocation of List.ToArray()).
+        int validEdges = 0;
         for (int i = 0; i < edges.Length; i += 2)
         {
-            Vector3 a = surface[edges[i]], b = surface[edges[i + 1]];
-            Vector3 along = b - a;
-            Vector3 landward = new Vector3(-along.Z, 0, along.X).Normalized();
-            if (landward == Vector3.Zero)
-                continue;
-            Row(-0.45f, 0.45f, 0, 0, -landward, new Color(0.26f, 0.24f, 0.20f));
-            Row(0.45f, 2.25f, 0, 0, -landward, new Color(0.48f, 0.44f, 0.38f));
-            Row(2.25f, 2.55f, 0, 0, -landward, new Color(0.61f, 0.58f, 0.51f));
-            Row(2.55f, 2.55f, 0, 1.20f, Vector3.Up, new Color(0.66f, 0.63f, 0.56f));
-            Row(2.55f, -0.45f, 1.20f, 1.20f, landward, new Color(0.42f, 0.38f, 0.33f));
-
-            void Row(float h0, float h1, float w0, float w1, Vector3 normal, Color colour)
-            {
-                Vector3 p = Vector3.Up * h0 + landward * w0;
-                Vector3 q = Vector3.Up * h1 + landward * w1;
-                vertices.Add(a + p);
-                vertices.Add(b + p);
-                vertices.Add(b + q);
-                vertices.Add(a + p);
-                vertices.Add(b + q);
-                vertices.Add(a + q);
-                for (int j = 0; j < 6; j++)
-                {
-                    normals.Add(normal);
-                    colours.Add(colour);
-                }
-            }
+            Vector3 along = surface[edges[i + 1]] - surface[edges[i]];
+            if (along.X * along.X + along.Z * along.Z > 1e-12f)
+                validEdges++;
         }
-        return new QuayMesh(vertices.ToArray(), normals.ToArray(), colours.ToArray());
+        if (validEdges == 0)
+            return null;
+
+        int chunkCount = (validEdges + QuayChunkMaxEdges - 1) / QuayChunkMaxEdges;
+        var chunks = new QuayMesh[chunkCount];
+        int edgeOffset = 0;
+        int srcIndex = 0;
+        for (int c = 0; c < chunkCount; c++)
+        {
+            int chunkEdges = Math.Min(QuayChunkMaxEdges, validEdges - edgeOffset);
+            int vertCount = chunkEdges * 30;
+            var vertices = new Vector3[vertCount];
+            var normals = new Vector3[vertCount];
+            var colours = new Color[vertCount];
+            int cursor = 0;
+            int emitted = 0;
+
+            while (emitted < chunkEdges && srcIndex < edges.Length)
+            {
+                Vector3 a = surface[edges[srcIndex]], b = surface[edges[srcIndex + 1]];
+                srcIndex += 2;
+                Vector3 along = b - a;
+                if (along.X * along.X + along.Z * along.Z <= 1e-12f)
+                    continue;
+                Vector3 landward = new Vector3(-along.Z, 0, along.X).Normalized();
+                EmitQuayRow(vertices, normals, colours, ref cursor, a, b, landward, -0.45f, 0.45f, 0, 0, -landward, new Color(0.26f, 0.24f, 0.20f));
+                EmitQuayRow(vertices, normals, colours, ref cursor, a, b, landward, 0.45f, 2.25f, 0, 0, -landward, new Color(0.48f, 0.44f, 0.38f));
+                EmitQuayRow(vertices, normals, colours, ref cursor, a, b, landward, 2.25f, 2.55f, 0, 0, -landward, new Color(0.61f, 0.58f, 0.51f));
+                EmitQuayRow(vertices, normals, colours, ref cursor, a, b, landward, 2.55f, 2.55f, 0, 1.20f, Vector3.Up, new Color(0.66f, 0.63f, 0.56f));
+                EmitQuayRow(vertices, normals, colours, ref cursor, a, b, landward, 2.55f, -0.45f, 1.20f, 1.20f, landward, new Color(0.42f, 0.38f, 0.33f));
+                emitted++;
+            }
+
+            chunks[c] = new QuayMesh(vertices, normals, colours);
+            edgeOffset += chunkEdges;
+        }
+        return chunks;
+    }
+
+    private static void EmitQuayRow(
+        Vector3[] vertices, Vector3[] normals, Color[] colours, ref int cursor,
+        Vector3 a, Vector3 b, Vector3 landward,
+        float h0, float h1, float w0, float w1, Vector3 normal, Color colour)
+    {
+        Vector3 p = Vector3.Up * h0 + landward * w0;
+        Vector3 q = Vector3.Up * h1 + landward * w1;
+        vertices[cursor] = a + p;
+        vertices[cursor + 1] = b + p;
+        vertices[cursor + 2] = b + q;
+        vertices[cursor + 3] = a + p;
+        vertices[cursor + 4] = b + q;
+        vertices[cursor + 5] = a + q;
+        for (int j = 0; j < 6; j++)
+        {
+            normals[cursor + j] = normal;
+            colours[cursor + j] = colour;
+        }
+        cursor += 6;
     }
 
     /// <summary>
-    /// Creates the ArrayMesh and node from the worker-computed arrays. Cheap; the
-    /// 20-72 ms shading-array computation already ran on a worker thread.
+    /// Creates all water and quay chunks synchronously (used during loading prewarm).
     /// </summary>
     private void CreateNode(Vector2I key, TileMesh data)
     {
-        MeshInstance3D node = CreateWaterNode(key, data);
-        if (data.Quays is { Vertices.Length: > 0 } quay)
-            CreateQuayChild(node, quay);
+        Node3D container = CreateWaterContainer(key);
+        for (int i = 0; i < data.WaterChunks.Length; i++)
+            CreateWaterChunkChild(container, data.WaterChunks[i], i);
+        if (data.Quays is { } quays)
+        {
+            for (int i = 0; i < quays.Length; i++)
+                CreateQuayChild(container, quays[i], i);
+        }
     }
 
-    private MeshInstance3D CreateWaterNode(Vector2I key, TileMesh data)
+    private Node3D CreateWaterContainer(Vector2I key)
+    {
+        var container = new Node3D
+        {
+            Name = $"Water_{key.X}_{key.Y}",
+            Position = new Vector3(key.X * WaterwayData.TileSize, 0, -key.Y * WaterwayData.TileSize),
+        };
+        AddChild(container);
+        Globe?.Place(container, key.X * WaterwayData.TileSize, key.Y * WaterwayData.TileSize, exactMesh: true);
+        _meshes.Add(key, container);
+        return container;
+    }
+
+    private void CreateWaterChunkChild(Node3D container, WaterChunk data, int chunkIndex)
     {
         using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
@@ -483,9 +785,8 @@ internal sealed partial class WaterwayStreamer : Node3D
         MeshRelease.AddSurface(mesh, arrays, bankFormat);
         var node = new MeshInstance3D
         {
-            Name = $"Water_{key.X}_{key.Y}",
+            Name = chunkIndex == 0 ? "WaterSurface" : $"WaterSurface_{chunkIndex}",
             Mesh = mesh,
-            Position = new Vector3(key.X * WaterwayData.TileSize, 0, -key.Y * WaterwayData.TileSize),
             MaterialOverride = _material,
             GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
@@ -493,13 +794,10 @@ internal sealed partial class WaterwayStreamer : Node3D
         node.SetInstanceShaderParameter("mapped_surface", true);
         if (_fadeToMask)
             node.SetInstanceShaderParameter("fade_to_bank_mask", true);
-        AddChild(node);
-        Globe?.Place(node, key.X * WaterwayData.TileSize, key.Y * WaterwayData.TileSize, exactMesh: true);
-        _meshes.Add(key, node);
-        return node;
+        container.AddChild(node);
     }
 
-    private void CreateQuayChild(MeshInstance3D parent, QuayMesh quay)
+    private void CreateQuayChild(Node3D parent, QuayMesh quay, int chunkIndex)
     {
         _quayMaterial ??= new StandardMaterial3D
         {
@@ -517,7 +815,7 @@ internal sealed partial class WaterwayStreamer : Node3D
         MeshRelease.AddSurface(walls, wallArrays);
         parent.AddChild(new MeshInstance3D
         {
-            Name = "QuayWalls",
+            Name = chunkIndex == 0 ? "QuayWalls" : $"QuayWalls_{chunkIndex}",
             Mesh = walls,
             MaterialOverride = _quayMaterial,
             VisibilityRangeEnd = 9000.0f,
@@ -526,10 +824,8 @@ internal sealed partial class WaterwayStreamer : Node3D
         });
     }
 
-    private static void FillHeightGaps(float[] height, bool[] filled)
+    private static void FillHeightGaps(float[] height, bool[] filled, float[] next, bool[] nextFilled)
     {
-        var next = new float[height.Length];
-        var nextFilled = new bool[height.Length];
         Array.Copy(height, next, height.Length);
         Array.Copy(filled, nextFilled, filled.Length);
         for (int pass = 0; pass < 24; pass++)
@@ -601,9 +897,8 @@ internal sealed partial class WaterwayStreamer : Node3D
     }
 
     /// <summary>Separable box blur, used to smooth the width field across triangles.</summary>
-    private static void BoxBlur(float[] grid, int radius, int passes)
+    private static void BoxBlur(float[] grid, float[] temp, int radius, int passes)
     {
-        var temp = new float[grid.Length];
         for (int pass = 0; pass < passes; pass++)
         {
             for (int y = 0; y < HeightCells; y++)
@@ -641,7 +936,7 @@ internal sealed partial class WaterwayStreamer : Node3D
 
     private static void NearestBank(
         float east, float north, Vector3[] vertices, List<int> bankA, List<int> bankB,
-        List<int>?[] bins, out float distance)
+        int[] binOffsets, int[] binEntries, out float distance)
     {
         distance = 1e9f;
         if (bankA.Count == 0)
@@ -656,11 +951,12 @@ internal sealed partial class WaterwayStreamer : Node3D
                 if (ring > 0 && x != gx - ring && x != gx + ring
                     && y != gy - ring && y != gy + ring)
                     continue;
-                List<int>? list = bins[y * BankBins + x];
-                if (list is null)
-                    continue;
-                foreach (int edge in list)
+                int bIdx = y * BankBins + x;
+                int start = binOffsets[bIdx];
+                int end = binOffsets[bIdx + 1];
+                for (int eIdx = start; eIdx < end; eIdx++)
                 {
+                    int edge = binEntries[eIdx];
                     Vector3 a = vertices[bankA[edge]], b = vertices[bankB[edge]];
                     float ae = a.X, an = -a.Z;
                     float be = b.X, bn = -b.Z;

@@ -217,6 +217,11 @@ public partial class Main : Node3D
             _worldRoot.Position = _renderOrigin.WorldNodePosition;
         }
 
+        if (changed && !force)
+        {
+            StreamBudget.SuppressForRebase(additionalFrames: 1);
+        }
+
         if (_renderOrigin.Globe is { } globe)
         {
             globe.Rebase(_renderOrigin.East, _renderOrigin.North);

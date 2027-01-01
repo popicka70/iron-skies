@@ -779,6 +779,20 @@ public sealed partial class StructureStreamer : Node3D
         ReturnJobBuffers(job, retainExtrudedAttrs);
     }
 
+    private static int RoundPoolCapacity(int capacity)
+    {
+        if (capacity <= 256)
+        {
+            return 256;
+        }
+
+        // Round both small and large capacities up to power-of-2 buckets so pooled
+        // Lists/NetMeshes converge to stable sizes instead of reallocating LOH arrays
+        // every time a subsequent dense city block requests a few thousand more vertices.
+        uint rounded = System.Numerics.BitOperations.RoundUpToPowerOf2((uint)capacity);
+        return rounded > int.MaxValue ? capacity : (int)rounded;
+    }
+
     private List<Vector3> RentVec3(int capacity)
     {
         if (capacity <= 0)
@@ -786,17 +800,18 @@ public sealed partial class StructureStreamer : Node3D
             return new List<Vector3>(0);
         }
 
-        BoundedPool<List<Vector3>> pool = capacity <= SmallScratchPoolThreshold ? _smallVec3Pool : _largeVec3Pool;
+        int target = RoundPoolCapacity(capacity);
+        BoundedPool<List<Vector3>> pool = target <= SmallScratchPoolThreshold ? _smallVec3Pool : _largeVec3Pool;
         if (pool.TryRent(out List<Vector3>? list) && list is not null)
         {
-            if (list.Capacity < capacity)
+            if (list.Capacity < target)
             {
-                list.Capacity = capacity;
+                list.Capacity = target;
             }
             return list;
         }
 
-        return new List<Vector3>(capacity);
+        return new List<Vector3>(target);
     }
 
     private void ReturnVec3(List<Vector3> list)
@@ -823,17 +838,18 @@ public sealed partial class StructureStreamer : Node3D
             return new List<Vector2>(0);
         }
 
-        BoundedPool<List<Vector2>> pool = capacity <= SmallScratchPoolThreshold ? _smallVec2Pool : _largeVec2Pool;
+        int target = RoundPoolCapacity(capacity);
+        BoundedPool<List<Vector2>> pool = target <= SmallScratchPoolThreshold ? _smallVec2Pool : _largeVec2Pool;
         if (pool.TryRent(out List<Vector2>? list) && list is not null)
         {
-            if (list.Capacity < capacity)
+            if (list.Capacity < target)
             {
-                list.Capacity = capacity;
+                list.Capacity = target;
             }
             return list;
         }
 
-        return new List<Vector2>(capacity);
+        return new List<Vector2>(target);
     }
 
     private void ReturnVec2(List<Vector2> list)
@@ -860,17 +876,18 @@ public sealed partial class StructureStreamer : Node3D
             return new List<Color>(0);
         }
 
-        BoundedPool<List<Color>> pool = capacity <= SmallScratchPoolThreshold ? _smallColorPool : _largeColorPool;
+        int target = RoundPoolCapacity(capacity);
+        BoundedPool<List<Color>> pool = target <= SmallScratchPoolThreshold ? _smallColorPool : _largeColorPool;
         if (pool.TryRent(out List<Color>? list) && list is not null)
         {
-            if (list.Capacity < capacity)
+            if (list.Capacity < target)
             {
-                list.Capacity = capacity;
+                list.Capacity = target;
             }
             return list;
         }
 
-        return new List<Color>(capacity);
+        return new List<Color>(target);
     }
 
     private void ReturnColor(List<Color> list)
@@ -897,21 +914,15 @@ public sealed partial class StructureStreamer : Node3D
             return new NetMesh(0);
         }
 
-        BoundedPool<NetMesh> pool = capacity <= SmallScratchPoolThreshold ? _smallNetMeshPool : _largeNetMeshPool;
-        if (capacity <= SmallScratchPoolThreshold)
-        {
-            // Block quadrants rent on the main thread. A few round sizes let a returned mesh fit the
-            // next request; exact ones made nearly every rent grow its lists again.
-            capacity = (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)capacity);
-        }
-
+        int target = RoundPoolCapacity(capacity);
+        BoundedPool<NetMesh> pool = target <= SmallScratchPoolThreshold ? _smallNetMeshPool : _largeNetMeshPool;
         if (pool.TryRent(out NetMesh? mesh) && mesh is not null)
         {
-            mesh.EnsureCapacity(capacity);
+            mesh.EnsureCapacity(target);
             return mesh;
         }
 
-        return new NetMesh(capacity);
+        return new NetMesh(target);
     }
 
     private void ReturnNetMesh(NetMesh mesh)

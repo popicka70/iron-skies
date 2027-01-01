@@ -627,6 +627,41 @@ public sealed partial class StructureStreamer : Node3D
                 prewarmMats.Add(NewMaterial(_structureOpaqueShader, _defaultPalette, instanced: false));
             }
         }
+        // Prewarm StandardMaterial3D PBR surface variants used by authored GLB landmarks
+        // (textured opaque, LambertWrap far-contrast, double-sided, and alpha-scissor) so
+        // castles/cathedrals/bridges do not trigger +16 mid-flight pipeline compilations on entry.
+        var dummyImg = Image.CreateEmpty(2, 2, false, Image.Format.Rgba8);
+        dummyImg.Fill(new Color(0.5f, 0.5f, 1.0f, 1.0f));
+        var dummyTex = ImageTexture.CreateFromImage(dummyImg);
+        prewarmMats.Add(new StandardMaterial3D
+        {
+            AlbedoTexture = dummyTex,
+            RoughnessTexture = dummyTex,
+            NormalEnabled = true,
+            NormalTexture = dummyTex,
+        });
+        prewarmMats.Add(new StandardMaterial3D
+        {
+            AlbedoTexture = dummyTex,
+            RoughnessTexture = dummyTex,
+            NormalEnabled = true,
+            NormalTexture = dummyTex,
+            DiffuseMode = BaseMaterial3D.DiffuseModeEnum.LambertWrap,
+        });
+        prewarmMats.Add(new StandardMaterial3D
+        {
+            AlbedoTexture = dummyTex,
+            RoughnessTexture = dummyTex,
+            NormalEnabled = true,
+            NormalTexture = dummyTex,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+        });
+        prewarmMats.Add(new StandardMaterial3D
+        {
+            AlbedoTexture = dummyTex,
+            Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+        });
 
         for (int i = 0; i < prewarmMats.Count; i++)
         {
