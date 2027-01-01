@@ -14,19 +14,19 @@
       "id": "ww1-richthofen-crimson",
       "displayName": "Jasta 11 Richthofen Crimson Red (425/17)",
       "era": "1918 WW1",
-      "pattern": "usaaf_solid",
+      "pattern": "ww1_doped_linen",
       "texture": "",
-      "colorAHex": "#8F1E1A",
-      "colorBHex": "#7A1815",
-      "lowerHex": "#8B1D19",
+      "colorAHex": "#881C18",
+      "colorBHex": "#6F1512",
+      "lowerHex": "#821A16",
       "accentHex": "#C4BA5A",
       "demarcationHeight": -0.5,
       "patternSoftness": 0.06,
       "mottleStrength": 0.0,
       "extraTrim": "none",
-      "baseSpinnerHex": "#8F1E1A",
+      "baseSpinnerHex": "#881C18",
       "isBareMetal": false,
-      "roughnessBias": 0.06,
+      "roughnessBias": 0.04,
       "useOriginalTexture": false
     },
     {
@@ -45,7 +45,7 @@
       "extraTrim": "none",
       "baseSpinnerHex": "#465232",
       "isBareMetal": false,
-      "roughnessBias": 0.08,
+      "roughnessBias": 0.06,
       "useOriginalTexture": false
     },
     {
@@ -64,7 +64,7 @@
       "extraTrim": "ww1-bicolor-tail",
       "baseSpinnerHex": "#CCA224",
       "isBareMetal": false,
-      "roughnessBias": 0.08,
+      "roughnessBias": 0.06,
       "useOriginalTexture": false
     },
     {
@@ -83,7 +83,7 @@
       "extraTrim": "ww1-bicolor-tail",
       "baseSpinnerHex": "#D6D4CC",
       "isBareMetal": false,
-      "roughnessBias": 0.08,
+      "roughnessBias": 0.06,
       "useOriginalTexture": false
     },
     {
@@ -102,7 +102,7 @@
       "extraTrim": "ww1-bicolor-tail",
       "baseSpinnerHex": "#CCA224",
       "isBareMetal": false,
-      "roughnessBias": 0.06,
+      "roughnessBias": 0.04,
       "useOriginalTexture": false
     },
     {
@@ -121,7 +121,7 @@
       "extraTrim": "none",
       "baseSpinnerHex": "#92201C",
       "isBareMetal": false,
-      "roughnessBias": 0.06,
+      "roughnessBias": 0.04,
       "useOriginalTexture": false
     },
     {
@@ -140,7 +140,7 @@
       "extraTrim": "none",
       "baseSpinnerHex": "#1B1C1E",
       "isBareMetal": false,
-      "roughnessBias": 0.06,
+      "roughnessBias": 0.04,
       "useOriginalTexture": false
     },
     {
@@ -159,7 +159,7 @@
       "extraTrim": "none",
       "baseSpinnerHex": "#1B1C1E",
       "isBareMetal": false,
-      "roughnessBias": 0.06,
+      "roughnessBias": 0.04,
       "useOriginalTexture": false
     },
     {
@@ -178,7 +178,7 @@
       "extraTrim": "checker-nose",
       "baseSpinnerHex": "#1E2022",
       "isBareMetal": false,
-      "roughnessBias": 0.06,
+      "roughnessBias": 0.04,
       "useOriginalTexture": false,
       "historicalForAircraft": false
     },
@@ -198,7 +198,7 @@
       "extraTrim": "checker-nose",
       "baseSpinnerHex": "#CCA224",
       "isBareMetal": false,
-      "roughnessBias": 0.08,
+      "roughnessBias": 0.06,
       "useOriginalTexture": false
     },
     {
@@ -217,14 +217,14 @@
       "extraTrim": "none",
       "baseSpinnerHex": "#18191A",
       "isBareMetal": false,
-      "roughnessBias": 0.1,
+      "roughnessBias": 0.08,
       "useOriginalTexture": false
     },
     {
       "id": "ww1-jasta12-black-white",
       "displayName": "Jasta 12 Adolf von Tutschek Matte Black & White Tail",
       "era": "1917-1918 WW1",
-      "pattern": "usaaf_solid",
+      "pattern": "ww1_doped_linen",
       "texture": "",
       "colorAHex": "#1D1F21",
       "colorBHex": "#161719",
@@ -236,14 +236,14 @@
       "extraTrim": "ww1-bicolor-tail",
       "baseSpinnerHex": "#D6D4CC",
       "isBareMetal": false,
-      "roughnessBias": 0.08,
+      "roughnessBias": 0.06,
       "useOriginalTexture": false
     },
     {
       "id": "ww1-jasta18-rabens",
       "displayName": "Jasta 18 August Raben Vermilion Front & Snow-White Tail",
       "era": "1918 WW1",
-      "pattern": "usaaf_solid",
+      "pattern": "ww1_doped_linen",
       "texture": "",
       "colorAHex": "#96201C",
       "colorBHex": "#851B18",
@@ -255,14 +255,14 @@
       "extraTrim": "ww1-bicolor-tail",
       "baseSpinnerHex": "#96201C",
       "isBareMetal": false,
-      "roughnessBias": 0.06,
+      "roughnessBias": 0.04,
       "useOriginalTexture": false
     },
     {
       "id": "ww1-jasta15-blue",
       "displayName": "Jasta 15 Rudolf Berthold Prussian Blue & Crimson Nose/Tail",
       "era": "1918 WW1",
-      "pattern": "usaaf_solid",
+      "pattern": "ww1_doped_linen",
       "texture": "",
       "colorAHex": "#223862",
       "colorBHex": "#1B2E52",
@@ -274,7 +274,7 @@
       "extraTrim": "ww1-bicolor-tail",
       "baseSpinnerHex": "#98221D",
       "isBareMetal": false,
-      "roughnessBias": 0.04,
+      "roughnessBias": 0.03,
       "useOriginalTexture": false
     },
     {

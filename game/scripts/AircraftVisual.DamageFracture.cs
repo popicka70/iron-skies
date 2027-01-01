@@ -483,7 +483,9 @@ public sealed partial class AircraftVisual : Node3D
                 Shader = shader,
                 ResourceName = string.IsNullOrEmpty(src.ResourceName) ? "airframe_damaged" : src.ResourceName + "_damaged",
             };
-            CopyStandardToExteriorPbr(mat, std, ExteriorSurfaceRole.PaintedHardware, in _exteriorFinishParams);
+            CopyStandardToExteriorPbr(
+                mat, std, ExteriorSurfaceRole.PaintedHardware, in _exteriorFinishParams,
+                IronSkies.FlightModel.Combat.AircraftFactionResolver.IsWw1Aircraft(_aircraftId));
         }
 
         cache[src] = mat;

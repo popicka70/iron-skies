@@ -180,12 +180,14 @@ public sealed partial class AircraftVisual : Node3D
 
     private ShaderMaterial? TryUpgradeExteriorMaterial(StandardMaterial3D src, out ExteriorSurfaceRole role)
     {
+        bool isWw1 = IronSkies.FlightModel.Combat.AircraftFactionResolver.IsWw1Aircraft(_aircraftId);
         role = AircraftMaterialFinishModel.ClassifyExteriorMaterial(
             src.ResourceName,
             isTransparent: src.Transparency != BaseMaterial3D.TransparencyEnum.Disabled
                 || src.BlendMode != BaseMaterial3D.BlendModeEnum.Mix,
             isUnshaded: src.ShadingMode == BaseMaterial3D.ShadingModeEnum.Unshaded,
-            hasEmission: src.EmissionEnabled);
+            hasEmission: src.EmissionEnabled,
+            isWw1: isWw1);
         if (role == ExteriorSurfaceRole.Excluded)
         {
             return null;
@@ -224,7 +226,7 @@ public sealed partial class AircraftVisual : Node3D
             ResourceName = src.ResourceName,
         };
 
-        CopyStandardToExteriorPbr(mat, src, role, in baseFinish);
+        CopyStandardToExteriorPbr(mat, src, role, in baseFinish, isWw1);
         if (role == ExteriorSurfaceRole.AirframeSkin)
         {
             AddHullInside(mat);
@@ -245,7 +247,8 @@ public sealed partial class AircraftVisual : Node3D
         ShaderMaterial mat,
         StandardMaterial3D src,
         ExteriorSurfaceRole role,
-        in ExteriorMaterialParams finish)
+        in ExteriorMaterialParams finish,
+        bool isWw1)
     {
         mat.SetShaderParameter(DmgAlbedoColor, src.AlbedoColor);
         mat.SetShaderParameter(DmgRoughnessVal, src.Roughness);
@@ -298,9 +301,17 @@ public sealed partial class AircraftVisual : Node3D
             ExteriorSurfaceRole.PaintedHardware => 1,
             ExteriorSurfaceRole.MachinedMetal => 2,
             ExteriorSurfaceRole.RubberTyre => 3,
+            ExteriorSurfaceRole.LaminatedWoodProp => 4,
+            ExteriorSurfaceRole.VarnishedWood => 5,
+            ExteriorSurfaceRole.WornLeather => 6,
+            ExteriorSurfaceRole.FabricWheelCover => 7,
             _ => 1,
         };
         mat.SetShaderParameter(MatParamMaterialMode, mode);
+        if (isWw1)
+        {
+            mat.SetShaderParameter("livery_surface_params", new Vector4(0.0f, 0.0f, 1.0f, 1.0f));
+        }
         ApplyFinishUniforms(mat, in finish);
     }
 

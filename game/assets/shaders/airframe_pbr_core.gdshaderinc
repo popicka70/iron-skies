@@ -27,7 +27,8 @@ uniform bool has_metallic_tex = false;
 uniform bool has_ao_tex = false;
 uniform bool same_orm_tex = false; // true when roughness_tex packs glTF ORM (.r=AO, .g=R, .b=M)
 
-// Surface role: 0 = airframe 4K skin, 1 = painted hardware, 2 = machined metal, 3 = rubber tyre.
+// Surface role: 0 = airframe 4K skin, 1 = painted hardware, 2 = machined metal, 3 = rubber tyre,
+// 4 = WW1 laminated prop, 5 = WW1 varnished wood, 6 = WW1 worn leather, 7 = WW1 fabric wheel cover.
 uniform int material_mode = 0;
 
 // Spec 0080 per-aircraft finish uniforms (uploaded once from AircraftMaterialFinishModel).
@@ -95,10 +96,11 @@ uniform vec4 livery_nose_color : source_color = vec4(0.80, 0.63, 0.14, 1.0);
 // (spinner_z_tip, spinner_z_back, spinner_center_y, spinner_style [0=default,1=spiral,2=solid,3=slovak,4=segmented])
 uniform vec4 livery_spinner_params = vec4(-3.596, -3.026, 0.06, 0.0);
 uniform vec4 livery_spinner_color : source_color = vec4(0.094, 0.118, 0.102, 1.0);
-// (bare_metal_override [0..1], roughness_bias, unused, unused)
+// (bare_metal_override [0..1], roughness_bias, is_multi_wing [0|1], is_ww1 [0|1])
 uniform vec4 livery_surface_params = vec4(0.0, 0.0, 0.0, 0.0);
-// Spec 0179 & 0181: GPU procedural camouflage synthesis (0=texture/original, 1..9 WW2 base,
-// 10=ww1_lozenge, 11=ww1_streaked, 12=ww1_dazzle_stripes, 13=ww2_field_bicolor).
+// Spec 0179, 0181 & 0186: GPU procedural camouflage synthesis (0=texture/original, 1..9 WW2 base,
+// 10=ww1_lozenge, 11=ww1_streaked, 12=ww1_dazzle_stripes, 13=ww2_field_bicolor,
+// 14=ww1_doped_linen, 15=ww1_aluminum_dope).
 uniform int livery_camo_pattern = 0;
 uniform vec4 livery_camo_col_a : source_color = vec4(0.26, 0.30, 0.24, 1.0);
 uniform vec4 livery_camo_col_b : source_color = vec4(0.35, 0.38, 0.36, 1.0);
@@ -299,12 +301,17 @@ void fragment() {
 	}
 
 	vec3 nm_sample = has_normal_tex ? texture(normal_tex, UV).xyz : vec3(0.5, 0.5, 1.0);
+	vec3 orig_albedo = albedo;
+	float orig_raw_rough = raw_rough;
+	float orig_raw_metal = raw_metal;
+	bool is_ww1 = livery_surface_params.w > 0.5;
 	float rough = raw_rough;
 	float metal = raw_metal;
 	float spec = 0.50;
 	float ao_out = 1.0;
 	float ao_light_affect = 0.35;
 	vec3 emission = vec3(0.0);
+	vec3 ww1_backlight = vec3(0.0);
 
 	float view_dist = length(VERTEX);
 	float detail_fade = 1.0 - smoothstep(18.0, 54.0, view_dist);
@@ -382,6 +389,38 @@ void fragment() {
 					} else {
 						raw_metal = min(raw_metal, 0.06);
 						raw_rough = mix(local_rough > 0.0 ? local_rough : 0.70, raw_rough, 0.18);
+					}
+
+					// Spec 0186: On WW1 scouts, preserve baked spun bare-aluminum cowlings (Camel,
+					// Triplane, Nieuport 17), painted sheet-metal cowl wear, and Camel varnished
+					// mahogany cockpit cheeks unless the selected camo explicitly paints the nose.
+					if (is_ww1) {
+						float xt = livery_camo_params.w;
+						bool nose_overpainted = (xt > 7.5 && xt < 9.5) || (xt > 11.5 && xt < 12.5)
+							|| livery_nose_params.w > 0.5 || livery_camo_pattern == 7 || livery_camo_pattern == 12;
+						if (!nose_overpainted && orig_raw_metal > 0.55) {
+							float cowl_keep = smoothstep(0.55, 0.76, orig_raw_metal);
+							albedo = mix(albedo, orig_albedo, cowl_keep);
+							raw_metal = mix(raw_metal, orig_raw_metal, cowl_keep);
+							raw_rough = mix(raw_rough, orig_raw_rough, cowl_keep);
+						} else if (orig_raw_metal > 0.18) {
+							// Painted sheet-metal nose cowling (Fokker Dr.I, Albatros, Red/Black Flight):
+							// keep subtle metallic enamel sheen and bright aluminum edge chips.
+							float cowl_m = smoothstep(0.18, 0.40, orig_raw_metal);
+							float chip_m = smoothstep(0.58, 0.78, orig_raw_metal);
+							raw_metal = max(raw_metal, mix(0.24, 0.82, chip_m) * cowl_m);
+							raw_rough = mix(raw_rough, mix(0.42, 0.28, chip_m), cowl_m * 0.85);
+							albedo = mix(albedo, vec3(0.54, 0.56, 0.59), chip_m * 0.58);
+						}
+						// Preserve Camel varnished mahogany cockpit surround cheeks baked in ORM (low R, non-metal).
+						if (!nose_overpainted && orig_raw_metal < 0.10 && orig_raw_rough < 0.46
+								&& abs_px < 0.46 && py > 0.14 && pz > -0.32 && pz < 0.65
+								&& !(xt > 9.5 && xt < 10.5) && !(xt > 11.5 && xt < 12.5)) {
+							float wood_keep = (1.0 - smoothstep(0.38, 0.46, orig_raw_rough))
+								* smoothstep(0.14, 0.22, py) * (1.0 - smoothstep(0.38, 0.46, abs_px));
+							albedo = mix(albedo, orig_albedo, wood_keep * 0.92);
+							raw_rough = mix(raw_rough, orig_raw_rough, wood_keep * 0.92);
+						}
 					}
 				} else if (livery_surface_params.x > 0.01) {
 					// 1a. Optional bare-metal override for texture-backed camos (Bf 109 bare-metal-factory).
@@ -597,10 +636,18 @@ void fragment() {
 
 			// Per-texel material masks: bare Alclad panels vs painted camo/anti-glare vs doped fabric.
 			float bare_metal_mask = smoothstep(0.38, 0.72, raw_metal);
+			float ww1_ply_varnish = is_ww1 ? (1.0 - smoothstep(0.36, 0.50, raw_rough)) * (1.0 - bare_metal_mask) : 0.0;
 			float fabric_zone = fabric_cfg >= 0.88
 				? smoothstep(nose_z + 0.65, nose_z + 1.35, pz)
 				: smoothstep(tail_fab_z - 0.35, tail_fab_z + 0.45, pz);
-			float fabric_mask = clamp(fabric_zone * fabric_cfg * (1.0 - bare_metal_mask), 0.0, 1.0);
+			if (is_ww1) {
+				// On WW1 scouts, all wings & tail surfaces are doped linen; varnished plywood hulls
+				// and metal nose cowlings stay strictly excluded from fabric_mask.
+				float on_ww1_wing_or_tail = max(smoothstep(wing_root_x * 0.70, wing_root_x * 1.15, abs(px)),
+					smoothstep(tail_fab_z - 0.65, tail_fab_z + 0.10, pz));
+				fabric_zone = max(fabric_zone, on_ww1_wing_or_tail);
+			}
+			float fabric_mask = clamp(fabric_zone * fabric_cfg * (1.0 - bare_metal_mask) * (1.0 - ww1_ply_varnish), 0.0, 1.0);
 
 			// Protect high-chroma roundels, fin flashes, and yellow ID bands from muddy discoloration.
 			float max_c = max(albedo.r, max(albedo.g, albedo.b));
@@ -613,6 +660,7 @@ void fragment() {
 			ao_light_affect = 0.44;
 
 			// Object-space discrete sheet-metal panel cell hash (zero-mean tonal + roughness breakup).
+			// On WW1 doped-linen fabric, disable WW2 rectangular metal tiling so cloth wings never show sheet squares.
 			float on_wing = smoothstep(wing_root_x * 0.65, wing_root_x * 1.25, abs(px));
 			vec3 cell_pitch = mix(vec3(0.55, 0.50, 0.88), vec3(0.95, 0.45, 0.72), on_wing);
 			vec3 panel_cell = floor(v_local_pos / cell_pitch);
@@ -622,7 +670,7 @@ void fragment() {
 
 			// Zero-mean panel variation: painted camo stays <= +/-3.8% (mean 0%), bare Alclad +/-9.5%.
 			float effective_panel_var = mix(
-				min(panel_var, 0.042) * (1.0 - 0.62 * marking_protect),
+				min(panel_var, 0.042) * (1.0 - 0.62 * marking_protect) * (is_ww1 ? (1.0 - fabric_mask * 0.90) : 1.0),
 				max(panel_var, 0.088),
 				bare_metal_mask);
 			float panel_tone = (h_tone - 0.5) * 2.0 * effective_panel_var;
@@ -638,13 +686,20 @@ void fragment() {
 			// clearcoat GPU overhead and automotive-gloss glare while preserving wartime satin sheen):
 			//   - Bare Alclad metal remaps baked ~0.525 down to gleaming 0.18..0.34 brushed aluminum.
 			//   - Painted camo scales baked ORM roughness + satin binder bias per historical scheme.
-			//   - Doped fabric surfaces remain flatter and more diffuse than metal skin.
+			//   - WW1 doped linen preserves satin rib-tape sheen vs. matte bay contrast (Spec 0186).
 			float paint_rough = raw_rough * rough_scale + (livery_active ? livery_surface_params.y : 0.0) - coat_strength * 0.055 * (1.0 - fabric_mask);
 			float metal_rough = mix(bare_metal_target * 0.80, bare_metal_target * 1.24,
 				clamp((raw_rough - 0.38) * 1.8 + 0.5, 0.0, 1.0));
 			rough = mix(paint_rough, metal_rough, bare_metal_mask);
-			rough += (h_rough - 0.5) * mix(0.085, 0.135, bare_metal_mask);
-			rough = mix(rough, max(rough, 0.72) + 0.08, fabric_mask);
+			rough += (h_rough - 0.5) * mix(0.085, 0.135, bare_metal_mask) * (is_ww1 ? (1.0 - fabric_mask * 0.65) : 1.0);
+			if (is_ww1) {
+				// Preserve doped-linen satin-matte band (0.54..0.78) without crushing rib-tape variation
+				// or flattening aluminum-doped silver linen (0.48..0.58).
+				float ww1_fab_target = (livery_camo_pattern == 15) ? 0.52 : max(raw_rough, 0.64);
+				rough = mix(rough, ww1_fab_target, fabric_mask * 0.65);
+			} else {
+				rough = mix(rough, max(rough, 0.72) + 0.08, fabric_mask);
+			}
 
 			// Brushed bare-metal directional mill grain (cheap 2D projected noise, distance-faded).
 			if (bare_metal_mask > 0.02 && detail_fade > 0.01) {
@@ -743,15 +798,70 @@ void fragment() {
 				nm_sample.x = clamp(nm_sample.x - dot(grad_local, v_tangent_local) * inv_ns, 0.04, 0.96);
 				nm_sample.y = clamp(nm_sample.y - dot(grad_local, v_binormal_local) * inv_ns, 0.04, 0.96);
 			} else if (fabric_mask > 0.25 && wave_fade > 0.01) {
-				float rib_k = 6.2831853 / max(rib_spacing * 0.72, 0.22);
-				float rib_slope = cos(px * rib_k) * 0.015 * fabric_mask * wave_fade;
-				float inv_ns = 0.5 / max(normal_scale, 0.25);
-				nm_sample.x = clamp(nm_sample.x - rib_slope * v_tangent_local.x * inv_ns, 0.04, 0.96);
-				nm_sample.y = clamp(nm_sample.y - rib_slope * v_binormal_local.x * inv_ns, 0.04, 0.96);
+				if (is_ww1) {
+					// Spec 0186: Authentic WW1 doped-linen rib scalloping, rib-tape satin sheen,
+					// rotary castor-oil belly trails & backlit subsurface translucency with internal
+					// wooden wing ribs, spars & diagonal bracing silhouettes.
+					float on_lift_surf = max(
+						smoothstep(wing_root_x * 0.65, wing_root_x * 1.15, abs(px)),
+						smoothstep(tail_fab_z - 0.55, tail_fab_z + 0.05, pz));
+					float behind_le = smoothstep(-0.62, -0.28, v_local_n.z);
+					float wing_fab = on_lift_surf * behind_le * fabric_mask;
+					float r_pitch = 0.22;
+					float rib_p = fract(abs(px) / r_pitch);
+					float rib_d = min(rib_p, 1.0 - rib_p);
+					float rib_crown = exp(-pow(rib_d / 0.088, 2.0));
+					float rib_bay = sin(rib_p * 3.14159265);
+					// Physical tangential rib concavity normal (strictly behind leading-edge D-box).
+					float rib_slope = cos(rib_p * 6.2831853) * 0.048 * wing_fab * wave_fade;
+					float inv_ns = 0.5 / max(normal_scale, 0.25);
+					nm_sample.x = clamp(nm_sample.x - rib_slope * v_tangent_local.x * inv_ns, 0.04, 0.96);
+					nm_sample.y = clamp(nm_sample.y - rib_slope * v_binormal_local.x * inv_ns, 0.04, 0.96);
+					// Subtle tonal rib-crown buildup & scalloped bay shading on procedural camos + varnish sheen on rib tapes.
+					if (livery_active && livery_camo_pattern > 0) {
+						albedo *= (1.0 + (rib_crown * 0.046 - rib_bay * 0.042) * wing_fab * detail_fade);
+					}
+					rough = mix(rough, clamp(rough - 0.14, 0.44, 0.62), rib_crown * wing_fab * detail_fade);
+					// Backlit doped-linen subsurface transmission (revealing internal ribs, spars & X-bracing!).
+					float spar_a = exp(-pow((fract(pz * 0.85 + 0.35) - 0.22) / 0.048, 2.0));
+					float spar_b = exp(-pow((fract(pz * 0.85 + 0.35) - 0.70) / 0.042, 2.0));
+					float x_wire = max(
+						exp(-pow(abs(fract((px + pz) * 0.95) - 0.5) / 0.025, 2.0)),
+						exp(-pow(abs(fract((px - pz) * 0.95) - 0.5) / 0.025, 2.0))) * 0.38;
+					float internal_struct = clamp(max(max(rib_crown * 0.88, max(spar_a, spar_b) * 0.78), x_wire), 0.0, 0.94);
+					float alb_lum = dot(albedo, vec3(0.299, 0.587, 0.114));
+					float trans_k = mix(0.11, 0.30, smoothstep(0.05, 0.48, alb_lum)) * (1.0 - bare_metal_mask) * (1.0 - ww1_ply_varnish);
+					ww1_backlight = albedo * vec3(1.22, 0.96, 0.66) * trans_k * (1.0 - internal_struct) * wing_fab;
+				} else {
+					float rib_k = 6.2831853 / max(rib_spacing * 0.72, 0.22);
+					float rib_slope = cos(px * rib_k) * 0.015 * fabric_mask * wave_fade;
+					float inv_ns = 0.5 / max(normal_scale, 0.25);
+					nm_sample.x = clamp(nm_sample.x - rib_slope * v_tangent_local.x * inv_ns, 0.04, 0.96);
+					nm_sample.y = clamp(nm_sample.y - rib_slope * v_binormal_local.x * inv_ns, 0.04, 0.96);
+				}
+			}
+
+			// Spec 0186: Authentic WW1 rotary castor-oil belly trails & lower-wing airfield mud
+			// preserved across both baked and procedural camouflages.
+			if (is_ww1 && detail_fade > 0.01) {
+				float c_stream = af_vnoise2(vec2((px + py * 0.6) * 6.2, pz * 0.58 + wear_seed * 0.37));
+				float c_aft = smoothstep(nose_z + 0.18, nose_z + 0.78, pz) * (1.0 - smoothstep(nose_z + 2.6, tail_fab_z + 0.4, pz));
+				float c_low = (1.0 - smoothstep(wing_root_x * 0.65, wing_root_x * 1.45, abs(px)))
+					* smoothstep(0.24, -0.34, py) * smoothstep(0.32, -0.25, v_local_n.y);
+				float castor_m = clamp(c_aft * c_low * smoothstep(0.34, 0.82, c_stream) * exhaust_oil_cfg * wear_scale * 0.72, 0.0, 0.52) * detail_fade;
+				albedo = mix(albedo, vec3(0.046, 0.030, 0.014), castor_m * 0.78);
+				rough = mix(rough, 0.20, castor_m * 0.85);
+				spec = mix(spec, 0.66, castor_m * 0.60);
+				// Subtle airfield grass/dirt splatter on lower belly & inner lower-wing underside.
+				float mud_n = af_vnoise2(vec2(px * 4.8 - 2.1, pz * 4.2 + 5.7));
+				float mud_m = clamp(smoothstep(-0.18, -0.68, v_local_n.y) * (1.0 - smoothstep(1.1, 2.0, abs(px)))
+					* smoothstep(0.54, 0.84, mud_n) * grime_cfg * wear_scale * 0.42, 0.0, 0.28) * detail_fade;
+				albedo = mix(albedo, vec3(0.11, 0.088, 0.056), mud_m);
+				rough = mix(rough, 0.90, mud_m * 0.85);
 			}
 
 			// Dielectric satin specular F0 + calibrated roughness (driven by physical sky/cloud IBL).
-			spec = mix(clamp(spec_base + coat_strength * 0.06, 0.36, 0.64), 0.38, fabric_mask);
+			spec = mix(clamp(spec_base + coat_strength * 0.06, 0.36, 0.64), is_ww1 ? 0.44 : 0.38, fabric_mask);
 			rough = clamp(rough, rough_min, rough_max);
 		} else if (material_mode == 1) {
 			// --- Untextured painted exterior hardware (canopy frames, spinners, cowl flaps, gear doors) ---
@@ -779,6 +889,55 @@ void fragment() {
 			rough = clamp(max(raw_rough, 0.82) + (dust - 0.5) * 0.08, 0.72, 0.96);
 			metal = 0.0;
 			spec = 0.34;
+		} else if (material_mode == 4) {
+			// --- WW1 carved laminated mahogany/walnut propeller blades + brass leading-edge tip sheathing ---
+			float rad = length(v_local_pos.xy);
+			float lam_warp = af_vnoise2(vec2(px * 4.5 + py * 4.5, pz * 14.0)) * 0.55;
+			float lam = sin((pz * 140.0 + lam_warp * 6.0)) * 0.5 + 0.5;
+			float grain_p = af_vnoise2(vec2(rad * 14.0, (px + py) * 65.0));
+			vec3 dark_mahog = albedo * 0.58;
+			vec3 warm_walnut = albedo * 1.38;
+			vec3 wood_p = mix(dark_mahog, warm_walnut, smoothstep(0.28, 0.72, lam)) * (0.92 + 0.16 * grain_p);
+			// Riveted brass tip sheathing on outer ~22% of blade radius.
+			float brass_tip = smoothstep(0.96, 1.02, rad);
+			float tip_riv = smoothstep(0.75, 0.95, sin(rad * 110.0) * sin((px + py) * 90.0)) * brass_tip * detail_fade;
+			vec3 brass_col = vec3(0.56, 0.39, 0.13) * (0.92 + 0.14 * grain_p - tip_riv * 0.18);
+			albedo = mix(wood_p, brass_col, brass_tip);
+			rough = clamp(mix(0.24 + (1.0 - lam) * 0.08, 0.30, brass_tip), 0.18, 0.50);
+			metal = mix(0.02, 0.86, brass_tip);
+			spec = mix(0.58, 0.68, brass_tip);
+		} else if (material_mode == 5) {
+			// --- WW1 varnished spruce struts, Camel mahogany cockpit deck & ash tail skid ---
+			float grain_w = af_vnoise2(vec2(py * 4.5 + pz * 3.5, (px + pz) * 58.0));
+			float rings_w = sin((px * 48.0 + pz * 32.0) + grain_w * 5.2 + sin(py * 4.0) * 1.2) * 0.5 + 0.5;
+			vec3 wood_v = albedo * mix(0.72, 1.24, rings_w * 0.65 + grain_w * 0.35);
+			// Subtle black-enamel steel end-sockets near interplane strut wing tips + oil grime on low parts.
+			float low_grime = smoothstep(-0.20, -0.85, py) * (0.14 + 0.18 * grain_w);
+			albedo = mix(wood_v, vec3(0.06, 0.045, 0.028), low_grime * 0.45);
+			rough = clamp(raw_rough * 0.88 + (1.0 - rings_w) * 0.10, 0.28, 0.72);
+			metal = 0.02;
+			spec = 0.52;
+		} else if (material_mode == 6) {
+			// --- WW1 padded cowhide leather open-cockpit coaming rim ---
+			float pebble = af_vnoise2(vec2((px + pz) * 95.0, py * 95.0 + 3.1));
+			float crease = af_vnoise2(vec2(px * 18.0 - pz * 14.0, py * 22.0));
+			float burnish = smoothstep(0.35, 0.88, v_local_n.y) * (0.5 + 0.5 * crease);
+			albedo = albedo * (0.76 + 0.34 * crease + (pebble - 0.5) * 0.14) * mix(1.0, 0.78, burnish * 0.45);
+			rough = clamp(mix(0.74, 0.44, burnish) + (pebble - 0.5) * 0.12, 0.36, 0.86);
+			metal = 0.02;
+			spec = 0.46;
+		} else if (material_mode == 7) {
+			// --- WW1 taut doped-linen main-wheel covers (radial pleats + airfield mud ring) ---
+			float ang_w = atan(v_local_pos.y - mesh_origin.y, v_local_pos.z - mesh_origin.z);
+			float rad_w = length(v_local_pos.yz - mesh_origin.yz);
+			float pleat = sin(ang_w * 20.0) * 0.5 + 0.5;
+			float dust_w = af_vnoise2(vec2(px * 12.0 + ang_w * 4.0, rad_w * 28.0));
+			float rim_mud = smoothstep(0.18, 0.32, rad_w) * (0.35 + 0.65 * dust_w);
+			albedo = albedo * (0.92 + 0.12 * pleat);
+			albedo = mix(albedo, vec3(0.14, 0.11, 0.072), rim_mud * 0.52);
+			rough = clamp(mix(0.66, 0.88, rim_mud) + (1.0 - pleat) * 0.06, 0.54, 0.94);
+			metal = 0.02;
+			spec = 0.40;
 		}
 
 		// Dynamic rain wetness across all exterior roles: darkens porous paint/rubber/fabric and adds
@@ -870,6 +1029,7 @@ void fragment() {
 	AO = ao_out;
 	AO_LIGHT_AFFECT = ao_light_affect;
 	EMISSION = emission;
+	BACKLIGHT = ww1_backlight;
 
 	// Skip aerial-perspective fog math on close-up aircraft (< 25 m) and Gallery (atmo_range.w == 0);
 	// always assign FOG unconditionally so Godot never substitutes default opaque black fog.

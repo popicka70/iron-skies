@@ -67,6 +67,18 @@ public enum ExteriorSurfaceRole : byte
 
     /// <summary>Vulcanized rubber landing-gear tyres.</summary>
     RubberTyre = 4,
+
+    /// <summary>WW1 carved laminated mahogany/walnut propeller blades with brass leading-edge tip sheathing.</summary>
+    LaminatedWoodProp = 5,
+
+    /// <summary>WW1 varnished spruce struts, mahogany cockpit decking, and ash tail skids.</summary>
+    VarnishedWood = 6,
+
+    /// <summary>WW1 padded cowhide leather open-cockpit coaming rim and breech crash pads.</summary>
+    WornLeather = 7,
+
+    /// <summary>WW1 taut doped-linen main-wheel spoke covers with radial tension pleats and airfield dust.</summary>
+    FabricWheelCover = 8,
 }
 
 /// <summary>
@@ -236,7 +248,15 @@ public static class AircraftMaterialFinishModel
         string? materialName,
         bool isTransparent,
         bool isUnshaded,
-        bool hasEmission)
+        bool hasEmission) =>
+        ClassifyExteriorMaterial(materialName, isTransparent, isUnshaded, hasEmission, isWw1: false);
+
+    public static ExteriorSurfaceRole ClassifyExteriorMaterial(
+        string? materialName,
+        bool isTransparent,
+        bool isUnshaded,
+        bool hasEmission,
+        bool isWw1)
     {
         if (isTransparent || isUnshaded || hasEmission || string.IsNullOrEmpty(materialName))
         {
@@ -248,6 +268,33 @@ public static class AircraftMaterialFinishModel
         if (ContainsIgnoreCase(name, "airframe"))
         {
             return ExteriorSurfaceRole.AirframeSkin;
+        }
+
+        if (isWw1)
+        {
+            if (EqualsIgnoreCase(name, "prop_wood"))
+            {
+                return ExteriorSurfaceRole.LaminatedWoodProp;
+            }
+
+            if (EqualsIgnoreCase(name, "wood_strut")
+                || EqualsIgnoreCase(name, "varnished_mahogany")
+                || EqualsIgnoreCase(name, "wood_skid"))
+            {
+                return ExteriorSurfaceRole.VarnishedWood;
+            }
+
+            if (EqualsIgnoreCase(name, "leather"))
+            {
+                return ExteriorSurfaceRole.WornLeather;
+            }
+
+            if (EqualsIgnoreCase(name, "wheel_red")
+                || EqualsIgnoreCase(name, "wheel_pc10")
+                || EqualsIgnoreCase(name, "wheel_linen"))
+            {
+                return ExteriorSurfaceRole.FabricWheelCover;
+            }
         }
 
         // Strict exclusions: glass, propellers, exhausts, lights/lenses, cockpit interior, pilot figures.
@@ -497,6 +544,18 @@ public static class AircraftMaterialFinishModel
         EdgeWearStrength: 0.16, ExhaustAndOilStrength: 0.58, GrimeStrength: 0.48,
         SkyFresnelBoost: 0.02, FabricControlBlend: 0.96);
 
+    // - WW1 doped-linen & spun-aluminum/plywood fighter scouts (Spec 0186):
+    //   RoughnessMin 0.20 preserves gleaming bare-aluminum cowlings, varnished birch/mahogany
+    //   wood, and wet rotary castor-oil streaks alongside satin-matte doped-linen wings.
+    private static readonly BaseProfile Ww1DopedFabricScout = new(
+        AirframeFinishClass.DopedFabricAndWood,
+        RoughnessScale: 0.84, RoughnessMin: 0.20, RoughnessMax: 0.94,
+        BareMetalRoughnessTarget: 0.26, ClearcoatStrength: 0.14, ClearcoatRoughness: 0.28,
+        SpecularStrength: 0.46, SkinWavinessStrength: 0.04, SkinRibSpacingM: 0.26,
+        PanelVariationStrength: 0.024, BrushedAnisotropyStrength: 0.65,
+        EdgeWearStrength: 0.24, ExhaustAndOilStrength: 0.78, GrimeStrength: 0.52,
+        SkyFresnelBoost: 0.03, FabricControlBlend: 0.94);
+
     // - Smooth waxed molded plywood / composite high-speed finishes (Mosquito, La-5FN/7, Yak-1/3/9, Ho 229, Me 163)
     private static readonly BaseProfile WaxedPlywoodFighter = new(
         AirframeFinishClass.WaxedPlywoodLacquer,
@@ -560,16 +619,18 @@ public static class AircraftMaterialFinishModel
                 profile = HybridFabricFighter with { SkinWavinessStrength = 0.12, FabricControlBlend = 0.68 };
                 return true;
             case "po2":
+                profile = FullFabricBiplane;
+                return true;
             case "fokker-dr1":
             case "sopwith-triplane":
             case "sopwith-camel":
-                profile = FullFabricBiplane;
+                profile = Ww1DopedFabricScout;
                 return true;
             case "nieuport-17":
-                profile = FullFabricBiplane with { RoughnessScale = 0.76, ClearcoatStrength = 0.14 };
+                profile = Ww1DopedFabricScout with { RoughnessScale = 0.76, ClearcoatStrength = 0.16 };
                 return true;
             case "albatros-dva":
-                profile = HybridFabricFighter with { RoughnessScale = 0.70, ClearcoatStrength = 0.22, FabricControlBlend = 0.65 };
+                profile = Ww1DopedFabricScout with { RoughnessScale = 0.74, ClearcoatStrength = 0.22, FabricControlBlend = 0.68, ExhaustAndOilStrength = 0.66 };
                 return true;
             case "wellington-bx":
                 profile = NightBomberFabric;
