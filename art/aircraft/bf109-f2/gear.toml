@@ -1,5 +1,5 @@
-base = "28e106136bd8ccb1aa60e6d251a8710511c061d26e16d7f8a03ead520c6b8a0c"
-base_size = 16096368
+base = "c695ff7efd72a3b7e27d42cd73e4b3fd278950357c446cde08ba6160bd4077f6"
+base_size = 15984993
 
 # Old wheel well, strut slot and the dent beside it. The outline ends just outside the fuselage side.
 [[heal]]

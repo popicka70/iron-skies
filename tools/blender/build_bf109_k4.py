@@ -1852,18 +1852,10 @@ def main() -> None:
     static_airframe = [wing_obj, spinner_obj, fin_obj] + cove_af_parts + tp_objs + bulge_af_parts + fairing_af + scoop_af + oil_af + rad_af
     join_meshes("ExteriorStatic", static_airframe, exterior)
 
-    # Fine K-4 exterior details (slats, pitot L-mast, dorsal mast + wire, D/F loop, Morane whip, MW 50 cap, nav lights)
+    # Fine K-4 exterior details (pitot L-mast, dorsal mast + wire, D/F loop, Morane whip, MW 50 cap, nav lights).
+    # Note: stowed Handley-Page leading-edge slats sit flush with the airfoil and are rendered by the
+    # recessed 4K normal/albedo seam in build_bf109_k4_skin.py & build_bf109_camos.py (no 3D wire tube).
     extra_hw: list[bpy.types.Object] = []
-    bvh_w = make_bvh([bpy.data.objects["ExteriorStatic"]])
-    for side, sfx in ((-1.0, "L"), (1.0, "R")):
-        slat_pts = []
-        for k in range(7):
-            px = side * (1.85 + k * 0.46)
-            hit, _, _, _ = bvh_w.ray_cast(Vector((px, 2.5, 0.10)), Vector((0.0, -1.0, -0.10)), 2.5)
-            if hit is not None:
-                slat_pts.append((px, hit.y + 0.008, hit.z + 0.004))
-        if len(slat_pts) >= 2:
-            extra_hw.append(clean_tube(f"SlatSeam_{sfx}", slat_pts, 0.007, exterior, mats["dark"], resolution=1))
 
     # Port outer-wing L-shaped Pitot mast
     extra_hw.append(cylinder_between("PitotMast", (-3.85, 1.24, 0.04), (-3.85, 1.28, -0.04), 0.009, exterior, mats["metal_strut"], vertices=8))
