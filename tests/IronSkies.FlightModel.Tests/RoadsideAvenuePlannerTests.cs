@@ -84,6 +84,32 @@ public sealed class RoadsideAvenuePlannerTests
     }
 
     [Fact]
+    public void BuildCellExclusion_DoesNotLeakThreadStaticUrbanCountsFromPriorBlock()
+    {
+        var denseRecords = new StructureCell.Record[24];
+        for (int i = 0; i < denseRecords.Length; i++)
+        {
+            denseRecords[i] = new StructureCell.Record
+            {
+                East = 500.0f + (i % 6) * 4.0f,
+                North = 500.0f + (i / 6) * 4.0f,
+                Length = 10.0f,
+                Width = 8.0f,
+                Eave = 6.0f,
+            };
+        }
+
+        RoadsideExclusionIndex urbanBlock = RoadsideAvenuePlanner.PlanBlock(
+            0, 0, 8000.0, MakeBlock(records: denseRecords)).Exclusion;
+        Assert.True(urbanBlock.IsUrban(505.0, 505.0));
+
+        // Immediately build an empty 2 km cell on the same thread; reused scratch must be cleared.
+        RoadsideExclusionIndex emptyCell = RoadsideAvenuePlanner.BuildCellExclusion(
+            0, 0, 2000.0, MakeBlock());
+        Assert.False(emptyCell.IsUrban(505.0, 505.0));
+    }
+
+    [Fact]
     public void PlanBlock_SkipsIneligibleRoadsShortSegmentsAndBridges()
     {
         (int bx, int by) = FindAvenueBlock(StructureCell.LineKind.Primary, 7.5f);
