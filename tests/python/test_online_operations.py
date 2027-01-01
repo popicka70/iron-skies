@@ -260,14 +260,14 @@ class OnlineOperationsValidatorTests(unittest.TestCase):
             errors_empty_links,
         )
 
-    def test_all_twelve_shipped_operations_and_eight_playlists_validate_cleanly(self) -> None:
+    def test_all_nineteen_shipped_operations_and_eleven_playlists_validate_cleanly(self) -> None:
         errors, op_count, playlist_count = checker.validate_operations_and_playlists_dir(
             checker.DEFAULT_OPERATIONS_DIR,
             self.catalogs,
         )
         self.assertEqual(errors, [])
-        self.assertEqual(op_count, 12)
-        self.assertEqual(playlist_count, 8)
+        self.assertEqual(op_count, 19)
+        self.assertEqual(playlist_count, 11)
 
         playlist_path = checker.DEFAULT_OPERATIONS_DIR / "default-playlist.json"
         playlist = json.loads(playlist_path.read_text(encoding="utf-8"))
@@ -358,8 +358,35 @@ class OnlineOperationsValidatorTests(unittest.TestCase):
             "bomber-ops-playlist.json",
             "coop-bomber-defense-playlist.json",
             "all-coop-playlist.json",
+            "blitz-action-playlist.json",
+            "blitz-solomons-playlist.json",
+            "blitz-europe-playlist.json",
         ):
             self.assertTrue((checker.DEFAULT_OPERATIONS_DIR / themed_pl).is_file(), themed_pl)
+
+        # Verify all 7 Spec 0185 Blitz Wave Defense operations (3 Solomons + 4 Europe).
+        expected_blitz = {
+            "blitz-munda-lagoon-1943": ("solomons-1942", "axis", 300),
+            "blitz-guadalcanal-henderson-1942": ("solomons-1942", "allies", 300),
+            "blitz-vila-kolombangara-1943": ("solomons-1942", "axis", 360),
+            "blitz-normandy-beachhead-1944": ("europe-1944", "allies", 300),
+            "blitz-kursk-prokhorovka-1943": ("europe-1944", "allies", 360),
+            "blitz-dover-convoy-1940": ("europe-1944", "allies", 300),
+            "blitz-ruhr-jabo-defense-1944": ("europe-1944", "axis", 360),
+        }
+        for op_slug, (exp_theatre, exp_coop_side, exp_dur) in expected_blitz.items():
+            op = json.loads((checker.DEFAULT_OPERATIONS_DIR / f"{op_slug}.json").read_text(encoding="utf-8"))
+            self.assertEqual(op["theatre"], exp_theatre)
+            self.assertEqual(op["missionProfile"], "blitz_wave_defense")
+            self.assertEqual(op["missionPace"], "blitz")
+            self.assertEqual(op["defaultPlayMode"], "coop")
+            self.assertEqual(op["defaultCoopCoalition"], exp_coop_side)
+            self.assertEqual(op["durationSeconds"], exp_dur)
+            self.assertEqual(op["debriefSeconds"], 10)
+            self.assertEqual(op["aiTuning"]["aaaIntensity"], "light")
+            self.assertIs(op["aiTuning"]["autoRespawn"], True)
+            self.assertIs(op["aiTuning"]["missionAssignedAircraft"], True)
+            self.assertIs(op["aiTuning"]["autoDeployOnJoin"], True)
 
         # Verify Kursk uses the newly added Tier-1/2 VVS & Luftwaffe operational airfields.
         kursk = json.loads((checker.DEFAULT_OPERATIONS_DIR / "kursk-belgorod-1943.json").read_text(encoding="utf-8"))
@@ -523,6 +550,30 @@ class OnlineOperationsValidatorTests(unittest.TestCase):
         reich["weather"]["preset"] = "03-continental-spring-high"
         errs_reich = checker.validate_operation(reich, "reich-mist.json", self.catalogs)
         self.assertTrue(any("not VFR-flyable" in e for e in errs_reich), errs_reich)
+
+    def test_rejects_blitz_wave_defense_constraint_violations(self) -> None:
+        munda_path = checker.DEFAULT_OPERATIONS_DIR / "blitz-munda-lagoon-1943.json"
+        op = json.loads(munda_path.read_text(encoding="utf-8"))
+        self.assertEqual(checker.validate_operation(op, "munda-ok.json", self.catalogs), [])
+
+        bad = copy.deepcopy(op)
+        bad["durationSeconds"] = 600
+        bad["debriefSeconds"] = 45
+        bad["aiTuning"]["aaaIntensity"] = "heavy"
+        bad["aiTuning"]["autoRespawn"] = False
+        bad["aiTuning"]["missionAssignedAircraft"] = False
+        # Push defender air gate far (> 40 s) and too high (> 2500 m).
+        bad["airfields"][0]["airSpawnGate"]["lat"] = -8.10
+        bad["airfields"][0]["airSpawnGate"]["lon"] = 157.05
+        bad["airfields"][0]["airSpawnGate"]["altitudeM"] = 4200.0
+        errs = checker.validate_operation(bad, "bad-blitz.json", self.catalogs)
+        self.assertTrue(any("durationSeconds must be in [300, 360]" in e for e in errs), errs)
+        self.assertTrue(any("debriefSeconds must be in [5, 20]" in e for e in errs), errs)
+        self.assertTrue(any("aaaIntensity must be 'light' or 'off'" in e for e in errs), errs)
+        self.assertTrue(any("autoRespawn == true" in e for e in errs), errs)
+        self.assertTrue(any("missionAssignedAircraft == true" in e for e in errs), errs)
+        self.assertTrue(any("must be 500..2500 m" in e for e in errs), errs)
+        self.assertTrue(any("> 40s" in e for e in errs), errs)
 
 
 if __name__ == "__main__":

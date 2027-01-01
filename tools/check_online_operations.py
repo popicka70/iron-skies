@@ -81,9 +81,11 @@ GROUND_SPAWN_MODES = frozenset({"apron", "runway"})
 AIR_GATE_SPAWN_MODES = frozenset({"air_gate"})
 VALID_CORRIDOR_KINDS = frozenset({"road", "rail", "sea"})
 VALID_MISSION_PROFILES = frozenset(
-    {"theatre_ops", "fast_air_combat", "long_range_bomber", "bomber_swarm_defense"}
+    {"theatre_ops", "fast_air_combat", "long_range_bomber", "bomber_swarm_defense", "blitz_wave_defense"}
 )
-VALID_MISSION_PACES = frozenset({"fast", "medium", "long_term"})
+VALID_MISSION_PACES = frozenset({"blitz", "fast", "medium", "long_term"})
+VALID_AAA_INTENSITIES = frozenset({"off", "light", "moderate", "heavy"})
+BLITZ_ORDNANCE_TOKENS = ("lb", "kg", "sc", "pc", "sd", "ab", "fab", "rp3", "hvar", "cookie")
 VALID_PLAY_MODES = frozenset({"pvp", "competitive", "coop", "co-op"})
 VALID_TARGET_KINDS = frozenset(
     {
@@ -903,6 +905,22 @@ def validate_operation(
             ps = ai_tuning.get("preferredDefaultSpawn")
             if ps is not None and ps != "" and (not isinstance(ps, str) or ps not in VALID_SPAWN_MODES):
                 errors.append(f"{prefix}: aiTuning.preferredDefaultSpawn {ps!r} invalid")
+            aaa_int = ai_tuning.get("aaaIntensity")
+            if aaa_int is not None and aaa_int != "" and (not isinstance(aaa_int, str) or aaa_int not in VALID_AAA_INTENSITIES):
+                errors.append(f"{prefix}: aiTuning.aaaIntensity {aaa_int!r} invalid (expected one of {sorted(VALID_AAA_INTENSITIES)})")
+            for bfield in ("autoRespawn", "missionAssignedAircraft", "autoDeployOnJoin"):
+                bval = ai_tuning.get(bfield)
+                if bval is not None and not isinstance(bval, bool):
+                    errors.append(f"{prefix}: aiTuning.{bfield} must be a boolean")
+            ard = ai_tuning.get("autoRespawnDelaySeconds")
+            if ard is not None and (not _is_number(ard) or not (0.5 <= float(ard) <= 30.0)):
+                errors.append(f"{prefix}: aiTuning.autoRespawnDelaySeconds must be in [0.5, 30.0]")
+            mst = ai_tuning.get("maxSpawnToTargetSeconds")
+            if mst is not None and (not _is_number(mst) or not (0.0 < float(mst) <= 300.0)):
+                errors.append(f"{prefix}: aiTuning.maxSpawnToTargetSeconds must be in (0, 300.0]")
+
+    if profile == "blitz_wave_defense":
+        _validate_blitz_wave_defense(data, coalition_ids, prefix, errors)
 
     # Logistics links (optional, Spec 0129)
     if "logisticsLinks" in data and data["logisticsLinks"] is not None:
@@ -936,6 +954,65 @@ def validate_operation(
         )
 
     return errors
+
+
+def _haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    rlat1, rlat2 = math.radians(lat1), math.radians(lat2)
+    dlat, dlon = rlat2 - rlat1, math.radians(lon2 - lon1)
+    a = math.sin(0.5 * dlat) ** 2 + math.cos(rlat1) * math.cos(rlat2) * math.sin(0.5 * dlon) ** 2
+    return 2.0 * 6_371_000.0 * math.asin(min(1.0, math.sqrt(a)))
+
+
+def _validate_blitz_wave_defense(data: dict[str, Any], coalition_ids: set[str], prefix: str, errors: list[str]) -> None:
+    dur = data.get("durationSeconds")
+    if _is_number(dur) and not (300.0 <= float(dur) <= 360.0):
+        errors.append(f"{prefix}: blitz_wave_defense durationSeconds must be in [300, 360], got {dur!r}")
+    deb = data.get("debriefSeconds")
+    if not _is_number(deb) or not (5.0 <= float(deb) <= 20.0):
+        errors.append(f"{prefix}: blitz_wave_defense debriefSeconds must be in [5, 20], got {deb!r}")
+    if data.get("missionPace") not in (None, "blitz"):
+        errors.append(f"{prefix}: blitz_wave_defense missionPace must be 'blitz'")
+    ai = data.get("aiTuning") if isinstance(data.get("aiTuning"), dict) else {}
+    aaa = ai.get("aaaIntensity", "light")
+    if aaa not in ("off", "light"):
+        errors.append(f"{prefix}: blitz_wave_defense aiTuning.aaaIntensity must be 'light' or 'off', got {aaa!r}")
+    for flag in ("autoRespawn", "missionAssignedAircraft", "autoDeployOnJoin"):
+        if ai.get(flag) is False:
+            errors.append(f"{prefix}: blitz_wave_defense requires aiTuning.{flag} == true")
+    max_s = float(ai["maxSpawnToTargetSeconds"]) if _is_number(ai.get("maxSpawnToTargetSeconds")) else 40.0
+    if max_s > 40.0:
+        errors.append(f"{prefix}: blitz_wave_defense aiTuning.maxSpawnToTargetSeconds must be <= 40, got {max_s:g}")
+    atk = ai.get("bomberAttackerCoalition") or ""
+    defender = data.get("defaultCoopCoalition") or next((c for c in sorted(coalition_ids) if c != atk), "")
+    afs = data.get("airfields") if isinstance(data.get("airfields"), list) else []
+    tgts = [t for t in (data.get("staticTargets") or []) if isinstance(t, dict) and t.get("coalition") == defender]
+    if not tgts:
+        errors.append(f"{prefix}: blitz_wave_defense requires >= 1 defended staticTarget for coalition '{defender}'")
+        return
+    def_gates = [a for a in afs if isinstance(a, dict) and a.get("coalition") == defender and isinstance(a.get("airSpawnGate"), dict)]
+    if not def_gates:
+        errors.append(f"{prefix}: blitz_wave_defense requires >= 1 defender airSpawnGate for '{defender}'")
+    for af in def_gates:
+        g = af["airSpawnGate"]
+        if not (_is_number(g.get("altitudeM")) and 500.0 <= float(g["altitudeM"]) <= 2500.0):
+            errors.append(f"{prefix}: blitz defender airSpawnGate on '{af.get('airfieldId')}' must be 500..2500 m")
+        if _is_number(g.get("lat")) and _is_number(g.get("lon")) and _is_number(g.get("speedMs")) and float(g["speedMs"]) > 0:
+            best_s = min(
+                _haversine_m(float(g["lat"]), float(g["lon"]), float(t["lat"]), float(t["lon"])) / float(g["speedMs"])
+                for t in tgts if _is_number(t.get("lat")) and _is_number(t.get("lon"))
+            )
+            if best_s > max_s:
+                errors.append(
+                    f"{prefix}: blitz defender gate on '{af.get('airfieldId')}' is {best_s:.1f}s from nearest defended target (> {max_s:.0f}s)"
+                )
+    atk_afs = [a for a in afs if isinstance(a, dict) and a.get("coalition") == atk]
+    if not any(isinstance(a.get("airSpawnGate"), dict) and _is_number(a["airSpawnGate"].get("altitudeM")) and float(a["airSpawnGate"]["altitudeM"]) <= 2500.0 for a in atk_afs):
+        errors.append(f"{prefix}: blitz attacker coalition '{atk}' requires an airSpawnGate at <= 2500 m")
+    if not any(
+        any(any(tok in lo.lower() for tok in BLITZ_ORDNANCE_TOKENS) for lo in (p.get("allowedLoadouts") or []) if isinstance(lo, str))
+        for a in atk_afs for p in (a.get("planeset") or []) if isinstance(p, dict)
+    ):
+        errors.append(f"{prefix}: blitz attacker coalition '{atk}' requires ordnance-equipped strike/bomber planeset")
 
 
 def validate_playlist(

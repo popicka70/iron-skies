@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "blitz-action-playlist",
+  "title": "Blitz Wave Defense — 5-6 Min Non-Stop Action (Solomons & Europe)",
+  "loop": true,
+  "operations": [
+    "blitz-munda-lagoon-1943",
+    "blitz-normandy-beachhead-1944",
+    "blitz-guadalcanal-henderson-1942",
+    "blitz-kursk-prokhorovka-1943",
+    "blitz-vila-kolombangara-1943",
+    "blitz-dover-convoy-1940",
+    "blitz-ruhr-jabo-defense-1944"
+  ]
+}

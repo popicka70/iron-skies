@@ -1,0 +1,274 @@
+{
+  "version": 1,
+  "id": "blitz-normandy-beachhead-1944",
+  "title": "Blitz: Normandy Beachhead — Low-Level Defense",
+  "titleKey": "online.op.blitz_normandy_beachhead.title",
+  "briefingKey": "online.op.blitz_normandy_beachhead.briefing",
+  "theatre": "europe-1944",
+  "missionDate": "1944-06-14",
+  "utcStartHour": 10.5,
+  "durationSeconds": 300,
+  "debriefSeconds": 10,
+  "missionProfile": "blitz_wave_defense",
+  "missionPace": "blitz",
+  "defaultPlayMode": "coop",
+  "defaultCoopCoalition": "allies",
+  "aiTuning": {
+    "bomberWaveSize": 5,
+    "maxConcurrentBomberWaves": 2,
+    "bomberAttackerCoalition": "axis",
+    "airCombatTempoMultiplier": 2.4,
+    "airKillTicketDrain": 12,
+    "preferredDefaultSpawn": "air_gate",
+    "aaaIntensity": "light",
+    "autoRespawn": true,
+    "autoRespawnDelaySeconds": 4.5,
+    "missionAssignedAircraft": true,
+    "autoDeployOnJoin": true,
+    "maxSpawnToTargetSeconds": 40.0
+  },
+  "aoBounds": {
+    "minLat": 48.95,
+    "maxLat": 49.6,
+    "minLon": -1.2,
+    "maxLon": 1.05
+  },
+  "weather": {
+    "preset": "06-azores-summer-fair",
+    "semiDynamicSeed": 194406141,
+    "evolving": false
+  },
+  "coalitions": [
+    {
+      "id": "allies",
+      "displayName": "Allies — 2nd TAF Beachhead Cover",
+      "initialTickets": 500,
+      "sectorGoal": 0
+    },
+    {
+      "id": "axis",
+      "displayName": "Luftwaffe — Low-Level Strike Gruppen",
+      "initialTickets": 500,
+      "sectorGoal": 0
+    }
+  ],
+  "airfields": [
+    {
+      "airfieldId": "alg-b3-sainte-croix",
+      "coalition": "allies",
+      "tier": "forward",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 49.342,
+        "lon": -0.542,
+        "altitudeM": 1350.0,
+        "headingDeg": 145.0,
+        "speedMs": 130.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "spitfire-mk9",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "alg-a1-saint-pierre-du-mont",
+      "coalition": "allies",
+      "tier": "tactical",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 49.352,
+        "lon": -0.648,
+        "altitudeM": 1600.0,
+        "headingDeg": 122.0,
+        "speedMs": 132.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "spitfire-mk9",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "caen-carpiquet",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 49.19,
+        "lon": -0.43,
+        "altitudeM": 1450.0,
+        "headingDeg": 335.0,
+        "speedMs": 108.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "ju87d",
+          "allowedLoadouts": [
+            "sc-500",
+            "sc-250+4x-sc50",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju88-a4",
+          "allowedLoadouts": [
+            "2xsc500",
+            "internal-sc50+2xsc250",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "beaumont-le-roger",
+      "coalition": "axis",
+      "tier": "tactical",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 49.21,
+        "lon": -0.25,
+        "altitudeM": 1850.0,
+        "headingDeg": 298.0,
+        "speedMs": 112.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "ju88-a4",
+          "allowedLoadouts": [
+            "2xsc500",
+            "4xpc500",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju87d",
+          "allowedLoadouts": [
+            "sc-500",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    }
+  ],
+  "sectors": [
+    {
+      "id": "gold-bayeux-beachhead",
+      "name": "Bayeux & Gold Beach Columns",
+      "owner": "allies",
+      "contested": true,
+      "lat": 49.318,
+      "lon": -0.555,
+      "radiusKm": 16.0,
+      "airfieldIds": [
+        "alg-b3-sainte-croix",
+        "alg-a1-saint-pierre-du-mont"
+      ]
+    },
+    {
+      "id": "caen-ingress",
+      "name": "Caen–Carpiquet Strike Corridor",
+      "owner": "axis",
+      "contested": true,
+      "lat": 49.18,
+      "lon": -0.35,
+      "radiusKm": 20.0,
+      "airfieldIds": [
+        "caen-carpiquet",
+        "beaumont-le-roger"
+      ]
+    }
+  ],
+  "staticTargets": [
+    {
+      "id": "gold-beach-armored-column",
+      "name": "Sainte-Croix Friendly Armored Column",
+      "kind": "airfield_infra",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "alg-b3-sainte-croix",
+      "lat": 49.319,
+      "lon": -0.518,
+      "ticketValue": 200,
+      "sectorId": "gold-bayeux-beachhead",
+      "radiusMeters": 380.0
+    },
+    {
+      "id": "bayeux-forward-ordnance",
+      "name": "Bayeux Forward Supply & Artillery Park",
+      "kind": "strategic_facility",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 49.295,
+      "lon": -0.56,
+      "ticketValue": 180,
+      "sectorId": "gold-bayeux-beachhead",
+      "radiusMeters": 400.0
+    },
+    {
+      "id": "arromanches-beach-supply",
+      "name": "Arromanches Beachhead Convoy Park",
+      "kind": "strategic_facility",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 49.338,
+      "lon": -0.618,
+      "ticketValue": 180,
+      "sectorId": "gold-bayeux-beachhead",
+      "radiusMeters": 380.0
+    }
+  ]
+}

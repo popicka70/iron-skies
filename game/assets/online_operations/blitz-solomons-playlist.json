@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "blitz-solomons-playlist",
+  "title": "Blitz Wave Defense — Solomon Islands Non-Stop Action (1942-1943)",
+  "loop": true,
+  "operations": [
+    "blitz-munda-lagoon-1943",
+    "blitz-guadalcanal-henderson-1942",
+    "blitz-vila-kolombangara-1943"
+  ]
+}
