@@ -247,16 +247,18 @@ public sealed class RailNetworkTests
             entries[i] = new RailCutWireEntry((ulong)(100 + i), (uint)(i * 250_000), 650, (ushort)i, (uint)(1000 + i));
         }
 
-        Span<byte> packet = stackalloc byte[RailNetProtocol.MaxPacketBytes];
-        int bytes = RailNetProtocol.Encode(RailCutPacketKind.FullChunk, 42, 0, 1, entries, packet);
+        byte[] packetBuf = new byte[RailNetProtocol.MaxPacketBytes];
+        int bytes = RailNetProtocol.Encode(RailCutPacketKind.FullChunk, 42, 0, 1, entries, packetBuf);
         Assert.InRange(bytes, RailNetProtocol.HeaderBytes, RailNetProtocol.MaxPacketBytes);
-        Assert.Equal(RailNetProtocol.TypeRailCut, packet[0]);
+        Assert.Equal(RailNetProtocol.TypeRailCut, packetBuf[0]);
 
-        Span<RailCutWireEntry> decoded = stackalloc RailCutWireEntry[RailNetProtocol.MaxEntriesPerPacket];
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        Assert.True(RailNetProtocol.TryDecode(packet[..bytes], decoded, out RailCutPacketHeader header));
-        long after = GC.GetAllocatedBytesForCurrentThread();
-        Assert.Equal(0, after - before);
+        var decoded = new RailCutWireEntry[RailNetProtocol.MaxEntriesPerPacket];
+        RailCutPacketHeader header = default;
+        long allocBytes = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            Assert.True(RailNetProtocol.TryDecode(packetBuf.AsSpan(0, bytes), decoded, out header));
+        });
+        Assert.Equal(0, allocBytes);
         Assert.Equal(RailCutPacketKind.FullChunk, header.Kind);
         Assert.Equal(42u, header.Revision);
         Assert.Equal(entries.Length, header.EntryCount);

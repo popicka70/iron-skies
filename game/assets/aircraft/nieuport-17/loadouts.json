@@ -1,0 +1,58 @@
+{
+  "loadouts": [
+    {
+      "name": "lewis-overwing",
+      "releaseMode": "single",
+      "replaceFixedWeapons": true,
+      "replacedFixedMassKg": 19.5,
+      "stations": [],
+      "weaponAdditions": [
+        {
+          "podMassKg": 17.0,
+          "podDragAreaM2": 0.012,
+          "weapon": {
+            "name": "7.7 mm Lewis Mk II (Overwing)",
+            "muzzleVelocity": 744,
+            "rpm": 550,
+            "ammo": 388,
+            "damage": 2.15,
+            "dispersion": 0.0044,
+            "projectileMassKg": 0.011,
+            "muzzle": [1.120, 0.000, -1.240],
+            "synchronized": false,
+            "beltId": "entente-303-lewis-ww1",
+            "group": "primary"
+          }
+        }
+      ],
+      "source": "RFC No. 1 / No. 60 Squadron Nieuport 17 C.1 standard British fit: unsynchronized .303 Lewis Mk II Aero on curved Foster overwing rail (4 x 97-rd drums = 388 rds), fuselage Vickers Mk I removed."
+    },
+    {
+      "name": "vickers+lewis",
+      "releaseMode": "single",
+      "replaceFixedWeapons": false,
+      "replacedFixedMassKg": 0.0,
+      "stations": [],
+      "weaponAdditions": [
+        {
+          "podMassKg": 17.0,
+          "podDragAreaM2": 0.012,
+          "weapon": {
+            "name": "7.7 mm Lewis Mk II (Overwing)",
+            "muzzleVelocity": 744,
+            "rpm": 550,
+            "ammo": 388,
+            "damage": 2.15,
+            "dispersion": 0.0044,
+            "projectileMassKg": 0.011,
+            "muzzle": [1.120, 0.000, -1.240],
+            "synchronized": false,
+            "beltId": "entente-303-lewis-ww1",
+            "group": "secondary"
+          }
+        }
+      ],
+      "source": "RFC Ace dual-gun modification (e.g. Capt. Albert Ball / Nieuport 17 N2474): synchronized fuselage 7.7 mm Vickers Mk I retained alongside overwing .303 Lewis Mk II on Foster rail."
+    }
+  ]
+}

@@ -41,6 +41,7 @@ public sealed partial class AircraftPreviewViewport : VBoxContainer
     private bool _turntableEnabled;
     private string _currentAircraftId = "";
     private string _currentLoadoutName = "";
+    private string _currentGunsightId = "";
     private AircraftLiverySelection _currentLivery = AircraftLiverySelection.Empty;
     private LoadoutDefinition? _pendingLoadout;
     private bool _hasPendingLoad;
@@ -260,6 +261,15 @@ public sealed partial class AircraftPreviewViewport : VBoxContainer
         }
 
         RebuildStores(loadout);
+    }
+
+    public void ApplyGunsight(string? sightId)
+    {
+        _currentGunsightId = AircraftGunsightModel.SanitizeId(sightId);
+        if (_visual is not null && IsInstanceValid(_visual))
+        {
+            _visual.ApplyGunsight(_currentGunsightId);
+        }
     }
 
     public override void _Process(double delta)
@@ -491,6 +501,10 @@ public sealed partial class AircraftPreviewViewport : VBoxContainer
         visual.SetIsPlayerAircraft(true);
         visual.UpdateExternal(0.0, 0.0, 1.0, 0.0);
         visual.ApplyLivery(livery);
+        visual.ApplyGunsight(string.IsNullOrEmpty(_currentGunsightId)
+            ? GameSettings.GetEffectiveGunsight(aircraftId)
+            : _currentGunsightId);
+        visual.ApplyOptionalLoadoutVisuals(loadout, loadout?.Name);
         _visual = visual;
 
         GalleryShowcaseModel.ParkedStance parked = default;
@@ -548,6 +562,7 @@ public sealed partial class AircraftPreviewViewport : VBoxContainer
         }
 
         _currentLoadoutName = loadout?.Name ?? "";
+        _visual?.ApplyOptionalLoadoutVisuals(loadout, loadout?.Name);
         if (loadout is null || _aircraftRoot is null || !IsInstanceValid(_aircraftRoot))
         {
             return;

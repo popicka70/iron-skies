@@ -327,6 +327,7 @@ public sealed partial class AircraftVisual : Node3D
         }
         _fuselageCentre = FindChild("FuselageCenter", true, false) as Node3D;
         _cockpitInterior = FindChild("CockpitInterior", true, false) as Node3D;
+        DiscoverOptionalWeaponAndSightNodes(_model, clearExisting: true);
         if (_aircraftId is "p38j" or "mosquito-fb6" or "ar234-b2" or "he111-h16")
         {
             _twinSkin = _model?.FindChild("ExteriorSkin", true, false) as MeshInstance3D;
@@ -804,6 +805,7 @@ public sealed partial class AircraftVisual : Node3D
         AddChild(lod);
         _lods.Add(lod);
         DiscoverCrewStationExteriorNodes(lod, clearExisting: false);
+        DiscoverOptionalWeaponAndSightNodes(lod, clearExisting: false);
         BindLodPropellers(lod);
         BindGearRig(lod);
         BindLiberatorBallTurret(lod);

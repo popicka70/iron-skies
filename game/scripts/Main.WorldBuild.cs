@@ -949,6 +949,8 @@ public partial class Main : Node3D
             ? new Color(0.42f, 0.44f, 0.42f)
             : new Color(0.20f, 0.27f, 0.17f));
         _aircraft.ApplyLivery(GameSettings.GetEffectiveLivery(_definition.Id));
+        _aircraft.ApplyOptionalLoadoutVisuals(_loadout, _loadout?.Name);
+        _aircraft.ApplyGunsight(GameSettings.GetEffectiveGunsight(_definition.Id));
         _aircraft.SetCanopyOverride(_canopyOverrideMode, _canopyOverrideFraction);
         _aircraft.SetHumidityOverride(_humidityOverride);
         _aircraft.SetContrailsEnabled(!_noContrails);

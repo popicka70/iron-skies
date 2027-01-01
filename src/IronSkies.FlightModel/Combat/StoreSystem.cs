@@ -432,6 +432,10 @@ public sealed partial class StoreSystem
             _podMassKg += loadout.WeaponAdditions[w].PodMassKg;
             _podDragAreaM2 += loadout.WeaponAdditions[w].PodDragAreaM2;
         }
+        if (loadout.ReplaceFixedWeapons && loadout.ReplacedFixedMassKg > 0.0)
+        {
+            _podMassKg -= loadout.ReplacedFixedMassKg;
+        }
 
         if (catalogue is null)
         {
