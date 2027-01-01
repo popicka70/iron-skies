@@ -88,24 +88,25 @@ public static partial class BallisticHitResolver
         Vec3 c = cockpitVol.CenterBody;
         Vec3 h = cockpitVol.HalfExtentsBody;
 
-        // Seated pilot anatomical sub-boxes inside Cockpit OBB (+X fwd, +Y right, +Z down).
-        Vec3 headCenter = new(c.X - 0.12 * h.X, c.Y, c.Z - 0.42 * h.Z);
+        // Seated pilot anatomical sub-boxes inside Cockpit OBB (+X fwd, +Y right, +Z down),
+        // cleanly separated in Z into upper Head, mid Torso, and lower Limb zones.
+        Vec3 headCenter = new(c.X - 0.12 * h.X, c.Y, c.Z - 0.58 * h.Z);
         Vec3 headHalf = new(
             DeterministicMath.Min(0.16, 0.35 * h.X),
             DeterministicMath.Min(0.15, 0.42 * h.Y),
-            DeterministicMath.Min(0.16, 0.32 * h.Z));
+            DeterministicMath.Min(0.15, 0.26 * h.Z));
 
-        Vec3 torsoCenter = new(c.X - 0.08 * h.X, c.Y, c.Z - 0.02 * h.Z);
+        Vec3 torsoCenter = new(c.X - 0.08 * h.X, c.Y, c.Z - 0.04 * h.Z);
         Vec3 torsoHalf = new(
             DeterministicMath.Min(0.24, 0.48 * h.X),
             DeterministicMath.Min(0.24, 0.62 * h.Y),
-            DeterministicMath.Min(0.28, 0.46 * h.Z));
+            DeterministicMath.Min(0.24, 0.30 * h.Z));
 
-        Vec3 limbCenter = new(c.X + 0.10 * h.X, c.Y, c.Z + 0.36 * h.Z);
+        Vec3 limbCenter = new(c.X + 0.10 * h.X, c.Y, c.Z + 0.52 * h.Z);
         Vec3 limbHalf = new(
             DeterministicMath.Min(0.32, 0.60 * h.X),
             DeterministicMath.Min(0.26, 0.68 * h.Y),
-            DeterministicMath.Min(0.24, 0.38 * h.Z));
+            DeterministicMath.Min(0.22, 0.26 * h.Z));
 
         double energyScale = DeterministicMath.Clamp(keFactor, 0.35, 1.25);
         double caliberScale = caliberMm >= 18.0 ? 1.55

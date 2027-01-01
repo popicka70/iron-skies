@@ -853,15 +853,15 @@ public sealed partial class AirframeDamageState
         int sideSign = host == AirframePartId.WingInnerL ? -1 : (host == AirframePartId.WingInnerR ? 1 : 0);
         double psiSlip = AirframeFireModel.ComputeSideslipPlumeFactor(betaRad, sideSign);
 
-        double qFw = 18.5 * fireIntensity * (0.85 + 0.15 * phiO2) * psiSlip * fanMult;
+        double qFw = (_isWw1Era ? 29.5 : 18.5) * fireIntensity * (0.85 + 0.15 * phiO2) * psiSlip * fanMult;
         _firewallTempC[e] = DeterministicMath.Clamp(
             _firewallTempC[e] + (qFw - 0.022 * (_firewallTempC[e] - _ambientTempC)) * dt,
             -70.0, 950.0);
 
-        double fwThresholdC = _isWw1Era ? 220.0 : 320.0;
+        double fwThresholdC = _isWw1Era ? 200.0 : 320.0;
         if (_firewallTempC[e] > fwThresholdC && _firewallIntegrity[e] > 0.0)
         {
-            double fwRateMult = _isWw1Era ? 4.2 : 1.0;
+            double fwRateMult = _isWw1Era ? 5.0 : 1.0;
             double degRate = 0.0135 * fwRateMult
                 * DeterministicMath.Clamp((_firewallTempC[e] - fwThresholdC) / 380.0, 0.15, 1.5)
                 * (0.5 + 0.5 * fireIntensity);

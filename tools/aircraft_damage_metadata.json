@@ -1430,6 +1430,10 @@
         "armorMmRha": 2.0,
         "structuralHp": 28.0
       },
+      "Propeller0": {
+        "armorMmRha": 0.8,
+        "structuralHp": 24.0
+      },
       "FuelTankMain": {
         "armorMmRha": 0.4,
         "structuralHp": 18.0,
@@ -1493,6 +1497,10 @@
       "Engine0": {
         "armorMmRha": 2.4,
         "structuralHp": 34.0
+      },
+      "Propeller0": {
+        "armorMmRha": 0.8,
+        "structuralHp": 24.0
       },
       "FuelTankMain": {
         "armorMmRha": 0.4,
@@ -1558,6 +1566,10 @@
         "armorMmRha": 2.0,
         "structuralHp": 28.0
       },
+      "Propeller0": {
+        "armorMmRha": 0.8,
+        "structuralHp": 24.0
+      },
       "FuelTankMain": {
         "armorMmRha": 0.4,
         "structuralHp": 18.0,
@@ -1622,6 +1634,10 @@
         "armorMmRha": 2.0,
         "structuralHp": 30.0
       },
+      "Propeller0": {
+        "armorMmRha": 0.8,
+        "structuralHp": 24.0
+      },
       "FuelTankMain": {
         "armorMmRha": 0.4,
         "structuralHp": 18.0,
@@ -1685,6 +1701,10 @@
       "Engine0": {
         "armorMmRha": 2.0,
         "structuralHp": 32.0
+      },
+      "Propeller0": {
+        "armorMmRha": 0.8,
+        "structuralHp": 24.0
       },
       "FuelTankMain": {
         "armorMmRha": 0.4,
