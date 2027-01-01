@@ -62,6 +62,12 @@ if grep -q "create_frustum_points" "$log"; then
   exit 1
 fi
 
+if grep -Eq 'ObjectDisposedException|ExceptionUtils\.LogException|Unhandled exception' "$log"; then
+  echo "cockpit view threw an unhandled C# exception:" >&2
+  grep -m 5 -A 6 -E 'ObjectDisposedException|ExceptionUtils\.LogException|Unhandled exception' "$log" >&2
+  exit 1
+fi
+
 hero=""
 case "$aircraft" in
   spitfire-mk9) hero="Spitfire LF IX" ;;
@@ -75,6 +81,7 @@ case "$aircraft" in
   yak9) hero="Yakovlev Yak-9D" ;;
   il2m3) hero="Ilyushin Il-2M3" ;;
   spitfire-mk2a) hero="Spitfire Mk IIa" ;;
+  spitfire-mk14) hero="Spitfire F Mk XIVe" ;;
   bf109-f2) hero="Bf 109 F-2" ;;
   bf109-g6) hero="Bf 109 G-6" ;;
   bf109-k4) hero="Bf 109 K-4" ;;
@@ -110,6 +117,13 @@ case "$aircraft" in
   tu2) hero="Tupolev Tu-2S" ;;
   i16) hero="Polikarpov I-16 Type 24" ;;
   hs129) hero="Henschel Hs 129 B-2" ;;
+  fokker-dr1) hero="Fokker Dr.I" ;;
+  albatros-dva) hero="Albatros D.Va" ;;
+  nieuport-17) hero="Nieuport 17 C.1" ;;
+  sopwith-triplane) hero="Sopwith Triplane" ;;
+  sopwith-camel) hero="Sopwith F.1 Camel" ;;
+  a6m2) hero="Mitsubishi A6M2 Model 21 Zero" ;;
+  he177) hero="Heinkel He 177 A-5 Greif" ;;
 esac
 if [ -n "$hero" ]; then
   if ! grep -Fq "[cockpit] $hero 3D panel active" "$log" \

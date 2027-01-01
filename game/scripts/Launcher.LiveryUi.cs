@@ -22,6 +22,7 @@ public sealed partial class Launcher : Control
         public required LineEdit CustomCodeInput;
         public required Label CustomColorLabel;
         public required OptionButton CustomColorOption;
+        public Button? ResetButton;
     }
 
     private readonly List<LiveryPickerGroup> _liveryGroups = new(2);
@@ -38,23 +39,13 @@ public sealed partial class Launcher : Control
         outer.AddChild(row);
 
         float controlH = compact ? 28.0f : 30.0f;
-        int fontSize = compact ? 13 : 13;
+        const int fontSize = 13;
 
         (Label markLabel, OptionButton markOpt) = CreateLiveryDropdown(row, "livery.markings", controlH, fontSize, compact);
         (Label camoLabel, OptionButton camoOpt) = CreateLiveryDropdown(row, "livery.camouflage", controlH, fontSize, compact);
         (Label immatLabel, OptionButton immatOpt) = CreateLiveryDropdown(row, "livery.immatriculation", controlH, fontSize, compact);
 
-        var filterCheck = new CheckBox
-        {
-            Text = LocalizationService.Tr("livery.historical_filter"),
-            TooltipText = LocalizationService.Tr("livery.historical_filter_tooltip"),
-            ButtonPressed = GameSettings.LiveryHistoricalFilter,
-            CustomMinimumSize = new Vector2(0.0f, compact ? 22.0f : controlH),
-        };
-        if (compact) RegisterFontScale(filterCheck, 12);
-        else filterCheck.AddThemeFontSizeOverride("font_size", 12);
-        filterCheck.AddThemeColorOverride("font_color", new Color(0.84f, 0.90f, 0.84f));
-
+        var filterCheck = CreateHistoricalFilterCheck(compact, compact ? 22.0f : controlH, expandClip: false);
         if (compact)
         {
             var filterRow = new HBoxContainer();
@@ -72,52 +63,10 @@ public sealed partial class Launcher : Control
             row.AddChild(filterCol);
         }
 
-        var customRow = new HBoxContainer { Visible = false };
-        customRow.AddThemeConstantOverride("separation", 8);
-        outer.AddChild(customRow);
+        (HBoxContainer customRow, Label codeLabel, LineEdit codeInput, Label colorLabel, OptionButton colorOpt) =
+            BuildLiveryCustomRow(outer, controlH, fontSize, compact, stacked: false);
 
-        var codeLabel = new Label
-        {
-            Text = LocalizationService.Tr("livery.custom_code"),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        if (compact) RegisterFontScale(codeLabel, 12);
-        else codeLabel.AddThemeFontSizeOverride("font_size", 12);
-        codeLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
-        customRow.AddChild(codeLabel);
-
-        var codeInput = new LineEdit
-        {
-            PlaceholderText = LocalizationService.Tr("livery.custom_code_placeholder"),
-            MaxLength = AircraftLiverySelection.MaxCustomCodeLength,
-            CustomMinimumSize = new Vector2(128.0f, controlH),
-        };
-        if (compact) RegisterFontScale(codeInput, fontSize);
-        else codeInput.AddThemeFontSizeOverride("font_size", fontSize);
-        customRow.AddChild(codeInput);
-
-        var colorLabel = new Label
-        {
-            Text = LocalizationService.Tr("livery.custom_color"),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        if (compact) RegisterFontScale(colorLabel, 12);
-        else colorLabel.AddThemeFontSizeOverride("font_size", 12);
-        colorLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
-        customRow.AddChild(colorLabel);
-
-        var colorOpt = new OptionButton
-        {
-            CustomMinimumSize = new Vector2(124.0f, controlH),
-            FitToLongestItem = false,
-            ClipText = true,
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-        };
-        if (compact) RegisterFontScale(colorOpt, fontSize);
-        else colorOpt.AddThemeFontSizeOverride("font_size", fontSize);
-        customRow.AddChild(colorOpt);
-
-        var group = new LiveryPickerGroup
+        RegisterLiveryGroup(new LiveryPickerGroup
         {
             Container = outer,
             HistoricalFilterCheck = filterCheck,
@@ -132,10 +81,149 @@ public sealed partial class Launcher : Control
             CustomCodeInput = codeInput,
             CustomColorLabel = colorLabel,
             CustomColorOption = colorOpt,
+        });
+    }
+
+    private void BuildLiveryVerticalCard(VBoxContainer parent)
+    {
+        var outer = new VBoxContainer { Visible = false };
+        outer.AddThemeConstantOverride("separation", 6);
+        parent.AddChild(outer);
+
+        const float controlH = 29.0f;
+        const int fontSize = 13;
+
+        CheckBox filterCheck = CreateHistoricalFilterCheck(registerScale: true, controlH: 24.0f, expandClip: true);
+        outer.AddChild(filterCheck);
+
+        (Label markLabel, OptionButton markOpt) = CreateVerticalLiveryDropdown(outer, "livery.markings", controlH, fontSize);
+        (Label camoLabel, OptionButton camoOpt) = CreateVerticalLiveryDropdown(outer, "livery.camouflage", controlH, fontSize);
+        (Label immatLabel, OptionButton immatOpt) = CreateVerticalLiveryDropdown(outer, "livery.immatriculation", controlH, fontSize);
+
+        (Control customRow, Label codeLabel, LineEdit codeInput, Label colorLabel, OptionButton colorOpt) =
+            BuildLiveryCustomRow(outer, controlH, fontSize, registerScale: true, stacked: true);
+
+        var resetButton = new Button
+        {
+            Text = LocalizationService.Tr("livery.reset"),
+            CustomMinimumSize = new Vector2(0.0f, 28.0f),
         };
+        RegisterFontScale(resetButton, 12);
+        resetButton.Pressed += ResetPlayerLiveryToDefault;
+        outer.AddChild(resetButton);
+
+        RegisterLiveryGroup(new LiveryPickerGroup
+        {
+            Container = outer,
+            HistoricalFilterCheck = filterCheck,
+            MarkingsLabel = markLabel,
+            MarkingsOption = markOpt,
+            CamoLabel = camoLabel,
+            CamoOption = camoOpt,
+            ImmatLabel = immatLabel,
+            ImmatOption = immatOpt,
+            CustomRow = customRow,
+            CustomCodeLabel = codeLabel,
+            CustomCodeInput = codeInput,
+            CustomColorLabel = colorLabel,
+            CustomColorOption = colorOpt,
+            ResetButton = resetButton,
+        });
+    }
+
+    private CheckBox CreateHistoricalFilterCheck(bool registerScale, float controlH, bool expandClip)
+    {
+        var filterCheck = new CheckBox
+        {
+            Text = LocalizationService.Tr("livery.historical_filter"),
+            TooltipText = LocalizationService.Tr("livery.historical_filter_tooltip"),
+            ButtonPressed = GameSettings.LiveryHistoricalFilter,
+            ClipText = expandClip,
+            CustomMinimumSize = new Vector2(0.0f, controlH),
+        };
+        if (expandClip)
+        {
+            filterCheck.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            filterCheck.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        }
+        if (registerScale) RegisterFontScale(filterCheck, 12);
+        else filterCheck.AddThemeFontSizeOverride("font_size", 12);
+        filterCheck.AddThemeColorOverride("font_color", new Color(0.84f, 0.90f, 0.84f));
+        return filterCheck;
+    }
+
+    private (HBoxContainer Row, Label CodeLabel, LineEdit CodeInput, Label ColorLabel, OptionButton ColorOpt)
+        BuildLiveryCustomRow(VBoxContainer outer, float controlH, int fontSize, bool registerScale, bool stacked)
+    {
+        var customRow = new HBoxContainer { Visible = false };
+        customRow.AddThemeConstantOverride("separation", 8);
+        outer.AddChild(customRow);
+
+        var codeCol = stacked ? new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill } : null;
+        if (codeCol is not null)
+        {
+            codeCol.AddThemeConstantOverride("separation", 2);
+            customRow.AddChild(codeCol);
+        }
+
+        var codeLabel = new Label
+        {
+            Text = LocalizationService.Tr("livery.custom_code"),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (registerScale) RegisterFontScale(codeLabel, 12);
+        else codeLabel.AddThemeFontSizeOverride("font_size", 12);
+        codeLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        ((Container?)codeCol ?? customRow).AddChild(codeLabel);
+
+        var codeInput = new LineEdit
+        {
+            PlaceholderText = LocalizationService.Tr("livery.custom_code_placeholder"),
+            MaxLength = AircraftLiverySelection.MaxCustomCodeLength,
+            CustomMinimumSize = new Vector2(stacked ? 0.0f : 128.0f, controlH),
+            SizeFlagsHorizontal = stacked ? SizeFlags.ExpandFill : SizeFlags.Fill,
+        };
+        if (registerScale) RegisterFontScale(codeInput, fontSize);
+        else codeInput.AddThemeFontSizeOverride("font_size", fontSize);
+        ((Container?)codeCol ?? customRow).AddChild(codeInput);
+
+        var colorCol = stacked ? new VBoxContainer { CustomMinimumSize = new Vector2(124.0f, 0.0f) } : null;
+        if (colorCol is not null)
+        {
+            colorCol.AddThemeConstantOverride("separation", 2);
+            customRow.AddChild(colorCol);
+        }
+
+        var colorLabel = new Label
+        {
+            Text = LocalizationService.Tr("livery.custom_color"),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (registerScale) RegisterFontScale(colorLabel, 12);
+        else colorLabel.AddThemeFontSizeOverride("font_size", 12);
+        colorLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        ((Container?)colorCol ?? customRow).AddChild(colorLabel);
+
+        var colorOpt = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(124.0f, controlH),
+            SizeFlagsHorizontal = stacked ? SizeFlags.ExpandFill : SizeFlags.Fill,
+            FitToLongestItem = false,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+        };
+        if (registerScale) RegisterFontScale(colorOpt, fontSize);
+        else colorOpt.AddThemeFontSizeOverride("font_size", fontSize);
+        ((Container?)colorCol ?? customRow).AddChild(colorOpt);
+
+        return (customRow, codeLabel, codeInput, colorLabel, colorOpt);
+    }
+
+    private void RegisterLiveryGroup(LiveryPickerGroup group)
+    {
         _liveryGroups.Add(group);
 
-        filterCheck.Toggled += pressed =>
+        group.HistoricalFilterCheck.Toggled += pressed =>
         {
             if (_syncingLiveryPickers) return;
             GameSettings.LiveryHistoricalFilter = pressed;
@@ -148,23 +236,24 @@ public sealed partial class Launcher : Control
 
             GameSettings.Save();
             SyncLiveryPickers();
+            OnPlayerLiveryChanged();
         };
-        markOpt.ItemSelected += idx =>
+        group.MarkingsOption.ItemSelected += idx =>
         {
             if (_syncingLiveryPickers) return;
-            UpdatePlayerLivery(sel => sel with { MarkingsId = markOpt.GetItemMetadata((int)idx).AsString() });
+            UpdatePlayerLivery(sel => sel with { MarkingsId = group.MarkingsOption.GetItemMetadata((int)idx).AsString() });
         };
-        camoOpt.ItemSelected += idx =>
+        group.CamoOption.ItemSelected += idx =>
         {
             if (_syncingLiveryPickers) return;
-            UpdatePlayerLivery(sel => sel with { CamouflageId = camoOpt.GetItemMetadata((int)idx).AsString() });
+            UpdatePlayerLivery(sel => sel with { CamouflageId = group.CamoOption.GetItemMetadata((int)idx).AsString() });
         };
-        immatOpt.ItemSelected += idx =>
+        group.ImmatOption.ItemSelected += idx =>
         {
             if (_syncingLiveryPickers) return;
-            UpdatePlayerLivery(sel => sel with { ImmatriculationId = immatOpt.GetItemMetadata((int)idx).AsString() });
+            UpdatePlayerLivery(sel => sel with { ImmatriculationId = group.ImmatOption.GetItemMetadata((int)idx).AsString() });
         };
-        codeInput.TextChanged += text =>
+        group.CustomCodeInput.TextChanged += text =>
         {
             if (_syncingLiveryPickers) return;
             UpdatePlayerLivery(sel => sel with
@@ -173,10 +262,10 @@ public sealed partial class Launcher : Control
                 CustomCode = AircraftLiverySelection.SanitizeCustomCode(text),
             });
         };
-        colorOpt.ItemSelected += idx =>
+        group.CustomColorOption.ItemSelected += idx =>
         {
             if (_syncingLiveryPickers) return;
-            UpdatePlayerLivery(sel => sel with { CustomColor = colorOpt.GetItemMetadata((int)idx).AsString() });
+            UpdatePlayerLivery(sel => sel with { CustomColor = group.CustomColorOption.GetItemMetadata((int)idx).AsString() });
         };
     }
 
@@ -186,7 +275,12 @@ public sealed partial class Launcher : Control
         var col = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         col.AddThemeConstantOverride("separation", 2);
         row.AddChild(col);
+        return CreateVerticalLiveryDropdown(col, labelKey, height, fontSize, registerScale);
+    }
 
+    private (Label Label, OptionButton Option) CreateVerticalLiveryDropdown(
+        VBoxContainer col, string labelKey, float height, int fontSize, bool registerScale = true)
+    {
         var label = new Label { Text = LocalizationService.Tr(labelKey) };
         if (registerScale) RegisterFontScale(label, 12);
         else label.AddThemeFontSizeOverride("font_size", 12);
@@ -205,6 +299,20 @@ public sealed partial class Launcher : Control
         else option.AddThemeFontSizeOverride("font_size", fontSize);
         col.AddChild(option);
         return (label, option);
+    }
+
+    private void ResetPlayerLiveryToDefault()
+    {
+        string aircraftId = GameSettings.PlayerAircraft;
+        if (!AircraftLiveryRuntime.TryGetConfig(aircraftId, out AircraftLiveryConfig cfg))
+        {
+            return;
+        }
+
+        GameSettings.SetAircraftLivery(aircraftId, cfg.DefaultSelection);
+        GameSettings.Save();
+        SyncLiveryPickers();
+        OnPlayerLiveryChanged();
     }
 
     private void UpdatePlayerLivery(Func<AircraftLiverySelection, AircraftLiverySelection> mutator)
@@ -229,6 +337,12 @@ public sealed partial class Launcher : Control
         GameSettings.SetAircraftLivery(aircraftId, updated);
         GameSettings.Save();
         SyncLiveryPickers();
+        OnPlayerLiveryChanged();
+    }
+
+    private void OnPlayerLiveryChanged()
+    {
+        RefreshAircraftDialogDetails(reloadPreview: false);
     }
 
     private void SyncLiveryPickers()
@@ -240,10 +354,7 @@ public sealed partial class Launcher : Control
 
         string aircraftId = GameSettings.PlayerAircraft;
         bool historicalOnly = GameSettings.LiveryHistoricalFilter;
-        AircraftLiverySelection effective = AircraftLiveryRuntime.TryCoerce(
-            aircraftId, GameSettings.GetAircraftLivery(aircraftId), historicalOnly, out AircraftLiverySelection coerced)
-            ? coerced
-            : GameSettings.GetAircraftLivery(aircraftId);
+        AircraftLiverySelection effective = GameSettings.GetEffectiveLivery(aircraftId);
         ResolvedAircraftLivery? resolved = null;
         bool supported = AircraftLiveryRuntime.TryGetConfig(aircraftId, out _)
             && AircraftLiveryRuntime.TryResolve(aircraftId, effective, out resolved);
@@ -306,6 +417,10 @@ public sealed partial class Launcher : Control
             group.CustomCodeLabel.Text = LocalizationService.Tr("livery.custom_code");
             group.CustomCodeInput.PlaceholderText = LocalizationService.Tr("livery.custom_code_placeholder");
             group.CustomColorLabel.Text = LocalizationService.Tr("livery.custom_color");
+            if (group.ResetButton is not null)
+            {
+                group.ResetButton.Text = LocalizationService.Tr("livery.reset");
+            }
         }
 
         SyncLiveryPickers();

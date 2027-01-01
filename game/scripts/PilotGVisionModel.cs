@@ -4,19 +4,19 @@ using IronSkies.FlightModel.Ai;
 namespace IronSkies.Game;
 
 /// <summary>
-/// Pure, engine-free, deterministic, zero-allocation model for WWII unpressurized pilot
-/// G-force visual physiology: peripheral grey-out, organic radial blackout tunnel vision,
-/// and negative-G capillary redout.
+/// Pure, engine-free, deterministic, zero-allocation model for unpressurized pilot
+/// G-force and injury visual physiology: peripheral grey-out, organic radial blackout
+/// tunnel vision, negative-G capillary redout, and wound peripheral vignette/fadeout.
 /// <para>
-/// Strictly invariant across normal steady flight (<c>[-1.5 G, +3.6 G]</c>), non-finite
-/// inputs, and non-cockpit cameras (<c>Active == false</c>, all strengths exact
+/// Strictly invariant across normal steady flight (<c>[-1.5 G, +3.6 G]</c>) while healthy,
+/// non-finite inputs, and non-cockpit cameras (<c>Active == false</c>, all strengths exact
 /// <c>0.0f</c>) so normal flight, takeoffs, approaches, and exterior views incur zero
 /// overlay draw calls and zero GPU cost.
 /// </para>
 /// <para>
 /// The deficit/congestion integrators live in <see cref="PilotGPhysiology"/> (flight-model
 /// core) so AI pilots black out under exactly the same rules (spec 0036). This type adds
-/// only the visual cascade and the cardiac pulse.
+/// only the visual cascade, wound vignette/fadeout, and the cardiac pulse.
 /// </para>
 /// </summary>
 public struct PilotGVisionModel
@@ -56,6 +56,7 @@ public struct PilotGVisionModel
 
     private PilotGPhysiology _physiology;
     private double _pulsePhase;
+    private double _woundFade;
 
     /// <summary>
     /// Evaluated per-frame pilot visual physiology sample. Value type with zero allocations.
@@ -79,13 +80,29 @@ public struct PilotGVisionModel
     {
         _physiology.Reset();
         _pulsePhase = 0.0;
+        _woundFade = 0.0;
     }
 
     /// <summary>
     /// Advances pilot visual physiology by <paramref name="deltaSeconds"/> for the given
     /// aircraft normal load factor <paramref name="normalG"/> (<c>Nz</c>, +1.0 G in level flight).
     /// </summary>
-    public PilotGVisionSample Step(double normalG, double deltaSeconds, bool inCockpit, bool pilotWounded = false)
+    public PilotGVisionSample Step(double normalG, double deltaSeconds, bool inCockpit, bool pilotWounded = false) =>
+        Step(normalG, deltaSeconds, inCockpit, pilotWounded, pilotHealth01: 1.0, pilotPainShock: 0.0, pilotBleeding: false);
+
+    /// <summary>
+    /// Advances pilot visual physiology including graded wound peripheral crimson vignette,
+    /// bleeding pulse, and smooth incapacitation fadeout in cockpit view. Strictly invariant
+    /// (<c>Active == false</c>, zero GPU cost) when healthy and within normal steady flight G.
+    /// </summary>
+    public PilotGVisionSample Step(
+        double normalG,
+        double deltaSeconds,
+        bool inCockpit,
+        bool pilotWounded,
+        double pilotHealth01,
+        double pilotPainShock = 0.0,
+        bool pilotBleeding = false)
     {
         if (!inCockpit)
         {
@@ -95,11 +112,18 @@ public struct PilotGVisionModel
 
         double safeG = PilotGPhysiology.SanitizeG(normalG);
         double dt = PilotGPhysiology.SanitizeStep(deltaSeconds);
+        double clampedHealth = double.IsFinite(pilotHealth01) ? Math.Clamp(pilotHealth01, 0.0, 1.0) : 1.0;
+        double clampedShock = double.IsFinite(pilotPainShock) ? Math.Clamp(pilotPainShock, 0.0, 1.0) : 0.0;
+        bool injured = clampedHealth < 0.999 || clampedShock > 0.001;
+        bool incapacitated = clampedHealth <= 0.001;
+        bool effectiveWounded = pilotWounded || injured;
 
-        // Fast-path invariance: at rest within normal flight envelope (or with non-finite G
-        // sanitized to 1.0 G), return exact zero with no state mutation.
-        double posOnset = pilotWounded ? PilotGPhysiology.WoundedPositiveGOnset : PositiveGOnset;
-        if (_physiology.AtRest
+        // Fast-path invariance: at rest within normal flight envelope and uninjured,
+        // return exact zero with no state mutation and zero draw calls.
+        double posOnset = effectiveWounded ? PilotGPhysiology.WoundedPositiveGOnset : PositiveGOnset;
+        if (!injured
+            && _woundFade <= 0.0
+            && _physiology.AtRest
             && safeG <= posOnset
             && safeG >= NegativeGOnset)
         {
@@ -107,14 +131,25 @@ public struct PilotGVisionModel
             return default;
         }
 
-        _physiology.Step(safeG, dt, pilotWounded);
+        double fadeTarget = incapacitated ? 1.0 : 0.0;
+        if (dt > 0.0 && _woundFade != fadeTarget)
+        {
+            double fadeAlpha = PilotGPhysiology.FirstOrderBlend((incapacitated ? 1.8 : 3.2) * dt);
+            _woundFade += (fadeTarget - _woundFade) * fadeAlpha;
+            if (Math.Abs(_woundFade - fadeTarget) < 0.0005)
+            {
+                _woundFade = fadeTarget;
+            }
+        }
+
+        _physiology.Step(safeG, dt, effectiveWounded, clampedHealth);
 
         float pos = (float)_physiology.PositiveDeficit;
         float neg = (float)_physiology.NegativeCongestion;
 
         // Progressive positive-G visual cascade:
         //   +4.5..5.5 G -> peripheral grey-out (luminance desaturation + soft outer dimming)
-        //   +6.0..7.5 G -> deepening organic radial blackout tunnel around central sight
+        //   +6.0..7.5 G -> deepening organic radial blackout tunnel vision around central sight
         //   +8.5+ G     -> extreme sustained full blackout
         float greyOut = pos > 0.0f
             ? SmoothStep(0.0f, 0.52f, pos)
@@ -133,6 +168,34 @@ public struct PilotGVisionModel
             ? Math.Clamp(neg, 0.0f, 1.0f)
             : 0.0f;
 
+        double woundStress = 0.0;
+        if (injured || _woundFade > 0.0)
+        {
+            double severity = injured ? Math.Clamp(1.0 - clampedHealth, 0.0, 1.0) : 0.0;
+            woundStress = Math.Clamp(severity + clampedShock * 0.5 + (pilotBleeding ? 0.15 : 0.0), 0.0, 1.0);
+
+            float rawWoundRed = injured
+                ? Math.Clamp((float)(0.10 + 0.40 * severity + 0.28 * clampedShock + (pilotBleeding ? 0.08 : 0.0)), 0.0f, 0.68f)
+                : 0.0f;
+            float fade = (float)_woundFade;
+            float woundRed = rawWoundRed * (1.0f - 0.55f * fade) + 0.22f * fade;
+            float woundGrey = injured
+                ? Math.Clamp((float)(0.08 + 0.50 * severity + 0.18 * clampedShock), 0.0f, 0.85f)
+                : 0.0f;
+            float woundTunnel = (severity > 0.25 || clampedShock > 0.35 || fade > 0.0f)
+                ? Math.Clamp((float)(Math.Max(0.0, severity - 0.20) * 0.72 + clampedShock * 0.25), 0.0f, 0.88f)
+                : 0.0f;
+            float woundBlackout = fade > 0.0005f
+                ? Math.Clamp(fade * 0.94f, 0.0f, 0.94f)
+                : (severity > 0.65 ? Math.Clamp((float)((severity - 0.65) * 0.65), 0.0f, 0.30f) : 0.0f);
+            woundTunnel = MathF.Max(woundTunnel, fade * 0.95f);
+
+            greyOut = MathF.Max(greyOut, woundGrey);
+            tunnelStrength = MathF.Max(tunnelStrength, woundTunnel);
+            blackout = MathF.Max(blackout, woundBlackout);
+            redOut = MathF.Max(redOut, woundRed);
+        }
+
         bool active = greyOut > ActiveEpsilon
             || blackout > ActiveEpsilon
             || tunnelStrength > ActiveEpsilon
@@ -146,8 +209,8 @@ public struct PilotGVisionModel
 
         if (dt > 0.0)
         {
-            // Elevated heart rate under G stress (~1.3..2.1 Hz physiological throb).
-            double stress = Math.Max(_physiology.PositiveDeficit, _physiology.NegativeCongestion);
+            // Elevated heart rate under G stress or injury (~1.3..2.1 Hz physiological throb).
+            double stress = Math.Max(Math.Max(_physiology.PositiveDeficit, _physiology.NegativeCongestion), woundStress);
             double omega = 2.6 + 2.2 * stress;
             _pulsePhase += dt * omega;
             if (_pulsePhase >= PulsePhasePeriod)

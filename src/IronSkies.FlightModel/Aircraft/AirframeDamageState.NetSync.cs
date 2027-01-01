@@ -288,6 +288,12 @@ public sealed partial class AirframeDamageState
         dst.OverstressFraction = _overstressFraction;
         dst.FlutterFatigue = _flutterFatigue;
         dst.Pilot = _pilot;
+        dst.PilotHealth = _pilotHealth;
+        dst.PilotBleedRatePerSec = _pilotBleedRatePerSec;
+        dst.PilotPainShock = _pilotPainShock;
+        dst.PilotTremorPhase = _pilotTremorPhase;
+        dst.PilotTrauma = _pilotTrauma;
+        dst.LastSyncedPilotByte = _lastSyncedPilotByte;
         dst.Revision = _revision;
         dst.ExtDirtySectionMask = _extDirtySectionMask;
         dst.ExtRevision = _extRevision;
@@ -400,6 +406,12 @@ public sealed partial class AirframeDamageState
         _overstressFraction = src.OverstressFraction;
         _flutterFatigue = src.FlutterFatigue;
         _pilot = src.Pilot;
+        _pilotHealth = src.PilotHealth;
+        _pilotBleedRatePerSec = src.PilotBleedRatePerSec;
+        _pilotPainShock = src.PilotPainShock;
+        _pilotTremorPhase = src.PilotTremorPhase;
+        _pilotTrauma = src.PilotTrauma;
+        _lastSyncedPilotByte = src.LastSyncedPilotByte;
         _revision = src.Revision;
         _extDirtySectionMask = src.ExtDirtySectionMask;
         _extRevision = src.ExtRevision;
@@ -513,6 +525,12 @@ public sealed class AirframeDamageSnapshot
     internal double OverstressFraction;
     internal double FlutterFatigue;
     internal PilotCondition Pilot;
+    internal double PilotHealth;
+    internal double PilotBleedRatePerSec;
+    internal double PilotPainShock;
+    internal double PilotTremorPhase;
+    internal PilotTraumaFlags PilotTrauma;
+    internal byte LastSyncedPilotByte;
     internal ushort Revision;
     internal byte ExtDirtySectionMask;
     internal ushort ExtRevision;

@@ -19,6 +19,84 @@ namespace IronSkies.Game;
 
 public sealed partial class Launcher : Control
 {
+    private static void PopulateEraOptionControl(OptionButton? option)
+    {
+        if (option is null)
+        {
+            return;
+        }
+
+        option.Clear();
+        AircraftEra[] eras = SinglePlayerAircraftSummaryModel.SupportedEras;
+        for (int i = 0; i < eras.Length; i++)
+        {
+            option.AddItem(LocalizationService.Tr(SinglePlayerAircraftSummaryModel.EraLocalizationKey(eras[i])));
+            option.SetItemMetadata(i, SinglePlayerMissionSettingsModel.ToConfigString(eras[i]));
+        }
+    }
+
+    private void SyncEraPickers()
+    {
+        _syncingEraPickers = true;
+        try
+        {
+            string eraToken = SinglePlayerMissionSettingsModel.ToConfigString(_selectedEra);
+            SelectOptionByMeta(_singleEraOption, eraToken);
+            SelectOptionByMeta(_aircraftDialogEraOption, eraToken);
+        }
+        finally
+        {
+            _syncingEraPickers = false;
+        }
+    }
+
+    private static void SelectOptionByMeta(OptionButton? option, string meta)
+    {
+        if (option is null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < option.ItemCount; i++)
+        {
+            if (string.Equals(option.GetItemMetadata(i).AsString(), meta, StringComparison.OrdinalIgnoreCase))
+            {
+                option.Selected = i;
+                return;
+            }
+        }
+    }
+
+    private void SelectSingleEra(AircraftEra era, bool persist = true)
+    {
+        _selectedEra = era;
+        GameSettings.SingleEra = era;
+        GameSettings.HasSavedSingleEra = true;
+        SyncEraPickers();
+
+        string? remembered = _lastAircraftByEra.TryGetValue(era, out string? prevId) ? prevId : null;
+        string currentId = GameSettings.PlayerAircraft;
+        AircraftEra currentEra = AircraftRegistry.FindById(currentId)?.Era
+            ?? AircraftFactionResolver.ResolveEra(currentId);
+        string targetId = currentEra == era
+            ? currentId
+            : AircraftCatalog.ResolveAircraftForEra(AircraftRegistry.All, era, remembered);
+
+        GameSettings.PlayerAircraft = targetId;
+        _lastAircraftByEra[era] = targetId;
+
+        SyncAircraftPickers();
+        PopulateAircraftDialogList();
+        RefreshAircraftDialogDetails(reloadPreview: true);
+
+        if (persist && !_syncingSinglePlayer && !_syncingSettings)
+        {
+            GameSettings.Save();
+        }
+
+        RefreshSinglePlayerSummary();
+    }
+
     private static void PopulateAircraftOption(OptionButton option)
     {
         option.Clear();
@@ -30,7 +108,7 @@ public sealed partial class Launcher : Control
         }
     }
 
-    private void SelectPlayerAircraft(string aircraftId)
+    private void SelectPlayerAircraft(string aircraftId, bool persist = true)
     {
         if (string.IsNullOrEmpty(aircraftId))
         {
@@ -38,16 +116,35 @@ public sealed partial class Launcher : Control
         }
 
         GameSettings.PlayerAircraft = aircraftId;
+        AircraftEra era = AircraftRegistry.FindById(aircraftId)?.Era
+            ?? AircraftFactionResolver.ResolveEra(aircraftId);
+        _selectedEra = era;
+        GameSettings.SingleEra = era;
+        GameSettings.HasSavedSingleEra = true;
+        _lastAircraftByEra[era] = aircraftId;
+
+        SyncEraPickers();
         SyncAircraftPickers();
-        GameSettings.Save();
+        PopulateAircraftDialogList();
+        RefreshAircraftDialogDetails(reloadPreview: true);
+        if (persist && !_syncingSinglePlayer && !_syncingSettings)
+        {
+            GameSettings.Save();
+        }
+
         RefreshSinglePlayerSummary();
     }
 
-    private void SelectPlayerLoadout(string loadoutName)
+    private void SelectPlayerLoadout(string loadoutName, bool persist = true)
     {
         GameSettings.PlayerLoadout = loadoutName ?? "";
         SyncAircraftPickers();
-        GameSettings.Save();
+        RefreshAircraftDialogDetails(reloadPreview: false);
+        if (persist && !_syncingSinglePlayer && !_syncingSettings)
+        {
+            GameSettings.Save();
+        }
+
         RefreshSinglePlayerSummary();
     }
 
@@ -65,11 +162,6 @@ public sealed partial class Launcher : Control
             if (_aircraftOption is not null && aircraftIdx >= 0)
             {
                 _aircraftOption.Selected = aircraftIdx;
-            }
-
-            if (_singleAircraftOption is not null && aircraftIdx >= 0)
-            {
-                _singleAircraftOption.Selected = aircraftIdx;
             }
 
             if (_onlineAircraftOption is not null && aircraftIdx >= 0)
@@ -305,6 +397,7 @@ public sealed partial class Launcher : Control
 
         RefreshTheatreStatus();
         RefreshWeatherPresets();
+        UpdateWeatherDialogLocationBanner();
         SaveSinglePlayerSettings();
         UpdateLocationDetail(TheatreCatalog.FindStartLocation(_selectedStartId));
         RefreshSinglePlayerSummary();
@@ -496,18 +589,36 @@ public sealed partial class Launcher : Control
             }
         }
 
-        PickByMeta(_singleAircraftOption, "p51d-25");
+        // Exercise Era switching (WW1 -> WW2) and nested Aircraft Setup dialog selection.
+        PickByMeta(_singleEraOption, "ww1");
+        bool ww1Selected = _selectedEra == AircraftEra.Ww1
+            && AircraftFactionResolver.IsWw1Aircraft(GameSettings.PlayerAircraft);
+        PickByMeta(_singleEraOption, "ww2");
+        ShowSinglePlayerAircraft();
+        for (int i = 0; i < _aircraftDialogList.ItemCount; i++)
+        {
+            if (string.Equals(_aircraftDialogList.GetItemMetadata(i).AsString(), "p51d-25", StringComparison.Ordinal))
+            {
+                _aircraftDialogList.Select(i);
+                _aircraftDialogList.EmitSignal(ItemList.SignalName.ItemSelected, i);
+                break;
+            }
+        }
+
         if (_singleLoadoutOption.ItemCount > 1)
         {
             _singleLoadoutOption.Select(1);
             _singleLoadoutOption.EmitSignal(OptionButton.SignalName.ItemSelected, 1);
         }
 
+        Back();
+
         string targetTheatre = TheatreCatalog.IsInstalled(TheatreCatalog.EuropeId)
             ? TheatreCatalog.EuropeId
             : TheatreCatalog.DefaultId;
         PickByMeta(_singleTheatreOption, targetTheatre);
 
+        ShowSinglePlayerWeather();
         for (int i = 0; i < _singleMonthOption.ItemCount; i++)
         {
             if (_singleMonthOption.GetItemMetadata(i).AsInt32() == 10)
@@ -542,6 +653,7 @@ public sealed partial class Launcher : Control
         _changingWeatherCheck.ButtonPressed = false;
         _singleWeatherMapPreview.SetLayer(WeatherMapLayer.Clouds, notify: true);
         _singleTimeSpin.Value = 17.5;
+        Back();
 
         PickByMeta(_singleScenarioOption, "fighter-sweep");
         bool scenarioDefaultsApplied = _selectedBandits == 2 && _selectedAllies == 1
@@ -557,6 +669,7 @@ public sealed partial class Launcher : Control
             SelectStartLocationInLists("raf-biggin-hill");
         }
 
+        AircraftEra expEra = _selectedEra;
         string expAircraft = GameSettings.PlayerAircraft;
         string expLoadout = GameSettings.PlayerLoadout;
         string expTheatre = GameSettings.Theatre;
@@ -575,8 +688,10 @@ public sealed partial class Launcher : Control
         string expStart = _selectedStartId;
 
         GameSettings.Load();
-        bool ok = scenarioDefaultsApplied
+        bool ok = ww1Selected
+            && scenarioDefaultsApplied
             && PresetWeatherCode.IsCode(expWeather)
+            && GameSettings.SingleEra == expEra
             && GameSettings.PlayerAircraft == expAircraft
             && GameSettings.PlayerLoadout == expLoadout
             && GameSettings.Theatre == expTheatre
@@ -595,18 +710,27 @@ public sealed partial class Launcher : Control
             && GameSettings.StartLocation == expStart;
 
         GD.Print(FormattableString.Invariant(
-            $"[single-settings-selftest] {(ok ? "PASS" : "FAIL")} aircraft={GameSettings.PlayerAircraft} loadout={GameSettings.PlayerLoadout} theatre={GameSettings.Theatre} month={GameSettings.WeatherMonth} weather={GameSettings.SingleWeather} seed={GameSettings.SingleWeatherSeed} changing={GameSettings.SingleWeatherChanging} semi_dyn={GameSettings.SingleWeatherSemiDynamic} layer={GameSettings.SingleWeatherMapLayer} time={GameSettings.SingleTimeOfDayHours:F1} scenario={GameSettings.SingleScenario} bandits={GameSettings.SingleBandits} allies={GameSettings.SingleAllies} alt={GameSettings.SingleStartAltitudeMeters:F0} date={GameSettings.SingleMissionDate} start={GameSettings.StartLocation}"));
+            $"[single-settings-selftest] {(ok ? "PASS" : "FAIL")} era={GameSettings.SingleEra} aircraft={GameSettings.PlayerAircraft} loadout={GameSettings.PlayerLoadout} theatre={GameSettings.Theatre} month={GameSettings.WeatherMonth} weather={GameSettings.SingleWeather} seed={GameSettings.SingleWeatherSeed} changing={GameSettings.SingleWeatherChanging} semi_dyn={GameSettings.SingleWeatherSemiDynamic} layer={GameSettings.SingleWeatherMapLayer} time={GameSettings.SingleTimeOfDayHours:F1} scenario={GameSettings.SingleScenario} bandits={GameSettings.SingleBandits} allies={GameSettings.SingleAllies} alt={GameSettings.SingleStartAltitudeMeters:F0} date={GameSettings.SingleMissionDate} start={GameSettings.StartLocation}"));
         GetTree().Quit(ok ? 0 : 1);
     }
 
     private void RunSinglePlayerSettingsVerify()
     {
         ShowSinglePlayer();
-        string uiAircraft = _singleAircraftOption.GetItemMetadata(_singleAircraftOption.Selected).AsString();
+        AircraftEra uiEra = SinglePlayerMissionSettingsModel.ParseEraSetting(
+            _singleEraOption.GetItemMetadata(_singleEraOption.Selected).AsString());
+        ShowSinglePlayerAircraft();
+        int[] selectedAircraftItems = _aircraftDialogList.GetSelectedItems();
+        string uiAircraft = selectedAircraftItems.Length > 0
+            ? _aircraftDialogList.GetItemMetadata(selectedAircraftItems[0]).AsString()
+            : "";
         string uiLoadout = _singleLoadoutOption.Selected == 0
             ? ""
             : _singleLoadoutOption.GetItemMetadata(_singleLoadoutOption.Selected).AsString();
+        Back();
+
         string uiTheatre = _singleTheatreOption.GetItemMetadata(_singleTheatreOption.Selected).AsString();
+        ShowSinglePlayerWeather();
         int uiMonth = _singleMonthOption.GetItemMetadata(_singleMonthOption.Selected).AsInt32();
         string uiWeatherMeta = _singleWeatherOption.GetItemMetadata(_singleWeatherOption.Selected).AsString();
         string expectedWeatherMeta = WeatherCode.TryParse(GameSettings.SingleWeather, out WeatherCode savedCode)
@@ -618,13 +742,16 @@ public sealed partial class Launcher : Control
         bool uiSemiDynamic = _semiDynamicCheck.ButtonPressed;
         WeatherMapLayer uiLayer = _singleWeatherMapPreview.ActiveLayer;
         double uiTime = _singleTimeSpin.Value;
+        Back();
+
         string uiScenario = _singleScenarioOption.GetItemMetadata(_singleScenarioOption.Selected).AsString();
         int uiBandits = (int)Math.Round(_singleBanditsSpin.Value);
         int uiAllies = (int)Math.Round(_singleAlliesSpin.Value);
         double uiAlt = _singleAltitudeSpin.Value;
         string uiDate = _singleDateOption.GetItemMetadata(_singleDateOption.Selected).AsString();
 
-        bool ok = uiAircraft == GameSettings.PlayerAircraft
+        bool ok = uiEra == GameSettings.SingleEra
+            && uiAircraft == GameSettings.PlayerAircraft
             && uiLoadout == GameSettings.PlayerLoadout
             && uiTheatre == GameSettings.Theatre
             && uiMonth == GameSettings.WeatherMonth
@@ -643,7 +770,7 @@ public sealed partial class Launcher : Control
             && _selectedStartId == GameSettings.StartLocation;
 
         GD.Print(FormattableString.Invariant(
-            $"[single-settings-verify] {(ok ? "PASS" : "FAIL")} aircraft={uiAircraft} loadout={uiLoadout} theatre={uiTheatre} month={uiMonth} weather={_selectedWeather} seed={_weatherSeed} changing={uiChanging} semi_dyn={uiSemiDynamic} layer={uiLayer} time={uiTime:F1} scenario={uiScenario} bandits={uiBandits} allies={uiAllies} alt={uiAlt:F0} date={uiDate} start={_selectedStartId}"));
+            $"[single-settings-verify] {(ok ? "PASS" : "FAIL")} era={uiEra} aircraft={uiAircraft} loadout={uiLoadout} theatre={uiTheatre} month={uiMonth} weather={_selectedWeather} seed={_weatherSeed} changing={uiChanging} semi_dyn={uiSemiDynamic} layer={uiLayer} time={uiTime:F1} scenario={uiScenario} bandits={uiBandits} allies={uiAllies} alt={uiAlt:F0} date={uiDate} start={_selectedStartId}"));
         GetTree().Quit(ok ? 0 : 1);
     }
 
@@ -672,7 +799,14 @@ public sealed partial class Launcher : Control
             ApplyLiveryLocalizedTexts();
 
             if (_singleTitleLabel is not null) _singleTitleLabel.Text = LocalizationService.Tr("single.title");
-            if (_singleAircraftLabel is not null) _singleAircraftLabel.Text = LocalizationService.Tr("single.aircraft");
+            if (_singleEraLabel is not null) _singleEraLabel.Text = LocalizationService.Tr("single.era");
+            PopulateEraOptionControl(_singleEraOption);
+            PopulateEraOptionControl(_aircraftDialogEraOption);
+            SyncEraPickers();
+            if (_singleAircraftCardTitle is not null) _singleAircraftCardTitle.Text = LocalizationService.Tr("single.aircraft");
+            if (_singleAircraftSetupButton is not null) _singleAircraftSetupButton.Text = LocalizationService.Tr("single.setup_aircraft");
+            if (_singleWeatherCardTitle is not null) _singleWeatherCardTitle.Text = LocalizationService.Tr("single.weather");
+            if (_singleWeatherSetupButton is not null) _singleWeatherSetupButton.Text = LocalizationService.Tr("single.setup_weather");
             if (_singleLoadoutLabel is not null) _singleLoadoutLabel.Text = LocalizationService.Tr("single.loadout");
             if (_singleTheatreLabel is not null) _singleTheatreLabel.Text = LocalizationService.Tr("settings.theatre");
             if (_singleMonthLabel is not null) _singleMonthLabel.Text = LocalizationService.Tr("single.weather_month");
@@ -680,6 +814,8 @@ public sealed partial class Launcher : Control
             LocalizeSituationControls();
             if (_singleWeatherMapHeader is not null) _singleWeatherMapHeader.Text = LocalizationService.Tr("weather.map.header");
             _singleWeatherMapPreview?.ApplyLocalizedTexts();
+            ApplySingleWeatherDialogLocalizedTexts();
+            ApplySingleAircraftDialogLocalizedTexts();
             if (_singleTimeLabel is not null) _singleTimeLabel.Text = LocalizationService.Tr("single.time_of_day");
             if (_singleTimeOption is not null)
             {
@@ -876,6 +1012,8 @@ public sealed partial class Launcher : Control
     private void ApplyScreen(LauncherScreen previous, bool returning)
     {
         HideSinglePlayer();
+        HideSinglePlayerWeather();
+        HideSinglePlayerAircraft();
         HideOnline();
         HideMissions();
         HideSettings();
@@ -900,12 +1038,37 @@ public sealed partial class Launcher : Control
                 RefreshWeatherPresets();
                 RefreshSinglePlayerSummary();
                 _singleOverlay.Visible = true;
-                Control spTarget = returning && previous == LauncherScreen.Settings
-                    ? _singleSettingsButton
-                    : _countryList;
+                Control spTarget = returning && previous == LauncherScreen.SinglePlayerWeather
+                    ? _singleWeatherSetupButton
+                    : returning && previous == LauncherScreen.SinglePlayerAircraft
+                        ? _singleAircraftSetupButton
+                        : returning && previous == LauncherScreen.Settings
+                            ? _singleSettingsButton
+                            : _countryList;
                 if (ReadOption("--launcher-shot") is null)
                 {
                     spTarget.CallDeferred(Control.MethodName.GrabFocus);
+                }
+                break;
+            case LauncherScreen.SinglePlayerWeather:
+                RefreshWeatherPresets();
+                UpdateWeatherDialogLocationBanner();
+                _singleWeatherOverlay.Visible = true;
+                if (ReadOption("--launcher-shot") is null)
+                {
+                    _singleWeatherOption.CallDeferred(Control.MethodName.GrabFocus);
+                }
+                break;
+            case LauncherScreen.SinglePlayerAircraft:
+                SyncEraPickers();
+                SyncAircraftPickers();
+                PopulateAircraftDialogList();
+                _singleAircraftOverlay.Visible = true;
+                _aircraftPreviewViewport?.SetPreviewActive(true);
+                RefreshAircraftDialogDetails(reloadPreview: true);
+                if (ReadOption("--launcher-shot") is null)
+                {
+                    _aircraftDialogList.CallDeferred(Control.MethodName.GrabFocus);
                 }
                 break;
             case LauncherScreen.Online:

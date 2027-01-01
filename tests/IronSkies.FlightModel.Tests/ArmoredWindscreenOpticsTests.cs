@@ -370,10 +370,223 @@ public sealed class ArmoredWindscreenOpticsTests
     private static Vec3 Aim(double elevationDeg) =>
         new(0.0, System.Math.Sin(elevationDeg * Deg), -System.Math.Cos(elevationDeg * Deg));
 
+    private static Vec3 AimYawPitch(double yawDeg, double pitchDeg)
+    {
+        double yr = yawDeg * Deg;
+        double pr = pitchDeg * Deg;
+        return new Vec3(
+            -System.Math.Sin(yr) * System.Math.Cos(pr),
+            System.Math.Sin(pr),
+            -System.Math.Cos(yr) * System.Math.Cos(pr));
+    }
+
     private static Vec3 HeroEye(string id)
     {
         (float x, float y, float z) = SpitfireCockpitMotionModel.GetHeroPilotEyeDatum(id);
         return new Vec3(x, y, z);
+    }
+
+    /// <summary>
+    /// Authored ArmourPane quads for representative fleet fighters (Godot aircraft frame),
+    /// matching tools/measure_windscreen_geometry.py.
+    /// </summary>
+    private static ArmoredWindscreenPane FleetPane(string id) => id switch
+    {
+        "fw190-a8" or "fw190-d9" => Fw190Pane(id),
+        "spitfire-mk9" => ArmoredWindscreenOptics.FitPane(
+            [
+                new Vec3(-0.134, 0.694, -0.520 - 0.263 * 0.8684),
+                new Vec3(0.134, 0.694, -0.520 - 0.263 * 0.8684),
+                new Vec3(0.134, 0.946, -0.520 + 0.263 * 0.8684),
+                new Vec3(-0.134, 0.694, -0.520 - 0.263 * 0.8684),
+                new Vec3(0.134, 0.946, -0.520 + 0.263 * 0.8684),
+                new Vec3(-0.134, 0.946, -0.520 + 0.263 * 0.8684),
+            ],
+            Forward, Right),
+        "p51d-25" => new ArmoredWindscreenPane(
+            new Vec3(0.0, 0.612, -1.117),
+            PaneNormal(62.6),
+            Right,
+            Vec3.Cross(Right, PaneNormal(62.6)),
+            0.138, 0.195),
+        "bf109-g6" => new ArmoredWindscreenPane(
+            new Vec3(0.0, 0.735, -0.569),
+            PaneNormal(38.8),
+            Right,
+            Vec3.Cross(Right, PaneNormal(38.8)),
+            0.195, 0.141),
+        "me262-a1a" => new ArmoredWindscreenPane(
+            new Vec3(0.0, 0.651, -0.170),
+            PaneNormal(64.7),
+            Right,
+            Vec3.Cross(Right, PaneNormal(64.7)),
+            0.146, 0.272),
+        _ => throw new ArgumentOutOfRangeException(nameof(id), id, "unsupported test pane"),
+    };
+
+    [Fact]
+    public void ComputeCockpitEyeShift_CenteredForwardMatchesSingleRayExactly()
+    {
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("fw190-d9", out ArmoredWindscreenSpec spec));
+        ArmoredWindscreenPane pane = Fw190Pane("fw190-d9");
+        Vec3 eye = HeroEye("fw190-d9");
+
+        ArmoredWindscreenEyeShift single = ArmoredWindscreenOptics.ComputeEyeShift(
+            pane, spec, eye, Forward,
+            ArmoredWindscreenOptics.DefaultEdgeBlendM, ArmoredWindscreenOptics.FrameEdgeBlendOutsetM);
+        ArmoredWindscreenEyeShift cockpit = ArmoredWindscreenOptics.ComputeCockpitEyeShift(
+            pane, spec, eye, Forward, Forward);
+
+        Assert.Equal(1.0, cockpit.Weight);
+        Assert.Equal(BitConverter.DoubleToInt64Bits(single.Offset.X), BitConverter.DoubleToInt64Bits(cockpit.Offset.X));
+        Assert.Equal(BitConverter.DoubleToInt64Bits(single.Offset.Y), BitConverter.DoubleToInt64Bits(cockpit.Offset.Y));
+        Assert.Equal(BitConverter.DoubleToInt64Bits(single.Offset.Z), BitConverter.DoubleToInt64Bits(cockpit.Offset.Z));
+        Assert.Equal(BitConverter.DoubleToInt64Bits(single.LateralShiftM), BitConverter.DoubleToInt64Bits(cockpit.LateralShiftM));
+        Assert.Equal(BitConverter.DoubleToInt64Bits(single.IncidenceRad), BitConverter.DoubleToInt64Bits(cockpit.IncidenceRad));
+    }
+
+    [Theory]
+    [InlineData("fw190-d9")]
+    [InlineData("fw190-a8")]
+    [InlineData("spitfire-mk9")]
+    [InlineData("p51d-25")]
+    [InlineData("bf109-g6")]
+    [InlineData("me262-a1a")]
+    public void ComputeCockpitEyeShift_OffCenterHeadAndAngledForwardLookKeepFullContinuousLift(string id)
+    {
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec(id, out ArmoredWindscreenSpec spec));
+        ArmoredWindscreenPane pane = FleetPane(id);
+        Vec3 heroEye = HeroEye(id);
+        ArmoredWindscreenEyeShift centered = ArmoredWindscreenOptics.ComputeCockpitEyeShift(
+            pane, spec, heroEye, Forward, Forward);
+        Assert.Equal(1.0, centered.Weight);
+        Assert.True(centered.Offset.Y > 0.015, $"{id}: expected > 15 mm lift, got {centered.Offset.Y * 1000.0:F1} mm");
+
+        double[] dxs = [-0.10, -0.05, -0.03, 0.0, 0.03, 0.05, 0.10];
+        double[] dys = [-0.07, -0.04, 0.0, 0.04, 0.08];
+        double[] dzs = [-0.12, 0.0, 0.06];
+        double[] yaws = [-15.0, -10.0, -5.0, 0.0, 5.0, 10.0, 15.0];
+        double[] pitches = [-15.0, -10.0, -5.73, -2.0, 0.0, 5.0, 15.0];
+
+        foreach (double dx in dxs)
+        foreach (double dy in dys)
+        foreach (double dz in dzs)
+        {
+            Vec3 eye = heroEye + new Vec3(dx, dy, dz);
+            foreach (double yaw in yaws)
+            foreach (double pitch in pitches)
+            {
+                ArmoredWindscreenEyeShift s = ArmoredWindscreenOptics.ComputeCockpitEyeShift(
+                    pane, spec, eye, AimYawPitch(yaw, pitch), Forward);
+                Assert.Equal(1.0, s.Weight);
+                Assert.Equal(centered.Offset.X, s.Offset.X, 12);
+                Assert.Equal(centered.Offset.Y, s.Offset.Y, 12);
+                Assert.Equal(centered.Offset.Z, s.Offset.Z, 12);
+            }
+        }
+    }
+
+    [Fact]
+    public void ComputeCockpitEyeShift_Fw190D9_FixesOldOffCenterAndAngledRefractionDropouts()
+    {
+        // Regression proof for the reported FW 190 D-9 issue: with the old single-ray
+        // ComputeEyeShift, slight head shifts or off-axis forward looks dropped Weight toward 0
+        // and jumped the cowling ~2.3-2.7 cm higher. ComputeCockpitEyeShift holds full lift.
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("fw190-d9", out ArmoredWindscreenSpec spec));
+        ArmoredWindscreenPane pane = Fw190Pane("fw190-d9");
+        Vec3 heroEye = HeroEye("fw190-d9");
+        Vec3 expected = ArmoredWindscreenOptics.ShiftVector(Forward, pane.OutwardNormal, spec);
+
+        (Vec3 Offset, double YawDeg, double PitchDeg)[] regressionCases =
+        [
+            (new Vec3(0.0, 0.0, 0.0), 17.0, -5.73),     // slight yaw at default cockpit pitch
+            (new Vec3(0.0, 0.0, 0.0), 0.0, -10.0),      // slight pitch down toward instruments
+            (new Vec3(0.0, -0.05, 0.0), 0.0, -5.73),    // 5 cm lower head at default pitch
+            (new Vec3(0.08, 0.0, 0.0), -10.0, -5.73),   // 8 cm lateral lean + 10 deg off-axis
+            (new Vec3(-0.05, -0.03, 0.0), 10.0, -5.73), // combined lateral/vertical lean + yaw
+        ];
+
+        foreach ((Vec3 dEye, double yaw, double pitch) in regressionCases)
+        {
+            Vec3 eye = heroEye + dEye;
+            Vec3 look = AimYawPitch(yaw, pitch);
+
+            // Confirm the old single-ray path dropped out on every one of these poses.
+            ArmoredWindscreenEyeShift legacy = ArmoredWindscreenOptics.ComputeEyeShift(
+                pane, spec, eye, look,
+                ArmoredWindscreenOptics.DefaultEdgeBlendM, ArmoredWindscreenOptics.FrameEdgeBlendOutsetM);
+            Assert.True(legacy.Weight < 0.5,
+                $"expected legacy single-ray dropout for dEye=({dEye.X},{dEye.Y},{dEye.Z}) yaw={yaw} pitch={pitch}, got W={legacy.Weight:F3}");
+
+            // Confirm the fixed viewport-aware path keeps full lift without cowling jump.
+            ArmoredWindscreenEyeShift fixedShift = ArmoredWindscreenOptics.ComputeCockpitEyeShift(
+                pane, spec, eye, look, Forward);
+            Assert.Equal(1.0, fixedShift.Weight);
+            Assert.True((fixedShift.Offset - expected).Length < 1e-12);
+        }
+    }
+
+    [Fact]
+    public void ComputeCockpitEyeShift_FadesSmoothlyWhenLookingSidewaysRearwardOrUpDown()
+    {
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("fw190-d9", out ArmoredWindscreenSpec spec));
+        ArmoredWindscreenPane pane = Fw190Pane("fw190-d9");
+        Vec3 eye = HeroEye("fw190-d9");
+
+        double previous = 1.0;
+        for (int yaw = 0; yaw <= 145; yaw++)
+        {
+            double w = ArmoredWindscreenOptics.ComputeCockpitEyeShift(
+                pane, spec, eye, AimYawPitch(yaw, 0.0), Forward).Weight;
+            if (yaw <= 35)
+            {
+                Assert.Equal(1.0, w);
+            }
+
+            Assert.True(w <= previous + 1e-12, $"weight rose at yaw {yaw}°");
+            Assert.True(previous - w < 0.08, $"weight jumped at yaw {yaw}°");
+            previous = w;
+        }
+
+        // Side window (90°) and check-six (145°) return cleanly to bare eye.
+        Assert.Equal(0.0, ArmoredWindscreenOptics.ComputeCockpitEyeShift(
+            pane, spec, eye, AimYawPitch(90.0, 0.0), Forward).Weight);
+        Assert.Equal(0.0, ArmoredWindscreenOptics.ComputeCockpitEyeShift(
+            pane, spec, eye, AimYawPitch(145.0, 0.0), Forward).Weight);
+        // Looking straight up through bubble canopy or straight down into footwell fades to 0.
+        Assert.Equal(0.0, ArmoredWindscreenOptics.ComputeCockpitEyeShift(
+            pane, spec, eye, AimYawPitch(0.0, 75.0), Forward).Weight);
+        Assert.Equal(0.0, ArmoredWindscreenOptics.ComputeCockpitEyeShift(
+            pane, spec, eye, AimYawPitch(0.0, -60.0), Forward).Weight);
+    }
+
+    [Fact]
+    public void ComputeCockpitEyeShift_HandlesDegenerateAndOutOfCockpitInputsSafely()
+    {
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("fw190-d9", out ArmoredWindscreenSpec spec));
+        ArmoredWindscreenPane pane = Fw190Pane("fw190-d9");
+        Vec3 eye = HeroEye("fw190-d9");
+
+        // Eye ahead of the pane plane must never shift.
+        Vec3 aheadOfPane = pane.Centre + pane.OutwardNormal * 0.1;
+        Assert.Equal(0.0, ArmoredWindscreenOptics.ComputeCockpitEyeShift(pane, spec, aheadOfPane, Forward, Forward).Weight);
+        Assert.Equal(0.0, ArmoredWindscreenOptics.ComputeCockpitEyeShift(default, spec, eye, Forward, Forward).Weight);
+        Assert.Equal(0.0, ArmoredWindscreenOptics.ComputeCockpitEyeShift(pane, default, eye, Forward, Forward).Weight);
+        Assert.Equal(0.0, ArmoredWindscreenOptics.ComputeCockpitEyeShift(pane, spec, eye, Vec3.Zero, Forward).Weight);
+        Assert.Equal(0.0, ArmoredWindscreenOptics.ComputeCockpitEyeShift(pane, spec, eye, Forward, Vec3.Zero).Weight);
+        Assert.Equal(0.0, ArmoredWindscreenOptics.ComputeCockpitEyeShift(pane, spec, eye, Forward, -Forward).Weight);
+        Assert.Equal(0.0, ArmoredWindscreenOptics.ComputeCockpitEyeShift(
+            pane, spec, new Vec3(double.NaN, eye.Y, eye.Z), Forward, Forward).Weight);
+
+        // AngularDistanceToPaneRad stays continuous right across the grazing plane (ray·normal == 0).
+        Vec3 grazingUp = pane.AxisV;
+        double aBefore = ArmoredWindscreenOptics.AngularDistanceToPaneRad(
+            pane, eye, grazingUp + pane.OutwardNormal * 1e-4);
+        double aAt = ArmoredWindscreenOptics.AngularDistanceToPaneRad(pane, eye, grazingUp);
+        double aAfter = ArmoredWindscreenOptics.AngularDistanceToPaneRad(
+            pane, eye, grazingUp - pane.OutwardNormal * 1e-4);
+        Assert.InRange(System.Math.Abs(aBefore - aAt), 0.0, 1e-3);
+        Assert.InRange(System.Math.Abs(aAfter - aAt), 0.0, 1e-3);
     }
 
     [Theory]
@@ -505,6 +718,10 @@ public sealed class ArmoredWindscreenOpticsTests
         ArmoredWindscreenEyeShift second = ArmoredWindscreenOptics.ComputeEyeShift(pane, spec0, eye, look);
         Assert.Equal(BitConverter.DoubleToInt64Bits(first.Offset.Y), BitConverter.DoubleToInt64Bits(second.Offset.Y));
         Assert.Equal(BitConverter.DoubleToInt64Bits(first.Offset.Z), BitConverter.DoubleToInt64Bits(second.Offset.Z));
+        ArmoredWindscreenEyeShift cockpitFirst = ArmoredWindscreenOptics.ComputeCockpitEyeShift(pane, spec0, eye, look, Forward);
+        ArmoredWindscreenEyeShift cockpitSecond = ArmoredWindscreenOptics.ComputeCockpitEyeShift(pane, spec0, eye, look, Forward);
+        Assert.Equal(BitConverter.DoubleToInt64Bits(cockpitFirst.Offset.Y), BitConverter.DoubleToInt64Bits(cockpitSecond.Offset.Y));
+        Assert.Equal(BitConverter.DoubleToInt64Bits(cockpitFirst.Weight), BitConverter.DoubleToInt64Bits(cockpitSecond.Weight));
 
         double sink = 0.0;
         long allocated = AllocationProbe.MinAllocatedBytes(() =>
@@ -513,8 +730,9 @@ public sealed class ArmoredWindscreenOpticsTests
             {
                 ArmoredWindscreenOptics.TryGetSpec("fw190-a8", out ArmoredWindscreenSpec spec);
                 ArmoredWindscreenEyeShift s = ArmoredWindscreenOptics.ComputeEyeShift(pane, spec, eye, look);
+                ArmoredWindscreenEyeShift c = ArmoredWindscreenOptics.ComputeCockpitEyeShift(pane, spec, eye, look, Forward);
                 ArmoredWindscreenPane p = ArmoredWindscreenOptics.FitPane(tris, Forward, Right);
-                sink += s.Offset.Y + p.HalfU + ArmoredWindscreenOptics.Transmit(0.05, 0.9, 1.52).OpticalPathM;
+                sink += s.Offset.Y + c.Offset.Y + p.HalfU + ArmoredWindscreenOptics.Transmit(0.05, 0.9, 1.52).OpticalPathM;
             }
         });
         Assert.Equal(0L, allocated);

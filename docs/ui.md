@@ -10,7 +10,9 @@ play connects to dedicated servers through the **Online** dialog.
 | --- | --- | --- | --- |
 | Main menu | Application start or returning from a game | None (graph root) | Escape does not quit; **Quit** is the explicit exit action. |
 | Language bar | Always visible top-right on Launcher and In-Game Menu | — | Instant UI language switch across all 29 European locales without opening Settings. |
-| Single-player setup | Main menu; single-player in-game menu | Main menu | **Back** or Escape. When the search field is non-empty, Escape clears the search first; the next Escape returns to the main menu. |
+| Single-player setup | Main menu; single-player in-game menu | Main menu | **Back** or Escape. Hosts the **Era** (`WW1` / `WW2`) and **Theatre** selectors, concise **Aircraft** and **Weather** summary cards (`Setup aircraft...` / `Setup weather...`), scenario/forces/altitude, and the two-level Countries/Locations picker. When the search field is non-empty, Escape clears the search first; the next Escape returns to the main menu. |
+| Single-player weather setup | Single-player setup (`Setup weather...`) | Single-player setup | **Done** or Escape returns to single-player setup and restores focus to `Setup weather...`. Houses month, weather/situation selector, semi-dynamic / reroll / changing toggles, time of day, local conditions readout, interactive Continental Weather Map (`Radar`, `Clouds`, `Wind`, `Temp / 0°C` + `Now / +2h / +4h`), and vertical `WeatherLayerDiagram`. |
+| Single-player aircraft setup | Single-player setup (`Setup aircraft...`) | Single-player setup | **Done** or Escape returns to single-player setup and restores focus to `Setup aircraft...` (when the aircraft filter box is non-empty, Escape clears the filter first). Houses a synced **Era** selector, searchable era-filtered aircraft roster, interactive live 3D aircraft preview (drag orbit, scroll zoom, `3/4 Front` / `Side` / `Top` / `Rear` / `Spin`, live modular livery & external stores), specifications, fixed & defensive armament, loadout picker with store breakdown, and full modular livery controls (historical filter, national markings, camouflage, immatriculation, custom code/colour, Reset default). |
 | Mission selection | Main menu or single-player setup | The opener: main menu or single-player setup | **Back** or Escape. |
 | Online dialog | Main menu; multiplayer Leave Server or auth failure (`LaunchConfig.OpenOnlineSetup`) | Main menu | **Back** or Escape cancels active server scans/probes or in-progress OIDC login waits and returns to the main menu. Houses the **Online Account** section (Sign in with Google / Sign out, signed-in account badge, editable persisted Callsign, collapsible Custom OIDC Provider settings, and Device-Code / Manual Redirect-Code fallback), aircraft/loadout pickers, LAN/Internet server browser, direct connect (persisting last server address/port), password, and Join Server. |
 | Settings | Main menu, single-player setup, or Online dialog | The opener: main menu, single-player setup, or Online dialog | **Back** or Escape. Radio/ATC language stays in Settings; UI Language lives in the top-right Language bar. |
@@ -120,11 +122,21 @@ following inputs are reserved, fixed, or constrained by OS/hardware layers and
 
 ## Single-player dialog and start locations
 
-- **Aircraft and loadout selection:** the single-player dialog exposes an aircraft picker
-  and per-aircraft loadout picker at the top of the panel. Both the single-player dialog
-  and the Settings screen read the same flyable aircraft list discovered from
-  `game/assets/aircraft/*/aircraft.json` (`AircraftCatalog` / `AircraftRegistry`) and
-  share a single persistence path into `GameSettings`.
+- **Era selection & nested setup dialogs (spec 0184):** the single-player dialog begins with
+  a persisted **Era** selector (`World War I (1914–1918)` / `World War II (1939–1945)`) paired
+  with **Theatre**, followed by side-by-side **Aircraft** and **Weather** summary cards:
+  - **Aircraft Setup (`Setup aircraft...`):** opens a dedicated nested dialog with a synced Era
+    picker, searchable era-filtered aircraft roster (remembering the last aircraft per era),
+    an isolated interactive 3D preview viewport (`AircraftPreviewViewport`, paused whenever
+    hidden and skipped in `--headless`), specifications, fixed & defensive armament summary,
+    loadout picker with live external store rendering, and modular camouflage/markings/immatriculation
+    controls. Single Player, Online, and Settings all share the same flyable aircraft catalog
+    discovered from `game/assets/aircraft/*/aircraft.json` (`AircraftCatalog` / `AircraftRegistry`)
+    and persist through `GameSettings`.
+  - **Weather Setup (`Setup weather...`):** opens a dedicated nested dialog with the active
+    forecast location banner, month/weather/situation controls, semi-dynamic/reroll/changing
+    toggles, time of day, local conditions outlook, interactive Continental Weather Map, and
+    `WeatherLayerDiagram`, keeping the main Single Player panel uncluttered for start selection.
 - **Two-level start picker:**
   - **Level 1 — Country:** present-day country names are used for findability (matching
     the region list rather than 1944 borders), with per-country start counts.
@@ -159,7 +171,9 @@ Review copies were downscaled before inspection; the committed PNGs retain the
 | --- | --- |
 | `main-menu.png` | Clean split between Single Player (`Single Player`, `Missions`, `Duel`) and Online (`Online`), plus Aircraft Gallery, Settings, explicit Quit, and always-visible top-right Language selector bar. |
 | `online.png` | Dedicated Online dialog centered below the top-right Language bar: Online Account (Sign in with Google / Sign out, Callsign, collapsible Provider Settings, Manual/Code fallback), Aircraft/Loadout pickers, LAN & Internet/official managed server browser, Direct Connect (managed-server selector dropdown, address/host:port, port, password), Back, Settings, and Join Server with zero vertical clipping. |
-| `single-player.png` | Full two-pane Single Player setup centered cleanly below the top-right Language bar: Aircraft/Loadout/Theatre, Month/Weather/Time, Scenario, Bandits/Allies/Starting Altitude, Countries/Locations, Continental Weather Map, and Back/Settings/Missions/Map Editor/Fly. |
+| `single-player.png` | Decluttered Single Player setup at 1280×720 below the top-right Language bar: Era (`World War II (1939–1945)`) and Theatre selectors, symmetrical Aircraft (`Setup aircraft...`) and Weather (`Setup weather...`) summary cards, Scenario/Preset, Bandits/Allies/Starting Altitude, search/date, spacious Countries & Locations lists, detail strip, and Back/Settings/Missions/Map Editor/Fly. |
+| `single-player-weather.png` | Nested Weather Setup dialog at 1280×720: Forecast location banner, Month, Weather/Situation selector, Semi-dynamic / Other weather / Weather changes toggles, Time of day, Conditions inset card, Continental Weather Map (`Radar/Rain`, `Clouds`, `Wind`, `Temp / 0°C`, `Now/+2h/+4h`), vertical `WeatherLayerDiagram`, and Done button. |
+| `single-player-aircraft.png` | Nested Aircraft Setup dialog at 1280×720: synced Era selector, searchable era-filtered aircraft roster (`AIRCRAFT (49)`), sunlit interactive 3D preview (`Bf 109 G-6` with live `Yellow 7` livery and attached underwing `2× WGr 21` rocket tubes, view presets & `Spin`), Specifications card, Armament & Loadout breakdown, and full modular Livery card (historical filter, national markings, camouflage, immatriculation, Reset default) with Done button. |
 | `single-mission-countries.png` | Two-pane single-player dialog at 1280×720: Aircraft/Loadout pickers, search bar, scrollable Countries list (`France (131)` selected), grouped Airfield/Cities list (showing disabled `Bordeaux` with missing-region reason), detail strip, Back, Settings and Fly. |
 | `single-mission-locations.png` | Country detail view (`Ukraine (22 starts)`): grouped Cities and Landmarks with `[Globe]` indicators on beyond-square starts, sky-blue detail strip noting automatic `--globe` mode, and `Fly from Kharkiv (Globe)` action. |
 | `single-mission-search.png` | Cross-country search for `cathedral` (53 matches across Belgium, Czechia, Finland, France, etc.), `Clear` button, dimmed unavailable entries with reasons, and visible Back/Fly controls. |

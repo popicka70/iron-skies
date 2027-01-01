@@ -300,6 +300,15 @@ public sealed class SinglePlayerMissionSettingsTests
 
         string[] requiredKeys =
         {
+            "single.era",
+            "single.era.ww1",
+            "single.era.ww2",
+            "single.setup_aircraft",
+            "single.setup_weather",
+            "single.weather_dialog.title",
+            "single.weather_dialog.done",
+            "single.aircraft_dialog.title",
+            "single.aircraft_dialog.armament_section",
             "single.bandits",
             "single.allies",
             "single.start_altitude",
@@ -315,5 +324,19 @@ public sealed class SinglePlayerMissionSettingsTests
                     $"Locale '{locale.Code}' missing non-blank '{key}'");
             }
         }
+    }
+
+    [Fact]
+    public void EraConfigStringsRoundTripAndFallbackCleanly()
+    {
+        Assert.Equal("ww1", SinglePlayerMissionSettingsModel.ToConfigString(IronSkies.FlightModel.Combat.AircraftEra.Ww1));
+        Assert.Equal("ww2", SinglePlayerMissionSettingsModel.ToConfigString(IronSkies.FlightModel.Combat.AircraftEra.Ww2));
+        Assert.Equal(IronSkies.FlightModel.Combat.AircraftEra.Ww1, SinglePlayerMissionSettingsModel.ParseEraSetting("ww1"));
+        Assert.Equal(IronSkies.FlightModel.Combat.AircraftEra.Ww1, SinglePlayerMissionSettingsModel.ParseEraSetting("  WWI "));
+        Assert.Equal(IronSkies.FlightModel.Combat.AircraftEra.Ww2, SinglePlayerMissionSettingsModel.ParseEraSetting("ww2"));
+        Assert.Equal(IronSkies.FlightModel.Combat.AircraftEra.Ww2, SinglePlayerMissionSettingsModel.ParseEraSetting(""));
+        Assert.Equal(
+            IronSkies.FlightModel.Combat.AircraftEra.Ww1,
+            SinglePlayerMissionSettingsModel.ParseEraSetting("unknown-era", IronSkies.FlightModel.Combat.AircraftEra.Ww1));
     }
 }

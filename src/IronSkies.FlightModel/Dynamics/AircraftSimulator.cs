@@ -550,7 +550,7 @@ public sealed partial class AircraftSimulator
         {
             if (AirframeDamage.IsPilotKilled)
             {
-                c = c with { Elevator = 0.0, Aileron = 0.0, Rudder = 0.0 };
+                c = c with { Elevator = 0.0, Aileron = 0.0, Rudder = 0.0, Throttle = 0.0, Fire = false, FireRockets = false, Release = false, Jettison = false, BlipSwitch = false };
             }
 
             ProcessDetachmentChanges(State.Orientation, State.Position, State.VelocityEnu, combatFrame);

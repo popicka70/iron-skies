@@ -155,6 +155,10 @@ public static partial class BallisticHitResolver
                 effectScale: DeterministicMath.Clamp(exposure, 0.25, 1.0),
                 incendiary: incendiary, projectileKind: blastKind, isTracer: false,
                 state, ref rng, ref struckControlRunMask, bestVol.CenterBody, finHalf);
+            if (bestVol.PartId == AirframePartId.Cockpit)
+            {
+                ApplyPilotBlastExposure(bestVol, overpressureStrength, exposure, fragCaliberMm, state, ref rng);
+            }
 
             if (independentFinHalf)
             {
@@ -324,7 +328,10 @@ public static partial class BallisticHitResolver
                 Vec3 localHit = rayOrigin + (rayEnd - rayOrigin) * bestT;
                 double cosTheta = DeterministicMath.Abs(rayDir.Dot(bestNormal));
                 DamagePartVolume hitVol = hitIsSub ? subVolumes[hitIndex] : volumes[hitIndex];
-                double effectiveArmor = hitVol.ArmorMmRha / DeterministicMath.Max(0.25, cosTheta);
+                double hitArmorMm = (!hitIsSub && hitVol.PartId == AirframePartId.Cockpit)
+                    ? ComputeEffectiveCockpitArmorMm(hitVol, rayDir, bestNormal)
+                    : hitVol.ArmorMmRha;
+                double effectiveArmor = hitArmorMm / DeterministicMath.Max(0.25, cosTheta);
                 if (penBudget < effectiveArmor)
                 {
                     break;
@@ -353,6 +360,12 @@ public static partial class BallisticHitResolver
                         hitVol, fragLoss, fragCaliberMm, isExplosiveHit: true,
                         effScale, incendiary, blastKind, isTracer: false,
                         state, ref rng, ref struckControlRunMask, localHit, finHalf);
+                    if (hitVol.PartId == AirframePartId.Cockpit)
+                    {
+                        ResolvePilotKineticHit(
+                            rayOrigin, rayEnd, hitVol, fragCaliberMm, keFactor: 0.75,
+                            baseFragDamage * hopAtten, isExplosiveHit: true, state, ref rng);
+                    }
                 }
 
                 anyHit = true;
@@ -535,7 +548,10 @@ public static partial class BallisticHitResolver
                 Vec3 localHit = rayOrigin + (rayEnd - rayOrigin) * bestT;
                 double cosTheta = DeterministicMath.Abs(rayDir.Dot(bestNormal));
                 DamagePartVolume hitVol = hitIsSub ? subVolumes[hitIndex] : volumes[hitIndex];
-                double effectiveArmor = hitVol.ArmorMmRha / DeterministicMath.Max(0.25, cosTheta);
+                double hitArmorMm = (!hitIsSub && hitVol.PartId == AirframePartId.Cockpit)
+                    ? ComputeEffectiveCockpitArmorMm(hitVol, rayDir, bestNormal)
+                    : hitVol.ArmorMmRha;
+                double effectiveArmor = hitArmorMm / DeterministicMath.Max(0.25, cosTheta);
                 if (penBudget < effectiveArmor)
                 {
                     break;
@@ -564,6 +580,12 @@ public static partial class BallisticHitResolver
                         hitVol, fragLoss, fragCaliberMm, isExplosiveHit: false,
                         effScale, incendiary, fragKind, isTracer: false,
                         state, ref rng, ref struckControlRunMask, localHit, finHalf);
+                    if (hitVol.PartId == AirframePartId.Cockpit)
+                    {
+                        ResolvePilotKineticHit(
+                            rayOrigin, rayEnd, hitVol, fragCaliberMm, keFactor: 0.70,
+                            baseFragDamage * hopAtten, isExplosiveHit: false, state, ref rng);
+                    }
                 }
 
                 anyHit = true;

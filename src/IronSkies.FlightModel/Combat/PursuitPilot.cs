@@ -86,6 +86,13 @@ public sealed class PursuitPilot
         AiDamageAssessment damage = AiDamageResponse.Assess(selfSim);
         AiDamageResponse.UpdateStateAndActuateFeather(selfSim, in damage, ref _damageState);
 
+        if (damage.PilotKilled)
+        {
+            FireRequested = false;
+            DesiredBankRad = 0.0;
+            return Controls.Neutral;
+        }
+
         if (!damage.HasAnyDamage && !_damageState.RtbLatched && !_damageState.BailoutRequested)
         {
             return Compute(
@@ -111,7 +118,8 @@ public sealed class PursuitPilot
                 dt,
                 sunDirection,
                 lineOfSight,
-                damage.PilotWounded);
+                damage.PilotWounded,
+                selfSim.AirframeDamage.PilotHealth);
             PerceivedContact contact = Perception.Contact;
             Searching = !contact.Known;
             DistanceMeters = contact.Known ? contact.RelativePosition.Length : double.PositiveInfinity;

@@ -387,6 +387,7 @@ public sealed partial class Launcher : Control
 
         SyncSingleAlternativeSelection();
         UpdateLocationDetail(entry);
+        UpdateWeatherDialogLocationBanner();
         RefreshSingleWeatherSummary();
     }
 

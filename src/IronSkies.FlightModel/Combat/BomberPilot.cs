@@ -34,6 +34,11 @@ public sealed class BomberPilot
         AiDamageAssessment damage = AiDamageResponse.Assess(selfSim);
         AiDamageResponse.UpdateStateAndActuateFeather(selfSim, in damage, ref _damageState);
 
+        if (damage.PilotKilled)
+        {
+            return Controls.Neutral;
+        }
+
         if (!damage.HasAnyDamage && !_damageState.RtbLatched && !_damageState.BailoutRequested)
         {
             return Compute(selfSim.State, waypoint, dt, localDisplacement);

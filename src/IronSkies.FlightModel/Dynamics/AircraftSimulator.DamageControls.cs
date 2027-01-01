@@ -69,7 +69,20 @@ public sealed partial class AircraftSimulator
         double qbar,
         int axisGroup,
         bool hydraulicsFailed,
-        bool pilotWounded)
+        bool pilotWounded) =>
+        ComputePilotBlowbackFactor(d, qbar, axisGroup, hydraulicsFailed, pilotWounded, WoundedForceScale);
+
+    /// <summary>
+    /// Overload taking graded wounded <paramref name="pilotForceScale"/> (0.22..0.80) from
+    /// <see cref="AirframeDamageState.PilotForceScale"/>.
+    /// </summary>
+    public static double ComputePilotBlowbackFactor(
+        AircraftDefinition d,
+        double qbar,
+        int axisGroup,
+        bool hydraulicsFailed,
+        bool pilotWounded,
+        double pilotForceScale)
     {
         if (qbar <= 1.0 || (!hydraulicsFailed && !pilotWounded))
         {
@@ -110,7 +123,7 @@ public sealed partial class AircraftSimulator
         double forceScale = 1.0;
         if (pilotWounded)
         {
-            forceScale *= WoundedForceScale;
+            forceScale *= DeterministicMath.Clamp(pilotForceScale, 0.20, 1.0);
         }
         if (hydraulicsFailed)
         {
@@ -139,6 +152,24 @@ public sealed partial class AircraftSimulator
             }
             hydraulicsFailed = false;
             return;
+        }
+
+        if (AirframeDamage.IsPilotKilled)
+        {
+            c = c with
+            {
+                Elevator = 0.0,
+                Aileron = 0.0,
+                Rudder = 0.0,
+                Throttle = 0.0,
+                Fire = false,
+                FireRockets = false,
+                Release = false,
+                Jettison = false,
+                BlipSwitch = false,
+                Extinguish = false,
+                EngineExtinguishMask = 0,
+            };
         }
 
         hydraulicsFailed = AirframeDamage.IsEquipmentFailed(EquipmentFailureFlags.Hydraulics);
@@ -196,10 +227,23 @@ public sealed partial class AircraftSimulator
             return;
         }
 
-        double maxDelta = HealthyControlSlewRatePerSec * WoundedSlewRateScale * dt;
-        _woundedElevatorSlew = MoveTowardStep(_woundedElevatorSlew, elevatorInput, maxDelta);
-        _woundedAileronSlew = MoveTowardStep(_woundedAileronSlew, aileronInput, maxDelta);
-        _woundedRudderSlew = MoveTowardStep(_woundedRudderSlew, rudderInput, maxDelta);
+        double authority = AirframeDamage.PilotControlAuthorityScale;
+        double slewScale = AirframeDamage.PilotControlSlewScale;
+        double maxDelta = HealthyControlSlewRatePerSec * slewScale * dt;
+        _woundedElevatorSlew = MoveTowardStep(_woundedElevatorSlew, elevatorInput * authority, maxDelta);
+        _woundedAileronSlew = MoveTowardStep(_woundedAileronSlew, aileronInput * authority, maxDelta);
+        _woundedRudderSlew = MoveTowardStep(_woundedRudderSlew, rudderInput * authority, maxDelta);
+
+        double tremor = AirframeDamage.PilotTremorAmplitude;
+        if (tremor > 0.0)
+        {
+            double phase = AirframeDamage.PilotTremorPhase;
+            elevatorInput = DeterministicMath.Clamp(_woundedElevatorSlew + tremor * DeterministicMath.Sin(phase), -1.0, 1.0);
+            aileronInput = DeterministicMath.Clamp(_woundedAileronSlew + tremor * DeterministicMath.Cos(phase * 1.3), -1.0, 1.0);
+            rudderInput = _woundedRudderSlew;
+            return;
+        }
+
         elevatorInput = _woundedElevatorSlew;
         aileronInput = _woundedAileronSlew;
         rudderInput = _woundedRudderSlew;
@@ -224,9 +268,10 @@ public sealed partial class AircraftSimulator
             return;
         }
 
-        elevStiff = DeterministicMath.Min(elevStiff, ComputePilotBlowbackFactor(d, qbar, 0, hydraulicsFailed, wounded));
-        ailStiff = DeterministicMath.Min(ailStiff, ComputePilotBlowbackFactor(d, qbar, 1, hydraulicsFailed, wounded));
-        rudStiff = DeterministicMath.Min(rudStiff, ComputePilotBlowbackFactor(d, qbar, 2, hydraulicsFailed, wounded));
+        double forceScale = wounded ? AirframeDamage.PilotForceScale : 1.0;
+        elevStiff = DeterministicMath.Min(elevStiff, ComputePilotBlowbackFactor(d, qbar, 0, hydraulicsFailed, wounded, forceScale));
+        ailStiff = DeterministicMath.Min(ailStiff, ComputePilotBlowbackFactor(d, qbar, 1, hydraulicsFailed, wounded, forceScale));
+        rudStiff = DeterministicMath.Min(rudStiff, ComputePilotBlowbackFactor(d, qbar, 2, hydraulicsFailed, wounded, forceScale));
     }
 
     private void UpdateComputedStickFreeStabilityFactors()

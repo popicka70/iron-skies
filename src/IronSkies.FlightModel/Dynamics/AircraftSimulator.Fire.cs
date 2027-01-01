@@ -153,6 +153,7 @@ public sealed partial class AircraftSimulator
             enforceFiniteExtinguisher: true);
 
         AirframeDamage.StepFireAndThermals(dt, in ctx);
+        AirframeDamage.StepPilotPhysiology(dt);
 
         double lostFuel = AirframeDamage.LastTickFuelLostKg;
         if (lostFuel > 0.0 && State.FuelKg > 0.0)
