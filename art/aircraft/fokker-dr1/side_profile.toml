@@ -49,8 +49,8 @@ z = 0.383
 name = "front windscreen top"
 node = ["Canopy"]
 side = "high"
-window = [-0.46, -0.24]
-z = 0.785
+window = [-0.56, -0.37]
+z = 0.702
 tolerance_m = 0.025
 
 [[width]]

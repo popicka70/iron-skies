@@ -69,6 +69,9 @@ class Ww1CockpitSpec:
     # Material palette: "mahogany", "birch", or "olive_ply"
     wood_theme: str = "birch"
     donor_has_guns: bool = True  # Skip duplicate breeches/ring-sight when exterior GLB already has them
+    # Spec 0188: Hollow WW1 optical tube exit-pupil `ReflectorPane` position & radius (Blender frame)
+    optical_disc_y: float = 0.0
+    optical_disc_r: float = 0.014
 
 
 def make_default_ww1_dials(metric: bool, is_rotary: bool, max_rpm: int, vne_unit: int, fuel_litres: int,
@@ -372,17 +375,17 @@ def generate_ww1_surface_maps(tmp_dir: Path, seed: int, wood_theme: str = "birch
     wood_orm[..., 1] = np.clip(154 + wood_h * 24, 114, 200)
     wood_orm[..., 2] = 4
 
-    # 4. Aged Brass / Darkened Metal Windscreen Frame
+    # 4. Darkened Oxidized Brass / Gunmetal Windscreen Frame (sleek WW1 trim, not bright yellow box)
     frame_h = 0.24 * _tile_noise(96) + 0.42 * _tile_noise(24)
     frame_alb = np.zeros((n, n, 3), dtype=np.uint8)
-    frame_alb[..., 0] = np.clip(126 + frame_h * 18, 86, 162)
-    frame_alb[..., 1] = np.clip(94 + frame_h * 14, 62, 126)
-    frame_alb[..., 2] = np.clip(42 + frame_h * 10, 24, 68)
+    frame_alb[..., 0] = np.clip(78 + frame_h * 14, 48, 108)
+    frame_alb[..., 1] = np.clip(62 + frame_h * 11, 38, 86)
+    frame_alb[..., 2] = np.clip(34 + frame_h * 8, 18, 52)
     frame_nrm = _height_to_normal(frame_h, 1.35)
     frame_orm = np.zeros((n, n, 3), dtype=np.uint8)
     frame_orm[..., 0] = 255
-    frame_orm[..., 1] = np.clip(104 + frame_h * 22, 72, 152)
-    frame_orm[..., 2] = 192
+    frame_orm[..., 1] = np.clip(112 + frame_h * 22, 80, 158)
+    frame_orm[..., 2] = 186
 
     # 5. Padded Brown Cowhide Leather (coaming rim & seat cushion)
     leath_h = 0.48 * _tile_noise(128) + 0.36 * _tile_noise(32) + 0.16 * _tile_noise(10)
@@ -831,22 +834,22 @@ def build_ww1_cockpit_glb(spec: Ww1CockpitSpec, exterior_path: Path, output_path
         cards.add(hood_j, "any", "pane")
         live.append(hood_j)
 
-        r_f = 0.0046
+        r_f = 0.0038
         tb("Windscreen top rail", [tl, ufl, ufr, tr], r_f, "frame", res=2)
         tb("Windscreen sill rail", [bl, fl, fr, br], r_f * 1.15, "frame", res=2)
         rd("Windscreen post OL", bl, tl, r_f, "frame", 10)
-        rd("Windscreen post IL", fl, ufl, r_f * 0.88, "frame", 10)
-        rd("Windscreen post IR", fr, ufr, r_f * 0.88, "frame", 10)
+        rd("Windscreen post IL", fl, ufl, r_f * 0.85, "frame", 10)
+        rd("Windscreen post IR", fr, ufr, r_f * 0.85, "frame", 10)
         rd("Windscreen post OR", br, tr, r_f, "frame", 10)
-        rd("Windscreen sill mount L", (-(hw_max - 0.012), spec.ws_side_y_bot + dy_in, z_top - .012), bl, .0065, "frame", 10)
-        rd("Windscreen sill mount R", (hw_max - 0.012, spec.ws_side_y_bot + dy_in, z_top - .012), br, .0065, "frame", 10)
+        rd("Windscreen sill mount L", (-(hw_max - 0.012), spec.ws_side_y_bot + dy_in, z_top - .012), bl, .0058, "frame", 10)
+        rd("Windscreen sill mount R", (hw_max - 0.012, spec.ws_side_y_bot + dy_in, z_top - .012), br, .0058, "frame", 10)
 
-        # Hidden eye-line reference quad (`ReflectorPane`, hidden at runtime in FighterCockpit.cs)
-        t_eye = (spec.eye_blender[2] - spec.ws_bot_z) / max(1e-4, spec.ws_top_z - spec.ws_bot_z)
-        y_armour_eye = spec.ws_ctr_y_bot + (spec.ws_ctr_y_top - spec.ws_ctr_y_bot) * t_eye + dy_in
-        ry = y_armour_eye - 0.025
+        # Spec 0188: Optical exit-pupil reticle disc (`ReflectorPane`) seated cleanly inside the
+        # hollow exterior `SightOpticalTube` at exact pilot eye Z (clipped circular in shader,
+        # shown only when an optical tube sight is selected; hidden for iron sights!).
+        ry = spec.optical_disc_y if abs(spec.optical_disc_y) > 1e-4 else (spec.ws_ctr_y_bot + 0.04)
         rz = spec.eye_blender[2]
-        rh = 0.006
+        rh = spec.optical_disc_r
         pane("ReflectorPane", [(-rh, ry, rz - rh), (rh, ry, rz - rh), (rh, ry, rz + rh), (-rh, ry, rz + rh)], add_live=True)
 
         # Physical 3D WW1 gunsight (Aldis 1x optical tube OR iron ring-and-bead) & MG breeches

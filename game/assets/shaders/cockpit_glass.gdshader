@@ -15,6 +15,8 @@ uniform float opacity = 0.025;
 uniform float env_refl_strength = 0.15;
 uniform bool reflector = false;
 uniform bool gyro_pattern = false;
+uniform int ww1_tube_style = 0; // Spec 0188: 0=WW2 reflector, 1=Aldis 1x, 2=Oigee 1x, 3=Chretien 1x
+uniform float weather_oil = 0.0; // Coupled from CanopyWeatherRig for rotary castor-oil lens fouling
 uniform vec2 gyro_lead_rad = vec2(0.0, 0.0);
 uniform float wingspan_stadia_rad = 0.030;
 // Optional scene sky/sun/night reflection uniforms (safe midday defaults when unset).
@@ -64,6 +66,83 @@ void vertex() {
 }
 
 void fragment() {
+	// Spec 0188: WW1 1x hollow optical collimator lens (Aldis / Oigee / Chretien).
+	// Clips the square ReflectorPane quad cleanly to the circular inner bore of SightOpticalTube,
+	// draws a crisp dark etched ink infinity-collimated reticle (never amber tungsten glow!),
+	// adds physical exit-pupil eyebox vignetting as head moves off-axis, subtle green optical
+	// lens Fresnel reflection, and rotary castor-oil fouling via weather_oil.
+	if (ww1_tube_style > 0) {
+		vec2 d_uv = (UV - vec2(0.5)) * 2.0;
+		float r_uv = length(d_uv);
+		if (r_uv > 0.985) {
+			discard;
+		}
+		vec3 ray = normalize(vertex_local - eye_local);
+		vec2 angular = ray.xy / max(-ray.z, 0.01);
+		float radius = length(angular);
+		float aa = max(fwidth(radius), 0.00040);
+
+		float ink = 0.0;
+		if (ww1_tube_style == 1) {
+			// British Aldis Mk II/III 1x: outer 100-mph ring (30 mrad), inner 50-mph ring (15 mrad),
+			// crisp crosshairs & central aiming dot seated comfortably inside the bright bore center.
+			float r_out = 1.0 - smoothstep(0.00072, 0.00072 + aa, abs(radius - 0.030));
+			float r_in = 1.0 - smoothstep(0.00064, 0.00064 + aa, abs(radius - 0.015));
+			float cross_h = (1.0 - smoothstep(0.00052, 0.00052 + aa, abs(angular.y)))
+				* smoothstep(0.0050, 0.0068, abs(angular.x)) * (1.0 - smoothstep(0.038, 0.041, abs(angular.x)));
+			float cross_v = (1.0 - smoothstep(0.00052, 0.00052 + aa, abs(angular.x)))
+				* smoothstep(0.0050, 0.0068, abs(angular.y)) * (1.0 - smoothstep(0.038, 0.041, abs(angular.y)));
+			float dot_c = 1.0 - smoothstep(0.00135, 0.00135 + aa, radius);
+			ink = max(max(r_out, r_in), max(max(cross_h, cross_v), dot_c));
+		} else if (ww1_tube_style == 2) {
+			// German Oigee 1x: stepped German 3-post crossbars + fine 16.5 mrad ring + central sharp pip
+			// (fits cleanly inside both Fokker Dr.I 29 mrad and Albatros D.Va 23.6 mrad bores).
+			float ring = 1.0 - smoothstep(0.00058, 0.00058 + aa, abs(radius - 0.0165));
+			float post_h = (1.0 - smoothstep(0.00110, 0.00110 + aa, abs(angular.y)))
+				* smoothstep(0.008, 0.010, abs(angular.x)) * (1.0 - smoothstep(0.028, 0.031, abs(angular.x)));
+			float post_b = (1.0 - smoothstep(0.00120, 0.00120 + aa, abs(angular.x)))
+				* smoothstep(-0.029, -0.026, angular.y) * (1.0 - smoothstep(-0.005, -0.0035, angular.y));
+			float fine_x = (1.0 - smoothstep(0.00045, 0.00045 + aa, min(abs(angular.x), abs(angular.y))))
+				* (1.0 - smoothstep(0.016, 0.018, radius));
+			float pip = 1.0 - smoothstep(0.00105, 0.00105 + aa, radius);
+			ink = max(max(ring, max(post_h, post_b)), max(fine_x, pip));
+		} else {
+			// French Chretien 1x: delicate crosshair + dual concentric rings (8.5 & 15.5 mrad) + fine dot
+			// (fits cleanly inside the slender 20.1 mrad Nieuport 17 Chretien bore).
+			float r1 = 1.0 - smoothstep(0.00052, 0.00052 + aa, abs(radius - 0.0085));
+			float r2 = 1.0 - smoothstep(0.00058, 0.00058 + aa, abs(radius - 0.0155));
+			float cross_f = (1.0 - smoothstep(0.00042, 0.00042 + aa, min(abs(angular.x), abs(angular.y))))
+				* (1.0 - smoothstep(0.018, 0.0195, radius));
+			float pip = 1.0 - smoothstep(0.00095, 0.00095 + aa, radius);
+			ink = max(max(r1, r2), max(cross_f, pip));
+		}
+
+		// Authentic narrow optical eyebox exit-pupil shadow vignette (soft circular rim + off-axis darkening).
+		float eye_off = length(eye_local.xy - vertex_local.xy);
+		float pupil_vig = smoothstep(0.76, 0.985, r_uv) * 0.68
+			+ smoothstep(0.036, 0.095, eye_off) * 0.65;
+		pupil_vig = clamp(pupil_vig, 0.0, 0.92);
+
+		// Rotary castor-oil splatter/haze on exposed front objective lens.
+		float oil_haze = 0.0;
+		if (weather_oil > 0.005) {
+			float on = cg_vnoise(vec3(UV * 18.0, 2.7)) * 0.65 + cg_vnoise(vec3(UV * 44.0, 7.1)) * 0.35;
+			oil_haze = clamp(weather_oil * smoothstep(0.28, 0.78, on) * 0.68, 0.0, 0.62);
+		}
+
+		// Subtle greenish-cyan uncoated 1917 crown-glass tint + crisp black etched reticle.
+		vec3 glass_col = mix(vec3(0.025, 0.068, 0.052), vec3(0.09, 0.058, 0.020), oil_haze);
+		vec3 final_col = mix(glass_col, vec3(0.004, 0.004, 0.005), max(ink * 0.96, pupil_vig * 0.94));
+		ALBEDO = final_col;
+		METALLIC = 0.0;
+		ROUGHNESS = mix(0.04, 0.38, oil_haze);
+		SPECULAR = 0.65;
+		CLEARCOAT = 0.45;
+		CLEARCOAT_ROUGHNESS = 0.05;
+		ALPHA = clamp(max(max(0.07 + 0.06 * r_uv * r_uv + oil_haze * 0.45, pupil_vig), ink * 0.92), 0.0, 0.95);
+		EMISSION = vec3(0.0);
+	} else {
+
 	vec3 n = normalize(NORMAL);
 	vec3 v = normalize(VIEW);
 	// Handle double-sided panes cleanly so reflection vector always points outward.
@@ -226,5 +305,6 @@ void fragment() {
 		ALPHA = clamp(opacity + 0.24 * fresnel + sun_scratch * 0.36, 0.0, 0.42);
 		EMISSION = env_col * (env_refl_strength * mix(0.65, 1.15, clamp(fresnel * 1.4, 0.0, 1.0)))
 			+ env_sun_color * (sun_scratch * 1.05);
+	}
 	}
 }

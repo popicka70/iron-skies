@@ -76,6 +76,11 @@ public sealed partial class AircraftVisual : Node3D
                  or "fokker-dr1" or "albatros-dva" or "nieuport-17" or "sopwith-triplane" or "sopwith-camel")
         {
             _fighterCockpit = FighterCockpit.Load(this, _aircraftId);
+            if (_fighterCockpit is not null
+                && AircraftGunsightModel.TryResolve(_aircraftId, _activeGunsightId, out GunsightOption sightOpt))
+            {
+                _fighterCockpit.ApplyWw1Gunsight(sightOpt);
+            }
         }
     }
 

@@ -111,6 +111,8 @@ internal sealed class FighterCockpit
     private readonly Node3D? _rudderTrimWheel;
     private readonly Node3D? _flapLever;
     private readonly Node3D? _gearLever;
+    private readonly MeshInstance3D? _ww1OpticalDisc;
+    private readonly ShaderMaterial? _ww1OpticalMat;
     private double _untilNextSample;
 
     private FighterCockpit(string aircraftId, Node3D root, Fit fit, Dictionary<string, Node3D> moving, ShaderMaterial horizon,
@@ -121,7 +123,8 @@ internal sealed class FighterCockpit
         Node3D? controlColumn = null, Node3D? pedalLeft = null, Node3D? pedalRight = null,
         Node3D? throttleLever = null, Node3D? propLever = null, Node3D? mixtureLever = null,
         Node3D? elevatorTrimWheel = null, Node3D? rudderTrimWheel = null,
-        Node3D? flapLever = null, Node3D? gearLever = null)
+        Node3D? flapLever = null, Node3D? gearLever = null,
+        MeshInstance3D? ww1OpticalDisc = null, ShaderMaterial? ww1OpticalMat = null)
     {
         _aircraftId = aircraftId;
         Root = root;
@@ -171,6 +174,23 @@ internal sealed class FighterCockpit
         _rudderTrimWheel = rudderTrimWheel;
         _flapLever = flapLever;
         _gearLever = gearLever;
+        _ww1OpticalDisc = ww1OpticalDisc;
+        _ww1OpticalMat = ww1OpticalMat;
+    }
+
+    /// <summary>Updates WW1 hollow optical tube exit-pupil aperture visibility &amp; etched reticle style (Spec 0188).</summary>
+    public void ApplyWw1Gunsight(GunsightOption option)
+    {
+        if (_ww1OpticalDisc is null || !GodotObject.IsInstanceValid(_ww1OpticalDisc))
+        {
+            return;
+        }
+
+        _ww1OpticalDisc.Visible = option.UsesOpticalAperture;
+        if (_ww1OpticalMat is not null && option.UsesOpticalAperture)
+        {
+            _ww1OpticalMat.SetShaderParameter("ww1_tube_style", option.OpticalTubeStyle);
+        }
     }
 
     public Node3D Root { get; }
@@ -324,7 +344,32 @@ internal sealed class FighterCockpit
             canopyGlassList.Add(SetPassiveGlazing(rearArmour, passiveGlass, 0.024f, 1, glassMode: 1));
         }
         canopyGlassList.Add(SetPassiveGlazing(gauges, passiveGlass, 0.009f, 1, glassMode: 2));
-        if (fit is Fit.Ar234 or Fit.He111 or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax or Fit.Wellington or Fit.TanteJu or Fit.Ww1Scout
+        MeshInstance3D? ww1OpticalDisc = null;
+        ShaderMaterial? ww1OpticalMat = null;
+        if (fit == Fit.Ww1Scout)
+        {
+            // Spec 0188: Hollow WW1 optical tube reticle disc (Aldis / Oigee / Chretien),
+            // shown only when an optical tube sight is selected and hidden for iron sights.
+            SpitfireCockpit.SetGlass(reflector, 0.045f, true, 2, gyroPattern: false);
+            ww1OpticalDisc = reflector;
+            if (reflector.MaterialOverride is ShaderMaterial reflMat)
+            {
+                ww1OpticalMat = reflMat;
+                canopyGlassList.Add(reflMat);
+                weatherGlassList.Add(reflMat);
+            }
+
+            if (AircraftGunsightModel.TryResolve(aircraftId, null, out GunsightOption defSight))
+            {
+                reflector.Visible = defSight.UsesOpticalAperture;
+                ww1OpticalMat?.SetShaderParameter("ww1_tube_style", defSight.OpticalTubeStyle);
+            }
+            else
+            {
+                reflector.Visible = false;
+            }
+        }
+        else if (fit is Fit.Ar234 or Fit.He111 or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax or Fit.Wellington or Fit.TanteJu
             || aircraftId is "il4" or "po2" or "he177")
         {
             // Unarmed transport / heavy or glazed-nose bomber without forward fixed guns: keep eye-line reference quad hidden at runtime.
@@ -441,7 +486,9 @@ internal sealed class FighterCockpit
             BindOptionalControl("ElevatorTrimWheel"),
             BindOptionalControl("RudderTrimWheel"),
             BindOptionalControl("FlapLever"),
-            BindOptionalControl("GearLever"));
+            BindOptionalControl("GearLever"),
+            ww1OpticalDisc,
+            ww1OpticalMat);
     }
 
     /// <summary>Showcase-only physically-based cockpit finishes for P-51D-25 Mustang.

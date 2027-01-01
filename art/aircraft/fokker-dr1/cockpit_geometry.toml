@@ -19,13 +19,13 @@ whitelist = { "ReflectorPane*" = "WW1 scout with physical 3D ring-and-bead sight
 
 [skin]
 intrusion_objects = ["ExteriorStatic"]
-intrusion_box = { min_m = [-0.298, -0.940, -0.298], max_m = [0.298, -0.190, 0.785] }
+intrusion_box = { min_m = [-0.298, -0.940, -0.298], max_m = [0.298, -0.190, 0.703] }
 penetration_exceptions = { "ReflectorPane*" = "WW1 scout with physical 3D ring-and-bead sight: hidden eye-line reference quad", "CabinShadow*" = "non-visible shadow proxy" }
 
 [pilot]
 open_cockpit = true
 eye_m = [0.0, -0.730, 0.720]
-windscreen_bow_z_m = 0.785
+windscreen_bow_z_m = 0.702
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*CockpitPanelFace*"]
@@ -63,7 +63,7 @@ item = [
   { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.106, 0.025], y_mid = [-0.386, 0.030], z_mid = [0.291, 0.025], source = "Flight 1918" },
   { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [0.106, 0.025], y_mid = [-0.386, 0.030], z_mid = [0.291, 0.025], source = "Flight 1918" },
   { name = "main instrument panel", objects = ["Instrument panel face"], x_size = [0.546, 0.040], y_mid = [-0.340, 0.035], z_max = [0.540, 0.025], z_min = [0.250, 0.025], source = "Flight 1918" },
-  { name = "front center windscreen", objects = ["ArmourPane"], x_size = [0.236, 0.025], y_min = [-0.337, 0.030], y_max = [-0.242, 0.030], z_min = [0.562, 0.025], z_max = [0.785, 0.025], source = "Idflieg Dr.I 1917" },
+  { name = "front center windscreen", objects = ["ArmourPane"], x_size = [0.228, 0.025], y_min = [-0.454, 0.030], y_max = [-0.384, 0.030], z_min = [0.545, 0.025], z_max = [0.702, 0.025], source = "Idflieg Dr.I 1917" },
   { name = "spruce floorboards", objects = ["Spruce floor deck"], z_min = [-0.286, 0.040], source = "Idflieg Dr.I 1917" },
   { name = "pilot seat pan", objects = ["Seat pan"], y_mid = [-0.760, 0.050], z_min = [-0.162, 0.045], source = "Idflieg Dr.I 1917" },
   { name = "port throttle quadrant", objects = ["Port throttle quadrant assembly"], x_mid = [-0.245, 0.040], y_mid = [-0.530, 0.050], z_mid = [0.260, 0.040], source = "Flight 1918" },

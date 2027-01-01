@@ -54,7 +54,8 @@ public readonly record struct SinglePlayerLoadoutSummary(
     double TotalMassKg,
     int ExternalStoreCount,
     int InternalStoreCount,
-    ReleaseMode ReleaseMode);
+    ReleaseMode ReleaseMode,
+    bool ReplaceFixedWeapons = false);
 
 /// <summary>
 /// Pure (engine-free) formatting helpers for Single Player era badges, aircraft specs,
@@ -228,6 +229,11 @@ public static class SinglePlayerAircraftSummaryModel
             weaponAddsText = FormatFixedArmament(addWeapons);
         }
 
+        if (loadout.ReplaceFixedWeapons && loadout.ReplacedFixedMassKg > 0.0)
+        {
+            totalMass -= loadout.ReplacedFixedMassKg;
+        }
+
         return new SinglePlayerLoadoutSummary(
             HasLoadout: true,
             Name: loadout.Name,
@@ -236,7 +242,8 @@ public static class SinglePlayerAircraftSummaryModel
             TotalMassKg: totalMass,
             ExternalStoreCount: externalCount,
             InternalStoreCount: internalCount,
-            ReleaseMode: loadout.ReleaseMode);
+            ReleaseMode: loadout.ReleaseMode,
+            ReplaceFixedWeapons: loadout.ReplaceFixedWeapons);
     }
 
     public static string FormatFixedArmament(WeaponDefinition[]? weapons)

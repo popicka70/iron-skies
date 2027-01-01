@@ -64,7 +64,8 @@ public sealed class WeaponSystem
         ulong randomSeed,
         AmmunitionCatalogue? ammoCatalogue = null,
         double convergenceOverrideM = 0.0,
-        WeaponDefinition[]? extraWeapons = null)
+        WeaponDefinition[]? extraWeapons = null,
+        bool replaceFixedWeapons = false)
     {
         _initialSeed = randomSeed;
         for (int i = 0; i < InitialProjectilePoolCapacity; i++)
@@ -76,9 +77,12 @@ public sealed class WeaponSystem
             ? convergenceOverrideM
             : definition.ConvergenceDistanceM;
 
-        foreach (WeaponDefinition weapon in definition.Weapons)
+        if (!replaceFixedWeapons)
         {
-            AddSlot(definition.Id, weapon, ammoCatalogue, defaultConvergence);
+            foreach (WeaponDefinition weapon in definition.Weapons)
+            {
+                AddSlot(definition.Id, weapon, ammoCatalogue, defaultConvergence);
+            }
         }
 
         if (extraWeapons is { Length: > 0 })

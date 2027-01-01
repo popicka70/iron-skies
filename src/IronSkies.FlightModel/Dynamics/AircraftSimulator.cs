@@ -463,7 +463,9 @@ public sealed partial class AircraftSimulator
             }
         }
 
-        _weapons = new WeaponSystem(definition, randomSeed, ammoCatalogue, 0.0, extraWeapons);
+        _weapons = new WeaponSystem(
+            definition, randomSeed, ammoCatalogue, 0.0, extraWeapons,
+            replaceFixedWeapons: loadout?.ReplaceFixedWeapons ?? false);
         _stores = new StoreSystem(loadout, storeCatalogue)
         {
             ForestCanopyQuery = _forestCanopy,
