@@ -152,13 +152,21 @@ public sealed partial class FarTerrainLod : Node3D
         public required Vector2[]? GeographicUv { get; init; }
     }
 
+    private sealed class SeaVertexBufferSet
+    {
+        public required int VertexCount { get; init; }
+        public required Vector3[] Vertices { get; init; }
+        public required Vector2[] Uv { get; init; }
+    }
+
     private sealed class RingBuildResult
     {
         public required int RingIndex { get; init; }
         public required RingSignature Signature { get; init; }
         public required LandBufferSet Land { get; init; }
-        public Vector3[]? SeaVertices { get; init; }
-        public Vector2[]? SeaUv { get; init; }
+        public SeaVertexBufferSet? SeaVertexBuffers { get; init; }
+        public Vector3[]? SeaVertices => SeaVertexBuffers?.Vertices;
+        public Vector2[]? SeaUv => SeaVertexBuffers?.Uv;
         public int[]? SeaIndices { get; init; }
         public required int GlobeBytes { get; init; }
         public required int Vertices { get; init; }
@@ -197,6 +205,8 @@ public sealed partial class FarTerrainLod : Node3D
     private readonly ConcurrentQueue<Result> _results = new();
     private readonly RingCache?[] _ringCaches = new RingCache?[MaxRings];
     private readonly ConcurrentBag<LandBufferSet>[] _landBufferPools = new ConcurrentBag<LandBufferSet>[MaxRings];
+    private readonly ConcurrentBag<SeaVertexBufferSet>[] _seaVertexPools = new ConcurrentBag<SeaVertexBufferSet>[MaxRings];
+    private readonly ConcurrentBag<int[]>[] _seaIndexPools = new ConcurrentBag<int[]>[MaxRings];
     private readonly BuildScratch _workerScratch = new();
     private readonly BuildScratch _prewarmScratch = new();
     private readonly object _cacheGate = new();
@@ -266,7 +276,11 @@ public sealed partial class FarTerrainLod : Node3D
     public FarTerrainLod()
     {
         for (int k = 0; k < MaxRings; k++)
+        {
             _landBufferPools[k] = new ConcurrentBag<LandBufferSet>();
+            _seaVertexPools[k] = new ConcurrentBag<SeaVertexBufferSet>();
+            _seaIndexPools[k] = new ConcurrentBag<int[]>();
+        }
     }
 
     public static double ClampOuter(double meters) => Math.Clamp(
@@ -1131,8 +1145,9 @@ public sealed partial class FarTerrainLod : Node3D
         _ringTriangles[k] = ringRes.Triangles;
         _ringGlobeBytes[k] = ringRes.GlobeBytes;
 
-        // Return exact-sized land CPU arrays back to the ring's buffer pool.
+        // Return exact-sized land and sea CPU arrays back to the ring's buffer pools.
         _landBufferPools[k].Add(ringRes.Land);
+        ReturnSeaBuffers(k, ringRes.SeaVertexBuffers, ringRes.SeaIndices);
 
         RecomputeResidentTotals();
     }
@@ -1195,6 +1210,42 @@ public sealed partial class FarTerrainLod : Node3D
     {
         ringRes.Layout.ReturnPooled();
         _landBufferPools[ringRes.RingIndex].Add(ringRes.Land);
+        ReturnSeaBuffers(ringRes.RingIndex, ringRes.SeaVertexBuffers, ringRes.SeaIndices);
+    }
+
+    private SeaVertexBufferSet RentSeaVertexBuffers(int ringIndex, int vertexCount)
+    {
+        while (_seaVertexPools[ringIndex].TryTake(out SeaVertexBufferSet? buf))
+        {
+            if (buf.VertexCount == vertexCount)
+                return buf;
+        }
+
+        return new SeaVertexBufferSet
+        {
+            VertexCount = vertexCount,
+            Vertices = new Vector3[vertexCount],
+            Uv = new Vector2[vertexCount],
+        };
+    }
+
+    private int[] RentSeaIndices(int ringIndex, int indexCount)
+    {
+        while (_seaIndexPools[ringIndex].TryTake(out int[]? buf))
+        {
+            if (buf.Length == indexCount)
+                return buf;
+        }
+
+        return new int[indexCount];
+    }
+
+    private void ReturnSeaBuffers(int ringIndex, SeaVertexBufferSet? verts, int[]? indices)
+    {
+        if (verts is not null && _seaVertexPools[ringIndex].Count < 4)
+            _seaVertexPools[ringIndex].Add(verts);
+        if (indices is not null && _seaIndexPools[ringIndex].Count < 8)
+            _seaIndexPools[ringIndex].Add(indices);
     }
 
     internal bool ReportGlobeOverlap(Func<double, double, float?> nearHeight)
@@ -1566,6 +1617,7 @@ public sealed partial class FarTerrainLod : Node3D
             int globeBytes = 0;
             double anchorEast = ring.CenterEast;
             double anchorNorth = ring.CenterNorth;
+            SeaVertexBufferSet? seaVertexBuffers = null;
             Vector3[]? seaVertices = null;
             Vector2[]? seaUv = null;
             int[]? seaIndices = null;
@@ -1685,9 +1737,11 @@ public sealed partial class FarTerrainLod : Node3D
                 if (scratch.SeaIndices.Count > 0)
                 {
                     int totalSeaVerts = seaInnerCount + nonSkirtCount;
-                    seaVertices = new Vector3[totalSeaVerts];
-                    seaUv = new Vector2[totalSeaVerts];
-                    seaIndices = scratch.SeaIndices.ToArray();
+                    seaVertexBuffers = RentSeaVertexBuffers(ringIndex, totalSeaVerts);
+                    seaVertices = seaVertexBuffers.Vertices;
+                    seaUv = seaVertexBuffers.Uv;
+                    seaIndices = RentSeaIndices(ringIndex, scratch.SeaIndices.Count);
+                    scratch.SeaIndices.CopyTo(seaIndices);
 
                     if (seaInnerCount > 0)
                     {
@@ -1746,8 +1800,7 @@ public sealed partial class FarTerrainLod : Node3D
                 RingIndex = ringIndex,
                 Signature = data.Signature,
                 Land = landBuf,
-                SeaVertices = seaVertices,
-                SeaUv = seaUv,
+                SeaVertexBuffers = seaVertexBuffers,
                 SeaIndices = seaIndices,
                 GlobeBytes = globeBytes,
                 Vertices = vertexCount,

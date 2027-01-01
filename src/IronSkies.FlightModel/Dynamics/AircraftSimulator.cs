@@ -78,8 +78,12 @@ public sealed partial class AircraftSimulator
     private readonly double[] _gearLegPeakLoadN;
     private readonly bool[] _propStruck;
     private readonly AirframeContactModel _contactModel;
+    private readonly double _maxGearReachMeters;
     private readonly bool _hasRetractableGear;
     private readonly bool _hasFixedGear;
+    private bool _hasStepAgl;
+    private Vec3 _stepAglPosition;
+    private double _stepAglValue;
     private bool _wasOnGround;
     private bool _wasOnGear;
     private bool _hasBeenOnGround;
@@ -495,9 +499,16 @@ public sealed partial class AircraftSimulator
         _contactModel = AirframeContactModel.FromDefinition(definition);
         bool hasRetractable = false;
         bool hasFixed = false;
+        double maxGearReach = _contactModel.BoundingRadiusMeters;
         for (int i = 0; i < definition.GearLegs.Length; i++)
         {
-            if (definition.GearLegs[i].Retractable)
+            GearLeg leg = definition.GearLegs[i];
+            double legReach = leg.ContactBody.Length + (1.0 + BumpStopTravelFraction) * leg.MaxCompressionMeters;
+            if (legReach > maxGearReach)
+            {
+                maxGearReach = legReach;
+            }
+            if (leg.Retractable)
             {
                 hasRetractable = true;
             }
@@ -506,6 +517,7 @@ public sealed partial class AircraftSimulator
                 hasFixed = true;
             }
         }
+        _maxGearReachMeters = maxGearReach;
         _hasRetractableGear = hasRetractable;
         _hasFixedGear = hasFixed;
         _turbulence = new DrydenTurbulence(randomSeed);
@@ -524,6 +536,7 @@ public sealed partial class AircraftSimulator
         State.Position = _lastStepPosition = position;
         State.VelocityEnu = velocity;
         State.Orientation = _lastStepOrientation = orientation;
+        _hasStepAgl = false;
     }
 
     public void Step(Controls rawControls, double dt) => Step(rawControls, dt, null);
@@ -536,6 +549,7 @@ public sealed partial class AircraftSimulator
             throw new ArgumentOutOfRangeException(nameof(dt), "Timestep must be positive.");
         }
 
+        _hasStepAgl = false;
         Controls c = rawControls.Clamped();
         _simTime += dt;
         if (Destroyed)

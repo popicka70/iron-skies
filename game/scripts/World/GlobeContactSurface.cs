@@ -14,10 +14,21 @@ internal sealed class GlobeContactSurface(double easting, double northing, IGrou
     // cost half a megabyte for each.
     private const int CacheSide = 16;
     private const double MaxGeoidUndulationMarginMeters = 120.0;
+    private const double AirborneSingleSampleMarginMeters = 80.0;
     private readonly Slot[] _slots = new Slot[CacheSide * CacheSide];
+    private readonly NodeSlot[] _nodeSlots = new NodeSlot[CacheSide * CacheSide];
     private readonly IAltitudeAwareGroundSurface? _altitudeAware = ground as IAltitudeAwareGroundSurface;
     private readonly IGeodeticHeightBounds? _geodeticBounds = ground as IGeodeticHeightBounds;
     private readonly bool _isFlatGround = ReferenceEquals(ground, FlatGround.Instance) || ground is FlatGround;
+
+    private struct NodeSlot
+    {
+        internal int East, North;
+        internal bool HasHeight;
+        internal bool HasPoint;
+        internal Vec3 Point;
+        internal double Height;
+    }
 
     internal double ComputeLocalEllipsoidalUpperBound(Geodetic anchor, out double safeRadiusMeters)
     {
@@ -57,6 +68,39 @@ internal sealed class GlobeContactSurface(double easting, double northing, IGrou
         }
     }
 
+    private double NodeHeight(int east, int north)
+    {
+        ref NodeSlot slot = ref _nodeSlots[(north & (CacheSide - 1)) * CacheSide + (east & (CacheSide - 1))];
+        if (!slot.HasHeight || slot.East != east || slot.North != north)
+        {
+            slot.Height = ground.HeightAt(east, north);
+            slot.East = east;
+            slot.North = north;
+            slot.HasHeight = true;
+            slot.HasPoint = false;
+        }
+        return slot.Height;
+    }
+
+    private Vec3 Node(int east, int north)
+    {
+        ref NodeSlot slot = ref _nodeSlots[(north & (CacheSide - 1)) * CacheSide + (east & (CacheSide - 1))];
+        if (!slot.HasHeight || slot.East != east || slot.North != north)
+        {
+            slot.Height = ground.HeightAt(east, north);
+            slot.East = east;
+            slot.North = north;
+            slot.HasHeight = true;
+            slot.HasPoint = false;
+        }
+        if (!slot.HasPoint)
+        {
+            slot.Point = ToEcef(datum.ToEllipsoidal(Unproject(easting + east, northing + north, slot.Height)));
+            slot.HasPoint = true;
+        }
+        return slot.Point;
+    }
+
     internal GroundContact AtGrid(double east, double north)
     {
         int x = (int)DeterministicMath.Floor(east), y = (int)DeterministicMath.Floor(north);
@@ -73,21 +117,49 @@ internal sealed class GlobeContactSurface(double easting, double northing, IGrou
     {
         Geodetic geo = FromEcef(wheel);
         Utm p = Project(geo);
-        double east = p.East - easting;
-        double north = p.North - northing;
+        return AtPrecomputed(geo, p.East - easting, p.North - northing, datum.OrthometricHeight(geo), out _);
+    }
+
+    internal GroundContact AtPrecomputed(
+        Geodetic geo, double east, double north, double altMsl, out double clearanceMeters)
+    {
         if (_altitudeAware is not null)
         {
-            double altMsl = datum.OrthometricHeight(geo);
             if (_altitudeAware.TryGetCoarseHeightIfAboveThreshold(east, north, altMsl, out double coarseHeight))
             {
-                Vec3 point = ToEcef(datum.ToEllipsoidal(Unproject(p.East, p.North, coarseHeight)));
+                clearanceMeters = altMsl - coarseHeight;
+                Vec3 point = ToEcef(datum.ToEllipsoidal(geo with { Height = coarseHeight }));
                 var (sLat, cLat) = SinCos(geo.Latitude);
                 var (sLon, cLon) = SinCos(geo.Longitude);
                 return new GroundContact(point, new Vec3(cLat * cLon, cLat * sLon, sLat));
             }
         }
 
-        return AtGrid(east, north);
+        // Reuse the corner height cache so airborne points safely above ground (> 80 m AGL, above
+        // canopy/gear/ground-effect reach) skip Unproject, ToEcef corners, and 4-corner patch builds.
+        int x = (int)DeterministicMath.Floor(east), y = (int)DeterministicMath.Floor(north);
+        ref Slot patchSlot = ref _slots[(y & (CacheSide - 1)) * CacheSide + (x & (CacheSide - 1))];
+        if (patchSlot.Filled && patchSlot.East == x && patchSlot.North == y)
+        {
+            double hCached = NodeHeight(x, y);
+            clearanceMeters = altMsl - hCached;
+            return patchSlot.Patch.At(east - x, north - y);
+        }
+
+        double hSw = NodeHeight(x, y);
+        clearanceMeters = altMsl - hSw;
+        if (double.IsFinite(altMsl) && double.IsFinite(hSw) && clearanceMeters > AirborneSingleSampleMarginMeters)
+        {
+            var (sLat, cLat) = SinCos(geo.Latitude);
+            var (sLon, cLon) = SinCos(geo.Longitude);
+            Vec3 normal = new(cLat * cLon, cLat * sLon, sLat);
+            Vec3 approxPoint = ToEcef(datum.ToEllipsoidal(geo with { Height = hSw }));
+            return new GroundContact(approxPoint, normal);
+        }
+
+        patchSlot.Patch = new Patch(Node(x, y), Node(x + 1, y), Node(x, y + 1), Node(x + 1, y + 1));
+        (patchSlot.East, patchSlot.North, patchSlot.Filled) = (x, y, true);
+        return patchSlot.Patch.At(east - x, north - y);
     }
 
     /// <summary>
@@ -123,7 +195,4 @@ internal sealed class GlobeContactSurface(double easting, double northing, IGrou
         east = p.East - easting;
         north = p.North - northing;
     }
-
-    private Vec3 Node(int east, int north) => ToEcef(datum.ToEllipsoidal(
-        Unproject(easting + east, northing + north, ground.HeightAt(east, north))));
 }
