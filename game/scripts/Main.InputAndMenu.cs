@@ -114,6 +114,7 @@ public partial class Main : Node3D
         {
             _cameraMode = CameraMode.Flyby;
             _flybyState.Reset();
+            _hasCinemaSmoothedUp = false;
             _hasLastFlybyPose = false;
             _flybyManualPositioned = false;
             _flybyYawRad = 0.0f;
@@ -135,6 +136,7 @@ public partial class Main : Node3D
                 _cameraMode = CameraMode.Track;
                 _trackState.Reset();
                 ResetTrackCinemaTargetHysteresis();
+                _hasCinemaSmoothedUp = false;
             }
         }
         _prevCamF4Key = camF4Key;

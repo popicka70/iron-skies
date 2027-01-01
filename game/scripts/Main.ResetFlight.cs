@@ -774,6 +774,7 @@ public partial class Main : Node3D
         _audioFlybyCamEnu = null;
         _hasPrevListenerPos = false;
         _flybyState.Reset();
+        _hasCinemaSmoothedUp = false;
         _hasLastFlybyPose = false;
         _flybyManualPositioned = false;
         _flybyYawRad = 0.0f;
@@ -782,6 +783,7 @@ public partial class Main : Node3D
         _flybyFovOffsetDeg = 0.0f;
         _trackState.Reset();
         ResetTrackCinemaTargetHysteresis();
+        _hasCinemaSmoothedUp = false;
         _camFixedAnchorInitialized = false;
         _camFixedSpawnRight = Vec3.UnitX;
         _camFixedSpawnFwd = Vec3.UnitY;
