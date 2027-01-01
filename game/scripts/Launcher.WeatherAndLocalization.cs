@@ -327,6 +327,12 @@ public sealed partial class Launcher : Control
     private static string LocalizedDisabledReason(
         StartLocationEntry entry, StartLocationAvailability availability)
     {
+        if (string.Equals(entry.LayerId, TheatreCatalog.SolomonsId, StringComparison.OrdinalIgnoreCase)
+            && !TheatreCatalog.IsInstalled(TheatreCatalog.SolomonsId))
+        {
+            return TheatreCatalog.FormatMissingPackMessage(TheatreCatalog.SolomonsId);
+        }
+
         if (!TheatreCatalog.IsInstalled(StartLocationCatalog.EuropeLayerId))
         {
             return LocalizationService.Tr("single.disabled.europe_not_installed");

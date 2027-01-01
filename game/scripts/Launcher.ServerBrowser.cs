@@ -650,13 +650,13 @@ public sealed partial class Launcher : Control
 
         if (mode == ServerModeResult.Globe && !TheatreCatalog.IsGeodeticInstalled())
         {
-            ShowJoinStatus(LocalizationService.Tr("single.disabled.globe_not_installed"));
+            ShowJoinStatus(TheatreCatalog.FormatMissingPackMessage(TheatreCatalog.EuropeId));
             return;
         }
 
         if (mode == ServerModeResult.GlobeSolomons && !TheatreCatalog.IsInstalled(TheatreCatalog.SolomonsId))
         {
-            ShowJoinStatus(LocalizationService.Tr("single.disabled.globe_not_installed"));
+            ShowJoinStatus(TheatreCatalog.FormatMissingPackMessage(TheatreCatalog.SolomonsId));
             return;
         }
 

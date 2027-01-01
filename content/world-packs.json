@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "generated": "2026-12-19T22:16:39Z",
+  "generated": "2027-01-01T16:23:17Z",
   "engine": "4.7.2",
   "pckFormat": 4,
   "release": {
     "repo": "popicka70/iron-skies",
-    "tag": "world-pck-2026.12.19"
+    "tag": "world-pck-2027.01.01"
   },
   "profiles": {
     "full": {
-      "description": "Full Europe & North Africa desktop client (all sim + visual packs)",
+      "description": "Full Europe, North Africa & Solomon Islands desktop client (all sim + visual packs)",
       "roles": [
         "sim",
         "visual"
@@ -280,6 +280,22 @@
       "url": "https://github.com/popicka70/iron-skies/releases/download/world-pck-2026.12.19/world-water-03.pck.gz"
     },
     {
+      "id": "world-solomons-heights",
+      "group": "solomons-heights",
+      "role": "sim",
+      "description": "WGS84 --globe geodetic elevation tiles (Solomon Islands 1942)",
+      "pckFile": "world-solomons-heights.pck",
+      "pckBytes": 6700195,
+      "pckSha256": "23822982989a30f10abfb381a64ca8f2eb8bea43d0c11c4f693d411cce7b0d11",
+      "asset": "world-solomons-heights.pck",
+      "compression": "none",
+      "downloadBytes": 6700195,
+      "downloadSha256": "23822982989a30f10abfb381a64ca8f2eb8bea43d0c11c4f693d411cce7b0d11",
+      "files": 191,
+      "tag": "world-pck-2027.01.01",
+      "url": "https://github.com/popicka70/iron-skies/releases/download/world-pck-2027.01.01/world-solomons-heights.pck"
+    },
+    {
       "id": "world-continental-ortho",
       "group": "continental-ortho",
       "role": "visual",
@@ -454,6 +470,22 @@
       "files": 4925,
       "tag": "world-pck-2026.12.19",
       "url": "https://github.com/popicka70/iron-skies/releases/download/world-pck-2026.12.19/world-baked-lod-02.pck"
+    },
+    {
+      "id": "world-solomons-visual",
+      "group": "solomons-visual",
+      "role": "visual",
+      "description": "Solomon Islands 1942 geodetic imagery, detail imagery & tropical forests",
+      "pckFile": "world-solomons-visual.pck",
+      "pckBytes": 83870913,
+      "pckSha256": "5d8ada37896f26ab693bb83232cb95ef5eb96e05d452c5252a2428965d0816d8",
+      "asset": "world-solomons-visual.pck",
+      "compression": "none",
+      "downloadBytes": 83870913,
+      "downloadSha256": "5d8ada37896f26ab693bb83232cb95ef5eb96e05d452c5252a2428965d0816d8",
+      "files": 547,
+      "tag": "world-pck-2027.01.01",
+      "url": "https://github.com/popicka70/iron-skies/releases/download/world-pck-2027.01.01/world-solomons-visual.pck"
     }
   ]
 }

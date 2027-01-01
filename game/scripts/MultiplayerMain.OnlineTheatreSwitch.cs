@@ -275,7 +275,7 @@ public sealed partial class MultiplayerMain : Node3D
         {
             GD.PushError($"[online-client] Cannot switch to theatre '{requestedTheatre}': geodetic pack not installed.");
             _client?.Disconnect();
-            OnAuthenticationFailed(LocalizationService.Tr("single.disabled.globe_not_installed"));
+            OnAuthenticationFailed(TheatreCatalog.FormatMissingPackMessage(requestedTheatre));
             return false;
         }
 
