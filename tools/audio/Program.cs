@@ -422,7 +422,7 @@ void RenderSfxAudit(string outputDir)
         Console.WriteLine($"  weapons-ladder-{suffix}.wav");
     }
 
-    // 2. Current airframe damage hits ("ding") & AAA shrapnel pings
+    // 2. Typed physical airframe damage showcase (all 9 DamageImpactKind voices + flak airburst + shrapnel)
     {
         var ss = new SpitfireSoundscapeSynth(
             data,
@@ -439,22 +439,41 @@ void RenderSfxAudit(string outputDir)
             for (int i = 0; i < block; i++) ss.Next(out _, out _);
         }
 
-        int totalFrames = rate * 4;
-        using var wav = new WaveFile(Path.Combine(outputDir, "damage-current-ding.wav"), totalFrames);
-        int hitStage = 0;
+        var kinds = new (double TimeSec, SpitfireAudioMath.DamageImpactKind Kind, double BodyY, double Strength, string Label)[]
+        {
+            (0.25, SpitfireAudioMath.DamageImpactKind.LightBulletHit, -0.5, 1.0, "light-7.7mm"),
+            (0.55, SpitfireAudioMath.DamageImpactKind.LightBulletHit, +0.4, 0.9, "light-7.7mm-2"),
+            (1.15, SpitfireAudioMath.DamageImpactKind.HeavyBulletHit, -0.4, 1.0, "heavy-12.7mm"),
+            (1.55, SpitfireAudioMath.DamageImpactKind.HeavyBulletHit, +0.5, 1.0, "heavy-12.7mm-2"),
+            (2.25, SpitfireAudioMath.DamageImpactKind.CannonShellHit, -0.3, 1.1, "cannon-20-30mm"),
+            (3.25, SpitfireAudioMath.DamageImpactKind.ExplosionBlast, 0.0, 1.15, "explosion-blast"),
+            (4.35, SpitfireAudioMath.DamageImpactKind.FlakShrapnel, +0.3, 1.05, "flak-shrapnel"),
+            (5.35, SpitfireAudioMath.DamageImpactKind.GroundCrunch, 0.0, 1.1, "ground-crunch"),
+            (6.45, SpitfireAudioMath.DamageImpactKind.WaterSmash, 0.0, 1.1, "water-smash"),
+            (7.55, SpitfireAudioMath.DamageImpactKind.FuelUllageBlast, 0.0, 1.15, "fuel-ullage"),
+            (8.65, SpitfireAudioMath.DamageImpactKind.AmmoCookOffPop, -0.2, 1.0, "ammo-cookoff"),
+        };
+
+        int totalFrames = rate * 12;
+        using var wav = new WaveFile(Path.Combine(outputDir, "damage-typed-all9.wav"), totalFrames);
+        int nextIdx = 0;
+        bool flakComboFired = false;
         for (int offset = 0; offset < totalFrames; offset += block)
         {
             double t = offset / (double)rate;
             ss.SetState(silentCockpit, dt);
-            if (hitStage == 0 && t >= 0.30) { ss.TriggerAirframeHit(-0.4, 1.0); hitStage++; }
-            if (hitStage == 1 && t >= 0.85) { ss.TriggerAirframeHit(0.5, 1.0); hitStage++; }
-            if (hitStage == 2 && t >= 1.40) { ss.TriggerAirframeHit(0.0, 0.85); hitStage++; }
-            if (hitStage == 3 && t >= 2.20)
+            while (nextIdx < kinds.Length && t >= kinds[nextIdx].TimeSec)
             {
+                var k = kinds[nextIdx++];
+                ss.TriggerDamageImpact(k.Kind, k.BodyY, k.Strength);
+            }
+            // At 9.80 s: realistic 88 mm flak burst + dry shrapnel + cabin blast shock (ZERO ding!)
+            if (!flakComboFired && t >= 9.80)
+            {
+                flakComboFired = true;
                 aaa.TriggerAirburst(new Vec3(18.0, 0.0, 8.0), Vec3.UnitX, 88.0);
                 aaa.TriggerShrapnelPing(4, 0.35, 0.3);
-                ss.TriggerAirframeHit(0.0, 0.85);
-                hitStage++;
+                ss.TriggerDamageImpact(SpitfireAudioMath.DamageImpactKind.ExplosionBlast, 0.25, 1.0);
             }
             int n = Math.Min(block, totalFrames - offset);
             for (int i = 0; i < n; i++)
@@ -464,7 +483,7 @@ void RenderSfxAudit(string outputDir)
                 wav.Frame(Math.Clamp(l + al, -1f, 1f), Math.Clamp(r + ar, -1f, 1f));
             }
         }
-        Console.WriteLine("  damage-current-ding.wav");
+        Console.WriteLine("  damage-typed-all9.wav");
     }
 }
 

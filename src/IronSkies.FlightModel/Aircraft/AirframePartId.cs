@@ -140,6 +140,9 @@ public enum AirframeDamageEventFlags : uint
     AmmoCookOff = 1u << 16,
     PilotWounded = 1u << 17,
     PilotKilled = 1u << 18,
+    BlastShockHit = 1u << 19,
+    GroundImpactHit = 1u << 20,
+    WaterImpactHit = 1u << 21,
 }
 
 /// <summary>

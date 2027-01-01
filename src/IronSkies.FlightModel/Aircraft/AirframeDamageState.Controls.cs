@@ -28,6 +28,8 @@ public sealed partial class AirframeDamageState
     private byte _engineControlsStuckMask;
     private AirframeDamageEventFlags _events;
     private AirframeDamageEventFlags _pendingAudioEvents;
+    private double _lastBlastBodyY;
+    private double _lastBlastStrength;
     private StructuralArchetype _structuralArchetype = StructuralArchetype.SingleSparMetal;
     private bool _davisWingOverride;
     private ControlLinkageKind _linkageKind = ControlLinkageKind.Cable;
@@ -59,6 +61,20 @@ public sealed partial class AirframeDamageState
             _events |= flags;
             _pendingAudioEvents |= flags;
         }
+    }
+
+    /// <summary>Latest blast origin lateral body offset (m, +Y right) for directional audio (Spec 0186).</summary>
+    public double LastBlastBodyY => _lastBlastBodyY;
+
+    /// <summary>Latest normalized blast impact strength [0.25..1.5] for audio (Spec 0186).</summary>
+    public double LastBlastStrength => _lastBlastStrength;
+
+    /// <summary>Records blast shock audio metadata and raises <see cref="AirframeDamageEventFlags.BlastShockHit"/> (0 B alloc).</summary>
+    public void RecordBlastAudioImpact(double blastBodyY, double strength)
+    {
+        _lastBlastBodyY = double.IsFinite(blastBodyY) ? blastBodyY : 0.0;
+        _lastBlastStrength = double.IsFinite(strength) ? DeterministicMath.Clamp(strength, 0.25, 1.5) : 0.85;
+        RaiseEvent(AirframeDamageEventFlags.BlastShockHit);
     }
 
     /// <summary>Returns and clears audio-only event cues without disturbing latched <see cref="Events"/> (Spec 0160).</summary>
@@ -115,6 +131,8 @@ public sealed partial class AirframeDamageState
         _engineControlsStuckMask = 0;
         _events = AirframeDamageEventFlags.None;
         _pendingAudioEvents = AirframeDamageEventFlags.None;
+        _lastBlastBodyY = 0.0;
+        _lastBlastStrength = 0.0;
     }
 
     /// <summary>Configures structural archetype, Davis override, linkage kind, and initial cable redundancy.</summary>

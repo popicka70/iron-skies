@@ -105,7 +105,6 @@ internal sealed partial class SpitfireSoundscapeSynth
 {
     public const int Rate = SpitfireAudioMath.SampleRate;
     public const int MaxGunVoices = 16;
-    public const int MaxImpactVoices = 8;
     public const int MaxMechImpulses = 8;
     public const int MaxRemoteVoices = 4;
 
@@ -121,15 +120,6 @@ internal sealed partial class SpitfireSoundscapeSynth
         public double ThumpEnv, ThumpDecay, CrackEnv, CrackDecay, CrackCut;
         public double CaseEnv, CaseDecay, CaseStep1, CaseStep2;
         public double PanL, PanR, ThumpPhase, CrackLp, CrackHp, CasePhase1, CasePhase2;
-        public uint Rng;
-    }
-
-    private struct ImpactVoice
-    {
-        public bool Active;
-        public int SamplesLeft, AgeSamples;
-        public double PanL, PanR, Strength;
-        public double P1, P2, P3, P4, F1, F2, F3, F4, E1, E2, E3, E4, D1, D2, D3, D4;
         public uint Rng;
     }
 
@@ -159,11 +149,9 @@ internal sealed partial class SpitfireSoundscapeSynth
     private bool _engineTrackerInit;
 
     private readonly GunVoice[] _guns = new GunVoice[MaxGunVoices];
-    private readonly ImpactVoice[] _impacts = new ImpactVoice[MaxImpactVoices];
     private readonly MechImpulse[] _mechImpulses = new MechImpulse[MaxMechImpulses];
     private readonly RemoteVoice[] _remotes = new RemoteVoice[MaxRemoteVoices];
     private int _gunCursor;
-    private int _impactCursor;
     private int _mechCursor;
 
     // Sequence states (presentation-only Merlin 66 electric start / shutdown).
@@ -415,38 +403,6 @@ internal sealed partial class SpitfireSoundscapeSynth
                 ? 0.28
                 : 0.14;
         _recoilRattleEnv = Math.Min(1.0, _recoilRattleEnv + recoilBoost);
-    }
-
-    /// <summary>Triggers a metallic airframe impact clang at lateral body offset <paramref name="bodyY"/>.</summary>
-    public void TriggerAirframeHit(double bodyY, double strength = 1.0)
-    {
-        ref ImpactVoice v = ref _impacts[_impactCursor];
-        _impactCursor = (_impactCursor + 1) % MaxImpactVoices;
-        uint seed = NextUInt(ref _rng);
-        double pan = Math.Clamp(bodyY / 2.2, -0.85, 0.85);
-        var stereo = SpitfireAudioMath.ConstantPowerPan(pan);
-        double spread = 0.92 + (seed & 0xFF) / 255.0 * 0.18;
-        v.Active = true;
-        v.SamplesLeft = (int)(0.22 * Rate);
-        v.AgeSamples = 0;
-        v.PanL = stereo.Left;
-        v.PanR = stereo.Right;
-        v.Strength = Math.Clamp(strength, 0.35, 1.5) * 0.62;
-        v.P1 = v.P2 = v.P3 = v.P4 = 0.0;
-        v.F1 = 385.0 * spread * InvRate;
-        v.F2 = 880.0 * spread * InvRate;
-        v.F3 = 1710.0 * spread * InvRate;
-        v.F4 = 3140.0 * spread * InvRate;
-        v.E1 = 0.36;
-        v.E2 = 0.30;
-        v.E3 = 0.22;
-        v.E4 = 0.16;
-        v.D1 = Math.Exp(-InvRate / 0.055);
-        v.D2 = Math.Exp(-InvRate / 0.040);
-        v.D3 = Math.Exp(-InvRate / 0.025);
-        v.D4 = Math.Exp(-InvRate / 0.014);
-        v.Rng = seed | 1u;
-        _recoilRattleEnv = Math.Min(1.0, _recoilRattleEnv + 0.45);
     }
 
     /// <summary>Updates one nearby AI/remote aircraft slot [0..MaxRemoteVoices-1] (zero allocations).</summary>
@@ -1518,24 +1474,7 @@ internal sealed partial class SpitfireSoundscapeSynth
             airR += sig * m.PanR;
         }
 
-        for (int i = 0; i < MaxImpactVoices; i++)
-        {
-            ref ImpactVoice v = ref _impacts[i];
-            if (!v.Active) continue;
-            if (--v.SamplesLeft <= 0) { v.Active = false; continue; }
-            v.P1 = Wrap(v.P1 + v.F1);
-            v.P2 = Wrap(v.P2 + v.F2);
-            v.P3 = Wrap(v.P3 + v.F3);
-            v.P4 = Wrap(v.P4 + v.F4);
-            double iNoise = NextNoise(ref v.Rng);
-            int age = v.AgeSamples++;
-            double puncture = age < 220 ? iNoise * (1.0 - age * (1.0 / 220.0)) * 0.65 : 0.0;
-            double clang = Sin(v.P1) * v.E1 + Sin(v.P2) * v.E2 + Sin(v.P3) * v.E3 + Sin(v.P4) * v.E4;
-            v.E1 *= v.D1; v.E2 *= v.D2; v.E3 *= v.D3; v.E4 *= v.D4;
-            double sig = (puncture + clang) * v.Strength;
-            airL += sig * v.PanL;
-            airR += sig * v.PanR;
-        }
+        RenderDamageImpacts(ref airL, ref airR);
 
         if (_glycolGain > 1e-4)
         {
