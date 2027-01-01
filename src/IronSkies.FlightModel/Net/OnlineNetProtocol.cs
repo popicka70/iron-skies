@@ -38,11 +38,22 @@ public sealed record OnlineBriefingPacket(
     OnlineMissionProfile MissionProfile = OnlineMissionProfile.TheatreOps,
     string CoopPlayerCoalition = "",
     SpawnKind PreferredDefaultSpawn = SpawnKind.RunwayThreshold,
-    OnlineMissionPace? MissionPace = null)
+    OnlineMissionPace? MissionPace = null,
+    string TheatreId = "",
+    bool AutoRespawn = false,
+    double AutoRespawnDelaySeconds = 0.0,
+    bool MissionAssignedAircraft = false,
+    bool AutoDeployOnJoin = false,
+    string AssignedAircraftId = "",
+    OnlineAaaIntensity AaaIntensity = OnlineAaaIntensity.Moderate)
 {
     /// <summary>Effective player-facing mission pacing tier (explicit or derived from profile &amp; duration).</summary>
     public OnlineMissionPace EffectiveMissionPace =>
         MissionPace ?? OnlineMissionModeHelpers.DefaultPaceFor(MissionProfile, DurationSeconds);
+
+    /// <summary>Effective globe theatre ID (<c>"europe-1944"</c> when omitted by legacy v1/v2 packets).</summary>
+    public string EffectiveTheatreId =>
+        string.IsNullOrWhiteSpace(TheatreId) ? "europe-1944" : TheatreId;
 }
 
 /// <summary>Frontline sector entry inside <see cref="OnlineFrontlinePacket"/>.</summary>
@@ -140,6 +151,7 @@ public static class OnlineNetProtocol
     private const byte BriefingExtMagic0 = 0xB4;
     private const byte BriefingExtMagic1 = 0x01;
     private const byte BriefingExtMagic1V2 = 0x02;
+    private const byte BriefingExtMagic1V3 = 0x03;
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     public static bool IsOnlineOpsPacket(byte packetType) =>
@@ -226,16 +238,48 @@ public static class OnlineNetProtocol
         }
 
         if ((byte)packet.PlayMode > (byte)OnlinePlayMode.Coop
-            || (byte)packet.MissionProfile > (byte)OnlineMissionProfile.BomberSwarmDefense
+            || (byte)packet.MissionProfile > (byte)OnlineMissionProfile.BlitzWaveDefense
             || (byte)packet.PreferredDefaultSpawn > (byte)SpawnKind.AirSpawnGate
-            || (packet.MissionPace is OnlineMissionPace pVal && (byte)pVal > (byte)OnlineMissionPace.LongTerm))
-            throw new ArgumentOutOfRangeException(nameof(packet), "Invalid briefing playMode, missionProfile, missionPace, or preferredDefaultSpawn.");
+            || (byte)packet.AaaIntensity > (byte)OnlineAaaIntensity.Heavy
+            || !double.IsFinite(packet.AutoRespawnDelaySeconds) || packet.AutoRespawnDelaySeconds < 0.0 || packet.AutoRespawnDelaySeconds > 60.0
+            || (packet.MissionPace is OnlineMissionPace pVal && (byte)pVal > (byte)OnlineMissionPace.Blitz))
+            throw new ArgumentOutOfRangeException(nameof(packet), "Invalid briefing playMode, missionProfile, missionPace, aaaIntensity, or preferredDefaultSpawn.");
 
         string coopCol = packet.CoopPlayerCoalition ?? string.Empty;
+        string theatreId = packet.TheatreId ?? string.Empty;
+        string assignedAc = packet.AssignedAircraftId ?? string.Empty;
         OnlineMissionPace defaultPace = OnlineMissionModeHelpers.DefaultPaceFor(packet.MissionProfile, packet.DurationSeconds);
         OnlineMissionPace effectivePace = packet.EffectiveMissionPace;
         bool hasPaceOverride = effectivePace != defaultPace;
-        if (packet.PlayMode != OnlinePlayMode.Competitive
+        bool needsV3 = theatreId.Length > 0
+            || packet.AutoRespawn
+            || packet.AutoRespawnDelaySeconds > 0.0
+            || packet.MissionAssignedAircraft
+            || packet.AutoDeployOnJoin
+            || assignedAc.Length > 0
+            || packet.AaaIntensity != OnlineAaaIntensity.Moderate
+            || packet.MissionProfile == OnlineMissionProfile.BlitzWaveDefense
+            || effectivePace == OnlineMissionPace.Blitz;
+        if (needsV3)
+        {
+            buf.Add(BriefingExtMagic0);
+            buf.Add(BriefingExtMagic1V3);
+            buf.Add((byte)packet.PlayMode);
+            buf.Add((byte)packet.MissionProfile);
+            buf.Add((byte)packet.PreferredDefaultSpawn);
+            buf.Add((byte)effectivePace);
+            WriteString(buf, coopCol, MaxCoalitionIdUtf8Bytes, nameof(packet));
+            WriteString(buf, theatreId, MaxIdUtf8Bytes, nameof(packet));
+            byte blitzFlags = (byte)(
+                (packet.AutoRespawn ? 1 : 0)
+                | (packet.MissionAssignedAircraft ? 2 : 0)
+                | (packet.AutoDeployOnJoin ? 4 : 0));
+            buf.Add(blitzFlags);
+            buf.Add((byte)packet.AaaIntensity);
+            WriteDouble(buf, packet.AutoRespawnDelaySeconds);
+            WriteString(buf, assignedAc, MaxIdUtf8Bytes, nameof(packet));
+        }
+        else if (packet.PlayMode != OnlinePlayMode.Competitive
             || packet.MissionProfile != OnlineMissionProfile.TheatreOps
             || coopCol.Length > 0
             || packet.PreferredDefaultSpawn != SpawnKind.RunwayThreshold
@@ -346,26 +390,46 @@ public static class OnlineNetProtocol
         SpawnKind preferredDefaultSpawn = SpawnKind.RunwayThreshold;
         string coopPlayerCoalition = string.Empty;
         OnlineMissionPace? missionPace = null;
+        string theatreId = string.Empty;
+        bool autoRespawn = false;
+        double autoRespawnDelaySeconds = 0.0;
+        bool missionAssignedAircraft = false;
+        bool autoDeployOnJoin = false;
+        string assignedAircraftId = string.Empty;
+        OnlineAaaIntensity aaaIntensity = OnlineAaaIntensity.Moderate;
         if (off < data.Length)
         {
             if (data.Length - off < 7 || data[off] != BriefingExtMagic0)
                 return false;
             byte extVer = data[off + 1];
-            if (extVer != BriefingExtMagic1 && extVer != BriefingExtMagic1V2)
+            if (extVer != BriefingExtMagic1 && extVer != BriefingExtMagic1V2 && extVer != BriefingExtMagic1V3)
                 return false;
             off += 2;
             if (!TryReadByte(data, ref off, out byte pmByte) || pmByte > (byte)OnlinePlayMode.Coop
-                || !TryReadByte(data, ref off, out byte mpByte) || mpByte > (byte)OnlineMissionProfile.BomberSwarmDefense
+                || !TryReadByte(data, ref off, out byte mpByte) || mpByte > (byte)OnlineMissionProfile.BlitzWaveDefense
                 || !TryReadByte(data, ref off, out byte spByte) || spByte > (byte)SpawnKind.AirSpawnGate)
                 return false;
-            if (extVer == BriefingExtMagic1V2)
+            if (extVer == BriefingExtMagic1V2 || extVer == BriefingExtMagic1V3)
             {
-                if (!TryReadByte(data, ref off, out byte paceByte) || paceByte > (byte)OnlineMissionPace.LongTerm)
+                if (!TryReadByte(data, ref off, out byte paceByte) || paceByte > (byte)OnlineMissionPace.Blitz)
                     return false;
                 missionPace = (OnlineMissionPace)paceByte;
             }
             if (!TryReadString(data, ref off, MaxCoalitionIdUtf8Bytes, out coopPlayerCoalition))
                 return false;
+            if (extVer == BriefingExtMagic1V3)
+            {
+                if (!TryReadString(data, ref off, MaxIdUtf8Bytes, out theatreId)
+                    || !TryReadByte(data, ref off, out byte blitzFlags) || (blitzFlags & ~0x07) != 0
+                    || !TryReadByte(data, ref off, out byte aaaByte) || aaaByte > (byte)OnlineAaaIntensity.Heavy
+                    || !TryReadDouble(data, ref off, 0.0, 60.0, out autoRespawnDelaySeconds)
+                    || !TryReadString(data, ref off, MaxIdUtf8Bytes, out assignedAircraftId))
+                    return false;
+                autoRespawn = (blitzFlags & 1) != 0;
+                missionAssignedAircraft = (blitzFlags & 2) != 0;
+                autoDeployOnJoin = (blitzFlags & 4) != 0;
+                aaaIntensity = (OnlineAaaIntensity)aaaByte;
+            }
             playMode = (OnlinePlayMode)pmByte;
             missionProfile = (OnlineMissionProfile)mpByte;
             preferredDefaultSpawn = (SpawnKind)spByte;
@@ -376,7 +440,9 @@ public static class OnlineNetProtocol
             opId, title, titleKey, briefingKey, missionDate, utcStartHour, elapsedS, durationS,
             inDebrief, debriefRemS, winner, new OperationAoBounds(minLat, maxLat, minLon, maxLon),
             weatherPreset, weatherSeed, weatherEvolving, coalitions, airfields,
-            playMode, missionProfile, coopPlayerCoalition, preferredDefaultSpawn, missionPace);
+            playMode, missionProfile, coopPlayerCoalition, preferredDefaultSpawn, missionPace,
+            theatreId, autoRespawn, autoRespawnDelaySeconds, missionAssignedAircraft, autoDeployOnJoin,
+            assignedAircraftId, aaaIntensity);
         return true;
     }
 

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "blitz-europe-playlist",
+  "title": "Blitz Wave Defense — Europe Frontline Non-Stop Action (1940-1944)",
+  "loop": true,
+  "operations": [
+    "blitz-normandy-beachhead-1944",
+    "blitz-kursk-prokhorovka-1943",
+    "blitz-dover-convoy-1940",
+    "blitz-ruhr-jabo-defense-1944"
+  ]
+}

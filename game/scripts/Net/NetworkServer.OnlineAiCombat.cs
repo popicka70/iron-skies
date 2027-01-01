@@ -141,7 +141,8 @@ public sealed partial class NetworkServer
             switch (ai.Role)
             {
                 case OnlineAiRole.CapFighter: cap++; break;
-                case OnlineAiRole.BomberRaid: bombers++; break;
+                case OnlineAiRole.BomberRaid:
+                case OnlineAiRole.GroundAttack: bombers++; break;
                 case OnlineAiRole.EscortFighter: escorts++; break;
                 case OnlineAiRole.Recon: recon++; break;
             }
@@ -272,7 +273,8 @@ public sealed partial class NetworkServer
                 ? geometry.Slots[m] : new FormationSlot(m * 75.0, m * 95.0, m * 15.0);
             double e = baseEast + rightE * slot.RightMeters - fwdE * slot.BackMeters;
             double n = baseNorth + rightN * slot.RightMeters - fwdN * slot.BackMeters;
-            double altM = DeterministicMath.Max(ground.HeightAt(e, n) + 500.0, hdr.SpawnAltitudeM - slot.DownMeters);
+            double minClearAgl = _onlineDirector.MissionProfile == OnlineMissionProfile.BlitzWaveDefense ? 350.0 : 500.0;
+            double altM = DeterministicMath.Max(ground.HeightAt(e, n) + minClearAgl, hdr.SpawnAltitudeM - slot.DownMeters);
             double spd = DeterministicMath.Clamp(hdr.SpawnAirspeedMs, 75.0, 210.0);
 
             AircraftState state = AircraftState.CreateAirborne(def, altM, spd, baseGridHdg, e, n);
@@ -285,7 +287,7 @@ public sealed partial class NetworkServer
             sim.Stores.StructureImpactHandler = _impactHandler;
             sim.ConfigureBombing(StoreCatalog.LoadBombingSpec(def.Id));
             sim.SetGearAndFlaps(0.0, 0.0);
-            if (role == OnlineAiRole.BomberRaid && sim.Stores.RemainingStores > 0)
+            if ((role == OnlineAiRole.BomberRaid || role == OnlineAiRole.GroundAttack) && sim.Stores.RemainingStores > 0)
                 sim.Stores.ConfigureReleaseOverride(ReleaseMode.Salvo, 0.25);
 
             AiPilotProfile aiProfile = AiPilotProfile.Create((AiPilotPersonality)((flightId + (uint)m) % 4u), AiSkillTier.Average, def.Perception);
@@ -443,7 +445,8 @@ public sealed partial class NetworkServer
                 if (!member.Sim.Destroyed) { alive++; lead ??= member; }
             }
 
-            if (flight.Role == OnlineAiRole.BomberRaid && flight.TaskId != 0u && _onlineTaskGenerator is not null)
+            if ((flight.Role == OnlineAiRole.BomberRaid || flight.Role == OnlineAiRole.GroundAttack)
+                && flight.TaskId != 0u && _onlineTaskGenerator is not null)
             {
                 double progress01 = 0.0;
                 if (lead is not null)
@@ -762,7 +765,7 @@ public sealed partial class NetworkServer
     {
         ai.ActiveEnemyId = 0;
         ai.ActiveEnemyIsHuman = false;
-        if (ai.Role is OnlineAiRole.BomberRaid or OnlineAiRole.Recon || _onlineDirector is null) return;
+        if (ai.Role is OnlineAiRole.BomberRaid or OnlineAiRole.GroundAttack or OnlineAiRole.Recon || _onlineDirector is null) return;
 
         Vec3 myPos = AiPosition(ai);
         double engageRadiusM = ActiveAiEngageRadiusMeters;
@@ -788,8 +791,34 @@ public sealed partial class NetworkServer
 
     private void UpdateFlightTactics(float dt, OnlineAiFlight flight)
     {
+        bool isStrikeRole = flight.Role is OnlineAiRole.BomberRaid or OnlineAiRole.GroundAttack;
         if (flight.Formation is null || flight.Tactics is null || flight.TacticsStatesScratch is null
-            || flight.DestroyedScratch is null || flight.MarginScratch is null) return;
+            || flight.DestroyedScratch is null || flight.MarginScratch is null)
+        {
+            // Solo bomber / ground-attack flights still trigger ordnance release over target.
+            if (!isStrikeRole || flight.BombsDelivered) return;
+            OnlineAiAircraft? soloLead = null;
+            for (int i = 0; i < flight.Members.Length; i++)
+                if (flight.Members[i] is { } m && !m.Sim.Destroyed) { soloLead = m; break; }
+            if (soloLead is null) return;
+            GetAiGeodetic(soloLead, out double sLat, out double sLon);
+            double sDist = SpawnSlotManager.HorizontalDistanceMeters(sLat, sLon, flight.TargetLat, flight.TargetLon);
+            if (!flight.BombRunTriggered && sDist <= AiBombBayOpenDistanceMeters)
+            {
+                flight.BombRunTriggered = true;
+                if (soloLead.Sim.BombBay.HasBay) soloLead.Sim.BombBay.SetTargetOpen(true);
+            }
+            double sAgl = DeterministicMath.Max(150.0, ComputeAiAglMeters(soloLead));
+            double sSpd = DeterministicMath.Max(60.0, soloLead.Sim.State.VelocityEnu.Length);
+            double sLead = DeterministicMath.Clamp(sSpd * DeterministicMath.Sqrt(2.0 * sAgl / 9.80665), 300.0, 3200.0);
+            if (flight.BombRunTriggered && sDist <= sLead)
+            {
+                flight.BombCueTriggered = true;
+                soloLead.BombsReleased = true;
+                flight.BombsDelivered = true;
+            }
+            return;
+        }
 
         int mCount = flight.Formation.MemberCount;
         OnlineAiAircraft? lead = null;
@@ -812,7 +841,7 @@ public sealed partial class NetworkServer
         }
 
         flight.Tactics.Tick(dt, flight.TacticsStatesScratch, flight.DestroyedScratch, flight.Formation.LeaderIndex, flight.MarginScratch);
-        if (flight.Role != OnlineAiRole.BomberRaid || lead is null || flight.BombsDelivered) return;
+        if (!isStrikeRole || lead is null || flight.BombsDelivered) return;
 
         GetAiGeodetic(lead, out double lat, out double lon);
         double distToTarget = SpawnSlotManager.HorizontalDistanceMeters(lat, lon, flight.TargetLat, flight.TargetLon);
@@ -827,9 +856,9 @@ public sealed partial class NetworkServer
             }
         }
 
-        double agl = DeterministicMath.Max(500.0, lead.Sim.State.Position.Z);
+        double agl = DeterministicMath.Max(150.0, ComputeAiAglMeters(lead));
         double speed = DeterministicMath.Max(60.0, lead.Sim.State.VelocityEnu.Length);
-        double dropLeadM = DeterministicMath.Clamp(speed * DeterministicMath.Sqrt(2.0 * agl / 9.80665), 600.0, 3200.0);
+        double dropLeadM = DeterministicMath.Clamp(speed * DeterministicMath.Sqrt(2.0 * agl / 9.80665), 300.0, 3200.0);
         if (flight.BombRunTriggered && !flight.BombCueTriggered && distToTarget <= dropLeadM)
         {
             flight.BombCueTriggered = true;
@@ -849,6 +878,13 @@ public sealed partial class NetworkServer
             }
             if (allReleased) flight.Tactics.CompleteBombRun();
         }
+    }
+
+    private double ComputeAiAglMeters(OnlineAiAircraft ai)
+    {
+        if (ai.Globe is { } globe) return globe.HeightAboveGround;
+        IGroundSurface ground = _aiSharedGlobeGround?.Surface ?? _map;
+        return ai.Sim.State.Position.Z - ground.HeightAt(ai.Sim.State.Position.X, ai.Sim.State.Position.Y);
     }
 
     private void StepFlightFormationGuidance(OnlineAiFlight flight, double dt)
@@ -889,12 +925,19 @@ public sealed partial class NetworkServer
             && ai.FormationMemberIndex < flight.ControlsScratch.Length)
         {
             Controls formCtrl = flight.ControlsScratch[ai.FormationMemberIndex];
-            if (ai.Role == OnlineAiRole.BomberRaid && ai.BombsReleased && ai.Sim.Stores.RemainingStores > 0)
+            if ((ai.Role == OnlineAiRole.BomberRaid || ai.Role == OnlineAiRole.GroundAttack)
+                && ai.BombsReleased && ai.Sim.Stores.RemainingStores > 0)
                 formCtrl = formCtrl with { Release = (_simStep & 15) == 0 };
             return formCtrl;
         }
 
-        return ComputeSoloWaypointControls(ai);
+        Controls soloCtrl = ComputeSoloWaypointControls(ai);
+        if ((ai.Role == OnlineAiRole.BomberRaid || ai.Role == OnlineAiRole.GroundAttack)
+            && ai.BombsReleased && ai.Sim.Stores.RemainingStores > 0)
+        {
+            soloCtrl = soloCtrl with { Release = (_simStep & 15) == 0 };
+        }
+        return soloCtrl;
     }
 
     private Controls ComputeSoloWaypointControls(OnlineAiAircraft ai)

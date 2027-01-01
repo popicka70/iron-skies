@@ -583,14 +583,16 @@ public sealed partial class InGameMenu : CanvasLayer
             {
                 _adminOpsPaceFilter.Clear();
                 _adminOpsPaceFilter.AddItem(LocalizationService.Tr("admin.ops.pace_all")); _adminOpsPaceFilter.SetItemMetadata(0, -1);
-                _adminOpsPaceFilter.AddItem(LocalizationService.Tr("online.pace.fast_badge")); _adminOpsPaceFilter.SetItemMetadata(1, (int)OnlineMissionPace.Fast);
-                _adminOpsPaceFilter.AddItem(LocalizationService.Tr("online.pace.medium_badge")); _adminOpsPaceFilter.SetItemMetadata(2, (int)OnlineMissionPace.Medium);
-                _adminOpsPaceFilter.AddItem(LocalizationService.Tr("online.pace.long_term_badge")); _adminOpsPaceFilter.SetItemMetadata(3, (int)OnlineMissionPace.LongTerm);
+                _adminOpsPaceFilter.AddItem(LocalizationService.Tr("online.pace.blitz_badge")); _adminOpsPaceFilter.SetItemMetadata(1, (int)OnlineMissionPace.Blitz);
+                _adminOpsPaceFilter.AddItem(LocalizationService.Tr("online.pace.fast_badge")); _adminOpsPaceFilter.SetItemMetadata(2, (int)OnlineMissionPace.Fast);
+                _adminOpsPaceFilter.AddItem(LocalizationService.Tr("online.pace.medium_badge")); _adminOpsPaceFilter.SetItemMetadata(3, (int)OnlineMissionPace.Medium);
+                _adminOpsPaceFilter.AddItem(LocalizationService.Tr("online.pace.long_term_badge")); _adminOpsPaceFilter.SetItemMetadata(4, (int)OnlineMissionPace.LongTerm);
                 int selFilterIdx = _adminSelectedPaceFilter switch
                 {
-                    (int)OnlineMissionPace.Fast => 1,
-                    (int)OnlineMissionPace.Medium => 2,
-                    (int)OnlineMissionPace.LongTerm => 3,
+                    (int)OnlineMissionPace.Blitz => 1,
+                    (int)OnlineMissionPace.Fast => 2,
+                    (int)OnlineMissionPace.Medium => 3,
+                    (int)OnlineMissionPace.LongTerm => 4,
                     _ => 0,
                 };
                 _adminOpsPaceFilter.Selected = selFilterIdx;

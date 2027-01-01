@@ -157,6 +157,86 @@ public sealed record OperationDefinition(
         return Coalitions.Length > 0 ? Coalitions[0].Id : string.Empty;
     }
 
+    /// <summary>
+    /// Deterministically resolves the mission-assigned sortie (airfield, aircraft, loadout, spawn kind)
+    /// for <paramref name="coalitionId"/> in Blitz / assigned-aircraft operations (Spec 0185).
+    /// </summary>
+    public bool TryResolveAssignedSortie(
+        string? coalitionId,
+        out string airfieldId,
+        out string aircraftId,
+        out string loadoutName,
+        out SpawnKind spawnKind)
+    {
+        airfieldId = string.Empty;
+        aircraftId = string.Empty;
+        loadoutName = string.Empty;
+        spawnKind = EffectiveAiTuning.PreferredDefaultSpawn;
+
+        int colIdx = FindCoalitionIndex(coalitionId);
+        if (colIdx < 0) return false;
+        string canonical = Coalitions[colIdx].Id;
+
+        OperationAirfieldDef? best = null;
+        for (int i = 0; i < Airfields.Length; i++)
+        {
+            OperationAirfieldDef af = Airfields[i];
+            if (!string.Equals(af.Coalition, canonical, StringComparison.OrdinalIgnoreCase) || af.Planeset.Length == 0)
+                continue;
+            bool hasGate = (af.SpawnModes & SpawnModeFlags.AirGate) != 0 && af.AirSpawnGate is not null;
+            if (best is null
+                || (hasGate && ((best.SpawnModes & SpawnModeFlags.AirGate) == 0 || best.AirSpawnGate is null))
+                || (hasGate == ((best.SpawnModes & SpawnModeFlags.AirGate) != 0 && best.AirSpawnGate is not null) && af.Tier < best.Tier))
+            {
+                best = af;
+            }
+        }
+
+        if (best is null) return false;
+        OperationPlaneEntry plane = best.Planeset[0];
+        airfieldId = best.AirfieldId;
+        aircraftId = plane.AircraftId;
+        loadoutName = plane.AllowedLoadouts.Length == 0 || plane.IsLoadoutAllowed(string.Empty)
+            ? string.Empty
+            : plane.AllowedLoadouts[0];
+        if (spawnKind == SpawnKind.AirSpawnGate && ((best.SpawnModes & SpawnModeFlags.AirGate) == 0 || best.AirSpawnGate is null))
+            spawnKind = (best.SpawnModes & SpawnModeFlags.Runway) != 0 ? SpawnKind.RunwayThreshold : SpawnKind.ApronPad;
+        return true;
+    }
+
+    /// <summary>
+    /// Computes the minimum flight time (seconds) from a coalition's airborne <c>airSpawnGate</c>
+    /// to its nearest defended static target (used to enforce the Blitz &lt;= 40 s proximity invariant).
+    /// </summary>
+    public bool TryComputeMinSpawnToTargetSeconds(string? defenderCoalitionId, out double minSeconds)
+    {
+        minSeconds = double.PositiveInfinity;
+        int colIdx = FindCoalitionIndex(defenderCoalitionId);
+        if (colIdx < 0) return false;
+        string canonical = Coalitions[colIdx].Id;
+
+        for (int a = 0; a < Airfields.Length; a++)
+        {
+            OperationAirfieldDef af = Airfields[a];
+            if (!string.Equals(af.Coalition, canonical, StringComparison.OrdinalIgnoreCase)
+                || (af.SpawnModes & SpawnModeFlags.AirGate) == 0
+                || af.AirSpawnGate is not { } gate
+                || gate.SpeedMs <= 1.0)
+                continue;
+
+            for (int t = 0; t < StaticTargets.Length; t++)
+            {
+                OperationStaticTargetDef st = StaticTargets[t];
+                if (!string.Equals(st.Coalition, canonical, StringComparison.OrdinalIgnoreCase)) continue;
+                double distM = SpawnSlotManager.HorizontalDistanceMeters(gate.Lat, gate.Lon, st.Lat, st.Lon);
+                double sec = distM / gate.SpeedMs;
+                if (sec < minSeconds) minSeconds = sec;
+            }
+        }
+
+        return double.IsFinite(minSeconds);
+    }
+
     public int FindCoalitionIndex(string? coalitionId)
     {
         if (string.IsNullOrWhiteSpace(coalitionId)) return -1;
@@ -422,9 +502,9 @@ public sealed record OperationDefinition(
             }
         }
 
-        if ((byte)op.MissionProfile > (byte)OnlineMissionProfile.BomberSwarmDefense)
+        if ((byte)op.MissionProfile > (byte)OnlineMissionProfile.BlitzWaveDefense)
             throw new JsonException($"Operation '{op.Id}' invalid missionProfile '{op.MissionProfile}'.");
-        if (op.MissionPace is OnlineMissionPace paceVal && (byte)paceVal > (byte)OnlineMissionPace.LongTerm)
+        if (op.MissionPace is OnlineMissionPace paceVal && (byte)paceVal > (byte)OnlineMissionPace.Blitz)
             throw new JsonException($"Operation '{op.Id}' invalid missionPace '{paceVal}'.");
         if ((byte)op.DefaultPlayMode > (byte)OnlinePlayMode.Coop)
             throw new JsonException($"Operation '{op.Id}' invalid defaultPlayMode '{op.DefaultPlayMode}'.");
@@ -449,6 +529,14 @@ public sealed record OperationDefinition(
                 throw new JsonException($"Operation '{op.Id}' aiTuning.airKillTicketDrain out of range.");
             if ((byte)tuning.PreferredDefaultSpawn > (byte)SpawnKind.AirSpawnGate)
                 throw new JsonException($"Operation '{op.Id}' aiTuning.preferredDefaultSpawn invalid.");
+            if ((byte)tuning.AaaIntensity > (byte)OnlineAaaIntensity.Heavy)
+                throw new JsonException($"Operation '{op.Id}' aiTuning.aaaIntensity invalid.");
+            if (!double.IsFinite(tuning.AutoRespawnDelaySeconds) || tuning.AutoRespawnDelaySeconds < 0.0
+                || tuning.AutoRespawnDelaySeconds > OperationAiTuning.MaxAllowedAutoRespawnDelaySeconds)
+                throw new JsonException($"Operation '{op.Id}' aiTuning.autoRespawnDelaySeconds out of range.");
+            if (!double.IsFinite(tuning.MaxSpawnToTargetSeconds) || tuning.MaxSpawnToTargetSeconds < 0.0
+                || tuning.MaxSpawnToTargetSeconds > OperationAiTuning.MaxAllowedSpawnToTargetSeconds)
+                throw new JsonException($"Operation '{op.Id}' aiTuning.maxSpawnToTargetSeconds out of range.");
         }
     }
 
@@ -833,8 +921,31 @@ public sealed record OperationDefinition(
         if (spawnRaw.Length > 0 && !OnlineMissionModeHelpers.TryParseSpawnKind(spawnRaw, out prefSpawn))
             throw new JsonException($"Operation '{opId}' aiTuning.preferredDefaultSpawn invalid '{spawnRaw}'.");
 
-        return new OperationAiTuning(waveSize, maxWaves, attackerCol, tempo, killDrain, prefSpawn);
+        OnlineAaaIntensity aaaIntensity = d.AaaIntensity;
+        string aaaRaw = OptionalString(el, "aaaIntensity", 24);
+        if (aaaRaw.Length > 0 && !OnlineMissionModeHelpers.TryParseAaaIntensity(aaaRaw, out aaaIntensity))
+            throw new JsonException($"Operation '{opId}' aiTuning.aaaIntensity invalid '{aaaRaw}'.");
+
+        bool autoRespawn = el.TryGetProperty("autoRespawn", out JsonElement arEl) && arEl.ValueKind != JsonValueKind.Null
+            ? ReadBool(arEl, "autoRespawn") : d.AutoRespawn;
+        double autoRespawnDelay = el.TryGetProperty("autoRespawnDelaySeconds", out JsonElement ardEl) && ardEl.ValueKind != JsonValueKind.Null
+            ? ReadFiniteDouble(ardEl, "autoRespawnDelaySeconds") : d.AutoRespawnDelaySeconds;
+        bool missionAssigned = el.TryGetProperty("missionAssignedAircraft", out JsonElement maEl) && maEl.ValueKind != JsonValueKind.Null
+            ? ReadBool(maEl, "missionAssignedAircraft") : d.MissionAssignedAircraft;
+        bool autoDeploy = el.TryGetProperty("autoDeployOnJoin", out JsonElement adEl) && adEl.ValueKind != JsonValueKind.Null
+            ? ReadBool(adEl, "autoDeployOnJoin") : d.AutoDeployOnJoin;
+        double maxSpawnSec = el.TryGetProperty("maxSpawnToTargetSeconds", out JsonElement msEl) && msEl.ValueKind != JsonValueKind.Null
+            ? ReadFiniteDouble(msEl, "maxSpawnToTargetSeconds") : d.MaxSpawnToTargetSeconds;
+
+        return new OperationAiTuning(
+            waveSize, maxWaves, attackerCol, tempo, killDrain, prefSpawn,
+            aaaIntensity, autoRespawn, autoRespawnDelay, missionAssigned, autoDeploy, maxSpawnSec);
     }
+
+    private static bool ReadBool(JsonElement el, string prop) =>
+        el.ValueKind == JsonValueKind.True ? true
+        : el.ValueKind == JsonValueKind.False ? false
+        : throw new JsonException($"Property '{prop}' must be a boolean.");
 
     internal static OperationLogisticsLink[] SynthesizeDefaultLogisticsLinks(
         OperationCoalitionDef[] coalitions, OperationAirfieldDef[] airfields, OperationStaticTargetDef[] staticTargets)

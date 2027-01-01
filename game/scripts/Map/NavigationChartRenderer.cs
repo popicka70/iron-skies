@@ -154,7 +154,8 @@ internal sealed partial class NavigationChartRenderer
         float night = pal.NightFactor;
         Color coastInk = LerpColor(new(0.20f, 0.34f, 0.44f, 0.72f), new(0.56f, 0.22f, 0.14f, 0.65f), night);
         double aspect = chartRect.Size.X / Math.Max(1.0, chartRect.Size.Y);
-        WeatherMapPolyline[] polys = EuropeanCoastlinesData.Polygons;
+        bool useSolomons = vp.CenterLatDeg < 0.0 && vp.CenterLonDeg > 140.0;
+        WeatherMapPolyline[] polys = useSolomons ? SolomonsCoastlinesData.Polygons : EuropeanCoastlinesData.Polygons;
 
         for (int i = 0; i < polys.Length; i++)
         {
@@ -167,7 +168,7 @@ internal sealed partial class NavigationChartRenderer
                 int next = (k + 1) % n;
                 double lat0 = pairs[k * 2], lon0 = pairs[k * 2 + 1];
                 double lat1 = pairs[next * 2], lon1 = pairs[next * 2 + 1];
-                if (EuropeanCoastlinesData.IsClipBoundarySegment(lat0, lon0, lat1, lon1)) continue;
+                if (!useSolomons && EuropeanCoastlinesData.IsClipBoundarySegment(lat0, lon0, lat1, lon1)) continue;
                 if (Math.Abs(lat1 - lat0) > 1.2 || Math.Abs(lon1 - lon0) > 1.6) continue;
 
                 vp.ProjectWorldToUv(0, 0, lat0, lon0, aspect, out double u0, out double v0, out _);

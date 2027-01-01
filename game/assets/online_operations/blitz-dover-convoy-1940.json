@@ -1,0 +1,273 @@
+{
+  "version": 1,
+  "id": "blitz-dover-convoy-1940",
+  "title": "Blitz: Dover Cliffs — Coastal Defense",
+  "titleKey": "online.op.blitz_dover_convoy.title",
+  "briefingKey": "online.op.blitz_dover_convoy.briefing",
+  "theatre": "europe-1944",
+  "missionDate": "1940-08-18",
+  "utcStartHour": 13.5,
+  "durationSeconds": 300,
+  "debriefSeconds": 10,
+  "missionProfile": "blitz_wave_defense",
+  "missionPace": "blitz",
+  "defaultPlayMode": "coop",
+  "defaultCoopCoalition": "allies",
+  "aiTuning": {
+    "bomberWaveSize": 5,
+    "maxConcurrentBomberWaves": 2,
+    "bomberAttackerCoalition": "axis",
+    "airCombatTempoMultiplier": 2.4,
+    "airKillTicketDrain": 12,
+    "preferredDefaultSpawn": "air_gate",
+    "aaaIntensity": "light",
+    "autoRespawn": true,
+    "autoRespawnDelaySeconds": 4.5,
+    "missionAssignedAircraft": true,
+    "autoDeployOnJoin": true,
+    "maxSpawnToTargetSeconds": 40.0
+  },
+  "aoBounds": {
+    "minLat": 50.1,
+    "maxLat": 51.5,
+    "minLon": -0.1,
+    "maxLon": 2.5
+  },
+  "weather": {
+    "preset": "clear-summer",
+    "semiDynamicSeed": 194008181,
+    "evolving": false
+  },
+  "coalitions": [
+    {
+      "id": "allies",
+      "displayName": "RAF — No. 11 Group Coastal Scramble",
+      "initialTickets": 500,
+      "sectorGoal": 0
+    },
+    {
+      "id": "axis",
+      "displayName": "Luftwaffe — Stuka & Bomber Geschwader",
+      "initialTickets": 500,
+      "sectorGoal": 0
+    }
+  ],
+  "airfields": [
+    {
+      "airfieldId": "raf-manston",
+      "coalition": "allies",
+      "tier": "forward",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 51.155,
+        "lon": 1.318,
+        "altitudeM": 1400.0,
+        "headingDeg": 155.0,
+        "speedMs": 118.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "hurricane-mk2b",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "raf-biggin-hill",
+      "coalition": "allies",
+      "tier": "tactical",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 51.112,
+        "lon": 1.175,
+        "altitudeM": 1650.0,
+        "headingDeg": 145.0,
+        "speedMs": 120.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "hurricane-mk2b",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "saint-omer-longuenesse",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 50.97,
+        "lon": 1.54,
+        "altitudeM": 1450.0,
+        "headingDeg": 318.0,
+        "speedMs": 106.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "ju87d",
+          "allowedLoadouts": [
+            "sc-500",
+            "sc-250+4x-sc50",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "he111-h16",
+          "allowedLoadouts": [
+            "8xsc250",
+            "1xsc1000+1xsc500",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf110-g4",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "abbeville-drucat",
+      "coalition": "axis",
+      "tier": "tactical",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 50.94,
+        "lon": 1.36,
+        "altitudeM": 1850.0,
+        "headingDeg": 345.0,
+        "speedMs": 108.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "he111-h16",
+          "allowedLoadouts": [
+            "8xsc250",
+            "2xsc1000",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju87d",
+          "allowedLoadouts": [
+            "sc-500",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf110-g4",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    }
+  ],
+  "sectors": [
+    {
+      "id": "dover-folkestone-coast",
+      "name": "Dover & Folkestone Coastal Defense",
+      "owner": "allies",
+      "contested": true,
+      "lat": 51.12,
+      "lon": 1.29,
+      "radiusKm": 18.0,
+      "airfieldIds": [
+        "raf-manston",
+        "raf-biggin-hill"
+      ]
+    },
+    {
+      "id": "calais-strait-corridor",
+      "name": "Strait of Dover Raid Approach",
+      "owner": "axis",
+      "contested": true,
+      "lat": 50.85,
+      "lon": 1.75,
+      "radiusKm": 24.0,
+      "airfieldIds": [
+        "saint-omer-longuenesse",
+        "abbeville-drucat"
+      ]
+    }
+  ],
+  "staticTargets": [
+    {
+      "id": "dover-harbor-garrison",
+      "name": "Dover Harbor & Friendly Coastal Forces",
+      "kind": "strategic_facility",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 51.125,
+      "lon": 1.32,
+      "ticketValue": 200,
+      "sectorId": "dover-folkestone-coast",
+      "radiusMeters": 400.0
+    },
+    {
+      "id": "folkestone-coastal-column",
+      "name": "Folkestone Friendly Motorized Column",
+      "kind": "strategic_facility",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 51.088,
+      "lon": 1.195,
+      "ticketValue": 180,
+      "sectorId": "dover-folkestone-coast",
+      "radiusMeters": 380.0
+    },
+    {
+      "id": "dover-cliffs-radar-post",
+      "name": "Dover Cliffs Coastal Radar & Garrison",
+      "kind": "aaa_radar",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 51.138,
+      "lon": 1.352,
+      "ticketValue": 180,
+      "sectorId": "dover-folkestone-coast",
+      "radiusMeters": 350.0
+    }
+  ]
+}

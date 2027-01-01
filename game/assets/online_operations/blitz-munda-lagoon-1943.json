@@ -1,0 +1,275 @@
+{
+  "version": 1,
+  "id": "blitz-munda-lagoon-1943",
+  "title": "Blitz: Munda Lagoon — New Georgia Defense",
+  "titleKey": "online.op.blitz_munda_lagoon.title",
+  "briefingKey": "online.op.blitz_munda_lagoon.briefing",
+  "theatre": "solomons-1942",
+  "missionDate": "1943-07-15",
+  "utcStartHour": 23.5,
+  "durationSeconds": 300,
+  "debriefSeconds": 10,
+  "missionProfile": "blitz_wave_defense",
+  "missionPace": "blitz",
+  "defaultPlayMode": "coop",
+  "defaultCoopCoalition": "axis",
+  "aiTuning": {
+    "bomberWaveSize": 5,
+    "maxConcurrentBomberWaves": 2,
+    "bomberAttackerCoalition": "allies",
+    "airCombatTempoMultiplier": 2.4,
+    "airKillTicketDrain": 12,
+    "preferredDefaultSpawn": "air_gate",
+    "aaaIntensity": "light",
+    "autoRespawn": true,
+    "autoRespawnDelaySeconds": 4.5,
+    "missionAssignedAircraft": true,
+    "autoDeployOnJoin": true,
+    "maxSpawnToTargetSeconds": 40.0
+  },
+  "aoBounds": {
+    "minLat": -8.85,
+    "maxLat": -7.75,
+    "minLon": 156.55,
+    "maxLon": 158.1
+  },
+  "weather": {
+    "preset": "solomons-trade-winds",
+    "semiDynamicSeed": 194307151,
+    "evolving": false
+  },
+  "coalitions": [
+    {
+      "id": "allies",
+      "displayName": "Allies — Solomons Strike Command",
+      "initialTickets": 500,
+      "sectorGoal": 0
+    },
+    {
+      "id": "axis",
+      "displayName": "IJN — New Georgia Air Defense",
+      "initialTickets": 500,
+      "sectorGoal": 0
+    }
+  ],
+  "airfields": [
+    {
+      "airfieldId": "airfield-munda-point",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": -8.308,
+        "lon": 157.248,
+        "altitudeM": 1350.0,
+        "headingDeg": 125.0,
+        "speedMs": 122.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "a6m2",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "airfield-vila-kolombangara",
+      "coalition": "axis",
+      "tier": "tactical",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": -8.3,
+        "lon": 157.235,
+        "altitudeM": 1600.0,
+        "headingDeg": 132.0,
+        "speedMs": 124.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "a6m2",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "airfield-segi-point",
+      "coalition": "allies",
+      "tier": "forward",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": -8.42,
+        "lon": 157.45,
+        "altitudeM": 1150.0,
+        "headingDeg": 298.0,
+        "speedMs": 114.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "a20g",
+          "allowedLoadouts": [
+            "4x500lb-bay",
+            "4x500lb+4x250lb",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "b25j",
+          "allowedLoadouts": [
+            "6x500lb-bay",
+            "8x250lb-bay",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p38j",
+          "allowedLoadouts": [
+            "",
+            "2x500lb"
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "airfield-barakoma",
+      "coalition": "allies",
+      "tier": "tactical",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": -8.21,
+        "lon": 157.06,
+        "altitudeM": 1650.0,
+        "headingDeg": 120.0,
+        "speedMs": 110.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "b25j",
+          "allowedLoadouts": [
+            "6x500lb-bay",
+            "3x1000lb-bay",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "a20g",
+          "allowedLoadouts": [
+            "4x500lb-bay",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p38j",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    }
+  ],
+  "sectors": [
+    {
+      "id": "munda-lagoon-defense",
+      "name": "Munda Point & Roviana Lagoon",
+      "owner": "axis",
+      "contested": true,
+      "lat": -8.328,
+      "lon": 157.263,
+      "radiusKm": 18.0,
+      "airfieldIds": [
+        "airfield-munda-point",
+        "airfield-vila-kolombangara"
+      ]
+    },
+    {
+      "id": "segi-approach",
+      "name": "Segi Point Strike Corridor",
+      "owner": "allies",
+      "contested": true,
+      "lat": -8.46,
+      "lon": 157.58,
+      "radiusKm": 24.0,
+      "airfieldIds": [
+        "airfield-segi-point",
+        "airfield-barakoma"
+      ]
+    }
+  ],
+  "staticTargets": [
+    {
+      "id": "munda-coastal-battery",
+      "name": "Munda Airfield Coastal Forces",
+      "kind": "airfield_infra",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "airfield-munda-point",
+      "lat": -8.326,
+      "lon": 157.268,
+      "ticketValue": 180,
+      "sectorId": "munda-lagoon-defense",
+      "radiusMeters": 360.0
+    },
+    {
+      "id": "munda-lambeti-columns",
+      "name": "Lambeti Friendly Ground Columns",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": -8.318,
+      "lon": 157.252,
+      "ticketValue": 200,
+      "sectorId": "munda-lagoon-defense",
+      "radiusMeters": 400.0
+    },
+    {
+      "id": "munda-lagoon-depot",
+      "name": "Roviana Lagoon Supply Garrison",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": -8.334,
+      "lon": 157.279,
+      "ticketValue": 180,
+      "sectorId": "munda-lagoon-defense",
+      "radiusMeters": 380.0
+    }
+  ]
+}

@@ -1,0 +1,274 @@
+{
+  "version": 1,
+  "id": "blitz-kursk-prokhorovka-1943",
+  "title": "Blitz: Prokhorovka — Steppe Tank Defense",
+  "titleKey": "online.op.blitz_kursk_prokhorovka.title",
+  "briefingKey": "online.op.blitz_kursk_prokhorovka.briefing",
+  "theatre": "europe-1944",
+  "missionDate": "1943-07-12",
+  "utcStartHour": 8.5,
+  "durationSeconds": 360,
+  "debriefSeconds": 10,
+  "missionProfile": "blitz_wave_defense",
+  "missionPace": "blitz",
+  "defaultPlayMode": "coop",
+  "defaultCoopCoalition": "allies",
+  "aiTuning": {
+    "bomberWaveSize": 5,
+    "maxConcurrentBomberWaves": 2,
+    "bomberAttackerCoalition": "axis",
+    "airCombatTempoMultiplier": 2.4,
+    "airKillTicketDrain": 12,
+    "preferredDefaultSpawn": "air_gate",
+    "aaaIntensity": "light",
+    "autoRespawn": true,
+    "autoRespawnDelaySeconds": 4.5,
+    "missionAssignedAircraft": true,
+    "autoDeployOnJoin": true,
+    "maxSpawnToTargetSeconds": 40.0
+  },
+  "aoBounds": {
+    "minLat": 50.3,
+    "maxLat": 51.45,
+    "minLon": 36.05,
+    "maxLon": 37.45
+  },
+  "weather": {
+    "preset": "07-fair-cumulus-cloud-streets",
+    "semiDynamicSeed": 194307121,
+    "evolving": false
+  },
+  "coalitions": [
+    {
+      "id": "allies",
+      "displayName": "VVS — 2nd Air Army Tank Cover",
+      "initialTickets": 500,
+      "sectorGoal": 0
+    },
+    {
+      "id": "axis",
+      "displayName": "Luftwaffe — VIII. Fliegerkorps Strike",
+      "initialTickets": 500,
+      "sectorGoal": 0
+    }
+  ],
+  "airfields": [
+    {
+      "airfieldId": "oboyan-steppe",
+      "coalition": "allies",
+      "tier": "forward",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 51.062,
+        "lon": 36.715,
+        "altitudeM": 1400.0,
+        "headingDeg": 165.0,
+        "speedMs": 132.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "la5fn",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "korocha-steppe",
+      "coalition": "allies",
+      "tier": "tactical",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 51.048,
+        "lon": 36.782,
+        "altitudeM": 1650.0,
+        "headingDeg": 225.0,
+        "speedMs": 132.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "la5fn",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "belgorod-mikoyanovka",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 50.88,
+        "lon": 36.64,
+        "altitudeM": 1200.0,
+        "headingDeg": 22.0,
+        "speedMs": 102.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "ju87d",
+          "allowedLoadouts": [
+            "sc-500",
+            "sc-250+4x-sc50",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "hs129",
+          "allowedLoadouts": [
+            "4x-sc50",
+            "4x-sd50",
+            "2x-ab250",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "ru-belgorod-international-airport",
+      "coalition": "axis",
+      "tier": "tactical",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 50.89,
+        "lon": 36.78,
+        "altitudeM": 1850.0,
+        "headingDeg": 350.0,
+        "speedMs": 106.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "he111-h16",
+          "allowedLoadouts": [
+            "8xsc250",
+            "8xsd250",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ju87d",
+          "allowedLoadouts": [
+            "sc-500",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "bf109-g6",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    }
+  ],
+  "sectors": [
+    {
+      "id": "prokhorovka-steppe",
+      "name": "Prokhorovka Tank Fields",
+      "owner": "allies",
+      "contested": true,
+      "lat": 51.035,
+      "lon": 36.73,
+      "radiusKm": 18.0,
+      "airfieldIds": [
+        "oboyan-steppe",
+        "korocha-steppe"
+      ]
+    },
+    {
+      "id": "belgorod-corridor",
+      "name": "Belgorod Strike Staging",
+      "owner": "axis",
+      "contested": true,
+      "lat": 50.65,
+      "lon": 36.58,
+      "radiusKm": 24.0,
+      "airfieldIds": [
+        "belgorod-mikoyanovka",
+        "ru-belgorod-international-airport"
+      ]
+    }
+  ],
+  "staticTargets": [
+    {
+      "id": "prokhorovka-tank-brigade",
+      "name": "5th Guards Armored Brigade Columns",
+      "kind": "strategic_facility",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 51.035,
+      "lon": 36.73,
+      "ticketValue": 200,
+      "sectorId": "prokhorovka-steppe",
+      "radiusMeters": 420.0
+    },
+    {
+      "id": "psel-river-crossing",
+      "name": "Psel River Bridgehead & Vehicles",
+      "kind": "bridge",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 51.055,
+      "lon": 36.685,
+      "ticketValue": 180,
+      "sectorId": "prokhorovka-steppe",
+      "radiusMeters": 380.0
+    },
+    {
+      "id": "prokhorovka-rail-depot",
+      "name": "Prokhorovka Railhead Supply Park",
+      "kind": "rail_yard",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 51.028,
+      "lon": 36.758,
+      "ticketValue": 180,
+      "sectorId": "prokhorovka-steppe",
+      "radiusMeters": 400.0
+    }
+  ]
+}

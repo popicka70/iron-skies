@@ -121,4 +121,87 @@ public sealed partial class OnlineMissionDirector
 
         coopCoalition = op.ResolveEffectiveCoopCoalition(_coopCoalitionOverride);
     }
+
+    /// <summary>
+    /// True when the active operation is a fast-paced Blitz Wave Defense round (Spec 0185).
+    /// </summary>
+    public bool IsBlitzWaveDefense => _operation.MissionProfile == OnlineMissionProfile.BlitzWaveDefense;
+
+    /// <summary>
+    /// Resolves the defending coalition index in <see cref="OnlineMissionProfile.BlitzWaveDefense"/>
+    /// (the human Co-op coalition, or the coalition opposite <see cref="OperationAiTuning.BomberAttackerCoalition"/>).
+    /// </summary>
+    public int ResolveBlitzDefenderCoalitionIndex()
+    {
+        if (_operation.Coalitions.Length == 0) return -1;
+        if (PlayMode == OnlinePlayMode.Coop && CoopPlayerCoalitionIndex >= 0)
+            return CoopPlayerCoalitionIndex;
+        string atk = _operation.EffectiveAiTuning.BomberAttackerCoalition;
+        int atkIdx = atk.Length > 0 ? _operation.FindCoalitionIndex(atk) : -1;
+        if (atkIdx >= 0 && _operation.Coalitions.Length >= 2)
+            return (atkIdx + 1) % _operation.Coalitions.Length;
+        return 0;
+    }
+
+    /// <summary>
+    /// Resolves the mission-assigned coalition, airfield, aircraft, loadout, and airborne spawn kind
+    /// for a peer in Blitz / mission-assigned-aircraft operations (Spec 0185).
+    /// </summary>
+    public bool TryResolveMissionAssignedSortie(
+        long peerId,
+        string? preferredCoalitionId,
+        out string coalitionId,
+        out string airfieldId,
+        out string aircraftId,
+        out string loadoutName,
+        out SpawnKind spawnKind)
+    {
+        coalitionId = string.Empty;
+        airfieldId = string.Empty;
+        aircraftId = string.Empty;
+        loadoutName = string.Empty;
+        spawnKind = _operation.EffectiveAiTuning.PreferredDefaultSpawn;
+
+        int colIdx = -1;
+        if (PlayMode == OnlinePlayMode.Coop && CoopPlayerCoalitionIndex >= 0)
+        {
+            colIdx = CoopPlayerCoalitionIndex;
+        }
+        else
+        {
+            colIdx = _planeset.GetPeerCoalitionIndex(peerId);
+            if (colIdx < 0 && !string.IsNullOrWhiteSpace(preferredCoalitionId))
+                colIdx = _operation.FindCoalitionIndex(preferredCoalitionId);
+            if (colIdx < 0)
+                colIdx = ResolveBlitzDefenderCoalitionIndex();
+        }
+
+        if (colIdx < 0 || colIdx >= _operation.Coalitions.Length) return false;
+        coalitionId = _operation.Coalitions[colIdx].Id;
+        return _operation.TryResolveAssignedSortie(coalitionId, out airfieldId, out aircraftId, out loadoutName, out spawnKind);
+    }
+
+    private string ResolveDefaultAssignedAircraftId()
+    {
+        int defIdx = ResolveBlitzDefenderCoalitionIndex();
+        if (defIdx < 0 || defIdx >= _operation.Coalitions.Length) return string.Empty;
+        return _operation.TryResolveAssignedSortie(_operation.Coalitions[defIdx].Id, out _, out string acId, out _, out _)
+            ? acId : string.Empty;
+    }
+
+    private bool TryResolveBlitzDefenderWinner(out int winnerCoalitionIndex)
+    {
+        winnerCoalitionIndex = -1;
+        if (_operation.MissionProfile != OnlineMissionProfile.BlitzWaveDefense) return false;
+        int defIdx = ResolveBlitzDefenderCoalitionIndex();
+        if (defIdx < 0 || defIdx >= _coalitionTickets.Length) return false;
+        // In Blitz Wave Defense, surviving the 5-6 minute timer with friendly ground forces intact (> 0 tickets)
+        // means the defenders successfully prevented the AI strike waves from achieving their goal!
+        if (_coalitionTickets[defIdx] > 0.0)
+        {
+            winnerCoalitionIndex = defIdx;
+            return true;
+        }
+        return false;
+    }
 }

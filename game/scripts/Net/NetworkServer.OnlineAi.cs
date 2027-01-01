@@ -311,6 +311,10 @@ public sealed partial class NetworkServer
                 if (allowAirSpawns) SpawnOnlineAiBomberPackage(in req);
                 break;
 
+            case OnlineTaskSpawnKind.GroundAttackRaid:
+                if (allowAirSpawns) SpawnOnlineAiGroundAttackPackage(in req);
+                break;
+
             case OnlineTaskSpawnKind.ReconFlight:
                 if (allowAirSpawns) SpawnOnlineAiReconFlight(in req);
                 break;
@@ -802,7 +806,12 @@ public sealed partial class NetworkServer
                 bomberCount, req.TaskId, req.PairedTaskId);
         }
 
-        int desiredEscorts = _onlineDirector.MissionProfile == OnlineMissionProfile.BomberSwarmDefense ? 3 : 2;
+        int desiredEscorts = _onlineDirector.MissionProfile switch
+        {
+            OnlineMissionProfile.BomberSwarmDefense => 3,
+            OnlineMissionProfile.BlitzWaveDefense => 1,
+            _ => 2,
+        };
         int escortCount = System.Math.Min(desiredEscorts, deficits.EscortDeficit);
         if (escortCount > 0)
         {

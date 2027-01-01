@@ -301,7 +301,11 @@ transport sorties, persistent dynamic campaigns, and OIDC pilot logbooks
 
 Example `deploy/server/.env` running the full 12-operation WW2 playlist with OIDC persistent
 logbooks and dynamic campaign storage in `/data` (set `IRON_SKIES_PLAY_MODE=coop` and
-`IRON_SKIES_COOP_SIDE=allies` for a dedicated Co-op PvE server):
+`IRON_SKIES_COOP_SIDE=allies` for a dedicated Co-op PvE server, or set
+`IRON_SKIES_OPERATION_PLAYLIST=blitz-action-playlist.json` / `blitz-solomons-playlist.json` /
+`blitz-europe-playlist.json` with `IRON_SKIES_OPERATION=` for 5–6 minute continuous-action Blitz
+Wave Defense rounds with auto-respawn, mission-assigned aircraft, light AAA, and live
+`solomons-1942` <-> `europe-1944` theatre rotation):
 
 ```env
 IRON_SKIES_MODE=globe
@@ -320,8 +324,9 @@ IRON_SKIES_LOGBOOK_DB=/data/pilot-logbook.db
 ```
 
 Validate custom operation and playlist JSON files with `python3 tools/check_online_operations.py`
-and verify end-to-end mission variety, Co-op/PvP switching, playlist rotation, and OIDC logbook
-persistence with `./tools/net_online_variety_coop_test.sh 7875` and
+and verify end-to-end Blitz Wave Defense (including live Solomons <-> Europe theatre switching),
+mission variety, Co-op/PvP switching, playlist rotation, and OIDC logbook persistence with
+`./tools/net_online_blitz_test.sh 7890`, `./tools/net_online_variety_coop_test.sh 7875`, and
 `./tools/net_online_playlist_test.sh 7865` (plus `./tools/net_online_ops_test.sh 7861`,
 `./tools/net_online_ai_test.sh 7863`, and `./tools/net_online_campaign_test.sh 7864`).
 

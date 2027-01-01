@@ -476,7 +476,8 @@ public sealed partial class AaaBatteryModel
                 u.CmdAzRateRadSec,
                 u.CmdElRateRadSec);
 
-            if (!u.CommandCanCommit || !u.Turret.LaidToleranceMet || u.FireCooldownSec > 0.0 || u.Spec.FireRateRpm <= 0.0)
+            if (!u.CommandCanCommit || !u.Turret.LaidToleranceMet || u.FireCooldownSec > 0.0
+                || u.Spec.FireRateRpm <= 0.0 || EffectiveFireTempoScale <= 0.0)
             {
                 continue;
             }
@@ -527,7 +528,8 @@ public sealed partial class AaaBatteryModel
     private void FireCommittedHeavyShell(ref RuntimeSite site, int uIdx, ref RuntimeUnit u)
     {
         u.Turret.SalvoCommitted = false;
-        double shotPeriod = 60.0 / u.Spec.FireRateRpm;
+        double tempo = EffectiveFireTempoScale;
+        double shotPeriod = (60.0 / u.Spec.FireRateRpm) / DeterministicMath.Max(0.10, tempo);
         // Dead time already elapsed while ramming/setting the fuze; remaining cooldown covers breech reload.
         u.FireCooldownSec = DeterministicMath.Max(0.5, shotPeriod - u.Spec.DeadTimeSec);
 
@@ -850,7 +852,8 @@ public sealed partial class AaaBatteryModel
                 _projectiles,
                 ref _rng,
                 _fireEvents,
-                ref _fireEventCount);
+                ref _fireEventCount,
+                fireTempoScale: EffectiveFireTempoScale);
         }
     }
 }

@@ -141,8 +141,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
     private int _tickSamples;
     private long _simStep;
     private readonly System.Diagnostics.Stopwatch _tickTimer = new();
-    internal Func<GlobeNetworkGround>? GlobeGroundFactory { get; init; }
-    internal TerrainOrigin? GlobeOrigin { get; init; }
+    internal Func<GlobeNetworkGround>? GlobeGroundFactory { get; set; }
+    internal TerrainOrigin? GlobeOrigin { get; set; }
     internal bool GlobeTest { get; init; }
     internal bool GlobeCombatTest { get; init; }
     internal bool GlobeTelemetry { get; init; }
@@ -817,10 +817,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             bool flatJoin = NetProtocol.TryDecodeJoinRequest(packet, out byte requestedType);
             if (globeJoin || flatJoin)
             {
-                byte rejection = globeJoin != IsGlobe
-                    ? (IsGlobe ? GlobeNetProtocol.RequiresGlobe : GlobeNetProtocol.RequiresFlat)
-                    : globeJoin && (packet.Length != 3 || packet[1] != GlobeNetProtocol.Version)
-                        ? GlobeNetProtocol.WrongVersion : (byte)0;
+                byte rejection = ResolveModeQueryRejection(globeJoin, packet);
                 if (rejection != 0)
                 {
                     _pending.Remove(peerId);

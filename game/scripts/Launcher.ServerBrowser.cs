@@ -654,13 +654,25 @@ public sealed partial class Launcher : Control
             return;
         }
 
+        if (mode == ServerModeResult.GlobeSolomons && !TheatreCatalog.SupportsGlobe(TheatreCatalog.SolomonsId))
+        {
+            ShowJoinStatus(LocalizationService.Tr("single.disabled.globe_not_installed"));
+            return;
+        }
+
         LaunchConfig.Address = address;
         LaunchConfig.Port = port;
         LaunchConfig.Password = password;
         LaunchConfig.ServerGlobe = mode switch
         {
-            ServerModeResult.Globe => true,
+            ServerModeResult.Globe or ServerModeResult.GlobeSolomons => true,
             ServerModeResult.Flat => false,
+            _ => null,
+        };
+        LaunchConfig.ServerTheatre = mode switch
+        {
+            ServerModeResult.GlobeSolomons => TheatreCatalog.SolomonsId,
+            ServerModeResult.Globe => TheatreCatalog.EuropeId,
             _ => null,
         };
         LoadingScreen.Go("res://scenes/Multiplayer.tscn",

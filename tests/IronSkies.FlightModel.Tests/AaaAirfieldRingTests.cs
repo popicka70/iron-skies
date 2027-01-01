@@ -133,6 +133,22 @@ public sealed class AaaAirfieldRingTests
         AaaSiteSpec vvs = runA.Single(s => s.Slug == "af-aaa-vvs-kursk");
         Assert.Equal(AaaFaction.Allied, vvs.Faction);
         Assert.Contains(vvs.Units, u => u.EquipmentId == "37mm-61k");
+
+        // Spec 0185 density toning: gunDensityScale = 0 skips rings, 0.50 + includeTier3: false drops Tier 3 and trims gun count.
+        var zeroOut = new List<AaaSiteSpec>();
+        Assert.Equal(0, AaaAirfieldRingGenerator.GenerateRings(
+            airfields, [curated], curatedPos, catalog, frontlines, date, zeroOut, gunDensityScale: 0.0));
+        Assert.Empty(zeroOut);
+
+        var tonedOut = new List<AaaSiteSpec>();
+        int tonedCount = AaaAirfieldRingGenerator.GenerateRings(
+            airfields, [curated], curatedPos, catalog, frontlines, date, tonedOut,
+            gunDensityScale: 0.50, includeTier3: false);
+        Assert.Equal(2, tonedCount);
+        Assert.DoesNotContain(tonedOut, s => s.Slug == "af-aaa-lw-caen-strip");
+        AaaSiteSpec rafToned = tonedOut.Single(s => s.Slug == "af-aaa-raf-biggin");
+        Assert.True(rafToned.Units.Length < raf.Units.Length,
+            $"Expected toned Tier 1 RAF ring ({rafToned.Units.Length}) < full ring ({raf.Units.Length}).");
     }
 
     private static AirfieldPlacementSpec MakeAirfield(

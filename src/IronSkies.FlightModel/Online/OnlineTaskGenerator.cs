@@ -25,7 +25,7 @@ public enum OnlineTaskTickEvents : uint
 }
 
 /// <summary>Server-side world spawn category emitted when a dynamic task activates.</summary>
-public enum OnlineTaskSpawnKind : byte { BomberRaid = 1, LogisticsConvoy = 2, ReconFlight = 3, FrontlineGroundBattle = 4 }
+public enum OnlineTaskSpawnKind : byte { BomberRaid = 1, LogisticsConvoy = 2, ReconFlight = 3, FrontlineGroundBattle = 4, GroundAttackRaid = 5 }
 
 /// <summary>Value-type spawn directive queued for the server's AI / TrafficWorld spawner.</summary>
 public readonly record struct OnlineTaskSpawnRequest(
@@ -72,6 +72,7 @@ public sealed class OnlineTaskGenerator
     public const int DefaultMaxTasksPerCoalition = 5;
     public const double DefaultTaskDurationSeconds = 1800.0;
     public const double DefaultRetainFinishedSeconds = 20.0;
+    public const double BlitzRetainFinishedSeconds = 4.0;
     public const double ConvoyInterdictionThreshold = 0.70;
     public const double BomberInterceptThreshold = 0.70;
     public const double ReconHorizontalRadiusMeters = 2500.0;
@@ -94,7 +95,7 @@ public sealed class OnlineTaskGenerator
 
     private struct TaskRecord
     {
-        public bool Used, KeepWhenRevealed;
+        public bool Used, KeepWhenRevealed, IsGroundAttackWave;
         public uint TaskId, PairedTaskId, TrafficGroupId, RevealedCoalitionMask;
         public OnlineTaskKind Kind;
         public OnlineTaskStatus Status;
@@ -113,7 +114,8 @@ public sealed class OnlineTaskGenerator
     private readonly OnlinePlayMode _playMode;
     private readonly int _coopPlayerCoalitionIndex;
     private readonly int _minTasksPerCoalition, _maxTasksPerCoalition, _targetTasksPerCoalition;
-    private readonly double _defaultDurationS, _effectiveCapHoldTargetS;
+    private readonly double _defaultDurationS, _effectiveCapHoldTargetS, _retainFinishedSeconds;
+    private int _blitzWaveToggle;
     private readonly AirfieldPoint[] _airfields;
     private readonly TaskRecord[] _tasks = new TaskRecord[OnlineNetProtocol.MaxDynamicTasks];
     private readonly ReconCarrierRecord[] _reconCarriers = new ReconCarrierRecord[MaxTrackedReconPeers];
@@ -151,15 +153,24 @@ public sealed class OnlineTaskGenerator
         int capPerSide = OnlineNetProtocol.MaxDynamicTasks / operation.Coalitions.Length;
         if (_maxTasksPerCoalition > capPerSide) _maxTasksPerCoalition = capPerSide;
         if (_minTasksPerCoalition > _maxTasksPerCoalition) _minTasksPerCoalition = _maxTasksPerCoalition;
-        _targetTasksPerCoalition = _maxTasksPerCoalition;
+        _targetTasksPerCoalition = operation.MissionProfile == OnlineMissionProfile.BlitzWaveDefense
+            ? (_tuning.MaxConcurrentBomberWaves > 0
+                ? (_tuning.MaxConcurrentBomberWaves < _maxTasksPerCoalition ? _tuning.MaxConcurrentBomberWaves : _maxTasksPerCoalition)
+                : 2)
+            : _maxTasksPerCoalition;
+        _retainFinishedSeconds = operation.MissionProfile == OnlineMissionProfile.BlitzWaveDefense
+            ? BlitzRetainFinishedSeconds
+            : DefaultRetainFinishedSeconds;
         double tempo = _tuning.AirCombatTempoMultiplier >= OperationAiTuning.MinTempoMultiplier
             ? _tuning.AirCombatTempoMultiplier
             : 1.0;
         double baseDurationS = defaultTaskDurationSeconds > 30.0 && double.IsFinite(defaultTaskDurationSeconds)
             ? defaultTaskDurationSeconds : DefaultTaskDurationSeconds;
-        _defaultDurationS = tempo > 1.001
-            ? DeterministicMath.Max(180.0, baseDurationS / tempo)
-            : baseDurationS;
+        _defaultDurationS = operation.MissionProfile == OnlineMissionProfile.BlitzWaveDefense
+            ? DeterministicMath.Clamp(operation.DurationSeconds, 180.0, 420.0)
+            : (tempo > 1.001
+                ? DeterministicMath.Max(180.0, baseDurationS / tempo)
+                : baseDurationS);
         _effectiveCapHoldTargetS = DeterministicMath.Max(30.0, CapHoldTargetSeconds / tempo);
 
         _rng = new DeterministicRandom(seedOverride ?? ComputeOperationSeed(operation));
@@ -192,9 +203,12 @@ public sealed class OnlineTaskGenerator
     public static string GetTitleKey(OnlineTaskKind kind, OnlineMissionProfile profile) => kind switch
     {
         OnlineTaskKind.BomberStreamEscort => "online.task.bomber_escort",
-        OnlineTaskKind.BomberStreamIntercept => profile == OnlineMissionProfile.BomberSwarmDefense
-            ? "online.task.bomber_swarm_defense"
-            : "online.task.bomber_intercept",
+        OnlineTaskKind.BomberStreamIntercept => profile switch
+        {
+            OnlineMissionProfile.BlitzWaveDefense => "online.task.blitz_wave_defense",
+            OnlineMissionProfile.BomberSwarmDefense => "online.task.bomber_swarm_defense",
+            _ => "online.task.bomber_intercept",
+        },
         OnlineTaskKind.FrontlineCas => "online.task.frontline_cas",
         OnlineTaskKind.LogisticsInterdiction => "online.task.logistics_interdiction",
         OnlineTaskKind.AerialRecon => "online.task.aerial_recon",
@@ -557,7 +571,7 @@ public sealed class OnlineTaskGenerator
             else if (dt > 0.0)
             {
                 t.FinishedAgeS += dt;
-                if (!t.KeepWhenRevealed && t.FinishedAgeS >= DefaultRetainFinishedSeconds) { t = default; events |= OnlineTaskTickEvents.TasksUpdated; }
+                if (!t.KeepWhenRevealed && t.FinishedAgeS >= _retainFinishedSeconds) { t = default; events |= OnlineTaskTickEvents.TasksUpdated; }
             }
         }
 
@@ -606,7 +620,8 @@ public sealed class OnlineTaskGenerator
             ref readonly TaskRecord t = ref _tasks[i];
             if (!t.Used || t.Status != OnlineTaskStatus.Active) continue;
             OnlineTaskSpawnKind spawnKind;
-            if (t.Kind == OnlineTaskKind.BomberStreamEscort) spawnKind = OnlineTaskSpawnKind.BomberRaid;
+            if (t.Kind == OnlineTaskKind.BomberStreamEscort)
+                spawnKind = t.IsGroundAttackWave ? OnlineTaskSpawnKind.GroundAttackRaid : OnlineTaskSpawnKind.BomberRaid;
             else if (t.Kind == OnlineTaskKind.AerialRecon) spawnKind = OnlineTaskSpawnKind.ReconFlight;
             else continue;
 
@@ -719,7 +734,8 @@ public sealed class OnlineTaskGenerator
             ? _operation.FindCoalitionIndex(_tuning.BomberAttackerCoalition)
             : -1;
 
-        if (_operation.MissionProfile == OnlineMissionProfile.BomberSwarmDefense
+        if ((_operation.MissionProfile == OnlineMissionProfile.BomberSwarmDefense
+                || _operation.MissionProfile == OnlineMissionProfile.BlitzWaveDefense)
             && _playMode == OnlinePlayMode.Coop
             && _coopPlayerCoalitionIndex >= 0
             && _operation.Coalitions.Length >= 2)
@@ -746,12 +762,15 @@ public sealed class OnlineTaskGenerator
         uint escortId = _nextTaskId++, interceptId = _nextTaskId++;
         string attackerId = _operation.Coalitions[attackerCol].Id, defenderId = _operation.Coalitions[defenderCol].Id;
         int bomberUnits = _tuning.BomberWaveSize > 0 ? _tuning.BomberWaveSize : DefaultBomberFlightCount;
-        double interceptReward = _operation.MissionProfile == OnlineMissionProfile.BomberSwarmDefense ? 120.0 : 80.0;
+        bool isBlitzGroundAttack = _operation.MissionProfile == OnlineMissionProfile.BlitzWaveDefense
+            && ((_blitzWaveToggle++ & 1) == 0);
+        OnlineTaskSpawnKind spawnKind = isBlitzGroundAttack ? OnlineTaskSpawnKind.GroundAttackRaid : OnlineTaskSpawnKind.BomberRaid;
+        double interceptReward = _operation.MissionProfile is OnlineMissionProfile.BomberSwarmDefense or OnlineMissionProfile.BlitzWaveDefense ? 120.0 : 80.0;
         double escortReward = _operation.MissionProfile == OnlineMissionProfile.LongRangeBomber ? 120.0 : 90.0;
 
         _tasks[escortSlot] = new TaskRecord
         {
-            Used = true, TaskId = escortId, PairedTaskId = interceptId, Kind = OnlineTaskKind.BomberStreamEscort,
+            Used = true, IsGroundAttackWave = isBlitzGroundAttack, TaskId = escortId, PairedTaskId = interceptId, Kind = OnlineTaskKind.BomberStreamEscort,
             Status = OnlineTaskStatus.Active, CoalitionIndex = attackerCol, TargetCoalitionIndex = defenderCol,
             CoalitionId = attackerId, TargetCoalitionId = defenderId, TitleKey = GetTitleKey(OnlineTaskKind.BomberStreamEscort, _operation.MissionProfile),
             SectorId = sectorId, TargetId = targetId, OriginAirfieldId = originAf,
@@ -760,7 +779,7 @@ public sealed class OnlineTaskGenerator
         };
         _tasks[interceptSlot] = new TaskRecord
         {
-            Used = true, TaskId = interceptId, PairedTaskId = escortId, Kind = OnlineTaskKind.BomberStreamIntercept,
+            Used = true, IsGroundAttackWave = isBlitzGroundAttack, TaskId = interceptId, PairedTaskId = escortId, Kind = OnlineTaskKind.BomberStreamIntercept,
             Status = OnlineTaskStatus.Active, CoalitionIndex = defenderCol, TargetCoalitionIndex = attackerCol,
             CoalitionId = defenderId, TargetCoalitionId = attackerId, TitleKey = GetTitleKey(OnlineTaskKind.BomberStreamIntercept, _operation.MissionProfile),
             SectorId = sectorId, TargetId = targetId, OriginAirfieldId = originAf,
@@ -768,7 +787,7 @@ public sealed class OnlineTaskGenerator
             SearchRadiusM = 12000.0, TimeRemainingS = _defaultDurationS, TicketReward = interceptReward, TotalUnits = bomberUnits,
         };
 
-        EnqueueSpawn(new OnlineTaskSpawnRequest(escortId, interceptId, OnlineTaskSpawnKind.BomberRaid, attackerId, defenderId,
+        EnqueueSpawn(new OnlineTaskSpawnRequest(escortId, interceptId, spawnKind, attackerId, defenderId,
             originAf, targetId, sectorId, originLat, originLon, targetLat, targetLon, bomberUnits));
         EnqueueGciAlert(new OnlineTaskGciAlert(escortId, OnlineTaskKind.BomberStreamEscort, attackerId, _tasks[escortSlot].TitleKey, sectorId, targetLat, targetLon));
         EnqueueGciAlert(new OnlineTaskGciAlert(interceptId, OnlineTaskKind.BomberStreamIntercept, defenderId, _tasks[interceptSlot].TitleKey, sectorId, targetLat, targetLon));
@@ -863,6 +882,11 @@ public sealed class OnlineTaskGenerator
             if (!HasActiveKind(c, OnlineTaskKind.AirSuperiorityCap)) return OnlineTaskKind.AirSuperiorityCap;
             if (!HasActiveKind(c, OnlineTaskKind.AerialRecon) && _operation.StaticTargets.Length > 0)
                 return OnlineTaskKind.AerialRecon;
+            return OnlineTaskKind.AirSuperiorityCap;
+        }
+
+        if (_operation.MissionProfile == OnlineMissionProfile.BlitzWaveDefense)
+        {
             return OnlineTaskKind.AirSuperiorityCap;
         }
 

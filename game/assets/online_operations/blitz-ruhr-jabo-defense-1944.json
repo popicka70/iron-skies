@@ -1,0 +1,273 @@
+{
+  "version": 1,
+  "id": "blitz-ruhr-jabo-defense-1944",
+  "title": "Blitz: Rhine Crossing — Jabo Defense",
+  "titleKey": "online.op.blitz_ruhr_jabo_defense.title",
+  "briefingKey": "online.op.blitz_ruhr_jabo_defense.briefing",
+  "theatre": "europe-1944",
+  "missionDate": "1944-10-12",
+  "utcStartHour": 11.5,
+  "durationSeconds": 360,
+  "debriefSeconds": 10,
+  "missionProfile": "blitz_wave_defense",
+  "missionPace": "blitz",
+  "defaultPlayMode": "coop",
+  "defaultCoopCoalition": "axis",
+  "aiTuning": {
+    "bomberWaveSize": 5,
+    "maxConcurrentBomberWaves": 2,
+    "bomberAttackerCoalition": "allies",
+    "airCombatTempoMultiplier": 2.4,
+    "airKillTicketDrain": 12,
+    "preferredDefaultSpawn": "air_gate",
+    "aaaIntensity": "light",
+    "autoRespawn": true,
+    "autoRespawnDelaySeconds": 4.5,
+    "missionAssignedAircraft": true,
+    "autoDeployOnJoin": true,
+    "maxSpawnToTargetSeconds": 40.0
+  },
+  "aoBounds": {
+    "minLat": 50.9,
+    "maxLat": 52.2,
+    "minLon": 5.1,
+    "maxLon": 7.1
+  },
+  "weather": {
+    "preset": "04-azores-ridge-fair",
+    "semiDynamicSeed": 194410121,
+    "evolving": false
+  },
+  "coalitions": [
+    {
+      "id": "allies",
+      "displayName": "Allies — 2nd TAF Jabo & Medium Wing",
+      "initialTickets": 500,
+      "sectorGoal": 0
+    },
+    {
+      "id": "axis",
+      "displayName": "Luftwaffe — Reich Defense Jagdgruppen",
+      "initialTickets": 500,
+      "sectorGoal": 0
+    }
+  ],
+  "airfields": [
+    {
+      "airfieldId": "cologne-butzweilerhof",
+      "coalition": "axis",
+      "tier": "forward",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 51.665,
+        "lon": 6.652,
+        "altitudeM": 1450.0,
+        "headingDeg": 265.0,
+        "speedMs": 136.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "nl-deelen-air-base",
+      "coalition": "axis",
+      "tier": "tactical",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 51.842,
+        "lon": 6.302,
+        "altitudeM": 1650.0,
+        "headingDeg": 252.0,
+        "speedMs": 136.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "fw190-a8",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "volkel",
+      "coalition": "allies",
+      "tier": "forward",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 51.66,
+        "lon": 6.18,
+        "altitudeM": 1200.0,
+        "headingDeg": 88.0,
+        "speedMs": 126.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "typhoon-1b",
+          "allowedLoadouts": [
+            "8xRP3",
+            "2x500lb",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "mosquito-fb6",
+          "allowedLoadouts": [
+            "4x500lb-bay-and-wings",
+            "8xRP3",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p47d-25",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "eindhoven-welschap",
+      "coalition": "allies",
+      "tier": "tactical",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": 51.62,
+        "lon": 6.12,
+        "altitudeM": 1850.0,
+        "headingDeg": 78.0,
+        "speedMs": 118.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "b26b",
+          "allowedLoadouts": [
+            "8x500lb-bay",
+            "4x1000lb-bay",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "mosquito-fb6",
+          "allowedLoadouts": [
+            "4x500lb-bay-and-wings",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "p47d-25",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    }
+  ],
+  "sectors": [
+    {
+      "id": "lower-rhine-bridgehead",
+      "name": "Wesel & Lower Rhine Crossings",
+      "owner": "axis",
+      "contested": true,
+      "lat": 51.7,
+      "lon": 6.5,
+      "radiusKm": 22.0,
+      "airfieldIds": [
+        "cologne-butzweilerhof",
+        "nl-deelen-air-base"
+      ]
+    },
+    {
+      "id": "brabant-jabo-corridor",
+      "name": "Brabant–Meuse Strike Corridor",
+      "owner": "allies",
+      "contested": true,
+      "lat": 51.55,
+      "lon": 5.65,
+      "radiusKm": 26.0,
+      "airfieldIds": [
+        "volkel",
+        "eindhoven-welschap"
+      ]
+    }
+  ],
+  "staticTargets": [
+    {
+      "id": "wesel-rhine-bridgehead",
+      "name": "Wesel Rhine Bridgehead Forces",
+      "kind": "bridge",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 51.655,
+      "lon": 6.605,
+      "ticketValue": 200,
+      "sectorId": "lower-rhine-bridgehead",
+      "radiusMeters": 400.0
+    },
+    {
+      "id": "emmerich-panzer-column",
+      "name": "Emmerich Friendly Armored Column",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 51.832,
+      "lon": 6.25,
+      "ticketValue": 180,
+      "sectorId": "lower-rhine-bridgehead",
+      "radiusMeters": 400.0
+    },
+    {
+      "id": "xanten-supply-crossing",
+      "name": "Xanten Friendly Supply Crossing",
+      "kind": "strategic_facility",
+      "coalition": "axis",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": 51.662,
+      "lon": 6.46,
+      "ticketValue": 180,
+      "sectorId": "lower-rhine-bridgehead",
+      "radiusMeters": 380.0
+    }
+  ]
+}

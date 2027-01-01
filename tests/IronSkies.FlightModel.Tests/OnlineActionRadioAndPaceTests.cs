@@ -30,6 +30,10 @@ public sealed class OnlineActionRadioAndPaceTests
     [Fact]
     public void MissionPaceHelpers_ParseFormatDefaultAndCadenceAreMonotonic()
     {
+        Assert.True(OnlineMissionModeHelpers.TryParseMissionPace("blitz", out OnlineMissionPace blitz));
+        Assert.Equal(OnlineMissionPace.Blitz, blitz);
+        Assert.Equal("blitz", OnlineMissionModeHelpers.FormatMissionPace(blitz));
+
         Assert.True(OnlineMissionModeHelpers.TryParseMissionPace("fast", out OnlineMissionPace fast));
         Assert.Equal(OnlineMissionPace.Fast, fast);
         Assert.Equal("fast", OnlineMissionModeHelpers.FormatMissionPace(fast));
@@ -44,6 +48,7 @@ public sealed class OnlineActionRadioAndPaceTests
 
         Assert.False(OnlineMissionModeHelpers.TryParseMissionPace("hyper-turbo", out _));
 
+        Assert.Equal(OnlineMissionPace.Blitz, OnlineMissionModeHelpers.DefaultPaceFor(OnlineMissionProfile.BlitzWaveDefense, 300));
         Assert.Equal(OnlineMissionPace.Fast, OnlineMissionModeHelpers.DefaultPaceFor(OnlineMissionProfile.FastAirCombat, 3600));
         Assert.Equal(OnlineMissionPace.Fast, OnlineMissionModeHelpers.DefaultPaceFor(OnlineMissionProfile.BomberSwarmDefense, 2700));
         Assert.Equal(OnlineMissionPace.Medium, OnlineMissionModeHelpers.DefaultPaceFor(OnlineMissionProfile.BomberSwarmDefense, 4500));
@@ -51,13 +56,14 @@ public sealed class OnlineActionRadioAndPaceTests
         Assert.Equal(OnlineMissionPace.LongTerm, OnlineMissionModeHelpers.DefaultPaceFor(OnlineMissionProfile.TheatreOps, 10800));
         Assert.Equal(OnlineMissionPace.LongTerm, OnlineMissionModeHelpers.DefaultPaceFor(OnlineMissionProfile.LongRangeBomber, 10800));
 
+        ActionRadioCadence cBlitz = OnlineMissionModeHelpers.GetActionRadioCadence(OnlineMissionPace.Blitz);
         ActionRadioCadence cFast = OnlineMissionModeHelpers.GetActionRadioCadence(OnlineMissionPace.Fast);
         ActionRadioCadence cMed = OnlineMissionModeHelpers.GetActionRadioCadence(OnlineMissionPace.Medium);
         ActionRadioCadence cLong = OnlineMissionModeHelpers.GetActionRadioCadence(OnlineMissionPace.LongTerm);
 
-        Assert.True(cFast.WelcomeDelaySeconds < cMed.WelcomeDelaySeconds && cMed.WelcomeDelaySeconds < cLong.WelcomeDelaySeconds);
-        Assert.True(cFast.PeriodicIntervalSeconds < cMed.PeriodicIntervalSeconds && cMed.PeriodicIntervalSeconds < cLong.PeriodicIntervalSeconds);
-        Assert.True(cFast.AiEngageRadiusMeters > cMed.AiEngageRadiusMeters && cMed.AiEngageRadiusMeters > cLong.AiEngageRadiusMeters);
+        Assert.True(cBlitz.WelcomeDelaySeconds < cFast.WelcomeDelaySeconds && cFast.WelcomeDelaySeconds < cMed.WelcomeDelaySeconds && cMed.WelcomeDelaySeconds < cLong.WelcomeDelaySeconds);
+        Assert.True(cBlitz.PeriodicIntervalSeconds < cFast.PeriodicIntervalSeconds && cFast.PeriodicIntervalSeconds < cMed.PeriodicIntervalSeconds && cMed.PeriodicIntervalSeconds < cLong.PeriodicIntervalSeconds);
+        Assert.True(cBlitz.AiEngageRadiusMeters >= cFast.AiEngageRadiusMeters && cFast.AiEngageRadiusMeters > cMed.AiEngageRadiusMeters && cMed.AiEngageRadiusMeters > cLong.AiEngageRadiusMeters);
     }
 
     [Fact]
@@ -216,19 +222,24 @@ public sealed class OnlineActionRadioAndPaceTests
     }
 
     [Fact]
-    public void ShippedOperationsCoverAllThreeMissionPaceTiersEvenly()
+    public void ShippedOperationsCoverAllFourMissionPaceTiers()
     {
         OperationCatalog catalog = OperationCatalog.LoadFromDirectories(OperationsDir());
-        Assert.Equal(12, catalog.Operations.Count);
+        Assert.Equal(19, catalog.Operations.Count);
 
+        int blitz = catalog.Operations.Count(op => op.EffectiveMissionPace == OnlineMissionPace.Blitz);
         int fast = catalog.Operations.Count(op => op.EffectiveMissionPace == OnlineMissionPace.Fast);
         int medium = catalog.Operations.Count(op => op.EffectiveMissionPace == OnlineMissionPace.Medium);
         int longTerm = catalog.Operations.Count(op => op.EffectiveMissionPace == OnlineMissionPace.LongTerm);
+        Assert.Equal(7, blitz);
         Assert.Equal(4, fast);
         Assert.Equal(4, medium);
         Assert.Equal(4, longTerm);
 
-        // Verify the 3 dedicated pace playlists contain strictly matching-pace operations.
+        // Verify the dedicated pace playlists contain strictly matching-pace operations.
+        VerifyPacePlaylist(catalog, "blitz-action-playlist.json", OnlineMissionPace.Blitz, 7);
+        VerifyPacePlaylist(catalog, "blitz-solomons-playlist.json", OnlineMissionPace.Blitz, 3);
+        VerifyPacePlaylist(catalog, "blitz-europe-playlist.json", OnlineMissionPace.Blitz, 4);
         VerifyPacePlaylist(catalog, "fast-paced-playlist.json", OnlineMissionPace.Fast, 4);
         VerifyPacePlaylist(catalog, "medium-paced-playlist.json", OnlineMissionPace.Medium, 4);
         VerifyPacePlaylist(catalog, "long-term-playlist.json", OnlineMissionPace.LongTerm, 4);

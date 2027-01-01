@@ -690,6 +690,7 @@ public sealed partial class NetworkServer
         }
 
         SyncAllOnlineScoreboardDeltasToLogbook();
+        ClearAllBlitzAutoRespawns();
 
         // Return any airborne pilots cleanly to Ready Room without dropping ENet or OIDC sessions.
         _onlineRotatePeersScratch.Clear();
@@ -714,6 +715,12 @@ public sealed partial class NetworkServer
             SendOnlineSortieResult(peerId, debrief);
             GD.Print(FormattableString.Invariant(
                 $"[online-ops] peer={peerId} debrief outcome={debrief.OutcomeKind} rtb_refund={debrief.RtbAirframeReturned} score={debrief.ScoreDelta}"));
+        }
+
+        // Hot-switch the active globe theatre if the next operation targets another theatre (e.g. Europe <-> Solomons).
+        if (!EnsureServerTheatreForOperation(nextOp, out error))
+        {
+            return false;
         }
 
         // Rebuild date-filtered airfield catalog, graded surfaces, obstacle cache, and swap director for the newly selected operation.

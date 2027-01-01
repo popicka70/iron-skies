@@ -44,6 +44,7 @@ public sealed partial class NetworkClient
     public double ActiveSortieConvergenceMeters { get; private set; } = 250.0;
 
     public long LocalPeerId => _multiplayer is not null && Connected ? _multiplayer.GetUniqueId() : 0L;
+    internal bool HasExplicitCliSortie => _cliSortieRequest is not null;
 
     private string _lastLoggedOperationId = string.Empty;
     private string _pendingCoalition = string.Empty;
@@ -441,7 +442,7 @@ public sealed partial class NetworkClient
         if (!string.Equals(_lastLoggedOperationId, briefing.OperationId, StringComparison.Ordinal))
         {
             _lastLoggedOperationId = briefing.OperationId;
-            GD.Print($"[online-client] briefing op={briefing.OperationId}");
+            GD.Print($"[online-client] briefing op={briefing.OperationId} theatre={briefing.EffectiveTheatreId} profile={OnlineMissionModeHelpers.FormatMissionProfile(briefing.MissionProfile)} pace={OnlineMissionModeHelpers.FormatMissionPace(briefing.EffectiveMissionPace)} autoDeploy={briefing.AutoDeployOnJoin} autoRespawn={briefing.AutoRespawn} assignedAc={(string.IsNullOrEmpty(briefing.AssignedAircraftId) ? "-" : briefing.AssignedAircraftId)}");
         }
 
         MissionBriefingReceived?.Invoke(briefing);
@@ -527,6 +528,14 @@ public sealed partial class NetworkClient
         }
 
         SortieResultReceived?.Invoke(result);
+    }
+
+    internal void SyncServerAssignedAircraft(string aircraftId)
+    {
+        if (!string.IsNullOrWhiteSpace(aircraftId))
+        {
+            ActiveSortieAircraftId = aircraftId.Trim();
+        }
     }
 
     internal static bool TryParseCliOnlineSortie(string raw, out OnlineSortieRequestPacket? packet)

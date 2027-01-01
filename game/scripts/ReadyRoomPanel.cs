@@ -902,6 +902,13 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
             "blitz-london-swarm-defense-1940" => "online.op.blitz_swarm_defense.title",
             "ruhr-bomber-swarm-defense-1945" => "online.op.ruhr_swarm_defense.title",
             "caen-scramble-1944" => "online.op.caen_scramble.title",
+            "blitz-munda-lagoon-1943" => "online.op.blitz_munda_lagoon.title",
+            "blitz-guadalcanal-henderson-1942" => "online.op.blitz_guadalcanal_henderson.title",
+            "blitz-vila-kolombangara-1943" => "online.op.blitz_vila_kolombangara.title",
+            "blitz-normandy-beachhead-1944" => "online.op.blitz_normandy_beachhead.title",
+            "blitz-kursk-prokhorovka-1943" => "online.op.blitz_kursk_prokhorovka.title",
+            "blitz-dover-convoy-1940" => "online.op.blitz_dover_convoy.title",
+            "blitz-ruhr-jabo-defense-1944" => "online.op.blitz_ruhr_jabo_defense.title",
             _ => null,
         };
         string fallback = !string.IsNullOrWhiteSpace(fallbackTitle)
@@ -913,6 +920,13 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
     internal static OnlineMissionPace ResolveKnownOperationPace(string? operationId) =>
         (operationId ?? string.Empty).Trim().ToLowerInvariant() switch
         {
+            "blitz-munda-lagoon-1943"
+                or "blitz-guadalcanal-henderson-1942"
+                or "blitz-vila-kolombangara-1943"
+                or "blitz-normandy-beachhead-1944"
+                or "blitz-kursk-prokhorovka-1943"
+                or "blitz-dover-convoy-1940"
+                or "blitz-ruhr-jabo-defense-1944" => OnlineMissionPace.Blitz,
             "caen-scramble-1944"
                 or "channel-fighter-sweep-1944"
                 or "kursk-air-supremacy-1943"
@@ -926,6 +940,7 @@ public sealed partial class ReadyRoomPanel : CanvasLayer
 
     internal static string LocalizePaceTag(OnlineMissionPace pace) => pace switch
     {
+        OnlineMissionPace.Blitz => LocalizationService.Tr("online.pace.tag_blitz"),
         OnlineMissionPace.Fast => LocalizationService.Tr("online.pace.tag_fast"),
         OnlineMissionPace.Medium => LocalizationService.Tr("online.pace.tag_medium"),
         _ => LocalizationService.Tr("online.pace.tag_long_term"),

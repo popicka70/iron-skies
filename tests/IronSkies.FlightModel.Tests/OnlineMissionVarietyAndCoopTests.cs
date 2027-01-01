@@ -381,11 +381,11 @@ public sealed class OnlineMissionVarietyAndCoopTests
     }
 
     [Fact]
-    public void AllTwelveShippedOperationsAndEightPlaylists_LoadValidateAndEncodeCleanly()
+    public void AllNineteenShippedOperationsAndElevenPlaylists_LoadValidateAndEncodeCleanly()
     {
         string dir = OperationsDir();
         OperationCatalog catalog = OperationCatalog.LoadFromDirectories(dir);
-        Assert.Equal(12, catalog.Operations.Count);
+        Assert.Equal(19, catalog.Operations.Count);
 
         string[] expectedPlaylists =
         {
@@ -397,6 +397,9 @@ public sealed class OnlineMissionVarietyAndCoopTests
             "bomber-ops-playlist.json",
             "coop-bomber-defense-playlist.json",
             "all-coop-playlist.json",
+            "blitz-action-playlist.json",
+            "blitz-solomons-playlist.json",
+            "blitz-europe-playlist.json",
         };
         foreach (string plFile in expectedPlaylists)
         {
@@ -421,7 +424,8 @@ public sealed class OnlineMissionVarietyAndCoopTests
             Assert.Equal(op.Id, dec!.OperationId);
             Assert.Equal(op.MissionProfile, dec.MissionProfile);
             Assert.Equal(op.DefaultPlayMode, dec.PlayMode);
-            Assert.InRange(tasks.GetActiveTaskCount(op.Coalitions[0].Id), 3, 5);
+            int minTasks = op.MissionProfile == OnlineMissionProfile.BlitzWaveDefense ? 2 : 3;
+            Assert.InRange(tasks.GetActiveTaskCount(op.Coalitions[0].Id), minTasks, 5);
         }
     }
 }

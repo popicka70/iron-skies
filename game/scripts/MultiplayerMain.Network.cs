@@ -206,9 +206,11 @@ public sealed partial class MultiplayerMain : Node3D
         if (ReadOption("--mission-date") is null
             && MissionDate.TryFromPacked(sessionTime.MissionDatePacked, out MissionDate netMissionDate))
         {
-            AirfieldCatalog filtered = Airfield.LoadCatalog().FilterForDate(netMissionDate);
-            AirfieldPlacementSpec[] resolved = filtered.ResolveAll(
-                _map.Meta.Origin.Easting, _map.Meta.Origin.Northing);
+            AirfieldCatalog filtered = Airfield.LoadCatalog()
+                .FilterForTheatre(_activeTheatreId)
+                .FilterForDate(netMissionDate);
+            AirfieldPlacementSpec[] resolved = filtered.ResolveAllForTheatre(
+                _activeTheatreId, _map.Meta.Origin.Easting, _map.Meta.Origin.Northing, _map.Meta.Crs);
             Airfield.RegisterCatalog(resolved, filtered);
             (_ground as AirfieldSurface)?.ReplaceAirfields(resolved);
             _structureObstacles?.InvalidateLoadedCells();
@@ -295,6 +297,7 @@ public sealed partial class MultiplayerMain : Node3D
         EnsureFullAircraftDefinitionsRoster();
         byte type = (byte)System.Math.Clamp((int)state.AircraftType, 0, _definitions.Length - 1);
         _definition = _definitions[type];
+        _client?.SyncServerAssignedAircraft(_definition.Id);
         string loadoutName = _globe
             ? _client!.GlobeLoadout
             : (_client is { IsOnlineOpsSession: true } ? _client.ActiveSortieLoadout : _loadoutName);

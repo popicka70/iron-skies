@@ -409,6 +409,69 @@ public sealed class AaaBatteryTests
         Assert.True(friendlyDamaged, "Friendly aircraft inside a detonating flak burst must take shrapnel damage.");
     }
 
+    [Fact]
+    public void BatteryModel_FireTempoScale_ReducesFireVolumeAndZeroHoldsFireWithZeroAlloc()
+    {
+        AaaCatalog catalog = AaaCatalog.LoadFromDirectory(CombatAssetDir());
+        AaaSiteSpec site = catalog.Sites[2]; // calais-cap-gris-nez (heavy + light)
+        var full = new AaaBatteryModel([site], [Vec3.Zero], catalog, seed: 77UL) { FireTempoScale = 1.0 };
+        var toned = new AaaBatteryModel([site], [Vec3.Zero], catalog, seed: 77UL) { FireTempoScale = 0.45 };
+        var muted = new AaaBatteryModel([site], [Vec3.Zero], catalog, seed: 77UL) { FireTempoScale = 0.0 };
+
+        AaaAircraftTarget[] targets =
+        [
+            new(1u, new Vec3(3800.0, 200.0, 4400.0), new Vec3(-95.0, 0.0, 0.0), AaaFaction.Allied),
+            new(2u, new Vec3(900.0, 100.0, 500.0), new Vec3(-80.0, 0.0, 0.0), AaaFaction.Allied),
+        ];
+        Vec3 wind = new(4.0, 1.0, 0.0);
+        Span<AaaFireRecord> fires = stackalloc AaaFireRecord[AaaBatteryModel.MaxFireEvents];
+
+        int fullShots = 0, tonedShots = 0, mutedShots = 0;
+        for (int i = 0; i < 601; i++)
+        {
+            toned.Step(0.1, targets, 30.0, null, wind);
+            int nt = toned.DrainFireEvents(fires);
+            for (int f = 0; f < nt; f++)
+            {
+                if (fires[f].Kind is AaaFireEventKind.HeavyMuzzleFire or AaaFireEventKind.LightTracer)
+                    tonedShots++;
+            }
+
+            full.Step(0.1, targets, 30.0, null, wind);
+            int nf = full.DrainFireEvents(fires);
+            for (int f = 0; f < nf; f++)
+            {
+                if (fires[f].Kind is AaaFireEventKind.HeavyMuzzleFire or AaaFireEventKind.LightTracer)
+                    fullShots++;
+            }
+
+            muted.Step(0.1, targets, 30.0, null, wind);
+            int nm = muted.DrainFireEvents(fires);
+            for (int f = 0; f < nm; f++)
+            {
+                if (fires[f].Kind is AaaFireEventKind.HeavyMuzzleFire or AaaFireEventKind.LightTracer)
+                    mutedShots++;
+            }
+        }
+
+        long tonedStepAlloc = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            Span<AaaFireRecord> scratch = stackalloc AaaFireRecord[AaaBatteryModel.MaxFireEvents];
+            for (int i = 0; i < 30; i++)
+            {
+                toned.Step(0.1, targets, 30.0, null, wind);
+                toned.DrainFireEvents(scratch);
+            }
+        });
+        Assert.Equal(0L, tonedStepAlloc);
+
+        Assert.True(fullShots > 15, $"Full tempo should produce active AAA fire (got {fullShots}).");
+        Assert.True(tonedShots > 0 && tonedShots < fullShots,
+            $"Toned tempo (0.45) should fire less than full tempo (toned={tonedShots}, full={fullShots}).");
+        Assert.Equal(0, mutedShots);
+        Assert.True(muted.IsSiteAlerted(0), "Sensors/radars stay active for GCI even when FireTempoScale == 0.");
+    }
+
     private sealed class Overcast : ILineOfSightQuery
     {
         public bool IsClear(Vec3 observerPosition, Vec3 displacement) => false;

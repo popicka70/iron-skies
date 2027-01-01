@@ -1,0 +1,238 @@
+{
+  "version": 1,
+  "id": "blitz-guadalcanal-henderson-1942",
+  "title": "Blitz: Henderson Field — Guadalcanal Defense",
+  "titleKey": "online.op.blitz_guadalcanal_henderson.title",
+  "briefingKey": "online.op.blitz_guadalcanal_henderson.briefing",
+  "theatre": "solomons-1942",
+  "missionDate": "1942-10-18",
+  "utcStartHour": 22.5,
+  "durationSeconds": 300,
+  "debriefSeconds": 10,
+  "missionProfile": "blitz_wave_defense",
+  "missionPace": "blitz",
+  "defaultPlayMode": "coop",
+  "defaultCoopCoalition": "allies",
+  "aiTuning": {
+    "bomberWaveSize": 5,
+    "maxConcurrentBomberWaves": 2,
+    "bomberAttackerCoalition": "axis",
+    "airCombatTempoMultiplier": 2.4,
+    "airKillTicketDrain": 12,
+    "preferredDefaultSpawn": "air_gate",
+    "aaaIntensity": "light",
+    "autoRespawn": true,
+    "autoRespawnDelaySeconds": 4.5,
+    "missionAssignedAircraft": true,
+    "autoDeployOnJoin": true,
+    "maxSpawnToTargetSeconds": 40.0
+  },
+  "aoBounds": {
+    "minLat": -9.75,
+    "maxLat": -8.85,
+    "minLon": 159.0,
+    "maxLon": 160.45
+  },
+  "weather": {
+    "preset": "solomons-trade-winds",
+    "semiDynamicSeed": 194210181,
+    "evolving": false
+  },
+  "coalitions": [
+    {
+      "id": "allies",
+      "displayName": "USAAF / USMC — Cactus Air Force",
+      "initialTickets": 500,
+      "sectorGoal": 0
+    },
+    {
+      "id": "axis",
+      "displayName": "IJN — 11th Air Fleet Strike Waves",
+      "initialTickets": 500,
+      "sectorGoal": 0
+    }
+  ],
+  "airfields": [
+    {
+      "airfieldId": "airfield-fighter-1-guadalcanal",
+      "coalition": "allies",
+      "tier": "forward",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": -9.442,
+        "lon": 160.072,
+        "altitudeM": 1450.0,
+        "headingDeg": 315.0,
+        "speedMs": 132.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "p38j",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "airfield-henderson-field",
+      "coalition": "allies",
+      "tier": "tactical",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": -9.448,
+        "lon": 160.068,
+        "altitudeM": 1650.0,
+        "headingDeg": 325.0,
+        "speedMs": 132.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "p38j",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "airfield-carney-field",
+      "coalition": "allies",
+      "tier": "strategic",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": -9.438,
+        "lon": 160.088,
+        "altitudeM": 1800.0,
+        "headingDeg": 288.0,
+        "speedMs": 134.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "p38j",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    },
+    {
+      "airfieldId": "airfield-banika-field",
+      "coalition": "axis",
+      "tier": "tactical",
+      "spawnModes": [
+        "apron",
+        "runway",
+        "air_gate"
+      ],
+      "airSpawnGate": {
+        "lat": -9.31,
+        "lon": 159.935,
+        "altitudeM": 1500.0,
+        "headingDeg": 135.0,
+        "speedMs": 118.0
+      },
+      "planeset": [
+        {
+          "aircraftId": "a6m2",
+          "allowedLoadouts": [
+            "1x250kg",
+            "2x60kg",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        }
+      ]
+    }
+  ],
+  "sectors": [
+    {
+      "id": "lunga-perimeter",
+      "name": "Henderson Field & Lunga Perimeter",
+      "owner": "allies",
+      "contested": true,
+      "lat": -9.428,
+      "lon": 160.055,
+      "radiusKm": 18.0,
+      "airfieldIds": [
+        "airfield-fighter-1-guadalcanal",
+        "airfield-henderson-field",
+        "airfield-carney-field"
+      ]
+    },
+    {
+      "id": "savo-slot-approach",
+      "name": "Ironbottom Sound Strike Approach",
+      "owner": "axis",
+      "contested": true,
+      "lat": -9.2,
+      "lon": 159.6,
+      "radiusKm": 28.0,
+      "airfieldIds": [
+        "airfield-banika-field"
+      ]
+    }
+  ],
+  "staticTargets": [
+    {
+      "id": "henderson-dispersals",
+      "name": "Henderson Field Operations & Revetments",
+      "kind": "airfield_infra",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "airfield-henderson-field",
+      "lat": -9.428,
+      "lon": 160.055,
+      "ticketValue": 200,
+      "sectorId": "lunga-perimeter",
+      "radiusMeters": 380.0
+    },
+    {
+      "id": "lunga-beachhead-columns",
+      "name": "Lunga Point Marine Beachhead Columns",
+      "kind": "strategic_facility",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "lat": -9.419,
+      "lon": 160.032,
+      "ticketValue": 180,
+      "sectorId": "lunga-perimeter",
+      "radiusMeters": 400.0
+    },
+    {
+      "id": "fighter-one-strip-depot",
+      "name": "Fighter 1 Forward Fuel & Supply Column",
+      "kind": "airfield_infra",
+      "coalition": "allies",
+      "facilityId": 0,
+      "aaaSiteId": 0,
+      "airfieldId": "airfield-fighter-1-guadalcanal",
+      "lat": -9.437,
+      "lon": 160.043,
+      "ticketValue": 180,
+      "sectorId": "lunga-perimeter",
+      "radiusMeters": 350.0
+    }
+  ]
+}

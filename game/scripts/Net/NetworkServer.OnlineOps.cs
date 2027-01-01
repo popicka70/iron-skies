@@ -165,8 +165,9 @@ public sealed partial class NetworkServer
         string coopSuffix = director.PlayMode == OnlinePlayMode.Coop
             ? $" coopSide={director.CoopPlayerCoalition}"
             : string.Empty;
+        string aaaStr = OnlineMissionModeHelpers.FormatAaaIntensity(op.EffectiveAiTuning.AaaIntensity);
         GD.Print(FormattableString.Invariant(
-            $"[online-ops] active op={op.Id} date={director.CurrentMissionDate.ToIsoString()} airfields={op.Airfields.Length} targets={op.StaticTargets.Length} tickets={c0}/{c1} mode={modeStr} profile={profileStr} pace={paceStr}{coopSuffix}"));
+            $"[online-ops] active op={op.Id} date={director.CurrentMissionDate.ToIsoString()} airfields={op.Airfields.Length} targets={op.StaticTargets.Length} tickets={c0}/{c1} mode={modeStr} profile={profileStr} pace={paceStr}{coopSuffix} theatre={op.Theatre} aaa={aaaStr}"));
     }
 
     private bool ShouldAdvanceOnlineOperationClock()
@@ -201,6 +202,7 @@ public sealed partial class NetworkServer
 
         TickOnlineAiDirector(delta);
         TickOnlineLogistics(delta);
+        TickOnlineBlitzAutoRespawns(delta);
         if (TickOnlineLogbook(delta)) return;
         _onlineBriefingRefreshAccum += delta;
         double interval = _onlineDirector.InDebrief ? DebriefRefreshIntervalSeconds : BriefingRefreshIntervalSeconds;
@@ -339,6 +341,8 @@ public sealed partial class NetworkServer
     private void HandleOnlineSpawnRequest(long peerId, OnlineSortieRequestPacket request)
     {
         OnlineMissionDirector director = _onlineDirector!;
+        CancelBlitzAutoRespawn(peerId);
+        request = NormalizeOnlineSortieRequestForBlitz(peerId, request);
         if (TryCheckLogisticsSpawnPadClosure(peerId, request, out SortieRejectReason padReject))
         {
             GD.Print($"[online-ops] peer={peerId} spawn_rejected reason={padReject}");
@@ -526,6 +530,7 @@ public sealed partial class NetworkServer
 
     private void HandleOnlineReturnToReadyRoom(long peerId, OnlineSortieRequestPacket request)
     {
+        CancelBlitzAutoRespawn(peerId);
         if (!_players.ContainsKey(peerId)) return;
         string activeAircraftId = _onlineLobbyPeers.TryGetValue(peerId, out OnlineLobbyPeer? retLobby)
             ? retLobby.ActiveAircraftId
@@ -588,6 +593,7 @@ public sealed partial class NetworkServer
 
     private void OnOnlineOpsPeerDisconnected(long peerId)
     {
+        CancelBlitzAutoRespawn(peerId);
         if (_players.TryGetValue(peerId, out ServerPlayer? activePlayer))
             CleanupHumanFromOnlineAiTargets(activePlayer.Id);
         NotifyActionRadioPeerRemoved(peerId);
@@ -648,7 +654,10 @@ public sealed partial class NetworkServer
             _onlineDirector.FinishSortie(peerId, outcome, landingAirfieldId: null, out OnlineSortieResultPacket debrief);
             RecordOnlineLogbookSortie(peerId, activeAc, rtb: false, debrief.DurationSeconds);
             NotifyOnlineTaskPeerSortieEnded(peerId, outcome, verifiedFriendlyLanding: false);
-            CompleteFlightToReadyRoom(peerId, debrief);
+            if (!TryScheduleBlitzAutoRespawn(peerId, debrief))
+            {
+                CompleteFlightToReadyRoom(peerId, debrief);
+            }
         }
 
         _onlineLostScratch.Clear();
@@ -671,8 +680,12 @@ public sealed partial class NetworkServer
     private AirfieldCatalog RefreshAirfieldsForMissionDate(MissionDate date, bool warmCurrentAo = true)
     {
         TerrainOrigin origin = GlobeOrigin ?? DefaultWeatherOrigin;
-        AirfieldCatalog dateFilteredCatalog = Airfield.LoadCatalog().FilterForDate(date);
-        AirfieldPlacementSpec[] resolvedAirfields = dateFilteredCatalog.ResolveAll(origin.Easting, origin.Northing);
+        string theatreId = ActiveTheatreId;
+        AirfieldCatalog dateFilteredCatalog = Airfield.LoadCatalog()
+            .FilterForTheatre(theatreId)
+            .FilterForDate(date);
+        AirfieldPlacementSpec[] resolvedAirfields = dateFilteredCatalog.ResolveAllForTheatre(
+            theatreId, origin.Easting, origin.Northing, ActiveTheatreCrs);
         Airfield.RegisterCatalog(resolvedAirfields, dateFilteredCatalog);
         (_map as AirfieldSurface)?.ReplaceAirfields(resolvedAirfields);
         RefreshSharedGlobeAirfields(resolvedAirfields);

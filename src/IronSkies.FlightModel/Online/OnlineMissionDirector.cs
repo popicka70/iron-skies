@@ -890,6 +890,10 @@ public sealed partial class OnlineMissionDirector
                 g is not null, g?.Lat ?? 0.0, g?.Lon ?? 0.0, g?.AltitudeM ?? 0.0, g?.HeadingDeg ?? 0.0, g?.SpeedMs ?? 0.0, planes);
         }
 
+        OperationAiTuning tuning = _operation.EffectiveAiTuning;
+        string briefingTheatre = string.Equals(_operation.Theatre, "europe-1944", StringComparison.OrdinalIgnoreCase)
+            ? string.Empty : _operation.Theatre;
+        string assignedAc = tuning.MissionAssignedAircraft ? ResolveDefaultAssignedAircraftId() : string.Empty;
         return new OnlineBriefingPacket(
             _operation.Id, _operation.Title, _operation.TitleKey, _operation.BriefingKey,
             _currentMissionDate.ToIsoString(), _operation.UtcStartHour,
@@ -898,7 +902,9 @@ public sealed partial class OnlineMissionDirector
             _operation.Weather.Preset, _currentWeatherSeed, _operation.Weather.Evolving,
             coalitions, airfields,
             PlayMode, _operation.MissionProfile, CoopPlayerCoalition,
-            _operation.EffectiveAiTuning.PreferredDefaultSpawn, _operation.MissionPace);
+            tuning.PreferredDefaultSpawn, _operation.MissionPace,
+            briefingTheatre, tuning.AutoRespawn, tuning.AutoRespawnDelaySeconds,
+            tuning.MissionAssignedAircraft, tuning.AutoDeployOnJoin, assignedAc, tuning.AaaIntensity);
     }
 
     public OnlineFrontlinePacket BuildFrontlinePacket()
@@ -1026,6 +1032,7 @@ public sealed partial class OnlineMissionDirector
 
     private int ResolveTimeExpiredWinner()
     {
+        if (TryResolveBlitzDefenderWinner(out int blitzWinner)) return blitzWinner;
         int bestCol = -1, bestSec = -1, bestScore = int.MinValue; double bestTickets = -1.0; bool tied = false;
         for (int c = 0; c < _operation.Coalitions.Length; c++)
         {

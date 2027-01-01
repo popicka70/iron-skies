@@ -244,6 +244,7 @@ public sealed partial class MultiplayerMain : Node3D
         TickOnlineTrafficClient(delta);
         TickOnlineGciClient(delta);
         TickOnlineLogisticsClient(delta);
+        TickBlitzClientBanners(delta);
 
         if (!_headlessClient)
         {
@@ -273,8 +274,10 @@ public sealed partial class MultiplayerMain : Node3D
             ClearOnlineGciAlerts();
             ResetOnlineLogisticsState();
             ClearLocalFlightForOperationSwitch();
+            ResetBlitzClientStateOnOperationChange();
         }
 
+        EnsureClientTheatreForBriefing(briefing);
         _activeOnlineOperationId = briefing.OperationId;
         _inGameMenu?.UpdateAdminPlaylist(
             _client?.LatestLogbook?.PlaylistOperationIds,
@@ -282,6 +285,8 @@ public sealed partial class MultiplayerMain : Node3D
             briefing.OperationId,
             briefing.Title);
         _inGameMenu?.UpdateAdminPlayMode(briefing.PlayMode, briefing.CoopPlayerCoalition, briefing.Coalitions);
+
+        bool autoDeployingBlitz = TryAutoDeployBlitzSortie(briefing);
         if (_headlessClient || _readyRoomPanel is null)
         {
             return;
@@ -296,7 +301,11 @@ public sealed partial class MultiplayerMain : Node3D
             _readyRoomPanel.SetWeatherPreset(_weatherPreset);
         }
 
-        if (_client is { InReadyRoom: true } && (_onlineDebriefOverlay is null || !_onlineDebriefOverlay.IsOpen))
+        bool suppressReadyRoomForBlitz = autoDeployingBlitz
+            || (_blitzAutoRespawnBannerRemainingS > 0.0 && briefing.AutoRespawn && !briefing.InDebrief && !_blitzPausedInReadyRoom);
+        if (!suppressReadyRoomForBlitz
+            && _client is { InReadyRoom: true }
+            && (_onlineDebriefOverlay is null || !_onlineDebriefOverlay.IsOpen))
         {
             HideFlightHudForReadyRoom();
             _readyRoomPanel.Open();
@@ -333,7 +342,10 @@ public sealed partial class MultiplayerMain : Node3D
             winner = ReadyRoomPanel.LocalizeCoalitionName(briefing.WinnerCoalition, fallback);
         }
 
-        banner = LocalizationService.Tr("online.ready.mission_debrief_banner", winner, debRem);
+        string bannerKey = briefing.MissionProfile == OnlineMissionProfile.BlitzWaveDefense
+            ? "online.blitz.round_ending_banner"
+            : "online.ready.mission_debrief_banner";
+        banner = LocalizationService.Tr(bannerKey, winner, debRem);
         return true;
     }
 
@@ -433,6 +445,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void OnOnlineOpsWelcomeEnteredFlight()
     {
+        OnBlitzClientEnteredFlight();
         if (!_headlessClient)
         {
             _readyRoomPanel?.Close();
@@ -454,6 +467,11 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void EnterOnlineOpsDebrief(OnlineSortieResultPacket result)
     {
+        if (TryHandleBlitzAutoRespawnDebrief(result))
+        {
+            return;
+        }
+
         // Cleanly clear local flight sim state WITHOUT disconnecting ENet.
         _localSim = null;
         _localGlobe = null;
@@ -524,6 +542,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void OnReadyRoomSortieRequested(OnlineSortieRequestPacket req)
     {
+        _blitzPausedInReadyRoom = false;
         _client?.SendSortieSpawn(
             req.Coalition,
             req.AirfieldId,
@@ -559,6 +578,7 @@ public sealed partial class MultiplayerMain : Node3D
     {
         if (_client is { IsOnlineOpsSession: true })
         {
+            _blitzPausedInReadyRoom = true;
             _client.SendFinishSortie();
         }
     }
@@ -716,7 +736,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         AirfieldCatalog resolved = MissionDate.TryParse(missionDateIso, out MissionDate parsed)
-            ? Airfield.LoadCatalog().FilterForDate(parsed)
+            ? Airfield.LoadCatalog().FilterForTheatre(_activeTheatreId).FilterForDate(parsed)
             : Airfield.RegisteredCatalog;
         _cachedBriefingCatalogDate = missionDateIso;
         _cachedBriefingCatalog = resolved;
@@ -771,7 +791,9 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         OperationDefinition op = OperationDefinition.Parse(FileAccess.GetFileAsString(opPath));
-        AirfieldCatalog catalog = Airfield.LoadCatalog().FilterForDate(op.MissionDate);
+        AirfieldCatalog catalog = Airfield.LoadCatalog()
+            .FilterForTheatre(op.Theatre)
+            .FilterForDate(op.MissionDate);
         var director = new OnlineMissionDirector(op, catalog);
 
         // Populate realistic active theatre state (sample pilots, stock, partial strike damage; zero emails).
@@ -809,7 +831,7 @@ public sealed partial class MultiplayerMain : Node3D
             director.ApplyStaticTargetHealth("omaha-gold-aaa", 0.85, attackerPeerId: 201);
         }
 
-        director.Tick(1140.0); // 19 minutes into operation
+        director.Tick(System.Math.Min(1140.0, op.DurationSeconds * 0.25)); // 19 min into theatre ops, 25% into short Blitz rounds
 
         WeatherLibrary weatherLib = WeatherPresetDiscovery.Load(logDiagnostics: false).Library;
         WeatherPreset preset = weatherLib.TryResolve(op.Weather.Preset, out WeatherPreset resolved)
