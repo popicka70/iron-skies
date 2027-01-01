@@ -147,7 +147,10 @@ public static partial class BallisticHitResolver
             }
 
             double cosTheta = DeterministicMath.Abs(segDir.Dot(normalLocal));
-            if (cosTheta < RicochetCosThreshold && vol.ArmorMmRha >= 3.0)
+            double plateArmorMm = vol.PartId == AirframePartId.Cockpit
+                ? ComputeEffectiveCockpitArmorMm(vol, segDir, normalLocal)
+                : vol.ArmorMmRha;
+            if (cosTheta < RicochetCosThreshold && plateArmorMm >= 3.0)
             {
                 // Oblique ricochet imparts only minor skin grazing damage.
                 if (finHalf >= 0 && vol.PartId == AirframePartId.Fin)
@@ -166,7 +169,7 @@ public static partial class BallisticHitResolver
                 continue;
             }
 
-            double effectiveArmor = vol.ArmorMmRha / DeterministicMath.Max(0.25, cosTheta);
+            double effectiveArmor = plateArmorMm / DeterministicMath.Max(0.25, cosTheta);
             if (penBudgetMm < effectiveArmor)
             {
                 // Stopped by armor plate (e.g. 7.62-7.92 mm rifle rounds vs >= 8-11 mm RHA).
@@ -183,6 +186,12 @@ public static partial class BallisticHitResolver
                 vol, kineticDamage, caliberMm, isExplosiveHit: false,
                 effectScale: 1.0, directIncendiary, projectile.Kind, isTracer, state, ref rng,
                 ref struckControlRunMask, volHitLocal, finHalf);
+            if (vol.PartId == AirframePartId.Cockpit)
+            {
+                ResolvePilotKineticHit(
+                    localA, localB, vol, caliberMm, keFactor, projectile.Damage,
+                    isExplosiveHit: false, state, ref rng);
+            }
             if (penBudgetMm <= 0.1)
             {
                 break;
@@ -253,6 +262,10 @@ public static partial class BallisticHitResolver
                     effectScale: DeterministicMath.Clamp(falloff, 0.25, 1.0),
                     blastIncendiary, projectile.Kind, projectile.TracerColor != TracerColorKind.None,
                     state, ref rng, ref struckControlRunMask, bestLocalHit, blastFinHalf);
+                if (vol.PartId == AirframePartId.Cockpit)
+                {
+                    ApplyPilotBlastExposure(vol, blastStrength, falloff, caliberMm, state, ref rng);
+                }
             }
 
             // Explosive blast reach onto typed propulsion/fluid subsystem volumes and external drop tanks.
@@ -605,10 +618,6 @@ public static partial class BallisticHitResolver
                 if (normalizedLoss > 0.30 || state.GetIntegrity(AirframePartId.Cockpit) < 0.50)
                 {
                     state.FailEquipment(EquipmentFailureFlags.Electrical | EquipmentFailureFlags.Radio);
-                }
-                if (normalizedLoss > 0.22)
-                {
-                    state.DamagePilot(normalizedLoss > 0.65);
                 }
                 break;
             case AirframePartId.FuselageCenter:

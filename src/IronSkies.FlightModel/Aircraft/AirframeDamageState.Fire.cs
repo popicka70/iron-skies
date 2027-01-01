@@ -1008,10 +1008,12 @@ public sealed partial class AirframeDamageState
         }
         if (_cockpitTempC >= 110.0)
         {
+            _pilotTrauma |= PilotTraumaFlags.Thermal;
             DamagePilot(severe: false);
         }
         if (_cockpitTempC >= 195.0)
         {
+            _pilotTrauma |= PilotTraumaFlags.Thermal;
             DamagePilot(severe: true);
         }
     }

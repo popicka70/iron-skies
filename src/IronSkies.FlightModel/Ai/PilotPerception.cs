@@ -134,7 +134,7 @@ public sealed class PilotPerception
     /// <param name="lineOfSight">Cloud/terrain occlusion, or null for a clear sky.</param>
     public void Update(AircraftState self, double loadFactorG, Vec3 targetDisplacement,
         Vec3 targetVelocity, double dt, Vec3? sunDirection = null, ILineOfSightQuery? lineOfSight = null,
-        bool pilotWounded = false)
+        bool pilotWounded = false, double pilotHealth01 = 1.0)
     {
         if (!double.IsFinite(dt) || dt <= 0.0)
         {
@@ -142,7 +142,7 @@ public sealed class PilotPerception
         }
 
         _time += dt;
-        UpdateVision(loadFactorG, dt, pilotWounded);
+        UpdateVision(loadFactorG, dt, pilotWounded, pilotHealth01);
         UpdateNoise(dt);
         double spotDraw = _random.NextDouble();
 
@@ -188,20 +188,26 @@ public sealed class PilotPerception
         Contact = Delayed();
     }
 
-    private void UpdateVision(double loadFactorG, double dt, bool pilotWounded)
+    private void UpdateVision(double loadFactorG, double dt, bool pilotWounded, double pilotHealth01)
     {
         double safeG = PilotGPhysiology.SanitizeG(
             PilotGPhysiology.SanitizeG(loadFactorG) - Profile.GToleranceOffsetG);
-        _physiology.Step(safeG, PilotGPhysiology.SanitizeStep(dt), pilotWounded);
+        double clampedHealth = double.IsFinite(pilotHealth01)
+            ? DeterministicMath.Clamp(pilotHealth01, 0.0, 1.0)
+            : 1.0;
+        _physiology.Step(safeG, PilotGPhysiology.SanitizeStep(dt), pilotWounded, clampedHealth);
 
         // Same cascade as the player's overlay (PilotGVisionModel).
         double deficit = _physiology.PositiveDeficit;
         double blackout = PilotGPhysiology.SmoothStep(0.34, 0.98, deficit);
         double tunnel = PilotGPhysiology.SmoothStep(0.10, 0.88, deficit);
         double redout = _physiology.NegativeCongestion;
+        double woundDim = pilotWounded && clampedHealth < 0.999
+            ? DeterministicMath.Clamp((1.0 - clampedHealth) * 0.45, 0.0, 0.55)
+            : 0.0;
         Vision = new PilotVision(
-            Acuity: (1.0 - blackout) * (1.0 - 0.8 * redout),
-            FieldOfViewScale: 1.0 - 0.85 * tunnel,
+            Acuity: (1.0 - blackout) * (1.0 - 0.8 * redout) * (1.0 - woundDim),
+            FieldOfViewScale: (1.0 - 0.85 * tunnel) * (1.0 - 0.35 * woundDim),
             Blackout: blackout,
             Redout: redout);
     }
