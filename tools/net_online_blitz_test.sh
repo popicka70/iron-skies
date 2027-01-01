@@ -159,23 +159,32 @@ if ! wait_for_log "$srv_log" "\[online-ops\] active op=blitz-munda-lagoon-1943 .
   exit 1
 fi
 
-# --- 2. Client 1 connects WITHOUT --online-sortie or --theatre, auto-switches to Solomons & auto-deploys a6m2 ---
+# --- 1b. Launcher --join into Solomons Blitz server (ServerModeProbe mode=GlobeSolomons + full world BuildWorld/auto-deploy) ---
+c_join_log="$tmpdir/c-join-solomons.log"
+timeout 90 stdbuf -oL godot --headless --path game -- \
+  --join 127.0.0.1 --port "$port" \
+  --oidc-token-file "$override_jwt" --callsign JoinSolomons \
+  --net-test 6 \
+  >"$c_join_log" 2>&1 || true
+
+# --- 2. Client 1 connects WITHOUT --headless-client (exercises full BuildWorld + RebuildClientVisualWorldForTheatreSwitch!) ---
 c1_log="$tmpdir/c1-blitz.log"
-timeout 90 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
+timeout 120 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
   --connect 127.0.0.1 --port "$port" "${globe_args[@]}" \
   --oidc-token-file "$pilot_jwt" --callsign BlitzPilot \
-  --net-test 22 --headless-client \
+  --net-test 24 \
   >"$c1_log" 2>&1 &
 c1_pid=$!
 pids+=("$c1_pid")
 
-if ! wait_for_log "$srv_log" "spawn_accepted af=airfield-munda-point kind=AirSpawnGate .* ac=a6m2" 80; then
+if ! wait_for_log "$c1_log" "\[online-blitz-client\] auto_deploy op=blitz-munda-lagoon-1943" 80; then
   echo "FAIL: BlitzPilot did not auto-deploy airborne in a6m2 at Munda:" >&2
   cat "$srv_log" >&2
   echo "--- CLIENT 1 ---" >&2
   cat "$c1_log" >&2
   exit 1
 fi
+wait_for_log "$c1_log" "\[mp\] welcome:" 40 || true
 
 # Wait briefly for mixed Solomons AI waves (GroundAttack a20g + BomberRaid b25j) to spawn.
 wait_for_log "$srv_log" "\[online-ai\] spawned .* role=GroundAttack .* ac=a20g" 40 || true
@@ -215,13 +224,14 @@ timeout 60 stdbuf -oL godot --headless --path game scenes/Multiplayer.tscn -- \
 stop_server "$srv_pid"
 
 # --- Assert all live E2E outcomes ---
-python3 - "$srv_log" "$c1_log" "$c3_log" "${#globe_args[@]}" <<'PY'
+python3 - "$srv_log" "$c_join_log" "$c1_log" "$c3_log" "${#globe_args[@]}" <<'PY'
 import re, sys
 
 srv = open(sys.argv[1], encoding="utf-8", errors="replace").read()
-c1 = open(sys.argv[2], encoding="utf-8", errors="replace").read()
-c3 = open(sys.argv[3], encoding="utf-8", errors="replace").read()
-is_globe = int(sys.argv[4]) > 0
+c_join = open(sys.argv[2], encoding="utf-8", errors="replace").read()
+c1 = open(sys.argv[3], encoding="utf-8", errors="replace").read()
+c3 = open(sys.argv[4], encoding="utf-8", errors="replace").read()
+is_globe = int(sys.argv[5]) > 0
 
 def must(cond, msg, dump=""):
     if not cond:
@@ -230,11 +240,35 @@ def must(cond, msg, dump=""):
             print(dump[-3000:], file=sys.stderr)
         sys.exit(1)
 
+def must_no_exceptions(label, text):
+    lines = text.splitlines()
+    bad_idx = [
+        i for i, line in enumerate(lines)
+        if re.search(r"ObjectDisposedException|Unhandled|SCRIPT ERROR|System\.\w*Exception", line)
+    ]
+    if bad_idx:
+        i0 = bad_idx[0]
+        ctx = "\n".join(lines[max(0, i0 - 8):min(len(lines), i0 + 35)])
+        must(False, f"{label} had {len(bad_idx)} runtime exception(s); first at line {i0 + 1}: {lines[i0]}", ctx)
+
+must_no_exceptions("Server", srv)
+must_no_exceptions("JoinSolomons client", c_join)
+must_no_exceptions("Client 1 (full world theatre switch)", c1)
+must_no_exceptions("Client 3", c3)
+
 # 1. Server Solomons Blitz startup & Light AAA
 must("active op=blitz-munda-lagoon-1943" in srv and "profile=blitz_wave_defense pace=blitz coopSide=axis theatre=solomons-1942 aaa=light" in srv,
      "Server did not start blitz-munda-lagoon-1943 in solomons-1942 with light AAA", srv)
 
-# 2. Client 1 auto-deployed airborne in assigned a6m2 in Solomons without Ready Room input
+# 1b. Launcher --join into Solomons Blitz server probed GlobeSolomons and auto-deployed cleanly
+if is_globe:
+    must("mode=GlobeSolomons" in c_join, "Launcher --join did not probe mode=GlobeSolomons", c_join)
+    must("Theatre: solomons-1942" in c_join, "Launcher --join did not boot directly into Theatre: solomons-1942", c_join)
+must("[online-blitz-client] auto_deploy op=blitz-munda-lagoon-1943 theatre=solomons-1942 col=axis af=airfield-munda-point ac=a6m2 kind=AirSpawnGate" in c_join,
+     "Launcher --join client did not auto-deploy a6m2 into Solomons Blitz", c_join)
+must("[net-test] aircraft=a6m2" in c_join, "Launcher --join client did not finish flying a6m2", c_join)
+
+# 2. Client 1 auto-deployed airborne in assigned a6m2 in Solomons with full world rebuild
 must("[online-blitz-client] auto_deploy op=blitz-munda-lagoon-1943 theatre=solomons-1942 col=axis af=airfield-munda-point ac=a6m2 kind=AirSpawnGate" in c1,
      "Client 1 did not auto-deploy into blitz-munda-lagoon-1943 a6m2", c1)
 if is_globe:
@@ -247,7 +281,7 @@ must(re.search(r"\[online-ai\] spawned .* role=GroundAttack coalition=allies ac=
 must(re.search(r"\[online-ai\] spawned .* role=BomberRaid coalition=allies ac=b25j", srv),
      "Server did not spawn Allied B-25J BomberRaid wave over Munda", srv)
 
-# 4. Live Solomons -> Europe rotation + client hot-switch + new assigned spitfire-mk9 auto-deploy!
+# 4. Live Solomons -> Europe rotation + full-world client hot-switch + new assigned spitfire-mk9 auto-deploy!
 if is_globe:
     must("[online-ops] server_theatre_switched from=solomons-1942 to=europe-1944" in srv,
          "Server did not live hot-switch theatre solomons-1942 -> europe-1944", srv)
@@ -255,6 +289,8 @@ if is_globe:
          "Client 1 did not live hot-switch solomons-1942 -> europe-1944 on rotation", c1)
 must("[online-blitz-client] auto_deploy op=blitz-normandy-beachhead-1944 theatre=europe-1944 col=allies af=alg-b3-sainte-croix ac=spitfire-mk9 kind=AirSpawnGate" in c1,
      "Client 1 did not auto-deploy into newly assigned spitfire-mk9 after rotation", c1)
+must("[net-test] aircraft=spitfire-mk9" in c1,
+     "Client 1 did not remain healthy flying spitfire-mk9 after full-world theatre switch", c1)
 must(re.search(r"\[online-ai\] spawned .* role=GroundAttack coalition=axis ac=ju87d", srv),
      "Server did not spawn Axis Ju 87D GroundAttack wave in Normandy Blitz", srv)
 must(re.search(r"\[online-ai\] spawned .* role=BomberRaid coalition=axis ac=ju88-a4", srv),
@@ -266,9 +302,9 @@ must(len(spit_spawns) >= 2 and "[net-test] aircraft=spitfire-mk9" in c3,
      f"Server did not override Client 3 mismatched sortie into assigned spitfire-mk9 (spit_spawns={len(spit_spawns)})",
      srv + "\n---CLIENT 3---\n" + c3)
 
-print("Blitz Wave Defense E2E verified: Solomons auto-start (aaa=light), client europe->solomons hot-switch & "
-      "auto-deploy a6m2, mixed A-20G + B-25J waves, live Solomons->Normandy theatre hot-switch + auto-deploy "
-      "spitfire-mk9, mixed Ju 87D + Ju 88A-4 waves, and mission-assigned aircraft override.")
+print("Blitz Wave Defense E2E verified: Launcher --join GlobeSolomons, Solomons auto-start (aaa=light), "
+      "full-world client europe->solomons->europe hot-switch with zero ObjectDisposedException, "
+      "mixed A-20G + B-25J and Ju 87D + Ju 88A-4 waves, and mission-assigned aircraft override.")
 PY
 
 mode_label="flat"

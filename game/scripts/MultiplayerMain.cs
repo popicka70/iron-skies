@@ -374,7 +374,15 @@ public sealed partial class MultiplayerMain : Node3D
             if (!TheatreCatalog.SupportsGlobe(theatreId) || catalog is null)
             {
                 GD.PushError($"Multiplayer --globe requires an installed round-Earth theatre and its geodetic terrain catalog (got '{theatreId}').");
-                GetTree().Quit(2);
+                if (_serverMode || _headlessClient)
+                {
+                    GetTree().Quit(2);
+                }
+                else
+                {
+                    LaunchConfig.OpenOnlineSetup = true;
+                    LoadingScreen.Go("res://scenes/Launcher.tscn", LocalizationService.Tr("single.disabled.globe_not_installed"));
+                }
                 return;
             }
             _map = _geographic = TheatreCatalog.LoadGlobeTerrain(catalog, theatreId, out _geographicCollision,
@@ -405,11 +413,12 @@ public sealed partial class MultiplayerMain : Node3D
             theatreId, _map.Meta.Origin.Easting, _map.Meta.Origin.Northing, _map.Meta.Crs);
         Airfield.RegisterCatalog(resolvedAirfields, airfieldCatalog);
 
+        bool isGlobeNative = TheatreCatalog.IsGlobeNativeTheatre(theatreId);
         _waterMask = WaterMaskLoader.Load(_map.Meta.WaterMaskFile);
         RiverData? collisionRivers = _geographicCollision is { } collision
             ? (collision.HalfExtent == _map.HalfExtent
                 ? _riverData
-                : RiverData.Load("res://assets/water/europe-rivers.json", _terrainOsmPath, collision))
+                : (isGlobeNative ? new RiverData() : RiverData.Load("res://assets/water/europe-rivers.json", _terrainOsmPath, collision)))
             : null;
         _clientGlobeGround = _geographicCollision is { } pages
             ? GlobeNetworkGround.Create(pages, collisionRivers!, _waterMask, resolvedAirfields)
@@ -417,7 +426,9 @@ public sealed partial class MultiplayerMain : Node3D
         _ground = _clientGlobeGround?.Surface
             ?? new AirfieldSurface(CarvedTerrain.GroundSurface(_map, _waterMask), resolvedAirfields);
         LoadingScreen.Step(LocalizationService.Tr("loading.step.indexing_structures"));
-        _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"), terrainSource: _map);
+        _obstacles = isGlobeNative
+            ? NoObstacles.Instance
+            : StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"), terrainSource: _map);
         _structureObstacles = _obstacles as StructureObstacleField;
         ConfigureMpClientObstacleCache();
         _definitions = BuildMultiplayerRoster();
@@ -520,6 +531,7 @@ public sealed partial class MultiplayerMain : Node3D
             _server = new NetworkServer
             {
                 ActiveTheatreId = theatreId,
+                StructuresEnabled = !HasFlag("--no-structures"),
                 GlobeGroundFactory = groundFactory,
                 GlobeOrigin = _map.Meta.Origin,
                 GlobeTest = _globeNetTest,
@@ -677,7 +689,7 @@ public sealed partial class MultiplayerMain : Node3D
         double east, north, impactHeight;
         if (_renderOrigin.Globe is { } globe)
         {
-            Vec3 grid = globe.GridAt(GlobeGeodesy.FromEcef(combatPosition));
+            if (!globe.TryGridAt(GlobeGeodesy.FromEcef(combatPosition), out Vec3 grid)) return false;
             east = grid.X;
             north = grid.Y;
             impactHeight = grid.Z;
@@ -1117,10 +1129,10 @@ public sealed partial class MultiplayerMain : Node3D
         DisposeOnlineTrafficAirVisualsOnExit();
         AircraftVisual.CancelAsyncPreloads();
         _headTrackingReceiver.Dispose();
-        _terrain?.SetVolumetricCloudBuffer(null, false);
-        _damHydrologyRenderer?.SetVolumetricCloudBuffer(null, false);
-        _aircraftVisibility?.SetVolumetricCloudBuffer(null, false);
-        _alpineOutcrops?.DisposeResources();
+        if (_terrain is not null && GodotObject.IsInstanceValid(_terrain)) _terrain.SetVolumetricCloudBuffer(null, false);
+        if (_damHydrologyRenderer is not null && GodotObject.IsInstanceValid(_damHydrologyRenderer)) _damHydrologyRenderer.SetVolumetricCloudBuffer(null, false);
+        if (_aircraftVisibility is not null && GodotObject.IsInstanceValid(_aircraftVisibility)) _aircraftVisibility.SetVolumetricCloudBuffer(null, false);
+        if (_alpineOutcrops is not null && GodotObject.IsInstanceValid(_alpineOutcrops)) _alpineOutcrops.DisposeResources();
         DisposeExplosionsAndDestructionOnExit();
         _opticalFinish?.DisposeGpuResources();
         _opticalFinish = null;

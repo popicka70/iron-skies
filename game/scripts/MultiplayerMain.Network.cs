@@ -934,6 +934,7 @@ public sealed partial class MultiplayerMain : Node3D
             RemotePose pose = NetworkClient.EvaluateRemotePose(in remote.Interpolator, now);
             Vec3 position = pose.Position;
             Quat orientation = pose.Orientation;
+            if (!SyncRemoteInActiveGlobe(position, visual)) continue;
             if (_globeNetTest && remote.Interpolator.IsInterpolating(now))
                 _interpolatedFrames++;
             double rpm = pose.Rpm;

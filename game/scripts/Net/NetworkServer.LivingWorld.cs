@@ -201,15 +201,23 @@ public sealed partial class NetworkServer
                 SyncOnlineAaaSiteFactions();
             }
 
-            var activeFacilities = new List<StrategicFacilitySpec>();
-            catalogs.StrategicFacilities.GetActiveFacilities(date, activeFacilities);
-            activeFacilities.RemoveAll(f => !GlobeGeodesy.IsWithinProjection(f.Latitude, f.Longitude));
-            _lwFacilities = activeFacilities.ToArray();
-            _lwFacilityOrigins = new Vec3[_lwFacilities.Length];
-            for (int i = 0; i < _lwFacilities.Length; i++)
+            if (!isGlobeNative)
             {
-                Vec3 pos = nav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(_lwFacilities[i].Latitude, _lwFacilities[i].Longitude));
-                _lwFacilityOrigins[i] = new Vec3(pos.X, pos.Y, _map.HeightAt(pos.X, pos.Y));
+                var activeFacilities = new List<StrategicFacilitySpec>();
+                catalogs.StrategicFacilities.GetActiveFacilities(date, activeFacilities);
+                activeFacilities.RemoveAll(f => !GlobeGeodesy.IsWithinProjection(f.Latitude, f.Longitude));
+                _lwFacilities = activeFacilities.ToArray();
+                _lwFacilityOrigins = new Vec3[_lwFacilities.Length];
+                for (int i = 0; i < _lwFacilities.Length; i++)
+                {
+                    Vec3 pos = nav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(_lwFacilities[i].Latitude, _lwFacilities[i].Longitude));
+                    _lwFacilityOrigins[i] = new Vec3(pos.X, pos.Y, _map.HeightAt(pos.X, pos.Y));
+                }
+            }
+            else
+            {
+                _lwFacilities = Array.Empty<StrategicFacilitySpec>();
+                _lwFacilityOrigins = Array.Empty<Vec3>();
             }
             _lwHazards = new StrategicHazardResolver(_lwFacilities, _lwFacilityOrigins, catalogs.Hazards);
         }

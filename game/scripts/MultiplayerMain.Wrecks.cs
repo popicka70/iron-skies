@@ -71,9 +71,19 @@ public partial class MultiplayerMain
             return;
         }
 
+        Vec3 wreckPos = pose.Position;
+        if (_renderOrigin.Globe is { } wreckGlobe)
+        {
+            if (!wreckGlobe.TryGridAt(GlobeGeodesy.FromEcef(pose.Position), out wreckPos))
+            {
+                visual.QueueFree();
+                return;
+            }
+        }
+
         var state = new AircraftState
         {
-            Position = _renderOrigin.Globe?.GridAt(GlobeGeodesy.FromEcef(pose.Position)) ?? pose.Position,
+            Position = wreckPos,
             VelocityEnu = velocity,
             Orientation = pose.Orientation,
             AngularVelocityBody = remote.Motion.BodyRates,
