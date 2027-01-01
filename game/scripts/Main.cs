@@ -621,6 +621,8 @@ public partial class Main : Node3D
     private Enemy? _trackCandEnemy;
     private DamageTarget? _trackCandStrike;
     private double _trackCandHoldSec;
+    private Vec3 _cinemaSmoothedUp;
+    private bool _hasCinemaSmoothedUp;
     private CameraCinemaPose _lastFlybyPose;
     private bool _hasLastFlybyPose;
     private Label? _cinemaCameraBadge;

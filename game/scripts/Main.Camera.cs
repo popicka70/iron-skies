@@ -85,6 +85,7 @@ public partial class Main : Node3D
         _chaseDistance = 26.0f;
         _seatHeight = 0.72f;
         _flybyState.Reset();
+        _hasCinemaSmoothedUp = false;
         _hasLastFlybyPose = false;
         _flybyManualPositioned = false;
         _flybyYawRad = 0.0f;
@@ -93,6 +94,7 @@ public partial class Main : Node3D
         _flybyFovOffsetDeg = 0.0f;
         _trackState.Reset();
         ResetTrackCinemaTargetHysteresis();
+        _hasCinemaSmoothedUp = false;
         _bombardierLookYawRad = 0.0;
         _bombardierLookPitchRad = 0.0;
         _observerLookYawRad = 0.0;
@@ -512,7 +514,7 @@ public partial class Main : Node3D
                 fx.FovDeg,
                 delta,
                 _camFixedTrackBombs ? 0.28 : 0.10);
-            ApplyCinemaCameraPose(in fixedPose);
+            ApplyCinemaCameraPose(in fixedPose, delta);
             return true;
         }
 
@@ -629,7 +631,7 @@ public partial class Main : Node3D
 
             _lastFlybyPose = pose;
             _hasLastFlybyPose = true;
-            ApplyCinemaCameraPose(in pose);
+            ApplyCinemaCameraPose(in pose, delta);
     }
 
     private void UpdateTrackCamera(double delta)
@@ -653,7 +655,7 @@ public partial class Main : Node3D
                 ref _trackState, in acInput, in targetInput, camGroundH, delta, in trkCfg);
             _lastTrackTargetKind = pose.TargetKind;
             UpdateCinemaCameraBadge(true);
-            ApplyCinemaCameraPose(in pose);
+            ApplyCinemaCameraPose(in pose, delta);
     }
 
     private void UpdateCockpitCamera(double delta, bool heroCockpit)

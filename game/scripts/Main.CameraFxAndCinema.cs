@@ -527,7 +527,7 @@ public partial class Main : Node3D
         return CinemaTargetInput.None;
     }
 
-    private void ApplyCinemaCameraPose(in CameraCinemaPose pose)
+    private void ApplyCinemaCameraPose(in CameraCinemaPose pose, double deltaSeconds)
     {
         Vector3 camPos = SimBridge.ToGodot(pose.PositionEnu, _renderOrigin);
         Vector3 lookTarget = SimBridge.ToGodot(pose.LookTargetEnu, _renderOrigin);
@@ -546,10 +546,14 @@ public partial class Main : Node3D
             fallbackFwd = Vector3.Forward;
         }
 
-        Vec3 safeUp = CameraCinemaModel.ComputeSafeUpHint(
+        Vec3 safeUp = CameraCinemaModel.StepContinuousUpHint(
+            ref _cinemaSmoothedUp,
+            ref _hasCinemaSmoothedUp,
             new Vec3(lookTarget.X - camPos.X, lookTarget.Y - camPos.Y, lookTarget.Z - camPos.Z),
             new Vec3(localUp.X, localUp.Y, localUp.Z),
-            new Vec3(fallbackFwd.X, fallbackFwd.Y, fallbackFwd.Z));
+            new Vec3(fallbackFwd.X, fallbackFwd.Y, fallbackFwd.Z),
+            deltaSeconds,
+            reset: pose.ReplantedThisFrame);
         Vector3 upHint = new((float)safeUp.X, (float)safeUp.Y, (float)safeUp.Z);
 
         _camera.Fov = (float)pose.FovDegrees;

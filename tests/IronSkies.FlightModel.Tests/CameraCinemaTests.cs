@@ -716,6 +716,69 @@ public class CameraCinemaTests
         Assert.Equal(0L, bytes);
     }
 
+    [Fact]
+    public void StepContinuousUpHint_ZenithCrossingHasZeroRollSnapAndAllocatesZeroBytes()
+    {
+        const double dt = 1.0 / 60.0;
+        Vec3 localUp = Vec3.UnitZ;
+        Vec3 fallbackFwd = Vec3.UnitY;
+        Vec3 smoothedUp = default;
+        bool hasUp = false;
+
+        // Start well below the pole so the up vector is aligned with world up.
+        Vec3 prevView = new(0.0, System.Math.Cos(70.0 * System.Math.PI / 180.0), System.Math.Sin(70.0 * System.Math.PI / 180.0));
+        Vec3 prevUp = CameraCinemaModel.StepContinuousUpHint(
+            ref smoothedUp, ref hasUp, prevView, localUp, fallbackFwd, dt, reset: true);
+        Assert.True(hasUp);
+        Assert.InRange(prevUp.Length, 0.999999, 1.000001);
+        Assert.True(System.Math.Abs(prevUp.Dot(prevView)) < 1e-6);
+
+        double maxRollDeg = 0.0;
+        // Sweep smoothly past +90 deg zenith (70 -> 90 -> 110 deg at 60 fps over 2 s).
+        for (int i = 1; i <= 120; i++)
+        {
+            double pitchRad = (70.0 + 40.0 * i / 120.0) * System.Math.PI / 180.0;
+            Vec3 view = new(0.0, System.Math.Cos(pitchRad), System.Math.Sin(pitchRad));
+            Vec3 curUp = CameraCinemaModel.StepContinuousUpHint(
+                ref smoothedUp, ref hasUp, view, localUp, fallbackFwd, dt);
+
+            Assert.InRange(curUp.Length, 0.999999, 1.000001);
+            Assert.True(System.Math.Abs(curUp.Dot(view)) < 1e-6);
+
+            // Measure pure roll delta between parallel-transported prevUp and curUp in the view plane.
+            Vec3 transportedPrev = (prevUp - view * prevUp.Dot(view)).NormalizedOrZero();
+            double rollDeg = System.Math.Acos(System.Math.Clamp(transportedPrev.Dot(curUp), -1.0, 1.0)) * 180.0 / System.Math.PI;
+            maxRollDeg = System.Math.Max(maxRollDeg, rollDeg);
+            Assert.True(rollDeg < 3.0, $"Zenith crossing frame {i} roll delta {rollDeg:F3} deg >= 3.0 deg");
+
+            prevView = view;
+            prevUp = curUp;
+        }
+
+        Assert.True(maxRollDeg < 3.0);
+
+        // Reset re-levels immediately onto the orthogonalized safe up hint for a horizontal view.
+        Vec3 levelView = Vec3.UnitY;
+        Vec3 resetUp = CameraCinemaModel.StepContinuousUpHint(
+            ref smoothedUp, ref hasUp, levelView, localUp, fallbackFwd, dt, reset: true);
+        Assert.True(resetUp.Dot(Vec3.UnitZ) > 0.999999);
+
+        // Zero-allocation check across zenith sweeps.
+        long bytes = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () => { smoothedUp = default; hasUp = false; },
+            body: () =>
+            {
+                for (int i = 0; i < 600; i++)
+                {
+                    double pitchRad = (65.0 + 50.0 * (i % 120) / 120.0) * System.Math.PI / 180.0;
+                    Vec3 view = new(0.0, System.Math.Cos(pitchRad), System.Math.Sin(pitchRad));
+                    _ = CameraCinemaModel.StepContinuousUpHint(
+                        ref smoothedUp, ref hasUp, view, localUp, fallbackFwd, dt);
+                }
+            });
+        Assert.Equal(0L, bytes);
+    }
+
     private static void AssertFinitePose(in CameraCinemaPose pose)
     {
         Assert.True(double.IsFinite(pose.PositionEnu.X) && double.IsFinite(pose.PositionEnu.Y) && double.IsFinite(pose.PositionEnu.Z));

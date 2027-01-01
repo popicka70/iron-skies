@@ -802,6 +802,64 @@ public static class CameraCinemaModel
     }
 
     /// <summary>
+    /// Advances a continuous, zenith-safe unit up vector for <c>LookAt</c> by parallel-transporting
+    /// the prior up vector across the view change and gently rolling it back toward
+    /// <paramref name="localUp"/> only when well away from zenith/nadir (<c>|dot(view, up)| &lt; 0.92</c>).
+    /// Pure <c>double</c>, <see cref="DeterministicMath"/>, zero heap allocations.
+    /// </summary>
+    public static Vec3 StepContinuousUpHint(
+        ref Vec3 smoothedUp,
+        ref bool hasUp,
+        Vec3 viewDirection,
+        Vec3 localUp,
+        Vec3 fallbackForward,
+        double deltaSeconds,
+        bool reset = false)
+    {
+        Vec3 up = NormalizeOrFallback(SanitizeVec(localUp, Vec3.UnitZ), Vec3.UnitZ);
+        Vec3 view = NormalizeOrFallback(SanitizeVec(viewDirection, Vec3.UnitY), Vec3.UnitY);
+        Vec3 safeFallback = ComputeSafeUpHint(view, up, fallbackForward);
+        Vec3 orthoFallback = NormalizeOrFallback(safeFallback - view * safeFallback.Dot(view), Vec3.UnitZ);
+
+        if (!hasUp || reset || !IsFiniteVec(smoothedUp))
+        {
+            smoothedUp = orthoFallback;
+            hasUp = true;
+            return orthoFallback;
+        }
+
+        // 1. Parallel-transport previous up vector into the plane orthogonal to the new view ray.
+        Vec3 transported = NormalizeOrFallback(
+            smoothedUp - view * smoothedUp.Dot(view),
+            orthoFallback);
+
+        // 2. Gently re-level toward world up only when well clear of the poles (~23 deg -> ~44 deg ramp).
+        double dt = SanitizeNonNegative(deltaSeconds, 0.0);
+        double alignment = DeterministicMath.Abs(view.Dot(up));
+        double horizWeight = Clamp((0.92 - alignment) / (0.92 - 0.70), 0.0, 1.0);
+        Vec3 nextUp = transported;
+        if (horizWeight > 0.0 && dt > 0.0)
+        {
+            Vec3 targetUp = NormalizeOrFallback(up - view * up.Dot(view), transported);
+            double sinTheta = Vec3.Cross(transported, targetUp).Dot(view);
+            double cosTheta = Clamp(transported.Dot(targetUp), -1.0, 1.0);
+            double angle = DeterministicMath.Atan2(sinTheta, cosTheta);
+            double maxStep = 1.8 * horizWeight * dt;
+            double step = Clamp(angle * (SmoothAlpha(dt, 0.35) * horizWeight), -maxStep, maxStep);
+            if (DeterministicMath.Abs(step) > 1e-9)
+            {
+                double cosS = DeterministicMath.Cos(step);
+                double sinS = DeterministicMath.Sin(step);
+                Vec3 rotated = transported * cosS + Vec3.Cross(view, transported) * sinS;
+                nextUp = NormalizeOrFallback(rotated - view * rotated.Dot(view), transported);
+            }
+        }
+
+        smoothedUp = nextUp;
+        return nextUp;
+    }
+
+    /// <summary>
     /// Computes the unit WGS84 geodetic outward local-UP normal at an ECEF position.
     /// Deterministic, allocation-free, and guarded against non-finite or zero inputs.
     /// </summary>
