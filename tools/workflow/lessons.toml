@@ -9,7 +9,7 @@
 # detect: error = tool error text, user = owner message, command = Bash text (all regex).
 #         A lesson with a guard is measured by its guard rule and needs no detect.
 # guard:  match/unless = regex on one simple command (heredocs and quoted text are already removed).
-#         when = "wait-loop" | "pipe-then-chain" | "on-main" | "timeout-before-lock" | "main-moved" | "missing-python-module" | "tail-obsolete-count" | "lfs-show-redirect" | "remote-branch-gone" | "blender-script-under-python" | "cockpit-checks-dict-index" | "inline-python-quote-escape" | "blender-missing-exit-code" | "pacing-csv-raw-reader".
+#         when = "wait-loop" | "pipe-then-chain" | "on-main" | "timeout-before-lock" | "main-moved" | "missing-python-module" | "tail-obsolete-count" | "lfs-show-redirect" | "remote-branch-gone" | "blender-script-under-python" | "cockpit-checks-dict-index" | "inline-python-quote-escape" | "blender-missing-exit-code" | "pacing-csv-raw-reader" | "aircraft-tool-cli-args".
 #         block/allow are the rule's tests; there, a commit that starts with 0 does not contain main,
 #         and a branch starting with gone/ is absent on origin.
 
@@ -212,19 +212,23 @@ fix = 'XDG_DATA_HOME="$PWD/build/gates/xdg" godot ...'
 match = '^(\S*/)?godot\b'
 unless = ' (--version|--help|-h)( |$)'
 unless_env_abs = "XDG_DATA_HOME"
-message = """Set an absolute profile first: `XDG_DATA_HOME="$PWD/build/gates/xdg" godot ...`. Without it Godot reads
-and writes the owner's settings.cfg. To start the game for the owner use tools/launch.sh."""
+message = """Set an absolute profile first: `XDG_DATA_HOME="$PWD/build/gates/xdg" godot ...` (put `VAR=val` before
+`flock`/`timeout`, or use `env XDG_DATA_HOME=...` inside them). Without it Godot reads and writes the owner's
+settings.cfg. To start the game for the owner use tools/launch.sh."""
 block = [
   'godot --headless --path game --import',
   'timeout 90 godot --path game',
   'command godot --path game',
   'command -v godot && godot --path game',
   'XDG_DATA_HOME=build/xdg godot --path game',
+  'flock -w 1800 /tmp/iron-skies-gpu.lock timeout 60 XDG_DATA_HOME="$PWD/build/gates/xdg" godot --path game',
   'source tools/lib/godot_profile.sh && godot --headless --path game',
   'isolate_godot_profile repro && godot --headless --path game',
 ]
 allow = [
   'XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import',
+  'XDG_DATA_HOME="$PWD/build/gates/xdg" flock -w 1800 /tmp/iron-skies-gpu.lock timeout 60 godot --path game',
+  'flock -w 1800 /tmp/iron-skies-gpu.lock timeout 60 env XDG_DATA_HOME="$PWD/build/gates/xdg" godot --path game',
   'export XDG_DATA_HOME=/tmp/x; flock /tmp/l godot --path game',
   'source tools/lib/godot_profile.sh && isolate_godot_profile repro && godot --headless --path game',
   "bash -c 'source tools/lib/godot_profile.sh; isolate_godot_profile repro; godot --headless --path game'",
@@ -331,8 +335,8 @@ allow = [
 id = "owner-asks-for-status"
 title = "The owner has to ask whether work runs, is merged or is rebuilt"
 stage = "gate"
-since = 2026-12-28
-fix = "tools/workflow/status.py prints owner checkout branch and flags off-main/behind/stale; Stop hook checks checkout state after gh pr merge and swarm sessions"
+since = 2027-01-01
+fix = "status.py --remote and Stop hook compare owner checkout HEAD against live GitHub origin/main (ls-remote) and re-check each new merge/swarm batch in long sessions"
 [lesson.detect]
 user = '\b(is|are|was) .{0,60}\b(progressing|stall|still running|rebuilt|persisted|stale)\b|did it stall|what.{0,12} (is )?running|how (is|are) .{0,40}(doing|progressing)|\bstill working\b.{0,12}\bstuck\b|\bunmerged\b|when will it be merged|leave some branches'
 
@@ -343,7 +347,7 @@ stage = "gate"
 since = 2026-12-31
 fix = "each reported defect becomes a gate check for all aircraft that fails on the old state; reviews also look at operated parts, distant models and online flight"
 [lesson.detect]
-user = "do(es)? not belong|visual flaws?|\\b(is|are|may be|looks?|seems?) (just )?(plain )?wrong\\b|probably the wrong|\\bwrong (shape|position|size|place|angle|direction|alignment|proportions?)\\b|\\bplaced too (high|low|back|forward|far|close|wide|narrow)\\b|\\bunexpected shapes?\\b|\\bdistorted\\b|\\bhalf[- ]baked\\b|\\bi'?m not seeing\\b|\\bstill don'?t see\\b|\\bnot what i see\\b|strange .{0,40}instead|\\b(is|are) still missing\\b|\\bstrange (angle|axis|way|motion)\\b|\\b(would|does|do) ?(not|n'?t) work\\b|\\b(visual|it'?s a|is a) bug\\b|\\bi (notice|noticed|see|saw)\\b.{0,60}\\b(shak|jitter|flicker|jump|judder)|\\b(moving|moves?) in steps\\b|\\bin (the )?game it (looks?|seems?)\\b|\\b(compare|picture|photo|image)\\b.{0,160}\\bour version (is|has|lacks)\\b|\\b(the|our) game (did|does) ?(not|n'?t)\\b"
+user = "do(es)? not belong|visual flaws?|\\b(is|are|may be|looks?|seems?) (just )?(plain )?wrong\\b|probably the wrong|\\bwrong (shape|position|size|place|angle|direction|alignment|proportions?)\\b|\\bplaced too (high|low|back|forward|far|close|wide|narrow)\\b|\\b(?:may be|is|are|looks?|seems?|taken from a?) too (?:high|low|close|far|hard|dim|faint|dark|bright|small|big|wide|narrow)\\b|\\bobstructed by\\b|\\b(?:is|are|looks?|seems?|very|too) (?:difficult|dificult|hard) to (?:see|spot|read|distinguish)\\b|\\btoo hard to be\\b|\\bfix (?:the )?following (?:problems?|issues?|bugs?)\\b|\\bprotruding\\b|\\bhas no pilot\\b|\\bcan'?t (?:really )?fly\\b|\\bhang?ing in the air\\b|\\bstran?ge .{0,30}(?:plates?|structures?|parts?|shapes?|artifacts?)\\b|\\bdoesn'?t implement .{0,30}properly\\b|\\bunexpected shapes?\\b|\\bdistorted\\b|\\bhalf[- ]baked\\b|\\bi'?m not seeing\\b|\\bstill don'?t see\\b|\\bnot what i see\\b|strange .{0,40}instead|\\b(is|are) still missing\\b|\\bstrange (angle|axis|way|motion)\\b|\\b(would|does|do) ?(not|n'?t) work\\b|\\b(visual|it'?s a|is a) bug\\b|\\bi (notice|noticed|see|saw)\\b.{0,60}\\b(shak|jitter|flicker|jump|judder)|\\b(moving|moves?) in steps\\b|\\bin (the )?game it (looks?|seems?)\\b|\\b(compare|picture|photo|image)\\b.{0,160}\\bour version (is|has|lacks)\\b|\\b(the|our) game (did|does) ?(not|n'?t)\\b"
 
 [[lesson]]
 id = "stale-artifact"
@@ -513,7 +517,7 @@ when = "blender-script-under-python"
 message = """This is a Blender script (under `tools/blender/`) and needs Blender's `bpy` runtime, not system `python3`.
 Run it locked via Blender:
 `flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/<script>.py -- <args>`
-(only `tools/blender/*_skin.py`, `*_atlas.py`, and `python3 -m py_compile ...` run under system `python3`)."""
+(only `tools/blender/*_skin.py`, `*_atlas.py`, and `python3 -m py_compile ...` run under system `python3`; place new pure-Python numpy/PIL texture generators under `tools/textures/`)."""
 block = [
   'python3 tools/check_cockpit_geometry.py --aircraft p51d-25',
   'python3 tools/cockpit_geometry/check_cockpit_geometry.py --aircraft bf109-g6',
@@ -607,6 +611,48 @@ allow = [
   "python3 - <<'PY'\nimport sys; sys.path.insert(0, 'tools')\nfrom pathlib import Path\nfrom pacing_report import load_trace\nt = load_trace(Path('build/pacing.csv'))\nprint(t['frame_ms'].max())\nPY",
   "python3 - <<'PY'\nimport csv\nwith open('other.csv') as f:\n    rows = list(csv.DictReader(f))\nprint(len(rows))\nPY",
 ]
+
+[[lesson]]
+id = "aircraft-tool-cli-args"
+title = "Aircraft check tools use inconsistent --aircraft vs positional and --glb/--id/--span/--length flags"
+stage = "guard"
+since = 2027-01-01
+fix = "guard enforces required CLI flags before launching Blender or Python checks"
+[lesson.guard]
+match = '^(\S*/)?(blender|python3?)\b'
+when = "aircraft-tool-cli-args"
+message = """Wrong CLI flags for this aircraft check tool:
+- `check_cockpit_geometry.py`: `blender ... --python tools/blender/check_cockpit_geometry.py -- --aircraft <id> [--strict-controls]`
+- `validate_aircraft.py`: `blender ... --python tools/blender/validate_aircraft.py -- --glb <path> --id <id> --span <m> --length <m>`
+- `blueprint_score.py`: `python3 tools/blueprint_score.py --aircraft <id>`
+- `measure_windscreen_geometry.py`: `python3 tools/measure_windscreen_geometry.py [--check] [--all] [<id> ...]` (positional IDs, not `--aircraft`)."""
+block = [
+  'flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/check_cockpit_geometry.py -- a6m2 --strict-controls',
+  'flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/check_cockpit_geometry.py',
+  'flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/validate_aircraft.py -- --aircraft p51d-25',
+  'flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/validate_aircraft.py -- --id a6m2',
+  'python3 tools/blueprint_score.py b25j',
+  'python3 tools/measure_windscreen_geometry.py --aircraft a6m2',
+  'python3 tools/measure_windscreen_geometry.py --check --aircraft=albatros-dva',
+]
+allow = [
+  'flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/check_cockpit_geometry.py -- --aircraft a6m2 --strict-controls',
+  'flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/check_cockpit_geometry.py -- --help',
+  'flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/validate_aircraft.py -- --glb game/assets/aircraft/a6m2/model/a6m2_lod0.glb --id a6m2 --span 12.0 --length 9.06',
+  'python3 tools/blueprint_score.py --aircraft b25j',
+  'python3 tools/blueprint_score.py --help',
+  'python3 tools/measure_windscreen_geometry.py --check a6m2',
+  'python3 tools/measure_windscreen_geometry.py --all --check',
+]
+
+[[lesson]]
+id = "flightmodel-core-determinism"
+title = "Using float (or System.Math transcendentals) anywhere in src/IronSkies.FlightModel fails Category7 determinism test"
+stage = "doc"
+since = 2027-01-01
+fix = "use double everywhere in src/IronSkies.FlightModel (including data/livery types) and run Category7_FlightModelCoreAssembly before full gates"
+[lesson.detect]
+error = 'Category7_FlightModelCoreAssembly_HasZeroGodotSystemMathTranscendentalsOrParallel \[FAIL\]'
 
 [[lesson]]
 id = "number-collision"

@@ -64,6 +64,13 @@ class ScanTests(unittest.TestCase):
         cmds = scan('cd /a/b && A=1 timeout -k 5 60 flock /tmp/l godot --path game 2>&1 | tail -1', "/x")
         godot = next(c for c in cmds if c.argv[0] == "godot")
         self.assertEqual((godot.cwd, godot.env, godot.piped), ("/a/b", {"A": "1"}, True))
+        # VAR=val placed directly after timeout/flock is not a shell env assignment (execvp fails),
+        # whereas `env VAR=val` after timeout/flock is valid.
+        bad = scan('flock /tmp/l timeout 60 XDG_DATA_HOME=/tmp/xdg godot --path game')
+        self.assertEqual(bad[0].argv[0], "godot")
+        self.assertNotIn("XDG_DATA_HOME", bad[0].env)
+        good = scan('flock /tmp/l timeout 60 env XDG_DATA_HOME=/tmp/xdg godot --path game')
+        self.assertEqual(good[0].env.get("XDG_DATA_HOME"), "/tmp/xdg")
 
     def test_nested_shells_keep_the_loop_context(self) -> None:
         cmds = scan("ssh host 'while pgrep -f x; do sleep 1; done; echo ok'")
@@ -264,8 +271,8 @@ class LedgerTests(unittest.TestCase):
         # merge-behind-main needs a real commit id, which a document cannot have.
         known = [x for x in ledger.load()[0] if x.guard and x.guard.when != "main-moved"]
         pages = [ROOT / "AGENTS.md", ROOT / "docs" / "agent-orchestration.md", *(ROOT / "docs").glob("*-playbook.md"),
-                 *(ROOT / ".opencode" / "skills").glob("*/SKILL.md")]
-        self.assertGreater(len(pages), 10)
+                 *(ROOT / "docs" / "wiki").glob("*.md"), *(ROOT / ".opencode" / "skills").glob("*/SKILL.md")]
+        self.assertGreater(len(pages), 15)
         for page in pages:
             for block in re.findall(r"^[ \t]*```bash\n(.*?)^[ \t]*```", page.read_text(encoding="utf-8"), re.M | re.S):
                 commands = re.sub(r"<[a-z][^<>\n]*>", "X", block)  # `<id>` is a placeholder, not a redirection
@@ -438,6 +445,51 @@ class HookTests(unittest.TestCase):
             buf.seek(0)
             wf_hook.stop({"session_id": "m1", "transcript_path": str(merge_only)})
             self.assertEqual(buf.getvalue(), "", "asked twice about the same unrebuilt merge")
+            # A second PR merged later in the same session triggers a fresh checkout check.
+            sha2 = "c" * 40
+            merge_only.write_text(
+                _bash(f"gh pr merge 42 --merge --match-head-commit {pr_sha}")
+                + _bash(f"gh pr merge 43 --merge --match-head-commit {sha2}")
+            )
+            wf_hook.stop({"session_id": "m1", "transcript_path": str(merge_only)})
+            second = json.loads(buf.getvalue())
+            self.assertEqual(second["decision"], "block")
+            self.assertIn("owner's checkout is not rebuilt", second["reason"])
+
+    def test_checkout_merge_issues_checks_live_remote_main_even_when_unfetched(self) -> None:
+        import hook as wf_hook
+
+        def git(where: Path, *args: str) -> str:
+            identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+            return subprocess.run(["git", "-C", str(where), *identity, *args], check=True, text=True,
+                                  capture_output=True).stdout.strip()
+
+        server, mine, other = (self.tmp / n for n in ("srv.git", "mine", "other"))
+        git(self.tmp, "init", "-q", "--bare", "-b", "main", str(server))
+        for clone in (mine, other):
+            git(self.tmp, "clone", "-q", str(server), str(clone))
+        git(mine, "switch", "-q", "-C", "main")
+        git(mine, "commit", "-q", "--allow-empty", "-m", "base")
+        git(mine, "push", "-q", "origin", "main")
+
+        # Another worker merges a commit to origin/main; mine has not fetched yet.
+        git(other, "pull", "-q", "origin", "main")
+        git(other, "commit", "-q", "--allow-empty", "-m", "worker pr")
+        remote_sha = git(other, "rev-parse", "HEAD")
+        git(other, "push", "-q", "origin", "HEAD:main")
+        self.assertEqual(git(mine, "rev-list", "--count", "HEAD..origin/main"), "0")
+
+        issues = wf_hook.checkout_merge_issues([], checkout=mine)
+        self.assertTrue(any(remote_sha[:9] in x for x in issues), issues)
+
+        git(mine, "pull", "-q", "--ff-only")
+        issues_synced = wf_hook.checkout_merge_issues([], checkout=mine)
+        self.assertFalse(any(remote_sha[:9] in x for x in issues_synced), issues_synced)
+
+        # Unreachable remote fails open without crashing.
+        git(mine, "remote", "set-url", "origin", str(self.tmp / "missing.git"))
+        issues_offline = wf_hook.checkout_merge_issues([], checkout=mine)
+        self.assertFalse(any("GitHub origin/main" in x for x in issues_offline), issues_offline)
 
     def test_stop_checks_unrebuilt_owner_checkout_after_swarm_session(self) -> None:
         import hook as wf_hook
@@ -489,6 +541,11 @@ class TranscriptTests(unittest.TestCase):
             "In game it looks like two separate levers, that would not work.",
             "Other players are moving in steps.",
             "Look at the photo of the tail wheel. Our version is straight.",
+            "The dashboard distance may be too close to the seat.",
+            "The forward view is obstructed by the cowling from a too high position.",
+            "The tracers are very difficult to see and too hard to be useful in daylight.",
+            "Fix the following problems: the scout has no pilot position and protruding wing panels.",
+            "There are strange metal plates hanging in the air beside the canopy.",
         ):
             self.assertIn("owner-finds-defect", retro.lesson_hits("owner", msg, lessons), msg)
         for routine in (
@@ -497,6 +554,7 @@ class TranscriptTests(unittest.TestCase):
             "Check the gun arcs on every bomber.",
             "Measure the performance, the goal is a game without stuttering.",
             "See the two images and tell me which effects the second one uses.",
+            "Muzzle flashes should stay subtle in daylight where sunlight makes it hard to see flames.",
         ):
             self.assertNotIn("owner-finds-defect", retro.lesson_hits("owner", routine, lessons), routine)
 

@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime
 import hashlib
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -144,6 +145,36 @@ def build_state(checkout: Path) -> list[str]:
         out.append(f"game build is STALE: {source} is newer (dotnet build game/IronSkies.Game.csproj)")
     out += import_cache_issues(checkout)
     return out
+
+
+def remote_main_sha(checkout: Path) -> str:
+    """Live commit SHA of refs/heads/main on origin via ls-remote; empty when offline/unreachable."""
+    try:
+        p = subprocess.run(
+            ["git", "-C", str(checkout), "ls-remote", "origin", "refs/heads/main"],
+            capture_output=True, text=True, timeout=5,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    if p.returncode != 0 or not p.stdout.strip():
+        return ""
+    sha = p.stdout.split()[0]
+    return sha if re.fullmatch(r"[0-9a-f]{40}", sha) else ""
+
+
+def remote_main_issues(checkout: Path, remote_sha: str | None = None) -> list[str]:
+    """Flag when HEAD does not contain GitHub origin/main (catches unfetched merges/swarm PRs)."""
+    sha = remote_main_sha(checkout) if remote_sha is None else remote_sha
+    if not sha:
+        return []
+    anc = subprocess.run(
+        ["git", "-C", str(checkout), "merge-base", "--is-ancestor", sha, "HEAD"],
+        capture_output=True,
+    )
+    if anc.returncode != 0:
+        return [f"HEAD is behind GitHub origin/main ({sha[:9]}; fetch and rebuild)"]
+    return []
 
 
 def owner_checkout_issues(checkout: Path) -> list[str]:
@@ -276,6 +307,9 @@ def main(argv: list[str] | None = None) -> int:
     head = git("log", "-1", "--format=%h %s", cwd=checkout)
     behind = git("rev-list", "--count", "HEAD..origin/main", cwd=checkout)
     print(f"{branch_note}; HEAD {head}; {behind or '?'} commits behind origin/main")
+    if args.remote:
+        for issue in remote_main_issues(checkout):
+            print(issue)
     print("\n".join(build_state(checkout)) or "game build and import cache are fresh")
     gates = sorted(checkout.glob("build/gates/2*/summary.tsv"))
     gates += [g for p, _ in worktrees() if p != checkout for g in p.glob("build/gates/2*/summary.tsv")]

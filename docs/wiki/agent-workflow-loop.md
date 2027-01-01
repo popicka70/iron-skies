@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-31
+updated: 2027-01-01
 covers:
   - "tools/workflow/**"
   - ".claude/**"
@@ -79,7 +79,7 @@ way is impossible). Text that did not help is not rewritten, it moves up.
   with a command and did not exist yet; when an older one exists, nothing warns. `wait` now prints when
   the run took place and says so when it ended before the wait. Read results in the next message.
 - **Documents must not teach what a guard stops:** `test_workflow_guard.py` runs the Bash blocks of `AGENTS.md`, the skills,
-  the playbooks and the orchestration page through the guards.
+  the playbooks, `docs/wiki/*.md`, and the orchestration page through the guards.
 - **Tests must give one answer on both hosts.** Four Python tests failed on Debian 13 only, so every gate there was red
   and hid other failures; fixed 2026-12-26. The branding tool now also renders through the librsvg library. The byte
   lock of the structures fixture stays strict, except for the GEOS versions listed in `OTHER_BYTES`
@@ -94,7 +94,7 @@ way is impossible). Text that did not help is not rewritten, it moves up.
   model it contains. The `python` gate then tested an old model, and failed with 8 errors on 2026-12-30 when newer aircraft data came
   (reproduced and fixed 2026-12-31, `ensure_training_env_dll`). When a gate check fails and then passes, look for an old build first.
 - **The merge guard asks the server** (`merge-behind-main`). `gh pr merge` passes only as its own standalone command, with the literal 40-character commit id written out (not `$SHA` or `$(git rev-parse HEAD)`), and when that commit contains `main` as it is on GitHub at that moment. A printed "behind 9" in the same line as the merge stopped nobody (2026-12-26). It does not check that the gate ran on that commit. Commands targeting another repository via `-R`/`--repo` (including repos whose names start with `iron-skies-`) or run from another repository's working directory are skipped.
-- **Stop hook checks the owner's checkout after merges and `/swarm` runs (`owner-asks-for-status`).** `status.py` always prints the owner's checkout branch (flagging off-`main`, behind-`origin/main`, and stale build/import state, while rolling up failed/lost jobs older than 24 h into one line at session start). When a session runs `gh pr merge ... --match-head-commit <sha>` for this repository or coordinates a `/swarm` and tries to stop while the owner's checkout is off `main`, behind `origin/main`, missing `<sha>`, or stale, `hook.py stop` prompts once to pull/rebuild/reimport (if clean on `main`) or report its exact branch/HEAD/rebuild status.
+- **Stop hook checks the owner's checkout after merges and `/swarm` runs (`owner-asks-for-status`).** `status.py` always prints the owner's checkout branch (flagging off-`main`, behind-`origin/main`, and stale build/import state, while rolling up failed/lost jobs older than 24 h into one line at session start), and `status.py --remote` compares `HEAD` against live GitHub `origin/main` via `git ls-remote` so unfetched merges cannot hide behind a stale local tracking ref. When a session runs `gh pr merge ... --match-head-commit <sha>` for this repository or coordinates a `/swarm` and tries to stop while the owner's checkout is off `main`, behind local or live GitHub `origin/main`, missing `<sha>`, or stale, `hook.py stop` prompts once per distinct merge/swarm batch (re-checking later merges in long multi-PR sessions) to pull/rebuild/reimport (if clean on `main`) or report its exact branch/HEAD/rebuild status.
 - **Heavy cross-worktree gates serialize automatically (`tools/run_gates.sh`).** Running heavy gates from sibling worktrees simultaneously pushed CPU load above 30, timing out `test_airframe_skin.py` (300 s) and preempting `timing` (`LearnedPilotTests` 20 µs budget). `run_gates.sh` now wraps heavy checks in `flock -o /tmp/iron-skies-gate-runner.lock` with `DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER=1` (so MSBuild servers never inherit the lock fd); light `docs`/`licenses`/`sizes` runs and `--print-plan`/`--check-worktree` fail-fast checks bypass the lock (`--no-lock` opts out). Both `gate_unittest` and `gate_timing` also run with `DOTNET_TieredCompilation=0` (matching shipped `game/IronSkies.Game.csproj`, ADR-0007) so tiered-JIT OSR bookkeeping (~7 KiB) does not flake zero-allocation tests under parallel gate load.
 - **Antigravity non-zero exit codes, background tasks, and swarm worktrees (`transcripts.py`, `retro.py`).** Antigravity `GENERIC` tool rows record `status: "DONE"` and `exit_code: null` with `Command exited with code <N>.` in `content` (sometimes preceded by a truncation notice), while backgrounded commands (`run_gates.sh`, `dotnet test`) report completions in `SYSTEM_MESSAGE` rows (`Task id "..." finished with result:`). `transcripts.py` parses leading non-zero exit headers from both `GENERIC` and `SYSTEM_MESSAGE` rows (ignoring `Showing lines ` file reads and exit-0 stdout), matches punctuated project paths and `/worktrees/<id>/*-<repo>` swarm worktrees while excluding sibling repos, and `retro.py` strips `Duration:` / `Log: file://` / truncation wrapper lines in `signature()` and scans live Antigravity worktree gate summaries in `gate_health()`.
 - **GitHub deletes merged PR branches automatically (`delete-merged-remote-branch`).** Running `git push origin --delete <branch>` after a merged PR fails (`remote ref does not exist`) and aborts chained rebuild commands; the `remote-branch-gone` guard checks `git ls-remote --exit-code --heads origin refs/heads/<branch>` and reminds to clean up with `git worktree remove`, `git branch -d`, and `git fetch --prune`.
@@ -115,12 +115,14 @@ way is impossible). Text that did not help is not rewritten, it moves up.
   that executed zero tests cannot count as green.
 - **Session handoff briefs are not owner messages:** `transcripts.py` skips `"Background (from the session..."` handoff preambles in
   `_owner_text()` so delegated continuations do not produce false `owner-asks-for-status` or `owner-finds-defect` hits.
-- **Blender-only scripts, `--python-exit-code 1`, & JSON/CSV schemas (`blender-script-under-python`, `blender-missing-exit-code`, `cockpit-report-checks-list`, `pacing-trace-csv-header`):** Running
+- **Blender-only scripts, `--python-exit-code 1`, CLI flags, wrapper env placement & JSON/CSV schemas (`blender-script-under-python`, `blender-missing-exit-code`, `aircraft-tool-cli-args`, `cockpit-report-checks-list`, `pacing-trace-csv-header`):** Running
   Blender-only `tools/blender/*.py` scripts (except `*_skin.py`, `*_atlas.py`, `--gen-maps-dir`, `landmarks/`, `airfields/`, or
   `-m py_compile`) or misguessed paths (`tools/check_cockpit_geometry.py`, `tools/cockpit_geometry/check_cockpit_geometry.py`,
   `tools/audit_gear.py`, `tools/validate_aircraft.py`) under system `python3` fails with missing file or `No module named 'bpy*'`
-  — invoke them under locked `blender --background --threads 6 --python-exit-code 1 --python tools/blender/<script>.py -- <args>`.
+  — invoke them under locked `blender --background --threads 6 --python-exit-code 1 --python tools/blender/<script>.py -- <args>`, and place new pure-Python (numpy/PIL) texture generators under `tools/textures/` rather than `tools/blender/`.
   Always place `--python-exit-code 1` *before* `--python` / `-P` / `--python-expr`: Blender parses flags left-to-right and exits 0 on Python exceptions by default, silently leaving stale GLBs behind.
+  `aircraft-tool-cli-args` guards mismatched aircraft check flags before Blender/Python launches (`check_cockpit_geometry.py` and `blueprint_score.py` require `--aircraft <id>`, `validate_aircraft.py` requires `--glb`, `--id`, `--span`, and `--length` after `--`, while `measure_windscreen_geometry.py` takes positional `<id>` and rejects `--aircraft`).
+  `shellscan.py` ignores `VAR=val` placed directly after `flock`/`timeout`/etc. unless preceded by `env`, so `flock ... timeout 60 XDG_DATA_HOME=... godot` is stopped by `godot-owner-profile` instead of failing at runtime.
   `build/cockpit_geometry/<id>.json` stores `checks` as a list of `{"name": ...}` dicts (index via `{c["name"]: c for c in d["checks"]}`,
   not `d["checks"]["<name>"]`); `--pacing-trace` CSVs start with a `# {...}` JSON metadata line and use `t_ms` (use `tools/pacing_report.py` or strip `#` lines before `csv.DictReader`). `tools/check_docs.py` checks concrete paths in `docs/*-playbook.md` File map tables, and `tests/python/test_wiki_tools.py` captures `check_docs.main` stdout so synthetic `[duplicate-number]` test fixtures do not pollute retro error scans.
 
@@ -128,6 +130,11 @@ way is impossible). Text that did not help is not rewritten, it moves up.
 
 The loop may not do these alone. Remove an entry when it is decided or done.
 
+- **Uniform CLI flags & fresh-worktree error hints on aircraft tools:** Normalize `tools/blender/check_cockpit_geometry.py`,
+  `tools/blueprint_score.py`, `tools/measure_windscreen_geometry.py`, and `tools/blender/validate_aircraft.py` so every aircraft
+  check tool accepts both `--aircraft <id>` and positional `<id>` (with `validate_aircraft.py` auto-reading `--glb`/`--span`/`--length`
+  from `aircraft.json` when `--aircraft` is passed), and make `check_cockpit_geometry.py` name the `build_<id>_cockpit.py` rebuild
+  command when git-ignored `build/cockpit_parts/<id>_cockpit.glb` is absent in a fresh worktree.
 - **Allocation tests with legacy bare brackets outside `run_gates.sh`:** `TrainConsistSim_LoopShuttleReversesInPlaceZeroAlloc`
   (3 gates), `DetonationAudioSynthTests.Next_AllocatesZeroBytesAndTerminatesCleanly` (2 gates on 2026-12-27),
   `GunnerStep_WithKinematicsDrumHeatAndTelemetry_AllocatesZeroBytesPerStep` (2 gates, including `6952 B` on 2026-12-29), and

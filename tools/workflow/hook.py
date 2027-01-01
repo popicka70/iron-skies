@@ -146,17 +146,22 @@ def merged_pr_shas(path: Path, offset: int) -> list[str]:
     return list(dict.fromkeys(shas))
 
 
-def used_swarm(path: Path, offset: int) -> bool:
-    """True when the session invoked the swarm tool (workers may have merged PRs into origin/main)."""
+def swarm_call_count(path: Path, offset: int) -> int:
+    """Count of swarm tool invocations since offset (workers may merge PRs into origin/main)."""
     from transcripts import events
 
-    return any(ev.kind == "tool" and ev.text == "swarm" for ev in events(path, offset))
+    return sum(1 for ev in events(path, offset) if ev.kind == "tool" and ev.text == "swarm")
 
 
-def checkout_merge_issues(shas: list[str], checkout: Path | None = None) -> list[str]:
+def used_swarm(path: Path, offset: int) -> bool:
+    """True when the session invoked the swarm tool (workers may have merged PRs into origin/main)."""
+    return swarm_call_count(path, offset) > 0
+
+
+def checkout_merge_issues(shas: list[str], checkout: Path | None = None, check_remote: bool = True) -> list[str]:
     """Problems left in the owner's checkout after merging PR commit(s) into main; empty when rebuilt."""
     import subprocess
-    from status import main_checkout, owner_checkout_issues
+    from status import main_checkout, owner_checkout_issues, remote_main_issues
 
     main = checkout or main_checkout()
     issues: list[str] = []
@@ -170,6 +175,10 @@ def checkout_merge_issues(shas: list[str], checkout: Path | None = None) -> list
         if anc.returncode != 0:
             issues.append(f"HEAD does not include merged commit {sha[:9]}")
     issues += owner_checkout_issues(main)
+    if check_remote:
+        for issue in remote_main_issues(main):
+            if issue not in issues:
+                issues.append(issue)
     return issues
 
 
@@ -207,11 +216,12 @@ def stop(data: dict, client: str | None = None) -> None:
         allow_stop()
         return
     reason = ""
-    if not state.get("rebuild_asked"):
-        shas = merged_pr_shas(path, offset)
-        swarm = not shas and used_swarm(path, offset)
-        if (shas or swarm) and (issues := checkout_merge_issues(shas)):
-            state["rebuild_asked"] = True
+    shas = merged_pr_shas(path, offset)
+    swarm_n = swarm_call_count(path, offset)
+    batch_key = json.dumps({"shas": shas, "swarm": swarm_n}, sort_keys=True)
+    if (shas or swarm_n) and state.get("rebuild_asked_key") != batch_key:
+        if issues := checkout_merge_issues(shas):
+            state["rebuild_asked_key"] = batch_key
             who = "This session merged a PR into main" if shas else "This swarm session finished"
             reason = (
                 f"{who}, but the owner's checkout is not rebuilt ({'; '.join(issues)}). "

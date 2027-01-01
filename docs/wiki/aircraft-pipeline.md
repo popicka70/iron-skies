@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-31
+updated: 2027-01-01
 covers:
   - "art/aircraft/**"
   - "tools/blueprint_score.py"
@@ -64,7 +64,7 @@ Compact L2 guide for aircraft lofting, paint schemes, LODs, and gallery snapshot
 
 - **Data-driven lofts & paint (ADR-0010):** Aircraft primary shapes loft from PD/CC0 3-view drawings (`art/aircraft/<id>/blueprint.json` -> `profiles.json`), gated by `tools/blueprint_score.py` (side/top IoU `>= 0.93`). That score only compares a model with its own source drawing: a cropped or stretched drawing still scores well (spec 0138: Lancaster fins 1 m too tall, He 111 chords 6 % too large). Always check a second drawing with `tools/overlay_drawing.py` (measure only, never traced or stored), look **from above**, and run `tools/measure_planform.py` (area, waves in the wing edge). Markings, camo, and squadron codes live in data (`scheme.json`), never hardcoded silhouettes.
 - **Mandatory reimport before visual claims (ADR-0009):** After any GLB rebuild, run `XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import` before capturing Gallery screenshots (`./tools/capture_aircraft_snapshots.sh`).
-- **ADR-0015 asset boundary:** All project-original models, textures, sounds, and single-asset builder scripts (`tools/blender/**/build_*.py`) are all-rights-reserved (`LICENSE-ASSETS.md`). Never label new art CC BY, never feed share-alike/NC/ND assets, and never commit `reference-photos/` or raw reference drawings (mount external references at git-ignored `reference-photos/aircraft/<id>/{blueprints,exterior,cockpit,details}/` or set `IRON_SKIES_REFERENCE_DIR`).
+- **ADR-0015 asset boundary & tool placement:** All project-original models, textures, sounds, and single-asset builder scripts (`tools/blender/**/build_*.py`) are all-rights-reserved (`LICENSE-ASSETS.md`). Reserve `tools/blender/` for Blender `bpy` scripts and place pure-Python (numpy/PIL) texture/livery generators under `tools/textures/`. Never label new art CC BY, never feed share-alike/NC/ND assets, and never commit `reference-photos/` or raw reference drawings (mount external references at git-ignored `reference-photos/aircraft/<id>/{blueprints,exterior,cockpit,details}/` or set `IRON_SKIES_REFERENCE_DIR`).
 - **Unified layered exterior PBR & deterministic finish/wear ([ADR-0067](../adr/0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md), [Spec 0080](../specs/0080-aircraft-and-cockpit-materials.md), PR #210):** `src/IronSkies.FlightModel/Aircraft/AircraftMaterialFinishModel.cs` (pure `double`, zero alloc) classifies all 47 flyable aircraft across 7 `AirframeFinishClass` archetypes (satin/matte service camo, bare Alclad aluminum, doped fabric, night matte, etc.) with deterministic FNV-1a/SplitMix64 mission-seed wear (`New`/`Used` [default]/`Worn`) while holding neutral-sky diffuse drift `< 5%` (`+2.91%` on Spitfire). `airframe_pbr_core.gdshaderinc` backs both intact `airframe_exterior_pbr.gdshader` (`cull_back` Early-Z LOD0 + `NextPass` hull inside) and `airframe_damaged.gdshader` (`cull_disabled` + `AIRFRAME_FRACTURE_CUTS`, pre-warmed on LOD1/2 for zero battle-damage swap hitch), delivering single-tap ORM, bare Alclad panel breakup & brushed grain, vertex-tangent stressed-skin oil-canning, subtle crevice/exhaust/oil/edge wear, and `ground_weather()` wetness. `AircraftVisual.Materials.cs` caches shared `ShaderMaterial` per `(aircraft, material, textures, role)` (`0%` VRAM growth, `0 B/frame`) and applies per-instance `instance_wear` + `mesh_origin`/`mesh_rotation` post-`MergeStaticSurfaces` across SP/MP/AI/Gallery (preserving cutaway overrides).
 - **Camera-shutter exterior propeller blur ([Spec 0154](../specs/0154-photoreal-atmosphere-tonemap-bloom-and-optical-finish.md), PR #207):** `game/assets/shaders/spitfire_prop_blur.gdshader` renders bold exterior (`cockpit_view == 0.0`) N-blade camera-shutter spokes, mid-span paddle opacity, feathered tips, and grazing sheen across all 24 propeller aircraft while keeping `cockpit_view == 1.0` subtle and unobstructed.
 
@@ -118,9 +118,9 @@ Compact L2 guide for aircraft lofting, paint schemes, LODs, and gallery snapshot
 
 ## Verification
 
-- `python3 tools/blueprint_score.py <aircraft_id>` (`IoU >= 0.93`) and `python3 tools/check_side_profile.py`
+- `python3 tools/blueprint_score.py --aircraft <aircraft_id>` (`IoU >= 0.93`) and `python3 tools/check_side_profile.py`
 - `python3 tools/measure_planform.py --aircraft <id>`; `python3 tools/overlay_drawing.py --aircraft <id> --image <second drawing> --view top` (then the side with `--px-per-m`)
-- `blender --background --python tools/blender/render_review.py -- --aircraft <id> --out <dir>` (bright pictures, back faces culled as in the game)
-- `godot --headless --path game --import && ./tools/capture_aircraft_snapshots.sh`
+- `flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/render_review.py -- --aircraft <id> --out <dir>` (bright pictures, back faces culled as in the game)
+- `XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import && ./tools/capture_aircraft_snapshots.sh`
 - `python3 -m unittest tests/python/test_aircraft_model_integrity.py tests/python/test_side_profile.py`
 - `python3 tools/check_licenses.py` and `./tools/run_gates.sh --quick`.
