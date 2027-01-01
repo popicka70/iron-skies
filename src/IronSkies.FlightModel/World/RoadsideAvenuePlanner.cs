@@ -177,6 +177,9 @@ public sealed class RoadsideExclusionIndex
         return by * _bucketCols + bx;
     }
 
+    [ThreadStatic]
+    private static int[]? t_urbanCounts;
+
     public static RoadsideExclusionIndex Build(
         double originEast,
         double originNorth,
@@ -190,8 +193,17 @@ public sealed class RoadsideExclusionIndex
     {
         int urbanCols = System.Math.Max(1, (int)System.Math.Ceiling(tileSize / UrbanGridMeters));
         int bucketCols = System.Math.Max(1, (int)System.Math.Ceiling(tileSize / BucketSizeMeters));
-        var urbanCounts = new int[urbanCols * urbanCols];
-        var urbanCells = new bool[urbanCols * urbanCols];
+        int urbanLen = urbanCols * urbanCols;
+        int[]? urbanCounts = t_urbanCounts;
+        if (urbanCounts is null || urbanCounts.Length < urbanLen)
+        {
+            urbanCounts = t_urbanCounts = new int[urbanLen];
+        }
+        else
+        {
+            Array.Clear(urbanCounts, 0, urbanLen);
+        }
+        var urbanCells = new bool[urbanLen];
         BucketTable<Aabb>.Builder buildings = BucketTable<Aabb>.Builder.ForThisThread(0);
         BucketTable<LineSeg>.Builder roads = BucketTable<LineSeg>.Builder.ForThisThread(0);
         BucketTable<LineSeg>.Builder bridges = BucketTable<LineSeg>.Builder.ForThisThread(1);
@@ -400,6 +412,9 @@ public static class RoadsideAvenuePlanner
     [ThreadStatic]
     private static List<RoadsideTreeCandidate>? t_candidates;
 
+    [ThreadStatic]
+    private static List<(double Ax, double Ay, double Bx, double By, double StartAlong, double Length)>? t_segments;
+
     private enum AvenueMode : byte
     {
         None = 0,
@@ -446,7 +461,8 @@ public static class RoadsideAvenuePlanner
 
         List<RoadsideTreeCandidate> candidates = t_candidates ??= new List<RoadsideTreeCandidate>(1024);
         candidates.Clear();
-        var segments = new List<(double Ax, double Ay, double Bx, double By, double StartAlong, double Length)>(32);
+        var segments = t_segments ??= new List<(double Ax, double Ay, double Bx, double By, double StartAlong, double Length)>(64);
+        segments.Clear();
 
         for (int lineIdx = 0; lineIdx < data.Lines.Length; lineIdx++)
         {

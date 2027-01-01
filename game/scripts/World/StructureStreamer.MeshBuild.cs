@@ -19,6 +19,18 @@ namespace IronSkies.Game.World;
 
 public sealed partial class StructureStreamer : Node3D
 {
+    private static readonly string[] RoofNodeNames = BuildRoofNodeNames();
+
+    private static string[] BuildRoofNodeNames()
+    {
+        var names = new string[StructureCell.RoofCount];
+        for (int r = 0; r < names.Length; r++)
+        {
+            names[r] = $"Roof{(StructureCell.Roof)r}";
+        }
+        return names;
+    }
+
     private RoadUrbanGrid? _bridgeUrbanGrid;
     private StructureCell.Data? _bridgeUrbanGridData;
 
@@ -219,6 +231,10 @@ public sealed partial class StructureStreamer : Node3D
             }
 
             PrepareCommit(job, centreEast, centreNorth);
+            if (Elapsed(start) >= budgetMilliseconds)
+            {
+                return false;
+            }
         }
 
         while (job.CommitIndex < job.CommitSteps!.Count)
@@ -841,7 +857,7 @@ public sealed partial class StructureStreamer : Node3D
                 bool startOpaque = IsNodeStrictlyOpaque(buildingGroup, centreEast, centreNorth, fullHalfDiag, agl);
                 var instance = new MultiMeshInstance3D
                 {
-                    Name = $"Roof{(StructureCell.Roof)r}",
+                    Name = RoofNodeNames[r],
                     Layers = block ? BlockLayer : VisualLayer,
                     Multimesh = multiMesh,
                     CustomAabb = roofAabb,

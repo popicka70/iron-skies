@@ -101,7 +101,8 @@ public sealed partial class StructureStreamer : Node3D
             var buffers = new float[StructureCell.RoofCount][];
             for (int roof = 0; roof < StructureCell.RoofCount; roof++)
             {
-                buffers[roof] = new float[count[roof] * FloatsPerInstance];
+                int n = count[roof];
+                buffers[roof] = n == 0 ? Array.Empty<float>() : new float[n * FloatsPerInstance];
             }
 
             // Upper bound for the baked-vertex lists (walls 6 per ring edge plus

@@ -127,15 +127,21 @@ public partial class Main : Node3D
         || !AirTrafficPlanner.TryGetArchetype(archetypeId, out AirTrafficArchetype arch)
         || AircraftVisual.IsWarmed(arch.AircraftId);
 
+    private int _airVisualBuildDeferFrames;
+
     /// <summary>Every frame: moves the type preload on by a small step.</summary>
     private void StepAirTypePreload()
     {
-        if (AircraftVisual.StepAsyncPreload(out string id, out AircraftVisual? built))
+        bool preloadWorked = AircraftVisual.StepAsyncPreload(out string id, out AircraftVisual? built, out bool finished);
+        if (finished)
         {
             PoolPreloadedAircraft(id, built);
         }
 
-        StepAirVisualBuild();
+        if (!preloadWorked)
+        {
+            StepAirVisualBuild();
+        }
     }
 
     private AircraftVisual? _airVisualBuild;
@@ -152,6 +158,21 @@ public partial class Main : Node3D
     /// </summary>
     private void StepAirVisualBuild()
     {
+        if (_airVisualBuild is null
+            && (_airPromotion is null || _isHeadlessDisplay || HasPooledAirVisual(_airPromotion.AircraftId)))
+        {
+            _airVisualBuildDeferFrames = 0;
+            return;
+        }
+
+        if (StreamBudget.IsRebaseSuppressed
+            || (StreamBudget.RemainingMilliseconds < 0.75 && _airVisualBuildDeferFrames < 4))
+        {
+            _airVisualBuildDeferFrames++;
+            return;
+        }
+
+        _airVisualBuildDeferFrames = 0;
         long start = Stopwatch.GetTimestamp();
         if (_airVisualBuild is { } visual)
         {

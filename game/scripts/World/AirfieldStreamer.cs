@@ -227,21 +227,30 @@ public sealed partial class AirfieldStreamer : Node3D
     }
 
     /// <summary>Main-thread time one frame may spend building an airfield in flight.</summary>
-    private const double BuildSliceMilliseconds = 1.5;
+    private const double BuildSliceMilliseconds = 1.1;
+    private int _buildDeferFrames;
 
     public override void _Process(double delta)
     {
         using PerfTrace.MainSpan span = PerfTrace.Span("airfields");
         if (_building.Count == 0)
         {
+            _buildDeferFrames = 0;
             SetProcess(false);
             return;
         }
 
-        // One slice per frame: steps run until the slice is spent (at least one always runs, so a
-        // starved shared budget cannot stop the build).
+        if (StreamBudget.IsRebaseSuppressed
+            || (StreamBudget.RemainingMilliseconds < 0.5 && _buildDeferFrames < 4))
+        {
+            _buildDeferFrames++;
+            return;
+        }
+
+        _buildDeferFrames = 0;
+        // One slice per frame: steps run until the slice is spent.
         long start = Stopwatch.GetTimestamp();
-        double slice = Math.Min(BuildSliceMilliseconds, StreamBudget.RemainingMilliseconds);
+        double slice = Math.Min(BuildSliceMilliseconds, Math.Max(0.25, StreamBudget.RemainingMilliseconds));
         PendingBuild build = _building[0];
         if (build.Steps.Current is Task { IsCompleted: false })
         {

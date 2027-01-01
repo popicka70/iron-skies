@@ -34,7 +34,7 @@ internal sealed class BakedUrbanLodCache : IDisposable
     private readonly Dictionary<Vector2I, string> _tileFiles = new();
     private readonly ConcurrentQueue<Vector2I> _workQueue = new();
     private readonly ConcurrentDictionary<Vector2I, byte> _inFlight = new();
-    private readonly ConcurrentQueue<(Vector2I Cell, byte[] MipBytes, Image.Format Format)> _readyQueue = new();
+    private readonly ConcurrentQueue<(Vector2I Cell, Image Image)> _readyQueue = new();
     private readonly AutoResetEvent _workSignal = new(false);
 
     private ShaderMaterial? _rockMaterial;
@@ -97,9 +97,9 @@ internal sealed class BakedUrbanLodCache : IDisposable
         }
         while (_workQueue.TryDequeue(out Vector2I cell))
         {
-            if (TryLoadTileBytes(cell, out byte[]? mipBytes, out Image.Format fmt) && mipBytes is not null)
+            if (TryLoadTileImage(cell, out Image? img) && img is not null)
             {
-                _readyQueue.Enqueue((cell, mipBytes, fmt));
+                _readyQueue.Enqueue((cell, img));
             }
             else
             {
@@ -134,6 +134,21 @@ internal sealed class BakedUrbanLodCache : IDisposable
         if (!_enabled)
         {
             return;
+        }
+
+        if (_hasFocus)
+        {
+            double halfCell = _cellSizeMeters * 0.5;
+            double centerE = (_focusCell.X + 0.5) * _cellSizeMeters;
+            double centerN = (_focusCell.Y + 0.5) * _cellSizeMeters;
+            // 1.2 km deadband around the 8 km cell edge prevents circling aircraft from
+            // thrash-evicting and re-decoding 5×1024px tiles while keeping >18.8 km coverage.
+            const double focusHysteresisMeters = 1200.0;
+            if (Math.Abs(east - centerE) < halfCell + focusHysteresisMeters
+                && Math.Abs(north - centerN) < halfCell + focusHysteresisMeters)
+            {
+                return;
+            }
         }
 
         var cell = new Vector2I(
@@ -196,7 +211,7 @@ internal sealed class BakedUrbanLodCache : IDisposable
     /// <summary>Commits up to maxCommits decoded tiles per frame to keep main-thread upload bounded.</summary>
     public void DrainCommits(int maxCommits = 1)
     {
-        if (!_enabled || _pages is null)
+        if (!_enabled || _pages is null || (maxCommits == 1 && StreamBudget.IsRebaseSuppressed))
         {
             return;
         }
@@ -205,11 +220,10 @@ internal sealed class BakedUrbanLodCache : IDisposable
         while (committed < maxCommits && _readyQueue.TryDequeue(out var item))
         {
             _inFlight.TryRemove(item.Cell, out _);
+            using Image img = item.Image;
             if (_hasFocus && InWindow(item.Cell))
             {
                 int slot = Slot(item.Cell);
-                using var img = Image.CreateFromData(
-                    TilePixels, TilePixels, true, item.Format, item.MipBytes);
                 _pages.UpdateLayer(img, slot);
                 _resident[slot] = item.Cell;
                 _visible[slot] = 255;
@@ -228,6 +242,10 @@ internal sealed class BakedUrbanLodCache : IDisposable
         _workSignal.Set();
         _worker?.Join();
         _worker = null;
+        while (_readyQueue.TryDequeue(out var pending))
+        {
+            pending.Image.Dispose();
+        }
         _pages?.Dispose();
         _pages = null;
         _lookup?.Dispose();
@@ -307,10 +325,9 @@ internal sealed class BakedUrbanLodCache : IDisposable
         _worker.Start();
     }
 
-    private bool TryLoadTileBytes(Vector2I cell, out byte[]? mipBytes, out Image.Format format)
+    private bool TryLoadTileImage(Vector2I cell, out Image? image)
     {
-        mipBytes = null;
-        format = _pageFormat;
+        image = null;
         if (!_tileFiles.TryGetValue(cell, out string? path))
         {
             return false;
@@ -320,9 +337,10 @@ internal sealed class BakedUrbanLodCache : IDisposable
         {
             return false;
         }
-        using var img = new Image();
+        var img = new Image();
         if (img.LoadJpgFromBuffer(jpgBytes) != Error.Ok)
         {
+            img.Dispose();
             return false;
         }
         if (img.GetWidth() != TilePixels || img.GetHeight() != TilePixels)
@@ -339,11 +357,11 @@ internal sealed class BakedUrbanLodCache : IDisposable
             Error compErr = img.Compress(Image.CompressMode.S3Tc);
             if (compErr != Error.Ok || img.GetFormat() != Image.Format.Dxt1)
             {
+                img.Dispose();
                 return false;
             }
         }
-        format = img.GetFormat();
-        mipBytes = img.GetData();
+        image = img;
         return true;
     }
 
@@ -358,9 +376,9 @@ internal sealed class BakedUrbanLodCache : IDisposable
                     _inFlight.TryRemove(cell, out _);
                     continue;
                 }
-                if (TryLoadTileBytes(cell, out byte[]? mipBytes, out Image.Format fmt) && mipBytes is not null)
+                if (TryLoadTileImage(cell, out Image? img) && img is not null)
                 {
-                    _readyQueue.Enqueue((cell, mipBytes, fmt));
+                    _readyQueue.Enqueue((cell, img));
                 }
                 else
                 {

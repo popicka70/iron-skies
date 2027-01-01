@@ -42,7 +42,7 @@ public partial class Main : Node3D
             AirTrafficSlot slot = _airTrafficSlots[i];
             if (slot.Active && !slot.Sim.Destroyed)
             {
-                QueueAircraftObstaclePrewarm(obstacleField, slot.Sim, slot.Globe, 2_000.0, leadSeconds: 2.0, firingLead: false);
+                QueueAircraftObstaclePrewarm(obstacleField, slot.Sim, slot.Globe, 1_500.0, leadSeconds: 1.5, firingLead: false);
             }
         }
     }

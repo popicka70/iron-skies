@@ -25,7 +25,7 @@ public partial class Main : Node3D
     private const int MaxLivingWorldStratEvents = 32;
 
     private bool _noAaaFlag;
-    private const int LivingWorldObstacleCells = 160;
+    private const int LivingWorldObstacleCells = 384;
     private bool _livingWorldEnabled;
     private bool _livingWorldBuilt;
     private double _livingWorldAccumSec;

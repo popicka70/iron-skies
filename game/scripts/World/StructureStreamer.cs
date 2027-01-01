@@ -89,7 +89,7 @@ public sealed partial class StructureStreamer : Node3D
 
     private LandmarkPrecinctData? _landmarkData;
     private const double RefocusDistance = 200.0;
-    private const double BudgetMilliseconds = 1.5;
+    private const double BudgetMilliseconds = 1.0;
     private const double AirfieldMargin = 25.0;
     private const int FloatsPerInstance = 20;   // transform 12 + colour 4 + custom 4
     private const int MaxVerticesPerUpload = 9_600;   // multiple of 6 (whole quads)
@@ -102,7 +102,7 @@ public sealed partial class StructureStreamer : Node3D
     private const int SmallScratchPoolThreshold = 65_536;
     private const int MinBlockQuadrantVertices = 16_384;
     private const int MaxPooledScratchLists = 16;
-    private const int MaxPooledNetMeshes = 16;
+    private const int MaxPooledNetMeshes = 24;
     // Reused encode/zero-fill buffers. The surface and region API takes byte[]
     // and copies it synchronously, so the arrays can be recycled instead of
     // allocating 0.5-1.5 MB of large-object-heap garbage per commit (the main
@@ -632,7 +632,7 @@ public sealed partial class StructureStreamer : Node3D
         if (scaleChanged)
         {
             RefreshVisibilityRanges(updateFadeAndBegin: true);
-            UpdateNearDetail();
+            _nearDetailPending = true;
             if (!double.IsNaN(_focusEast) && !double.IsNaN(_focusNorth))
             {
                 ApplyFocus(_focusEast, _focusNorth, immediate: false);
@@ -700,7 +700,14 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         UpdateShadows();
-        UpdateNearDetail();
+        if (immediate)
+        {
+            UpdateNearDetail(immediate: true);
+        }
+        else
+        {
+            _nearDetailPending = true;
+        }
         UpdateOpaqueMaterials();
         RefreshLandmarks(immediate);
         if (immediate)
@@ -777,6 +784,13 @@ public sealed partial class StructureStreamer : Node3D
         // filled (the per-subsystem budgets used to sum past 16.7 ms after a spawn).
         double budget = StreamBudget.Clamp(BudgetMilliseconds);
         bool worked = _jobs.Count > 0;
+        if (_nearDetailPending && Elapsed(start) < budget)
+        {
+            if (StepNearDetail())
+            {
+                worked = true;
+            }
+        }
         PollLoadingLandmarks();
         // One landmark per frame at most (ready async GLB first, then procedural),
         // logged like a cell job so a slow landmark cannot hide behind the budget.

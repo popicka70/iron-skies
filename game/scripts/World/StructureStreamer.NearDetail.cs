@@ -480,14 +480,23 @@ public sealed partial class StructureStreamer : Node3D
         return RectDistance(cellX, cellY, _cellSize) <= radius;
     }
 
+    private bool _nearDetailPending;
+
     /// <summary>
     /// Swaps 2 km cells between the detailed L0a near kit (+ lazily materialized rooftop furniture)
     /// inside 1.6 km and the lightweight L0b/L1 simple kit beyond 1.8 km without reallocating CPU buffers.
     /// </summary>
-    private void UpdateNearDetail()
+    private void UpdateNearDetail(bool immediate = false)
     {
         if (_nearKit.Length == 0)
         {
+            _nearDetailPending = false;
+            return;
+        }
+
+        if (!immediate)
+        {
+            _nearDetailPending = true;
             return;
         }
 
@@ -517,6 +526,53 @@ public sealed partial class StructureStreamer : Node3D
             resident.NearDetailActive = wantNear;
             ApplyResidentNearDetail(resident, wantNear, furnFade, furnRangeEnd);
         }
+
+        _nearDetailPending = false;
+    }
+
+    /// <summary>
+    /// Applies at most one 2 km cell L0a near-detail transition per frame inside the shared
+    /// <see cref="StreamBudget"/> so flying low over dense cities never stalls a single frame
+    /// swapping multiple MultiMesh + rooftop-furniture batches simultaneously.
+    /// </summary>
+    private bool StepNearDetail()
+    {
+        if (_nearKit.Length == 0)
+        {
+            _nearDetailPending = false;
+            return false;
+        }
+
+        double radius = EffectiveNearDetailRadius;
+        Vector4 furnFade = CurrentFurnitureFade();
+        float furnRangeEnd = StructureStreamingMath.ComputeVisibilityRangeEnd(
+            (float)Math.Max(radius, 400.0), (float)_cellSize, _currentAgl);
+
+        foreach (Resident resident in _resident.Values)
+        {
+            if (resident.Kind != Kind.Cell)
+            {
+                continue;
+            }
+
+            (int cx, int cy) = (
+                (int)Math.Floor(resident.Centre.X / _cellSize),
+                (int)Math.Floor(resident.Centre.Y / _cellSize));
+            double dist = RectDistance(cx, cy, _cellSize);
+            double threshold = resident.NearDetailActive ? radius + NearDetailExitHysteresis : radius;
+            bool wantNear = radius > 1.0 && dist <= threshold;
+            if (wantNear == resident.NearDetailActive)
+            {
+                continue;
+            }
+
+            resident.NearDetailActive = wantNear;
+            ApplyResidentNearDetail(resident, wantNear, furnFade, furnRangeEnd);
+            return true;
+        }
+
+        _nearDetailPending = false;
+        return false;
     }
 
     private void ApplyResidentNearDetail(
