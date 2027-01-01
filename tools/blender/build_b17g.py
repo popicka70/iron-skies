@@ -2557,6 +2557,8 @@ def main():
     bpy.context.scene["model_variant"] = (
         "B-17G-30-BO 42-31909 'Nine-O-Nine' (OR-R, 323rd BS / 91st BG, June 1944, Protected ADR-0015)"
     )
+    from fix_flap_protrusions import repair_scene as repair_flap_protrusions  # noqa: E402
+    repair_flap_protrusions(ID)
     bpy.context.preferences.filepaths.save_version = 0
     if os.getenv("NO_SAVE_BLEND") != "1":
         bpy.ops.wm.save_as_mainfile(filepath=blend_path)

@@ -2168,6 +2168,8 @@ def main() -> None:
     scene["frame"] = "Blender +Y nose, +Z up, metres, origin at CoG"
     scene["model_variant"] = "LF Mk IXc (MK392 JE-J, May 1944, CC0 MH434 base)"
 
+    from fix_flap_protrusions import repair_scene as repair_flap_protrusions  # noqa: E402
+    repair_flap_protrusions("spitfire-mk9")
     bpy.context.preferences.filepaths.save_version = 0
     blend_path = os.path.join(source_dir, "spitfire-mk9.blend")
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)

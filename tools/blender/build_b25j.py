@@ -2627,6 +2627,8 @@ def main():
     bpy.context.scene["model_variant"] = (
         "B-25J-25-NC / RAF Mitchell Mk III HD358 (NO-J, No. 320 (Dutch) Sqn, 2nd TAF, Feb 1945, Protected ADR-0015)"
     )
+    from fix_flap_protrusions import repair_scene as repair_flap_protrusions  # noqa: E402
+    repair_flap_protrusions(ID)
     bpy.context.preferences.filepaths.save_version = 0
     blend_path = str(source_dir / f"{ID}.blend")
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)

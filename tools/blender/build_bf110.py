@@ -1484,13 +1484,13 @@ def build_nacelles_and_props(exterior, mats):
                     (0.068, 0.026, 0.016), exterior, mats["metal_strut"])
 
         # 5. Iconic Bf 110 Underwing Coolant Radiator Baths (outboard of nacelles, |X| = 3.72 m)
-        # Tucked neatly beneath the mid/trailing wing lower surface so side blueprint silhouette stays >= 0.96!
+        # Positioned strictly ahead of the 0.78c flap hinge line so the exit flap clears deployed FlapL/R.
         rx_u = side * 3.72
         t_rad = rx_u / SPAN_HALF
         _, r_chord, r_le, _ = wing_planform(t_rad)
-        p_wlo = wing_point(t_rad, 0.56, False)
-        r_y0 = r_le - 0.34 * r_chord
-        r_y1 = r_le - 0.80 * r_chord
+        p_wlo = wing_point(t_rad, 0.45, False)
+        r_y0 = r_le - 0.22 * r_chord
+        r_y1 = r_le - 0.68 * r_chord
         r_ztop = p_wlo[2] + 0.02
         urad_rings = [
             superellipse_ring(rx_u, r_y0, r_ztop - 0.11, 0.26, 0.115, 3.0, 3.4, 20),
@@ -2625,6 +2625,8 @@ def main():
         "Bf 110 G-4/R6 W.Nr. 730301 (D5+RL, 1./NJG 3, Grove/Karup, May 1945, Protected ADR-0015)"
     )
 
+    from fix_flap_protrusions import repair_scene as repair_flap_protrusions  # noqa: E402
+    repair_flap_protrusions(ID)
     bpy.context.preferences.filepaths.save_version = 0
     blend_path = str(source_dir / f"{ID}.blend")
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)

@@ -2303,6 +2303,8 @@ def main():
     bpy.context.scene["model_variant"] = (
         "B-24J-155-CO 44-40250 (RN-O, 703rd BS / 445th BG, December 1944, Protected ADR-0015)"
     )
+    from fix_flap_protrusions import repair_scene as repair_flap_protrusions  # noqa: E402
+    repair_flap_protrusions(ID)
     bpy.context.preferences.filepaths.save_version = 0
     if os.getenv("NO_SAVE_BLEND") != "1":
         close_skin()  # spec 0119: nothing see-through where the game culls back faces

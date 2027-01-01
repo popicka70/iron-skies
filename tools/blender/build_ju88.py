@@ -2598,6 +2598,8 @@ def main():
         "Ju 88 A-4 Schnellbomber (I./KG 54 B3+AH, June 1944, Jumo 211J-1, Kanzel, Bola, Protected ADR-0015)"
     )
 
+    from fix_flap_protrusions import repair_scene as repair_flap_protrusions  # noqa: E402
+    repair_flap_protrusions(ID)
     bpy.context.preferences.filepaths.save_version = 0
     blend_path = str(source_dir / f"{ID}.blend")
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)

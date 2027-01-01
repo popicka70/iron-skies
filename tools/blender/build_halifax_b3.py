@@ -2137,6 +2137,8 @@ def main():
     bpy.context.scene["model_variant"] = (
         "Halifax B Mk III LV907 (NP-F, No. 158 Sqn, RAF Lissett, mid-1944, Protected ADR-0015)"
     )
+    from fix_flap_protrusions import repair_scene as repair_flap_protrusions  # noqa: E402
+    repair_flap_protrusions(ID)
     bpy.context.preferences.filepaths.save_version = 0
     blend_path = str(root / "art/aircraft" / ID / f"{ID}.blend")
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)

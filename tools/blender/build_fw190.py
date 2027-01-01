@@ -1680,7 +1680,7 @@ def main() -> None:
     if aerial_only:
         hardware_parts.append(make_mesh_from_islands("PitotAerial", aerial_only, exterior, mats["gun_metal"], split_angle_deg=42.0))
     # Authentic swept-aft FuG 16ZY Morane whip under port wing + flush recessed wingtip nav lights (EXT-08)
-    hardware_parts.append(cylinder_between("MoraneWhip", (-2.42, 0.42, -0.27), (-2.42, 0.22, -0.51), 0.005, exterior, mats["dark"], vertices=8))
+    hardware_parts.append(cylinder_between("MoraneWhip", (-2.42, 0.78, -0.27), (-2.42, 0.58, -0.51), 0.005, exterior, mats["dark"], vertices=8))
     hardware_parts.extend(flush_nav_hw)
     if nav_tail_isl:
         nav_t = make_mesh_from_islands("NavTail", nav_tail_isl, exterior, mats["tail_lens"], split_angle_deg=60.0)
@@ -1886,6 +1886,8 @@ def main() -> None:
     scene["model_variant"] = "Fw 190 A-8/R6 (White 4, III./JG 2, June 1944, CC0 mgg8 base)"
 
     bpy.context.preferences.filepaths.save_version = 0
+    from fix_flap_protrusions import repair_scene as repair_flap_protrusions  # noqa: E402
+    repair_flap_protrusions("fw190-a8")
     blend_path = os.path.join(source_dir, "fw190-a8.blend")
     close_skin()  # spec 0119: nothing see-through where the game culls back faces
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
