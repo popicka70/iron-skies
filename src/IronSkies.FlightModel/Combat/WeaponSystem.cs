@@ -600,7 +600,11 @@ public sealed class WeaponSystem
                     }
 
                     Vec3 localHit = target.Orientation.InverseRotate(impactWorld - target.Position);
-                    target.RecordHitPointBody(localHit);
+                    bool hitExplosive = projectile.ExplosiveMassKg > 0.0
+                        || projectile.Kind is AmmunitionKind.HighExplosive
+                            or AmmunitionKind.HighExplosiveIncendiary
+                            or AmmunitionKind.Minengeschoss;
+                    target.RecordHitPointBody(localHit, projectile.CaliberMm, hitExplosive);
                     target.Health = airframe.IsDestroyed
                         ? 0.0
                         : target.MaxHealth * airframe.DerivedHealthFraction();

@@ -100,7 +100,8 @@ public static partial class SpitfireAudioMath
         double JetTurbineBlades,
         double JetRatedRpm,
         bool IsRocket = false,
-        bool HasDiveSiren = false)
+        bool HasDiveSiren = false,
+        AirframeMaterialKind AirframeMaterial = AirframeMaterialKind.MetalSkin)
     {
         public static readonly FleetSoundscapeProfile SpitfireShowcase = new(
             IsSpitfireShowcase: true,
@@ -394,7 +395,8 @@ public static partial class SpitfireAudioMath
             JetTurbineBlades: isJet ? turbBlades : 0.0,
             JetRatedRpm: isJet ? ratedRpm : 0.0,
             IsRocket: isRocket,
-            HasDiveSiren: aircraft.Id.StartsWith("ju87", StringComparison.OrdinalIgnoreCase));
+            HasDiveSiren: aircraft.Id.StartsWith("ju87", StringComparison.OrdinalIgnoreCase),
+            AirframeMaterial: ResolveAirframeMaterial(aircraft));
     }
 
     private static bool DetectTricycleGear(GearLeg[] legs)

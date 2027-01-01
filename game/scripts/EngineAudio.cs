@@ -110,20 +110,20 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             return;
         }
 
+        double calMm = SpitfireAudioMath.InferWeaponCaliberMm(gunName, projectileMassKg);
         if (_soundscape is not null && _soundscape.Profile.HasForwardGuns)
         {
             SpitfireAudioMath.GunCalibre calibre = SpitfireAudioMath.ClassifyGunCalibre(0, gunName, projectileMassKg);
             lock (_synthLock)
             {
-                _soundscape.TriggerGunShot(calibre, stereoPan);
+                _soundscape.TriggerGunShot(calibre, stereoPan, 1.0, calMm);
             }
             return;
         }
 
-        float caliberMm = InferCaliberMmFromAudio(gunName, projectileMassKg);
         lock (_synthLock)
         {
-            _crewStationAudio.PlayCue(GunnerAudioCue.BreechShot, caliberMm, (float)stereoPan);
+            _crewStationAudio.PlayCue(GunnerAudioCue.BreechShot, (float)calMm, (float)stereoPan);
         }
     }
 
@@ -198,18 +198,6 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         }
     }
 
-    private static float InferCaliberMmFromAudio(string gunName, double projectileMassKg)
-    {
-        SpitfireAudioMath.GunCalibre cal = SpitfireAudioMath.ClassifyGunCalibre(0, gunName, projectileMassKg);
-        return cal switch
-        {
-            SpitfireAudioMath.GunCalibre.Cannon30mm => 30.0f,
-            SpitfireAudioMath.GunCalibre.Hispano20mm => 20.0f,
-            SpitfireAudioMath.GunCalibre.Browning50 => 12.7f,
-            _ => 7.7f,
-        };
-    }
-
     public void Configure(AircraftDefinition aircraft, bool legacy, bool roarOff, bool allowShowcaseSoundscape = true)
     {
         // The worker renders the current synth; stop it before replacing it (respawn in MP).
@@ -228,6 +216,9 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         _weaponTrackerInit = false;
         _lastHitTotal = 0;
         _lastPlayerHealth = -1.0;
+        _lastGroundContactDamage = -1.0;
+        _groundCrunchCooldownSec = 0.0;
+        _waterSmashCooldownSec = 0.0;
         _tailwheelLegIndex = -1;
         _hasPrevGroundSpeed = false;
         _prevGroundSpeedMs = 0.0;
@@ -288,6 +279,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
                 {
                     WeaponDefinition w = aircraft.Weapons[s];
                     _slotCalibres[s] = SpitfireAudioMath.ClassifyGunCalibre(s, w.Name, w.ProjectileMassKg);
+                    _slotCalibersMm[s] = SpitfireAudioMath.InferWeaponCaliberMm(w.Name, w.ProjectileMassKg);
                     _slotPans[s] = SpitfireAudioMath.ComputeWeaponSlotPan(
                         aircraft.Id, s, w.MuzzleOffsetBody.Y, aircraft.WingSpanM);
                 }
@@ -441,81 +433,12 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             return;
         }
 
-        // 1. Sync weapon shot audio 1:1 to authoritative round spawns (read-only).
-        // Skip cleanly on unarmed / turret-only aircraft with no pilot-fired forward guns.
-        WeaponSystem weapons = sim.Weapons;
-        int slots = _soundscape.Profile.HasForwardGuns ? Math.Min(weapons.SlotCount, _lastSlotFired.Length) : 0;
-        if (slots > 0)
-        {
-            if (!_weaponTrackerInit)
-            {
-                for (int s = 0; s < slots; s++)
-                {
-                    _lastSlotFired[s] = weapons.SlotFiredCount(s);
-                }
-                _weaponTrackerInit = true;
-            }
-            else
-            {
-                for (int s = 0; s < slots; s++)
-                {
-                    int now = weapons.SlotFiredCount(s);
-                    int deltaShots = now - _lastSlotFired[s];
-                    if (deltaShots < 0)
-                    {
-                        _lastSlotFired[s] = now;
-                        continue;
-                    }
-                    int emit = Math.Min(deltaShots, 2); // Cap catch-up on frame hitch to avoid burst stack
-                    if (emit > 0)
-                    {
-                        lock (_synthLock)
-                        {
-                            for (int k = 0; k < emit; k++)
-                            {
-                                _soundscape.TriggerGunShot(_slotCalibres[s], _slotPans[s]);
-                            }
-                        }
-                    }
-                    _lastSlotFired[s] = now;
-                }
-            }
-        }
-
-        // 2. Sync own-airframe impact clangs to recorded ballistic hit points (or health drop fallback).
-        if (playerTarget is not null)
-        {
-            int hitTotal = playerTarget.HitPointTotal;
-            if (hitTotal < _lastHitTotal)
-            {
-                _lastHitTotal = hitTotal;
-            }
-            else if (hitTotal > _lastHitTotal)
-            {
-                int newHits = Math.Min(hitTotal - _lastHitTotal, 4);
-                int count = playerTarget.HitPointCount;
-                for (int h = 0; h < newHits; h++)
-                {
-                    double bodyY = count > 0
-                        ? playerTarget.HitPointBody((hitTotal - 1 - h) % Math.Max(1, count)).Y
-                        : 0.0;
-                    lock (_synthLock)
-                    {
-                        _soundscape.TriggerAirframeHit(bodyY);
-                    }
-                }
-                _lastHitTotal = hitTotal;
-            }
-        }
-        if (_lastPlayerHealth >= 0.0 && sim.Health < _lastPlayerHealth - 1.5
-            && (playerTarget is null || playerTarget.HitPointTotal == _lastHitTotal))
-        {
-            lock (_synthLock)
-            {
-                _soundscape.TriggerAirframeHit(0.0, strength: 0.85);
-            }
-        }
-        _lastPlayerHealth = sim.Health;
+        // 1 & 2. Sync weapon shots and typed physical airframe damage events (EngineAudio.Events.cs).
+        SyncWeaponAndDamageAudioEvents(
+            sim, playerTarget,
+            out double activeFire,
+            out double flutterIntensity,
+            out bool extDischarging);
 
         // 3. Snapshot read-only flight, mechanism, damage, and propagation state.
         bool inCrewStation = _crewStationAudio.InInteriorStation;
@@ -532,36 +455,6 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         }
 
         FlightTelemetry tel = sim.Telemetry;
-        AirframeDamageState af = sim.AirframeDamage;
-        AirframeDamageEventFlags dmgEvents = af.ConsumeAudioEvents();
-        uint detachedMask = af.DetachedMask;
-        bool newlyDetached = _audioDamageTrackerInit && (detachedMask & ~_prevAudioDetachedMask) != 0u;
-        _prevAudioDetachedMask = detachedMask;
-        if (newlyDetached || (dmgEvents & AirframeDamageEventFlags.SparYieldCrack) != 0)
-        {
-            lock (_synthLock) _soundscape.TriggerSparCrack(detached: newlyDetached);
-        }
-        if ((dmgEvents & AirframeDamageEventFlags.CableSnapped) != 0)
-        {
-            lock (_synthLock) _soundscape.TriggerCableSnap();
-        }
-        if ((dmgEvents & AirframeDamageEventFlags.FlutterOnset) != 0
-            || (_audioDamageTrackerInit && af.FlutterFatigue > _prevAudioFlutterFatigue + 1e-5))
-        {
-            _flutterAudioHoldSec = 0.45;
-        }
-        else if (_flutterAudioHoldSec > 0.0)
-        {
-            _flutterAudioHoldSec = Math.Max(0.0, _flutterAudioHoldSec - (1.0 / 60.0));
-        }
-        _prevAudioFlutterFatigue = af.FlutterFatigue;
-        _audioDamageTrackerInit = true;
-        double flutterIntensity = _flutterAudioHoldSec > 0.0
-            ? Math.Clamp(0.45 + af.FlutterFatigue * 0.55, 0.0, 1.0)
-            : (af.FlutterFatigue > 0.25 && tel.SpeedMs > 60.0 ? Math.Clamp((af.FlutterFatigue - 0.25) * 0.65, 0.0, 0.65) : 0.0);
-        // Unlatched active fire intensity driven by MaxFireIntensity() (stops cleanly upon extinguishment).
-        double activeFire = af.IsIntact ? sim.Damage.Fire : af.MaxFireIntensity();
-        bool extDischarging = af.EngineExtinguisherActiveMask != 0;
 
         if (_soundscape.Profile.IsSpitfireShowcase)
         {

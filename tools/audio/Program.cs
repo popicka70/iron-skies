@@ -4,6 +4,7 @@ using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using IronSkies.Game;
+using IronSkies.Game.Audio;
 using IronSkies.Game.World;
 
 const int rate = EngineSynth.Rate;
@@ -202,9 +203,14 @@ switch (args)
         RenderDetonationMatrix(output);
         return 0;
     }
+    case ["audit-sfx", var output]:
+    {
+        RenderSfxAudit(output);
+        return 0;
+    }
     default:
         Console.Error.WriteLine("From the repo root: dotnet run -c Release --project tools/audio -- "
-            + "render OUT [--engine-roar-off] | tone ID PREFIX RPM LOAD SPEED_M_S ALT_M | bench [--engine-roar-off] | bench-soundscape | detonation OUT");
+            + "render OUT [--engine-roar-off] | tone ID PREFIX RPM LOAD SPEED_M_S ALT_M | bench [--engine-roar-off] | bench-soundscape | detonation OUT | audit-sfx OUT");
         return 2;
 }
 
@@ -348,6 +354,174 @@ static void RenderDetonationMatrix(string outputDir)
                 wav.Frame(l, r);
         }
         Console.WriteLine($"  {name} (12x bombs, cadence={cadenceSec:F2}s, dur={recordSec:F1}s)");
+    }
+}
+
+void RenderSfxAudit(string outputDir)
+{
+    Directory.CreateDirectory(outputDir);
+    var (data, aircraft) = Read("spitfire-mk9");
+    var profile = SpitfireAudioMath.BuildFleetProfile(aircraft, data);
+    var silentCockpit = new SpitfireAudioFrameState(
+        Rpm: 0, Load: 0, ManifoldInHg: 12, SpeedMs: 0, AltitudeM: 500, DensityKgM3: 1.167,
+        Mach: 0, CriticalMach: 0.70, LoadFactorG: 1.0, DynamicPressurePa: 0, BuffetIntensity: 0,
+        EngineDamage: 0, FireIntensity: 0, CoolantC: 80, Burning: false, Feathered: false,
+        EngineSeized: false, OnGround: false, CockpitView: true, CanopyOpenFraction: 0.0,
+        GearPosition: 0, FlapPosition: 0, ShiftAltitudeM: 3650,
+        AircraftPos: Vec3.Zero, AircraftVel: Vec3.Zero, ListenerPos: Vec3.Zero,
+        ListenerVel: Vec3.Zero, ListenerRight: Vec3.UnitX);
+
+    // 1. Full 7-caliber weapons burst ladder: 7.7 -> 12.7 -> 15 -> 20 -> 23 -> 30 -> 37 mm (cockpit & exterior)
+    foreach (bool cockpit in new[] { true, false })
+    {
+        var ss = new SpitfireSoundscapeSynth(
+            data,
+            aircraft.EngineUnits.Select(e => e.PropellerDiameterM).ToArray(),
+            aircraft.EngineUnits.Select(e => Math.Clamp(e.PositionBody.Y / 13, -0.55, 0.55)).ToArray(),
+            aircraft.EngineUnits.Select(e => e.MaxRpm).ToArray(),
+            in profile,
+            roarEnabled: true);
+        var frame = silentCockpit with { CockpitView = cockpit, CanopyOpenFraction = cockpit ? 0.0 : 1.0 };
+        for (int b = 0; b < 20; b++)
+        {
+            ss.SetState(frame, dt);
+            for (int i = 0; i < block; i++) ss.Next(out _, out _);
+        }
+
+        int totalSec = 14;
+        int totalFrames = rate * totalSec;
+        string suffix = cockpit ? "cockpit" : "exterior";
+        using var wav = new WaveFile(Path.Combine(outputDir, $"weapons-ladder-{suffix}.wav"), totalFrames);
+        var stages = new (double Start, double End, double Period, SpitfireAudioMath.GunCalibre Cal, double CalMm)[]
+        {
+            (0.20, 1.35, 0.060, SpitfireAudioMath.GunCalibre.Browning303, 7.7),
+            (2.20, 3.35, 0.080, SpitfireAudioMath.GunCalibre.Browning50, 12.7),
+            (4.20, 5.35, 0.095, SpitfireAudioMath.GunCalibre.Hispano20mm, 15.0),
+            (6.20, 7.35, 0.115, SpitfireAudioMath.GunCalibre.Hispano20mm, 20.0),
+            (8.20, 9.35, 0.135, SpitfireAudioMath.GunCalibre.Hispano20mm, 23.0),
+            (10.20, 11.40, 0.175, SpitfireAudioMath.GunCalibre.Cannon30mm, 30.0),
+            (12.20, 13.50, 0.360, SpitfireAudioMath.GunCalibre.Cannon30mm, 37.0),
+        };
+        double[] nextShot = stages.Select(s => s.Start).ToArray();
+        for (int offset = 0; offset < totalFrames; offset += block)
+        {
+            double t = offset / (double)rate;
+            ss.SetState(frame, dt);
+            for (int s = 0; s < stages.Length; s++)
+            {
+                if (t >= stages[s].Start && t <= stages[s].End && t >= nextShot[s])
+                {
+                    ss.TriggerGunShot(stages[s].Cal, (s & 1) == 0 ? -0.25 : 0.25, 1.0, stages[s].CalMm);
+                    nextShot[s] += stages[s].Period;
+                }
+            }
+            int n = Math.Min(block, totalFrames - offset);
+            for (int i = 0; i < n; i++)
+            {
+                ss.Next(out float l, out float r);
+                wav.Frame(l, r);
+            }
+        }
+        Console.WriteLine($"  weapons-ladder-{suffix}.wav");
+    }
+
+    // 1b. Defensive bomber turret ladder via CrewStationAudio (7.7 -> 12.7 -> 20 mm)
+    {
+        var crew = new CrewStationAudio();
+        crew.SetAcoustics(inInteriorStation: true, isOpenSlipstream: false, stationBodyX: -3.0f, stationBodyY: 0.0f, iasMs: 0.0f);
+        int totalFrames = rate * 6;
+        using var wav = new WaveFile(Path.Combine(outputDir, "turret-ladder.wav"), totalFrames);
+        var stages = new (double Start, double End, double Period, float CalMm)[]
+        {
+            (0.20, 1.35, 0.065, 7.7f),
+            (2.20, 3.35, 0.085, 12.7f),
+            (4.20, 5.40, 0.125, 20.0f),
+        };
+        double[] nextShot = stages.Select(s => s.Start).ToArray();
+        for (int offset = 0; offset < totalFrames; offset += block)
+        {
+            double t = offset / (double)rate;
+            for (int s = 0; s < stages.Length; s++)
+            {
+                if (t >= stages[s].Start && t <= stages[s].End && t >= nextShot[s])
+                {
+                    crew.PlayCue(GunnerAudioCue.BreechShot, stages[s].CalMm, 0.0f);
+                    nextShot[s] += stages[s].Period;
+                }
+            }
+            int n = Math.Min(block, totalFrames - offset);
+            for (int i = 0; i < n; i++)
+            {
+                float l = 0f, r = 0f;
+                crew.ProcessSample(ref l, ref r);
+                wav.Frame(l, r);
+            }
+        }
+        Console.WriteLine("  turret-ladder.wav");
+    }
+
+    // 2. Typed physical airframe damage showcase (all 9 DamageImpactKind voices + flak airburst + shrapnel)
+    {
+        var ss = new SpitfireSoundscapeSynth(
+            data,
+            aircraft.EngineUnits.Select(e => e.PropellerDiameterM).ToArray(),
+            aircraft.EngineUnits.Select(e => Math.Clamp(e.PositionBody.Y / 13, -0.55, 0.55)).ToArray(),
+            aircraft.EngineUnits.Select(e => e.MaxRpm).ToArray(),
+            in profile,
+            roarEnabled: true);
+        var aaa = new AaaAudioSynth();
+        aaa.SetListenerContext(cockpitView: true, canopyOpenFraction: 0.0);
+        for (int b = 0; b < 20; b++)
+        {
+            ss.SetState(silentCockpit, dt);
+            for (int i = 0; i < block; i++) ss.Next(out _, out _);
+        }
+
+        var kinds = new (double TimeSec, SpitfireAudioMath.DamageImpactKind Kind, double BodyY, double Strength, string Label)[]
+        {
+            (0.25, SpitfireAudioMath.DamageImpactKind.LightBulletHit, -0.5, 1.0, "light-7.7mm"),
+            (0.55, SpitfireAudioMath.DamageImpactKind.LightBulletHit, +0.4, 0.9, "light-7.7mm-2"),
+            (1.15, SpitfireAudioMath.DamageImpactKind.HeavyBulletHit, -0.4, 1.0, "heavy-12.7mm"),
+            (1.55, SpitfireAudioMath.DamageImpactKind.HeavyBulletHit, +0.5, 1.0, "heavy-12.7mm-2"),
+            (2.25, SpitfireAudioMath.DamageImpactKind.CannonShellHit, -0.3, 1.1, "cannon-20-30mm"),
+            (3.25, SpitfireAudioMath.DamageImpactKind.ExplosionBlast, 0.0, 1.15, "explosion-blast"),
+            (4.35, SpitfireAudioMath.DamageImpactKind.FlakShrapnel, +0.3, 1.05, "flak-shrapnel"),
+            (5.35, SpitfireAudioMath.DamageImpactKind.GroundCrunch, 0.0, 1.1, "ground-crunch"),
+            (6.45, SpitfireAudioMath.DamageImpactKind.WaterSmash, 0.0, 1.1, "water-smash"),
+            (7.55, SpitfireAudioMath.DamageImpactKind.FuelUllageBlast, 0.0, 1.15, "fuel-ullage"),
+            (8.65, SpitfireAudioMath.DamageImpactKind.AmmoCookOffPop, -0.2, 1.0, "ammo-cookoff"),
+        };
+
+        int totalFrames = rate * 12;
+        using var wav = new WaveFile(Path.Combine(outputDir, "damage-typed-all9.wav"), totalFrames);
+        int nextIdx = 0;
+        bool flakComboFired = false;
+        for (int offset = 0; offset < totalFrames; offset += block)
+        {
+            double t = offset / (double)rate;
+            ss.SetState(silentCockpit, dt);
+            while (nextIdx < kinds.Length && t >= kinds[nextIdx].TimeSec)
+            {
+                var k = kinds[nextIdx++];
+                ss.TriggerDamageImpact(k.Kind, k.BodyY, k.Strength);
+            }
+            // At 9.80 s: realistic 88 mm flak burst + dry shrapnel + cabin blast shock (ZERO ding!)
+            if (!flakComboFired && t >= 9.80)
+            {
+                flakComboFired = true;
+                aaa.TriggerAirburst(new Vec3(18.0, 0.0, 8.0), Vec3.UnitX, 88.0);
+                aaa.TriggerShrapnelPing(4, 0.35, 0.3);
+                ss.TriggerDamageImpact(SpitfireAudioMath.DamageImpactKind.ExplosionBlast, 0.25, 1.0);
+            }
+            int n = Math.Min(block, totalFrames - offset);
+            for (int i = 0; i < n; i++)
+            {
+                ss.Next(out float l, out float r);
+                aaa.Next(out float al, out float ar);
+                wav.Frame(Math.Clamp(l + al, -1f, 1f), Math.Clamp(r + ar, -1f, 1f));
+            }
+        }
+        Console.WriteLine("  damage-typed-all9.wav");
     }
 }
 

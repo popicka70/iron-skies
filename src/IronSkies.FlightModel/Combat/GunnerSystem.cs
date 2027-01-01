@@ -785,7 +785,11 @@ public sealed partial class GunnerSystem
                 }
 
                 Vec3 localHit = target.Orientation.InverseRotate(impactWorld - target.Position);
-                target.RecordHitPointBody(localHit);
+                bool hitExplosive = p.ExplosiveMassKg > 0.0
+                    || p.Kind is AmmunitionKind.HighExplosive
+                        or AmmunitionKind.HighExplosiveIncendiary
+                        or AmmunitionKind.Minengeschoss;
+                target.RecordHitPointBody(localHit, p.CaliberMm, hitExplosive);
                 target.Health = airframe.IsDestroyed
                     ? 0.0
                     : target.MaxHealth * airframe.DerivedHealthFraction();

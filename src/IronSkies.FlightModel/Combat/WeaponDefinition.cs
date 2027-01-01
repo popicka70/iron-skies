@@ -197,6 +197,8 @@ public sealed class DamageTarget
 
     public const int MaxRecordedHitPoints = 16;
     private readonly Vec3[] _hitPointsBody = new Vec3[MaxRecordedHitPoints];
+    private readonly double[] _hitPointsCaliberMm = new double[MaxRecordedHitPoints];
+    private readonly bool[] _hitPointsExplosive = new bool[MaxRecordedHitPoints];
     private int _hitPointCount;
     private int _hitPointTotal;
 
@@ -210,10 +212,25 @@ public sealed class DamageTarget
     public Vec3 HitPointBody(int index) =>
         (uint)index < (uint)_hitPointCount ? _hitPointsBody[index] : Vec3.Zero;
 
+    /// <summary>Recorded striking projectile caliber (mm) for ring-buffer entry <paramref name="index"/> (Spec 0187).</summary>
+    public double HitPointCaliberMm(int index) =>
+        (uint)index < (uint)_hitPointCount ? _hitPointsCaliberMm[index] : 12.7;
+
+    /// <summary>Whether ring-buffer entry <paramref name="index"/> was an explosive shell hit (Spec 0187).</summary>
+    public bool HitPointExplosive(int index) =>
+        (uint)index < (uint)_hitPointCount && _hitPointsExplosive[index];
+
     /// <summary>Records one local-body impact point into the fixed ring buffer (allocation-free).</summary>
-    public void RecordHitPointBody(Vec3 localBody)
+    public void RecordHitPointBody(Vec3 localBody) =>
+        RecordHitPointBody(localBody, caliberMm: 12.7, isExplosive: false);
+
+    /// <summary>Records one local-body impact point with projectile caliber &amp; explosive provenance (allocation-free).</summary>
+    public void RecordHitPointBody(Vec3 localBody, double caliberMm, bool isExplosive)
     {
-        _hitPointsBody[_hitPointTotal % MaxRecordedHitPoints] = localBody;
+        int slot = _hitPointTotal % MaxRecordedHitPoints;
+        _hitPointsBody[slot] = localBody;
+        _hitPointsCaliberMm[slot] = double.IsFinite(caliberMm) && caliberMm > 0.0 ? caliberMm : 12.7;
+        _hitPointsExplosive[slot] = isExplosive;
         _hitPointTotal++;
         if (_hitPointCount < MaxRecordedHitPoints)
         {
