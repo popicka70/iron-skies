@@ -1,4 +1,4 @@
-# 0186 — Real-World-Calibrated Engine, Typed Damage & Caliber-Scaled Cannon Audio
+# 0187 — Real-World-Calibrated Engine, Typed Damage & Caliber-Scaled Cannon Audio
 
 **Status:** done
 **Updated:** 2027-01-01
@@ -91,5 +91,5 @@ None.
 
 ## Changelog
 
-- 2027-01-01 — Opened Spec 0186 after auditing baseline audio and analyzing `43` open-license real-world engine, weapon, and impact recordings.
+- 2027-01-01 — Opened Spec 0187 after auditing baseline audio and analyzing `43` open-license real-world engine, weapon, and impact recordings.
 - 2027-01-01 — Implemented and verified Engine Synth v2, 9 typed physical damage impact voices + overhauled AAA shrapnel (retiring `"ding"`), and 7-tier caliber-scaled cannon vs. MG acoustics (`7.7–37 mm`), with full unit tests, refreshed spectrograms, and zero managed allocations.
