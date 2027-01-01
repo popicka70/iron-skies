@@ -10,6 +10,9 @@ namespace IronSkies.FlightModel.Combat;
 public static partial class BallisticHitResolver
 {
     private const double RicochetCosThreshold = 0.309; // cos(72 deg) ≈ 0.309
+    private const int MaxSortedRayHits = 32;
+
+    private readonly record struct RayVolumeHit(int Index, double TEnter, Vec3 Normal);
 
     /// <summary>
     /// Resolves one projectile segment against the target's multi-layer hitbox layout
@@ -50,16 +53,14 @@ public static partial class BallisticHitResolver
         Vec3 bestLocalHit = localA;
         DamagePartVolume firstHitVol = default;
 
-        // First pass: locate earliest skin entry and apply kinetic trace in array order.
-        // Several volumes of one part stand next to each other; a round spends armour on the part and damages it once.
-        // Twin-fin aircraft (state.FinCount >= 2) track independent port/starboard fin halves.
-        int struckPart = -1;
-        int struckFinHalfMask = 0;
-        int struckRudderHalfMask = 0;
-        int struckControlRunMask = 0;
-        for (int i = 0; i < layout.Volumes.Length; i++)
+        // First pass: collect all intersecting volumes sorted in true physical ray order (ascending tEnter)
+        // using zero-allocation stack storage so nose engines cannot shield rear tanks or cockpits from astern.
+        Span<RayVolumeHit> rayHits = stackalloc RayVolumeHit[MaxSortedRayHits];
+        int rayHitCount = 0;
+        DamagePartVolume[] volumes = layout.Volumes;
+        for (int i = 0; i < volumes.Length; i++)
         {
-            DamagePartVolume vol = layout.Volumes[i];
+            DamagePartVolume vol = volumes[i];
             if (state.IsDetached(vol.PartId))
             {
                 continue;
@@ -71,13 +72,49 @@ public static partial class BallisticHitResolver
                 continue;
             }
 
-            if (tEnter < bestT)
+            int insertAt = rayHitCount;
+            if (rayHitCount == MaxSortedRayHits)
             {
-                bestT = tEnter;
-                bestLocalHit = localA + (localB - localA) * tEnter;
-                firstHitVol = vol;
+                if (tEnter >= rayHits[MaxSortedRayHits - 1].TEnter)
+                {
+                    continue;
+                }
+                insertAt = MaxSortedRayHits - 1;
             }
+            else
+            {
+                rayHitCount++;
+            }
+
+            while (insertAt > 0 && tEnter < rayHits[insertAt - 1].TEnter)
+            {
+                rayHits[insertAt] = rayHits[insertAt - 1];
+                insertAt--;
+            }
+            rayHits[insertAt] = new RayVolumeHit(i, tEnter, normalLocal);
+        }
+
+        int struckControlRunMask = 0;
+        if (rayHitCount > 0)
+        {
             anyHit = true;
+            bestT = rayHits[0].TEnter;
+            bestLocalHit = localA + (localB - localA) * bestT;
+            firstHitVol = volumes[rayHits[0].Index];
+        }
+
+        // Several volumes of one part stand next to each other; a round spends armor on the part and damages it once.
+        // Twin-fin aircraft (state.FinCount >= 2) track independent port/starboard fin halves.
+        uint struckPartMask = 0u;
+        int struckFinHalfMask = 0;
+        int struckRudderHalfMask = 0;
+        bool runKineticPass = !isExplosive || projectile.Kind == AmmunitionKind.SemiArmorPiercingIncendiary;
+        for (int h = 0; runKineticPass && h < rayHitCount; h++)
+        {
+            DamagePartVolume vol = volumes[rayHits[h].Index];
+            Vec3 normalLocal = rayHits[h].Normal;
+            Vec3 volHitLocal = localA + (localB - localA) * rayHits[h].TEnter;
+
             int finHalf = -1;
             if (state.FinCount >= 2 && (vol.PartId == AirframePartId.Fin || vol.PartId == AirframePartId.Rudder))
             {
@@ -101,17 +138,12 @@ public static partial class BallisticHitResolver
             }
             else
             {
-                if ((int)vol.PartId == struckPart)
+                uint partBit = 1u << (int)vol.PartId;
+                if ((struckPartMask & partBit) != 0u)
                 {
                     continue;
                 }
-                struckPart = (int)vol.PartId;
-            }
-
-            if (isExplosive && projectile.Kind != AmmunitionKind.SemiArmorPiercingIncendiary)
-            {
-                // Non-SAP explosive rounds detonate at first skin contact.
-                continue;
+                struckPartMask |= partBit;
             }
 
             double cosTheta = DeterministicMath.Abs(segDir.Dot(normalLocal));
@@ -150,7 +182,7 @@ public static partial class BallisticHitResolver
             ApplyDirectVolumeDamage(
                 vol, kineticDamage, caliberMm, isExplosiveHit: false,
                 effectScale: 1.0, directIncendiary, projectile.Kind, isTracer, state, ref rng,
-                ref struckControlRunMask, bestLocalHit, finHalf);
+                ref struckControlRunMask, volHitLocal, finHalf);
             if (penBudgetMm <= 0.1)
             {
                 break;
@@ -452,14 +484,20 @@ public static partial class BallisticHitResolver
                 }
                 else if (cooling == CoolingType.AirRadial)
                 {
-                    // Air-cooled radial: zero liquid coolant loop! Cylinder knock-out + baffle degradation + crankcase oil.
+                    // Air-cooled radial/rotary: zero liquid coolant loop! Cylinder knock-out + baffle degradation + crankcase oil.
                     int deadCount = (isExplosiveHit && caliberMm >= 18.0 && normalizedLoss > 0.25) ? 2 : 1;
-                    if (normalizedLoss >= 0.06 || isExplosiveHit)
+                    bool knockCylinder = normalizedLoss >= 0.06 || isExplosiveHit
+                        || (normalizedLoss >= 0.012
+                            && rng.NextDouble() < DeterministicMath.Clamp(normalizedLoss * 6.5, 0.12, 0.65));
+                    if (knockCylinder)
                     {
                         state.KnockOutCylinder(engIdx, deadCount);
                     }
                     state.DamageEngineBaffles(engIdx, DeterministicMath.Clamp(normalizedLoss * 0.90, 0.05, 0.55));
-                    if (normalizedLoss >= 0.14 || isExplosiveHit)
+                    bool oilBreach = normalizedLoss >= 0.14 || isExplosiveHit
+                        || (normalizedLoss >= 0.012
+                            && rng.NextDouble() < DeterministicMath.Clamp(normalizedLoss * 4.5, 0.10, 0.50));
+                    if (oilBreach)
                     {
                         state.DamageEngineOilSite(engIdx, pressurizedCooler: false, leak * 0.45);
                     }
@@ -485,13 +523,20 @@ public static partial class BallisticHitResolver
                     }
                 }
 
-                if (cooling != CoolingType.AxialJet && cooling != CoolingType.Rocket
-                    && incendiary && normalizedLoss > 0.18 && rng.NextDouble() < 0.25)
+                if (cooling != CoolingType.AxialJet && cooling != CoolingType.Rocket && incendiary)
                 {
-                    FireClass engFireClass = isExplosiveHit && caliberMm >= 18.0
-                        ? FireClass.PressurizedFuelLine
-                        : FireClass.EngineOilFuel;
-                    state.IgniteEngine(engIdx, isExplosiveHit ? 0.55 : 0.40, engFireClass);
+                    double engFireChance = normalizedLoss > 0.18
+                        ? 0.25
+                        : (normalizedLoss >= 0.025
+                            ? DeterministicMath.Clamp(normalizedLoss * 2.2, 0.08, 0.25)
+                            : 0.0);
+                    if (engFireChance > 0.0 && rng.NextDouble() < engFireChance)
+                    {
+                        FireClass engFireClass = isExplosiveHit && caliberMm >= 18.0
+                            ? FireClass.PressurizedFuelLine
+                            : FireClass.EngineOilFuel;
+                        state.IgniteEngine(engIdx, isExplosiveHit ? 0.55 : 0.40, engFireClass);
+                    }
                 }
                 if (normalizedLoss > 0.45 || (isExplosiveHit && normalizedLoss > 0.28))
                 {
@@ -553,11 +598,11 @@ public static partial class BallisticHitResolver
                     isExplosiveHit: isExplosiveHit);
                 break;
             case AirframePartId.Cockpit:
-                if (normalizedLoss > 0.18)
+                if (normalizedLoss > 0.18 || state.GetIntegrity(AirframePartId.Cockpit) < 0.72)
                 {
                     state.FailEquipment(EquipmentFailureFlags.Instruments);
                 }
-                if (normalizedLoss > 0.30)
+                if (normalizedLoss > 0.30 || state.GetIntegrity(AirframePartId.Cockpit) < 0.50)
                 {
                     state.FailEquipment(EquipmentFailureFlags.Electrical | EquipmentFailureFlags.Radio);
                 }
@@ -571,21 +616,26 @@ public static partial class BallisticHitResolver
                 {
                     state.FailEquipment(EquipmentFailureFlags.Electrical | EquipmentFailureFlags.Hydraulics);
                 }
-                if (normalizedLoss > 0.32 || (isExplosiveHit && normalizedLoss > 0.18))
+                if (normalizedLoss > 0.32 || (isExplosiveHit && normalizedLoss > 0.18)
+                    || ((normalizedLoss >= 0.035 || state.GetIntegrity(AirframePartId.FuselageCenter) < 0.65)
+                        && rng.NextDouble() < DeterministicMath.Clamp(normalizedLoss * 2.2, 0.06, 0.30)))
                 {
                     ResolveFuselageControlRunHit(
                         vol, normalizedLoss, isExplosiveHit, localHit, state, ref rng, ref struckControlRunMask);
                 }
                 break;
             case AirframePartId.FuselageRear:
-                if (normalizedLoss > 0.28 || (isExplosiveHit && normalizedLoss > 0.16))
+                if (normalizedLoss > 0.28 || (isExplosiveHit && normalizedLoss > 0.16)
+                    || ((normalizedLoss >= 0.035 || state.GetIntegrity(AirframePartId.FuselageRear) < 0.65)
+                        && rng.NextDouble() < DeterministicMath.Clamp(normalizedLoss * 2.2, 0.06, 0.30)))
                 {
                     ResolveFuselageControlRunHit(
                         vol, normalizedLoss, isExplosiveHit, localHit, state, ref rng, ref struckControlRunMask);
                 }
                 break;
             case AirframePartId.FuselageFront:
-                if (normalizedLoss > 0.35 || (isExplosiveHit && normalizedLoss > 0.22))
+                if (normalizedLoss > 0.35 || (isExplosiveHit && normalizedLoss > 0.22)
+                    || (state.GetIntegrity(AirframePartId.FuselageFront) < 0.50 && rng.NextDouble() < 0.25))
                 {
                     state.FailEquipment(EquipmentFailureFlags.GunsNose);
                 }
@@ -595,13 +645,15 @@ public static partial class BallisticHitResolver
                 {
                     state.DamagePart(AirframePartId.FlapL, normalizedLoss * 0.35);
                 }
-                if (normalizedLoss > 0.32 || (isExplosiveHit && normalizedLoss > 0.18))
+                if (normalizedLoss > 0.32 || (isExplosiveHit && normalizedLoss > 0.18)
+                    || ((normalizedLoss >= 0.035 || state.GetIntegrity(AirframePartId.WingInnerL) < 0.65)
+                        && rng.NextDouble() < DeterministicMath.Clamp(normalizedLoss * 2.2, 0.06, 0.30)))
                 {
                     ResolveWingControlRunHit(
                         ControlRunAxis.AileronL, AirframePartId.AileronL, normalizedLoss, isExplosiveHit,
                         state, ref rng, ref struckControlRunMask);
                 }
-                if (normalizedLoss > 0.45)
+                if (normalizedLoss > 0.45 || (state.GetIntegrity(AirframePartId.WingInnerL) < 0.45 && rng.NextDouble() < 0.25))
                 {
                     state.FailEquipment(EquipmentFailureFlags.GunsLeft);
                 }
@@ -611,13 +663,15 @@ public static partial class BallisticHitResolver
                 {
                     state.DamagePart(AirframePartId.FlapR, normalizedLoss * 0.35);
                 }
-                if (normalizedLoss > 0.32 || (isExplosiveHit && normalizedLoss > 0.18))
+                if (normalizedLoss > 0.32 || (isExplosiveHit && normalizedLoss > 0.18)
+                    || ((normalizedLoss >= 0.035 || state.GetIntegrity(AirframePartId.WingInnerR) < 0.65)
+                        && rng.NextDouble() < DeterministicMath.Clamp(normalizedLoss * 2.2, 0.06, 0.30)))
                 {
                     ResolveWingControlRunHit(
                         ControlRunAxis.AileronR, AirframePartId.AileronR, normalizedLoss, isExplosiveHit,
                         state, ref rng, ref struckControlRunMask);
                 }
-                if (normalizedLoss > 0.45)
+                if (normalizedLoss > 0.45 || (state.GetIntegrity(AirframePartId.WingInnerR) < 0.45 && rng.NextDouble() < 0.25))
                 {
                     state.FailEquipment(EquipmentFailureFlags.GunsRight);
                 }
@@ -688,7 +742,9 @@ public static partial class BallisticHitResolver
         }
 
         // Medium/heavy hinge/bellcrank hit deterministically selects Restricted, Jammed (at impact deflection), or FreeFloat.
-        if (normalizedLoss < 0.14 && !isExplosiveHit)
+        bool hingeTriggered = normalizedLoss >= 0.14 || isExplosiveHit
+            || (normalizedLoss >= 0.03 && rng.NextDouble() < normalizedLoss * 1.8);
+        if (!hingeTriggered)
         {
             return;
         }
