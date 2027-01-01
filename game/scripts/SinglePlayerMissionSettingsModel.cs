@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.World;
 using IronSkies.Game.World;
@@ -58,6 +59,27 @@ public static class SinglePlayerMissionSettingsModel
 
     public static string NormalizeWeatherSetting(string? raw) =>
         string.IsNullOrWhiteSpace(raw) ? "" : raw.Trim();
+
+    public static AircraftEra ParseEraSetting(string? raw, AircraftEra fallback = AircraftEra.Ww2)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return fallback;
+        }
+
+        return raw.Trim().ToLowerInvariant() switch
+        {
+            "ww1" or "wwi" or "1" or "great-war" => AircraftEra.Ww1,
+            "ww2" or "wwii" or "2" => AircraftEra.Ww2,
+            _ => fallback,
+        };
+    }
+
+    public static string ToConfigString(AircraftEra era) => era switch
+    {
+        AircraftEra.Ww1 => "ww1",
+        _ => "ww2",
+    };
 
     public static string NormalizeMissionDateSetting(string? raw) =>
         !string.IsNullOrWhiteSpace(raw) && MissionDate.TryParse(raw.Trim(), out MissionDate parsed)

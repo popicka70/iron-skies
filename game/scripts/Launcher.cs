@@ -35,7 +35,16 @@ public sealed partial class Launcher : Control
     private Control _singleOverlay = null!;
     private PanelContainer _singlePanel = null!;
     private Label _singleStatus = null!;
-    private OptionButton _singleAircraftOption = null!;
+    private Label _singleEraLabel = null!;
+    private OptionButton _singleEraOption = null!;
+    private Label _singleAircraftCardTitle = null!;
+    private Label _singleAircraftCardName = null!;
+    private Label _singleAircraftCardDetail = null!;
+    private Button _singleAircraftSetupButton = null!;
+    private Label _singleWeatherCardTitle = null!;
+    private Label _singleWeatherCardHeadline = null!;
+    private Label _singleWeatherCardDetail = null!;
+    private Button _singleWeatherSetupButton = null!;
     private OptionButton _singleLoadoutOption = null!;
     private Label _singleTheatreLabel = null!;
     private OptionButton _singleTheatreOption = null!;
@@ -60,6 +69,9 @@ public sealed partial class Launcher : Control
     private OptionButton _singleAltitudeOption = null!;
     private SpinBox _singleAltitudeSpin = null!;
     private WeatherLoadResult? _weatherLoadResult;
+    private AircraftEra _selectedEra = AircraftEra.Ww2;
+    private readonly Dictionary<AircraftEra, string> _lastAircraftByEra = new();
+    private bool _syncingEraPickers;
     private string _selectedWeather = "calm";
     private int _selectedWeatherMonth = WeatherPresetHelper.DefaultContinentalMonth;
     private double _selectedTimeOfDayHours = TimeOfDayModel.DefaultUtcHours;
@@ -141,7 +153,6 @@ public sealed partial class Launcher : Control
     private Label _mainLanLabel = null!;
     private Label _mainHintLabel = null!;
     private Label _singleTitleLabel = null!;
-    private Label _singleAircraftLabel = null!;
     private Label _singleLoadoutLabel = null!;
     private Label _singleWeatherLabel = null!;
     private Label _singleTimeLabel = null!;
@@ -204,6 +215,7 @@ public sealed partial class Launcher : Control
     private Button _hotasCaptureClearButton = null!;
     private ColorRect _background = null!;
     private readonly List<PanelContainer> _overlayPanels = new();
+    private readonly List<(PanelContainer Panel, float PadX, float PadY)> _subCardPanels = new();
     private readonly List<(Control Control, int BaseFontSize)> _scaledFontControls = new();
     private string _selectedCountry = "";
     private string _selectedStartId = "airfield";
@@ -443,12 +455,23 @@ public sealed partial class Launcher : Control
             ShowSettings();
             ShowHotas();
         }
-        else if (HasFlag("--open-singleplayer"))
+        else if (HasFlag("--open-singleplayer") || HasFlag("--open-single-weather") || HasFlag("--open-single-aircraft"))
         {
             ShowSinglePlayer();
             _syncingSinglePlayer = true;
             try
             {
+                if (ReadOption("--single-aircraft") is { } reviewAircraft
+                    && AircraftRegistry.FindById(reviewAircraft) is { } reviewAcEntry)
+                {
+                    SelectPlayerAircraft(reviewAcEntry.Id, persist: false);
+                }
+
+                if (ReadOption("--single-loadout") is { } reviewLoadout)
+                {
+                    SelectPlayerLoadout(reviewLoadout, persist: false);
+                }
+
                 if (ReadOption("--single-scenario") is { } reviewScenario
                     && SingleMissionScenarioModel.TryParse(reviewScenario, out SingleMissionScenarioSpec reviewSpec))
                 {
@@ -467,10 +490,20 @@ public sealed partial class Launcher : Control
                 }
 
                 ApplyWeatherMapCliReviewOptions();
+                RefreshSinglePlayerSummary();
             }
             finally
             {
                 _syncingSinglePlayer = false;
+            }
+
+            if (HasFlag("--open-single-weather"))
+            {
+                ShowSinglePlayerWeather();
+            }
+            else if (HasFlag("--open-single-aircraft"))
+            {
+                ShowSinglePlayerAircraft();
             }
         }
 
@@ -530,6 +563,12 @@ public sealed partial class Launcher : Control
         for (int i = 0; i < _overlayPanels.Count; i++)
         {
             _overlayPanels[i].AddThemeStyleboxOverride("panel", panelStyle);
+        }
+
+        for (int i = 0; i < _subCardPanels.Count; i++)
+        {
+            (PanelContainer card, float padX, float padY) = _subCardPanels[i];
+            card.AddThemeStyleboxOverride("panel", CreateSubCardStyle(palette, padX, padY));
         }
 
         if (_languageBarPanel is not null)
@@ -690,12 +729,33 @@ public sealed partial class Launcher : Control
         BuildSettingsOverlay();
         BuildMissionsOverlay();
         BuildSinglePlayerOverlay();
+        BuildSinglePlayerWeatherOverlay();
+        BuildSinglePlayerAircraftOverlay();
         BuildKeysOverlay();
         BuildHotasOverlay();
         BuildLanguageBar();
+        SyncAircraftPickers();
         RefreshWeatherPresets();
+        RefreshSinglePlayerSummary();
         LocalizationService.LanguageChanged += OnLanguageChanged;
         ApplyAccessibilityTheme();
+    }
+
+    private PanelContainer CreateSubCardPanel(float padX = 12.0f, float padY = 9.0f)
+    {
+        var panel = new PanelContainer();
+        panel.AddThemeStyleboxOverride("panel", CreateSubCardStyle(GameSettings.CurrentPalette, padX, padY));
+        _subCardPanels.Add((panel, padX, padY));
+        return panel;
+    }
+
+    private static StyleBoxFlat CreateSubCardStyle(AccessibilityPalette palette, float padX, float padY)
+    {
+        StyleBoxFlat style = UiAccessibility.CreatePanelStyle(palette, GameSettings.HudHighContrast, padX, padY);
+        style.BgColor = GameSettings.HudHighContrast
+            ? new Color(0.05f, 0.065f, 0.08f, 0.96f)
+            : new Color(0.055f, 0.075f, 0.095f, 0.92f);
+        return style;
     }
 
     private Control BuildOverlay()

@@ -19,6 +19,62 @@ public sealed record AircraftCatalogEntry(
 public static class AircraftCatalog
 {
     public const string DefaultAircraftId = "spitfire-mk9";
+    public const string DefaultWw1AircraftId = "fokker-dr1";
+
+    public static string DefaultAircraftIdForEra(AircraftEra era) =>
+        era == AircraftEra.Ww1 ? DefaultWw1AircraftId : DefaultAircraftId;
+
+    public static AircraftCatalogEntry[] FilterByEra(
+        IReadOnlyList<AircraftCatalogEntry> entries, AircraftEra era)
+    {
+        if (entries.Count == 0)
+        {
+            return Array.Empty<AircraftCatalogEntry>();
+        }
+
+        var filtered = new List<AircraftCatalogEntry>(entries.Count);
+        for (int i = 0; i < entries.Count; i++)
+        {
+            if (entries[i].Era == era)
+            {
+                filtered.Add(entries[i]);
+            }
+        }
+
+        return filtered.ToArray();
+    }
+
+    public static string ResolveAircraftForEra(
+        IReadOnlyList<AircraftCatalogEntry> entries,
+        AircraftEra era,
+        string? preferredId)
+    {
+        if (!string.IsNullOrWhiteSpace(preferredId))
+        {
+            AircraftCatalogEntry? preferred = FindById(entries, preferredId);
+            if (preferred is not null && preferred.Era == era)
+            {
+                return preferred.Id;
+            }
+        }
+
+        string eraDefault = DefaultAircraftIdForEra(era);
+        AircraftCatalogEntry? defaultEntry = FindById(entries, eraDefault);
+        if (defaultEntry is not null && defaultEntry.Era == era)
+        {
+            return defaultEntry.Id;
+        }
+
+        for (int i = 0; i < entries.Count; i++)
+        {
+            if (entries[i].Era == era)
+            {
+                return entries[i].Id;
+            }
+        }
+
+        return entries.Count > 0 ? entries[0].Id : eraDefault;
+    }
 
     public static AircraftCatalogEntry ParseEntry(string json)
     {

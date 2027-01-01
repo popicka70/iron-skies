@@ -4,6 +4,7 @@ using System.Globalization;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.Traffic;
@@ -95,6 +96,10 @@ public static class GameSettings
     public static string Theatre { get; set; } = "normandy-1944";
     public static string StartLocation { get; set; } = "airfield";
     public static int WeatherMonth { get; set; } = WeatherPresetHelper.DefaultContinentalMonth;
+    /// <summary>Persisted Single Player aviation era (<see cref="AircraftEra.Ww1"/> or <see cref="AircraftEra.Ww2"/>, spec 0184).</summary>
+    public static AircraftEra SingleEra { get; set; } = AircraftEra.Ww2;
+    /// <summary>True when <c>[single_player] era</c> was explicitly saved or set by CLI/UI.</summary>
+    public static bool HasSavedSingleEra { get; set; }
     /// <summary>Persisted Single Player weather preset name or generated <c>situation:...</c> code (spec 0116).</summary>
     public static string SingleWeather { get; set; } = "";
     /// <summary>Persisted seed for generated Single Player weather situations (0 = fresh seed on first launch).</summary>
@@ -200,6 +205,11 @@ public static class GameSettings
         StartLocation = (string)config.GetValue("game", "start_location", "airfield");
         WeatherMonth = WeatherPresetHelper.ClampMonthSetting(
             (int)config.GetValue("game", "weather_month", WeatherPresetHelper.DefaultContinentalMonth));
+        string savedEraRaw = config.GetValue("single_player", "era", "").AsString();
+        HasSavedSingleEra = !string.IsNullOrWhiteSpace(savedEraRaw);
+        SingleEra = HasSavedSingleEra
+            ? SinglePlayerMissionSettingsModel.ParseEraSetting(savedEraRaw, AircraftFactionResolver.ResolveEra(PlayerAircraft))
+            : AircraftFactionResolver.ResolveEra(PlayerAircraft);
         SingleWeather = SinglePlayerMissionSettingsModel.NormalizeWeatherSetting(
             config.GetValue("single_player", "weather", "").AsString());
         SingleWeatherSeed = SinglePlayerMissionSettingsModel.ParseWeatherSeedSetting(
@@ -335,6 +345,10 @@ public static class GameSettings
         config.SetValue("game", "theatre", Theatre);
         config.SetValue("game", "start_location", StartLocation);
         config.SetValue("game", "weather_month", WeatherPresetHelper.ClampMonthSetting(WeatherMonth));
+        config.SetValue(
+            "single_player",
+            "era",
+            SinglePlayerMissionSettingsModel.ToConfigString(SingleEra));
         config.SetValue(
             "single_player",
             "weather",
@@ -603,6 +617,11 @@ public static class GameSettings
                      && int.TryParse(args[++i], NumberStyles.Integer, CultureInfo.InvariantCulture, out int wm))
             {
                 WeatherMonth = WeatherPresetHelper.ClampMonthSetting(wm);
+            }
+            else if (arg == "--single-era" && i + 1 < args.Length)
+            {
+                SingleEra = SinglePlayerMissionSettingsModel.ParseEraSetting(args[++i], SingleEra);
+                HasSavedSingleEra = true;
             }
             else if (arg is "--camo" or "--gallery-camo" && i + 1 < args.Length)
             {
