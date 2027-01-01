@@ -26,10 +26,12 @@ public enum OnlineMissionProfile : byte
     FastAirCombat = 1,
     LongRangeBomber = 2,
     BomberSwarmDefense = 3,
+    BlitzWaveDefense = 4,
 }
 
 /// <summary>
-/// Player-facing online mission pacing tier (Spec 0147 / ADR-0063):
+/// Player-facing online mission pacing tier (Spec 0147 / Spec 0185 / ADR-0063):
+/// <see cref="Blitz"/> (5–6 min continuous airborne wave defense with auto-respawn &amp; assigned aircraft),
 /// <see cref="Fast"/> (20–45 min instant airborne combat &amp; scrambles),
 /// <see cref="Medium"/> (60–90 min tactical frontline sorties &amp; intercepts),
 /// <see cref="LongTerm"/> (2–3+ hr / multi-day strategic campaigns &amp; heavy bomber offensives).
@@ -39,6 +41,22 @@ public enum OnlineMissionPace : byte
     Fast = 0,
     Medium = 1,
     LongTerm = 2,
+    Blitz = 3,
+}
+
+/// <summary>
+/// Per-operation AAA density and firing-tempo posture (Spec 0185):
+/// <see cref="Off"/> keeps sensors active for GCI with zero gun fire;
+/// <see cref="Light"/> omits airfield rings and runs restrained firing tempo (default for Blitz);
+/// <see cref="Moderate"/> tones down airfield rings and firing tempo (new default for existing ops);
+/// <see cref="Heavy"/> restores dense flak belts when explicitly requested.
+/// </summary>
+public enum OnlineAaaIntensity : byte
+{
+    Off = 0,
+    Light = 1,
+    Moderate = 2,
+    Heavy = 3,
 }
 
 /// <summary>
@@ -62,7 +80,13 @@ public sealed record OperationAiTuning(
     string BomberAttackerCoalition,
     double AirCombatTempoMultiplier,
     int AirKillTicketDrain,
-    SpawnKind PreferredDefaultSpawn)
+    SpawnKind PreferredDefaultSpawn,
+    OnlineAaaIntensity AaaIntensity = OnlineAaaIntensity.Moderate,
+    bool AutoRespawn = false,
+    double AutoRespawnDelaySeconds = 4.5,
+    bool MissionAssignedAircraft = false,
+    bool AutoDeployOnJoin = false,
+    double MaxSpawnToTargetSeconds = 0.0)
 {
     public const int MinBomberWaveSize = 0;
     public const int MaxBomberWaveSize = 16;
@@ -71,6 +95,8 @@ public sealed record OperationAiTuning(
     public const double MinTempoMultiplier = 0.5;
     public const double MaxTempoMultiplier = 3.0;
     public const int MaxAirKillTicketDrain = 100;
+    public const double MaxAllowedAutoRespawnDelaySeconds = 30.0;
+    public const double MaxAllowedSpawnToTargetSeconds = 300.0;
 
     /// <summary>Returns canonical defaults for <paramref name="profile"/> (0 B for cached singletons).</summary>
     public static OperationAiTuning DefaultsFor(OnlineMissionProfile profile) => profile switch
@@ -78,6 +104,7 @@ public sealed record OperationAiTuning(
         OnlineMissionProfile.FastAirCombat => FastAirCombatDefaults,
         OnlineMissionProfile.LongRangeBomber => LongRangeBomberDefaults,
         OnlineMissionProfile.BomberSwarmDefense => BomberSwarmDefenseDefaults,
+        OnlineMissionProfile.BlitzWaveDefense => BlitzWaveDefenseDefaults,
         _ => TheatreOpsDefaults,
     };
 
@@ -87,7 +114,8 @@ public sealed record OperationAiTuning(
         BomberAttackerCoalition: string.Empty,
         AirCombatTempoMultiplier: 1.0,
         AirKillTicketDrain: 0,
-        PreferredDefaultSpawn: SpawnKind.RunwayThreshold);
+        PreferredDefaultSpawn: SpawnKind.RunwayThreshold,
+        AaaIntensity: OnlineAaaIntensity.Moderate);
 
     private static readonly OperationAiTuning FastAirCombatDefaults = new(
         BomberWaveSize: 0,
@@ -95,7 +123,8 @@ public sealed record OperationAiTuning(
         BomberAttackerCoalition: string.Empty,
         AirCombatTempoMultiplier: 2.0,
         AirKillTicketDrain: 15,
-        PreferredDefaultSpawn: SpawnKind.AirSpawnGate);
+        PreferredDefaultSpawn: SpawnKind.AirSpawnGate,
+        AaaIntensity: OnlineAaaIntensity.Moderate);
 
     private static readonly OperationAiTuning LongRangeBomberDefaults = new(
         BomberWaveSize: 6,
@@ -103,7 +132,8 @@ public sealed record OperationAiTuning(
         BomberAttackerCoalition: string.Empty,
         AirCombatTempoMultiplier: 1.0,
         AirKillTicketDrain: 5,
-        PreferredDefaultSpawn: SpawnKind.AirSpawnGate);
+        PreferredDefaultSpawn: SpawnKind.AirSpawnGate,
+        AaaIntensity: OnlineAaaIntensity.Moderate);
 
     private static readonly OperationAiTuning BomberSwarmDefenseDefaults = new(
         BomberWaveSize: 8,
@@ -111,7 +141,22 @@ public sealed record OperationAiTuning(
         BomberAttackerCoalition: string.Empty,
         AirCombatTempoMultiplier: 1.5,
         AirKillTicketDrain: 10,
-        PreferredDefaultSpawn: SpawnKind.AirSpawnGate);
+        PreferredDefaultSpawn: SpawnKind.AirSpawnGate,
+        AaaIntensity: OnlineAaaIntensity.Moderate);
+
+    private static readonly OperationAiTuning BlitzWaveDefenseDefaults = new(
+        BomberWaveSize: 5,
+        MaxConcurrentBomberWaves: 2,
+        BomberAttackerCoalition: string.Empty,
+        AirCombatTempoMultiplier: 2.5,
+        AirKillTicketDrain: 15,
+        PreferredDefaultSpawn: SpawnKind.AirSpawnGate,
+        AaaIntensity: OnlineAaaIntensity.Light,
+        AutoRespawn: true,
+        AutoRespawnDelaySeconds: 4.5,
+        MissionAssignedAircraft: true,
+        AutoDeployOnJoin: true,
+        MaxSpawnToTargetSeconds: 40.0);
 }
 
 /// <summary>
@@ -174,6 +219,12 @@ public static class OnlineMissionModeHelpers
             case "swarm_defense":
                 profile = OnlineMissionProfile.BomberSwarmDefense;
                 return true;
+            case "blitz_wave_defense":
+            case "blitz-wave-defense":
+            case "blitz_defense":
+            case "blitz":
+                profile = OnlineMissionProfile.BlitzWaveDefense;
+                return true;
             default:
                 return false;
         }
@@ -184,6 +235,7 @@ public static class OnlineMissionModeHelpers
         OnlineMissionProfile.FastAirCombat => "fast_air_combat",
         OnlineMissionProfile.LongRangeBomber => "long_range_bomber",
         OnlineMissionProfile.BomberSwarmDefense => "bomber_swarm_defense",
+        OnlineMissionProfile.BlitzWaveDefense => "blitz_wave_defense",
         _ => "theatre_ops",
     };
 
@@ -193,6 +245,12 @@ public static class OnlineMissionModeHelpers
         if (string.IsNullOrWhiteSpace(raw)) return false;
         switch (raw.Trim().ToLowerInvariant())
         {
+            case "blitz":
+            case "blitz_action":
+            case "blitz-action":
+            case "instant":
+                pace = OnlineMissionPace.Blitz;
+                return true;
             case "fast":
             case "fast_paced":
             case "fast-paced":
@@ -222,9 +280,50 @@ public static class OnlineMissionModeHelpers
 
     public static string FormatMissionPace(OnlineMissionPace pace) => pace switch
     {
+        OnlineMissionPace.Blitz => "blitz",
         OnlineMissionPace.Fast => "fast",
         OnlineMissionPace.Medium => "medium",
         _ => "long_term",
+    };
+
+    public static bool TryParseAaaIntensity(string? raw, out OnlineAaaIntensity intensity)
+    {
+        intensity = OnlineAaaIntensity.Moderate;
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        switch (raw.Trim().ToLowerInvariant())
+        {
+            case "off":
+            case "none":
+            case "disabled":
+                intensity = OnlineAaaIntensity.Off;
+                return true;
+            case "light":
+            case "low":
+            case "minimal":
+                intensity = OnlineAaaIntensity.Light;
+                return true;
+            case "moderate":
+            case "medium":
+            case "normal":
+            case "balanced":
+                intensity = OnlineAaaIntensity.Moderate;
+                return true;
+            case "heavy":
+            case "high":
+            case "dense":
+                intensity = OnlineAaaIntensity.Heavy;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    public static string FormatAaaIntensity(OnlineAaaIntensity intensity) => intensity switch
+    {
+        OnlineAaaIntensity.Off => "off",
+        OnlineAaaIntensity.Light => "light",
+        OnlineAaaIntensity.Heavy => "heavy",
+        _ => "moderate",
     };
 
     /// <summary>
@@ -233,6 +332,8 @@ public static class OnlineMissionModeHelpers
     /// </summary>
     public static OnlineMissionPace DefaultPaceFor(OnlineMissionProfile profile, double durationSeconds)
     {
+        if (profile == OnlineMissionProfile.BlitzWaveDefense) return OnlineMissionPace.Blitz;
+        if (durationSeconds > 0.0 && durationSeconds <= 420.0) return OnlineMissionPace.Blitz;
         if (profile == OnlineMissionProfile.FastAirCombat) return OnlineMissionPace.Fast;
         if (profile == OnlineMissionProfile.LongRangeBomber) return OnlineMissionPace.LongTerm;
         if (profile == OnlineMissionProfile.BomberSwarmDefense)
@@ -247,11 +348,17 @@ public static class OnlineMissionModeHelpers
 
     /// <summary>
     /// Returns pace-calibrated occasional radio guidance intervals and AI fighter engagement range
-    /// (Spec 0147, 0 B): faster missions vector slightly more frequently and merge sooner;
+    /// (Spec 0147 / Spec 0185, 0 B): faster missions vector slightly more frequently and merge sooner;
     /// long-term campaigns keep radio chatter calm and atmospheric.
     /// </summary>
     public static ActionRadioCadence GetActionRadioCadence(OnlineMissionPace pace) => pace switch
     {
+        OnlineMissionPace.Blitz => new ActionRadioCadence(
+            WelcomeDelaySeconds: 2.5,
+            PeriodicIntervalSeconds: 20.0,
+            CombatSilenceRadiusMeters: 3500.0,
+            ManualRequestCooldownSeconds: 5.0,
+            AiEngageRadiusMeters: 22_000.0),
         OnlineMissionPace.Fast => new ActionRadioCadence(
             WelcomeDelaySeconds: 5.5,
             PeriodicIntervalSeconds: 38.0,

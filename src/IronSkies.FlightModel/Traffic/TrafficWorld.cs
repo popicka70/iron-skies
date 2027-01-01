@@ -49,6 +49,7 @@ public sealed class TrafficWorld
 
     private readonly int _maxActors, _maxPeers;
     private readonly double _originEasting, _originNorthing, _nominalBytesPerSecond, _burstBytes, _repeatIntervalSeconds;
+    private readonly string? _crs;
     private readonly RoadNetworkGraph? _roadGraph;
     private readonly MaritimeLaneCatalog? _maritimeLanes;
     private readonly TrafficSpatialGrid _grid;
@@ -82,7 +83,8 @@ public sealed class TrafficWorld
         RoadNetworkGraph? roadGraph = null, MaritimeLaneCatalog? maritimeLanes = null,
         double nominalBytesPerSecond = EntityInterestScheduler.DefaultNominalBytesPerSecond,
         double burstBytes = EntityInterestScheduler.DefaultBurstBytes,
-        double repeatIntervalSeconds = DefaultRepeatIntervalSeconds)
+        double repeatIntervalSeconds = DefaultRepeatIntervalSeconds,
+        string? crs = null)
     {
         if (maxActors < 1) throw new ArgumentOutOfRangeException(nameof(maxActors));
         if (maxPeers < 1) throw new ArgumentOutOfRangeException(nameof(maxPeers));
@@ -92,6 +94,7 @@ public sealed class TrafficWorld
 
         _maxActors = maxActors; _maxPeers = maxPeers;
         _originEasting = originEasting; _originNorthing = originNorthing;
+        _crs = string.IsNullOrWhiteSpace(crs) ? null : crs.Trim();
         _roadGraph = roadGraph; _maritimeLanes = maritimeLanes;
         _nominalBytesPerSecond = nominalBytesPerSecond; _burstBytes = burstBytes; _repeatIntervalSeconds = repeatIntervalSeconds;
 
@@ -151,19 +154,20 @@ public sealed class TrafficWorld
 
     public void LatLonToLocalEnu(double latDeg, double lonDeg, out double eastM, out double northM)
     {
-        AirfieldCatalog.Wgs84Projection.Utm utm = AirfieldCatalog.Wgs84Projection.Project(
-            latDeg * DeterministicMath.DegToRad, lonDeg * DeterministicMath.DegToRad);
-        eastM = utm.East - _originEasting; northM = utm.North - _originNorthing;
+        (double east, double north, _) = AirfieldCatalog.ProjectToCrs(latDeg, lonDeg, _crs);
+        eastM = east - _originEasting; northM = north - _originNorthing;
     }
 
     public void LocalEnuToLatLon(double eastM, double northM, out double latDeg, out double lonDeg) =>
-        (latDeg, lonDeg) = AirfieldCatalog.LocalGridToGeodeticDegrees(eastM, northM, _originEasting, _originNorthing);
+        (latDeg, lonDeg) = AirfieldCatalog.LocalGridToGeodeticDegreesForCrs(eastM, northM, _originEasting, _originNorthing, _crs);
 
     public static TrafficFaction ParseCoalitionFaction(string? coalition)
     {
         if (string.IsNullOrWhiteSpace(coalition)) return TrafficFaction.Neutral;
         string c = coalition.Trim().ToLowerInvariant();
-        if (c.Contains("axis") || c.Contains("germ") || c.Contains("luft") || c.Contains("wehr") || c.Contains("ital")) return TrafficFaction.Axis;
+        if (c.Contains("axis") || c.Contains("germ") || c.Contains("luft") || c.Contains("wehr")
+            || c.Contains("ital") || c.Contains("japan") || c.Contains("ijn") || c.Contains("imperial"))
+            return TrafficFaction.Axis;
         if (c.Contains("soviet") || c.Contains("ussr") || c.Contains("vvs") || c.Contains("red")) return TrafficFaction.Soviet;
         if (c.Contains("allie") || c.Contains("allied") || c.Contains("raf") || c.Contains("usaf") || c.Contains("usaaf") || c.Contains("uk") || c.Contains("brit") || c.Contains("blue")) return TrafficFaction.Allies;
         return TrafficFaction.Neutral;
@@ -239,11 +243,50 @@ public sealed class TrafficWorld
         if (anchors.Count == 0) { anchors.Add(new AnchorPoint(minE + 0.3 * spanE, minN + 0.5 * spanN, TrafficFaction.Allies, 1)); anchors.Add(new AnchorPoint(minE + 0.7 * spanE, minN + 0.5 * spanN, TrafficFaction.Axis, 1)); }
 
         var rng = new DeterministicRandom(seed ^ HashString64(op.Id) ^ ((ulong)(uint)op.MissionDate.Packed << 17));
+        if (op.MissionProfile == OnlineMissionProfile.BlitzWaveDefense)
+        {
+            SeedDefendedBlitzGroundColumns(ref rng, op);
+        }
         SeedDomainActors(ref rng, TrafficDomain.Road, op.MissionDate, anchors, minE, maxE, minN, maxN, tRoad);
         SeedDomainActors(ref rng, TrafficDomain.Rail, op.MissionDate, anchors, minE, maxE, minN, maxN, tRail);
         SeedDomainActors(ref rng, TrafficDomain.Sea, op.MissionDate, anchors, minE, maxE, minN, maxN, tSea);
         SeedDomainActors(ref rng, TrafficDomain.Air, op.MissionDate, anchors, minE, maxE, minN, maxN, tAir);
         return _actorCount;
+    }
+
+    private void SeedDefendedBlitzGroundColumns(ref DeterministicRandom rng, OperationDefinition op)
+    {
+        string defenderCol = op.ResolveEffectiveCoopCoalition();
+        for (int i = 0; i < op.StaticTargets.Length; i++)
+        {
+            OperationStaticTargetDef st = op.StaticTargets[i];
+            if (!string.Equals(st.Coalition, defenderCol, StringComparison.OrdinalIgnoreCase)) continue;
+            TrafficFaction fac = ResolveOperationCoalitionFaction(op, st.Coalition);
+            LatLonToLocalEnu(st.Lat, st.Lon, out double te, out double tn);
+
+            // Stage two visible friendly armored/truck columns right around each defended Blitz ground objective.
+            for (int col = 0; col < 2 && _actorCount + 4 <= _maxActors; col++)
+            {
+                double ang = (col * 1.9 + i * 0.85) + rng.NextDouble() * 0.4;
+                double sE = te + DeterministicMath.Sin(ang) * 320.0;
+                double sN = tn + DeterministicMath.Cos(ang) * 320.0;
+                double eE = te - DeterministicMath.Sin(ang) * 320.0;
+                double eN = tn - DeterministicMath.Cos(ang) * 320.0;
+                double len = DeterministicMath.Sqrt((eE - sE) * (eE - sE) + (eN - sN) * (eN - sN));
+                double fwdHdg = NormalizeHeadingRad(DeterministicMath.Atan2(eE - sE, eN - sN));
+                double revHdg = NormalizeHeadingRad(fwdHdg + DeterministicMath.Pi);
+                for (int u = 0; u < 4 && _actorCount < _maxActors; u++)
+                {
+                    double prog = 80.0 + u * 45.0;
+                    double frac = len > 1.0 ? prog / len : 0.0;
+                    double ae = sE + (eE - sE) * frac, an = sN + (eN - sN) * frac;
+                    uint arch = u < 2 ? 2u : 1u; // armor + trucks
+                    AddActorInternal(TrafficDomain.Road, fac, arch, (uint)(0x7000_0000 + i * 8 + col),
+                        sE, sN, eE, eN, len, prog, ae, an, 0, 550, fwdHdg, revHdg,
+                        RoutePingPong, false, 0x000F, TrafficCargoKind.Supply, 0, -1);
+                }
+            }
+        }
     }
 
     /// <summary>Registers a trackable mission convoy bound to <paramref name="taskId"/>, returning its actor IDs.</summary>

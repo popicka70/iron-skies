@@ -12,6 +12,7 @@ public enum OnlineAiRole : byte
     BomberRaid = 2,
     EscortFighter = 3,
     Recon = 4,
+    GroundAttack = 5,
 }
 
 /// <summary>Historical airframe functional class used to pick planeset-valid AI aircraft.</summary>
@@ -341,6 +342,30 @@ public sealed class OnlineAiScaler
                 }
                 break;
 
+            case OnlineMissionProfile.BlitzWaveDefense:
+                recon = 0;
+                int blitzWaves = eff.MaxConcurrentBomberWaves > 0 ? eff.MaxConcurrentBomberWaves : 2;
+                int blitzSize = eff.BomberWaveSize > 0 ? eff.BomberWaveSize : 5;
+                int desiredBlitz = blitzSize * blitzWaves;
+                if (playMode == OnlinePlayMode.Coop)
+                {
+                    int targetAttackers = clampedHumans <= 2
+                        ? (desiredBlitz < 10 ? desiredBlitz : 10)
+                        : (clampedHumans <= 6
+                            ? (desiredBlitz < 12 ? desiredBlitz : 12)
+                            : (desiredBlitz + 2));
+                    bombers = targetAttackers < 8 ? 8 : (targetAttackers > 16 ? 16 : targetAttackers);
+                    escorts = clampedHumans <= 4 ? 2 : 4;
+                    capFighters = clampedHumans <= 4 ? 2 : 4;
+                }
+                else
+                {
+                    bombers = desiredBlitz < 8 ? 8 : (desiredBlitz > 14 ? 14 : desiredBlitz);
+                    escorts = 2;
+                    capFighters = clampedHumans <= LowPopHumanMax ? 4 : 2;
+                }
+                break;
+
             default:
                 // TheatreOps + Coop
                 int coopCap = 10 + clampedHumans;
@@ -558,7 +583,7 @@ public sealed class OnlineAiScaler
                     if (snap.MaxStock > 0 && snap.AvailableStock <= 0) continue;
                 }
 
-                int score = ScoreCandidate(af, plane, role);
+                int score = ScoreCandidate(af, plane, role, _operation.MissionProfile);
                 if (score > bestScore)
                 {
                     bestScore = score;
@@ -648,7 +673,7 @@ public sealed class OnlineAiScaler
 
         int maxAllowedSize = role switch
         {
-            OnlineAiRole.BomberRaid => CurrentBudget.MaxBomberRaidAircraft > 0
+            OnlineAiRole.BomberRaid or OnlineAiRole.GroundAttack => CurrentBudget.MaxBomberRaidAircraft > 0
                 ? CurrentBudget.MaxBomberRaidAircraft
                 : (_operation.EffectiveAiTuning.BomberWaveSize > 6 ? _operation.EffectiveAiTuning.BomberWaveSize : 6),
             OnlineAiRole.EscortFighter => CurrentBudget.MaxEscortFighters > 0 ? CurrentBudget.MaxEscortFighters : 4,
@@ -657,20 +682,39 @@ public sealed class OnlineAiScaler
         };
         int flightSize = requestedFlightSize < 1 ? 1 : (requestedFlightSize > maxAllowedSize ? maxAllowedSize : requestedFlightSize);
 
-        bool fastOrSwarmProfile = _operation.MissionProfile is OnlineMissionProfile.FastAirCombat or OnlineMissionProfile.BomberSwarmDefense;
+        bool isBlitz = _operation.MissionProfile == OnlineMissionProfile.BlitzWaveDefense;
+        bool fastOrSwarmProfile = _operation.MissionProfile is OnlineMissionProfile.FastAirCombat
+            or OnlineMissionProfile.BomberSwarmDefense
+            or OnlineMissionProfile.BlitzWaveDefense;
         bool useGate = af.HasAirGate && (
             role == OnlineAiRole.BomberRaid
+            || role == OnlineAiRole.GroundAttack
             || role == OnlineAiRole.EscortFighter
             || (fastOrSwarmProfile && role == OnlineAiRole.CapFighter));
-        double cruiseAltM = ResolveCruiseAltitudeM(role, acClass, useGate ? af.GateAltM : 0.0);
+        double cruiseAltM = ResolveCruiseAltitudeM(role, acClass, useGate ? af.GateAltM : 0.0, _operation.MissionProfile);
         double cruiseSpeedMs = ResolveCruiseSpeedMs(role, acClass);
 
         double spawnLat = useGate ? af.GateLat : af.Lat;
         double spawnLon = useGate ? af.GateLon : af.Lon;
-        double spawnAltM = useGate ? af.GateAltM : DeterministicMath.Min(cruiseAltM, 1200.0);
+        double spawnAltM = isBlitz
+            ? cruiseAltM
+            : (useGate ? af.GateAltM : DeterministicMath.Min(cruiseAltM, 1200.0));
+        if (isBlitz && (role == OnlineAiRole.BomberRaid || role == OnlineAiRole.GroundAttack || role == OnlineAiRole.EscortFighter))
+        {
+            // Keep Blitz strike waves close (~9-11 km from target) so Wave 1 & follow-on waves
+            // deliver continuous low-to-middle altitude action throughout a 5-6 minute round.
+            OnlineGciDirector.ComputeBearingAndDistanceMeters(targetLat, targetLon, spawnLat, spawnLon, out _, out double distToTgtM);
+            double maxIngressM = role == OnlineAiRole.GroundAttack ? 9_500.0 : 11_000.0;
+            if (distToTgtM > maxIngressM && distToTgtM > 100.0)
+            {
+                double t = maxIngressM / distToTgtM;
+                spawnLat = DeterministicMath.Lerp(targetLat, spawnLat, t);
+                spawnLon = DeterministicMath.Lerp(targetLon, spawnLon, t);
+            }
+        }
         OnlineGciDirector.ComputeBearingAndDistanceMeters(spawnLat, spawnLon, targetLat, targetLon, out double toTargetBearing, out _);
-        double spawnHdg = useGate ? af.GateHeadingDeg : toTargetBearing;
-        double spawnSpeed = useGate ? af.GateSpeedMs : cruiseSpeedMs * 0.90;
+        double spawnHdg = isBlitz ? toTargetBearing : (useGate ? af.GateHeadingDeg : toTargetBearing);
+        double spawnSpeed = useGate && !isBlitz ? af.GateSpeedMs : cruiseSpeedMs * 0.92;
 
         // Build deterministic 4-leg route: Ingress (35%) -> Target/Patrol -> Egress (lateral offset) -> RTB (origin airfield).
         double ingressLat = DeterministicMath.Lerp(spawnLat, targetLat, 0.35);
@@ -699,7 +743,11 @@ public sealed class OnlineAiScaler
         return true;
     }
 
-    private static int ScoreCandidate(OperationAirfieldDef af, OperationPlaneEntry plane, OnlineAiRole role)
+    private static int ScoreCandidate(
+        OperationAirfieldDef af,
+        OperationPlaneEntry plane,
+        OnlineAiRole role,
+        OnlineMissionProfile profile = OnlineMissionProfile.TheatreOps)
     {
         OnlineAiAircraftClass cls = ClassifyAircraft(plane.AircraftId);
         int score = 0;
@@ -737,14 +785,28 @@ public sealed class OnlineAiScaler
                 if (af.Tier == AirfieldTier.Tactical) score += 8;
                 break;
 
+            case OnlineAiRole.GroundAttack:
+                bool dedicatedAttacker = cls == OnlineAiAircraftClass.AttackerOrDiveBomber
+                    || IsPreferredGroundAttacker(plane.AircraftId);
+                bool hasOrdnance = HasBombOrRocketLoadout(plane);
+                if (dedicatedAttacker) score = 120;
+                else if (cls == OnlineAiAircraftClass.MediumBomber) score = 82;
+                else if ((cls == OnlineAiAircraftClass.Fighter || cls == OnlineAiAircraftClass.TwinFighterOrRecon) && hasOrdnance) score = 78;
+                else if (cls == OnlineAiAircraftClass.HeavyBomber) score = 35;
+                else score = -50;
+                if (hasOrdnance) score += 15;
+                if ((af.SpawnModes & SpawnModeFlags.AirGate) != 0 && af.AirSpawnGate is not null) score += 8;
+                break;
+
             case OnlineAiRole.BomberRaid:
+                bool blitzProfile = profile == OnlineMissionProfile.BlitzWaveDefense;
                 score = cls switch
                 {
-                    OnlineAiAircraftClass.HeavyBomber => 110,
-                    OnlineAiAircraftClass.MediumBomber => 100,
+                    OnlineAiAircraftClass.HeavyBomber => blitzProfile ? 92 : 110,
+                    OnlineAiAircraftClass.MediumBomber => blitzProfile && IsPreferredGroundAttacker(plane.AircraftId) ? 75 : (blitzProfile ? 115 : 100),
                     OnlineAiAircraftClass.AttackerOrDiveBomber => 60,
                     OnlineAiAircraftClass.TwinFighterOrRecon => 45,
-                    OnlineAiAircraftClass.Fighter => 20,
+                    OnlineAiAircraftClass.Fighter => HasBombOrRocketLoadout(plane) ? 50 : 20,
                     _ => -50,
                 };
                 if (af.Tier == AirfieldTier.Strategic) score += 15;
@@ -773,20 +835,15 @@ public sealed class OnlineAiScaler
     private static string SelectLoadout(OperationPlaneEntry plane, OnlineAiRole role)
     {
         if (plane.AllowedLoadouts.Length == 0) return string.Empty;
-        if (role != OnlineAiRole.BomberRaid)
+        if (role != OnlineAiRole.BomberRaid && role != OnlineAiRole.GroundAttack)
             return plane.IsLoadoutAllowed(string.Empty) ? string.Empty : plane.AllowedLoadouts[0];
 
-        // Prefer a non-empty bomb/ordnance loadout for bomber streams when permitted.
+        // Prefer a non-empty bomb/rocket ordnance loadout for bomber & ground-attack waves when permitted.
         for (int i = 0; i < plane.AllowedLoadouts.Length; i++)
         {
             string lo = plane.AllowedLoadouts[i];
             if (lo.Length == 0) continue;
-            if (ContainsOrdinalIgnoreCase(lo, "lb")
-                || ContainsOrdinalIgnoreCase(lo, "sc")
-                || ContainsOrdinalIgnoreCase(lo, "pc")
-                || ContainsOrdinalIgnoreCase(lo, "sd")
-                || ContainsOrdinalIgnoreCase(lo, "cookie")
-                || ContainsOrdinalIgnoreCase(lo, "fab"))
+            if (IsOrdnanceLoadoutName(lo))
             {
                 return lo;
             }
@@ -795,11 +852,59 @@ public sealed class OnlineAiScaler
         return plane.AllowedLoadouts[0];
     }
 
-    private static double ResolveCruiseAltitudeM(OnlineAiRole role, OnlineAiAircraftClass cls, double gateAltM)
+    private static bool HasBombOrRocketLoadout(OperationPlaneEntry plane)
     {
-        if (gateAltM > 500.0 && (role == OnlineAiRole.BomberRaid || role == OnlineAiRole.CapFighter)) return gateAltM;
+        for (int i = 0; i < plane.AllowedLoadouts.Length; i++)
+            if (IsOrdnanceLoadoutName(plane.AllowedLoadouts[i])) return true;
+        return false;
+    }
+
+    private static bool IsOrdnanceLoadoutName(string lo) =>
+        lo.Length > 0 && (
+            ContainsOrdinalIgnoreCase(lo, "lb")
+            || ContainsOrdinalIgnoreCase(lo, "kg")
+            || ContainsOrdinalIgnoreCase(lo, "sc")
+            || ContainsOrdinalIgnoreCase(lo, "pc")
+            || ContainsOrdinalIgnoreCase(lo, "sd")
+            || ContainsOrdinalIgnoreCase(lo, "ab")
+            || ContainsOrdinalIgnoreCase(lo, "cookie")
+            || ContainsOrdinalIgnoreCase(lo, "fab")
+            || ContainsOrdinalIgnoreCase(lo, "rp3")
+            || ContainsOrdinalIgnoreCase(lo, "hvar"));
+
+    private static bool IsPreferredGroundAttacker(string aircraftId)
+    {
+        ReadOnlySpan<char> id = aircraftId.AsSpan().Trim();
+        return id.Equals("a20g", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("ju87d", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("il2m3", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("hs129", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("typhoon-1b", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("mosquito-fb6", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static double ResolveCruiseAltitudeM(
+        OnlineAiRole role,
+        OnlineAiAircraftClass cls,
+        double gateAltM,
+        OnlineMissionProfile profile = OnlineMissionProfile.TheatreOps)
+    {
+        if (profile == OnlineMissionProfile.BlitzWaveDefense)
+        {
+            return role switch
+            {
+                OnlineAiRole.GroundAttack => DeterministicMath.Clamp(gateAltM > 400.0 ? gateAltM * 0.65 : 900.0, 700.0, 1250.0),
+                OnlineAiRole.BomberRaid => DeterministicMath.Clamp(gateAltM > 400.0 ? gateAltM : 1650.0, 1200.0, 2000.0),
+                OnlineAiRole.EscortFighter => DeterministicMath.Clamp(gateAltM > 400.0 ? gateAltM + 350.0 : 1950.0, 1500.0, 2350.0),
+                _ => DeterministicMath.Clamp(gateAltM > 400.0 ? gateAltM : 1750.0, 1400.0, 2200.0),
+            };
+        }
+
+        if (gateAltM > 500.0 && (role == OnlineAiRole.BomberRaid || role == OnlineAiRole.GroundAttack || role == OnlineAiRole.CapFighter))
+            return gateAltM;
         return role switch
         {
+            OnlineAiRole.GroundAttack => 1100.0,
             OnlineAiRole.BomberRaid => cls == OnlineAiAircraftClass.HeavyBomber ? 5200.0 : 3800.0,
             OnlineAiRole.EscortFighter => gateAltM > 500.0 ? gateAltM + 400.0 : 4500.0,
             OnlineAiRole.Recon => 3200.0, // squarely inside [800, 6500] m AGL recon camera window
@@ -809,6 +914,7 @@ public sealed class OnlineAiScaler
 
     private static double ResolveCruiseSpeedMs(OnlineAiRole role, OnlineAiAircraftClass cls) => role switch
     {
+        OnlineAiRole.GroundAttack => cls == OnlineAiAircraftClass.AttackerOrDiveBomber ? 92.0 : 114.0,
         OnlineAiRole.BomberRaid => cls == OnlineAiAircraftClass.HeavyBomber ? 96.0 : 112.0,
         OnlineAiRole.Recon => 142.0,
         OnlineAiRole.EscortFighter => 132.0,
