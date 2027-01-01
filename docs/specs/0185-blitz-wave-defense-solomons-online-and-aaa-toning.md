@@ -1,6 +1,6 @@
 # 0185 — Fast-Paced Blitz Wave Defense Online Missions, Solomon Islands Online Support & Fleet-Wide AAA Toning
 
-**Status:** active
+**Status:** done
 **Updated:** 2027-01-01
 **Area:** multiplayer, mission, ai, combat, world, ui, localization, tools, docs
 
@@ -25,12 +25,12 @@ Add a very fast-paced, continuous-action online mission tier (**Blitz Wave Defen
 ## Plan
 
 1. [x] Create feature branch `feature/0185-blitz-wave-defense-solomons-aaa-tuning` and Spec 0185.
-2. [ ] Tone down AAA across existing SP/MP missions (`aaa_sites.json` duplicate gun trim, `AaaAirfieldRingGenerator` `gunDensityScale`, `AaaBatteryModel` `FireTempoScale`, `Main.LivingWorld.cs`, `NetworkServer.LivingWorld.cs` per-operation `aaaIntensity` & AO-scoped rings).
-3. [ ] Extend engine-free online core (`OnlineMissionProfile.BlitzWaveDefense`, `OnlineMissionPace.Blitz`, `OnlineAaaIntensity`, `OperationAiTuning`, `OnlineMissionDirector`, `OnlineTaskGenerator`, `OnlineAiScaler`, `OnlineNetProtocol` v3 trailer) and multi-CRS `TrafficWorld` (`EPSG:32757` Solomons support + defending ground-force columns).
-4. [ ] Wire dedicated server Blitz loop (`NetworkServer.OnlineBlitz.cs`: airborne auto-respawn, mission-assigned aircraft, defending ground columns, low/mid-altitude bomber & ground-attack bomb release) and live multi-theatre (`solomons-1942` <-> `europe-1944`) server/probe support.
-5. [ ] Wire client Blitz seamless auto-deploy/respawn, round-ending countdown HUD, live cross-theatre client switch (`MultiplayerMain.OnlineTheatreSwitch.cs`), Ready Room/Admin `BLITZ` badges & Solomons briefing map coastlines, and 29-locale strings.
-6. [ ] Author 7 curated Blitz Wave Defense operations (`3` Solomons + `4` Europe), 3 Blitz playlists (`blitz-action-playlist`, `blitz-solomons-playlist`, `blitz-europe-playlist`), and upgrade `tools/check_online_operations.py` (`<= 40 s` spawn-to-target, altitude, duration, AAA intensity & `solomons-1942` checks).
-7. [ ] Add unit tests, Python validator tests, headless `--globe` cross-theatre Blitz E2E test (`tools/net_online_blitz_test.sh`), GPU visual verification captures, docs/wiki updates, and pass full `tools/run_gates.sh`.
+2. [x] Tone down AAA across existing SP/MP missions (`aaa_sites.json` duplicate gun trim, `AaaAirfieldRingGenerator` `gunDensityScale`, `AaaBatteryModel` `FireTempoScale`, `Main.LivingWorld.cs`, `NetworkServer.LivingWorld.cs` per-operation `aaaIntensity` & AO-scoped rings).
+3. [x] Extend engine-free online core (`OnlineMissionProfile.BlitzWaveDefense`, `OnlineMissionPace.Blitz`, `OnlineAaaIntensity`, `OperationAiTuning`, `OnlineMissionDirector`, `OnlineTaskGenerator`, `OnlineAiScaler`, `OnlineNetProtocol` v3 trailer) and multi-CRS `TrafficWorld` (`EPSG:32757` Solomons support + defending ground-force columns).
+4. [x] Wire dedicated server Blitz loop (`NetworkServer.OnlineBlitz.cs`: airborne auto-respawn, mission-assigned aircraft, defending ground columns, low/mid-altitude bomber & ground-attack bomb release) and live multi-theatre (`solomons-1942` <-> `europe-1944`) server/probe support.
+5. [x] Wire client Blitz seamless auto-deploy/respawn, round-ending countdown HUD, live cross-theatre client switch (`MultiplayerMain.OnlineTheatreSwitch.cs`), Ready Room/Admin `BLITZ` badges & Solomons briefing map coastlines, and 29-locale strings.
+6. [x] Author 7 curated Blitz Wave Defense operations (`3` Solomons + `4` Europe), 3 Blitz playlists (`blitz-action-playlist`, `blitz-solomons-playlist`, `blitz-europe-playlist`), and upgrade `tools/check_online_operations.py` (`<= 40 s` spawn-to-target, altitude, duration, AAA intensity & `solomons-1942` checks).
+7. [x] Add unit tests, Python validator tests, headless `--globe` cross-theatre Blitz E2E test (`tools/net_online_blitz_test.sh`), GPU visual verification captures, docs/wiki updates, and pass full `tools/run_gates.sh`.
 
 ## Acceptance and verification
 
@@ -57,8 +57,9 @@ python3 -m unittest tests/python/test_online_operations.py -v
 
 ## Remaining work
 
-- Steps 2–7 above.
+- None; all 7 Blitz operations (`3` Solomons + `4` Europe), 3 playlists, live cross-theatre switching, AAA density/tempo toning, unit tests, 7/7 MP E2E suites, visual Ready Room verification, and full gates are complete.
 
 ## Changelog
 
 - 2027-01-01 — Created Spec 0185 on `feature/0185-blitz-wave-defense-solomons-aaa-tuning`.
+- 2027-01-01 — Shipped Blitz Wave Defense (`7` ops, `3` playlists, `9.8–25.7 s` spawn-to-target, `300–360 s` rounds, `10 s` debrief countdown, auto-respawn, mission-assigned aircraft, mixed ground-attack & bomber waves), live `solomons-1942` <-> `europe-1944` server/client hot-switching + Solomons coastline maps + 29-locale parity (`1,445` keys, `0` missing glyphs), and fleet-wide SP/MP AAA density & fire-tempo toning. Verified: `267/267` Online/Traffic/AAA/Core C# unit tests (`0 B/tick`), `22/22` Python operation validator tests (`19` ops, `11` playlists), `7/7` `--globe` MP E2E suites (`net_online_blitz_test.sh`, `net_online_variety_coop_test.sh`, `net_online_playlist_test.sh`, `net_online_ops_test.sh`, `net_online_ai_test.sh`, `net_online_campaign_test.sh`, `net_smoke_test.sh`), and `1280×720` Solomons Ready Room GPU capture.

@@ -94,8 +94,9 @@ Smoke tests:
 ./tools/net_traffic_test.sh          # TrafficWorld Channel 3 sync (<= 6/10 KB/s) and client proxy reception
 ./tools/net_online_ai_test.sh        # Living AI pop-scaling (12 -> 4 CAP), zero-spy-leak EC tasks & radar-driven GCI blind zones
 ./tools/net_online_campaign_test.sh  # Dynamic front supply logistics, C-47 cargo/paratroops, +1 day advance & SIGTERM restart persistence
-./tools/net_online_playlist_test.sh      # 11-op playlist, OIDC pilot logbook persistence across restart, FF anti-padding & Admin rotation
+./tools/net_online_playlist_test.sh      # 12-op playlist, OIDC pilot logbook persistence across restart, FF anti-padding & Admin rotation
 ./tools/net_online_variety_coop_test.sh  # Mission variety & Co-op/PvP: fail-closed CLI, Co-op bomber swarms, live SetPlayMode, Fast Air & B-17G Air Gates
+./tools/net_online_blitz_test.sh         # Blitz Wave Defense (5-6 min): Solomons auto-start, live Solomons<->Europe hot-switch, auto-deploy & mixed attack/bomber waves
 ./tools/net_security_test.sh             # Server DDoS guard & rolling logs: fail-closed CLI, auth brute-force auto-ban, silent drop, unban-auto, JSONL schema
 ./tools/net_join_test.sh         # launcher Join: flat and globe server, no answer
 ./tools/net_admin_test.sh        # ban/whitelist reject + live kick/say/persistence
@@ -342,12 +343,7 @@ free-flight sandbox into data-driven **Theatre Operations**
   (`OidcAdminOp.NextOperation = 9` or `SwitchOperation = 10`), cleanly returning airborne pilots
   to the Ready Room and re-broadcasting the new theatre briefing, date, weather, and logbook
   without dropping ENet or OIDC sessions.
-- **Validation:** `python3 tools/check_online_operations.py` validates all 12 operations and
-  8 playlists against shipped airfields (`1,036`), aircraft/loadouts, facilities, AAA
-  sites, logistics corridors, and weather presets; `./tools/net_online_ops_test.sh 7861`,
-  `./tools/net_online_ai_test.sh 7863`, `./tools/net_online_campaign_test.sh 7864`,
-  `./tools/net_online_playlist_test.sh 7865`, and `./tools/net_online_variety_coop_test.sh 7875`
-  verify all Theatre Operations, mission profiles, and Co-op/PvP features end-to-end.
+- **Validation:** `python3 tools/check_online_operations.py` validates all `19` operations (`12` Europe/NA + `7` Blitz Wave Defense across `solomons-1942` and `europe-1944`) and `11` playlists (`default-playlist.json`, pace/mode playlists, plus `blitz-action-playlist.json`, `blitz-solomons-playlist.json`, and `blitz-europe-playlist.json`) against shipped airfields (`1,048`), aircraft/loadouts, facilities, AAA sites, logistics corridors, Blitz `<= 40 s` spawn-to-target/light-AAA rules, and VFR weather presets; `./tools/net_online_blitz_test.sh 7890`, `./tools/net_online_ops_test.sh 7861`, `./tools/net_online_ai_test.sh 7863`, `./tools/net_online_campaign_test.sh 7864`, `./tools/net_online_playlist_test.sh 7865`, and `./tools/net_online_variety_coop_test.sh 7875` verify all Theatre Operations, Blitz Wave Defense, Solomon Islands cross-theatre switching, and Co-op/PvP features end-to-end.
 
 ## Operator administration, banlist and whitelist
 
