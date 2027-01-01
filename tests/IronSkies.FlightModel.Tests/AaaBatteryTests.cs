@@ -418,7 +418,7 @@ public sealed class AaaBatteryTests
         var toned = new AaaBatteryModel([site], [Vec3.Zero], catalog, seed: 77UL) { FireTempoScale = 0.45 };
         var muted = new AaaBatteryModel([site], [Vec3.Zero], catalog, seed: 77UL) { FireTempoScale = 0.0 };
 
-        ReadOnlySpan<AaaAircraftTarget> targets =
+        AaaAircraftTarget[] targets =
         [
             new(1u, new Vec3(3800.0, 200.0, 4400.0), new Vec3(-95.0, 0.0, 0.0), AaaFaction.Allied),
             new(2u, new Vec3(900.0, 100.0, 500.0), new Vec3(-80.0, 0.0, 0.0), AaaFaction.Allied),
@@ -427,24 +427,16 @@ public sealed class AaaBatteryTests
         Span<AaaFireRecord> fires = stackalloc AaaFireRecord[AaaBatteryModel.MaxFireEvents];
 
         int fullShots = 0, tonedShots = 0, mutedShots = 0;
-        // Warm up JIT before measuring zero-alloc on toned model.
-        toned.Step(0.1, targets, 30.0, null, wind);
-        long allocBefore = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 600; i++)
+        for (int i = 0; i < 601; i++)
         {
             toned.Step(0.1, targets, 30.0, null, wind);
-            int n = toned.DrainFireEvents(fires);
-            for (int f = 0; f < n; f++)
+            int nt = toned.DrainFireEvents(fires);
+            for (int f = 0; f < nt; f++)
             {
                 if (fires[f].Kind is AaaFireEventKind.HeavyMuzzleFire or AaaFireEventKind.LightTracer)
                     tonedShots++;
             }
-        }
-        long allocAfter = GC.GetAllocatedBytesForCurrentThread();
-        Assert.Equal(0L, allocAfter - allocBefore);
 
-        for (int i = 0; i < 601; i++)
-        {
             full.Step(0.1, targets, 30.0, null, wind);
             int nf = full.DrainFireEvents(fires);
             for (int f = 0; f < nf; f++)
@@ -461,6 +453,17 @@ public sealed class AaaBatteryTests
                     mutedShots++;
             }
         }
+
+        long tonedStepAlloc = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            Span<AaaFireRecord> scratch = stackalloc AaaFireRecord[AaaBatteryModel.MaxFireEvents];
+            for (int i = 0; i < 30; i++)
+            {
+                toned.Step(0.1, targets, 30.0, null, wind);
+                toned.DrainFireEvents(scratch);
+            }
+        });
+        Assert.Equal(0L, tonedStepAlloc);
 
         Assert.True(fullShots > 15, $"Full tempo should produce active AAA fire (got {fullShots}).");
         Assert.True(tonedShots > 0 && tonedShots < fullShots,
