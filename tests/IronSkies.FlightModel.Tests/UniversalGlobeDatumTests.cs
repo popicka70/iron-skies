@@ -197,4 +197,137 @@ public sealed class UniversalGlobeDatumTests
             global.Undulation(0.0, 179.999 * GlobeGeodesy.Degrees)
             - global.Undulation(0.0, -179.999 * GlobeGeodesy.Degrees)) < 0.05);
     }
+
+    private readonly struct SyntheticBoundaryQuery(
+        Func<int, int, bool> hasPage,
+        Func<int, int, double, double, double> sampleEdge,
+        Func<double, double, double> sampleFallback) : IGeodeticBoundaryQuery
+    {
+        public bool HasPage(int west, int south) => hasPage(west, south);
+        public double SamplePageEdgeMsl(int pageWest, int pageSouth, double edgeFx, double edgeFy) =>
+            sampleEdge(pageWest, pageSouth, edgeFx, edgeFy);
+        public double SampleFallbackMsl(double latDeg, double lonDeg) =>
+            sampleFallback(latDeg, lonDeg);
+    }
+
+    private readonly struct ZeroAllocBoundaryQuery(
+        int onlyWest, int onlySouth, double edgePageMsl, double edgeFallbackMsl, double fallbackMsl)
+        : IGeodeticBoundaryQuery
+    {
+        public bool HasPage(int west, int south) => west == onlyWest && south == onlySouth;
+        public double SamplePageEdgeMsl(int pageWest, int pageSouth, double edgeFx, double edgeFy) => edgePageMsl;
+        public double SampleFallbackMsl(double latDeg, double lonDeg) =>
+            latDeg == onlySouth || latDeg == onlySouth + 1 || lonDeg == onlyWest || lonDeg == onlyWest + 1
+                ? edgeFallbackMsl
+                : fallbackMsl;
+    }
+
+    [Fact]
+    public void GeodeticBoundaryFeather_PreservesSparseIslandCoastlines_AndFeathersInlandCuts()
+    {
+        // Case 1: Ocean-surrounded sparse Pacific island (e.g. Midway [-178, 28] or Kauai/Oahu)
+        // near a 1° cell border (0.04° from missing south ocean cell): sea on both sides of the
+        // boundary edge (-10 m GLO-90 edge, -10 m ETOPO1 edge) -> ZERO coastal erosion, even when
+        // coarse ETOPO1 smears positive land (+70 m) at the interior query point (Oahu case) or
+        // reports deep ocean (-10 m, Midway/Wake/Iwo Jima case).
+        var midwayQuery = new SyntheticBoundaryQuery(
+            hasPage: (w, s) => w == -178 && s == 28,
+            sampleEdge: (_, _, _, _) => -10.0,
+            sampleFallback: (_, _) => -10.0);
+        double midwayPeak = GeodeticBoundaryFeather.Apply(
+            in midwayQuery, pageWest: -178, pageSouth: 28,
+            latDeg: 28.04, lonDeg: -177.95, height: 14.0);
+        Assert.Equal(14.0, midwayPeak, precision: 12);
+
+        // Oahu case: West Oahu (-159, 21) is mounted; south boundary edge (21.00°) is open sea
+        // (-10 m on both GLO-90 and ETOPO1), while coarse ETOPO1 smears +70 m at the interior
+        // query point (21.06°) — boundary check must still skip feathering completely.
+        var oahuQuery = new SyntheticBoundaryQuery(
+            hasPage: (w, s) => (w == -158 || w == -159) && s == 21,
+            sampleEdge: (_, _, _, _) => -10.0,
+            sampleFallback: (lat, _) => lat <= 21.001 ? -10.0 : 70.0);
+        double oahuCoast = GeodeticBoundaryFeather.Apply(
+            in oahuQuery, pageWest: -158, pageSouth: 21,
+            latDeg: 21.06, lonDeg: -157.95, height: 232.0);
+        Assert.Equal(232.0, oahuCoast, precision: 12);
+
+        // Case 2: Antimeridian wrap — island on page (179, -10) whose eastern neighbor (-180, -10)
+        // is missing ocean stays un-eroded, while an inland cut across 179 -> -180 feathers cleanly.
+        var dlOceanQuery = new SyntheticBoundaryQuery(
+            hasPage: (w, s) => w == 179 && s == -10,
+            sampleEdge: (_, _, _, _) => 0.0,
+            sampleFallback: (_, _) => -10.0);
+        Assert.Equal(
+            180.0,
+            GeodeticBoundaryFeather.Apply(in dlOceanQuery, 179, -10, -9.5, 179.96, 180.0),
+            precision: 12);
+
+        // Case 3: Inland pack cut (Europe 42° E in Russia, page (41, 55), missing east neighbor (42, 55)):
+        // Both page edge (+140 m) and ETOPO1 fallback (+100 m) are land -> smoothstep feathers
+        // continuously to exact fallback height at 42.0° E and preserves interior height >= 0.15° away.
+        var europeCutQuery = new SyntheticBoundaryQuery(
+            hasPage: (w, s) => w <= 41 && s >= 54 && s <= 56,
+            sampleEdge: (_, _, _, _) => 140.0,
+            sampleFallback: (_, _) => 100.0);
+
+        double atCutBoundary = GeodeticBoundaryFeather.Apply(
+            in europeCutQuery, pageWest: 41, pageSouth: 55,
+            latDeg: 55.5, lonDeg: 41.999999, height: 140.0);
+        Assert.InRange(atCutBoundary, 99.9, 100.1);
+
+        double midFeather = GeodeticBoundaryFeather.Apply(
+            in europeCutQuery, pageWest: 41, pageSouth: 55,
+            latDeg: 55.5, lonDeg: 41.925, height: 140.0); // dist = 0.075 = half of 0.15 -> smooth = 0.5
+        Assert.Equal(120.0, midFeather, precision: 9);
+
+        double wellInterior = GeodeticBoundaryFeather.Apply(
+            in europeCutQuery, pageWest: 41, pageSouth: 55,
+            latDeg: 55.5, lonDeg: 41.80, height: 140.0);
+        Assert.Equal(140.0, wellInterior, precision: 12);
+
+        // Case 4: Grid bilinear edge sampler checks exact north/south/west/east posts.
+        short[] grid = new short[4 * 4]; // density = 3 (4x4 posts)
+        // North row (j=0) = 100, South row (j=3) = -10, East col (i=3, j=1..2) = 50.
+        for (int j = 0; j < 4; j++)
+        for (int i = 0; i < 4; i++)
+        {
+            grid[j * 4 + i] = j == 0 ? (short)100 : j == 3 ? (short)-10 : i == 3 ? (short)50 : (short)20;
+        }
+        Assert.Equal(100.0, GeodeticBoundaryFeather.SampleGridBilinear(grid, 3, 0.5, 1.0), precision: 9);
+        Assert.Equal(-10.0, GeodeticBoundaryFeather.SampleGridBilinear(grid, 3, 0.5, 0.0), precision: 9);
+        Assert.Equal(50.0, GeodeticBoundaryFeather.SampleGridBilinear(grid, 3, 1.0, 0.5), precision: 9);
+
+        // Case 5: Steady-state zero heap allocation for both sparse-island and inland-cut paths.
+        var allocOcean = new ZeroAllocBoundaryQuery(-178, 28, -10.0, -10.0, -10.0);
+        var allocInland = new ZeroAllocBoundaryQuery(41, 55, 140.0, 100.0, 100.0);
+        double sink = 0.0;
+        long alloc = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            for (int i = 0; i < 1000; i++)
+            {
+                sink += GeodeticBoundaryFeather.Apply(in allocOcean, -178, 28, 28.04, -177.95, 15.0);
+                sink += GeodeticBoundaryFeather.Apply(in allocInland, 41, 55, 55.5, 41.93, 140.0);
+            }
+        });
+        Assert.Equal(0L, alloc);
+        Assert.True(double.IsFinite(sink));
+    }
+
+    [Fact]
+    public void GeodeticBoundaryFeather_SinkOceanSurfaceForMesh_MatchesNearChunkWaterCutoff()
+    {
+        // Copernicus GLO-90 stores open ocean at 0.0 m MSL; Universal Globe far clipmap rings
+        // must sink <= 0.5 m to -10.0 m (matching near-chunk MeshWaterHeight) so 1°×1° sparse
+        // island page boundaries never show a 10 m vertical ocean cliff trench.
+        Assert.Equal(-10.0, GeodeticBoundaryFeather.SinkOceanSurfaceForMesh(0.0), precision: 12);
+        Assert.Equal(-10.0, GeodeticBoundaryFeather.SinkOceanSurfaceForMesh(0.5), precision: 12);
+        Assert.Equal(-10.0, GeodeticBoundaryFeather.SinkOceanSurfaceForMesh(-0.4), precision: 12);
+        Assert.Equal(-10.0, GeodeticBoundaryFeather.SinkOceanSurfaceForMesh(-0.5), precision: 12);
+        Assert.Equal(-10.0, GeodeticBoundaryFeather.SinkOceanSurfaceForMesh(-10.0), precision: 12);
+
+        // Low coral atolls and island coastlines (> 0.5 m) stay strictly un-eroded.
+        Assert.Equal(0.51, GeodeticBoundaryFeather.SinkOceanSurfaceForMesh(0.51), precision: 12);
+        Assert.Equal(4.0, GeodeticBoundaryFeather.SinkOceanSurfaceForMesh(4.0), precision: 12);
+        Assert.Equal(232.0, GeodeticBoundaryFeather.SinkOceanSurfaceForMesh(232.0), precision: 12);
+    }
 }

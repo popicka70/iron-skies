@@ -1,0 +1,62 @@
+# Pacific Theatre (1942–1945) — Shaped sparse round-Earth globe expansion (Spec 0206, ADR-0076).
+# Spans Singapore, Malaya, Dutch East Indies, New Guinea, Solomons, Philippines, Taiwan,
+# Okinawa, Iwo Jima, Marianas, Carolines, Marshalls, Gilberts, Wake, Midway, and Hawaii
+# across the ±180° Antimeridian using sparse catalog.json v2 (omitting open ocean,
+# mainland Australia, and mainland China/Indochina).
+id = "pacific-1942"
+name = "Pacific Theatre, 1942"
+description = "Shaped sparse round-Earth Pacific expansion for earth-globe: Singapore, Malaya, Dutch East Indies, New Guinea, Bismarck Archipelago, Solomon Islands, Philippines, Taiwan, Okinawa, Iwo Jima, Marianas, Carolines, Marshalls, Gilberts, Wake, Midway, and Hawaii."
+generator_version = "0.1"
+seed = 19420604
+
+[geodesy]
+crs = "EPSG:4326"
+coordinate_mode = "UniversalTangent"
+origin = { lat = 8.0, lon = 152.0 }
+bounds = { north = 29.0, south = -14.0, west = 99.0, east = -153.0 }
+vertical_datum = "EGM2008"
+geoid_asset = "game/assets/geodesy/egm2008-global.gz"
+base_dem_asset = "game/assets/geodesy/etopo1-global-coarse.gz"
+
+[terrain]
+pack_id = "pacific-geodetic-1942"
+detail_pack_id = "pacific-geodetic-detail-1942"
+pages_config = "theatres/pacific-1942/pacific_pages_config.json"
+sparse_pack_schema = 2
+dem_source = "copernicus-glo90"
+ortho_source = "sentinel-2-global-mosaic"
+heightmap_spacing_m = 90
+detail_ortho_spacing_m = 30
+heightmap_bits = 16
+
+[runtime]
+default_weather = "solomons-trade-winds"
+time_of_day = "22:30"
+
+[[sources]]
+id = "nga-egm2008-global"
+kind = "geoid"
+licence = "Public domain (U.S. Government / NGA via PROJ-data)"
+attribution = "NGA EGM2008 2.5 arc-minute global geoid undulation grid (us_nga_egm08_25.tif)"
+resolution_m = 4600
+
+[[sources]]
+id = "noaa-etopo1"
+kind = "elevation-mask"
+licence = "Public domain (U.S. Government)"
+attribution = "NOAA/NCEI ETOPO1 1 arc-minute Ice-Surface Global Relief Model"
+resolution_m = 1852
+
+[[sources]]
+id = "copernicus-glo90"
+kind = "elevation"
+licence = "Copernicus DEM licence (free, attribution)"
+attribution = "© DLR e.V. 2010-2014 and © Airbus DS GmbH 2017-2021"
+resolution_m = 90
+
+[[sources]]
+id = "sentinel-2-global-mosaic"
+kind = "imagery"
+licence = "Copernicus Sentinel data (free, attribution)"
+attribution = "Contains modified Copernicus Sentinel data 2017-2025 (ESA S2MSI_L3__MCQ, mirrored by Taylor Geospatial Engine)"
+resolution_m = 10

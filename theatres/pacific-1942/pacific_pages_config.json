@@ -1,0 +1,125 @@
+{
+  "id": "pacific-geodetic-1942",
+  "detailId": "pacific-geodetic-detail-1942",
+  "theatreId": "pacific-1942",
+  "bounds": [99, -14, -153, 29],
+  "landMask": {
+    "minElevationMeters": 1,
+    "bufferArcMin": 0
+  },
+  "seedFromPacks": [
+    "solomons-geodetic-1942"
+  ],
+  "excludeBoxes": [
+    {
+      "name": "mainland-australia-north",
+      "description": "Kimberley, Darwin, Arnhem Land, and Gulf of Carpentaria (keeps Timor, New Guinea, Port Moresby, Solomons)",
+      "bounds": [112, -14, 146, -11]
+    },
+    {
+      "name": "mainland-australia-cape-york",
+      "description": "Cape York Peninsula south of Torres Strait (keeps Port Moresby and southern New Guinea)",
+      "bounds": [141, -14, 146, -10]
+    },
+    {
+      "name": "mainland-indochina-thailand-burma-west-china",
+      "description": "Burma, Thailand, Cambodia, Laos, Vietnam, Hainan, and western/southern China >= 7° N (keeps Singapore and Malaya south of 7° N)",
+      "bounds": [99, 7, 110, 29]
+    },
+    {
+      "name": "mainland-vietnam-hainan",
+      "description": "Central and southern Vietnam coast and Hainan",
+      "bounds": [107, 8, 111, 19]
+    },
+    {
+      "name": "mainland-south-china-guangdong-fujian",
+      "description": "Guangdong, Hong Kong, and Fujian mainland coast (keeps Philippines, Taiwan, Okinawa)",
+      "bounds": [110, 19, 119, 29]
+    },
+    {
+      "name": "mainland-east-china-zhejiang",
+      "description": "Fuzhou and Zhejiang mainland coast north of Taiwan (keeps Taiwan and Ryukyu/Okinawa chain)",
+      "bounds": [119, 26, 123, 29]
+    }
+  ],
+  "mustIncludePages": [
+    { "name": "Midway Atoll", "page": [-178, 28] },
+    { "name": "Wake Island", "page": [166, 19] },
+    { "name": "Tarawa West (Betio)", "page": [172, 1] },
+    { "name": "Tarawa East", "page": [173, 1] },
+    { "name": "Kwajalein Atoll", "page": [167, 8] },
+    { "name": "Eniwetok Atoll", "page": [162, 11] },
+    { "name": "Iwo Jima", "page": [141, 24] },
+    { "name": "Peleliu", "page": [134, 7] },
+    { "name": "Truk Lagoon", "page": [151, 7] },
+    { "name": "Guam", "page": [144, 13] },
+    { "name": "Saipan / Tinian", "page": [145, 15] },
+    { "name": "Johnston Atoll", "page": [-170, 16] },
+    { "name": "Pearl Harbor / Oahu East", "page": [-158, 21] },
+    { "name": "Oahu West (Barbers Point)", "page": [-159, 21] },
+    { "name": "Kauai North", "page": [-160, 22] },
+    { "name": "Kauai South", "page": [-160, 21] },
+    { "name": "Maui", "page": [-157, 20] },
+    { "name": "Hawaii Big Island", "page": [-156, 19] },
+    { "name": "Hawaii South Point", "page": [-156, 18] },
+    { "name": "Singapore", "page": [103, 1] },
+    { "name": "Manila / Clark Field", "page": [120, 15] },
+    { "name": "Manila Bay / Corregidor", "page": [120, 14] },
+    { "name": "Manila / Nichols Field", "page": [121, 14] },
+    { "name": "Leyte", "page": [125, 11] },
+    { "name": "Rabaul", "page": [152, -5] },
+    { "name": "Port Moresby", "page": [147, -10] }
+  ],
+  "detailBattlefields": [
+    {
+      "id": "singapore",
+      "name": "Singapore & Johor Strait",
+      "bounds": [103.5, 1.0, 104.5, 1.5]
+    },
+    {
+      "id": "manila-clark",
+      "name": "Manila Bay, Corregidor & Clark Field",
+      "bounds": [120.0, 14.0, 121.5, 15.5]
+    },
+    {
+      "id": "leyte",
+      "name": "Leyte Gulf & Tacloban",
+      "bounds": [124.5, 10.5, 125.5, 11.5]
+    },
+    {
+      "id": "rabaul",
+      "name": "Rabaul Caldera & Simpson Harbour",
+      "bounds": [151.5, -4.5, 152.5, -4.0]
+    },
+    {
+      "id": "port-moresby",
+      "name": "Port Moresby & Jackson Field",
+      "bounds": [147.0, -10.0, 147.5, -9.0]
+    },
+    {
+      "id": "guam",
+      "name": "Guam & Apra Harbour",
+      "bounds": [144.5, 13.0, 145.0, 14.0]
+    },
+    {
+      "id": "saipan-tinian",
+      "name": "Saipan & Tinian",
+      "bounds": [145.5, 14.5, 146.0, 15.5]
+    },
+    {
+      "id": "iwo-jima",
+      "name": "Iwo Jima & Mt. Suribachi",
+      "bounds": [141.0, 24.5, 141.5, 25.0]
+    },
+    {
+      "id": "midway",
+      "name": "Midway Atoll",
+      "bounds": [-177.5, 28.0, -177.0, 28.5]
+    },
+    {
+      "id": "pearl-harbor-oahu",
+      "name": "Pearl Harbor & Oahu",
+      "bounds": [-158.5, 21.0, -157.5, 22.0]
+    }
+  ]
+}
