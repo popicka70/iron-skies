@@ -1,0 +1,69 @@
+# Universal Round-Earth Globe theatre (ADR-0076, Specs 0190–0193).
+# Projection-free ECEF + local tangent frame with dynamic native-CRS regional scenery zones.
+id = "earth-globe"
+name = "Earth — Universal Globe"
+description = "Single continuous round-Earth globe spanning Europe, the Pacific, the Antimeridian, and both poles using EGM2008, a compact ETOPO1 global base layer, sparse 1°×1° packs, and dynamic native-CRS regional scenery zones."
+generator_version = "0.1"
+seed = 19440606
+
+[geodesy]
+crs = "EPSG:4326"
+coordinate_mode = "UniversalTangent"
+origin = { lat = 0.0, lon = 0.0 }
+bounds = { north = 90.0, south = -90.0, west = -180.0, east = 180.0 }
+vertical_datum = "EGM2008"
+geoid_asset = "game/assets/geodesy/egm2008-global.gz"
+base_dem_asset = "game/assets/geodesy/etopo1-global-coarse.gz"
+
+[terrain]
+dem_source = "etopo1-global-coarse"
+ortho_source = "sentinel-2-global-mosaic"
+sparse_pack_schema = 2
+heightmap_bits = 16
+regional_zones = ["europe-1944", "solomons-1942"]
+
+[runtime]
+default_weather = "broken"
+time_of_day = "09:30"
+
+[[sources]]
+id = "nga-egm2008-global"
+kind = "geoid"
+licence = "Public domain (U.S. Government / NGA via PROJ-data)"
+attribution = "NGA EGM2008 2.5 arc-minute global geoid undulation grid (us_nga_egm08_25.tif)"
+resolution_m = 4600
+
+[[sources]]
+id = "noaa-etopo1-global-coarse"
+kind = "elevation-base"
+licence = "Public domain (U.S. Government)"
+attribution = "NOAA/NCEI ETOPO1 Global Relief Model (1/6 degree downsampled fallback)"
+resolution_m = 18532
+
+[[sources]]
+id = "copernicus-glo30-glo90"
+kind = "elevation-detail"
+licence = "Copernicus DEM licence (free, attribution)"
+attribution = "© DLR e.V. 2010-2014 and © Airbus DS GmbH 2017-2021"
+resolution_m = 30
+
+[[sources]]
+id = "sentinel-2-global-mosaic"
+kind = "imagery"
+licence = "Copernicus Sentinel data (free, attribution)"
+attribution = "Contains modified Copernicus Sentinel data 2017-2025 (ESA S2MSI_L3__MCQ, mirrored by Taylor Geospatial Engine)"
+resolution_m = 10
+
+[[sources]]
+id = "esa-worldcover-2021"
+kind = "landcover-forests"
+licence = "CC BY 4.0"
+attribution = "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021)"
+resolution_m = 10
+
+[[sources]]
+id = "openstreetmap-regional"
+kind = "vectors"
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+notes = "Derived regional bundles remain in native CRS under ADR-0013; see docs/assets-and-licensing.md"
