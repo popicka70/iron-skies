@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 
 namespace IronSkies.Game.World;
@@ -393,5 +394,129 @@ public static class ForestSwampRules
         polygonIsSwamp = flags;
         swampCells = cellsSpan.ToArray();
         return true;
+    }
+}
+
+/// <summary>
+/// Per-zone forest canopy manifest descriptor pairing a regional <see cref="ForestCanopyManifest"/>
+/// with its native CRS and default main square half-extent (ADR-0076, Spec 0192).
+/// </summary>
+public sealed record ForestCanopyZoneEntry(
+    string ZoneId,
+    string Crs,
+    double MainHalfExtent,
+    ForestCanopyManifest Manifest);
+
+/// <summary>
+/// Additive multi-zone canopy lookup catalog preserving legacy single-zone 1–2 texture
+/// <see cref="ForestCanopyManifest"/> behavior while supporting multiple native-CRS zones.
+/// </summary>
+public sealed class MultiZoneCanopyCatalog
+{
+    private readonly List<ForestCanopyZoneEntry> _entries = new();
+
+    public int Count => _entries.Count;
+    public IReadOnlyList<ForestCanopyZoneEntry> Entries => _entries;
+
+    public void AddOrReplace(ForestCanopyZoneEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        if (string.IsNullOrWhiteSpace(entry.ZoneId))
+        {
+            throw new ArgumentException("Canopy zone id must not be empty.", nameof(entry));
+        }
+
+        if (string.IsNullOrWhiteSpace(entry.Crs))
+        {
+            throw new ArgumentException($"Canopy zone '{entry.ZoneId}' must declare a CRS.", nameof(entry));
+        }
+
+        if (!double.IsFinite(entry.MainHalfExtent) || entry.MainHalfExtent <= 0.0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(entry),
+                $"Canopy zone '{entry.ZoneId}' must have a positive finite MainHalfExtent.");
+        }
+
+        for (int i = 0; i < _entries.Count; i++)
+        {
+            if (string.Equals(_entries[i].ZoneId, entry.ZoneId, StringComparison.OrdinalIgnoreCase))
+            {
+                _entries[i] = entry;
+                return;
+            }
+        }
+
+        _entries.Add(entry);
+    }
+
+    public bool TryGetZone(string? zoneId, out ForestCanopyZoneEntry? entry)
+    {
+        if (!string.IsNullOrWhiteSpace(zoneId))
+        {
+            for (int i = 0; i < _entries.Count; i++)
+            {
+                if (string.Equals(_entries[i].ZoneId, zoneId, StringComparison.OrdinalIgnoreCase))
+                {
+                    entry = _entries[i];
+                    return true;
+                }
+            }
+        }
+
+        entry = null;
+        return false;
+    }
+
+    public int SelectPage(
+        string? zoneId,
+        double east,
+        double north,
+        bool isGlobe,
+        out double u,
+        out double v)
+    {
+        if (!TryGetZone(zoneId, out ForestCanopyZoneEntry? entry) || entry is null)
+        {
+            u = 0.0;
+            v = 0.0;
+            return -1;
+        }
+
+        return entry.Manifest.SelectPage(east, north, entry.MainHalfExtent, isGlobe, out u, out v);
+    }
+
+    public int SelectPage(
+        double east,
+        double north,
+        string? crs,
+        bool isGlobe,
+        out string? matchedZoneId,
+        out double u,
+        out double v)
+    {
+        if (!string.IsNullOrWhiteSpace(crs))
+        {
+            for (int i = 0; i < _entries.Count; i++)
+            {
+                ForestCanopyZoneEntry entry = _entries[i];
+                if (!string.Equals(entry.Crs, crs, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                int page = entry.Manifest.SelectPage(east, north, entry.MainHalfExtent, isGlobe, out u, out v);
+                if (page >= 0)
+                {
+                    matchedZoneId = entry.ZoneId;
+                    return page;
+                }
+            }
+        }
+
+        matchedZoneId = null;
+        u = 0.0;
+        v = 0.0;
+        return -1;
     }
 }

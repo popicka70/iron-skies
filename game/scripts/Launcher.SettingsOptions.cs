@@ -362,6 +362,11 @@ public sealed partial class Launcher : Control
             TheatreCatalog.Entry entry = TheatreCatalog.All[i];
             bool installed = TheatreCatalog.IsInstalled(entry.Id);
             string displayName = LocalizedTheatreName(entry.Id);
+            if (installed && TheatreCatalog.IsUniversalGlobe(entry.Id))
+            {
+                displayName = $"{displayName} ({TheatreCatalog.FormatUniversalGlobeCoverageSuffix()})";
+            }
+
             option.AddItem(
                 installed
                     ? displayName
@@ -1133,13 +1138,15 @@ public sealed partial class Launcher : Control
         bool installed = TheatreCatalog.IsInstalled(GameSettings.Theatre);
         _theatreStatus.Text = !installed
             ? LocalizationService.Tr("settings.theatre_status_missing")
-            : GameSettings.Theatre == TheatreCatalog.EuropeId
-                ? (TheatreCatalog.IsInstalled(TheatreCatalog.LargeId)
-                    ? LocalizationService.Tr("settings.theatre_status_europe_full")
-                    : LocalizationService.Tr("settings.theatre_status_europe_base"))
-                : GameSettings.Theatre == TheatreCatalog.LargeId
-                    ? LocalizationService.Tr("settings.theatre_status_regional")
-                    : LocalizationService.Tr("settings.theatre_status_sample");
+            : TheatreCatalog.IsUniversalGlobe(GameSettings.Theatre)
+                ? $"{LocalizedTheatreName(TheatreCatalog.EarthGlobeId)} — {TheatreCatalog.FormatUniversalGlobeCoverageSuffix()}"
+                : GameSettings.Theatre == TheatreCatalog.EuropeId
+                    ? (TheatreCatalog.IsInstalled(TheatreCatalog.LargeId)
+                        ? LocalizationService.Tr("settings.theatre_status_europe_full")
+                        : LocalizationService.Tr("settings.theatre_status_europe_base"))
+                    : GameSettings.Theatre == TheatreCatalog.LargeId
+                        ? LocalizationService.Tr("settings.theatre_status_regional")
+                        : LocalizationService.Tr("settings.theatre_status_sample");
         _theatreStatus.AddThemeColorOverride(
             "font_color",
             installed

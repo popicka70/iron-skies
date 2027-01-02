@@ -415,11 +415,13 @@ public sealed partial class Launcher : Control
                 effectiveAltM.ToString("0", CultureInfo.InvariantCulture),
                 entry.HeadingDegrees.ToString("000", CultureInfo.InvariantCulture))
             : LocalizationService.Tr("single.detail_runway_start");
-        string modeText = entry.GlobeOnly
-            ? LocalizationService.Tr("single.detail_globe_auto")
-            : entry.RequiresEurope
-                ? LocalizationService.Tr("single.detail_europe_theatre")
-                : LocalizedTheatreName(GameSettings.Theatre);
+        string modeText = TheatreCatalog.IsUniversalGlobe(GameSettings.Theatre)
+            ? LocalizedTheatreName(TheatreCatalog.EarthGlobeId)
+            : entry.GlobeOnly
+                ? LocalizationService.Tr("single.detail_globe_auto")
+                : entry.RequiresEurope
+                    ? LocalizationService.Tr("single.detail_europe_theatre")
+                    : LocalizedTheatreName(GameSettings.Theatre);
 
         if (!availability.Available)
         {
