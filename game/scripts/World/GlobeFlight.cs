@@ -25,13 +25,16 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
     private static readonly Frame EcefIdentityFrame = new(Vec3.Zero, Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ);
 
     private readonly TerrainOrigin _origin;
-    private readonly GlobeDatum _datum = GlobeRender.Datum;
+    private readonly GlobeDatum _datum;
+    private readonly GlobeCoordinateMode _mode;
+    private readonly Func<GlobeTangentAnchor>? _anchorProvider;
     private readonly GlobeContactSurface _ground;
     private readonly IGroundSurface _sourceGround;
     private readonly GlobeFlightDiagnostics _diagnostics;
     private readonly bool _radialGravity;
     private readonly GlobeCombatFrame _combatFrame;
     private readonly Vec3 _flatUpEcef;
+    private GlobeTangentAnchor _tangentAnchor;
     private Vec3 _position, _velocity;
     private Vec3 _trackPoint;
     private Vec3 _forward, _right, _down;
@@ -51,6 +54,8 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
         GlobeFlightDiagnostics diagnostics = default)
     {
         _origin = origin;
+        _datum = GlobeRender.Datum;
+        _mode = GlobeCoordinateMode.RegionalUtm;
         _sourceGround = ground;
         _ground = new GlobeContactSurface(origin.Easting, origin.Northing, ground, _datum);
         Geodetic flatOrigin = _datum.ToEllipsoidal(
@@ -74,6 +79,99 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
             PlaceOnGround(state, definition);
         _geodetic = FromEcef(_position);
         _trackPoint = ToEcef(_geodetic with { Height = 0 });
+        _hasBoundAnchor = false;
+        _combatFrame.HasOriginAtmosphere = false;
+        Publish(state);
+    }
+
+    internal GlobeFlight(
+        GlobeTangentAnchor initialAnchor,
+        GeodeticTerrain? geodeticTerrain,
+        IGroundSurface ground,
+        AircraftState state,
+        AircraftDefinition definition,
+        bool airborne,
+        GlobeDatum datum,
+        Func<GlobeTangentAnchor>? anchorProvider = null,
+        bool radialGravity = false,
+        GlobeFlightDiagnostics diagnostics = default)
+    {
+        _origin = new TerrainOrigin();
+        _datum = datum;
+        _mode = GlobeCoordinateMode.UniversalTangent;
+        _tangentAnchor = initialAnchor;
+        _anchorProvider = anchorProvider;
+        _sourceGround = ground;
+        _ground = new GlobeContactSurface(
+            geodeticTerrain is null
+                ? null
+                : (latDeg, lonDeg) => geodeticTerrain.HeightAtLatLon(latDeg, lonDeg, GeodeticTerrain.Fine),
+            geodeticTerrain,
+            ground,
+            _datum,
+            anchorProvider ?? (() => _tangentAnchor));
+        _flatUpEcef = initialAnchor.Up;
+        _combatFrame = new GlobeCombatFrame(
+            _ground,
+            radialGravity,
+            diagnostics,
+            _flatUpEcef,
+            diagnostics.FlatContact ? FlatContactAtEcef : null);
+        _diagnostics = diagnostics;
+        _radialGravity = radialGravity;
+        if (!initialAnchor.TryUnproject(state.Position.X, state.Position.Y, out _, out double latRad, out double lonRad))
+        {
+            latRad = initialAnchor.LatitudeRad;
+            lonRad = initialAnchor.LongitudeRad;
+        }
+        double ellipH = state.Position.Z + _datum.Undulation(latRad, lonRad);
+        _geodetic = new Geodetic(latRad, lonRad, ellipH);
+        _gridFrame = AnchorTangent(_geodetic);
+        _position = _gridFrame.Origin;
+        _velocity = _gridFrame.ToEcefVector(state.VelocityEnu);
+        StoreAttitude(_gridFrame, state.Orientation);
+        if (!airborne && !_diagnostics.FlatSpawn)
+            PlaceOnGround(state, definition);
+        GlobeTangentAnchor.FromEcefGeodetic(_position, out double fLat, out double fLon, out double fH);
+        _geodetic = new Geodetic(fLat, fLon, fH);
+        _trackPoint = GlobeTangentAnchor.ToEcef(fLat, fLon, 0.0);
+        _hasBoundAnchor = false;
+        _combatFrame.HasOriginAtmosphere = false;
+        Publish(state);
+    }
+
+    internal GlobeCoordinateMode Mode => _mode;
+    internal GlobeTangentAnchor TangentAnchor => _tangentAnchor;
+
+    internal void RebaseAnchor(GlobeTangentAnchor newAnchor, AircraftState state)
+    {
+        if (_mode != GlobeCoordinateMode.UniversalTangent)
+            throw new InvalidOperationException("RebaseAnchor requires UniversalTangent mode.");
+        _tangentAnchor = newAnchor;
+        _hasBoundAnchor = false;
+        _combatFrame.HasOriginAtmosphere = false;
+        Publish(state);
+    }
+
+    internal void SetGeodeticPose(
+        AircraftState state,
+        double latitudeDeg,
+        double longitudeDeg,
+        double heightMsl,
+        Vec3 velocityEnu,
+        Quat orientationEnu)
+    {
+        double latRad = latitudeDeg * GlobeTangentAnchor.DegToRad;
+        double lonRad = GlobeTangentAnchor.WrapLonRad(longitudeDeg * GlobeTangentAnchor.DegToRad);
+        double ellipH = heightMsl + _datum.Undulation(latRad, lonRad);
+        _geodetic = new Geodetic(latRad, lonRad, ellipH);
+        Frame frame = _mode == GlobeCoordinateMode.UniversalTangent
+            ? AnchorTangent(_geodetic)
+            : Tangent(_geodetic, Project(_geodetic).Convergence);
+        _position = frame.Origin;
+        _velocity = frame.ToEcefVector(velocityEnu);
+        StoreAttitude(frame, orientationEnu);
+        _trackPoint = GlobeTangentAnchor.ToEcef(latRad, lonRad, 0.0);
         _hasBoundAnchor = false;
         _combatFrame.HasOriginAtmosphere = false;
         Publish(state);
@@ -182,16 +280,40 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
     // Scripted test setup only: the grid mirror is never authoritative during a tick.
     internal void ResetPoseFromGrid(AircraftState state, AircraftDefinition? groundDefinition = null)
     {
-        Geodetic point = _datum.ToEllipsoidal(Unproject(_origin.Easting + state.Position.X,
-            _origin.Northing + state.Position.Y, state.Position.Z));
-        Frame frame = Tangent(point, Project(point).Convergence);
+        Geodetic point;
+        Frame frame;
+        if (_mode == GlobeCoordinateMode.UniversalTangent)
+        {
+            if (!_tangentAnchor.TryUnproject(state.Position.X, state.Position.Y, out _, out double latRad, out double lonRad))
+            {
+                latRad = _tangentAnchor.LatitudeRad;
+                lonRad = _tangentAnchor.LongitudeRad;
+            }
+            point = new Geodetic(latRad, lonRad, state.Position.Z + _datum.Undulation(latRad, lonRad));
+            frame = AnchorTangent(point);
+        }
+        else
+        {
+            point = _datum.ToEllipsoidal(Unproject(_origin.Easting + state.Position.X,
+                _origin.Northing + state.Position.Y, state.Position.Z));
+            frame = Tangent(point, Project(point).Convergence);
+        }
         _position = frame.Origin;
         _velocity = frame.ToEcefVector(state.VelocityEnu);
         StoreAttitude(frame, state.Orientation);
         if (groundDefinition is not null)
             PlaceOnGround(state, groundDefinition);
-        _geodetic = FromEcef(_position);
-        _trackPoint = ToEcef(_geodetic with { Height = 0 });
+        if (_mode == GlobeCoordinateMode.UniversalTangent)
+        {
+            GlobeTangentAnchor.FromEcefGeodetic(_position, out double fLat, out double fLon, out double fH);
+            _geodetic = new Geodetic(fLat, fLon, fH);
+            _trackPoint = GlobeTangentAnchor.ToEcef(fLat, fLon, 0.0);
+        }
+        else
+        {
+            _geodetic = FromEcef(_position);
+            _trackPoint = ToEcef(_geodetic with { Height = 0 });
+        }
         _hasBoundAnchor = false;
         _combatFrame.HasOriginAtmosphere = false;
         Publish(state);
@@ -253,8 +375,18 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
         _position = _integrationFrame.ToEcef(sim.State.Position);
         _velocity = _integrationFrame.ToEcefVector(sim.State.VelocityEnu);
         StoreAttitude(_integrationFrame, sim.State.Orientation);
-        _geodetic = FromEcef(_position);
-        Vec3 trackPoint = ToEcef(_geodetic with { Height = 0 });
+        Vec3 trackPoint;
+        if (_mode == GlobeCoordinateMode.UniversalTangent)
+        {
+            GlobeTangentAnchor.FromEcefGeodetic(_position, out double fLat, out double fLon, out double fH);
+            _geodetic = new Geodetic(fLat, fLon, fH);
+            trackPoint = GlobeTangentAnchor.ToEcef(fLat, fLon, 0.0);
+        }
+        else
+        {
+            _geodetic = FromEcef(_position);
+            trackPoint = ToEcef(_geodetic with { Height = 0 });
+        }
         GroundTrackMetres += (trackPoint - _trackPoint).Length;
         _trackPoint = trackPoint;
         _hasStepOriginContact = false;
@@ -263,6 +395,41 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
 
     private void Publish(AircraftState state)
     {
+        if (_mode == GlobeCoordinateMode.UniversalTangent)
+        {
+            if (_anchorProvider is not null)
+            {
+                _tangentAnchor = _anchorProvider();
+            }
+            _convergence = 0.0;
+            _gridFrame = AnchorTangent(_geodetic);
+            _integrationFrame = _gridFrame with { Origin = _position };
+            PositionMsl = _geodetic with { Height = _datum.OrthometricHeight(_geodetic) };
+            if (!_tangentAnchor.TryProjectGeodetic(_geodetic.Latitude, _geodetic.Longitude, out double tx, out double ty))
+            {
+                tx = 0.0;
+                ty = 0.0;
+            }
+            _publishedGridEast = tx;
+            _publishedGridNorth = ty;
+            _publishedGridScale = 1.0;
+            _hasPublishedGrid = true;
+            state.Position = new Vec3(tx, ty, PositionMsl.Height);
+            state.VelocityEnu = _gridFrame.ToLocalVector(_velocity);
+            state.Orientation = AttitudeIn(_gridFrame);
+            if (_diagnostics.TrackGrid)
+            {
+                if (_gridTrackInitialized)
+                    GridTrackMetres += DeterministicMath.Sqrt(
+                        (tx - _lastGridEast) * (tx - _lastGridEast)
+                        + (ty - _lastGridNorth) * (ty - _lastGridNorth));
+                _lastGridEast = tx;
+                _lastGridNorth = ty;
+                _gridTrackInitialized = true;
+            }
+            return;
+        }
+
         Utm grid = Project(_geodetic);
         _convergence = grid.Convergence;
         _gridFrame = Tangent(_geodetic, grid.Convergence);
@@ -290,7 +457,9 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
 
     private void PlaceOnGround(AircraftState state, AircraftDefinition definition)
     {
-        GroundContact surface = _ground.AtGrid(state.Position.X, state.Position.Y);
+        GroundContact surface = _mode == GlobeCoordinateMode.UniversalTangent
+            ? _ground.AtEcef(_position)
+            : _ground.AtGrid(state.Position.X, state.Position.Y);
         _down = -surface.Normal;
         _forward = (_forward - _down * _forward.Dot(_down)).NormalizedOrZero();
         _right = Vec3.Cross(_down, _forward);
@@ -335,7 +504,8 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
 
         double clearance = double.NaN;
         GroundContact contactEcef;
-        bool usePrecomputed = _hasPublishedGrid && point.LengthSquared <= 400.0;
+        bool usePrecomputed = _mode == GlobeCoordinateMode.RegionalUtm
+            && _hasPublishedGrid && point.LengthSquared <= 400.0;
         if (usePrecomputed)
         {
             double invR = 1.0 / (A + _geodetic.Height);
@@ -383,6 +553,12 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
 
     internal (double East, double North) IntegrationLocalToGrid(double localEast, double localNorth)
     {
+        if (_mode == GlobeCoordinateMode.UniversalTangent)
+        {
+            _tangentAnchor.TryProject(_integrationFrame.ToEcef(new Vec3(localEast, localNorth, 0.0)), out double tx, out double ty);
+            return (tx, ty);
+        }
+
         Utm grid = Project(FromEcef(_integrationFrame.ToEcef(new Vec3(localEast, localNorth, 0.0))));
         return (grid.East - _origin.Easting, grid.North - _origin.Northing);
     }
@@ -390,6 +566,13 @@ internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
     internal bool TryIntegrationLocalToObstacleSpace(
         Vec3 localPoint, out Vec3 obstaclePoint, out double horizontalScale)
     {
+        if (_mode == GlobeCoordinateMode.UniversalTangent)
+        {
+            obstaclePoint = default;
+            horizontalScale = 1.0;
+            return false;
+        }
+
         Vec3 ecef = _integrationFrame.ToEcef(localPoint);
         return GlobeObstacleMapping.TryEcefToObstacleSpace(
             ecef, _origin.Easting, _origin.Northing, _datum,

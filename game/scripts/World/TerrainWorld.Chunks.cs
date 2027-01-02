@@ -19,18 +19,26 @@ public sealed partial class TerrainWorld : Node3D
     {
         _focus = focus;
         ApplyTerrainFocus();
-        ApplyCoastalCliffUniforms();
-        ApplyFieldGaps();
-        _geodeticImagery?.SetFocus(focus.X, -focus.Z, immediatePatches);
-        if (!immediatePatches)
+        if (IsUniversalGlobe)
         {
-            GeographicTerrain?.QueueInset30Prefetch(focus.X, -focus.Z, _insetPrefetchStop.Token);
-            GeographicCollision?.QueueInset30Prefetch(focus.X, -focus.Z, _insetPrefetchStop.Token);
+            _universalImagery?.SetFocus(focus.X, -focus.Z, immediatePatches);
+            ApplyUniversalSeaParameters();
         }
-        _waterways?.SetFocus(focus.X, -focus.Z);
-        _farWater?.SetFocus(focus.X, -focus.Z, _outerViewMeters);
-        GroundMaskCache.SetFocus(focus.X, -focus.Z);
-        BakedLodCache.SetFocus(focus.X, -focus.Z);
+        else
+        {
+            ApplyCoastalCliffUniforms();
+            ApplyFieldGaps();
+            _geodeticImagery?.SetFocus(focus.X, -focus.Z, immediatePatches);
+            if (!immediatePatches)
+            {
+                GeographicTerrain?.QueueInset30Prefetch(focus.X, -focus.Z, _insetPrefetchStop.Token);
+                GeographicCollision?.QueueInset30Prefetch(focus.X, -focus.Z, _insetPrefetchStop.Token);
+            }
+            _waterways?.SetFocus(focus.X, -focus.Z);
+            _farWater?.SetFocus(focus.X, -focus.Z, _outerViewMeters);
+            GroundMaskCache.SetFocus(focus.X, -focus.Z);
+            BakedLodCache.SetFocus(focus.X, -focus.Z);
+        }
 
         if (_patchManager is not null)
         {
@@ -60,7 +68,8 @@ public sealed partial class TerrainWorld : Node3D
             }
         }
 
-        UpdateInsets();
+        if (!IsUniversalGlobe)
+            UpdateInsets();
         _farTerrain?.SetFocus(focus.X, -focus.Z);
         if (_ready)
         {
@@ -259,6 +268,8 @@ public sealed partial class TerrainWorld : Node3D
     /// </summary>
     private double FarMeshHeightAt(double east, double north)
     {
+        if (IsUniversalGlobe)
+            return UniversalHeightAt(east, north, GeodeticTerrain.Fine);
         double height = ProfileHeight(east, north, 0, out double raw);
         double seaHeight = _profiledTerrain?.Waterways?.Covers(east, north) == true
             ? raw : height;
@@ -276,6 +287,8 @@ public sealed partial class TerrainWorld : Node3D
     /// </summary>
     private double GeographicFarRingHeightAt(double east, double north, int ringIndex)
     {
+        if (IsUniversalGlobe)
+            return UniversalFarRingHeightAt(east, north, ringIndex);
         if (ringIndex == 0)
             return FarMeshHeightAt(east, north);
         int density = ringIndex <= 2 ? GeodeticTerrain.Fine
@@ -308,6 +321,8 @@ public sealed partial class TerrainWorld : Node3D
         }
 
         _geodeticImagery?.Update();
+        _universalImagery?.Update();
+        RetireUniversalAnchorChunksIfReady();
         if (_patchManager is not null && _patchManager.CollectCompleted())
         {
             OnTerrainSetChanged();
@@ -668,6 +683,8 @@ public sealed partial class TerrainWorld : Node3D
 
     private double SampleMountainAttrHeight(double east, double north)
     {
+        if (IsUniversalGlobe)
+            return UniversalHeightAt(east, north, GeodeticTerrain.Fine);
         if (GeographicTerrain is { } geo)
             return geo.HeightAt(east, north, GeodeticTerrain.Fine);
         ITerrainSource src = _profiledTerrain?.UncarvedBase ?? _map;

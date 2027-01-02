@@ -463,6 +463,13 @@ public partial class Main : Node3D
             ? resolvedStart.RequiredTheatre
             : TheatreCatalog.EuropeId;
         string? requestedTheatre = ReadUserOption("--theatre") ?? _scriptedMission?.Theatre;
+        if (_universalGlobe || string.Equals(requestedTheatre, UniversalGlobeTheatreId, StringComparison.OrdinalIgnoreCase))
+        {
+            _universalGlobe = true;
+            _globe = true;
+            _theatreRequest = UniversalGlobeTheatreId;
+            return true;
+        }
         string fallbackTheatre = LaunchConfig.CurrentTheatre;
         if (_globe || (startLocationEligible && LaunchConfig.Globe))
         {
@@ -645,7 +652,7 @@ public partial class Main : Node3D
             _globeHome = navigation.ResolveHome(
                 _ground.HeightAt(homePos.X, homePos.Y), homePos.X, homePos.Y);
         }
-            if (_geodeticSpawn is { } geodetic)
+            if (_geodeticSpawn is { } geodetic && !_universalGlobe)
         {
             try
             {

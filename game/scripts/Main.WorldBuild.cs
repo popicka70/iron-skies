@@ -76,7 +76,7 @@ public partial class Main : Node3D
                 _ephemerisLatitudeDeg = geoSpawn.Latitude / GlobeGeodesy.Degrees;
                 _ephemerisLongitudeDeg = geoSpawn.Longitude / GlobeGeodesy.Degrees;
             }
-            else if (_spawnSet)
+            else if (_spawnSet && !_universalGlobe)
             {
                 string activeTheatre = TheatreCatalog.Resolve(_theatreRequest);
                 if (TheatreCatalog.IsGlobeNativeTheatre(activeTheatre))
@@ -494,6 +494,12 @@ public partial class Main : Node3D
 
     private void BuildTerrain()
     {
+        if (_universalGlobe)
+        {
+            BuildUniversalGlobeTerrain();
+            return;
+        }
+
         // _theatreRequest was resolved in _Ready (--theatre > launcher/saved default,
         // raised to Europe for a capital/mountain start unless --theatre is explicit).
         string theatreId = TheatreCatalog.Resolve(_theatreRequest);
@@ -797,6 +803,149 @@ public partial class Main : Node3D
         }
 
         return filtered.Count > 0 ? filtered.ToArray() : new[] { AirfieldCatalog.DefaultNormandyPlacement };
+    }
+
+    private void BuildUniversalGlobeTerrain()
+    {
+        LoadingScreen.Step(LocalizationService.Tr("loading.step.terrain"));
+        var timer = Stopwatch.StartNew();
+        GlobeRender.SetCoordinateMode(GlobeCoordinateMode.UniversalTangent);
+        double anchorLatDeg = _geodeticSpawn is { } spawnGeo ? spawnGeo.Latitude / GlobeGeodesy.Degrees : 51.50;
+        double anchorLonDeg = _geodeticSpawn is { } spawnGeo2 ? spawnGeo2.Longitude / GlobeGeodesy.Degrees : -0.12;
+        var universalGlobe = GlobeRender.CreateUniversal(anchorLatDeg, anchorLonDeg, HasUserFlag("--globe-horizon"));
+        _renderOrigin.Globe = universalGlobe;
+        CloudFields.ActiveUniversalAnchor = universalGlobe.Anchor;
+
+        var meta = new TerrainMeta
+        {
+            Id = UniversalGlobeTheatreId,
+            Name = "Earth — Universal Globe",
+            Crs = "EPSG:4326",
+            HalfExtentMeters = GlobeTangentAnchor.WindowHalfExtentMeters,
+        };
+        GeodeticTerrain geographic = GeodeticTerrain.CreateMultiPack(
+            meta,
+            allowBaseDemFallback: !_emptyGlobeOcean);
+        GeodeticTerrain geographicCollision = GeodeticTerrain.CreateMultiPack(
+            meta,
+            authoritative: true,
+            allowBaseDemFallback: !_emptyGlobeOcean);
+        _heightmap = new UniversalGlobeTerrainSource(meta, geographic, () => universalGlobe.Anchor);
+        _ground = new UniversalGlobeGroundSurface(geographicCollision, () => universalGlobe.Anchor);
+        _patchManager = null;
+        _waterMask = null;
+        _riverData = new RiverData();
+        _terrainDirectory = $"res://assets/terrain/{UniversalGlobeTheatreId}";
+        Airfield.RegisterCatalog(Array.Empty<AirfieldPlacementSpec>(), Airfield.LoadCatalog());
+        GD.Print($"[globe] universal tangent mode (packs={geographic.MountedPacks.Count}, baseDem={!_emptyGlobeOcean}); EGM2008 payload {GlobeRender.Datum.DatumHash}");
+
+        _worldRoot = new Node3D { Name = "WorldRoot" };
+        AddChild(_worldRoot);
+        _terrain = new TerrainWorld
+        {
+            Globe = universalGlobe,
+            GeographicTerrain = geographic,
+            GeographicCollision = geographicCollision,
+            EnableForestCanopy = false,
+            EnableGroundDetail = !HasUserFlag("--no-ground-detail"),
+            EnableGroundMask = false,
+            EnableRockShader = !HasUserFlag("--no-rock-shader"),
+        };
+        LoadingScreen.Step(LocalizationService.Tr("loading.step.landscape"));
+        _terrain.Build(_heightmap, _terrainDirectory, patchManager: null, waterMask: null, legacyFar: false);
+        _terrain.SetRenderOrigin(_renderOrigin);
+        DirectionalLight3D? activeLight = _atmosphere.SunElevationDegrees < 0.0f && _moon is { Visible: true }
+            ? _moon
+            : _sun;
+        if (activeLight is not null)
+        {
+            _terrain.SetSkyAndSun(
+                activeLight.GlobalTransform.Basis.Z.Normalized(),
+                SkyAtmosphereApplier.ToColor(_atmosphere.SunDiscColor),
+                activeLight.LightEnergy,
+                _skyTop, _skyHorizon,
+                SkyAtmosphereApplier.ToColor(_atmosphere.SkySolarHorizonColor),
+                SkyAtmosphereApplier.ToColor(_atmosphere.SkyAntiSolarHorizonColor),
+                SkyAtmosphereApplier.ToColor(_atmosphere.FogLightColor),
+                _atmosphere.LowSunFactor * (1.0f - _atmosphere.NightFactor),
+                _environment?.FogSkyAffect ?? 0.30f);
+        }
+        _terrain.SetWind(_weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
+        _worldRoot.AddChild(_terrain);
+
+        _structures = new StructureStreamer { Name = "Structures", Globe = universalGlobe };
+        _obstacles = StructureObstacleBootstrap.Build(_heightmap, false, _structures, _heightmap);
+        _worldRoot.AddChild(_structures);
+        _detonationFx = new DetonationFxSystem { Name = "DetonationFx", Globe = universalGlobe };
+        _worldRoot.AddChild(_detonationFx);
+        _detonationFx.SetRenderOrigin(_renderOrigin);
+        _detonationFx.SetQualityPreset(GameSettings.GraphicsQuality);
+        _detonationFx.SetWind(_weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
+        BuildExplosionsAndDestructionSystems();
+        _structureDamageFx = new StructureDamageFx { Name = "StructureDamageFx", Globe = universalGlobe, DetonationFx = _detonationFx };
+        _worldRoot.AddChild(_structureDamageFx);
+        _structureDamageFx.SetMap(_heightmap);
+        _structureDamageFx.SetRenderOrigin(_renderOrigin);
+        _damHydrologyRenderer = new DamReservoirAndFloodRenderer { Name = "DamHydrology", Globe = universalGlobe };
+        _worldRoot.AddChild(_damHydrologyRenderer);
+        _flakFx = new FlakAndSearchlightFx { Name = "FlakAndSearchlightFx", Globe = universalGlobe };
+        _worldRoot.AddChild(_flakFx);
+        _flakFx.SetMap(_heightmap);
+        _flakFx.SetRenderOrigin(_renderOrigin);
+        _flakFx.SetWind(_weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
+        _osm = new OsmDetail { SkipBuildings = true, SkipRoads = true, SkipWoods = true, Globe = universalGlobe };
+        _forests = new ForestStreamer { Name = "Forests", Globe = universalGlobe };
+        _forests.Build(_heightmap, _terrainDirectory, enabled: false, roadsideEnabled: false, waterMask: null, shadowsEnabled: false);
+        _worldRoot.AddChild(_forests);
+
+        var frameTimer = new FrameTimer { Name = "FrameTimer" };
+        frameTimer.ProcessPriority = 1000;
+        AddChild(frameTimer);
+
+        AirfieldProfileLibrary airfieldProfileLibrary = Airfield.LoadProfileLibrary();
+        _impulseAirfieldProfileLibrary = airfieldProfileLibrary;
+        _cachedImpulseGroundSurface = WheelGroundFxModel.ClassifySurface("default", AirfieldSurfaceType.Grass, onAirfield: false);
+        _cachedImpulseAirfieldIndex = int.MinValue;
+        _airfields = new AirfieldStreamer(
+            _heightmap,
+            _heightmap.Meta.Origin,
+            Array.Empty<AirfieldPlacementSpec>(),
+            airfieldProfileLibrary,
+            UniversalGlobeTheatreId,
+            null,
+            null,
+            null,
+            () => _weatherPreset,
+            universalGlobe,
+            enableProps: false,
+            airfieldSurface: null);
+        _worldRoot.AddChild(_airfields);
+        if (!HasUserFlag("--no-clouds") && _volumetricClouds is null)
+        {
+            DirectionalLight3D? cloudLight = _atmosphere.SunElevationDegrees < 0.0f && _moon is { Visible: true }
+                ? _moon
+                : _sun;
+            _clouds = new Cloudscape();
+            _clouds.Build(
+                clouds: 180,
+                tint: SkyAtmosphereApplier.ToColor(_atmosphere.CloudTint, 0.90f),
+                atmosphere: _atmosphere,
+                sunDirection: cloudLight?.GlobalTransform.Basis.Z.Normalized(),
+                globe: universalGlobe,
+                weather: _weatherPreset,
+                origin: _heightmap.Meta.Origin);
+            _worldRoot.AddChild(_clouds);
+        }
+
+        _groundClutter = new GroundClutterRing { Name = "GroundClutter" };
+        _groundClutter.Build(_heightmap, null, null, null, _structures, _forests, universalGlobe, enabled: false, gradedGround: _ground);
+        _worldRoot.AddChild(_groundClutter);
+        _alpineOutcrops = new AlpineOutcropStreamer { Name = "AlpineOutcrops" };
+        _alpineOutcrops.Build(_heightmap, null, null, null, _structures, _forests, universalGlobe, GameSettings.GraphicsQuality, enabled: false, dayOfYear: _monthDay);
+        _worldRoot.AddChild(_alpineOutcrops);
+
+        timer.Stop();
+        GD.Print($"Terrain: universal globe base built in {timer.ElapsedMilliseconds} ms (anchor {anchorLatDeg:F2}, {anchorLonDeg:F2})");
     }
 
     private MissionDate? ResolveMissionDate()

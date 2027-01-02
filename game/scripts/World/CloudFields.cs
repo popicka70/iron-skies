@@ -4,6 +4,7 @@ using IronSkies.FlightModel.Ai;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
+using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
 
@@ -24,9 +25,29 @@ internal static class CloudFields
     public static ValleyFloorMap Floors => _floors ??= ValleyFloorMap.Parse(
         Godot.FileAccess.GetFileAsBytes(FloorsPath));
 
+    internal static GlobeTangentAnchor? ActiveUniversalAnchor { get; set; }
+
     /// <summary>One instance per thread: a model keeps caches.</summary>
     public static CloudFieldModel Create(WeatherPreset preset, ulong sessionSeed) =>
         new(preset, Catalog, sessionSeed, ToGeodetic, Floors);
+
+    /// <summary>
+    /// Creates a cloud model bound directly to a projection-free <see cref="GlobeTangentAnchor"/>
+    /// so queries never invoke UTM projection (Spec 0191).
+    /// </summary>
+    public static CloudFieldModel Create(WeatherPreset preset, ulong sessionSeed, GlobeTangentAnchor anchor) =>
+        new(preset, Catalog, sessionSeed, (double x, double y, out double latDeg, out double lonDeg) =>
+        {
+            if (anchor.TryUnproject(x, y, out _, out double latRad, out double lonRad))
+            {
+                latDeg = latRad * GlobeTangentAnchor.RadToDeg;
+                lonDeg = lonRad * GlobeTangentAnchor.RadToDeg;
+                return;
+            }
+
+            latDeg = anchor.LatitudeDeg;
+            lonDeg = anchor.LongitudeDeg;
+        }, Floors);
 
     /// <summary>
     /// Cloud sight for the AI of one process. <paramref name="sessionSeed"/> is read at every weather change.
@@ -110,6 +131,15 @@ internal static class CloudFields
 
     private static void ToGeodetic(double eastM, double northM, out double latDeg, out double lonDeg)
     {
+        if (GlobeGeodesy.CoordinateMode == GlobeCoordinateMode.UniversalTangent
+            && ActiveUniversalAnchor is { } anchor
+            && anchor.TryUnproject(eastM, northM, out _, out double latRad, out double lonRad))
+        {
+            latDeg = latRad * GlobeTangentAnchor.RadToDeg;
+            lonDeg = lonRad * GlobeTangentAnchor.RadToDeg;
+            return;
+        }
+
         GlobeGeodesy.Geodetic place = GlobeGeodesy.Unproject(eastM, northM);
         latDeg = place.Latitude / GlobeGeodesy.Degrees;
         lonDeg = place.Longitude / GlobeGeodesy.Degrees;
