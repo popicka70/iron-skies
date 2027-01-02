@@ -780,27 +780,6 @@ def build_tub_and_controls(c: "A6m5ShowcaseCockpit", ext: dict) -> None:
     fw_pts = [_clamp_inside_hull(p[0] * 1.02, 0.356, p[2], hull_bvh, margin=0.005) for p in rings[-2]]
     c.plate("Forward engine firewall", [(p[0], p[2]) for p in fw_pts], 0.356, .012, "frame", .002)
 
-    # Rear canopy closure bulkhead sealing aft end of greenhouse at y = -2.012
-    sx_aft, sz_aft = canopy_sill_point(-2.012, canopy_bvh, fuse_bvh)
-    arch_top = [
-        _clamp_inside_hull(
-            (sx_aft + 0.030) * math.cos(a), -2.012,
-            sz_aft - 0.01 + (0.680 - (sz_aft - 0.01)) * (math.sin(a) ** 0.85),
-            hull_bvh, margin=0.005,
-        )
-        for a in (math.pi * k / 18.0 for k in range(19))
-    ]
-    c.plate(
-        "Rear canopy closure bulkhead",
-        [(p[0], p[2]) for p in arch_top] + [(-sx_aft * 1.05, 0.28), (0.0, 0.22), (sx_aft * 1.05, 0.28)],
-        -2.012, .014, "paint", .002,
-    )
-
-    # Aft seat/radio bulkhead at y = -1.040
-    aft_idx = min(range(len(ys)), key=lambda i: abs(ys[i] - (-1.040)))
-    aft_ring = rings[aft_idx]
-    c.plate("Aft seat bulkhead", [(p[0] * 0.96, min(p[2] - 0.004, 0.560)) for p in aft_ring], -1.040, .012, "frame", .002)
-
     def _fuse_rim(cy: float, sx_hint: float, sz_hint: float) -> tuple[float, float]:
         best_x, best_z = sx_hint, sz_hint + 0.06
         for dx in (-0.03, -0.01, 0.01, 0.03, 0.05, 0.07):
@@ -809,6 +788,44 @@ def build_tub_and_controls(c: "A6m5ShowcaseCockpit", ext: dict) -> None:
             if h is not None and h.z > best_z and h.z < 0.72:
                 best_x, best_z = qx, h.z
         return best_x, best_z
+
+    # Rear canopy closure bulkhead sealing aft end of greenhouse cleanly in front of jagged fuselage transition (y = -1.960)
+    y_rear_bulk = -1.960
+    sx_aft, sz_aft = canopy_sill_point(y_rear_bulk, canopy_bvh, fuse_bvh)
+    hood_bvh_ref = ext["hood_bvh"]
+    arch_top = [
+        _clamp_inside_hull(p[0], y_rear_bulk, p[2], hull_bvh, margin=0.005)
+        for p in sample_canopy_ring(y_rear_bulk, hood_bvh_ref, sz_aft, sx_aft, count=33, inset=0.005)
+    ]
+    c.plate(
+        "Rear canopy closure bulkhead",
+        [(p[0], p[2]) for p in arch_top] + [(-sx_aft * 0.92, 0.28), (0.0, 0.22), (sx_aft * 0.92, 0.28)],
+        y_rear_bulk, .014, "paint", .002,
+    )
+
+    # Aft seat/radio bulkhead at y = -1.036 rising flush into the underside of Aft greenhouse radio deck
+    y_aft_bulk = -1.036
+    aft_idx = min(range(len(ys)), key=lambda i: abs(ys[i] - y_aft_bulk))
+    aft_ring = rings[aft_idx]
+    sx_ab, sz_ab = canopy_sill_point(y_aft_bulk, canopy_bvh, fuse_bvh)
+    rx_ab, rz_ab = _fuse_rim(y_aft_bulk, sx_ab, sz_ab)
+    sx_ab_top = max(0.18, max(sx_ab, rx_ab) + 0.006)
+    z_ab_rim = max(rz_ab + 0.008, sz_ab + 0.068)
+    z_ab_ctr = z_ab_rim + 0.020
+    ab_lower = [p for p in aft_ring if p[2] < z_ab_rim - 0.03]
+    ab_top = [
+        _clamp_inside_hull(
+            sx_ab_top * (1.0 - 2.0 * k / 16.0), y_aft_bulk,
+            z_ab_rim + (z_ab_ctr - z_ab_rim) * math.sin(math.pi * k / 16.0),
+            hull_bvh, margin=0.005,
+        )
+        for k in range(17)
+    ]
+    c.plate(
+        "Aft seat bulkhead",
+        [(p[0] * 0.98, p[2]) for p in ab_lower] + [(p[0], p[2]) for p in ab_top],
+        y_aft_bulk, .014, "frame", .002,
+    )
 
     # Forward anti-glare cowl deck strictly forward/behind Main instrument panel face (y = +0.057..+0.358)
     # following the real curved upper fuselage cowling right out to the cockpit sill shoulder so zero
@@ -846,7 +863,8 @@ def build_tub_and_controls(c: "A6m5ShowcaseCockpit", ext: dict) -> None:
     for side in (-1, 1):
         c.box(f"Forward cheek seal {'R' if side > 0 else 'L'}", (side * 0.285, 0.185, 0.465), (.115, .240, .200), "frame", .003)
 
-    # Side canopy sill inner coaming skirts hugging the fuselage upper rim hermetically along full cockpit length
+    # Side canopy sill inner coaming skirts hugging the fuselage upper rim + raised inner glazing rail lip
+    # hermetically blocking any downward/lateral sightline to the exterior FuselageCenter rim backface
     combing_ys = [y_aft + i * (y_fwd - y_aft) / 36 for i in range(37)]
     for side in (-1, 1):
         sfx = "R" if side > 0 else "L"
@@ -855,36 +873,38 @@ def build_tub_and_controls(c: "A6m5ShowcaseCockpit", ext: dict) -> None:
             sx, sz = canopy_sill_point(cy, canopy_bvh, fuse_bvh)
             rx_rim, rz_rim = _fuse_rim(cy, sx, sz)
             z_top = max(rz_rim, sz + 0.068)
-            x_in = max(0.14, min(sx, rx_rim) - 0.022)
-            x_mid = max(x_in + 0.012, min(sx, rx_rim) - 0.004)
+            x_in = max(0.13, min(sx, rx_rim) - 0.024)
+            x_lip = max(x_in + 0.008, min(sx, rx_rim) - 0.012)
             x_out = max(sx, rx_rim) + 0.024
-            row_c = [
-                _clamp_inside_hull(side * x_in, cy, sz - 0.055, hull_bvh, margin=0.006),
-                _clamp_inside_hull(side * x_out, cy, sz - 0.030, hull_bvh, margin=0.004),
-                _clamp_inside_hull(side * x_out, cy, z_top - 0.004, hull_bvh, margin=0.0035),
-                _clamp_inside_hull(side * x_mid, cy, z_top + 0.002, hull_bvh, margin=0.0035),
-                _clamp_inside_hull(side * x_in, cy, z_top - 0.010, hull_bvh, margin=0.005),
-            ]
+            p0 = _clamp_inside_hull(side * x_in, cy, sz - 0.055, hull_bvh, margin=0.006)
+            p1 = _clamp_inside_hull(side * x_in, cy, z_top + 0.018, hull_bvh, margin=0.005)
+            p2 = _clamp_inside_hull(side * x_lip, cy, z_top + 0.022, hull_bvh, margin=0.004)
+            p3 = _clamp_inside_hull(side * x_out, cy, z_top - 0.002, hull_bvh, margin=0.0035)
+            p4 = _clamp_inside_hull(side * x_out, cy, sz - 0.030, hull_bvh, margin=0.004)
+            row_c = [p0, p1, p2, p3, p4, p0]
             if side < 0:
                 row_c.reverse()
             comb_rings.append(row_c)
-        c.skin(f"Canopy sill combing {sfx}", comb_rings, "frame", thickness=0.005, smooth=True)
+        c.skin(f"Canopy sill combing {sfx}", comb_rings, "frame", thickness=0.0, smooth=False)
 
-    # Rear greenhouse turtledeck / D/F loop equipment shelf raised cleanly to exterior fuselage rim (y = -2.010..-1.030)
+    # Rear greenhouse turtledeck / D/F loop equipment shelf (y = -1.968..-1.030), finely tessellated to
+    # overlap Rear canopy closure bulkhead and Aft seat bulkhead with zero sawtooth gaps
+    aft_deck_ys = [y_rear_bulk - 0.008 + i * (-1.030 - (y_rear_bulk - 0.008)) / 12.0 for i in range(13)]
     aft_deck_rings = []
-    for ay in (-2.010, -1.850, -1.680, -1.520, -1.360, -1.200, -1.030):
+    n_ax = 17
+    for ay in aft_deck_ys:
         sx, sz = canopy_sill_point(ay, canopy_bvh, fuse_bvh)
         rx_rim, rz_rim = _fuse_rim(ay, sx, sz)
-        sx_a = max(0.10, max(sx, rx_rim) + 0.010)
-        z_rim_a = max(rz_rim - 0.004, sz + 0.055)
-        z_ctr = z_rim_a + 0.014
-        aft_deck_rings.append([
-            _clamp_inside_hull(-sx_a, ay, z_rim_a, hull_bvh, margin=0.004),
-            _clamp_inside_hull(-sx_a * 0.55, ay, z_ctr - 0.004, hull_bvh, margin=0.004),
-            _clamp_inside_hull(0.0, ay, z_ctr, hull_bvh, margin=0.004),
-            _clamp_inside_hull(sx_a * 0.55, ay, z_ctr - 0.004, hull_bvh, margin=0.004),
-            _clamp_inside_hull(sx_a, ay, z_rim_a, hull_bvh, margin=0.004),
-        ])
+        sx_a = max(0.10, max(sx, rx_rim) + 0.012)
+        z_rim_a = max(rz_rim + 0.012, sz + 0.072)
+        z_ctr = z_rim_a + 0.018
+        row_a = []
+        for j in range(n_ax):
+            u = -1.0 + 2.0 * j / (n_ax - 1)
+            x = u * sx_a
+            z_p = z_rim_a + (z_ctr - z_rim_a) * math.cos(u * math.pi * 0.5)
+            row_a.append(_clamp_inside_hull(x, ay, z_p, hull_bvh, margin=0.004))
+        aft_deck_rings.append(row_a)
     c.skin("Aft greenhouse radio deck", aft_deck_rings, "paint", thickness=0.006, smooth=True)
 
     # Type 98 D/F Loop Antenna hollow ring mounted cleanly under rear greenhouse glass (clear check-six view)
