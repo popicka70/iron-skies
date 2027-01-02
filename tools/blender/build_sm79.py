@@ -677,12 +677,12 @@ def build_sm79(src_glb: str, fast: bool = False, reuse_bake: bool = False) -> No
 
     # Carve surgical openings behind ALL 10 glazing panes in `gobbo_obj`!
     carved_gobbo = carve_window_apertures_behind_glass(gobbo_obj, win_isls, max_dist=0.045, inset_margin=0.010)
-    # Also carve the rear dorsal gunner opening at the aft end of `gobbo_obj` (y < -1.15, z > 1.28)
+    # Also carve the rear dorsal gunner opening at the aft end of `gobbo_obj` (y < -1.05, z > 1.24)
     bm_g = bmesh.new()
     bm_g.from_mesh(gobbo_obj.data)
     g_aft_del = [
         f for f in bm_g.faces
-        if f.calc_center_median().y < -1.18 and f.calc_center_median().z > 1.32 and abs(f.calc_center_median().x) < 0.30
+        if f.calc_center_median().y < -1.05 and f.calc_center_median().z > 1.24 and abs(f.calc_center_median().x) < 0.36
     ]
     if g_aft_del:
         bmesh.ops.delete(bm_g, geom=g_aft_del, context="FACES")
@@ -691,17 +691,17 @@ def build_sm79(src_glb: str, fast: bool = False, reuse_bake: bool = False) -> No
         gobbo_obj.data.update()
     bm_g.free()
 
-    # Carve forward bombardier sighting window & aft ventral gunner opening in `gondola_obj`
+    # Carve forward bombardier sighting window & wide aft ventral gunner opening in `gondola_obj`
     bm_v = bmesh.new()
     bm_v.from_mesh(gondola_obj.data)
     v_del = []
     for f in bm_v.faces:
         c = f.calc_center_median()
-        # Forward bombardier Jozza U.3 viewing aperture (y in [-3.98..-3.34], |x| < 0.25, z < -0.68)
+        # Forward bombardier Jozza U.3 viewing aperture (y in [-3.98..-3.34], |x| < 0.25, z < -0.66)
         if -3.98 < c.y < -3.34 and abs(c.x) < 0.25 and c.z < -0.66:
             v_del.append(f)
-        # Aft ventral gunner opening (y < -5.58, |x| < 0.26, z in [-0.95..-0.45])
-        elif c.y < -5.58 and abs(c.x) < 0.26 and -0.96 < c.z < -0.45:
+        # Aft ventral gunner opening (y < -5.22, |x| < 0.36, z in [-1.12..-0.34])
+        elif c.y < -5.22 and abs(c.x) < 0.36 and -1.12 < c.z < -0.34:
             v_del.append(f)
     if v_del:
         bmesh.ops.delete(bm_v, geom=v_del, context="FACES")
@@ -793,9 +793,10 @@ def build_sm79(src_glb: str, fast: bool = False, reuse_bake: bool = False) -> No
                 gobbo_frame_parts.append(isl)
             continue
 
-        # (F) 2x Waist gunner hatch frames (|x| ~ 0.61, y ~ -5.99, z ~ +0.58)
+        # (F) 2x Solid donor waist hatch cover plates -> STRIP so open waist hatches stay 100% unobstructed!
         if 420 <= nf <= 500 and 0.55 < abs(ctr.x) < 0.68 and -6.20 < ctr.y < -5.80 and 0.30 < ctr.z < 0.85:
-            hw_dark.append(isl)
+            dropped_hw += 1
+            bpy.data.objects.remove(isl, do_unlink=True)
             continue
 
         # (G) Dorsal circular D/F loop antenna & mounts (|x| < 0.06, y ~ -4.75, z > 1.25)
@@ -867,15 +868,15 @@ def build_sm79(src_glb: str, fast: bool = False, reuse_bake: bool = False) -> No
     weld_and_orient(fuse_all, dist=0.0012, check_volume=False)
     orient_airframe_outward(fuse_all)
 
-    # Carve open port & starboard waist gunner hatches inside waist hatch frames (|x| > 0.50, y in -6.10..-5.88, z in 0.42..0.74)
+    # Carve full open port & starboard waist gunner hatches (-6.48..-5.42, z in 0.20..0.96)
     bm_f = bmesh.new()
     bm_f.from_mesh(fuse_all.data)
     waist_del = [
         f for f in bm_f.faces
-        if abs(f.calc_center_median().x) > 0.48
-        and -6.10 < f.calc_center_median().y < -5.88
-        and 0.42 < f.calc_center_median().z < 0.74
-        and abs(f.normal.x) > 0.50
+        if abs(f.calc_center_median().x) > 0.42
+        and -6.48 < f.calc_center_median().y < -5.42
+        and 0.20 < f.calc_center_median().z < 0.96
+        and abs(f.normal.x) > 0.45
     ]
     if waist_del:
         bmesh.ops.delete(bm_f, geom=waist_del, context="FACES")
@@ -956,9 +957,9 @@ def build_sm79(src_glb: str, fast: bool = False, reuse_bake: bool = False) -> No
     hstab_l_env = duplicate_mesh(hstab_l, "HStabL_Env", col_tmp)
     hstab_r_env = duplicate_mesh(hstab_r, "HStabR_Env", col_tmp)
 
-    # Flaps run strictly outboard of engine nacelles (|X| = 3.50..5.85 m -> 0 nacelle protrusion!)
-    flp_l_yr, flp_l_yt = chord_fraction_hinge([wing_l_env], side=-1, x_root=3.50, x_tip=5.85, fraction=0.73, y_probe=0.0)
-    flp_r_yr, flp_r_yt = chord_fraction_hinge([wing_r_env], side=+1, x_root=3.50, x_tip=5.85, fraction=0.73, y_probe=0.0)
+    # Slotted trailing-edge flaps strictly outboard of engine nacelles (|X| = 3.50..5.85 m, 80% chord -> cove < 15 cm!)
+    flp_l_yr, flp_l_yt = chord_fraction_hinge([wing_l_env], side=-1, x_root=3.50, x_tip=5.85, fraction=0.80, y_probe=0.0)
+    flp_r_yr, flp_r_yt = chord_fraction_hinge([wing_r_env], side=+1, x_root=3.50, x_tip=5.85, fraction=0.80, y_probe=0.0)
     # Ailerons run outboard of flaps (|X| = 6.08..9.88 m)
     ail_l_yr, ail_l_yt = chord_fraction_hinge([wing_l_env], side=-1, x_root=6.08, x_tip=9.88, fraction=0.74, y_probe=0.2)
     ail_r_yr, ail_r_yt = chord_fraction_hinge([wing_r_env], side=+1, x_root=6.08, x_tip=9.88, fraction=0.74, y_probe=0.2)
