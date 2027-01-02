@@ -264,12 +264,8 @@ def main() -> None:
     ) * (0.95 + 0.10 * n_fine[..., None])
     albedo = albedo * (1.0 - ring_alpha[..., None]) + ring_col * ring_alpha[..., None]
 
-    # Mediterranean white theatre identification band around rear fuselage (y = -2.85 .. -2.35)
-    # Authentic Regia Aeronautica 1941-43 North Africa / Sicily recognition band (non-political!)
-    band_m = is_fuse & (y > -2.85) & (y < -2.35)
-    band_w = (smoothstep(-2.86, -2.83, y) * smoothstep(-2.34, -2.37, y) * is_fuse.astype(np.float32))
-    albedo = albedo * (1.0 - band_w[..., None]) + (COL_WHITE_BAND[None, None, :] * (0.96 + 0.06 * n_med[..., None])) * band_w[..., None]
-
+    # Leave the rear fuselage unmarked in the base baked skin so ADR-0073 modular markings/immatriculations
+    # (ra-90-4, anr-1-12, icbaf-51-4) draw a single clean theatre band without doubling or sticking on ANR/ICBAF.
     # Clean Mediterranean theatre white spinner cone (tag 3)
     albedo = np.where(
         is_spinner[..., None],
@@ -372,7 +368,6 @@ def main() -> None:
     rough = np.where(is_fabric, 0.68, rough)
     rough = np.where(walk_m, 0.90, rough)
     rough = np.where(is_spinner, 0.42, rough)
-    rough = np.where(band_m, 0.50, rough)
     rough = np.clip(rough + (n_med - 0.5) * 0.08 + soot_w * 0.30 - oil_w * 0.16, 0.18, 0.94)
 
     metal = np.full((H, W), 0.04, dtype=np.float32)

@@ -1,6 +1,6 @@
 # Macchi C.202 Folgore (`mc202`): inward-retracting wide-track main gear (2.90 m track, 650 x 200 mm tyres)
 # and fixed castering tailwheel (290 x 110 mm tyre, Serie III-XI production standard). Spec 0199 / ADR-0065.
-base = "f92b26cc1f983b92bce69e5bedd052f57b255abcdfd6d81034abd7b615eed3cb"
+base = "0176d7e9ffa51d15c6b7f9c3af89c3628a58c1eb296c7c0df31a3e74109409ee"
 base_size = 4526881
 close_skin = true
 
@@ -10,14 +10,14 @@ wheel_well = [0.46, 0.50, 0.48]
 wheel_well_rib = [0.54, 0.58, 0.56]
 door_inner = [0.48, 0.52, 0.50]
 
-# Strip buried donor internal wheel-well walls & internal fuselage side strictly inside wing box (above lower wing skin z = -0.450, below upper wing skin z = -0.117).
+# Strip buried donor internal wheel-well walls & internal fuselage side strictly inside wing box (above lower wing skin z = -0.450, well below sloping upper wing skin z = -0.156..-0.117).
 [[clean]]
 object = "ExteriorStatic"
-box = [0.08, 1.56, 0.20, 0.94, -0.425, -0.155]
+box = [0.08, 1.56, 0.20, 0.94, -0.425, -0.195]
 
 [[clean]]
 object = "FuselageFront"
-box = [0.08, 0.54, 0.20, 0.94, -0.460, -0.155]
+box = [0.08, 0.54, 0.20, 0.94, -0.460, -0.195]
 
 [main]
 retracts = true
