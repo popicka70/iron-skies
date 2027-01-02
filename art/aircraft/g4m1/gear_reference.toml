@@ -1,0 +1,35 @@
+aircraft = "g4m1"
+
+[main]
+retracts = true
+legs_per_side = 2
+wheels_per_side = 1
+track_m = 5.87
+tyre_diameter_m = 1.320
+tyre_width_m = 0.400
+
+[third]
+kind = "tail"
+retracts = false
+tyre_diameter_m = 0.500
+tyre_width_m = 0.170
+wheelbase_m = 9.68
+
+[confidence]
+legs_per_side = "high"
+track_m = "high"
+tyre_diameter_m = "high"
+tyre_width_m = "medium"
+"third.retracts" = "high"
+"third.tyre_diameter_m" = "high"
+"third.wheelbase_m" = "high"
+
+[[source]]
+id = "S1"
+title = "René J. Francillon, Japanese Aircraft of the Pacific War (Putnam, 1979) — Mitsubishi G4M1 Model 11 dimensions & retractable nacelle undercarriage"
+url = "https://en.wikipedia.org/wiki/Mitsubishi_G4M"
+
+[[source]]
+id = "S2"
+title = "U.S. War Dept. FM 30-30 / ONI 208-J Japanese Aircraft Identification — Betty three-view (1942-44, Public Domain)"
+url = "https://en.wikipedia.org/wiki/Mitsubishi_G4M"

@@ -103,10 +103,7 @@ def obj_bbox(o: bpy.types.Object | None) -> tuple[Vector, Vector]:
     if o is None or o.type != "MESH" or len(o.data.vertices) == 0:
         return Vector((0, 0, 0)), Vector((0, 0, 0))
     pts = [o.matrix_world @ v.co for v in o.data.vertices]
-    return (
-        Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts))),
-        Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts))),
-    )
+    return Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts))), Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
 
 
 def obj_center(o: bpy.types.Object) -> Vector:
@@ -120,16 +117,10 @@ def ensure_box_uvs(o: bpy.types.Object, scale: float = 0.5) -> None:
         me.uv_layers.new(name="UVMap")
     uv_layer = me.uv_layers.active.data
     for poly in me.polygons:
-        n = poly.normal
-        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+        ax, ay, az = abs(poly.normal.x), abs(poly.normal.y), abs(poly.normal.z)
         for li in poly.loop_indices:
             v = me.vertices[me.loops[li].vertex_index].co
-            if az >= ax and az >= ay:
-                uv_layer[li].uv = (v.x * scale, v.y * scale)
-            elif ax >= ay:
-                uv_layer[li].uv = (v.y * scale, v.z * scale)
-            else:
-                uv_layer[li].uv = (v.x * scale, v.z * scale)
+            uv_layer[li].uv = (v.x * scale, v.y * scale) if (az >= ax and az >= ay) else ((v.y * scale, v.z * scale) if ax >= ay else (v.x * scale, v.z * scale))
 
 
 def decimate(o: bpy.types.Object, ratio: float) -> None:
@@ -164,8 +155,7 @@ def orient_airframe_outward(o: bpy.types.Object) -> None:
     for seed in bm.faces:
         if seed in visited:
             continue
-        comp = []
-        stack = [seed]
+        comp, stack = [], [seed]
         visited.add(seed)
         while stack:
             f = stack.pop()
@@ -178,54 +168,30 @@ def orient_airframe_outward(o: bpy.types.Object) -> None:
         bmesh.ops.recalc_face_normals(bm, faces=comp)
         if len(comp) < 4:
             continue
-        xs = [v.co.x for f in comp for v in f.verts]
-        ys = [v.co.y for f in comp for v in f.verts]
-        zs = [v.co.z for f in comp for v in f.verts]
+        xs, ys, zs = [v.co.x for f in comp for v in f.verts], [v.co.y for f in comp for v in f.verts], [v.co.z for f in comp for v in f.verts]
         ctr = Vector((0.5 * (min(xs) + max(xs)), 0.5 * (min(ys) + max(ys)), 0.5 * (min(zs) + max(zs))))
-        score = sum((f.calc_center_median() - ctr).dot(f.normal) * f.calc_area() for f in comp)
-        if score < 0.0:
+        if sum((f.calc_center_median() - ctr).dot(f.normal) * f.calc_area() for f in comp) < 0.0:
             bmesh.ops.reverse_faces(bm, faces=comp)
     bm.to_mesh(o.data)
     bm.free()
     o.data.update()
 
 
-def bisect_plane_split(
-    src: bpy.types.Object,
-    plane_co: Vector,
-    plane_no: Vector,
-    pos_name: str,
-    neg_name: str,
-    col: bpy.types.Collection,
-    cap_pos: bool = True,
-    cap_neg: bool = True,
-) -> tuple[bpy.types.Object, bpy.types.Object]:
+def bisect_plane_split(src: bpy.types.Object, plane_co: Vector, plane_no: Vector, pos_name: str, neg_name: str,
+                       col: bpy.types.Collection, cap_pos: bool = True, cap_neg: bool = True) -> tuple[bpy.types.Object, bpy.types.Object]:
     out = []
-    for nm, clear_inner, clear_outer, do_cap in (
-        (pos_name, True, False, cap_pos),
-        (neg_name, False, True, cap_neg),
-    ):
+    for nm, clear_inner, clear_outer, do_cap in ((pos_name, True, False, cap_pos), (neg_name, False, True, cap_neg)):
         bm = bmesh.new()
         bm.from_mesh(src.data)
-        bmesh.ops.bisect_plane(
-            bm,
-            geom=list(bm.verts) + list(bm.edges) + list(bm.faces),
-            dist=1e-4,
-            plane_co=plane_co,
-            plane_no=plane_no,
-            clear_inner=clear_inner,
-            clear_outer=clear_outer,
-        )
+        bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), dist=1e-4,
+                               plane_co=plane_co, plane_no=plane_no, clear_inner=clear_inner, clear_outer=clear_outer)
         if do_cap:
-            open_edges = [
-                e for e in bm.edges
-                if e.is_boundary and all(abs((v.co - plane_co).dot(plane_no)) < 2e-3 for v in e.verts)
-            ]
+            open_edges = [e for e in bm.edges if e.is_boundary and all(abs((v.co - plane_co).dot(plane_no)) < 2e-3 for v in e.verts)]
             if open_edges:
                 try:
                     res = bmesh.ops.contextual_create(bm, geom=open_edges)
+                    want = -plane_no if clear_inner else plane_no
                     for nf in res.get("faces", []):
-                        want = -plane_no if clear_inner else plane_no
                         if nf.normal.dot(want) < 0:
                             nf.normal_flip()
                 except Exception:
@@ -241,21 +207,15 @@ def bisect_plane_split(
     return out[0], out[1]
 
 
-def extract_islands(
-    src: bpy.types.Object,
-    col: bpy.types.Collection,
-    prefix: str,
-) -> list[tuple[bpy.types.Object, int, Vector, Vector]]:
+def extract_islands(src: bpy.types.Object, col: bpy.types.Collection, prefix: str) -> list[tuple[bpy.types.Object, int, Vector, Vector]]:
     bm = bmesh.new()
     bm.from_mesh(src.data)
     bm.faces.ensure_lookup_table()
-    visited = set()
-    comps = []
+    visited, comps = set(), []
     for seed in bm.faces:
         if seed in visited:
             continue
-        comp = []
-        stack = [seed]
+        comp, stack = [], [seed]
         visited.add(seed)
         while stack:
             f = stack.pop()
@@ -267,19 +227,11 @@ def extract_islands(
                         stack.append(nf)
         comps.append(comp)
     comps.sort(key=len, reverse=True)
-
     results = []
     for idx, comp in enumerate(comps):
-        sub = bmesh.new()
-        vmap = {}
+        sub, vmap = bmesh.new(), {}
         for f in comp:
-            nvs = []
-            for v in f.verts:
-                nv = vmap.get(v.index)
-                if nv is None:
-                    nv = sub.verts.new(v.co)
-                    vmap[v.index] = nv
-                nvs.append(nv)
+            nvs = [vmap.setdefault(v.index, sub.verts.new(v.co)) for v in f.verts]
             try:
                 sub.faces.new(nvs)
             except ValueError:
@@ -300,13 +252,11 @@ def deduplicate_glass_shell(o: bpy.types.Object, ctr_ref: Vector) -> None:
     bm = bmesh.new()
     bm.from_mesh(o.data)
     bm.faces.ensure_lookup_table()
-    visited = set()
-    comps = []
+    visited, comps = set(), []
     for seed in bm.faces:
         if seed in visited:
             continue
-        comp = []
-        stack = [seed]
+        comp, stack = [], [seed]
         visited.add(seed)
         while stack:
             f = stack.pop()
@@ -318,11 +268,7 @@ def deduplicate_glass_shell(o: bpy.types.Object, ctr_ref: Vector) -> None:
                         stack.append(nf)
         comps.append(comp)
     if len(comps) >= 2:
-        to_del = []
-        for comp in comps:
-            score = sum((f.calc_center_median() - ctr_ref).dot(f.normal) * f.calc_area() for f in comp)
-            if score < 0.0:
-                to_del.extend(comp)
+        to_del = [f for comp in comps if sum((f.calc_center_median() - ctr_ref).dot(f.normal) * f.calc_area() for f in comp) < 0.0 for f in comp]
         if to_del and len(to_del) < len(bm.faces):
             bmesh.ops.delete(bm, geom=to_del, context="FACES")
             bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
@@ -1078,23 +1024,17 @@ def main() -> None:
     ext_static = join_objects([wing_main, stab_obj, nac_all], "ExteriorStatic", col_ext)
 
     for o, t in (
-        (f_front, 0), (f_center, 0), (f_rear, 0),
-        (surf_ail_l.obj, 2), (surf_ail_r.obj, 2),
-        (surf_el_l.obj, 2), (surf_el_r.obj, 2), (rudder_obj, 2),
-        (surf_flp_l.obj, 8), (surf_flp_r.obj, 8),
-        (spin_l, 3), (spin_r, 3),
-        (ws_frame, 4), (nose_frame, 4), (tail_frame, 4),
-        (dorsal_frame, 4), (waist_l_frame, 4), (waist_r_frame, 4),
-        (fin_obj, 7),
+        (f_front, 0), (f_center, 0), (f_rear, 0), (surf_ail_l.obj, 2), (surf_ail_r.obj, 2),
+        (surf_el_l.obj, 2), (surf_el_r.obj, 2), (rudder_obj, 2), (surf_flp_l.obj, 8), (surf_flp_r.obj, 8),
+        (spin_l, 3), (spin_r, 3), (ws_frame, 4), (nose_frame, 4), (tail_frame, 4),
+        (dorsal_frame, 4), (waist_l_frame, 4), (waist_r_frame, 4), (fin_obj, 7),
     ):
         set_tag_attribute(o, t)
 
     painted = [
-        f_front, f_center, f_rear, ext_static, fin_obj,
-        surf_ail_l.obj, surf_ail_r.obj, surf_flp_l.obj, surf_flp_r.obj,
-        surf_el_l.obj, surf_el_r.obj, rudder_obj,
-        spin_l, spin_r,
-        ws_frame, nose_frame, tail_frame, dorsal_frame, waist_l_frame, waist_r_frame,
+        f_front, f_center, f_rear, ext_static, fin_obj, surf_ail_l.obj, surf_ail_r.obj,
+        surf_flp_l.obj, surf_flp_r.obj, surf_el_l.obj, surf_el_r.obj, rudder_obj,
+        spin_l, spin_r, ws_frame, nose_frame, tail_frame, dorsal_frame, waist_l_frame, waist_r_frame,
     ]
 
     # Build Stage 1 gear placeholder before AO bake so wheels cast soft contact AO on nacelles
