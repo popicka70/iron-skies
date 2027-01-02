@@ -261,8 +261,8 @@ name = "Kaunas Petrašiūnai Power Station & Rail Workshops"
 kind = "works"
 source = "manual"
 # Spec 0212 industrial complex (Lithuania, power_station): Nemunas-bank thermal power station and primary Lithuanian railway repair works.
-lat = 54.88800
-lon = 23.98750
+lat = 54.88693
+lon = 23.98021
 heading_deg = 104.0
 length_m = 740.0
 width_m = 420.0

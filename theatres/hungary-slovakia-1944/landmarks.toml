@@ -81,8 +81,8 @@ name = "Apollo Oil Refinery, Bratislava"
 kind = "works"
 source = "manual"
 # Spec 0212 industrial complex (Slovakia, refinery): Danube crude oil refinery supplying ~80% of Slovakia & Axis Danube fuel; destroyed by 15th AF B-24s on 16 June 1944.
-lat = 48.14150
-lon = 17.13100
+lat = 48.14403
+lon = 17.13203
 heading_deg = 82.0
 length_m = 740.0
 width_m = 480.0

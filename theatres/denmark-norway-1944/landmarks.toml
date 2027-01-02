@@ -219,8 +219,8 @@ name = "Aalborg Portland Cement & Dock Works"
 kind = "works"
 source = "manual"
 # Spec 0212 industrial complex (Denmark, chemical_works): Limfjord rotary-kiln cement works supplying massive concrete volumes for Atlantic Wall fortifications in Jutland & Norway.
-lat = 57.05450
-lon = 9.98500
+lat = 57.05730
+lon = 9.98433
 heading_deg = 74.0
 length_m = 860.0
 width_m = 480.0

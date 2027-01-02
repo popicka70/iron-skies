@@ -289,31 +289,64 @@ public static partial class LandmarkKit
     {
         float halfU = obb.Length * 0.5f;
         float halfV = obb.Width * 0.5f;
+        // Dark weathered wet concrete & riveted hull steel for slipways and ships.
+        Color quayDark = roofDark.Lerp(platform, 0.35f);
+        Color hullSteel = glazing.Lerp(roofDark, 0.55f);
 
-        // Building slipways & drydock quays along the lower-V waterfront edge.
+        // Building slipways & drydock piers anchored deep below waterline (-V flank).
         b.Begin("slipways");
-        int ways = Math.Clamp((int)(obb.Length / 110.0f), 2, 6);
-        float wPitch = (obb.Length * 0.78f) / ways;
-        float quayHalfU = Math.Clamp(wPitch * 0.16f, 6.0f, 16.0f);
-        float quayHalfV = Math.Clamp(halfV * 0.42f, 34.0f, 105.0f);
+        int ways = Math.Clamp((int)(obb.Length / 115.0f), 2, 5);
+        float wPitch = (obb.Length * 0.76f) / ways;
+        float quayHalfU = Math.Clamp(wPitch * 0.14f, 5.5f, 13.0f);
+        float quayHalfV = Math.Clamp(halfV * 0.34f, 28.0f, 82.0f);
         for (int i = 0; i <= ways; i++)
         {
-            float uOff = -obb.Length * 0.39f + wPitch * i;
-            Vector2 qc = obb.Centre + obb.U * uOff - obb.V * (halfV * 0.38f);
+            float uOff = -obb.Length * 0.38f + wPitch * i;
+            Vector2 qc = obb.Centre + obb.U * uOff - obb.V * (halfV * 0.28f);
             Vector2[] ring = BoxRing(qc, obb.U, obb.V, quayHalfU, quayHalfV);
             (float gMin, float gMax) = SampleGround(ring, qc, ground);
-            b.Body(ring, gMin - ElementFooting, gMax + 3.2f, gMax + 3.6f, platform, cap: true);
+            float quayTop = Math.Max(gMax + 2.2f, 3.2f);
+            b.Body(ring, Math.Min(gMin, 0.0f) - 14.0f, quayTop, quayTop + 0.4f, quayDark, cap: true);
         }
 
-        // Signature towering hammerhead / portal gantry cranes flanking every slipway!
+        // Steel ship hulls under construction + overhead slipway gantry frames between piers.
         b.Begin("cranes");
-        int cranes = Math.Clamp(ways + 1, 3, 8);
-        for (int i = 0; i < cranes; i++)
+        for (int i = 0; i < ways; i++)
         {
-            float uOff = -obb.Length * 0.38f + (obb.Length * 0.76f) * i / Math.Max(cranes - 1.0f, 1.0f);
-            float vSign = (i & 1) == 0 ? -0.22f : -0.52f;
-            Vector2 cc = obb.Centre + obb.U * uOff + obb.V * (halfV * vSign);
-            GantryCrane(b, cc, obb.U, obb.V, 36.0f + (i % 3) * 4.0f, 28.0f, coarse, ground, steel, glazing);
+            float uMid = -obb.Length * 0.38f + wPitch * (i + 0.5f);
+            Vector2 sc = obb.Centre + obb.U * uMid - obb.V * (halfV * 0.28f);
+            float lg = Math.Max(ground(sc.X, sc.Y), 0.5f);
+            // Riveted steel ship hull cradle resting on the slipway ramp.
+            float hullHalfU = Math.Clamp(wPitch * 0.18f, 6.0f, 13.0f);
+            float hullHalfV = quayHalfV * 0.78f;
+            Vector2[] hullRing = BoxRing(sc, obb.U, obb.V, hullHalfU, hullHalfV);
+            b.Body(hullRing, lg - 10.0f, lg + 9.5f, lg + 10.2f, hullSteel, cap: true);
+            if (!coarse)
+            {
+                // Narrow superstructure / keel block along the hull spine.
+                Vector2[] deckRing = BoxRing(sc + obb.V * (hullHalfV * 0.15f), obb.U, obb.V,
+                    hullHalfU * 0.52f, hullHalfV * 0.36f);
+                b.Body(deckRing, lg + 9.5f, lg + 14.0f, lg + 14.4f, brick, cap: true);
+                // Twin dark steel overhead portal gantry trusses spanning the slipway!
+                for (int g = -1; g <= 1; g += 2)
+                {
+                    Vector2 gc = sc + obb.V * (g * hullHalfV * 0.48f);
+                    float gx = Math.Max(ground(gc.X, gc.Y), 0.5f);
+                    Vector2 left = gc - obb.U * (wPitch * 0.46f);
+                    Vector2 right = gc + obb.U * (wPitch * 0.46f);
+                    b.TaperedBox(left, obb.U, obb.V, 1.8f, gx - 6.0f, left, 1.2f, gx + 32.0f, glazing);
+                    b.TaperedBox(right, obb.U, obb.V, 1.8f, gx - 6.0f, right, 1.2f, gx + 32.0f, glazing);
+                    b.Beam(left, right, gx + 31.0f, gx + 31.0f, 2.2f, 2.4f, glazing);
+                }
+            }
+        }
+
+        // Slender dark-steel hammerhead cranes on alternating quay piers.
+        for (int i = 0; i <= ways; i += 2)
+        {
+            float uOff = -obb.Length * 0.38f + wPitch * i;
+            Vector2 cc = obb.Centre + obb.U * uOff - obb.V * (halfV * 0.24f);
+            GantryCrane(b, cc, obb.U, obb.V, 38.0f + (i % 3) * 4.0f, 28.0f, coarse, ground, glazing, roofDark);
         }
 
         // Long plater, boiler & fitting-out halls behind the slipways (+V).
@@ -483,39 +516,50 @@ public static partial class LandmarkKit
         float halfU = obb.Length * 0.5f;
         float halfV = obb.Width * 0.5f;
 
-        // Monumental concrete turbine hall spanning the site.
+        // Monumental hydro turbine house seated relative to centre grade (never stretched to cliff crest!).
         b.Begin("powerhouse");
-        float pHalfU = Math.Clamp(halfU * 0.84f, 30.0f, 220.0f);
-        float pHalfV = Math.Clamp(halfV * 0.36f, 14.0f, 36.0f);
+        float pHalfU = Math.Clamp(halfU * 0.62f, 24.0f, 62.0f);
+        float pHalfV = Math.Clamp(halfV * 0.20f, 10.0f, 18.0f);
         Vector2[] ring = BoxRing(obb.Centre, obb.U, obb.V, pHalfU, pHalfV);
-        (float gMin, float gMax) = SampleGround(ring, obb.Centre, ground);
-        float eave = gMax + Math.Clamp(nominalHeight, 16.0f, 34.0f);
+        float gMid = ground(obb.Centre.X, obb.Centre.Y);
+        float eave = gMid + Math.Clamp(nominalHeight, 14.0f, 24.0f);
+        float baseY = gMid - 22.0f;
         if (coarse)
         {
-            b.Body(ring, gMin - ElementFooting, eave, eave + 0.5f, platform, cap: false);
+            b.Body(ring, baseY, eave, eave + 0.5f, platform, cap: false);
         }
         else
         {
             IndustrialShell(b, obb.Centre, obb.U, obb.V, pHalfU, pHalfV,
-                gMin - ElementFooting, eave, brickWindows, platform, brickPilaster);
+                baseY, eave, brickWindows, platform, brickPilaster);
         }
         b.Cap(ring, eave, eave - 0.1f, roofDark);
 
-        // Parallel inclined steel penstocks descending from the uphill flank (-V or +V).
-        float gPos = ground((obb.Centre + obb.V * (halfV * 0.9f)).X, (obb.Centre + obb.V * (halfV * 0.9f)).Y);
-        float gNeg = ground((obb.Centre - obb.V * (halfV * 0.9f)).X, (obb.Centre - obb.V * (halfV * 0.9f)).Y);
-        Vector2 uphill = gPos >= gNeg ? obb.V : -obb.V;
+        // Automatically detect the steepest uphill flank across +/-V (or +/-U) so penstocks
+        // always descend down the real mountain slope into the turbine house.
+        float gPosV = ground((obb.Centre + obb.V * (halfV * 1.1f)).X, (obb.Centre + obb.V * (halfV * 1.1f)).Y);
+        float gNegV = ground((obb.Centre - obb.V * (halfV * 1.1f)).X, (obb.Centre - obb.V * (halfV * 1.1f)).Y);
+        Vector2 uphill = gPosV >= gNegV ? obb.V : -obb.V;
         b.Begin("penstocks");
-        int pipes = Math.Clamp((int)(pHalfU * 2.0f / 22.0f), 4, 10);
+        int pipes = Math.Clamp((int)(pHalfU * 2.0f / 11.0f), 6, 11);
+        float slopeRun = Math.Max(halfV * 1.65f, 140.0f);
         for (int i = 0; i < pipes; i++)
         {
-            float uOff = pipes > 1 ? (-0.75f + 1.5f * i / (pipes - 1.0f)) * pHalfU : 0.0f;
-            Vector2 low = obb.Centre + obb.U * uOff + uphill * (pHalfV * 0.9f);
-            Vector2 high = obb.Centre + obb.U * uOff + uphill * (halfV * 1.15f);
-            float zLow = ground(low.X, low.Y) + 4.0f;
-            float zHigh = Math.Max(ground(high.X, high.Y) + 2.5f, zLow + 14.0f);
-            b.Beam(low, high, zLow, zHigh, 2.4f, 2.4f, steel);
+            float uOff = pipes > 1 ? (-0.78f + 1.56f * i / (pipes - 1.0f)) * pHalfU : 0.0f;
+            Vector2 low = obb.Centre + obb.U * uOff + uphill * (pHalfV * 0.85f);
+            Vector2 mid = obb.Centre + obb.U * uOff + uphill * (slopeRun * 0.52f);
+            Vector2 high = obb.Centre + obb.U * uOff + uphill * slopeRun;
+            float zLow = gMid + 5.0f;
+            float zMid = Math.Max(ground(mid.X, mid.Y) + 2.2f, zLow + 18.0f);
+            float zHigh = Math.Max(ground(high.X, high.Y) + 2.2f, zMid + 22.0f);
+            b.Beam(low, mid, zLow, zMid, 2.2f, 2.2f, glazing);
+            b.Beam(mid, high, zMid, zHigh, 2.2f, 2.2f, glazing);
         }
+        // Uphill valve house anchoring the penstock crest.
+        Vector2 vh = obb.Centre + uphill * (slopeRun + 8.0f);
+        float vhg = ground(vh.X, vh.Y);
+        Vector2[] vRing = BoxRing(vh, obb.U, obb.V, pHalfU * 0.85f, 8.0f);
+        b.Body(vRing, vhg - 12.0f, vhg + 9.0f, vhg + 9.4f, platform, cap: true);
 
         // Outdoor transformer switchyard portals on the opposite flank.
         if (!coarse)
@@ -652,15 +696,15 @@ public static partial class LandmarkKit
         Builder b, Vector2 centre, Vector2 u, Vector2 v, float height, float jibLength,
         bool coarse, GroundHeight ground, Color steel, Color dark)
     {
-        float lg = ground(centre.X, centre.Y);
-        b.TaperedBox(centre, u, v, 4.2f, lg - ElementFooting, centre, 2.2f, lg + height, steel);
+        float lg = Math.Max(ground(centre.X, centre.Y), 0.5f);
+        b.TaperedBox(centre, u, v, 2.6f, lg - 10.0f, centre, 1.4f, lg + height, steel);
         Vector2 tipA = centre - v * (jibLength * 0.65f);
         Vector2 tipB = centre + v * (jibLength * 0.35f);
-        b.Beam(tipA, tipB, lg + height, lg + height, 3.2f, 2.6f, dark);
+        b.Beam(tipA, tipB, lg + height, lg + height, 2.0f, 1.8f, dark);
         if (!coarse)
         {
-            b.TaperedBox(centre + v * (jibLength * 0.30f), u, v, 3.4f, lg + height - 2.6f,
-                centre + v * (jibLength * 0.30f), 3.4f, lg + height + 1.4f, dark);
+            b.TaperedBox(centre + v * (jibLength * 0.30f), u, v, 2.6f, lg + height - 2.2f,
+                centre + v * (jibLength * 0.30f), 2.6f, lg + height + 1.2f, dark);
         }
     }
 

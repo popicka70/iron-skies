@@ -480,8 +480,8 @@ name = "Antwerp Petroleum Zuid Refineries & Oil Docks"
 kind = "works"
 source = "manual"
 # Spec 0212 industrial complex (Belgium, refinery): Major Scheldt oil-storage and refining terminal south of Antwerp port; vital Western Front petroleum hub.
-lat = 51.19650
-lon = 4.37150
+lat = 51.19445
+lon = 4.37547
 heading_deg = 24.0
 length_m = 1060.0
 width_m = 580.0
@@ -497,8 +497,8 @@ name = "John Cockerill Iron & Steel Works, Seraing (Liège)"
 kind = "works"
 source = "manual"
 # Spec 0212 industrial complex (Belgium, steelworks): Historic Meuse valley blast-furnace, coke-oven, and locomotive complex southwest of Liège.
-lat = 50.61300
-lon = 5.50250
+lat = 50.61608
+lon = 5.49739
 heading_deg = 48.0
 length_m = 1180.0
 width_m = 560.0

@@ -105,8 +105,8 @@ name = "Piraeus–Drapetsona Oil Refineries & Chemical Docks"
 kind = "works"
 source = "manual"
 # Spec 0212 industrial complex (Greece, refinery): Industrial dockside oil terminals, fertilizer works, and fuel stores guarding Piraeus harbour; heavily bombed 1941-44.
-lat = 37.94350
-lon = 23.62150
+lat = 37.94561
+lon = 23.62009
 heading_deg = 112.0
 length_m = 880.0
 width_m = 460.0

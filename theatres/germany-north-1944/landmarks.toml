@@ -98,8 +98,8 @@ name = "Hamburg–Harburg Oil Refineries (Rhenania-Ossag / Ebano)"
 kind = "works"
 source = "manual"
 # Spec 0212 industrial complex (Germany, refinery): Elbe crude-oil and aviation-lubricant refinery cluster (Shell Rhenania-Ossag, Ebano, Eurotank); bombed intensively 1944.
-lat = 53.47900
-lon = 9.96300
+lat = 53.47757
+lon = 9.95952
 heading_deg = 108.0
 length_m = 1120.0
 width_m = 640.0
