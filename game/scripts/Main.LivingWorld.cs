@@ -114,7 +114,7 @@ public partial class Main : Node3D
 
         _livingWorldBuilt = true;
         _noAaaFlag = HasUserFlag("--no-aaa");
-        if (IsLegacyAutomatedTestHarness())
+        if (_universalGlobe || IsLegacyAutomatedTestHarness())
         {
             _livingWorldEnabled = false;
             return;

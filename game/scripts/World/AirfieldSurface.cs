@@ -23,10 +23,10 @@ public sealed class AirfieldSurface : IGroundSurface, ISurfaceMaterialQuery, IGr
     private readonly IGroundSurface _terrain;
     private volatile GradedAirfieldGround _graded;
 
-    public AirfieldSurface(IGroundSurface terrain, AirfieldPlacementSpec[]? airfields = null)
+    public AirfieldSurface(IGroundSurface terrain, AirfieldPlacementSpec[]? airfields = null, bool allowEmpty = false)
     {
         _terrain = terrain;
-        _graded = BuildGraded(terrain, airfields);
+        _graded = BuildGraded(terrain, airfields, allowEmpty);
     }
 
     /// <summary>
@@ -34,13 +34,13 @@ public sealed class AirfieldSurface : IGroundSurface, ISurfaceMaterialQuery, IGr
     /// or session mission-date sync) so every system holding this <see cref="AirfieldSurface"/> sees
     /// the newly active graded runways without stale startup captures.
     /// </summary>
-    public void ReplaceAirfields(AirfieldPlacementSpec[]? airfields) =>
-        _graded = BuildGraded(_terrain, airfields);
+    public void ReplaceAirfields(AirfieldPlacementSpec[]? airfields, bool allowEmpty = false) =>
+        _graded = BuildGraded(_terrain, airfields, allowEmpty);
 
-    private static GradedAirfieldGround BuildGraded(IGroundSurface terrain, AirfieldPlacementSpec[]? airfields) =>
+    private static GradedAirfieldGround BuildGraded(IGroundSurface terrain, AirfieldPlacementSpec[]? airfields, bool allowEmpty) =>
         new(
             terrain,
-            airfields is { Length: > 0 } ? airfields : DefaultOnly,
+            airfields is { Length: > 0 } ? airfields : (allowEmpty ? System.Array.Empty<AirfieldPlacementSpec>() : DefaultOnly),
             Airfield.GroundOffset,
             AirfieldCatalog.ShoulderMeters,
             enableSurfaceMaterials: true,

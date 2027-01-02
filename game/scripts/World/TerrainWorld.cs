@@ -399,7 +399,7 @@ public sealed partial class TerrainWorld : Node3D
         _farTerrain?.Shutdown();
         _farTerrain = null;
         if (GeographicTerrain is { } geographic)
-            GD.Print($"[geodetic] final: {geographic.Residency}; {_geodeticImagery?.Residency}");
+            GD.Print($"[geodetic] final: {geographic.Residency}; {_universalImagery?.Residency ?? _geodeticImagery?.Residency}");
         if (GeographicCollision is { } collision)
             GD.Print($"[geodetic] collision: {collision.Residency}");
         DisposeInsets(disposePack: true);

@@ -34,6 +34,7 @@ internal sealed class UniversalGlobeTerrainSource : ITerrainSource
     }
 
     public TerrainMeta Meta { get; }
+    internal GeodeticTerrain UnderlyingTerrain => _terrain;
     public double HalfExtent => GlobeTangentAnchor.WindowHalfExtentMeters;
     public int Width => 1024;
     public int Height => 1024;
@@ -112,7 +113,7 @@ public sealed partial class TerrainWorld : Node3D
             latRad * GlobeTangentAnchor.RadToDeg,
             lonRad * GlobeTangentAnchor.RadToDeg,
             density);
-        return h <= -0.5 ? -10.0 : h;
+        return GeodeticBoundaryFeather.SinkOceanSurfaceForMesh(h);
     }
 
     private double UniversalFarRingHeightAt(double x, double y, int ringIndex)
@@ -226,9 +227,9 @@ public sealed partial class TerrainWorld : Node3D
 
     /// <summary>
     /// Projection-free geodetic imagery streamer for <see cref="GlobeCoordinateMode.UniversalTangent"/>.
-    /// Addresses sparse multi-pack PNG pages directly by wrapped <c>(west, south)</c> integer degrees
-    /// and unwraps shader rects relative to <see cref="GlobeRender.AnchorLongitudeDeg"/> so imagery
-    /// stays continuous across ±180° without calling UTM projection.
+    /// Addresses sparse multi-pack PNG pages (<c>rgb225</c>, <c>rgb900</c>) and 0.5° detail ortho
+    /// pages (<c>rgb3600</c>) directly by wrapped geographic indices and unwraps shader rects
+    /// relative to <see cref="GlobeRender.AnchorLongitudeDeg"/> without calling UTM projection.
     /// </summary>
     private sealed class UniversalGlobeImagery(
         GeodeticTerrain terrain,
@@ -236,19 +237,35 @@ public sealed partial class TerrainWorld : Node3D
         ShaderMaterial material,
         ShaderMaterial? lowlandMaterial) : IDisposable
     {
-        private sealed record Layer(Texture2D Texture, int WestInt, int NorthInt, int WidthDeg, int HeightDeg, int PageCount);
+        private sealed record Layer(Texture2D Texture, int WestInt, int NorthInt, int WidthDeg, int HeightDeg, int PageCount, long Bytes);
+        private sealed record DetailLayer(GeodeticDetailGrid.Corner Corner, Texture2D? Texture, int Mask, int PageCount, long Bytes);
 
         private readonly CancellationTokenSource _stop = new();
         private Key? _focus;
         private Key? _applied;
         private Key? _requested;
-        private Task<(Key Center, Layer? Wide, Layer? Near)?>? _pending;
+        private GeodeticDetailGrid.Corner? _detailFocus;
+        private GeodeticDetailGrid.Corner? _detailApplied;
+        private GeodeticDetailGrid.Corner? _detailRequested;
+        private Task<(Key Center, Layer? Wide, Layer? Near, DetailLayer? Detail)?>? _pending;
+        private Task<DetailLayer?>? _detailPending;
         private Texture2D? _wideTexture;
         private Texture2D? _nearTexture;
+        private Texture2D? _detailTexture;
         private Layer? _wideLayer;
         private Layer? _nearLayer;
+        private GeodeticDetailGrid.Corner? _detailCorner;
+        private int _widePages;
+        private int _nearPages;
+        private int _detailPages;
+        private long _wideBytes;
+        private long _nearBytes;
+        private long _detailBytes;
 
-        internal bool HasPending => _pending is not null;
+        internal bool HasPending => _pending is not null || _detailPending is not null;
+
+        internal string Residency => FormattableString.Invariant(
+            $"ortho pages near/wide/detail={_nearPages}/{_widePages}/{_detailPages} mipMiB={(_wideBytes + _nearBytes + _detailBytes) / 1048576d:F2}");
 
         internal void SetFocus(double x, double y, bool immediate)
         {
@@ -262,13 +279,28 @@ public sealed partial class TerrainWorld : Node3D
             var key = new Key(
                 GeodeticTerrain.WrapLonDeg((int)Math.Floor(lonDeg)),
                 Math.Clamp((int)Math.Floor(latDeg), -90, 89));
+            GeodeticDetailGrid.Corner detailCorner = GeodeticDetailGrid.NearestCorner(lonDeg, latDeg);
             _focus = key;
-            if (immediate && key != _applied)
+            _detailFocus = detailCorner;
+            if (!immediate)
             {
-                var loaded = Load(key);
+                return;
+            }
+
+            if (key != _applied)
+            {
+                var loaded = Load(key, detailCorner);
                 if (loaded is { } atlas)
                 {
-                    Apply(atlas.Center, atlas.Wide, atlas.Near);
+                    Apply(atlas.Center, atlas.Wide, atlas.Near, atlas.Detail);
+                }
+            }
+            else if (detailCorner != _detailApplied)
+            {
+                DetailLayer? detail = LoadDetail(detailCorner);
+                if (detail is not null)
+                {
+                    ApplyDetail(detail, log: true);
                 }
             }
         }
@@ -284,6 +316,10 @@ public sealed partial class TerrainWorld : Node3D
             {
                 SetShaderParam("geo_near_rect", ComputeRect(near, anchorLon));
             }
+            if (_detailCorner is { } detailCorner && _detailTexture is not null)
+            {
+                SetShaderParam("geo_detail_rect", ComputeDetailRect(detailCorner, anchorLon));
+            }
         }
 
         internal void Update()
@@ -297,12 +333,13 @@ public sealed partial class TerrainWorld : Node3D
                     var result = done.GetAwaiter().GetResult();
                     if (result is { } atlas && (atlas.Center == _focus || _applied is null))
                     {
-                        Apply(atlas.Center, atlas.Wide, atlas.Near);
+                        Apply(atlas.Center, atlas.Wide, atlas.Near, atlas.Detail);
                     }
                     else
                     {
                         result?.Wide?.Texture.Dispose();
                         result?.Near?.Texture.Dispose();
+                        result?.Detail?.Texture?.Dispose();
                     }
                 }
                 catch (Exception error)
@@ -311,17 +348,56 @@ public sealed partial class TerrainWorld : Node3D
                 }
             }
 
+            if (_detailPending?.IsCompleted == true)
+            {
+                var doneDetail = _detailPending;
+                _detailPending = null;
+                try
+                {
+                    DetailLayer? detail = doneDetail.GetAwaiter().GetResult();
+                    if (detail is not null)
+                    {
+                        if (detail.Corner == _detailFocus || _detailApplied is null)
+                        {
+                            ApplyDetail(detail, log: true);
+                        }
+                        else
+                        {
+                            detail.Texture?.Dispose();
+                        }
+                    }
+                }
+                catch (Exception error)
+                {
+                    GD.PushWarning($"[universal-globe] detail imagery update failed: {error.Message}");
+                }
+            }
+
             if (_pending is null && _focus is { } focus && focus != _applied && focus != _requested)
             {
                 _requested = focus;
-                _pending = StartLoad(focus);
+                GeodeticDetailGrid.Corner? detail = _detailFocus;
+                _detailRequested = detail;
+                _pending = StartLoad(focus, detail);
+            }
+            else if (_pending is null && _detailPending is null
+                && _detailFocus is { } detailCorner
+                && detailCorner != _detailApplied && detailCorner != _detailRequested)
+            {
+                _detailRequested = detailCorner;
+                _detailPending = StartDetailLoad(detailCorner);
             }
         }
 
-        private Task<(Key Center, Layer? Wide, Layer? Near)?> StartLoad(Key center) =>
-            Task.Run(() => Load(center));
+        private Task<(Key Center, Layer? Wide, Layer? Near, DetailLayer? Detail)?> StartLoad(
+            Key center, GeodeticDetailGrid.Corner? detailCorner) =>
+            Task.Run(() => Load(center, detailCorner));
 
-        private (Key Center, Layer? Wide, Layer? Near)? Load(Key center)
+        private Task<DetailLayer?> StartDetailLoad(GeodeticDetailGrid.Corner corner) =>
+            Task.Run(() => LoadDetail(corner));
+
+        private (Key Center, Layer? Wide, Layer? Near, DetailLayer? Detail)? Load(
+            Key center, GeodeticDetailGrid.Corner? detailCorner)
         {
             if (_stop.IsCancellationRequested)
             {
@@ -330,7 +406,107 @@ public sealed partial class TerrainWorld : Node3D
 
             Layer? wide = LoadLayer(center, pixels: 225, halfX: 8, halfY: 4);
             Layer? near = LoadLayer(center, pixels: 900, halfX: 1, halfY: 1);
-            return (center, wide, near);
+            DetailLayer? detail = detailCorner is { } corner ? LoadDetail(corner) : null;
+            return (center, wide, near, detail);
+        }
+
+        private DetailLayer? LoadDetail(GeodeticDetailGrid.Corner corner)
+        {
+            if (_stop.IsCancellationRequested)
+            {
+                return null;
+            }
+
+            int side = GeodeticDetailGrid.WindowSide;
+            var pages = new Image?[side * side];
+            Image? atlas = null;
+            try
+            {
+                Parallel.For(0, side * side, idx =>
+                {
+                    if (_stop.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    int col = idx % side;
+                    int row = idx / side;
+                    GeodeticDetailGrid.Cell cell = GeodeticDetailGrid.WindowCell(corner, col, row);
+                    string? path = terrain.ResolveDetailPath(cell);
+                    if (path is null)
+                    {
+                        return;
+                    }
+
+                    byte[] bytes = ReadFileBytes(path);
+                    if (bytes.Length == 0)
+                    {
+                        return;
+                    }
+
+                    var page = new Image();
+                    if (page.LoadJpgFromBuffer(bytes) != Error.Ok
+                        || page.GetWidth() != GeodeticDetailGrid.PagePixels
+                        || page.GetHeight() != GeodeticDetailGrid.PagePixels)
+                    {
+                        page.Dispose();
+                        GD.PushWarning($"[universal-globe] ignoring invalid detail ortho page: {path}");
+                        return;
+                    }
+
+                    if (page.GetFormat() != Image.Format.Rgba8)
+                    {
+                        page.Convert(Image.Format.Rgba8);
+                    }
+
+                    pages[idx] = page;
+                });
+
+                if (_stop.IsCancellationRequested)
+                {
+                    return null;
+                }
+
+                int mask = 0;
+                int count = 0;
+                var srcRect = new Rect2I(0, 0, GeodeticDetailGrid.PagePixels, GeodeticDetailGrid.PagePixels);
+                for (int row = 0; row < side; row++)
+                {
+                    for (int col = 0; col < side; col++)
+                    {
+                        if (pages[row * side + col] is not { } page)
+                        {
+                            continue;
+                        }
+
+                        atlas ??= Image.CreateEmpty(
+                            GeodeticDetailGrid.AtlasPixels, GeodeticDetailGrid.AtlasPixels,
+                            false, Image.Format.Rgba8);
+                        atlas.BlitRect(page, srcRect, new Vector2I(
+                            col * GeodeticDetailGrid.PagePixels, row * GeodeticDetailGrid.PagePixels));
+                        mask |= GeodeticDetailGrid.CellBit(col, row);
+                        count++;
+                    }
+                }
+
+                if (atlas is null || mask == 0)
+                {
+                    return new DetailLayer(corner, null, 0, 0, 0L);
+                }
+
+                long bytesEst = (long)atlas.GetWidth() * atlas.GetHeight() * 16 / 3;
+                Texture2D texture = SlicedTexture.Create(atlas, _stop.Token);
+                return new DetailLayer(corner, texture, mask, count, bytesEst);
+            }
+            finally
+            {
+                foreach (Image? page in pages)
+                {
+                    page?.Dispose();
+                }
+
+                atlas?.Dispose();
+            }
         }
 
         private Layer? LoadLayer(Key center, int pixels, int halfX, int halfY)
@@ -372,12 +548,7 @@ public sealed partial class TerrainWorld : Node3D
                     }
 
                     string path = $"{dir}/rgb{pixels}/{key.West}_{key.South}.bin";
-                    if (!FileAccess.FileExists(path))
-                    {
-                        return;
-                    }
-
-                    byte[] bytes = FileAccess.GetFileAsBytes(path);
+                    byte[] bytes = ReadFileBytes(path);
                     if (bytes.Length == 0)
                     {
                         return;
@@ -392,8 +563,18 @@ public sealed partial class TerrainWorld : Node3D
                         return;
                     }
 
+                    if (page.GetFormat() != Image.Format.Rgba8)
+                    {
+                        page.Convert(Image.Format.Rgba8);
+                    }
+
                     pages[idx] = page;
                 });
+
+                if (_stop.IsCancellationRequested)
+                {
+                    return null;
+                }
 
                 int count = 0;
                 var srcRect = new Rect2I(0, 0, pixels, pixels);
@@ -417,8 +598,9 @@ public sealed partial class TerrainWorld : Node3D
                     return null;
                 }
 
+                long bytesEst = (long)atlas.GetWidth() * atlas.GetHeight() * 16 / 3;
                 Texture2D texture = SlicedTexture.Create(atlas, _stop.Token);
-                return new Layer(texture, west, north, width, height, count);
+                return new Layer(texture, west, north, width, height, count, bytesEst);
             }
             finally
             {
@@ -431,6 +613,20 @@ public sealed partial class TerrainWorld : Node3D
             }
         }
 
+        private static byte[] ReadFileBytes(string path)
+        {
+            string global = ProjectSettings.GlobalizePath(path);
+            if (!string.IsNullOrEmpty(global)
+                && !global.StartsWith("res://", StringComparison.Ordinal)
+                && !global.StartsWith("user://", StringComparison.Ordinal)
+                && System.IO.File.Exists(global))
+            {
+                return System.IO.File.ReadAllBytes(global);
+            }
+
+            return FileAccess.FileExists(path) ? FileAccess.GetFileAsBytes(path) : Array.Empty<byte>();
+        }
+
         private static Vector4 ComputeRect(Layer layer, double anchorLonDeg)
         {
             double centerLon = layer.WestInt + layer.WidthDeg * 0.5;
@@ -439,7 +635,14 @@ public sealed partial class TerrainWorld : Node3D
             return new Vector4(unwrappedWest, -layer.NorthInt, layer.WidthDeg, layer.HeightDeg);
         }
 
-        private void Apply(Key center, Layer? wide, Layer? near)
+        private static Vector4 ComputeDetailRect(GeodeticDetailGrid.Corner corner, double anchorLonDeg)
+        {
+            (float west, float negNorth, float width, float height) =
+                GeodeticDetailGrid.WindowShaderRect(corner, anchorLonDeg);
+            return new Vector4(west, negNorth, width, height);
+        }
+
+        private void Apply(Key center, Layer? wide, Layer? near, DetailLayer? detail)
         {
             double anchorLon = globe.AnchorLongitudeDeg;
             _applied = center;
@@ -448,8 +651,20 @@ public sealed partial class TerrainWorld : Node3D
                 Texture2D? old = _wideTexture;
                 _wideTexture = wide.Texture;
                 _wideLayer = wide;
+                _widePages = wide.PageCount;
+                _wideBytes = wide.Bytes;
                 SetShaderParam("geo_wide_tex", _wideTexture);
                 SetShaderParam("geo_wide_rect", ComputeRect(wide, anchorLon));
+                old?.Dispose();
+            }
+            else
+            {
+                Texture2D? old = _wideTexture;
+                _wideTexture = null;
+                _wideLayer = null;
+                _widePages = 0;
+                _wideBytes = 0;
+                SetShaderParam("geo_wide_tex", default);
                 old?.Dispose();
             }
 
@@ -458,9 +673,65 @@ public sealed partial class TerrainWorld : Node3D
                 Texture2D? old = _nearTexture;
                 _nearTexture = near.Texture;
                 _nearLayer = near;
+                _nearPages = near.PageCount;
+                _nearBytes = near.Bytes;
                 SetShaderParam("geo_near_tex", _nearTexture);
                 SetShaderParam("geo_near_rect", ComputeRect(near, anchorLon));
                 old?.Dispose();
+            }
+            else
+            {
+                Texture2D? old = _nearTexture;
+                _nearTexture = null;
+                _nearLayer = null;
+                _nearPages = 0;
+                _nearBytes = 0;
+                SetShaderParam("geo_near_tex", default);
+                old?.Dispose();
+            }
+
+            if (detail is not null)
+            {
+                ApplyDetail(detail, log: false);
+            }
+
+            GD.Print($"[geodetic] {center.West},{center.South} {Residency}; {terrain.Residency}");
+        }
+
+        private void ApplyDetail(DetailLayer detail, bool log)
+        {
+            _detailApplied = detail.Corner;
+            _detailPages = detail.PageCount;
+            if (detail.Texture is null || detail.Mask == 0)
+            {
+                Texture2D? oldDetail = _detailTexture;
+                _detailTexture = null;
+                _detailCorner = null;
+                _detailBytes = 0;
+                SetShaderParam("geo_detail_tex", default);
+                SetShaderParam("geo_detail_enabled", false);
+                SetShaderParam("geo_detail_mask", 0);
+                oldDetail?.Dispose();
+                if (log)
+                {
+                    GD.Print($"[geodetic] detail off at {detail.Corner.EastHalfDeg * 0.5:0.0},{detail.Corner.NorthHalfDeg * 0.5:0.0}");
+                }
+
+                return;
+            }
+
+            Texture2D? old = _detailTexture;
+            _detailTexture = detail.Texture;
+            _detailCorner = detail.Corner;
+            _detailBytes = detail.Bytes;
+            SetShaderParam("geo_detail_tex", _detailTexture);
+            SetShaderParam("geo_detail_rect", ComputeDetailRect(detail.Corner, globe.AnchorLongitudeDeg));
+            SetShaderParam("geo_detail_mask", detail.Mask);
+            SetShaderParam("geo_detail_enabled", true);
+            old?.Dispose();
+            if (log)
+            {
+                GD.Print($"[geodetic] detail {detail.Corner.EastHalfDeg * 0.5:0.0},{detail.Corner.NorthHalfDeg * 0.5:0.0} {Residency}");
             }
         }
 
@@ -488,6 +759,9 @@ public sealed partial class TerrainWorld : Node3D
                 var leftover = _pending?.GetAwaiter().GetResult();
                 leftover?.Wide?.Texture.Dispose();
                 leftover?.Near?.Texture.Dispose();
+                leftover?.Detail?.Texture?.Dispose();
+                var leftoverDetail = _detailPending?.GetAwaiter().GetResult();
+                leftoverDetail?.Texture?.Dispose();
             }
             catch
             {
@@ -498,12 +772,18 @@ public sealed partial class TerrainWorld : Node3D
                 _stop.Dispose();
                 SetShaderParam("geo_wide_tex", default);
                 SetShaderParam("geo_near_tex", default);
+                SetShaderParam("geo_detail_tex", default);
+                SetShaderParam("geo_detail_enabled", false);
+                SetShaderParam("geo_detail_mask", 0);
                 _wideTexture?.Dispose();
                 _nearTexture?.Dispose();
+                _detailTexture?.Dispose();
                 _wideTexture = null;
                 _nearTexture = null;
+                _detailTexture = null;
                 _wideLayer = null;
                 _nearLayer = null;
+                _detailCorner = null;
             }
         }
     }

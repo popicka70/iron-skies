@@ -28,6 +28,7 @@ internal sealed class NavigationChartTerrainBaker : IDisposable
     private readonly object _sync = new();
     private ITerrainSource? _uncarvedTerrain;
     private GeodeticTerrain? _geoTerrain;
+    private bool _isUniversalGlobe;
     private WaterMask? _waterMask;
     private StructureStreamer? _structures;
     private string _terrainDirectory = string.Empty;
@@ -104,11 +105,14 @@ internal sealed class NavigationChartTerrainBaker : IDisposable
         RoadNetworkGraph? roadGraph = null,
         StructureStreamer? structures = null)
     {
+        bool isUniversal = terrainSource is UniversalGlobeTerrainSource
+            || (terrainDirectory?.Contains(TheatreCatalog.EarthGlobeId, StringComparison.OrdinalIgnoreCase) ?? false);
         ITerrainSource? uncarved = UnwrapUncarved(terrainSource);
         lock (_sync)
         {
             _uncarvedTerrain = uncarved;
             _geoTerrain = uncarved as GeodeticTerrain;
+            _isUniversalGlobe = isUniversal;
             _waterMask = waterMask;
             _structures = structures;
             _terrainDirectory = terrainDirectory ?? string.Empty;
@@ -117,6 +121,10 @@ internal sealed class NavigationChartTerrainBaker : IDisposable
             _externalRoadGraph = roadGraph;
             _hasRequested = false;
             _hasCorridorCenter = false;
+            _masksLoaded = false;
+            _landcoverRgba = null;
+            _canopyRgba = null;
+            _canopyEastRgba = null;
         }
     }
 
@@ -228,7 +236,7 @@ internal sealed class NavigationChartTerrainBaker : IDisposable
         }
 
         // 4. Lazily schedule local rail/road corridor extraction when zoomed to tactical/sector/ops scale.
-        if (wantCorridors && req.HalfExtentMeters <= 170_000.0)
+        if (wantCorridors && !_isUniversalGlobe && req.HalfExtentMeters <= 170_000.0)
         {
             double focusE = req.CenterEastM;
             double focusN = req.CenterNorthM;
@@ -359,6 +367,12 @@ internal sealed class NavigationChartTerrainBaker : IDisposable
 
             byte SampleMask(double a, double b)
             {
+                if (_isUniversalGlobe && req.UseGlobeGeodetic && geo is not null)
+                {
+                    double h = geo.HeightAtLatLon(a, b, geoDensity);
+                    return NavTerrainMaskBits.Pack(h <= 0.25, false, 0, 0);
+                }
+
                 double e, n;
                 if (req.UseGlobeGeodetic)
                     NavigationChartCatalogBuilder.SafeProjectToLocal(a, b, _origin, out e, out n);
@@ -471,6 +485,7 @@ internal sealed class NavigationChartTerrainBaker : IDisposable
     {
         if (_masksLoaded) return;
         _masksLoaded = true;
+        if (_isUniversalGlobe) return;
 
         try
         {
@@ -693,6 +708,7 @@ internal sealed class NavigationChartTerrainBaker : IDisposable
         {
             if (cur is CarvedTerrain carved) { cur = carved.UncarvedBase; continue; }
             if (cur is MountainPatchManager patches) { cur = patches.BaseSource; continue; }
+            if (cur is UniversalGlobeTerrainSource universal) { cur = universal.UnderlyingTerrain; continue; }
             break;
         }
         return cur;

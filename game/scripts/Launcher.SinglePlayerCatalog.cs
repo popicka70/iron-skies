@@ -379,9 +379,11 @@ public sealed partial class Launcher : Control
 
         string id = _locationList.GetItemMetadata((int)index).AsString();
         StartLocationEntry? entry = TheatreCatalog.FindStartLocation(id);
+        double? previousLonDeg = TheatreCatalog.FindStartLocation(_selectedStartId)?.Longitude;
         if (entry is not null)
         {
             _selectedStartId = entry.Id;
+            OnMissionPlaceOrMonthChanged(previousLonDeg);
             SaveSinglePlayerSettings();
         }
 
@@ -389,6 +391,7 @@ public sealed partial class Launcher : Control
         UpdateLocationDetail(entry);
         UpdateWeatherDialogLocationBanner();
         RefreshSingleWeatherSummary();
+        RefreshSinglePlayerSummary();
     }
 
     private void UpdateLocationDetail(StartLocationEntry? entry)
@@ -474,12 +477,12 @@ public sealed partial class Launcher : Control
         {
             TimeOfDayPreset preset = TimeOfDayModel.Presets[i];
             _singleTimeOption.AddItem(LocalizedTimePresetDisplayName(preset));
-            _singleTimeOption.SetItemMetadata(i, preset.UtcHours);
+            _singleTimeOption.SetItemMetadata(i, preset.Id);
         }
 
         int customIdx = _singleTimeOption.ItemCount;
         _singleTimeOption.AddItem(LocalizationService.Tr("single.time_custom"));
-        _singleTimeOption.SetItemMetadata(customIdx, -1.0);
+        _singleTimeOption.SetItemMetadata(customIdx, "");
     }
 
     private void SyncSingleTimePicker()
@@ -489,19 +492,88 @@ public sealed partial class Launcher : Control
             return;
         }
 
+        (double lat, double lon) = SituationPlace();
+        double offset = TimeOfDayModel.LocalTimeOffsetHours(lon);
+        double localHours = TimeOfDayModel.UtcToLocalHours(_selectedTimeOfDayHours, offset);
+        double displayHours = _selectedTimeReference == TimeReferenceMode.Utc
+            ? TimeOfDayModel.WrapHours24(_selectedTimeOfDayHours)
+            : localHours;
+        int dayOfYear = WeatherRequest.MiddleOf(SituationMonth);
+
         _syncingTimePicker = true;
         try
         {
-            _singleTimeSpin.Value = _selectedTimeOfDayHours;
-            int presetIdx = TimeOfDayModel.FindPresetIndexForHours(_selectedTimeOfDayHours);
+            _singleTimeSpin.Value = TimeOfDayModel.RoundHalfHour(displayHours);
+            if (_singleTimeLocalButton is not null)
+            {
+                _singleTimeLocalButton.SetPressedNoSignal(_selectedTimeReference == TimeReferenceMode.Local);
+            }
+
+            if (_singleTimeUtcButton is not null)
+            {
+                _singleTimeUtcButton.SetPressedNoSignal(_selectedTimeReference == TimeReferenceMode.Utc);
+            }
+
+            int presetIdx = -1;
+            if (!string.IsNullOrEmpty(_selectedTimePresetId))
+            {
+                for (int i = 0; i < TimeOfDayModel.Presets.Length; i++)
+                {
+                    if (string.Equals(TimeOfDayModel.Presets[i].Id, _selectedTimePresetId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        presetIdx = i;
+                        break;
+                    }
+                }
+            }
+
+            if (presetIdx < 0)
+            {
+                presetIdx = TimeOfDayModel.FindLocalPresetIndex(localHours, lat, lon, dayOfYear);
+            }
+
             _singleTimeOption.Selected = presetIdx >= 0
                 ? presetIdx
                 : _singleTimeOption.ItemCount - 1;
+
+            if (_singleTimeDualLabel is not null)
+            {
+                _singleTimeDualLabel.Text = TimeOfDayModel.FormatDualTime(
+                    _selectedTimeOfDayHours, lon, _selectedTimeReference);
+            }
         }
         finally
         {
             _syncingTimePicker = false;
         }
+    }
+
+    private void OnMissionPlaceOrMonthChanged(double? previousLonDeg = null)
+    {
+        (double lat, double lon) = SituationPlace();
+        int dayOfYear = WeatherRequest.MiddleOf(SituationMonth);
+        if (!string.IsNullOrEmpty(_selectedTimePresetId))
+        {
+            _selectedTimeOfDayHours = TimeOfDayModel.ResolvePresetUtcHours(
+                _selectedTimePresetId, lat, lon, dayOfYear);
+        }
+        else if (_selectedTimeReference == TimeReferenceMode.Local && previousLonDeg.HasValue)
+        {
+            double prevOffset = TimeOfDayModel.LocalTimeOffsetHours(previousLonDeg.Value);
+            double localHours = TimeOfDayModel.UtcToLocalHours(_selectedTimeOfDayHours, prevOffset);
+            double newOffset = TimeOfDayModel.LocalTimeOffsetHours(lon);
+            _selectedTimeOfDayHours = TimeOfDayModel.LocalToUtcHours(localHours, newOffset);
+        }
+
+        LaunchConfig.TimeOfDayUtcHours = _selectedTimeOfDayHours;
+        PopulateSingleTimeOptions();
+        SyncSingleTimePicker();
+    }
+
+    private string FormatMissionTimeSummary()
+    {
+        (_, double lon) = SituationPlace();
+        return TimeOfDayModel.FormatDualTime(_selectedTimeOfDayHours, lon, _selectedTimeReference);
     }
 
     private void PopulateSingleScenarioOptions()
@@ -654,8 +726,10 @@ public sealed partial class Launcher : Control
             return;
         }
 
+        double? previousLonDeg = TheatreCatalog.FindStartLocation(_selectedStartId)?.Longitude;
         _selectedStartId = entry.Id;
         _selectedCountry = entry.Country;
+        OnMissionPlaceOrMonthChanged(previousLonDeg);
         if (!string.IsNullOrEmpty(_singleSearch.Text))
         {
             _singleSearch.Text = "";
@@ -665,6 +739,7 @@ public sealed partial class Launcher : Control
 
         SelectCountryByName(entry.Country);
         SyncSingleAlternativeSelection();
+        UpdateWeatherDialogLocationBanner();
         RefreshSinglePlayerSummary();
     }
 

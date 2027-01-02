@@ -40,13 +40,15 @@ public static class WeatherMapForecastGeometry
     public static SynopticFrontCurve[] BuildFrontCurves(
         IReadOnlyList<SynopticSystem> systems,
         RegionalWeatherDynamics dynamics = default,
-        double simTimeSec = 0.0)
+        double simTimeSec = 0.0,
+        WeatherMapViewport? viewport = null)
     {
         if (systems.Count == 0)
         {
             return Array.Empty<SynopticFrontCurve>();
         }
 
+        WeatherMapViewport vp = viewport ?? WeatherMapViewport.Europe;
         double rotOffset = simTimeSec * SynopticFieldModel.AngularDriftRadPerSec;
         var curves = new List<SynopticFrontCurve>(systems.Count * 3);
         for (int i = 0; i < systems.Count; i++)
@@ -77,7 +79,7 @@ public static class WeatherMapForecastGeometry
                 // Curve smoothly inward-CCW from the triple-point spiral angle.
                 double theta = phiCold + (1.0 - t) * sys.OccludedSpanRad * 0.85
                     - sys.SpiralTightness * DeterministicMath.Log(u);
-                WriteLatLonUv(centerLat, centerLon, rKm, theta, cosLat, occUv, k * 2);
+                WriteLatLonUv(in vp, centerLat, centerLon, rKm, theta, cosLat, occUv, k * 2);
             }
             curves.Add(new SynopticFrontCurve(SynopticFrontKind.Occluded, occUv));
 
@@ -91,7 +93,7 @@ public static class WeatherMapForecastGeometry
                 double rKm = DeterministicMath.Lerp(rTripleKm, rColdMaxKm, t);
                 double u = DeterministicMath.Max(rKm / sys.CoreRadiusKm, 0.14);
                 double theta = phiCold - sys.SpiralTightness * DeterministicMath.Log(u);
-                WriteLatLonUv(centerLat, centerLon, rKm, theta, cosLat, coldUv, k * 2);
+                WriteLatLonUv(in vp, centerLat, centerLon, rKm, theta, cosLat, coldUv, k * 2);
             }
             curves.Add(new SynopticFrontCurve(SynopticFrontKind.Cold, coldUv));
 
@@ -108,7 +110,7 @@ public static class WeatherMapForecastGeometry
                 double u = DeterministicMath.Max(rKm / sys.CoreRadiusKm, 0.14);
                 double spiralWarm = phiWarm - sys.SpiralTightness * 0.55 * DeterministicMath.Log(u);
                 double theta = LerpAngle(thetaTriple, spiralWarm, SmoothStep(0.0, 0.45, t));
-                WriteLatLonUv(centerLat, centerLon, rKm, theta, cosLat, warmUv, k * 2);
+                WriteLatLonUv(in vp, centerLat, centerLon, rKm, theta, cosLat, warmUv, k * 2);
             }
             curves.Add(new SynopticFrontCurve(SynopticFrontKind.Warm, warmUv));
         }
@@ -235,8 +237,10 @@ public static class WeatherMapForecastGeometry
     /// </summary>
     public static WeatherWindStreamline[] BuildWindStreamlines(
         WeatherPreset preset,
-        double simTimeSec = 0.0)
+        double simTimeSec = 0.0,
+        WeatherMapViewport? viewport = null)
     {
+        WeatherMapViewport vp = viewport ?? WeatherMapViewport.Europe;
         const int seedCols = 9;
         const int seedRows = 6;
         const int steps = 10;
@@ -262,7 +266,7 @@ public static class WeatherMapForecastGeometry
 
                 for (int s = 0; s < steps; s++)
                 {
-                    if (!SampleUvDir(preset, u, v, simTimeSec, out double du1, out double dv1, out double spd1))
+                    if (!SampleUvDir(preset, in vp, u, v, simTimeSec, out double du1, out double dv1, out double spd1))
                     {
                         break;
                     }
@@ -274,7 +278,7 @@ public static class WeatherMapForecastGeometry
                         break;
                     }
 
-                    if (!SampleUvDir(preset, midU, midV, simTimeSec, out double du2, out double dv2, out double spd2))
+                    if (!SampleUvDir(preset, in vp, midU, midV, simTimeSec, out double du2, out double dv2, out double spd2))
                     {
                         break;
                     }
@@ -310,6 +314,7 @@ public static class WeatherMapForecastGeometry
 
     private static bool SampleUvDir(
         WeatherPreset preset,
+        in WeatherMapViewport viewport,
         double u,
         double v,
         double simTimeSec,
@@ -317,7 +322,7 @@ public static class WeatherMapForecastGeometry
         out double dv,
         out double speedMs)
     {
-        (double lat, double lon) = WeatherMapPreviewModel.Unproject(u, v);
+        (double lat, double lon) = WeatherMapPreviewModel.Unproject(in viewport, u, v);
         WeatherSample sample = preset.SampleAt(lat, lon, WeatherMapPreviewModel.PreviewSampleAltM, simTimeSec, 0.0);
         speedMs = sample.WindSpeedMs;
         if (speedMs < 1.0)
@@ -344,6 +349,7 @@ public static class WeatherMapForecastGeometry
     }
 
     private static void WriteLatLonUv(
+        in WeatherMapViewport viewport,
         double centerLatDeg,
         double centerLonDeg,
         double rKm,
@@ -353,8 +359,9 @@ public static class WeatherMapForecastGeometry
         int index)
     {
         double lat = centerLatDeg + rKm * DeterministicMath.Sin(thetaRad) / SynopticFieldModel.KmPerDegreeLat;
-        double lon = centerLonDeg + rKm * DeterministicMath.Cos(thetaRad) / (SynopticFieldModel.KmPerDegreeLat * cosLat);
-        (double u, double v) = WeatherMapPreviewModel.ProjectUnclamped(lat, lon);
+        double lon = WeatherMapPreviewModel.WrapLonDeg(
+            centerLonDeg + rKm * DeterministicMath.Cos(thetaRad) / (SynopticFieldModel.KmPerDegreeLat * cosLat));
+        (double u, double v) = WeatherMapPreviewModel.ProjectUnclamped(in viewport, lat, lon);
         dst[index] = u;
         dst[index + 1] = v;
     }
