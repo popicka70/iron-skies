@@ -286,9 +286,10 @@ public static class SynopticFieldModel
         double lonDeg,
         double simTimeSec = 0.0)
     {
+        double wrappedLonDeg = WrapLon(lonDeg);
         double pressure = StandardPressureHpa
             + 2.2 * DeterministicMath.Sin((48.0 - latDeg) * 0.065)
-            + 1.2 * DeterministicMath.Sin(lonDeg * 0.08 + latDeg * 0.05);
+            + 1.2 * DeterministicMath.Sin(wrappedLonDeg * (5.0 * DeterministicMath.DegToRad) + latDeg * 0.05);
 
         if (systems.Length == 0)
         {
@@ -537,25 +538,13 @@ public static class SynopticFieldModel
         return t * t * (3.0 - 2.0 * t);
     }
 
-    private static double WrapLon(double lonDeg)
-    {
-        double wrapped = (lonDeg + 180.0) % 360.0;
-        if (wrapped < 0.0)
-        {
-            wrapped += 360.0;
-        }
+    /// <summary>Wraps a longitude delta (degrees) across the <c>±180°</c> Antimeridian into <c>[-180, 180]</c>.</summary>
+    public static double WrapDeltaLonDeg(double dLonDeg) =>
+        World.GlobalBiomeModel.WrapDeltaLonDeg(dLonDeg);
 
-        return wrapped - 180.0;
-    }
+    private static double WrapLon(double lonDeg) =>
+        World.GlobalBiomeModel.WrapLonDeg(lonDeg);
 
-    private static double WrapLonDelta(double dLonDeg)
-    {
-        double wrapped = (dLonDeg + 180.0) % 360.0;
-        if (wrapped < 0.0)
-        {
-            wrapped += 360.0;
-        }
-
-        return wrapped - 180.0;
-    }
+    private static double WrapLonDelta(double dLonDeg) =>
+        World.GlobalBiomeModel.WrapDeltaLonDeg(dLonDeg);
 }

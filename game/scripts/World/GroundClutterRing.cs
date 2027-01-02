@@ -738,12 +738,13 @@ public sealed partial class GroundClutterRing : Node3D
             g11 = Math.Max(h11, _gradedGround.HeightAt(baseE + grid, baseN + grid));
         }
 
-        bool isAridNorthAfrica = false;
+        bool isAridDesert = false;
         if (_globe is not null)
         {
             _globe.SurfaceAt(cellCenterE, cellCenterN, out Vector2 geoUv);
-            float latDeg = -geoUv.Y;
-            isAridNorthAfrica = latDeg >= 16.0f && latDeg < 35.5f;
+            double lonDeg = geoUv.X;
+            double latDeg = -geoUv.Y;
+            isAridDesert = GlobalBiomeModel.IsAridGroundClutter(lonDeg, latDeg);
         }
         LandmarkPrecincts? precincts = _structures?.Precincts;
 
@@ -790,7 +791,7 @@ public sealed partial class GroundClutterRing : Node3D
             float phase = ((itemHash >> 8) & 0xFFu) / 255.0f;
             float hueShift = ((((itemHash >> 16) & 0xFFu) / 255.0f) - 0.5f) * 2.0f;
 
-            if (isAridNorthAfrica && cat != ClutterCategory.Rock)
+            if (isAridDesert && cat != ClutterCategory.Rock)
             {
                 continue;
             }
