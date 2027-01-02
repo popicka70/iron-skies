@@ -6,6 +6,8 @@ namespace IronSkies.FlightModel.World;
 
 public sealed partial class AirfieldCatalog
 {
+    public const string EarthGlobeTheatreId = "earth-globe";
+    public const string EuropeCrs = "EPSG:32630";
     public const string SolomonsTheatreId = "solomons-1942";
     public const string SolomonsCrs = "EPSG:32757";
     public const double DefaultSolomonsOriginEasting = 615804.019;
@@ -18,6 +20,39 @@ public sealed partial class AirfieldCatalog
         string.Equals(region, "solomons", StringComparison.OrdinalIgnoreCase)
         || string.Equals(region, "pacific", StringComparison.OrdinalIgnoreCase)
         || string.Equals(region, "bougainville", StringComparison.OrdinalIgnoreCase);
+
+    public static string CrsForRegion(string? region) =>
+        IsPacificRegion(region) ? SolomonsCrs : EuropeCrs;
+
+    /// <summary>
+    /// Returns an <see cref="AirfieldCatalog"/> retaining every regional airfield (Europe,
+    /// North Africa, Solomon Islands, and future Pacific zones) for the universal
+    /// <c>earth-globe</c> theatre without dropping any region.
+    /// </summary>
+    public AirfieldCatalog FilterForEarthGlobe() =>
+        _specs.Length > 0 ? this : Fallback;
+
+    /// <summary>
+    /// Resolves every airfield using its own native regional zone CRS and origin while
+    /// preserving global WGS84 ECEF positions across Europe and Pacific regions.
+    /// </summary>
+    public AirfieldPlacementSpec[] ResolveAllGlobal(
+        double europeOriginEasting = DefaultEuropeOriginEasting,
+        double europeOriginNorthing = DefaultEuropeOriginNorthing,
+        double solomonsOriginEasting = DefaultSolomonsOriginEasting,
+        double solomonsOriginNorthing = DefaultSolomonsOriginNorthing)
+    {
+        var resolved = new AirfieldPlacementSpec[_specs.Length];
+        for (int i = 0; i < _specs.Length; i++)
+        {
+            AirfieldSpec spec = _specs[i];
+            resolved[i] = string.Equals(CrsForRegion(spec.Region), SolomonsCrs, StringComparison.OrdinalIgnoreCase)
+                ? ResolveForProjection(spec, solomonsOriginEasting, solomonsOriginNorthing, SolomonsCentralMeridianRad, SolomonsFalseNorthing)
+                : Resolve(spec, europeOriginEasting, europeOriginNorthing);
+        }
+
+        return resolved;
+    }
 
     public AirfieldCatalog FilterForTheatre(string? theatreId)
     {
