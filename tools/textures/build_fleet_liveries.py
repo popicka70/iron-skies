@@ -120,8 +120,9 @@ AIRCRAFT_PROFILES: dict[str, tuple[list[dict[str, Any]], str, str, str]] = {
     # Imperial Japanese Navy Air Service (2)
     "a6m2":           (IJN_FIGHTER_CAMOS, "ijn-j3-ameiro", "ijn-1941", "ijn-ai-101"),
     "d3a1":           (IJN_FIGHTER_CAMOS, "ijn-j3-ameiro", "ijn-1941", "ijn-ai-208"),
-    # Regia Aeronautica / ANR / ICBAF (1)
+    # Regia Aeronautica / ANR / ICBAF (2)
     "mc202":          (ITALIAN_FIGHTER_CAMOS, "original-baked", "ra-1940", "ra-90-4"),
+    "sm79":           (ITALIAN_FIGHTER_CAMOS, "original-baked", "ra-1940", "ra-278-1"),
 }
 
 
@@ -385,6 +386,12 @@ def compute_placement(aircraft_id: str, aircraft_dir: pathlib.Path) -> dict[str,
             # Short stubby barrel fuselage
             rear_z0 = 0.95
             rear_z1 = 3.05
+        elif aircraft_id == "sm79":
+            # Place Italian 278-1 squadriglia code cleanly on the solid fuselage flank
+            # ahead of the open waist gun hatches (Godot Z = 5.42..6.48), keeping the
+            # white Mediterranean recognition band aft of the hatches (Z = 6.90..7.70).
+            rear_z0 = 2.25
+            rear_z1 = 5.20
         else:
             rear_z0 = max(z_after_cockpit, fuse_r_u[4] + 0.15 if fuse_r_u else z_after_cockpit)
             rear_z1 = min(z_before_tp, z_before_fin)
@@ -424,6 +431,8 @@ def compute_placement(aircraft_id: str, aircraft_dir: pathlib.Path) -> dict[str,
         band_z_max = min(z_before_tp + 0.05, band_z_min + band_w)
         if band_z_max < band_z_min + 0.24:
             band_z_min = band_z_max - 0.30
+        if aircraft_id == "sm79":
+            band_z_min, band_z_max = 6.90, 7.70
     else:
         fuse_z, fuse_y, fuse_size, fuse_abs_x_max = 0.0, 0.0, 0.60, 0.50
         immat_z_min, immat_z_max = 0.0, 1.0

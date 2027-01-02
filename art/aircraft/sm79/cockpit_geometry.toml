@@ -1,0 +1,86 @@
+aircraft = "sm79"
+
+[exterior]
+canopy_objects = ["Canopy", "RearCanopyGlass"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "ExteriorStatic", "ExteriorGearBay_wheel_well", "Fin", "Rudder", "Canopy", "RearCanopyGlass", "WindscreenFrame", "RearCanopyFrame"]
+
+[glazing]
+# Multi-pane twin pilot/co-pilot sloped windscreens + port/starboard flight-deck windows.
+objects = ["ArmourPane", "HoodPane"]
+mount_pairs = [["ArmourPane", "HoodPane"]]
+
+[frames]
+objects = ["Inner *"]
+materials = ["*Frame*"]
+excluded_objects = ["CabinShadow*"]
+
+[floating]
+detail_objects = ["*rivet*", "*screw*", "*bolt*", "*slot*", "*nut*", "*washer*", "*clamp*", "*placard*", "*dial*", "*toggle*", "*button*", "*guard*", "*cap*", "Needle*", "*glass*", "Type", "ThrottleQuad", "Trim", "Gear", "Torpedo", "Radio", "Electrical", "SlipBall"]
+whitelist = { "ReflectorPane*" = "San Giorgio optical aiming combiner carried by twin side fork brackets and corner ear clips", "GaugeGlazing*" = "gauge cover glass mounted to instrument bezels", "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting" }
+
+[skin]
+intrusion_objects = ["FuselageFront", "FuselageCenter", "ExteriorStatic"]
+# Hollow flight-deck cavity strictly inside FuselageCenter (buried donor inner-cylinder deck removed).
+intrusion_box = { min_m = [-0.29, 0.42, 0.46], max_m = [0.29, 1.48, 1.12] }
+# Interior regions strictly inside the exterior hull (verified by _box_leaves_hull) visible through carved glass windows.
+inside_boxes = [
+  { min_m = [-0.46, 0.38, 0.36], max_m = [0.46, 1.85, 0.58] },
+  { min_m = [-0.42, 0.38, 0.56], max_m = [0.42, 1.72, 0.72] },
+  { min_m = [-0.26, 0.38, 0.68], max_m = [0.26, 0.88, 1.35] },
+  { min_m = [-0.34, 1.32, 0.68], max_m = [0.34, 1.56, 0.94] },
+]
+penetration_exceptions = { "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting", "* shadow" = "shadow-only canopy frame proxy, not a physical fitting" }
+
+[pilot]
+eye_m = [-0.200, 1.040, 1.075]
+windscreen_bow_z_m = 1.245
+reflector_objects = ["ReflectorPane"]
+frame_materials = ["*Frame*"]
+panel_materials = ["*Crackle*", "*Blind*"]
+
+[controls]
+column_objects = ["ControlColumn"]
+require_control_column = true
+
+[see_through]
+deck_objects = ["Forward cowl glare deck"]
+require_extended_heads = true
+
+[bar_ends]
+gate = true
+bars = ["Inner *"]
+not_a_support = ["*shadow*"]
+
+# Measured cockpit stations of the Savoia-Marchetti SM.79 Sparviero (3x Alfa Romeo 126 RC.34,
+# 1939-44) in the frame of the model (x right, y forward, z up, metres; Spec 0200 / Spec 0139).
+# Sources (independent primary engineering manuals; zero reference-photos/ committed):
+#   SIAI  S.I.A.I. Istruzioni e norme per il montaggio, la regolazione e la manutenzione
+#         dell'aeroplano S.79 (CA 322, Public Domain): side-by-side pilot (port) and co-pilot
+#         (starboard) flight deck under dorsal gobbo fairing, dual SIAI wheel yokes, central
+#         3-engine reversed-sense throttle/prop/mixture pedestal, OMI/Salmoiraghi metric flight
+#         instruments (0-550 km/h ASI, metric altimeter, variometer, artificial horizon, gyro),
+#         3x Alfa Romeo 126 RC.34 RPM/boost/oil-temp engine matrix, and San Giorgio aiming sight.
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, x_mid = [-0.200, 0.025], y_mid = [1.040, 0.040], z_mid = [1.075, 0.030], source = "SIAI" },
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.296, 0.020], y_mid = [1.540, 0.025], z_mid = [0.888, 0.020], source = "SIAI" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [-0.222, 0.020], y_mid = [1.540, 0.025], z_mid = [0.888, 0.020], source = "SIAI" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [-0.148, 0.020], y_mid = [1.540, 0.025], z_mid = [0.888, 0.020], source = "SIAI" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.296, 0.020], y_mid = [1.540, 0.025], z_mid = [0.818, 0.020], source = "SIAI" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [-0.222, 0.020], y_mid = [1.540, 0.025], z_mid = [0.818, 0.020], source = "SIAI" },
+  { name = "TurnBank dial", objects = ["TurnBank dial"], x_mid = [-0.148, 0.020], y_mid = [1.540, 0.025], z_mid = [0.818, 0.020], source = "SIAI" },
+  { name = "SlipBall", objects = ["SlipBall"], x_mid = [-0.148, 0.020], y_mid = [1.526, 0.025], z_mid = [0.803, 0.020], source = "SIAI" },
+  { name = "gear indicator housing", objects = ["Gear indicator housing"], x_mid = [-0.294, 0.020], y_mid = [1.539, 0.025], z_mid = [0.742, 0.020], source = "SIAI" },
+  { name = "Flap dial", objects = ["Flap dial"], x_mid = [-0.222, 0.020], y_mid = [1.540, 0.025], z_mid = [0.742, 0.020], source = "SIAI" },
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [-0.148, 0.020], y_mid = [1.540, 0.025], z_mid = [0.742, 0.020], source = "SIAI" },
+  { name = "3x AR.126 tachometers", objects = ["Rpm1 dial", "Rpm2 dial", "Rpm3 dial"], x_mid = [0.010, 0.025], y_mid = [1.540, 0.025], z_mid = [0.876, 0.020], source = "SIAI" },
+  { name = "3x AR.126 boost gauges", objects = ["Boost1 dial", "Boost2 dial", "Boost3 dial"], x_mid = [0.010, 0.025], y_mid = [1.540, 0.025], z_mid = [0.812, 0.020], source = "SIAI" },
+  { name = "3x AR.126 oil temp gauges", objects = ["OilTemp1 dial", "OilTemp2 dial", "OilTemp3 dial"], x_mid = [0.010, 0.025], y_mid = [1.540, 0.025], z_mid = [0.746, 0.020], source = "SIAI" },
+  { name = "pilot instrument board", objects = ["Pilot instrument board face"], y_mid = [1.545, 0.025], z_max = [0.928, 0.020], z_min = [0.778, 0.025], source = "SIAI" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_mid = [-0.200, 0.020], y_mid = [1.472, 0.030], z_mid = [1.075, 0.020], source = "SIAI" },
+  { name = "pilot SIAI control yoke", objects = ["Pilot SIAI wheel rim"], x_mid = [-0.200, 0.025], y_mid = [1.230, 0.045], z_mid = [0.740, 0.045], source = "SIAI" },
+  { name = "pilot rudder pedals", objects = ["SIAI rudder pedal *"], x_mid = [-0.202, 0.030], y_mid = [1.595, 0.045], z_mid = [0.455, 0.040], source = "SIAI" },
+  { name = "central trimotor pedestal", objects = ["SM79 central pedestal"], x_mid = [0.000, 0.025], y_mid = [1.360, 0.040], z_mid = [0.540, 0.035], source = "SIAI" },
+  { name = "pilot seat base frame", objects = ["Pilot seat base frame"], x_mid = [-0.200, 0.025], y_mid = [0.960, 0.045], z_mid = [0.445, 0.035], source = "SIAI" },
+  { name = "cockpit floor pan", objects = ["Cockpit floor pan"], z_min = [0.349, 0.035], source = "SIAI" },
+]

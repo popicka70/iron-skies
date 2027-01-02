@@ -80,6 +80,8 @@ _AFT_ONLY_MOUNTS = {
     ("tu2", "dorsal_fwd"),
     ("tu2", "dorsal_aft"),
     ("tu2", "ventral"),
+    ("sm79", "dorsal"),
+    ("sm79", "ventral"),
 }
 
 
