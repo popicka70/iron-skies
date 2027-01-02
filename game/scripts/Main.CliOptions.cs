@@ -65,6 +65,26 @@ public partial class Main : Node3D
             return false;
         }
 
+        _emptyGlobeOcean = HasUserFlag(GeodeticTerrain.EmptyGlobeOceanFlag);
+        _universalGlobeTransitCheck = HasUserFlag("--universal-globe-transit-check");
+        _universalGlobe = HasUserFlag("--universal-globe")
+            || string.Equals(ReadUserOption("--theatre"), UniversalGlobeTheatreId, StringComparison.OrdinalIgnoreCase);
+
+        if (_universalGlobeTransitCheck)
+        {
+            _quitAfterInit = true;
+            bool pass = false;
+            try
+            {
+                pass = GlobeUniversalCheck.Run(emptyOcean: _emptyGlobeOcean);
+            }
+            finally
+            {
+                GetTree().Quit(pass ? 0 : 1);
+            }
+            return false;
+        }
+
         if (HasUserFlag("--globe-phase2-check") || HasUserFlag("--globe-replay-hash")
             || HasUserFlag("--globe-takeoff-golden") || HasUserFlag("--globe-takeoff-gap"))
         {
@@ -546,7 +566,7 @@ public partial class Main : Node3D
         // exponential fog, without the far LOD. Off by default.
         _legacyFar = HasUserFlag("--legacy-far");
         _noContrails = HasUserFlag("--no-contrails");
-        _globe = HasUserFlag("--globe") || _replayData?.Globe is not null;
+        _globe = HasUserFlag("--globe") || _universalGlobe || _replayData?.Globe is not null;
         if ((_globe && _replayPath is not null && _replayData?.Globe is null)
             || (_replayData?.Globe is { } replayFrame
                 && (replayFrame.GeoidSha256 != GlobeDatum.PayloadHash || _replayData.Dt != PhysicsDt)))
@@ -1053,4 +1073,9 @@ public partial class Main : Node3D
         _editorDeltasPath = ReadUserOption("--editor-deltas");
         LaunchConfig.MapEditor = false;
     }
+
+    private const string UniversalGlobeTheatreId = "earth-globe";
+    private bool _universalGlobe;
+    private bool _emptyGlobeOcean;
+    private bool _universalGlobeTransitCheck;
 }

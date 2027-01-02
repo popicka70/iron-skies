@@ -269,8 +269,8 @@ public sealed partial class TerrainWorld : Node3D
             ? null : WaterMaskLoader.CreateTexture(waterMask);
         _seaMaskTexture = waterMask is null || DisplayServer.GetName() == "headless"
             ? null : WaterMaskLoader.CreateSeaDiscardTexture(waterMask, map);
-        _coastalCliffs = LoadCoastalCliffCatalog();
-        if (map is CarvedTerrain carved && carved.Waterways is { } waterways)
+        _coastalCliffs = IsUniversalGlobe ? null : LoadCoastalCliffCatalog();
+        if (!IsUniversalGlobe && map is CarvedTerrain carved && carved.Waterways is { } waterways)
         {
             _profiledTerrain = carved;
             _waterMaskBound.Clear();
@@ -289,7 +289,12 @@ public sealed partial class TerrainWorld : Node3D
         (_material, _lowlandMaterial) = CreateMaterials(map, _textureDirectory);
         ApplyCoastalCliffUniforms(force: true);
         if (GeographicTerrain is { } geographic && DisplayServer.GetName() != "headless")
-            _geodeticImagery = new GeodeticImagery(geographic, _material, _lowlandMaterial);
+        {
+            if (IsUniversalGlobe && Globe is { } uGlobe)
+                _universalImagery = new UniversalGlobeImagery(geographic, uGlobe, _material, _lowlandMaterial);
+            else
+                _geodeticImagery = new GeodeticImagery(geographic, _material, _lowlandMaterial);
+        }
         if (_waterways is not null && _waterwayData is not null)
         {
             _riverMaterial = CreateWaterMaterial();
@@ -305,7 +310,8 @@ public sealed partial class TerrainWorld : Node3D
             }
             _waterways.Build(_waterwayData, _riverMaterial, useMask);
         }
-        ConfigureInsets();
+        if (!IsUniversalGlobe)
+            ConfigureInsets();
         GD.Print($"Terrain: {_mapSizeMeters / 1000} km, {_chunksPerAxis}×{_chunksPerAxis} "
                  + $"chunks, "
                  + (_legacyFar
@@ -398,6 +404,7 @@ public sealed partial class TerrainWorld : Node3D
             GD.Print($"[geodetic] collision: {collision.Residency}");
         DisposeInsets(disposePack: true);
         _geodeticImagery?.Dispose();
+        DisposeUniversalGlobeResources();
         BakedLodCache.Dispose();
         _patchManager?.Dispose();
         _patchManager = null;
@@ -755,6 +762,6 @@ public sealed partial class TerrainWorld : Node3D
     public int ResidentChunks => _chunks.Count;
     public int PendingChunkCount => Math.Max(0, _pendingChunks.Count - _nextPendingChunk) + _inFlightChunks.Count + (_farTerrain?.IsPending == true ? 1 : 0);
     public int PendingWaterCount => (_waterways?.IsPending == true ? 1 : 0) + (_farWater?.IsPending == true ? 1 : 0);
-    public int PendingOrthoCount => (_patchManager?.Detail?.HasPendingOrtho == true ? 1 : 0) + (_geodeticImagery?.HasPending == true ? 1 : 0);
+    public int PendingOrthoCount => (_patchManager?.Detail?.HasPendingOrtho == true ? 1 : 0) + (_geodeticImagery?.HasPending == true ? 1 : 0) + (_universalImagery?.HasPending == true ? 1 : 0);
 
 }

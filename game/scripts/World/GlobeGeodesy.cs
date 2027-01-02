@@ -1,6 +1,8 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
 
@@ -26,6 +28,8 @@ internal static class GlobeGeodesy
     internal static readonly Projection SolomonsUtm57S = new("EPSG:32757", 159.0, 500000.0, 10000000.0);
 
     private static Projection _activeProjection = EuropeUtm30N;
+    private static GlobeCoordinateMode _coordinateMode = GlobeCoordinateMode.RegionalUtm;
+    private static long _universalModeUtmCalls;
     private static double _meridian = -3 * Degrees;
     private static double _falseEast = 500000;
     private static double _falseNorth = 0;
@@ -33,6 +37,30 @@ internal static class GlobeGeodesy
     private static double _cosMeridian = Math.Cos(-3 * Degrees);
 
     internal static Projection ActiveProjection => _activeProjection;
+    internal static GlobeCoordinateMode CoordinateMode => _coordinateMode;
+    internal static long UniversalModeUtmCalls => Interlocked.Read(ref _universalModeUtmCalls);
+
+    internal static void SetCoordinateMode(GlobeCoordinateMode mode)
+    {
+        _coordinateMode = mode;
+        if (mode == GlobeCoordinateMode.UniversalTangent)
+        {
+            Interlocked.Exchange(ref _universalModeUtmCalls, 0);
+        }
+    }
+
+    internal static void ResetUniversalUtmCallCounter() =>
+        Interlocked.Exchange(ref _universalModeUtmCalls, 0);
+
+    internal static double WrapLongitudeDeg(double lonDeg) => GlobeTangentAnchor.WrapLonDeg(lonDeg);
+
+    internal static Frame AnchorTangent(Geodetic p)
+    {
+        GlobeTangentAnchor.TrueEnuFrame(
+            p.Latitude, p.Longitude, p.Height,
+            out Vec3 origin, out Vec3 east, out Vec3 north, out Vec3 up, out _);
+        return new Frame(origin, east, north, up);
+    }
 
     internal static Projection ProjectionForCrs(string? crs) =>
         string.Equals(crs?.Trim(), "EPSG:32757", StringComparison.OrdinalIgnoreCase)
@@ -151,6 +179,8 @@ internal static class GlobeGeodesy
 
     internal static bool TryProject(Geodetic p, Projection projection, out Utm utm)
     {
+        if (_coordinateMode == GlobeCoordinateMode.UniversalTangent)
+            Interlocked.Increment(ref _universalModeUtmCalls);
         if (!double.IsFinite(p.Latitude) || !double.IsFinite(p.Longitude))
         {
             utm = default;
@@ -256,6 +286,8 @@ internal static class GlobeGeodesy
         double east, double north, bool tangent, Projection projection,
         out (double Tau, double Sh, double Cx, double SinGamma, double CosGamma) result)
     {
+        if (_coordinateMode == GlobeCoordinateMode.UniversalTangent)
+            Interlocked.Increment(ref _universalModeUtmCalls);
         double xi = (north - projection.FalseNorthing) / GridRadius;
         double eta = (east - projection.FalseEasting) / GridRadius;
         if (!double.IsFinite(xi) || !double.IsFinite(eta) || Math.Abs(xi) > Math.PI / 2 || Math.Abs(eta) > 1)
