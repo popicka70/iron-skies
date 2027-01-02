@@ -426,6 +426,37 @@ class ModularPckPackTests(unittest.TestCase):
             self.assertEqual({e.rel_path for e in specs[0].entries}, set(pac_heights_files))
             self.assertEqual({e.rel_path for e in specs[1].entries}, set(pac_visual_files))
 
+    def test_pacific_structures_group_is_additive_and_excluded_from_europe(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            game = Path(td) / "game"
+
+            def put(rel: str, data: bytes) -> None:
+                p = game / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(data)
+
+            eu_files = {
+                "assets/terrain/paris-1944/structures/manifest.json": b'{"version":2}',
+                "assets/terrain/paris-1944/structures/cells/c_0_0.bin": b"eu",
+            }
+            pac_files = {
+                "assets/terrain/singapore-1942/structures/manifest.json": b'{"version":2}',
+                "assets/terrain/singapore-1942/structures/cells/c_0_0.bin": b"sg",
+                "assets/terrain/solomons-1942/structures/manifest.json": b'{"version":2}',
+                "assets/terrain/solomons-1942/structures/blocks/b_0_0.bin": b"sb",
+            }
+            for rel, data in {**eu_files, **pac_files}.items():
+                put(rel, data)
+
+            eu_specs = bpp.plan_packs(game, only_groups={"structures"})
+            pac_specs = bpp.plan_packs(game, only_groups={"pacific-structures"})
+            self.assertEqual([s.pack_id for s in eu_specs], ["world-structures"])
+            self.assertEqual({e.rel_path for e in eu_specs[0].entries}, set(eu_files))
+            self.assertEqual([s.pack_id for s in pac_specs], ["world-pacific-structures"])
+            self.assertEqual([s.role for s in pac_specs], ["sim"])
+            self.assertEqual([s.compress for s in pac_specs], ["none"])
+            self.assertEqual({e.rel_path for e in pac_specs[0].entries}, set(pac_files))
+
 
 if __name__ == "__main__":
     unittest.main()

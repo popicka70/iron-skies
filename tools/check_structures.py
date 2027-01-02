@@ -351,7 +351,7 @@ def registry_cross_check(registry_path: Path, terrain_root: Path,
     seen_regions: set[str] = set()
 
     for product, kind in (("cells", "cell"), ("blocks", "block")):
-        keys: dict[tuple[int, int], int] = {}
+        keys: dict[tuple[str, tuple[float, ...], int, int], int] = {}
         bucket_chunks: list[list[tuple[object, int]]] = [
             [] for _ in range(_CROSS_CHECK_BUCKETS)
         ]
@@ -364,10 +364,17 @@ def registry_cross_check(registry_path: Path, terrain_root: Path,
                 seen_regions.add(region_id)
                 stats["regions"].append(region_id)
             manifest = json.loads(manifest_path.read_text())
+            frame_crs = str(manifest.get("crs", ""))
+            raw_origin = manifest.get("origin", ())
+            frame_origin = (
+                (float(raw_origin.get("easting", 0.0)), float(raw_origin.get("northing", 0.0)))
+                if isinstance(raw_origin, dict)
+                else tuple(float(v) for v in raw_origin)
+            )
             region_chunks: list[np.ndarray] = []
             for entry in manifest.get(product, []):
                 stats[product] += 1
-                key = (entry["x"], entry["y"])
+                key = (frame_crs, frame_origin, entry["x"], entry["y"])
                 prev_region = keys.get(key)
                 if prev_region is None:
                     keys[key] = region_idx
