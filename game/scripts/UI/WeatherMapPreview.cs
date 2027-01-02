@@ -7,10 +7,10 @@ using IronSkies.Game.World;
 namespace IronSkies.Game.UI;
 
 /// <summary>
-/// Windy.com-inspired interactive multi-layer continental weather map preview for the
-/// 4,000 × 4,000 km <c>europe-1944</c> theatre. Displays four switchable meteorological
-/// layers (Radar/Rain/Thunder/Snow, Clouds, Wind barbs, Temp/0°C freezing isotherm) with
-/// live hover/click <see cref="RegionalWeatherMap.SampleAt"/> inspection.
+/// Windy.com-inspired interactive multi-layer weather map preview centered on the selected
+/// theatre or spawn location worldwide (Europe default, Antimeridian-safe Mercator globally).
+/// Displays four switchable meteorological layers (Radar/Rain/Thunder/Snow, Clouds, Wind barbs,
+/// Temp/0°C freezing isotherm) with live hover/click <see cref="RegionalWeatherMap.SampleAt"/> inspection.
 /// </summary>
 public sealed partial class WeatherMapPreview : VBoxContainer
 {
@@ -21,6 +21,7 @@ public sealed partial class WeatherMapPreview : VBoxContainer
 
     private WeatherPreset? _preset;
     private WeatherMapPreviewData? _preview;
+    private WeatherMapViewport _viewport = WeatherMapViewport.Europe;
     private WeatherMapLayer _activeLayer = WeatherMapLayer.Radar;
     private double _previewTimeSec;
 
@@ -59,9 +60,11 @@ public sealed partial class WeatherMapPreview : VBoxContainer
 
     private void RebuildPreviewAndRedraw()
     {
-        _preview = _preset is null ? null : WeatherMapPreviewModel.BuildPreview(_preset, simTimeSec: _previewTimeSec);
+        _preview = _preset is null
+            ? null
+            : WeatherMapPreviewModel.BuildPreview(_preset, simTimeSec: _previewTimeSec, viewport: _viewport);
         RefreshProbeSample();
-        _canvas.UpdateData(_preset, _preview, _activeLayer, _previewTimeSec);
+        _canvas.UpdateData(_preset, _preview, _activeLayer, _previewTimeSec, _viewport);
         _legendBar.SetLayer(_activeLayer);
         RefreshReadout();
     }
@@ -71,7 +74,7 @@ public sealed partial class WeatherMapPreview : VBoxContainer
         bool changed = _activeLayer != layer;
         _activeLayer = layer;
         SyncLayerButtonStyles();
-        _canvas.UpdateData(_preset, _preview, _activeLayer, _previewTimeSec);
+        _canvas.UpdateData(_preset, _preview, _activeLayer, _previewTimeSec, _viewport);
         _legendBar.SetLayer(_activeLayer);
         RefreshReadout();
         if (notify && changed)
@@ -84,9 +87,26 @@ public sealed partial class WeatherMapPreview : VBoxContainer
     {
         _hasSpawnPin = true;
         _spawnLatDeg = latDeg;
-        _spawnLonDeg = lonDeg;
+        _spawnLonDeg = WeatherMapPreviewModel.WrapLonDeg(lonDeg);
         _spawnLabel = string.IsNullOrWhiteSpace(label) ? "Spawn" : label;
+        WeatherMapViewport next = WeatherMapViewport.ForSpawn(_spawnLatDeg, _spawnLonDeg);
+        bool vpChanged = next != _viewport;
+        _viewport = next;
+        _canvas.SetViewport(_viewport);
         _canvas.SetSpawnPin(_hasSpawnPin, _spawnLatDeg, _spawnLonDeg, _spawnLabel);
+        if (vpChanged)
+        {
+            if (_hasProbe && !_viewport.Contains(_probeLatDeg, _probeLonDeg))
+            {
+                _probePinned = false;
+                _hasProbe = false;
+                _canvas.SetHoverProbe(false, 0.0, 0.0, default, false);
+            }
+
+            RebuildPreviewAndRedraw();
+            return;
+        }
+
         RefreshReadout();
     }
 
@@ -94,8 +114,10 @@ public sealed partial class WeatherMapPreview : VBoxContainer
     {
         _hasProbe = true;
         _probePinned = true;
-        _probeLatDeg = Math.Clamp(latDeg, WeatherMapPreviewModel.MinLatDeg, WeatherMapPreviewModel.MaxLatDeg);
-        _probeLonDeg = Math.Clamp(lonDeg, WeatherMapPreviewModel.MinLonDeg, WeatherMapPreviewModel.MaxLonDeg);
+        _probeLatDeg = Math.Clamp(latDeg, _viewport.MinLatDeg, _viewport.MaxLatDeg);
+        double dLon = WeatherMapPreviewModel.WrapLonDeg(lonDeg - _viewport.CenterLonDeg);
+        dLon = Math.Clamp(dLon, -_viewport.HalfLonSpanDeg, _viewport.HalfLonSpanDeg);
+        _probeLonDeg = WeatherMapPreviewModel.WrapLonDeg(_viewport.CenterLonDeg + dLon);
         RefreshProbeSample();
         _canvas.SetHoverProbe(_hasProbe, _probeLatDeg, _probeLonDeg, _probeCell, _probePinned);
         RefreshReadout();
@@ -496,6 +518,7 @@ public sealed partial class WeatherMapPreview : VBoxContainer
 
         private WeatherPreset? _preset;
         private WeatherMapPreviewData? _preview;
+        private WeatherMapViewport _viewport = WeatherMapViewport.Europe;
         private WeatherMapLayer _layer = WeatherMapLayer.Radar;
         private double _simTimeSec;
         private ImageTexture? _heatmapTexture;
@@ -516,16 +539,24 @@ public sealed partial class WeatherMapPreview : VBoxContainer
             MouseExited += () => HoverExited?.Invoke();
         }
 
+        public void SetViewport(WeatherMapViewport viewport)
+        {
+            _viewport = viewport;
+            QueueRedraw();
+        }
+
         public void UpdateData(
             WeatherPreset? preset,
             WeatherMapPreviewData? preview,
             WeatherMapLayer layer,
-            double simTimeSec = 0.0)
+            double simTimeSec = 0.0,
+            WeatherMapViewport? viewport = null)
         {
             _preset = preset;
             _preview = preview;
             _layer = layer;
             _simTimeSec = simTimeSec;
+            if (viewport is { } vp) _viewport = vp;
             RebuildHeatmapTexture();
             QueueRedraw();
         }
@@ -561,7 +592,7 @@ public sealed partial class WeatherMapPreview : VBoxContainer
             {
                 double u = Math.Clamp(motion.Position.X / sz.X, 0.0, 1.0);
                 double v = Math.Clamp(motion.Position.Y / sz.Y, 0.0, 1.0);
-                (double lat, double lon) = WeatherMapPreviewModel.Unproject(u, v);
+                (double lat, double lon) = WeatherMapPreviewModel.Unproject(in _viewport, u, v);
                 HoverChanged?.Invoke(lat, lon);
             }
             else if (@event is InputEventMouseButton mb && mb.Pressed)
@@ -570,7 +601,7 @@ public sealed partial class WeatherMapPreview : VBoxContainer
                 {
                     double u = Math.Clamp(mb.Position.X / sz.X, 0.0, 1.0);
                     double v = Math.Clamp(mb.Position.Y / sz.Y, 0.0, 1.0);
-                    (double lat, double lon) = WeatherMapPreviewModel.Unproject(u, v);
+                    (double lat, double lon) = WeatherMapPreviewModel.Unproject(in _viewport, u, v);
                     ProbeClicked?.Invoke(lat, lon, mb.ButtonIndex == MouseButton.Right);
                     AcceptEvent();
                 }
@@ -658,81 +689,9 @@ public sealed partial class WeatherMapPreview : VBoxContainer
             DrawRect(rect, new Color(0.28f, 0.42f, 0.52f, 0.85f), filled: false, width: 1.5f);
         }
 
-        private void DrawGraticule(Vector2 sz)
-        {
-            var gridColor = new Color(0.22f, 0.34f, 0.46f, 0.28f);
-            var labelColor = new Color(0.45f, 0.58f, 0.68f, 0.65f);
-            Font? font = ThemeDB.FallbackFont;
+        private void DrawGraticule(Vector2 sz) => DrawViewportGraticule(sz);
 
-            for (double lat = 35.0; lat <= 60.0; lat += 5.0)
-            {
-                (_, double v) = WeatherMapPreviewModel.Project(lat, 0.0);
-                float y = (float)(v * sz.Y);
-                DrawLine(new Vector2(0.0f, y), new Vector2(sz.X, y), gridColor, 1.0f);
-                if (font is not null && ((int)lat % 10 == 0))
-                {
-                    DrawString(font, new Vector2(4.0f, y - 2.0f), $"{lat:F0}°N", HorizontalAlignment.Left, -1, 9, labelColor);
-                }
-            }
-
-            for (double lon = -10.0; lon <= 30.0; lon += 10.0)
-            {
-                (double u, _) = WeatherMapPreviewModel.Project(45.0, lon);
-                float x = (float)(u * sz.X);
-                DrawLine(new Vector2(x, 0.0f), new Vector2(x, sz.Y), gridColor, 1.0f);
-                if (font is not null && lon > -10.0 && lon < 30.0)
-                {
-                    string lbl = lon == 0.0 ? "0°" : lon > 0.0 ? $"{lon:F0}°E" : $"{-lon:F0}°W";
-                    DrawString(font, new Vector2(x + 2.0f, sz.Y - 4.0f), lbl, HorizontalAlignment.Left, -1, 9, labelColor);
-                }
-            }
-        }
-
-        private void DrawCoastlines(Vector2 sz)
-        {
-            var casingColor = new Color(0.03f, 0.06f, 0.10f, 0.82f);
-            var lineColor = new Color(0.84f, 0.90f, 0.95f, 0.84f);
-
-            WeatherMapPolyline[] lines = EuropeanCoastlinesData.Polygons;
-            var run = new System.Collections.Generic.List<Vector2>(128);
-            for (int i = 0; i < lines.Length; i++)
-            {
-                double[] pairs = lines[i].LatLonPairs;
-                int count = pairs.Length / 2;
-                if (count < 2)
-                {
-                    continue;
-                }
-
-                run.Clear();
-                for (int k = 0; k < count; k++)
-                {
-                    int next = (k + 1) % count;
-                    double lat0 = pairs[k * 2];
-                    double lon0 = pairs[k * 2 + 1];
-                    double lat1 = pairs[next * 2];
-                    double lon1 = pairs[next * 2 + 1];
-                    if (EuropeanCoastlinesData.IsClipBoundarySegment(lat0, lon0, lat1, lon1))
-                    {
-                        FlushCoastRun(run, casingColor, lineColor);
-                        continue;
-                    }
-
-                    (double u0, double v0) = WeatherMapPreviewModel.ProjectUnclamped(lat0, lon0);
-                    (double u1, double v1) = WeatherMapPreviewModel.ProjectUnclamped(lat1, lon1);
-                    var p0 = new Vector2((float)(u0 * sz.X), (float)(v0 * sz.Y));
-                    var p1 = new Vector2((float)(u1 * sz.X), (float)(v1 * sz.Y));
-                    if (run.Count == 0)
-                    {
-                        run.Add(p0);
-                    }
-
-                    run.Add(p1);
-                }
-
-                FlushCoastRun(run, casingColor, lineColor);
-            }
-        }
+        private void DrawCoastlines(Vector2 sz) => DrawViewportCoastlines(sz);
 
         private void FlushCoastRun(System.Collections.Generic.List<Vector2> run, Color casing, Color line)
         {
@@ -887,23 +846,10 @@ public sealed partial class WeatherMapPreview : VBoxContainer
                     }
                 }
 
-                // Draw crisp °C readouts next to primary European hubs.
+                // Draw crisp °C readouts next to visible regional hubs.
                 if (font is not null && _preset is not null)
                 {
-                    WeatherMapHub[] hubs = WeatherMapPreviewModel.EuropeanHubs;
-                    for (int i = 0; i < hubs.Length; i++)
-                    {
-                        if (!hubs[i].IsPrimary)
-                        {
-                            continue;
-                        }
-
-                        WeatherPreviewCell hc = WeatherMapPreviewModel.InspectAt(_preset, hubs[i].LatDeg, hubs[i].LonDeg, _simTimeSec);
-                        (double u, double v) = WeatherMapPreviewModel.Project(hubs[i].LatDeg, hubs[i].LonDeg);
-                        Vector2 p = new((float)(u * sz.X), (float)(v * sz.Y));
-                        string txt = string.Format(CultureInfo.InvariantCulture, "{0:F0}°", hc.TemperatureC);
-                        DrawOutlinedText(font, p + new Vector2(5.0f, -4.0f), txt, 10, new Color(1.0f, 0.98f, 0.86f));
-                    }
+                    DrawViewportTempHubs(sz, font);
                 }
             }
             else if (_layer == WeatherMapLayer.Clouds)
@@ -1006,38 +952,11 @@ public sealed partial class WeatherMapPreview : VBoxContainer
             }
         }
 
-        private void DrawHubs(Vector2 sz)
-        {
-            Font? font = ThemeDB.FallbackFont;
-            if (font is null)
-            {
-                return;
-            }
-
-            WeatherMapHub[] hubs = WeatherMapPreviewModel.EuropeanHubs;
-            for (int i = 0; i < hubs.Length; i++)
-            {
-                WeatherMapHub h = hubs[i];
-                if (!h.IsPrimary)
-                {
-                    continue;
-                }
-
-                (double u, double v) = WeatherMapPreviewModel.Project(h.LatDeg, h.LonDeg);
-                Vector2 pos = new((float)(u * sz.X), (float)(v * sz.Y));
-                DrawCircle(pos, 2.6f, new Color(0.02f, 0.04f, 0.08f, 0.85f));
-                DrawCircle(pos, 1.7f, new Color(0.88f, 0.94f, 0.98f, 0.90f));
-
-                if (_layer != WeatherMapLayer.Temperature)
-                {
-                    DrawOutlinedText(font, pos + new Vector2(4.0f, 3.0f), h.Name, 9, new Color(0.86f, 0.92f, 0.96f, 0.88f));
-                }
-            }
-        }
+        private void DrawHubs(Vector2 sz) => DrawViewportHubs(sz);
 
         private void DrawSpawnPin(Vector2 sz)
         {
-            (double u, double v) = WeatherMapPreviewModel.Project(_spawnLatDeg, _spawnLonDeg);
+            (double u, double v) = WeatherMapPreviewModel.Project(in _viewport, _spawnLatDeg, _spawnLonDeg);
             Vector2 pos = new((float)(u * sz.X), (float)(v * sz.Y));
 
             var gold = new Color(1.0f, 0.84f, 0.24f, 1.0f);
@@ -1060,7 +979,7 @@ public sealed partial class WeatherMapPreview : VBoxContainer
         private void DrawHoverInspector(Vector2 sz)
         {
             Font? font = ThemeDB.FallbackFont;
-            (double u, double v) = WeatherMapPreviewModel.Project(_probeLatDeg, _probeLonDeg);
+            (double u, double v) = WeatherMapPreviewModel.Project(in _viewport, _probeLatDeg, _probeLonDeg);
             Vector2 pos = new((float)(u * sz.X), (float)(v * sz.Y));
 
             Color cursorCol = _probePinned

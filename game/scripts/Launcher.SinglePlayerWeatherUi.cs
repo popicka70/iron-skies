@@ -130,14 +130,43 @@ public sealed partial class Launcher : Control
         // Situation / semi-dynamic / reroll / changing controls
         BuildSituationControls(leftColumn);
 
-        // Time of day
+        // Time of day (Local solar presets + Local/UTC reference toggle + dual readout)
         var timeBox = new VBoxContainer();
         timeBox.AddThemeConstantOverride("separation", 3);
         leftColumn.AddChild(timeBox);
-        _singleTimeLabel = new Label { Text = LocalizationService.Tr("single.time_of_day") };
+
+        var timeHeaderRow = new HBoxContainer();
+        timeHeaderRow.AddThemeConstantOverride("separation", 6);
+        timeBox.AddChild(timeHeaderRow);
+
+        _singleTimeLabel = new Label
+        {
+            Text = LocalizationService.Tr("single.time_of_day"),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
         RegisterFontScale(_singleTimeLabel, 12);
         _singleTimeLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
-        timeBox.AddChild(_singleTimeLabel);
+        timeHeaderRow.AddChild(_singleTimeLabel);
+
+        _singleTimeLocalButton = new Button
+        {
+            Text = LocalizationService.Tr("single.time_mode.local"),
+            ToggleMode = true,
+            CustomMinimumSize = new Vector2(62.0f, 22.0f),
+        };
+        RegisterFontScale(_singleTimeLocalButton, 11);
+        _singleTimeLocalButton.Pressed += () => SetSingleTimeReferenceMode(TimeReferenceMode.Local);
+        timeHeaderRow.AddChild(_singleTimeLocalButton);
+
+        _singleTimeUtcButton = new Button
+        {
+            Text = LocalizationService.Tr("single.time_mode.utc"),
+            ToggleMode = true,
+            CustomMinimumSize = new Vector2(54.0f, 22.0f),
+        };
+        RegisterFontScale(_singleTimeUtcButton, 11);
+        _singleTimeUtcButton.Pressed += () => SetSingleTimeReferenceMode(TimeReferenceMode.Utc);
+        timeHeaderRow.AddChild(_singleTimeUtcButton);
 
         var timeControlsRow = new HBoxContainer();
         timeControlsRow.AddThemeConstantOverride("separation", 8);
@@ -156,10 +185,13 @@ public sealed partial class Launcher : Control
                 return;
             }
 
-            double hours = _singleTimeOption.GetItemMetadata((int)index).AsDouble();
-            if (hours >= 0.0)
+            string presetId = _singleTimeOption.GetItemMetadata((int)index).AsString();
+            if (!string.IsNullOrEmpty(presetId))
             {
-                _selectedTimeOfDayHours = TimeOfDayModel.ClampUtcHours(hours);
+                (double lat, double lon) = SituationPlace();
+                _selectedTimePresetId = presetId;
+                _selectedTimeOfDayHours = TimeOfDayModel.ResolvePresetUtcHours(
+                    presetId, lat, lon, WeatherRequest.MiddleOf(SituationMonth));
                 LaunchConfig.TimeOfDayUtcHours = _selectedTimeOfDayHours;
                 SyncSingleTimePicker();
                 SaveSinglePlayerSettings();
@@ -171,8 +203,8 @@ public sealed partial class Launcher : Control
 
         _singleTimeSpin = new SpinBox
         {
-            MinValue = TimeOfDayModel.MinUtcHours,
-            MaxValue = TimeOfDayModel.MaxUtcHours,
+            MinValue = 0.0,
+            MaxValue = 23.5,
             Step = 0.5,
             Value = _selectedTimeOfDayHours,
             Suffix = "h",
@@ -185,7 +217,16 @@ public sealed partial class Launcher : Control
                 return;
             }
 
-            _selectedTimeOfDayHours = TimeOfDayModel.ClampUtcHours(value);
+            (double lat, double lon) = SituationPlace();
+            double offset = TimeOfDayModel.LocalTimeOffsetHours(lon);
+            double chosen = TimeOfDayModel.WrapHours24(value);
+            _selectedTimeOfDayHours = _selectedTimeReference == TimeReferenceMode.Utc
+                ? chosen
+                : TimeOfDayModel.LocalToUtcHours(chosen, offset);
+            double localHours = TimeOfDayModel.UtcToLocalHours(_selectedTimeOfDayHours, offset);
+            int matchIdx = TimeOfDayModel.FindLocalPresetIndex(
+                localHours, lat, lon, WeatherRequest.MiddleOf(SituationMonth));
+            _selectedTimePresetId = matchIdx >= 0 ? TimeOfDayModel.Presets[matchIdx].Id : "";
             LaunchConfig.TimeOfDayUtcHours = _selectedTimeOfDayHours;
             SyncSingleTimePicker();
             SaveSinglePlayerSettings();
@@ -193,6 +234,15 @@ public sealed partial class Launcher : Control
             RefreshSinglePlayerSummary();
         };
         timeControlsRow.AddChild(_singleTimeSpin);
+
+        _singleTimeDualLabel = new Label
+        {
+            Text = "",
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        RegisterFontScale(_singleTimeDualLabel, 11);
+        _singleTimeDualLabel.AddThemeColorOverride("font_color", new Color(0.66f, 0.84f, 0.90f));
+        timeBox.AddChild(_singleTimeDualLabel);
         SyncSingleTimePicker();
 
         // Conditions & local forecast card
@@ -287,6 +337,7 @@ public sealed partial class Launcher : Control
         }, wrap: true);
 
         UiAccessibility.WireHorizontalChain(new Control[] { _semiDynamicCheck, _newWeatherButton, _changingWeatherCheck });
+        UiAccessibility.WireHorizontalChain(new Control[] { _singleTimeLocalButton, _singleTimeUtcButton });
         UiAccessibility.WireHorizontalChain(new Control[] { _singleTimeOption, _singleTimeSpin });
 
         _newWeatherButton.FocusNeighborTop = _singleWeatherOption.GetPath();
@@ -306,6 +357,7 @@ public sealed partial class Launcher : Control
             _semiDynamicCheck?.SetPressedNoSignal(_presetSemiDynamic);
             _changingWeatherCheck?.SetPressedNoSignal(!_weatherConstant);
             RefreshWeatherPresets();
+            PopulateSingleTimeOptions();
             SyncSingleTimePicker();
             UpdateWeatherDialogLocationBanner();
         }
@@ -351,14 +403,34 @@ public sealed partial class Launcher : Control
             lonDir,
             LocalizedTheatreName(GameSettings.Theatre));
         _weatherDialogLocationLabel.Text = LocalizationService.Tr("single.weather_dialog.location", place);
+        if (_singleWeatherMapHeader is not null)
+        {
+            _singleWeatherMapHeader.Text = WeatherMapViewport.ForSpawn(entry.Latitude, entry.Longitude).IsEurope
+                ? LocalizationService.Tr("weather.map.header")
+                : $"WEATHER MAP · {entry.Label.ToUpperInvariant()}";
+        }
         _singleWeatherMapPreview?.SetSpawnLocation(entry.Latitude, entry.Longitude, entry.Label);
+    }
+
+    private void SetSingleTimeReferenceMode(TimeReferenceMode mode)
+    {
+        if (_syncingTimePicker || _syncingSinglePlayer)
+        {
+            return;
+        }
+
+        _selectedTimeReference = mode;
+        SyncSingleTimePicker();
+        SaveSinglePlayerSettings();
+        RefreshSingleWeatherSummary();
+        RefreshSinglePlayerSummary();
     }
 
     private void RefreshWeatherCardAndDialogLabels(WeatherPreset preset, string outlookText)
     {
         string weatherName = LocalizedWeatherDisplayNameById(_selectedWeather);
         string monthName = LocalizedMonthName(_selectedWeatherMonth);
-        string timeLabel = TimeOfDayModel.FormatHourMinute(_selectedTimeOfDayHours);
+        string timeLabel = FormatMissionTimeSummary();
         bool isGenerated = WeatherCode.IsCode(_selectedWeather) || PresetWeatherCode.IsCode(_selectedWeather);
         string modeText = !isGenerated
             ? LocalizationService.Tr("single.weather_dialog.mode_preset")
