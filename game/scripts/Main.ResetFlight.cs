@@ -386,7 +386,25 @@ public partial class Main : Node3D
         bool startAirborne = false;
         string? startSkipReason = null;
 
-        if (startLocation is { RequiresEurope: true } && normalStartEligible)
+        if (_universalGlobe && normalStartEligible)
+        {
+            (double anchorLatDeg, double anchorLonDeg) = ResolveUniversalAnchorDegrees();
+            RebaseUniversalAnchorForSpawn(anchorLatDeg, anchorLonDeg);
+            dataStartApplied = _geodeticSpawn is null && startLocation is not null;
+            startEast = 0.0;
+            startNorth = 0.0;
+            if (dataStartApplied && startLocation is not null)
+            {
+                startAirborne = startLocation.Airborne;
+                startAltitudeAgl = startLocation.AltitudeMeters;
+                if (!_spawnHeadingSet)
+                {
+                    startHeadingRad = Mathf.DegToRad(startLocation.HeadingDegrees);
+                    _spawnHeadingRad = startHeadingRad;
+                }
+            }
+        }
+        else if (startLocation is { RequiresEurope: true } && normalStartEligible)
         {
             string requiredTheatre = startLocation.RequiredTheatre;
             bool theatreLoaded = string.Equals(_theatreRequest, requiredTheatre, StringComparison.OrdinalIgnoreCase)
@@ -433,7 +451,11 @@ public partial class Main : Node3D
             }
         }
 
-        if (startLocation is { RequiresEurope: true } && normalStartEligible && !dataStartApplied)
+        if (_universalGlobe && startLocation is { RequiresEurope: true } && normalStartEligible && !dataStartApplied)
+        {
+            // Geodetic spawn overrides startLocation silently in universal globe mode.
+        }
+        else if (startLocation is { RequiresEurope: true } && normalStartEligible && !dataStartApplied)
         {
             GD.PushWarning(
                 $"[start] {startLocation.Id} ignored: {startSkipReason ?? "unavailable"}; spawning at the airfield");
@@ -453,8 +475,8 @@ public partial class Main : Node3D
                 _strikeTest ? StrikeStartNorth
                     : _destructionTest ? DestructionTestStartNorth
                     : _strikeStart ? 7000.0 : Airfield.SouthThreshold + 120.0);
-        double east = spawn.East;
-        double north = spawn.North;
+        double east = _universalGlobe && !_spawnSet ? 0.0 : spawn.East;
+        double north = _universalGlobe && !_spawnSet ? 0.0 : spawn.North;
         bool structuresStart = _structuresTest && _structuresPaths.Count > 0;
         _traversalModel.Reset();
         _traversalLastTimestamp = 0;
@@ -656,8 +678,11 @@ public partial class Main : Node3D
                 headingRad: _geodeticSpawn is null && !dataStartApplied ? 0 : startHeadingRad,
                 eastMeters: east, northMeters: north);
         _globeFlight = _globe
-            ? new GlobeFlight(_heightmap.Meta.Origin, _ground, state, _definition, airborne,
-                HasUserFlag("--globe-radial-gravity"), _globeCombatDiagnostics) : null;
+            ? (_universalGlobe
+                ? CreateUniversalGlobeFlight(state, airborne)
+                : new GlobeFlight(_heightmap.Meta.Origin, _ground, state, _definition, airborne,
+                    HasUserFlag("--globe-radial-gravity"), _globeCombatDiagnostics))
+            : null;
         IObstacleField playerObstacles = SimBridge.ObstaclesFor(_obstacles, _globeFlight);
         if (_takeoffTrace)
         {

@@ -125,6 +125,11 @@ public sealed partial class NetworkServer
         _onlineBriefingRefreshAccum = 0.0;
         _onlineLastPosUpdateTick = 0;
 
+        if (IsUniversalGlobeServer)
+        {
+            InitUniversalGlobeServer();
+        }
+
         if (OnlineOpsConfig is null) return true;
 
         try
@@ -185,6 +190,11 @@ public sealed partial class NetworkServer
 
     private void TickOnlineOps(double delta)
     {
+        if (IsUniversalGlobeServer)
+        {
+            TickUniversalGlobeServer(delta);
+        }
+
         if (_onlineDirector is null) return;
 
         if (ShouldAdvanceOnlineOperationClock())
@@ -213,6 +223,11 @@ public sealed partial class NetworkServer
 
     private bool TryEnterOnlineOpsReadyRoom(long peerId, PendingPeer pending)
     {
+        if (IsUniversalGlobeServer && _onlineDirector is null)
+        {
+            return TryAddUniversalGlobePlayer(peerId, pending);
+        }
+
         if (_onlineDirector is null) return false;
 
         SetPeerSilenceLimit(peerId, JoinSilenceLimitMs);
@@ -594,6 +609,10 @@ public sealed partial class NetworkServer
     private void OnOnlineOpsPeerDisconnected(long peerId)
     {
         CancelBlitzAutoRespawn(peerId);
+        if (IsUniversalGlobeServer)
+        {
+            OnUniversalGlobePeerDisconnected(peerId);
+        }
         if (_players.TryGetValue(peerId, out ServerPlayer? activePlayer))
             CleanupHumanFromOnlineAiTargets(activePlayer.Id);
         NotifyActionRadioPeerRemoved(peerId);

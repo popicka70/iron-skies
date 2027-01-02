@@ -276,6 +276,7 @@ class ExportPresetTests(unittest.TestCase):
             self.assertTrue(_matches_any("assets/terrain/solomons-1942/forests/manifest.json", excludes))
             self.assertTrue(_matches_any("assets/terrain/solomons-geodetic-1942/catalog.json", excludes))
             self.assertTrue(_matches_any("assets/terrain/solomons-geodetic-detail-1942/catalog.json", excludes))
+            self.assertFalse(_matches_any("assets/terrain/earth-globe/meta.json", excludes))
             self.assertFalse(_matches_any("assets/terrain/solomons-1942/meta.json", excludes))
             self.assertFalse(_matches_any("assets/terrain/solomons-1942/LICENSE-DATA.txt", excludes))
             self.assertTrue(_matches_any("assets/terrain/normandy-1944/ortho.jpg", excludes))

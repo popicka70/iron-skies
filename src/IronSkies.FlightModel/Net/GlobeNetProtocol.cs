@@ -20,6 +20,7 @@ public static class GlobeNetProtocol
     public const byte RequiresFlat = 3;
     public const byte WrongVersion = 4;
     public const byte GlobeSolomonsMode = 12;
+    public const byte GlobeUniversalMode = 13;
     public const int MaxEntities = 48;
     private const int HeaderSize = 4;
     private const int EntitySize = 14;
@@ -39,6 +40,12 @@ public static class GlobeNetProtocol
     /// <summary>Reads both world frame (flat/globe) and globe theatre hint from a mode-query refusal.</summary>
     public static bool TryReadServerMode(byte authFailedReason, out bool globe, out string theatreId)
     {
+        if (authFailedReason == GlobeUniversalMode)
+        {
+            globe = true;
+            theatreId = "earth-globe";
+            return true;
+        }
         if (authFailedReason == GlobeSolomonsMode)
         {
             globe = true;

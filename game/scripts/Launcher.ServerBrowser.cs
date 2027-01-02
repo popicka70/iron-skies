@@ -660,17 +660,24 @@ public sealed partial class Launcher : Control
             return;
         }
 
+        if (mode == ServerModeResult.GlobeUniversal && !TheatreCatalog.IsInstalled(TheatreCatalog.EarthGlobeId))
+        {
+            ShowJoinStatus(TheatreCatalog.FormatMissingPackMessage(TheatreCatalog.EarthGlobeId));
+            return;
+        }
+
         LaunchConfig.Address = address;
         LaunchConfig.Port = port;
         LaunchConfig.Password = password;
         LaunchConfig.ServerGlobe = mode switch
         {
-            ServerModeResult.Globe or ServerModeResult.GlobeSolomons => true,
+            ServerModeResult.Globe or ServerModeResult.GlobeSolomons or ServerModeResult.GlobeUniversal => true,
             ServerModeResult.Flat => false,
             _ => null,
         };
         LaunchConfig.ServerTheatre = mode switch
         {
+            ServerModeResult.GlobeUniversal => TheatreCatalog.EarthGlobeId,
             ServerModeResult.GlobeSolomons => TheatreCatalog.SolomonsId,
             ServerModeResult.Globe => TheatreCatalog.EuropeId,
             _ => null,

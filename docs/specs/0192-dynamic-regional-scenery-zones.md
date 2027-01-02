@@ -1,6 +1,6 @@
 # 0192 — Dynamic Regional Scenery Zones & `earth-globe` Theatre
 
-**Status:** proposed  
+**Status:** implemented  
 **Updated:** 2027-01-02  
 **Area:** world, terrain, structures, vegetation, airfields, ui, localization
 
@@ -27,12 +27,12 @@ Keep every existing high-detail regional bundle (Normandy heightmap, `30 m` UTM3
 
 ## Plan
 
-1. [ ] **Theatre metadata & `TheatreCatalog` aliases:** Create `theatres/earth-globe/theatre.toml` and `game/assets/terrain/earth-globe/meta.json` declaring `UniversalTangent` mode, global geoid (`egm2008-global.gz`), coarse fallback (`etopo1-global-coarse.gz`), and sparse pack references. Register `earth-globe` in `TheatreCatalog` with backward-compatible aliases so existing `--theatre europe-1944` / `solomons-1942` CLI calls continue unchanged.
-2. [ ] **`RegionalZoneRegistry.cs`:** Define the data/registry schema describing regional scenery zones (Europe `EPSG:32630`, Solomon Islands `EPSG:32757`, and future zones): geographic envelope, native CRS projection, activation/deactivation radius (`~250 km` + hysteresis), installed-pack detection, and attached subsystem flags (Normandy heightmap, `30 m` UTM30 tiles, OSM structures/waterways/rivers, `ISF1` forests, airfields, Living World).
-3. [ ] **`RegionalZoneManager.cs`:** Implement dynamic zone mount/unmount driven by observer ECEF distance(s), transforming zone CRS coordinates through `zone CRS → ECEF → active GlobeRender frame`. Ensure leaving Europe toward Guadalcanal unmounts European structure/river/UTM30 pools cleanly and entering the `~250 km` Solomon Islands zone mounts Solomons `ISF1` forests, airfields, and detail imagery without restarting or re-baking.
-4. [ ] **Unified global airfield & start catalog:** Expose a merged global airfield/start query for `earth-globe` (preserving `RunwayGradeProfile`, `AirfieldSpatialIndex`, and legacy regional filtering). Ensure starts work whether spawning directly inside Europe, inside Solomons, or over open ocean/ETOPO1 fallback terrain.
-5. [ ] **Launcher pack coverage UI:** Update Launcher theatre selection to present `earth-globe` with per-zone installed/missing coverage badges (e.g., Europe high-detail pack, Solomons high-detail pack, global coarse ETOPO1 base). Add 29-locale entries for any new UI keys and verify with `tools/check_locales.py`.
-6. [ ] **Unit & integration checks:** Add tests verifying zone activation/deactivation hysteresis, CRS → ECEF → tangent-frame placement accuracy across both `EPSG:32630` and `EPSG:32757` zones, unified airfield lookup, and clean unmount/remount cycles with zero retained leaks.
+1. [x] **Theatre metadata & `TheatreCatalog` aliases:** Create `theatres/earth-globe/theatre.toml` and `game/assets/terrain/earth-globe/meta.json` declaring `UniversalTangent` mode, global geoid (`egm2008-global.gz`), coarse fallback (`etopo1-global-coarse.gz`), and sparse pack references. Register `earth-globe` in `TheatreCatalog` with backward-compatible aliases so existing `--theatre europe-1944` / `solomons-1942` CLI calls continue unchanged.
+2. [x] **`RegionalZoneRegistry.cs`:** Define the data/registry schema describing regional scenery zones (Europe `EPSG:32630`, Solomon Islands `EPSG:32757`, and future zones): geographic envelope, native CRS projection, activation/deactivation radius (`~250 km` + hysteresis), installed-pack detection, and attached subsystem flags (Normandy heightmap, `30 m` UTM30 tiles, OSM structures/waterways/rivers, `ISF1` forests, airfields, Living World).
+3. [x] **`RegionalZoneManager.cs`:** Implement dynamic zone mount/unmount driven by observer ECEF distance(s), transforming zone CRS coordinates through `zone CRS → ECEF → active GlobeRender frame`. Ensure leaving Europe toward Guadalcanal unmounts European structure/river/UTM30 pools cleanly and entering the `~250 km` Solomon Islands zone mounts Solomons `ISF1` forests, airfields, and detail imagery without restarting or re-baking.
+4. [x] **Unified global airfield & start catalog:** Expose a merged global airfield/start query for `earth-globe` (preserving `RunwayGradeProfile`, `AirfieldSpatialIndex`, and legacy regional filtering). Ensure starts work whether spawning directly inside Europe, inside Solomons, or over open ocean/ETOPO1 fallback terrain.
+5. [x] **Launcher pack coverage UI:** Update Launcher theatre selection to present `earth-globe` with per-zone installed/missing coverage badges (e.g., Europe high-detail pack, Solomons high-detail pack, global coarse ETOPO1 base). Add 29-locale entries for any new UI keys and verify with `tools/check_locales.py`.
+6. [x] **Unit & integration checks:** Add tests verifying zone activation/deactivation hysteresis, CRS → ECEF → tangent-frame placement accuracy across both `EPSG:32630` and `EPSG:32757` zones, unified airfield lookup, and clean unmount/remount cycles with zero retained leaks.
 
 ## Acceptance and verification
 
@@ -59,8 +59,9 @@ Expected:
 
 ## Remaining work
 
-Not started — awaits [0191](0191-projection-free-universal-globe-engine.md) `GlobeRender` / `UniversalTangent` anchor integration.
+`RegionalZoneRegistry`, `RegionalZoneManager` dynamic activation/deactivation (wired in both `Main.UniversalGlobe.cs` and multi-AO `NetworkServer.UniversalGlobe.cs`), `earth-globe` Launcher selection (`Launcher.SinglePlayerUi.cs`), and `tools/gen_export_presets.py` Minimal inclusion (`assets/terrain/earth-globe/meta.json`) are implemented. Note: `theatres/earth-globe/theatre.toml` still specifies `default_weather = "broken"` (not a bundled preset ID; falls back to `calm`).
 
 ## Changelog
 
 - 2027-01-02 — `feature/0190-universal-globe-adr-specs` — Initial spec authored for ADR-0076.
+- 2027-01-02 — `feature/0193-universal-globe-multiplayer` — Wired `RegionalZoneManager` into interactive `earth-globe` (`Main.UniversalGlobe.cs`, `Main.Camera.cs`), preserved `earth-globe` selection in `Launcher.SinglePlayerUi.cs`, and added `earth-globe/meta.json` to `tools/gen_export_presets.py`.

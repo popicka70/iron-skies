@@ -407,7 +407,7 @@ public sealed partial class MultiplayerMain : Node3D
             out double initialFuelKg, out double initialMassKg);
         var localState = new AircraftState
         {
-            Position = _renderOrigin.Globe?.GridAt(GlobeGeodesy.FromEcef(state.Position)) ?? state.Position,
+            Position = ResolveInitialLocalPositionOnWelcome(state.Position),
             VelocityEnu = state.Velocity,
             Orientation = state.Orientation,
             AngularVelocityBody = state.AngularVelocity,
@@ -417,8 +417,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (_globe)
         {
-            _localGlobe = new GlobeFlight(
-                _map.Meta.Origin, _clientGlobeGround?.AirborneSurface ?? _ground, localState, _definition, airborne: true);
+            _localGlobe = CreateMpGlobeFlight(localState);
             _localGlobe.SetNetworkPose(localState, state.Position, state.Velocity, state.Orientation);
         }
         _localSim = new AircraftSimulator(_definition, localState, _localGlobe ?? _ground,
@@ -970,15 +969,14 @@ public sealed partial class MultiplayerMain : Node3D
                     || remote.LastDamageRevision > 0 || visual.HasFallingDebris))
             {
                 visual.SetDebrisWorld(_ground, _renderOrigin);
-                if (_renderOrigin.Globe is { } dmgGlobe)
+                if (_renderOrigin.Globe is { } dmgGlobe && dmgGlobe.TryGridAtEcef(position, out Vec3 localPos))
                 {
-                    Vec3 localPos = dmgGlobe.GridAt(GlobeGeodesy.FromEcef(position));
                     Vec3 localVel = SimBridge.ToSim(dmgGlobe.EcefVector(remoteSimVel));
                     Quat localOri = EcefOrientationToEnuQuat(dmgGlobe, orientation);
                     visual.UpdateRemoteAirframeDamage(
                         remote.AirframeDamage, localPos, localOri, localVel, delta);
                 }
-                else
+                else if (_renderOrigin.Globe is null)
                 {
                     visual.UpdateRemoteAirframeDamage(
                         remote.AirframeDamage, position, orientation, remoteSimVel, delta);

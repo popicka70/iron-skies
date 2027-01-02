@@ -687,7 +687,8 @@ public sealed partial class Launcher : Control
             return;
         }
 
-        if (location.RequiredTheatre.Length > 0)
+        bool keepUniversalGlobe = TheatreCatalog.IsUniversalGlobe(GameSettings.Theatre);
+        if (!keepUniversalGlobe && location.RequiredTheatre.Length > 0)
         {
             GameSettings.Theatre = location.RequiredTheatre;
         }
@@ -716,7 +717,7 @@ public sealed partial class Launcher : Control
         LaunchConfig.Bandits = mapEditor ? 0 : _selectedBandits;
         LaunchConfig.Allies = mapEditor ? 0 : _selectedAllies;
         LaunchConfig.StartAltitudeAglMeters = mapEditor ? null : _selectedStartAltitudeM;
-        LaunchConfig.Globe = location.GlobeOnly;
+        LaunchConfig.Globe = location.GlobeOnly || keepUniversalGlobe;
         LaunchConfig.MapEditor = mapEditor;
         HideSinglePlayer();
         HideSinglePlayerWeather();

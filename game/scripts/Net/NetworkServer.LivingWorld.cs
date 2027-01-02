@@ -97,6 +97,11 @@ public sealed partial class NetworkServer
         }
 
         _lwInitialized = true;
+        if (IsUniversalGlobeServer)
+        {
+            GD.Print("[living-world-server] universal-globe mode: skipping static Europe UTM30 Living World (scoped per active regional zone)");
+            return;
+        }
         if (TrafficDensity == TrafficDensityPreset.Off && DisableAaa)
         {
             return;
@@ -299,7 +304,7 @@ public sealed partial class NetworkServer
 
     private void ResetLivingWorldForOperationRotation()
     {
-        if (!_lwInitialized)
+        if (!_lwInitialized || IsUniversalGlobeServer)
         {
             return;
         }
@@ -418,7 +423,7 @@ public sealed partial class NetworkServer
 
     private void ForwardLivingWorldDetonation(in DetonationEvent det, long attackerPeerId = 0)
     {
-        if (!_lwInitialized)
+        if (!_lwInitialized || IsUniversalGlobeServer)
         {
             return;
         }
@@ -511,7 +516,7 @@ public sealed partial class NetworkServer
 
     private void TickLivingWorldSync()
     {
-        if (!_lwInitialized || _players.Count == 0 || _multiplayer is null)
+        if (!_lwInitialized || IsUniversalGlobeServer || _players.Count == 0 || _multiplayer is null)
         {
             return;
         }

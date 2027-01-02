@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using IronSkies.FlightModel.Net;
+using IronSkies.Game.World;
 
 namespace IronSkies.Game.Net;
 
@@ -9,6 +10,7 @@ internal enum ServerModeResult
     Flat,
     Globe,
     GlobeSolomons,
+    GlobeUniversal,
 
     /// <summary>The server answered, but not with its mode (banned, full). Join shows the reason.</summary>
     Refused,
@@ -105,9 +107,11 @@ internal sealed partial class ServerModeProbe : Node
             {
                 ServerModeResult res = !globe
                     ? ServerModeResult.Flat
-                    : string.Equals(theatreId, "solomons-1942", StringComparison.OrdinalIgnoreCase)
-                        ? ServerModeResult.GlobeSolomons
-                        : ServerModeResult.Globe;
+                    : string.Equals(theatreId, TheatreCatalog.EarthGlobeId, StringComparison.OrdinalIgnoreCase)
+                        ? ServerModeResult.GlobeUniversal
+                        : string.Equals(theatreId, TheatreCatalog.SolomonsId, StringComparison.OrdinalIgnoreCase)
+                            ? ServerModeResult.GlobeSolomons
+                            : ServerModeResult.Globe;
                 Finish(res);
             }
             else

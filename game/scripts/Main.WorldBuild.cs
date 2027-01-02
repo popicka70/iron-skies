@@ -810,8 +810,7 @@ public partial class Main : Node3D
         LoadingScreen.Step(LocalizationService.Tr("loading.step.terrain"));
         var timer = Stopwatch.StartNew();
         GlobeRender.SetCoordinateMode(GlobeCoordinateMode.UniversalTangent);
-        double anchorLatDeg = _geodeticSpawn is { } spawnGeo ? spawnGeo.Latitude / GlobeGeodesy.Degrees : 51.50;
-        double anchorLonDeg = _geodeticSpawn is { } spawnGeo2 ? spawnGeo2.Longitude / GlobeGeodesy.Degrees : -0.12;
+        (double anchorLatDeg, double anchorLonDeg) = ResolveUniversalAnchorDegrees();
         var universalGlobe = GlobeRender.CreateUniversal(anchorLatDeg, anchorLonDeg, HasUserFlag("--globe-horizon"));
         _renderOrigin.Globe = universalGlobe;
         CloudFields.ActiveUniversalAnchor = universalGlobe.Anchor;
@@ -830,8 +829,10 @@ public partial class Main : Node3D
             meta,
             authoritative: true,
             allowBaseDemFallback: !_emptyGlobeOcean);
+        _universalGlobeTerrain = geographic;
         _heightmap = new UniversalGlobeTerrainSource(meta, geographic, () => universalGlobe.Anchor);
         _ground = new UniversalGlobeGroundSurface(geographicCollision, () => universalGlobe.Anchor);
+        InitUniversalRegionalZones(anchorLatDeg, anchorLonDeg);
         _patchManager = null;
         _waterMask = null;
         _riverData = new RiverData();

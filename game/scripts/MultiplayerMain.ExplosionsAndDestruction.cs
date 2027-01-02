@@ -137,7 +137,7 @@ public sealed partial class MultiplayerMain : Node3D
         double northM = det.Position.Y;
         if (det.IsEcef && _renderOrigin.Globe is { } globe)
         {
-            if (!globe.TryGridAt(GlobeGeodesy.FromEcef(det.Position), out Vec3 grid))
+            if (!globe.TryGridAtEcef(det.Position, out Vec3 grid))
             {
                 return;
             }

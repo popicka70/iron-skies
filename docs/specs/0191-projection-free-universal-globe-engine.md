@@ -1,6 +1,6 @@
 # 0191 — Projection-Free Universal Globe Engine
 
-**Status:** proposed  
+**Status:** implemented  
 **Updated:** 2027-01-02  
 **Area:** world, flight-model, physics, terrain, rendering, clouds, tools
 
@@ -48,13 +48,13 @@ Given an ellipsoid-surface super-anchor frame `(Origin, East, North, Up)` on WGS
 
 ## Plan
 
-1. [ ] **`GlobeCoordinateMode` & `GlobeTangentAnchor.cs`:** Add `GlobeCoordinateMode` (`RegionalUtm` default, `UniversalTangent` opt-in) and implement pure-`double` closed-form `GlobeTangentAnchor` with forward/inverse ray-ellipsoid projection, deterministic pole basis for `|lat| > 89.99°`, and `±512 km` / `320 km` anchor constants.
-2. [ ] **Simulation & contact boundary:** Update `GlobeFlight` and `GlobeContactSurface` to accept `UniversalTangent` mode — querying `GeodeticTerrain.MultiPack` / global datum ([0190](0190-global-geoid-sparse-packs-and-antimeridian.md)) directly by geodetic `(lat, lon)` without UTM projection, retaining exact ECEF pose across anchor recenters.
-3. [ ] **Render frame & `320 km` super-anchor recenter:** Extend `GlobeRender` and `RenderOrigin` to host a `UniversalTangent` super-anchor with `320 km` hysteresis recenter (`Epoch` bump, rebasing registered nodes and terrain/imagery rects with zero visual pop and zero ECEF drift).
-4. [ ] **Terrain, far LOD & clouds:** Add `TerrainWorld.UniversalGlobe.cs` and `FarTerrainLod.UniversalGlobe.cs` to sample height/imagery via `GlobeTangentAnchor` + `MultiPack` / ETOPO1 (unwrapped across `±180°`). Update `CloudFields.cs` so cloud column, precipitation, and lightning queries accept geodetic/ECEF coordinates directly in `UniversalTangent` mode.
-5. [ ] **Automated transit verification (`--universal-globe-transit-check`):** Add a headless/deterministic CLI verification route stepping through:
+1. [x] **`GlobeCoordinateMode` & `GlobeTangentAnchor.cs`:** Add `GlobeCoordinateMode` (`RegionalUtm` default, `UniversalTangent` opt-in) and implement pure-`double` closed-form `GlobeTangentAnchor` with forward/inverse ray-ellipsoid projection, deterministic pole basis for `|lat| > 89.99°`, and `±512 km` / `320 km` anchor constants.
+2. [x] **Simulation & contact boundary:** Update `GlobeFlight` and `GlobeContactSurface` to accept `UniversalTangent` mode — querying `GeodeticTerrain.MultiPack` / global datum ([0190](0190-global-geoid-sparse-packs-and-antimeridian.md)) directly by geodetic `(lat, lon)` without UTM projection, retaining exact ECEF pose across anchor recenters.
+3. [x] **Render frame & `320 km` super-anchor recenter:** Extend `GlobeRender` and `RenderOrigin` to host a `UniversalTangent` super-anchor with `320 km` hysteresis recenter (`Epoch` bump, rebasing registered nodes and terrain/imagery rects with zero visual pop and zero ECEF drift).
+4. [x] **Terrain, far LOD & clouds:** Add `TerrainWorld.UniversalGlobe.cs` and `FarTerrainLod.UniversalGlobe.cs` to sample height/imagery via `GlobeTangentAnchor` + `MultiPack` / ETOPO1 (unwrapped across `±180°`). Update `CloudFields.cs` so cloud column, precipitation, and lightning queries accept geodetic/ECEF coordinates directly in `UniversalTangent` mode.
+5. [x] **Automated transit verification (`--universal-globe-transit-check`):** Add a headless/deterministic CLI verification route stepping through:
    - London (`51.5° N, 0.1° W`) → Moscow → Central Asia → Equator → Guadalcanal (`9.4° S, 160.0° E`) → `179.9° E` / `-179.9° E` (Antimeridian crossing) → Pearl Harbor → `89.5° N` (near-polar cap), verifying finite ECEF/frame bases, `< 1e-10 m` round-trip error, zero UTM usage, smooth `320 km` recenters, and valid geoid/terrain height sampling at every leg.
-6. [ ] **Regression & gate checks:** Confirm all existing flat and `--globe` Europe/Solomons takeoff goldens remain untouched and green under `RegionalUtm`.
+6. [x] **Regression & gate checks:** Confirm all existing flat and `--globe` Europe/Solomons takeoff goldens remain untouched and green under `RegionalUtm`.
 
 ## Acceptance and verification
 
@@ -81,8 +81,10 @@ Expected:
 
 ## Remaining work
 
-Not started — awaits [0190](0190-global-geoid-sparse-packs-and-antimeridian.md) datum/multi-pack/wrap contracts (core `GlobeTangentAnchor.cs` math can start in parallel).
+Core engine, interactive spawn wiring (`Main.UniversalGlobe.cs`, `Main.ResetFlight.cs`, `Main.Camera.cs`), and `TheatreCatalog.EarthGlobeId` unification are implemented and verified (`--universal-globe-transit-check`: `roundTripMax=4.693e-10 m`, `tangDist@320km=0.1256%`, `UTM calls=0`, `posDrift=0.0 m`).
 
 ## Changelog
 
 - 2027-01-02 — `feature/0190-universal-globe-adr-specs` — Initial spec authored for ADR-0076.
+- 2027-01-02 — `feature/0191-projection-free-universal-globe` — Implemented `GlobeTangentAnchor`, `GlobeRender.CreateUniversal`, `UniversalGlobeTerrainSource`/`Imagery`, `FarTerrainLod.UniversalGlobe.cs`, `CloudFields`, and `--universal-globe-transit-check` (PR #291).
+- 2027-01-02 — `feature/0193-universal-globe-multiplayer` — Wired interactive `Main.ResetFlight.cs` `UniversalTangent` spawns, `Main.UniversalGlobe.cs`, `GlobeRender.TryGridAtEcef`, and unified `"earth-globe"` literals with `TheatreCatalog.EarthGlobeId`.

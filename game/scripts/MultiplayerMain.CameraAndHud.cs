@@ -114,9 +114,10 @@ public sealed partial class MultiplayerMain : Node3D
 
         double oldEast = _renderOrigin.East;
         double oldNorth = _renderOrigin.North;
+        bool anchorRebased = UpdateMpUniversalAnchorAndZones(force);
         bool changed = _renderOrigin.Update(
             _localSim.State.Position.X, _localSim.State.Position.Y);
-        if (!changed && !force)
+        if (!changed && !anchorRebased && !force)
         {
             return;
         }
@@ -126,7 +127,7 @@ public sealed partial class MultiplayerMain : Node3D
             _worldRoot.Position = _renderOrigin.WorldNodePosition;
         }
 
-        if (changed && !force)
+        if ((changed || anchorRebased) && !force)
         {
             StreamBudget.SuppressForRebase(additionalFrames: 1);
         }

@@ -21,9 +21,11 @@ public sealed partial class NetworkServer
     internal bool StructuresEnabled { get; init; } = true;
 
     private string? ActiveTheatreCrs =>
-        TheatreCatalog.IsGlobeNativeTheatre(ActiveTheatreId)
-            ? AirfieldCatalog.SolomonsCrs
-            : null;
+        IsUniversalGlobeServer
+            ? null
+            : TheatreCatalog.IsGlobeNativeTheatre(ActiveTheatreId)
+                ? AirfieldCatalog.SolomonsCrs
+                : null;
 
     private readonly Dictionary<long, double> _blitzAutoRespawnRemaining = new();
     private readonly List<long> _blitzRespawnReadyScratch = new(8);
@@ -38,6 +40,11 @@ public sealed partial class NetworkServer
         if (!globeJoin)
         {
             return 0;
+        }
+
+        if (packet.Length == 3 && packet[1] == 0 && packet[2] == 0 && IsUniversalGlobeServer)
+        {
+            return GlobeNetProtocol.GlobeUniversalMode;
         }
 
         if (packet.Length == 3 && packet[1] == 0 && packet[2] == 0

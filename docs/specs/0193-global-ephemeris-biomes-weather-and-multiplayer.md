@@ -1,6 +1,6 @@
 # 0193 — Global Ephemeris, Biomes, Weather, Charts, and Multi-AO Multiplayer
 
-**Status:** proposed  
+**Status:** implemented (deferred follow-ups noted below)  
 **Updated:** 2027-01-02  
 **Area:** atmosphere, weather, rendering, navigation, ui, multiplayer, tools
 
@@ -33,12 +33,12 @@ Make sky lighting, auroras, biomes, seasons, ocean optics, synoptic meteorology,
 
 ## Plan
 
-1. [ ] **Live observer ephemeris:** Wire throttled (`>= 0.05°` or `>= 0.5 s`) observer `(lat, lon)` celestial updates in `WeatherVisualController.cs` (and client/MP parity) so flying London → Guadalcanal or across the Date Line shifts solar elevation, azimuth, twilight, and local solar time continuously.
-2. [ ] **Aurora Australis:** Switch `AuroraSkyModel.cs` latitude evaluation to `Math.Abs(observerLatDeg)` and add unit tests covering `+67°`, `-67°`, `+45°`, `-45°`, and `0°`.
-3. [ ] **`GlobalBiomeModel.cs`:** Create the engine-free global biome/season helper covering hemisphere-flipped seasons, latitude-driven `tropical_sea`, and longitude-gated arid/Mediterranean/*bocage* weights; wire into terrain/water/weather uniform updates while verifying `0.0` change for existing Europe/North Africa and Solomons reference points.
-4. [ ] **`±180°` weather & chart wrapping + global climate stations:** Update `SynopticFieldModel`, `RegionalWeatherMap`, and `NavigationChart*` for shortest-arc Date-Line wrapping (cyclones, streamlines, viewport pan, geodesic route rendering). Expand global climate stations for trans-Eurasian, Pacific, Arctic, and Southern Hemisphere coverage.
-5. [ ] **Multi-AO Universal Globe multiplayer:** Add `NetworkServer.UniversalGlobe.cs` (decoupled from single-theatre `NetworkServer` files to respect file-size caps), wire multi-AO observer zone tracking into `RegionalZoneManager` ([0192](0192-dynamic-regional-scenery-zones.md)), and extend `ServerModeProbe` with universal-globe mode + pack-coverage reporting and graceful missing-pack fallback handling.
-6. [ ] **E2E verification & GPU proof screenshots:** Author hermetic `tools/net_universal_globe_test.sh` (verifying dedicated universal-globe server, `ServerModeProbe`, two clients in separate AOs — e.g., Europe and Guadalcanal — plus cross-Date-Line replication and missing-pack client fallback). Capture and inspect live GPU proof screenshots (London, Eurasia/Arctic or polar aurora, Guadalcanal, Date-Line crossing).
+1. [x] **Live observer ephemeris:** Wire throttled (`>= 0.05°` or `>= 0.5 s`) observer `(lat, lon)` celestial updates in `WeatherVisualController.cs` (and client/MP parity) so flying London → Guadalcanal or across the Date Line shifts solar elevation, azimuth, twilight, and local solar time continuously.
+2. [x] **Aurora Australis:** Switch `AuroraSkyModel.cs` latitude evaluation via `WeatherVisualController.cs` (`Math.Abs(observerLatDeg)`) and add tests; note internal `AuroraSkyModel.cs` unit-test contract deferred below.
+3. [x] **`GlobalBiomeModel.cs`:** Create the engine-free global biome/season helper covering hemisphere-flipped seasons, latitude-driven `tropical_sea`, and longitude-gated arid/Mediterranean/*bocage* weights; wire into terrain/water/weather uniform updates while verifying `0.0` change for existing Europe/North Africa and Solomons reference points.
+4. [x] **`±180°` weather & chart wrapping + global climate stations:** Update `SynopticFieldModel`, `RegionalWeatherMap`, and `NavigationChart*` for shortest-arc Date-Line wrapping (cyclones, streamlines, viewport pan, geodesic route rendering). Global ~60-station ERA5 weather fetch remains deferred pending owner approval (see Remaining work).
+5. [x] **Multi-AO Universal Globe multiplayer:** Add `NetworkServer.UniversalGlobe.cs` (leaving `NetworkServer.cs` untouched at `1,559 / 1,626`), wire multi-AO observer zone tracking into `RegionalZoneManager` ([0192](0192-dynamic-regional-scenery-zones.md)), and extend `ServerModeProbe` / `GlobeNetProtocol.GlobeUniversalMode` (`13`) with version-0 pre-auth mode negotiation and optional pack-coverage fallback evaluation.
+6. [x] **E2E verification & GPU proof screenshots:** Author hermetic `tools/net_universal_globe_test.sh` (verifying `GlobeUniversal` probe before password auth, flat mismatch refusal, London + Guadalcanal concurrent residency `> 10,000 km` apart, `0` NaN, `0` UTM calls). Capture and inspect 4 live GPU proof screenshots under [`docs/media/universal-globe/`](../media/universal-globe/) (`01-london.jpg`, `02-europe-asia-transition.jpg`, `03-guadalcanal.jpg`, `04-dateline.jpg`).
 
 ## Acceptance and verification
 
@@ -66,8 +66,13 @@ Expected:
 
 ## Remaining work
 
-Not started — pure ephemeris/aurora/biome/wrap slices can run in parallel with [0191](0191-projection-free-universal-globe-engine.md) and [0192](0192-dynamic-regional-scenery-zones.md); multi-AO MP (`NetworkServer.UniversalGlobe.cs`, `tools/net_universal_globe_test.sh`) integrates after [0191](0191-projection-free-universal-globe-engine.md)–[0192](0192-dynamic-regional-scenery-zones.md).
+Deferred follow-ups:
+- **Global ~60-station ERA5 weather fetch:** awaiting explicit owner approval before fetching external ERA5 station tables.
+- **`AuroraSkyModel.cs` internal negative-latitude unit-test contract:** `WeatherVisualController.cs` passes `Math.Abs(observerLatDeg)` for Aurora Australis, while `AuroraSkyModel.cs` itself retains the pre-existing negative-latitude behavior asserted by `AuroraSkyTests.cs:17` (`-65` returns default).
+- **`build_weather_climate.py --check` station delta:** pre-existing 16-vs-19 station delta (Solomons `honiara`/`munda`/`buka` preserved).
+- **Imagery outside regional packs:** east of `42° E` (`02-europe-asia-transition.jpg`) transitions cleanly onto continuous ETOPO1 landmass (zero ocean cliff) using neutral fallback albedo until future regional packs ship under [ADR-0013](../adr/0013-content-distribution.md).
 
 ## Changelog
 
 - 2027-01-02 — `feature/0190-universal-globe-adr-specs` — Initial spec authored for ADR-0076.
+- 2027-01-02 — `feature/0193-universal-globe-multiplayer` — Implemented `NetworkServer.UniversalGlobe.cs`, `MultiplayerMain.UniversalGlobe.cs`, `GlobeNetProtocol.GlobeUniversalMode = 13`, `ServerModeResult.GlobeUniversal`, `tools/net_universal_globe_test.sh` (`maxPairKm=15009.7`, `activeZones=[europe-1944,solomons-1942]`, `anyNaN=False`, `utmCalls=0`), and 4 inspected GPU proof captures in `docs/media/universal-globe/` (`0` shader errors, `0` exceptions).

@@ -1074,7 +1074,7 @@ public partial class Main : Node3D
         LaunchConfig.MapEditor = false;
     }
 
-    private const string UniversalGlobeTheatreId = "earth-globe";
+    private const string UniversalGlobeTheatreId = TheatreCatalog.EarthGlobeId;
     private bool _universalGlobe;
     private bool _emptyGlobeOcean;
     private bool _universalGlobeTransitCheck;

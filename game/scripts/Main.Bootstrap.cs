@@ -463,7 +463,10 @@ public partial class Main : Node3D
             ? resolvedStart.RequiredTheatre
             : TheatreCatalog.EuropeId;
         string? requestedTheatre = ReadUserOption("--theatre") ?? _scriptedMission?.Theatre;
-        if (_universalGlobe || string.Equals(requestedTheatre, UniversalGlobeTheatreId, StringComparison.OrdinalIgnoreCase))
+        if (_universalGlobe
+            || string.Equals(requestedTheatre, UniversalGlobeTheatreId, StringComparison.OrdinalIgnoreCase)
+            || (requestedTheatre is null && startLocationEligible
+                && TheatreCatalog.IsUniversalGlobe(LaunchConfig.CurrentTheatre)))
         {
             _universalGlobe = true;
             _globe = true;
@@ -639,9 +642,9 @@ public partial class Main : Node3D
             GetTree().Quit(2);
             return false;
         }
-        var navigation = new GlobeNavigation(_heightmap.Meta.Origin);
-        if (_globe)
+        if (_globe && !_universalGlobe)
         {
+            var navigation = new GlobeNavigation(_heightmap.Meta.Origin);
             _globeNavigation = navigation;
             Vec3 homePos = new(Airfield.East, Airfield.North, 0.0);
             if (ctx.StartLocationEligible && ctx.ResolvedStart is { Kind: StartLocationKind.Airfield, RequiresEurope: true } homeStart)
@@ -651,27 +654,32 @@ public partial class Main : Node3D
             }
             _globeHome = navigation.ResolveHome(
                 _ground.HeightAt(homePos.X, homePos.Y), homePos.X, homePos.Y);
+            if (_geodeticSpawn is { } geodetic)
+            {
+                try
+                {
+                    Vec3 source = navigation.ToGrid(geodetic);
+                    if ((_heightmap.Meta.Crs != "EPSG:32630" && _heightmap.Meta.Crs != "EPSG:32757")
+                        || Math.Abs(source.X) > _heightmap.HalfExtent || Math.Abs(source.Y) > _heightmap.HalfExtent)
+                        throw new ArgumentOutOfRangeException(nameof(geodetic), $"Outside the selected {_heightmap.Meta.Crs} theatre.");
+                    _spawnSet = true;
+                    _spawnEast = source.X;
+                    _spawnNorth = source.Y;
+                    _spawnHeadingRad = GlobeNavigation.TrueToGrid(_spawnHeadingRad, geodetic);
+                }
+                catch (ArgumentOutOfRangeException error)
+                {
+                    GD.PushError($"Invalid geodetic spawn: {error.Message}");
+                    _quitAfterInit = true;
+                    GetTree().Quit(2);
+                    return false;
+                }
+            }
         }
-            if (_geodeticSpawn is { } geodetic && !_universalGlobe)
+        else if (_universalGlobe)
         {
-            try
-            {
-                Vec3 source = navigation.ToGrid(geodetic);
-                if ((_heightmap.Meta.Crs != "EPSG:32630" && _heightmap.Meta.Crs != "EPSG:32757")
-                    || Math.Abs(source.X) > _heightmap.HalfExtent || Math.Abs(source.Y) > _heightmap.HalfExtent)
-                    throw new ArgumentOutOfRangeException(nameof(geodetic), $"Outside the selected {_heightmap.Meta.Crs} theatre.");
-                _spawnSet = true;
-                _spawnEast = source.X;
-                _spawnNorth = source.Y;
-                _spawnHeadingRad = GlobeNavigation.TrueToGrid(_spawnHeadingRad, geodetic);
-            }
-            catch (ArgumentOutOfRangeException error)
-            {
-                GD.PushError($"Invalid geodetic spawn: {error.Message}");
-                _quitAfterInit = true;
-                GetTree().Quit(2);
-                return false;
-            }
+            (double anchorLatDeg, double anchorLonDeg) = ResolveUniversalAnchorDegrees();
+            _globeHome = GlobeGeodesy.Geodetic.FromDegrees(anchorLatDeg, anchorLonDeg);
         }
 
         return true;

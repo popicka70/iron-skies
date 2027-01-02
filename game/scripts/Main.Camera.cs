@@ -219,6 +219,7 @@ public partial class Main : Node3D
             {
                 CloudFields.ActiveUniversalAnchor = uGlobe.Anchor;
             }
+            UpdateUniversalRegionalZonesFromCurrentSim(force: anchorRebased || force);
         }
 
         bool changed = _renderOrigin.Update(

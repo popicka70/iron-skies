@@ -360,15 +360,19 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         string? explicitTheatre = ReadOption("--theatre");
-        string theatreId = TheatreCatalog.Resolve(
-            explicitTheatre
-            ?? (_serverMode && _pendingOnlineOpsConfig is { Operations.Count: > 0 }
-                ? _pendingOnlineOpsConfig.InitialOperation.Theatre
-                : (_globe ? (LaunchConfig.ServerTheatre ?? TheatreCatalog.EuropeId) : LaunchConfig.CurrentTheatre)));
+        InitUniversalGlobeCliOptions(explicitTheatre);
+        string theatreId = _universalGlobe
+            ? TheatreCatalog.EarthGlobeId
+            : TheatreCatalog.Resolve(
+                explicitTheatre
+                ?? (_serverMode && _pendingOnlineOpsConfig is { Operations.Count: > 0 }
+                    ? _pendingOnlineOpsConfig.InitialOperation.Theatre
+                    : (_globe ? (LaunchConfig.ServerTheatre ?? TheatreCatalog.EuropeId) : LaunchConfig.CurrentTheatre)));
         _activeTheatreId = theatreId;
         GeodeticTerrain.Catalog? catalog = null;
         LoadingScreen.Step(LocalizationService.Tr("loading.step.terrain"));
-        if (_globe)
+        if (_universalGlobe) InitUniversalGlobeWorldForMp(out _terrainDirectory, out _terrainOsmPath);
+        else if (_globe)
         {
             catalog = GeodeticTerrain.Catalog.Load(theatreId);
             if (!TheatreCatalog.SupportsGlobe(theatreId) || catalog is null)
@@ -395,36 +399,29 @@ public sealed partial class MultiplayerMain : Node3D
                 ? TheatreCatalog.LoadTerrainFull(theatreId, out _terrainDirectory, out _terrainOsmPath)
                 : TheatreCatalog.LoadTerrain(theatreId, out _terrainDirectory, out _terrainOsmPath);
         }
-        _patchManager = _map as MountainPatchManager;
-        _riverData = TheatreCatalog.IsGlobeNativeTheatre(theatreId)
-            ? new RiverData()
-            : RiverData.Load("res://assets/water/europe-rivers.json", _terrainOsmPath, _map);
-        if (_riverData.Lines.Count > 0 || _riverData.Waterways is not null)
+        if (!_universalGlobe)
         {
-            _map = new CarvedTerrain(_map, new RiverCarver(_riverData));
+            _patchManager = _map as MountainPatchManager;
+            _riverData = TheatreCatalog.IsGlobeNativeTheatre(theatreId) ? new RiverData() : RiverData.Load("res://assets/water/europe-rivers.json", _terrainOsmPath, _map);
+            if (_riverData.Lines.Count > 0 || _riverData.Waterways is not null) _map = new CarvedTerrain(_map, new RiverCarver(_riverData));
         }
 
         GD.Print($"Theatre: {theatreId}");
 
-        AirfieldCatalog airfieldCatalog = Airfield.LoadCatalog()
-            .FilterForTheatre(theatreId)
-            .FilterForDate(missionDate);
-        AirfieldPlacementSpec[] resolvedAirfields = airfieldCatalog.ResolveAllForTheatre(
-            theatreId, _map.Meta.Origin.Easting, _map.Meta.Origin.Northing, _map.Meta.Crs);
+        AirfieldCatalog airfieldCatalog = Airfield.LoadCatalog().FilterForTheatre(theatreId).FilterForDate(missionDate);
+        AirfieldPlacementSpec[] resolvedAirfields = _universalGlobe ? Array.Empty<AirfieldPlacementSpec>()
+            : airfieldCatalog.ResolveAllForTheatre(theatreId, _map.Meta.Origin.Easting, _map.Meta.Origin.Northing, _map.Meta.Crs);
         Airfield.RegisterCatalog(resolvedAirfields, airfieldCatalog);
 
-        bool isGlobeNative = TheatreCatalog.IsGlobeNativeTheatre(theatreId);
-        _waterMask = WaterMaskLoader.Load(_map.Meta.WaterMaskFile);
-        RiverData? collisionRivers = _geographicCollision is { } collision
-            ? (collision.HalfExtent == _map.HalfExtent
-                ? _riverData
-                : (isGlobeNative ? new RiverData() : RiverData.Load("res://assets/water/europe-rivers.json", _terrainOsmPath, collision)))
-            : null;
-        _clientGlobeGround = _geographicCollision is { } pages
-            ? GlobeNetworkGround.Create(pages, collisionRivers!, _waterMask, resolvedAirfields)
-            : null;
-        _ground = _clientGlobeGround?.Surface
-            ?? new AirfieldSurface(CarvedTerrain.GroundSurface(_map, _waterMask), resolvedAirfields);
+        bool isGlobeNative = TheatreCatalog.IsGlobeNativeTheatre(theatreId) || _universalGlobe;
+        if (!_universalGlobe)
+        {
+            _waterMask = WaterMaskLoader.Load(_map.Meta.WaterMaskFile);
+            RiverData? colRivers = _geographicCollision is { } col
+                ? (col.HalfExtent == _map.HalfExtent ? _riverData : (isGlobeNative ? new RiverData() : RiverData.Load("res://assets/water/europe-rivers.json", _terrainOsmPath, col))) : null;
+            _clientGlobeGround = _geographicCollision is { } pages ? GlobeNetworkGround.Create(pages, colRivers!, _waterMask, resolvedAirfields) : null;
+            _ground = _clientGlobeGround?.Surface ?? new AirfieldSurface(CarvedTerrain.GroundSurface(_map, _waterMask), resolvedAirfields);
+        }
         LoadingScreen.Step(LocalizationService.Tr("loading.step.indexing_structures"));
         _obstacles = isGlobeNative
             ? NoObstacles.Instance
@@ -443,19 +440,7 @@ public sealed partial class MultiplayerMain : Node3D
         if (_serverMode)
         {
             Func<GlobeNetworkGround>? groundFactory = null;
-            if (catalog is { } globeCatalog)
-            {
-                Heightmap? normandy = string.Equals(theatreId, TheatreCatalog.EuropeId, StringComparison.OrdinalIgnoreCase)
-                    ? Heightmap.Load(TheatreCatalog.Directory(TheatreCatalog.DefaultId))
-                    : null;
-                // ADR-0066 Pillar 1: one shared, thread-safe server GeodeticTerrain (mid=64, fine=24, inset30=16, <= 250 MiB).
-                GlobeNetworkGround sharedServerGround = GlobeNetworkGround.Create(
-                    GeodeticTerrain.CreateServerShared(_map.Meta, globeCatalog, normandy),
-                    collisionRivers!,
-                    _waterMask,
-                    Airfield.RegisteredAirfields as AirfieldPlacementSpec[] ?? [.. Airfield.RegisteredAirfields]);
-                groundFactory = () => sharedServerGround;
-            }
+            groundFactory = CreateServerGlobeGroundFactory(theatreId, isGlobeNative, catalog);
             int destructionCap = int.TryParse(ReadOption("--destruction-cap"), out int parsedCap) && parsedCap >= 1
                 ? parsedCap
                 : WorldDestructionState.DefaultMaxTrackedPerCell;
@@ -531,6 +516,13 @@ public sealed partial class MultiplayerMain : Node3D
             _server = new NetworkServer
             {
                 ActiveTheatreId = theatreId,
+                UniversalGlobe = _universalGlobe,
+                UniversalGlobeNetTest = HasFlag("--universal-globe-net-test"),
+                EmptyGlobeOcean = _emptyGlobeOcean,
+                RequireAoPacks = HasFlag("--require-ao-packs"),
+                UniversalSpawnLatDeg = _cliSpawnLatDeg,
+                UniversalSpawnLonDeg = _cliSpawnLonDeg,
+                SharedUniversalTerrain = _universalGlobeTerrain,
                 StructuresEnabled = !HasFlag("--no-structures"),
                 GlobeGroundFactory = groundFactory,
                 GlobeOrigin = _map.Meta.Origin,
@@ -689,7 +681,7 @@ public sealed partial class MultiplayerMain : Node3D
         double east, north, impactHeight;
         if (_renderOrigin.Globe is { } globe)
         {
-            if (!globe.TryGridAt(GlobeGeodesy.FromEcef(combatPosition), out Vec3 grid)) return false;
+            if (!globe.TryGridAtEcef(combatPosition, out Vec3 grid)) return false;
             east = grid.X;
             north = grid.Y;
             impactHeight = grid.Z;
