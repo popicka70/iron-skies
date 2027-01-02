@@ -412,6 +412,7 @@ public sealed partial class Launcher : Control
     {
         _selectedWeatherMonth = WeatherPresetHelper.ClampMonthSetting(month);
         GameSettings.WeatherMonth = _selectedWeatherMonth;
+        OnMissionPlaceOrMonthChanged();
         RefreshWeatherPresets();
         SaveSinglePlayerSettings();
         RefreshSinglePlayerSummary();
@@ -747,6 +748,12 @@ public sealed partial class Launcher : Control
         bool uiSemiDynamic = _semiDynamicCheck.ButtonPressed;
         WeatherMapLayer uiLayer = _singleWeatherMapPreview.ActiveLayer;
         double uiTime = _singleTimeSpin.Value;
+        double expectedUiTime = _selectedTimeReference == TimeReferenceMode.Utc
+            ? TimeOfDayModel.RoundHalfHour(GameSettings.SingleTimeOfDayHours)
+            : TimeOfDayModel.RoundHalfHour(
+                TimeOfDayModel.UtcToLocalHours(
+                    GameSettings.SingleTimeOfDayHours,
+                    TimeOfDayModel.LocalTimeOffsetHours(SituationPlace().LonDeg)));
         Back();
 
         string uiScenario = _singleScenarioOption.GetItemMetadata(_singleScenarioOption.Selected).AsString();
@@ -766,7 +773,7 @@ public sealed partial class Launcher : Control
             && uiChanging == GameSettings.SingleWeatherChanging
             && uiSemiDynamic == (WeatherCode.IsCode(GameSettings.SingleWeather) || GameSettings.SingleWeatherSemiDynamic)
             && uiLayer == GameSettings.SingleWeatherMapLayer
-            && Math.Abs(uiTime - GameSettings.SingleTimeOfDayHours) < 0.01
+            && Math.Abs(uiTime - expectedUiTime) < 0.01
             && uiScenario == GameSettings.SingleScenario
             && uiBandits == GameSettings.SingleBandits
             && uiAllies == GameSettings.SingleAllies
@@ -822,6 +829,8 @@ public sealed partial class Launcher : Control
             ApplySingleWeatherDialogLocalizedTexts();
             ApplySingleAircraftDialogLocalizedTexts();
             if (_singleTimeLabel is not null) _singleTimeLabel.Text = LocalizationService.Tr("single.time_of_day");
+            if (_singleTimeLocalButton is not null) _singleTimeLocalButton.Text = LocalizationService.Tr("single.time_mode.local");
+            if (_singleTimeUtcButton is not null) _singleTimeUtcButton.Text = LocalizationService.Tr("single.time_mode.utc");
             if (_singleTimeOption is not null)
             {
                 PopulateSingleTimeOptions();

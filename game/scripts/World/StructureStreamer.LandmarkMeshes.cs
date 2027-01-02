@@ -172,7 +172,7 @@ public sealed partial class StructureStreamer : Node3D
             Position = new Vector3(landmark.Centre.X, baseY, -landmark.Centre.Y),
         };
         AddChild(node);
-        Globe?.Place(node, centre.X, centre.Y, baseY);
+        PlaceOnGlobe(node, centre.X, centre.Y, baseY);
         landmark.Node = node;
         bool shadows = DistanceToFocus(landmark.Centre) <= LandmarkShadowRadius;
         landmark.Near = MakeLandmarkMesh(node, "Near", near, landmark.Palette.BakedDoubleSidedMaterial,
@@ -353,7 +353,7 @@ public sealed partial class StructureStreamer : Node3D
         if (Globe is { } globe)
         {
             Transform3D source = root.Transform;
-            globe.Place(root, source.Origin.X, -source.Origin.Z, source.Origin.Y, modelBasis: source.Basis);
+            PlaceOnGlobe(root, source.Origin.X, -source.Origin.Z, source.Origin.Y, modelBasis: source.Basis);
         }
         if (_landmarkData is not null && _landmarkData.Silhouettes.TryGetValue(model.Id, out var profile))
         {

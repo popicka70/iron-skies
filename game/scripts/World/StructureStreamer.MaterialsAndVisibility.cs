@@ -418,7 +418,7 @@ public sealed partial class StructureStreamer : Node3D
 
         if (Globe is { } globe)
         {
-            Vec3 grid = globe.GridPosition(camera.GlobalPosition);
+            Vec3 grid = GridPositionOnGlobe(globe, camera.GlobalPosition);
             agl = MathF.Max(0.0f, (float)(grid.Z - _map.HeightAt(grid.X, grid.Y)));
             return true;
         }

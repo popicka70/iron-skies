@@ -164,6 +164,108 @@ public sealed class GlobeTangentAnchorTests
         Assert.True(double.IsFinite(sink));
     }
 
+    [Fact]
+    public void ProjectAllForUniversalAnchor_ProjectsSingaporeAndParksDistantAirfields()
+    {
+        AirfieldSpec kallang = new(
+            Id: "airfield-kallang-singapore",
+            Name: "RAF Kallang",
+            Country: "Singapore",
+            ProfileId: "pacific-psp",
+            Latitude: 1.3070,
+            Longitude: 103.8730,
+            HeadingDeg: 60.0,
+            LengthMeters: 1000.0,
+            WidthMeters: 44.0,
+            Region: "pacific-west");
+        AirfieldSpec london = new(
+            Id: "airfield-croydon",
+            Name: "RAF Croydon",
+            Country: "United Kingdom",
+            ProfileId: "raf-fighter",
+            Latitude: 51.3560,
+            Longitude: -0.1170,
+            HeadingDeg: 90.0,
+            LengthMeters: 1200.0,
+            WidthMeters: 44.0,
+            Region: "uk");
+        AirfieldSpec midway = new(
+            Id: "airfield-midway-eastern",
+            Name: "NAS Midway",
+            Country: "United States",
+            ProfileId: "pacific-coral",
+            Latitude: 28.2090,
+            Longitude: -177.3310,
+            HeadingDeg: 65.0,
+            LengthMeters: 1500.0,
+            WidthMeters: 46.0,
+            Region: "pacific-central");
+
+        var catalog = new AirfieldCatalog([kallang, london, midway]);
+        AirfieldPlacementSpec[] global = catalog.ResolveAllGlobal();
+        GlobeTangentAnchor singaporeAnchor = GlobeTangentAnchor.FromDegrees(1.2650, 103.8500);
+
+        AirfieldCatalog.ProjectAllForUniversalAnchor(
+            global, catalog, singaporeAnchor,
+            out AirfieldPlacementSpec[] registered,
+            out AirfieldPlacementSpec[] localGraded);
+
+        Assert.Equal(3, registered.Length);
+        Assert.Single(localGraded);
+        Assert.Equal("airfield-kallang-singapore", localGraded[0].Id);
+        // Kallang lies ~2.56 km E, ~4.64 km N of Singapore Harbour (1.265, 103.850).
+        Assert.InRange(localGraded[0].CenterEast, 2_000.0, 3_200.0);
+        Assert.InRange(localGraded[0].CenterNorth, 4_000.0, 5_200.0);
+        Assert.InRange(DeterministicMath.Abs(localGraded[0].GridHeadingRad - 60.0 * DeterministicMath.DegToRad), 0.0, 0.01);
+
+        // Distant airfields stay registered globally (valid lat/lon/ECEF) but parked far outside ±512 km.
+        AirfieldPlacementSpec regLondon = registered[1];
+        Assert.Equal(51.3560, regLondon.Latitude, precision: 4);
+        Assert.True(DeterministicMath.Abs(regLondon.CenterEast) > GlobeTangentAnchor.WindowHalfExtentMeters * 100.0);
+
+        var idx = new AirfieldSpatialIndex(registered);
+        Assert.False(idx.IsInAnyClearZone(0.0, 0.0));
+        Assert.True(idx.IsInAnyClearZone(localGraded[0].CenterEast, localGraded[0].CenterNorth));
+    }
+
+    [Fact]
+    public void AirfieldSpatialIndex_QueryGeodeticRadius_WrapsAcrossAntimeridian()
+    {
+        AirfieldSpec westOfDateLine = new(
+            Id: "airfield-fiji-east",
+            Name: "Fiji East",
+            Country: "Fiji",
+            ProfileId: "pacific-coral",
+            Latitude: -16.5,
+            Longitude: 179.92,
+            HeadingDeg: 90.0,
+            Region: "pacific-central");
+        AirfieldSpec eastOfDateLine = new(
+            Id: "airfield-date-line-east",
+            Name: "Date Line East",
+            Country: "Fiji",
+            ProfileId: "pacific-coral",
+            Latitude: -16.5,
+            Longitude: -179.92,
+            HeadingDeg: 90.0,
+            Region: "pacific-central");
+
+        var catalog = new AirfieldCatalog([westOfDateLine, eastOfDateLine]);
+        AirfieldPlacementSpec[] specs = catalog.ResolveAllGlobal();
+        var index = new AirfieldSpatialIndex(specs);
+        var results = new System.Collections.Generic.List<int>();
+        var dedup = new int[specs.Length];
+        int epoch = 0;
+
+        index.QueryGeodeticRadius(-16.5, 179.95, 35_000.0, results, dedup, ref epoch);
+        Assert.Contains(0, results);
+        Assert.Contains(1, results);
+
+        index.QueryGeodeticRadius(-16.5, -179.95, 35_000.0, results, dedup, ref epoch);
+        Assert.Contains(0, results);
+        Assert.Contains(1, results);
+    }
+
     private static void AssertOrthonormalRightHanded(GlobeTangentAnchor anchor)
     {
         Assert.InRange(DeterministicMath.Abs(anchor.East.Length - 1.0), 0.0, 1e-12);

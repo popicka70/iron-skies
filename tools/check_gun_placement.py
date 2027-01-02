@@ -67,6 +67,7 @@ _AFT_ONLY_MOUNTS = {
     ("he111-h16", "ventral"),
     ("he177", "ventral_aft"),
     ("ju87d", "rear"),
+    ("d3a1", "rear"),
     ("ju88-a4", "dorsal_l"),
     ("ju88-a4", "dorsal_r"),
     ("ju88-a4", "ventral"),

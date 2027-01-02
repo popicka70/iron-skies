@@ -77,148 +77,6 @@
       }
     }
   },
-  "a6m2": {
-    "structuralArchetype": "SingleSparMetal",
-    "cableRedundancy": [
-      1,
-      1,
-      1
-    ],
-    "controlLinkageType": "cable",
-    "damageOverrides": {
-      "FuselageFront": {
-        "armorMmRha": 1.4,
-        "structuralHp": 105.0
-      },
-      "FuselageCenter": {
-        "armorMmRha": 1.4,
-        "structuralHp": 148.0
-      },
-      "FuselageRear": {
-        "armorMmRha": 1.1,
-        "structuralHp": 102.0
-      },
-      "Cockpit": {
-        "armorMmRha": 1.8,
-        "structuralHp": 58.0
-      },
-      "WingInnerL": {
-        "armorMmRha": 1.4,
-        "structuralHp": 122.0
-      },
-      "WingInnerR": {
-        "armorMmRha": 1.4,
-        "structuralHp": 122.0
-      },
-      "WingOuterL": {
-        "armorMmRha": 1.1,
-        "structuralHp": 80.0
-      },
-      "WingOuterR": {
-        "armorMmRha": 1.1,
-        "structuralHp": 80.0
-      },
-      "TailplaneL": {
-        "armorMmRha": 1.0,
-        "structuralHp": 46.0
-      },
-      "TailplaneR": {
-        "armorMmRha": 1.0,
-        "structuralHp": 46.0
-      },
-      "Fin": {
-        "armorMmRha": 1.0,
-        "structuralHp": 50.0
-      },
-      "Engine0": {
-        "armorMmRha": 6.0,
-        "structuralHp": 92.0
-      },
-      "FuelTankMain": {
-        "armorMmRha": 1.0,
-        "structuralHp": 32.0,
-        "selfSealing": false
-      },
-      "FuelTankWingL": {
-        "armorMmRha": 1.0,
-        "structuralHp": 32.0,
-        "selfSealing": false
-      },
-      "FuelTankWingR": {
-        "armorMmRha": 1.0,
-        "structuralHp": 32.0,
-        "selfSealing": false
-      }
-    }
-  },
-  "albatros-dva": {
-    "structuralArchetype": "WoodMonocoque",
-    "cableRedundancy": [
-      1,
-      1,
-      1
-    ],
-    "controlLinkageType": "cable",
-    "damageOverrides": {
-      "FuselageFront": {
-        "armorMmRha": 0.4,
-        "structuralHp": 28.0
-      },
-      "FuselageCenter": {
-        "armorMmRha": 0.4,
-        "structuralHp": 32.0
-      },
-      "FuselageRear": {
-        "armorMmRha": 0.3,
-        "structuralHp": 26.0
-      },
-      "Cockpit": {
-        "armorMmRha": 0.0,
-        "structuralHp": 24.0
-      },
-      "WingInnerL": {
-        "armorMmRha": 0.25,
-        "structuralHp": 25.0
-      },
-      "WingInnerR": {
-        "armorMmRha": 0.25,
-        "structuralHp": 25.0
-      },
-      "WingOuterL": {
-        "armorMmRha": 0.2,
-        "structuralHp": 19.0
-      },
-      "WingOuterR": {
-        "armorMmRha": 0.2,
-        "structuralHp": 19.0
-      },
-      "TailplaneL": {
-        "armorMmRha": 0.15,
-        "structuralHp": 16.0
-      },
-      "TailplaneR": {
-        "armorMmRha": 0.15,
-        "structuralHp": 16.0
-      },
-      "Fin": {
-        "armorMmRha": 0.2,
-        "structuralHp": 16.0
-      },
-      "Engine0": {
-        "armorMmRha": 2.4,
-        "structuralHp": 34.0
-      },
-      "Propeller0": {
-        "armorMmRha": 0.8,
-        "structuralHp": 24.0
-      },
-      "FuelTankMain": {
-        "armorMmRha": 0.4,
-        "structuralHp": 20.0,
-        "selfSealing": false
-      }
-    }
-  },
   "ar234-b2": {
     "structuralArchetype": "EarlyJet",
     "cableRedundancy": [
@@ -939,74 +797,6 @@
       }
     }
   },
-  "fokker-dr1": {
-    "structuralArchetype": "WoodMonocoque",
-    "cableRedundancy": [
-      1,
-      1,
-      1
-    ],
-    "controlLinkageType": "cable",
-    "damageOverrides": {
-      "FuselageFront": {
-        "armorMmRha": 0.3,
-        "structuralHp": 24.0
-      },
-      "FuselageCenter": {
-        "armorMmRha": 0.25,
-        "structuralHp": 28.0
-      },
-      "FuselageRear": {
-        "armorMmRha": 0.15,
-        "structuralHp": 21.0
-      },
-      "Cockpit": {
-        "armorMmRha": 0.0,
-        "structuralHp": 20.0
-      },
-      "WingInnerL": {
-        "armorMmRha": 0.2,
-        "structuralHp": 23.0
-      },
-      "WingInnerR": {
-        "armorMmRha": 0.2,
-        "structuralHp": 23.0
-      },
-      "WingOuterL": {
-        "armorMmRha": 0.15,
-        "structuralHp": 17.0
-      },
-      "WingOuterR": {
-        "armorMmRha": 0.15,
-        "structuralHp": 17.0
-      },
-      "TailplaneL": {
-        "armorMmRha": 0.15,
-        "structuralHp": 15.0
-      },
-      "TailplaneR": {
-        "armorMmRha": 0.15,
-        "structuralHp": 15.0
-      },
-      "Fin": {
-        "armorMmRha": 0.15,
-        "structuralHp": 15.0
-      },
-      "Engine0": {
-        "armorMmRha": 2.0,
-        "structuralHp": 28.0
-      },
-      "Propeller0": {
-        "armorMmRha": 0.8,
-        "structuralHp": 24.0
-      },
-      "FuelTankMain": {
-        "armorMmRha": 0.4,
-        "structuralHp": 18.0,
-        "selfSealing": false
-      }
-    }
-  },
   "fw190-a8": {
     "structuralArchetype": "MultiSparMetal",
     "cableRedundancy": [
@@ -1290,84 +1080,6 @@
       "FuelTankWingR": {
         "armorMmRha": 1.2,
         "structuralHp": 68.0,
-        "selfSealing": true
-      }
-    }
-  },
-  "he177": {
-    "structuralArchetype": "HeavyTrussBomber",
-    "cableRedundancy": [
-      2,
-      2,
-      1
-    ],
-    "controlLinkageType": "cable",
-    "damageOverrides": {
-      "FuselageFront": {
-        "armorMmRha": 2.4,
-        "structuralHp": 320.0
-      },
-      "FuselageCenter": {
-        "armorMmRha": 2.8,
-        "structuralHp": 460.0
-      },
-      "FuselageRear": {
-        "armorMmRha": 2.2,
-        "structuralHp": 340.0
-      },
-      "Cockpit": {
-        "armorMmRha": 11.0,
-        "structuralHp": 195.0
-      },
-      "WingInnerL": {
-        "armorMmRha": 2.8,
-        "structuralHp": 420.0
-      },
-      "WingInnerR": {
-        "armorMmRha": 2.8,
-        "structuralHp": 420.0
-      },
-      "WingOuterL": {
-        "armorMmRha": 2.1,
-        "structuralHp": 280.0
-      },
-      "WingOuterR": {
-        "armorMmRha": 2.1,
-        "structuralHp": 280.0
-      },
-      "TailplaneL": {
-        "armorMmRha": 1.4,
-        "structuralHp": 145.0
-      },
-      "TailplaneR": {
-        "armorMmRha": 1.4,
-        "structuralHp": 145.0
-      },
-      "Fin": {
-        "armorMmRha": 1.4,
-        "structuralHp": 160.0
-      },
-      "Engine0": {
-        "armorMmRha": 7.5,
-        "structuralHp": 175.0
-      },
-      "Engine1": {
-        "armorMmRha": 7.5,
-        "structuralHp": 175.0
-      },
-      "FuelTankMain": {
-        "armorMmRha": 1.6,
-        "structuralHp": 115.0,
-        "selfSealing": true
-      },
-      "FuelTankWingL": {
-        "armorMmRha": 1.6,
-        "structuralHp": 115.0,
-        "selfSealing": true
-      },
-      "FuelTankWingR": {
-        "armorMmRha": 1.6,
-        "structuralHp": 115.0,
         "selfSealing": true
       }
     }
@@ -1657,6 +1369,346 @@
       "FuelTankMain": {
         "armorMmRha": 1.5,
         "structuralHp": 45.0,
+        "selfSealing": false
+      }
+    }
+  },
+  "fokker-dr1": {
+    "structuralArchetype": "WoodMonocoque",
+    "cableRedundancy": [
+      1,
+      1,
+      1
+    ],
+    "controlLinkageType": "cable",
+    "damageOverrides": {
+      "FuselageFront": {
+        "armorMmRha": 0.3,
+        "structuralHp": 24.0
+      },
+      "FuselageCenter": {
+        "armorMmRha": 0.25,
+        "structuralHp": 28.0
+      },
+      "FuselageRear": {
+        "armorMmRha": 0.15,
+        "structuralHp": 21.0
+      },
+      "Cockpit": {
+        "armorMmRha": 0.0,
+        "structuralHp": 20.0
+      },
+      "WingInnerL": {
+        "armorMmRha": 0.2,
+        "structuralHp": 23.0
+      },
+      "WingInnerR": {
+        "armorMmRha": 0.2,
+        "structuralHp": 23.0
+      },
+      "WingOuterL": {
+        "armorMmRha": 0.15,
+        "structuralHp": 17.0
+      },
+      "WingOuterR": {
+        "armorMmRha": 0.15,
+        "structuralHp": 17.0
+      },
+      "TailplaneL": {
+        "armorMmRha": 0.15,
+        "structuralHp": 15.0
+      },
+      "TailplaneR": {
+        "armorMmRha": 0.15,
+        "structuralHp": 15.0
+      },
+      "Fin": {
+        "armorMmRha": 0.15,
+        "structuralHp": 15.0
+      },
+      "Engine0": {
+        "armorMmRha": 2.0,
+        "structuralHp": 28.0
+      },
+      "Propeller0": {
+        "armorMmRha": 0.8,
+        "structuralHp": 24.0
+      },
+      "FuelTankMain": {
+        "armorMmRha": 0.4,
+        "structuralHp": 18.0,
+        "selfSealing": false
+      }
+    }
+  },
+  "albatros-dva": {
+    "structuralArchetype": "WoodMonocoque",
+    "cableRedundancy": [
+      1,
+      1,
+      1
+    ],
+    "controlLinkageType": "cable",
+    "damageOverrides": {
+      "FuselageFront": {
+        "armorMmRha": 0.4,
+        "structuralHp": 28.0
+      },
+      "FuselageCenter": {
+        "armorMmRha": 0.4,
+        "structuralHp": 32.0
+      },
+      "FuselageRear": {
+        "armorMmRha": 0.3,
+        "structuralHp": 26.0
+      },
+      "Cockpit": {
+        "armorMmRha": 0.0,
+        "structuralHp": 24.0
+      },
+      "WingInnerL": {
+        "armorMmRha": 0.25,
+        "structuralHp": 25.0
+      },
+      "WingInnerR": {
+        "armorMmRha": 0.25,
+        "structuralHp": 25.0
+      },
+      "WingOuterL": {
+        "armorMmRha": 0.2,
+        "structuralHp": 19.0
+      },
+      "WingOuterR": {
+        "armorMmRha": 0.2,
+        "structuralHp": 19.0
+      },
+      "TailplaneL": {
+        "armorMmRha": 0.15,
+        "structuralHp": 16.0
+      },
+      "TailplaneR": {
+        "armorMmRha": 0.15,
+        "structuralHp": 16.0
+      },
+      "Fin": {
+        "armorMmRha": 0.2,
+        "structuralHp": 16.0
+      },
+      "Engine0": {
+        "armorMmRha": 2.4,
+        "structuralHp": 34.0
+      },
+      "Propeller0": {
+        "armorMmRha": 0.8,
+        "structuralHp": 24.0
+      },
+      "FuelTankMain": {
+        "armorMmRha": 0.4,
+        "structuralHp": 20.0,
+        "selfSealing": false
+      }
+    }
+  },
+  "nieuport-17": {
+    "structuralArchetype": "WoodMonocoque",
+    "cableRedundancy": [
+      1,
+      1,
+      1
+    ],
+    "controlLinkageType": "cable",
+    "damageOverrides": {
+      "FuselageFront": {
+        "armorMmRha": 0.3,
+        "structuralHp": 22.0
+      },
+      "FuselageCenter": {
+        "armorMmRha": 0.2,
+        "structuralHp": 26.0
+      },
+      "FuselageRear": {
+        "armorMmRha": 0.15,
+        "structuralHp": 20.0
+      },
+      "Cockpit": {
+        "armorMmRha": 0.0,
+        "structuralHp": 20.0
+      },
+      "WingInnerL": {
+        "armorMmRha": 0.2,
+        "structuralHp": 22.0
+      },
+      "WingInnerR": {
+        "armorMmRha": 0.2,
+        "structuralHp": 22.0
+      },
+      "WingOuterL": {
+        "armorMmRha": 0.15,
+        "structuralHp": 16.0
+      },
+      "WingOuterR": {
+        "armorMmRha": 0.15,
+        "structuralHp": 16.0
+      },
+      "TailplaneL": {
+        "armorMmRha": 0.15,
+        "structuralHp": 15.0
+      },
+      "TailplaneR": {
+        "armorMmRha": 0.15,
+        "structuralHp": 15.0
+      },
+      "Fin": {
+        "armorMmRha": 0.15,
+        "structuralHp": 15.0
+      },
+      "Engine0": {
+        "armorMmRha": 2.0,
+        "structuralHp": 28.0
+      },
+      "Propeller0": {
+        "armorMmRha": 0.8,
+        "structuralHp": 24.0
+      },
+      "FuelTankMain": {
+        "armorMmRha": 0.4,
+        "structuralHp": 18.0,
+        "selfSealing": false
+      }
+    }
+  },
+  "sopwith-triplane": {
+    "structuralArchetype": "WoodMonocoque",
+    "cableRedundancy": [
+      1,
+      1,
+      1
+    ],
+    "controlLinkageType": "cable",
+    "damageOverrides": {
+      "FuselageFront": {
+        "armorMmRha": 0.3,
+        "structuralHp": 25.0
+      },
+      "FuselageCenter": {
+        "armorMmRha": 0.25,
+        "structuralHp": 28.0
+      },
+      "FuselageRear": {
+        "armorMmRha": 0.15,
+        "structuralHp": 22.0
+      },
+      "Cockpit": {
+        "armorMmRha": 0.0,
+        "structuralHp": 22.0
+      },
+      "WingInnerL": {
+        "armorMmRha": 0.2,
+        "structuralHp": 24.0
+      },
+      "WingInnerR": {
+        "armorMmRha": 0.2,
+        "structuralHp": 24.0
+      },
+      "WingOuterL": {
+        "armorMmRha": 0.15,
+        "structuralHp": 18.0
+      },
+      "WingOuterR": {
+        "armorMmRha": 0.15,
+        "structuralHp": 18.0
+      },
+      "TailplaneL": {
+        "armorMmRha": 0.15,
+        "structuralHp": 15.0
+      },
+      "TailplaneR": {
+        "armorMmRha": 0.15,
+        "structuralHp": 15.0
+      },
+      "Fin": {
+        "armorMmRha": 0.15,
+        "structuralHp": 15.0
+      },
+      "Engine0": {
+        "armorMmRha": 2.0,
+        "structuralHp": 30.0
+      },
+      "Propeller0": {
+        "armorMmRha": 0.8,
+        "structuralHp": 24.0
+      },
+      "FuelTankMain": {
+        "armorMmRha": 0.4,
+        "structuralHp": 18.0,
+        "selfSealing": false
+      }
+    }
+  },
+  "sopwith-camel": {
+    "structuralArchetype": "WoodMonocoque",
+    "cableRedundancy": [
+      1,
+      1,
+      1
+    ],
+    "controlLinkageType": "cable",
+    "damageOverrides": {
+      "FuselageFront": {
+        "armorMmRha": 0.4,
+        "structuralHp": 26.0
+      },
+      "FuselageCenter": {
+        "armorMmRha": 0.3,
+        "structuralHp": 30.0
+      },
+      "FuselageRear": {
+        "armorMmRha": 0.2,
+        "structuralHp": 23.0
+      },
+      "Cockpit": {
+        "armorMmRha": 0.0,
+        "structuralHp": 22.0
+      },
+      "WingInnerL": {
+        "armorMmRha": 0.2,
+        "structuralHp": 26.0
+      },
+      "WingInnerR": {
+        "armorMmRha": 0.2,
+        "structuralHp": 26.0
+      },
+      "WingOuterL": {
+        "armorMmRha": 0.2,
+        "structuralHp": 20.0
+      },
+      "WingOuterR": {
+        "armorMmRha": 0.2,
+        "structuralHp": 20.0
+      },
+      "TailplaneL": {
+        "armorMmRha": 0.15,
+        "structuralHp": 16.0
+      },
+      "TailplaneR": {
+        "armorMmRha": 0.15,
+        "structuralHp": 16.0
+      },
+      "Fin": {
+        "armorMmRha": 0.15,
+        "structuralHp": 16.0
+      },
+      "Engine0": {
+        "armorMmRha": 2.0,
+        "structuralHp": 32.0
+      },
+      "Propeller0": {
+        "armorMmRha": 0.8,
+        "structuralHp": 24.0
+      },
+      "FuelTankMain": {
+        "armorMmRha": 0.4,
+        "structuralHp": 20.0,
         "selfSealing": false
       }
     }
@@ -2256,80 +2308,6 @@
       }
     }
   },
-  "mc202": {
-    "structuralArchetype": "MultiSparMetal",
-    "cableRedundancy": [
-      1,
-      1,
-      1
-    ],
-    "controlLinkageType": "mixed",
-    "damageOverrides": {
-      "FuselageFront": {
-        "armorMmRha": 2.0,
-        "structuralHp": 140.0
-      },
-      "FuselageCenter": {
-        "armorMmRha": 2.0,
-        "structuralHp": 195.0
-      },
-      "FuselageRear": {
-        "armorMmRha": 1.6,
-        "structuralHp": 138.0
-      },
-      "Cockpit": {
-        "armorMmRha": 9.0,
-        "structuralHp": 82.0
-      },
-      "WingInnerL": {
-        "armorMmRha": 2.0,
-        "structuralHp": 168.0
-      },
-      "WingInnerR": {
-        "armorMmRha": 2.0,
-        "structuralHp": 168.0
-      },
-      "WingOuterL": {
-        "armorMmRha": 1.5,
-        "structuralHp": 108.0
-      },
-      "WingOuterR": {
-        "armorMmRha": 1.5,
-        "structuralHp": 108.0
-      },
-      "TailplaneL": {
-        "armorMmRha": 1.2,
-        "structuralHp": 58.0
-      },
-      "TailplaneR": {
-        "armorMmRha": 1.2,
-        "structuralHp": 58.0
-      },
-      "Fin": {
-        "armorMmRha": 1.2,
-        "structuralHp": 64.0
-      },
-      "Engine0": {
-        "armorMmRha": 6.2,
-        "structuralHp": 105.0
-      },
-      "FuelTankMain": {
-        "armorMmRha": 1.5,
-        "structuralHp": 46.0,
-        "selfSealing": true
-      },
-      "FuelTankWingL": {
-        "armorMmRha": 1.2,
-        "structuralHp": 38.0,
-        "selfSealing": true
-      },
-      "FuelTankWingR": {
-        "armorMmRha": 1.2,
-        "structuralHp": 38.0,
-        "selfSealing": true
-      }
-    }
-  },
   "me163-b1a": {
     "structuralArchetype": "WoodMonocoque",
     "cableRedundancy": [
@@ -2547,74 +2525,6 @@
         "armorMmRha": 1.2,
         "structuralHp": 68.0,
         "selfSealing": true
-      }
-    }
-  },
-  "nieuport-17": {
-    "structuralArchetype": "WoodMonocoque",
-    "cableRedundancy": [
-      1,
-      1,
-      1
-    ],
-    "controlLinkageType": "cable",
-    "damageOverrides": {
-      "FuselageFront": {
-        "armorMmRha": 0.3,
-        "structuralHp": 22.0
-      },
-      "FuselageCenter": {
-        "armorMmRha": 0.2,
-        "structuralHp": 26.0
-      },
-      "FuselageRear": {
-        "armorMmRha": 0.15,
-        "structuralHp": 20.0
-      },
-      "Cockpit": {
-        "armorMmRha": 0.0,
-        "structuralHp": 20.0
-      },
-      "WingInnerL": {
-        "armorMmRha": 0.2,
-        "structuralHp": 22.0
-      },
-      "WingInnerR": {
-        "armorMmRha": 0.2,
-        "structuralHp": 22.0
-      },
-      "WingOuterL": {
-        "armorMmRha": 0.15,
-        "structuralHp": 16.0
-      },
-      "WingOuterR": {
-        "armorMmRha": 0.15,
-        "structuralHp": 16.0
-      },
-      "TailplaneL": {
-        "armorMmRha": 0.15,
-        "structuralHp": 15.0
-      },
-      "TailplaneR": {
-        "armorMmRha": 0.15,
-        "structuralHp": 15.0
-      },
-      "Fin": {
-        "armorMmRha": 0.15,
-        "structuralHp": 15.0
-      },
-      "Engine0": {
-        "armorMmRha": 2.0,
-        "structuralHp": 28.0
-      },
-      "Propeller0": {
-        "armorMmRha": 0.8,
-        "structuralHp": 24.0
-      },
-      "FuelTankMain": {
-        "armorMmRha": 0.4,
-        "structuralHp": 18.0,
-        "selfSealing": false
       }
     }
   },
@@ -3105,142 +3015,6 @@
       "FuelTankMain": {
         "armorMmRha": 1.5,
         "structuralHp": 45.0,
-        "selfSealing": false
-      }
-    }
-  },
-  "sopwith-camel": {
-    "structuralArchetype": "WoodMonocoque",
-    "cableRedundancy": [
-      1,
-      1,
-      1
-    ],
-    "controlLinkageType": "cable",
-    "damageOverrides": {
-      "FuselageFront": {
-        "armorMmRha": 0.4,
-        "structuralHp": 26.0
-      },
-      "FuselageCenter": {
-        "armorMmRha": 0.3,
-        "structuralHp": 30.0
-      },
-      "FuselageRear": {
-        "armorMmRha": 0.2,
-        "structuralHp": 23.0
-      },
-      "Cockpit": {
-        "armorMmRha": 0.0,
-        "structuralHp": 22.0
-      },
-      "WingInnerL": {
-        "armorMmRha": 0.2,
-        "structuralHp": 26.0
-      },
-      "WingInnerR": {
-        "armorMmRha": 0.2,
-        "structuralHp": 26.0
-      },
-      "WingOuterL": {
-        "armorMmRha": 0.2,
-        "structuralHp": 20.0
-      },
-      "WingOuterR": {
-        "armorMmRha": 0.2,
-        "structuralHp": 20.0
-      },
-      "TailplaneL": {
-        "armorMmRha": 0.15,
-        "structuralHp": 16.0
-      },
-      "TailplaneR": {
-        "armorMmRha": 0.15,
-        "structuralHp": 16.0
-      },
-      "Fin": {
-        "armorMmRha": 0.15,
-        "structuralHp": 16.0
-      },
-      "Engine0": {
-        "armorMmRha": 2.0,
-        "structuralHp": 32.0
-      },
-      "Propeller0": {
-        "armorMmRha": 0.8,
-        "structuralHp": 24.0
-      },
-      "FuelTankMain": {
-        "armorMmRha": 0.4,
-        "structuralHp": 20.0,
-        "selfSealing": false
-      }
-    }
-  },
-  "sopwith-triplane": {
-    "structuralArchetype": "WoodMonocoque",
-    "cableRedundancy": [
-      1,
-      1,
-      1
-    ],
-    "controlLinkageType": "cable",
-    "damageOverrides": {
-      "FuselageFront": {
-        "armorMmRha": 0.3,
-        "structuralHp": 25.0
-      },
-      "FuselageCenter": {
-        "armorMmRha": 0.25,
-        "structuralHp": 28.0
-      },
-      "FuselageRear": {
-        "armorMmRha": 0.15,
-        "structuralHp": 22.0
-      },
-      "Cockpit": {
-        "armorMmRha": 0.0,
-        "structuralHp": 22.0
-      },
-      "WingInnerL": {
-        "armorMmRha": 0.2,
-        "structuralHp": 24.0
-      },
-      "WingInnerR": {
-        "armorMmRha": 0.2,
-        "structuralHp": 24.0
-      },
-      "WingOuterL": {
-        "armorMmRha": 0.15,
-        "structuralHp": 18.0
-      },
-      "WingOuterR": {
-        "armorMmRha": 0.15,
-        "structuralHp": 18.0
-      },
-      "TailplaneL": {
-        "armorMmRha": 0.15,
-        "structuralHp": 15.0
-      },
-      "TailplaneR": {
-        "armorMmRha": 0.15,
-        "structuralHp": 15.0
-      },
-      "Fin": {
-        "armorMmRha": 0.15,
-        "structuralHp": 15.0
-      },
-      "Engine0": {
-        "armorMmRha": 2.0,
-        "structuralHp": 30.0
-      },
-      "Propeller0": {
-        "armorMmRha": 0.8,
-        "structuralHp": 24.0
-      },
-      "FuelTankMain": {
-        "armorMmRha": 0.4,
-        "structuralHp": 18.0,
         "selfSealing": false
       }
     }
@@ -3944,6 +3718,306 @@
       "FuelTankWingR": {
         "armorMmRha": 1.2,
         "structuralHp": 40.0,
+        "selfSealing": true
+      }
+    }
+  },
+  "a6m2": {
+    "structuralArchetype": "SingleSparMetal",
+    "cableRedundancy": [
+      1,
+      1,
+      1
+    ],
+    "controlLinkageType": "cable",
+    "damageOverrides": {
+      "FuselageFront": {
+        "armorMmRha": 1.4,
+        "structuralHp": 105.0
+      },
+      "FuselageCenter": {
+        "armorMmRha": 1.4,
+        "structuralHp": 148.0
+      },
+      "FuselageRear": {
+        "armorMmRha": 1.1,
+        "structuralHp": 102.0
+      },
+      "Cockpit": {
+        "armorMmRha": 1.8,
+        "structuralHp": 58.0
+      },
+      "WingInnerL": {
+        "armorMmRha": 1.4,
+        "structuralHp": 122.0
+      },
+      "WingInnerR": {
+        "armorMmRha": 1.4,
+        "structuralHp": 122.0
+      },
+      "WingOuterL": {
+        "armorMmRha": 1.1,
+        "structuralHp": 80.0
+      },
+      "WingOuterR": {
+        "armorMmRha": 1.1,
+        "structuralHp": 80.0
+      },
+      "TailplaneL": {
+        "armorMmRha": 1.0,
+        "structuralHp": 46.0
+      },
+      "TailplaneR": {
+        "armorMmRha": 1.0,
+        "structuralHp": 46.0
+      },
+      "Fin": {
+        "armorMmRha": 1.0,
+        "structuralHp": 50.0
+      },
+      "Engine0": {
+        "armorMmRha": 6.0,
+        "structuralHp": 92.0
+      },
+      "FuelTankMain": {
+        "armorMmRha": 1.0,
+        "structuralHp": 32.0,
+        "selfSealing": false
+      },
+      "FuelTankWingL": {
+        "armorMmRha": 1.0,
+        "structuralHp": 32.0,
+        "selfSealing": false
+      },
+      "FuelTankWingR": {
+        "armorMmRha": 1.0,
+        "structuralHp": 32.0,
+        "selfSealing": false
+      }
+    }
+  },
+  "d3a1": {
+    "structuralArchetype": "SingleSparMetal",
+    "cableRedundancy": [
+      1,
+      1,
+      1
+    ],
+    "controlLinkageType": "cable",
+    "damageOverrides": {
+      "FuselageFront": {
+        "armorMmRha": 1.6,
+        "structuralHp": 128.0
+      },
+      "FuselageCenter": {
+        "armorMmRha": 1.6,
+        "structuralHp": 182.0
+      },
+      "FuselageRear": {
+        "armorMmRha": 1.3,
+        "structuralHp": 125.0
+      },
+      "Cockpit": {
+        "armorMmRha": 2.0,
+        "structuralHp": 72.0
+      },
+      "WingInnerL": {
+        "armorMmRha": 1.8,
+        "structuralHp": 156.0
+      },
+      "WingInnerR": {
+        "armorMmRha": 1.8,
+        "structuralHp": 156.0
+      },
+      "WingOuterL": {
+        "armorMmRha": 1.3,
+        "structuralHp": 102.0
+      },
+      "WingOuterR": {
+        "armorMmRha": 1.3,
+        "structuralHp": 102.0
+      },
+      "TailplaneL": {
+        "armorMmRha": 1.1,
+        "structuralHp": 56.0
+      },
+      "TailplaneR": {
+        "armorMmRha": 1.1,
+        "structuralHp": 56.0
+      },
+      "Fin": {
+        "armorMmRha": 1.1,
+        "structuralHp": 62.0
+      },
+      "Engine0": {
+        "armorMmRha": 6.5,
+        "structuralHp": 108.0
+      },
+      "FuelTankMain": {
+        "armorMmRha": 1.0,
+        "structuralHp": 36.0,
+        "selfSealing": false
+      },
+      "FuelTankWingL": {
+        "armorMmRha": 1.0,
+        "structuralHp": 36.0,
+        "selfSealing": false
+      },
+      "FuelTankWingR": {
+        "armorMmRha": 1.0,
+        "structuralHp": 36.0,
+        "selfSealing": false
+      }
+    }
+  },
+  "he177": {
+    "structuralArchetype": "HeavyTrussBomber",
+    "cableRedundancy": [
+      2,
+      2,
+      1
+    ],
+    "controlLinkageType": "cable",
+    "damageOverrides": {
+      "FuselageFront": {
+        "armorMmRha": 2.4,
+        "structuralHp": 320.0
+      },
+      "FuselageCenter": {
+        "armorMmRha": 2.8,
+        "structuralHp": 460.0
+      },
+      "FuselageRear": {
+        "armorMmRha": 2.2,
+        "structuralHp": 340.0
+      },
+      "Cockpit": {
+        "armorMmRha": 11.0,
+        "structuralHp": 195.0
+      },
+      "WingInnerL": {
+        "armorMmRha": 2.8,
+        "structuralHp": 420.0
+      },
+      "WingInnerR": {
+        "armorMmRha": 2.8,
+        "structuralHp": 420.0
+      },
+      "WingOuterL": {
+        "armorMmRha": 2.1,
+        "structuralHp": 280.0
+      },
+      "WingOuterR": {
+        "armorMmRha": 2.1,
+        "structuralHp": 280.0
+      },
+      "TailplaneL": {
+        "armorMmRha": 1.4,
+        "structuralHp": 145.0
+      },
+      "TailplaneR": {
+        "armorMmRha": 1.4,
+        "structuralHp": 145.0
+      },
+      "Fin": {
+        "armorMmRha": 1.4,
+        "structuralHp": 160.0
+      },
+      "Engine0": {
+        "armorMmRha": 7.5,
+        "structuralHp": 175.0
+      },
+      "Engine1": {
+        "armorMmRha": 7.5,
+        "structuralHp": 175.0
+      },
+      "FuelTankMain": {
+        "armorMmRha": 1.6,
+        "structuralHp": 115.0,
+        "selfSealing": true
+      },
+      "FuelTankWingL": {
+        "armorMmRha": 1.6,
+        "structuralHp": 115.0,
+        "selfSealing": true
+      },
+      "FuelTankWingR": {
+        "armorMmRha": 1.6,
+        "structuralHp": 115.0,
+        "selfSealing": true
+      }
+    }
+  },
+  "mc202": {
+    "structuralArchetype": "MultiSparMetal",
+    "cableRedundancy": [
+      1,
+      1,
+      1
+    ],
+    "controlLinkageType": "mixed",
+    "damageOverrides": {
+      "FuselageFront": {
+        "armorMmRha": 2.0,
+        "structuralHp": 140.0
+      },
+      "FuselageCenter": {
+        "armorMmRha": 2.0,
+        "structuralHp": 195.0
+      },
+      "FuselageRear": {
+        "armorMmRha": 1.6,
+        "structuralHp": 138.0
+      },
+      "Cockpit": {
+        "armorMmRha": 9.0,
+        "structuralHp": 82.0
+      },
+      "WingInnerL": {
+        "armorMmRha": 2.0,
+        "structuralHp": 168.0
+      },
+      "WingInnerR": {
+        "armorMmRha": 2.0,
+        "structuralHp": 168.0
+      },
+      "WingOuterL": {
+        "armorMmRha": 1.5,
+        "structuralHp": 108.0
+      },
+      "WingOuterR": {
+        "armorMmRha": 1.5,
+        "structuralHp": 108.0
+      },
+      "TailplaneL": {
+        "armorMmRha": 1.2,
+        "structuralHp": 58.0
+      },
+      "TailplaneR": {
+        "armorMmRha": 1.2,
+        "structuralHp": 58.0
+      },
+      "Fin": {
+        "armorMmRha": 1.2,
+        "structuralHp": 64.0
+      },
+      "Engine0": {
+        "armorMmRha": 6.2,
+        "structuralHp": 105.0
+      },
+      "FuelTankMain": {
+        "armorMmRha": 1.5,
+        "structuralHp": 46.0,
+        "selfSealing": true
+      },
+      "FuelTankWingL": {
+        "armorMmRha": 1.2,
+        "structuralHp": 38.0,
+        "selfSealing": true
+      },
+      "FuelTankWingR": {
+        "armorMmRha": 1.2,
+        "structuralHp": 38.0,
         "selfSealing": true
       }
     }

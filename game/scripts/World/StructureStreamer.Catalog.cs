@@ -232,7 +232,10 @@ public sealed partial class StructureStreamer : Node3D
             ReadStructureFileBytes);
     }
 
-    private static List<Bundle> DiscoverBundles(StructureWorldBounds? bounds = null)
+    private static List<Bundle> DiscoverBundles(
+        StructureWorldBounds? bounds = null,
+        HashSet<string>? allowedIds = null,
+        HashSet<string>? excludedIds = null)
     {
         var bundles = new List<Bundle>();
         string[] directories;
@@ -252,6 +255,15 @@ public sealed partial class StructureStreamer : Node3D
 
         foreach (string id in directories)
         {
+            if (allowedIds is not null && !allowedIds.Contains(id))
+            {
+                continue;
+            }
+
+            if (excludedIds is not null && excludedIds.Contains(id))
+            {
+                continue;
+            }
             string directory = $"res://assets/terrain/{id}/structures";
             string manifestPath = $"{directory}/manifest.json";
             if (!FileAccess.FileExists(manifestPath))

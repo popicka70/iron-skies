@@ -1,0 +1,26 @@
+Aichi D3A1 Model 11 ("Val", `d3a1`) — Asset Provenance & License Notice
+=======================================================================
+
+Exterior Base Mesh Adaptation (CC0 1.0 Public Domain):
+  - Source donor: "Aichi D3A1 Type 99 Carrier Bomber — AI-208" by mgg8 ("airmuseums")
+  - Canonical URL: https://airmuseums.co.uk/hangar/aichi-d3a
+  - Sketchfab reference: https://sketchfab.com/3d-models/de101e23e4e044b2909135416d8755d8
+  - Raw GLB SHA-256 prefix: `62c1394c154063b7`
+  - Donor license: CC0 1.0 Universal (Public Domain Dedication)
+  - All bundled donor materials, embedded textures, UVs, floating 3D decals
+    (`AI-208`, Hinomaru discs), raw interior placeholders, static dive-brake
+    panels, and baked-in static 250 kg belly bomb were stripped prior to
+    adaptation into the Iron Skies datum and articulated hierarchy.
+
+Iron Skies Original Derivative & Project-Original Artwork (All Rights Reserved — ADR-0015):
+  - All 4K PBR exterior textures (`d3a1_paint_albedo.png`, `d3a1_camo_normal.png`,
+    `d3a1_camo_orm.png`, `d3a1_camo_ao.png`), hero 3D pilot cockpit
+    (`d3a1_cockpit.glb`, `d3a1_cockpit_parts.json`), 3D rear gunner crew station
+    (`d3a1_stations.glb`), 3D exterior crew (`d3a1_pilot.glb`, `d3a1_pilot_lod1.glb`),
+    data-driven landing gear rig (`gear.json`, `art/aircraft/d3a1/gear.toml`),
+    `imposter.png`, and single-asset builder scripts (`tools/blender/build_d3a1*.py`)
+    are 100% original Iron Skies artwork governed by `LICENSE-ASSETS.md`
+    (Protected — ADR-0015).
+  - Historical IJN camouflage depicts Carrier Akagi (`AI-208`, Dec 1941) in J3
+    Ameiro grey-green with Q1 blue-black cowling and unbordered Hinomaru insignia
+    only (zero prohibited political emblems).

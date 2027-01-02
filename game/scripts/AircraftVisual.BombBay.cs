@@ -348,6 +348,7 @@ public sealed partial class AircraftVisual : Node3D
         (float xIn, float xOut, float zHinge, float fbIn, float fbOut, float chord) = _aircraftId switch
         {
             "ju87d" => (2.25f, 3.85f, -0.35f, -0.47f, -0.24f, 0.34f),
+            "d3a1" => (2.46f, 4.19f, 0.11f, -0.58f, -0.38f, 0.36f),
             "pe2" => (3.05f, 4.70f, -0.35f, -0.27f, -0.03f, 0.36f),
             _ => (3.95f, 5.60f, -0.32f, 1.11f, 1.24f, 0.42f),
         };

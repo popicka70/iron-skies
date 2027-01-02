@@ -74,8 +74,92 @@ public readonly record struct WeatherMapPolyline(
     double[] LatLonPairs);
 
 /// <summary>
+/// Antimeridian-safe Web-Mercator viewport definition for the global weather map preview.
+/// Pure <see cref="double"/> + <see cref="DeterministicMath"/>.
+/// </summary>
+public readonly record struct WeatherMapViewport(
+    double MinLatDeg,
+    double MaxLatDeg,
+    double CenterLonDeg,
+    double LonSpanDeg)
+{
+    public static readonly WeatherMapViewport Europe = new(
+        WeatherMapPreviewModel.MinLatDeg,
+        WeatherMapPreviewModel.MaxLatDeg,
+        0.5 * (WeatherMapPreviewModel.MinLonDeg + WeatherMapPreviewModel.MaxLonDeg),
+        WeatherMapPreviewModel.MaxLonDeg - WeatherMapPreviewModel.MinLonDeg);
+
+    public bool IsEurope =>
+        DeterministicMath.Abs(MinLatDeg - Europe.MinLatDeg) < 1e-6
+        && DeterministicMath.Abs(MaxLatDeg - Europe.MaxLatDeg) < 1e-6
+        && DeterministicMath.Abs(CenterLonDeg - Europe.CenterLonDeg) < 1e-6
+        && DeterministicMath.Abs(LonSpanDeg - Europe.LonSpanDeg) < 1e-6;
+
+    public double HalfLonSpanDeg => 0.5 * LonSpanDeg;
+
+    public bool Contains(double latDeg, double lonDeg, double marginDeg = 0.0)
+    {
+        if (!double.IsFinite(latDeg) || !double.IsFinite(lonDeg))
+        {
+            return false;
+        }
+
+        double dLon = WeatherMapPreviewModel.WrapLonDeg(lonDeg - CenterLonDeg);
+        return latDeg >= MinLatDeg - marginDeg
+            && latDeg <= MaxLatDeg + marginDeg
+            && DeterministicMath.Abs(dLon) <= HalfLonSpanDeg + marginDeg;
+    }
+
+    /// <summary>
+    /// Returns the classic Europe viewport when spawning inside Europe; otherwise centers
+    /// an Antimeridian-safe Mercator window (~42° longitude wide) on the spawn location.
+    /// </summary>
+    public static WeatherMapViewport ForSpawn(double latDeg, double lonDeg)
+    {
+        if (!double.IsFinite(latDeg) || !double.IsFinite(lonDeg))
+        {
+            return Europe;
+        }
+
+        double wrappedLon = WeatherMapPreviewModel.WrapLonDeg(lonDeg);
+        double clampedLat = DeterministicMath.Clamp(latDeg, -78.0, 78.0);
+        if (clampedLat >= 31.5 && clampedLat <= 61.5 && wrappedLon >= -10.5 && wrappedLon <= 29.5)
+        {
+            return Europe;
+        }
+
+        const double lonSpanDeg = 42.0;
+        double mercSpan = (lonSpanDeg * DeterministicMath.DegToRad) / 1.45;
+        double centerMerc = WeatherMapPreviewModel.LatToMercatorY(clampedLat);
+        double minMerc = centerMerc - 0.5 * mercSpan;
+        double maxMerc = centerMerc + 0.5 * mercSpan;
+        double limitMin = WeatherMapPreviewModel.LatToMercatorY(-78.0);
+        double limitMax = WeatherMapPreviewModel.LatToMercatorY(78.0);
+        if (minMerc < limitMin)
+        {
+            maxMerc += limitMin - minMerc;
+            minMerc = limitMin;
+        }
+
+        if (maxMerc > limitMax)
+        {
+            minMerc -= maxMerc - limitMax;
+            maxMerc = limitMax;
+        }
+
+        minMerc = DeterministicMath.Max(minMerc, limitMin);
+        maxMerc = DeterministicMath.Min(maxMerc, limitMax);
+        return new WeatherMapViewport(
+            WeatherMapPreviewModel.MercatorYToLat(minMerc),
+            WeatherMapPreviewModel.MercatorYToLat(maxMerc),
+            wrappedLon,
+            lonSpanDeg);
+    }
+}
+
+/// <summary>
 /// Complete deterministic preview snapshot for rendering a Windy.com-style multi-layer
-/// continental European weather map (Radar/Rain/Thunder, Clouds, Wind, Temp/Freezing).
+/// weather map (Radar/Rain/Thunder, Clouds, Wind, Temp/Freezing) for any viewport.
 /// </summary>
 public sealed class WeatherMapPreviewData
 {
@@ -94,7 +178,8 @@ public sealed class WeatherMapPreviewData
         SynopticFrontCurve[]? frontCurves = null,
         WeatherIsobarSegment[]? isobarSegments = null,
         WeatherIsobarLabel[]? isobarLabels = null,
-        WeatherWindStreamline[]? windStreamlines = null)
+        WeatherWindStreamline[]? windStreamlines = null,
+        WeatherMapViewport? viewport = null)
     {
         PresetName = presetName;
         Cols = cols;
@@ -111,6 +196,7 @@ public sealed class WeatherMapPreviewData
         IsobarSegments = isobarSegments ?? Array.Empty<WeatherIsobarSegment>();
         IsobarLabels = isobarLabels ?? Array.Empty<WeatherIsobarLabel>();
         WindStreamlines = windStreamlines ?? Array.Empty<WeatherWindStreamline>();
+        Viewport = viewport ?? WeatherMapViewport.Europe;
     }
 
     public string PresetName { get; }
@@ -128,6 +214,7 @@ public sealed class WeatherMapPreviewData
     public WeatherIsobarSegment[] IsobarSegments { get; }
     public WeatherIsobarLabel[] IsobarLabels { get; }
     public WeatherWindStreamline[] WindStreamlines { get; }
+    public WeatherMapViewport Viewport { get; }
 
     public WeatherPreviewCell CellAt(int col, int row) => Cells[row * Cols + col];
 }
@@ -184,42 +271,122 @@ public static class WeatherMapPreviewModel
     public static readonly WeatherMapPolyline[] Coastlines = EuropeanCoastlinesData.Polygons;
 
     /// <summary>
-    /// Projects WGS84 (<paramref name="latDeg"/>, <paramref name="lonDeg"/>) onto normalized
-    /// map UV coordinates in [0, 1] x [0, 1] (U left->right west->east, V top->bottom north->south)
-    /// using Web-Mercator proportions matching Windy.com.
+    /// Public-domain Natural Earth 110 m global land polygons plus 50 m Pacific WW2 islands.
     /// </summary>
-    public static (double U, double V) Project(double latDeg, double lonDeg)
+    public static readonly WeatherMapPolyline[] GlobalCoastlines = GlobalCoastlinesData.Polygons;
+
+    public static readonly WeatherMapHub[] GlobalHubs =
     {
-        double clampedLat = DeterministicMath.Clamp(latDeg, MinLatDeg, MaxLatDeg);
-        double u = (lonDeg - MinLonDeg) / (MaxLonDeg - MinLonDeg);
+        // Europe & North Africa
+        new("London", 51.51, -0.13, true),
+        new("Normandy", 49.27, -0.36, true),
+        new("Paris", 48.86, 2.35, true),
+        new("Berlin", 52.52, 13.40, true),
+        new("Prague", 50.08, 14.44, true),
+        new("Alps", 47.27, 11.40, true),
+        new("Warsaw", 52.23, 21.01, true),
+        new("Oslo", 59.91, 10.75, true),
+        new("Rome", 41.90, 12.50, true),
+        new("Madrid", 40.42, -3.70, true),
+        new("Tunis", 36.81, 10.18, true),
+        new("Benghazi", 32.12, 20.09, true),
+        new("Athens", 37.98, 23.73, true),
+        new("Moscow", 55.76, 37.62, true),
+        new("Cairo", 30.04, 31.24, true),
+        new("Reykjavik", 64.15, -21.94, true),
+        // Pacific & Southeast Asia
+        new("Singapore", 1.35, 103.82, true),
+        new("Batavia", -6.21, 106.85, true),
+        new("Manila", 14.59, 120.98, true),
+        new("Leyte", 11.24, 125.00, true),
+        new("Taipei", 25.03, 121.57, true),
+        new("Okinawa", 26.21, 127.68, true),
+        new("Tokyo", 35.68, 139.69, true),
+        new("Iwo Jima", 24.78, 141.32, true),
+        new("Saipan", 15.18, 145.75, true),
+        new("Guam", 13.48, 144.79, true),
+        new("Truk", 7.45, 151.85, true),
+        new("Rabaul", -4.20, 152.17, true),
+        new("Port Moresby", -9.44, 147.18, true),
+        new("Munda", -8.33, 157.27, true),
+        new("Guadalcanal", -9.43, 160.05, true),
+        new("Kwajalein", 8.72, 167.73, true),
+        new("Tarawa", 1.33, 172.98, true),
+        new("Wake", 19.28, 166.65, true),
+        new("Midway", 28.21, -177.38, true),
+        new("Pearl Harbor", 21.35, -157.95, true),
+        new("Darwin", -12.46, 130.84, true),
+        new("Sydney", -33.87, 151.21, true),
+        // Americas
+        new("San Francisco", 37.77, -122.42, true),
+        new("New York", 40.71, -74.01, true),
+    };
+
+    public static double WrapLonDeg(double lonDeg)
+    {
+        if (!double.IsFinite(lonDeg))
+        {
+            return 0.0;
+        }
+
+        double wrapped = lonDeg - 360.0 * DeterministicMath.Floor((lonDeg + 180.0) / 360.0);
+        return wrapped >= 180.0 ? wrapped - 360.0 : wrapped;
+    }
+
+    public static (double U, double V) Project(double latDeg, double lonDeg) =>
+        Project(WeatherMapViewport.Europe, latDeg, lonDeg);
+
+    public static (double U, double V) Project(in WeatherMapViewport viewport, double latDeg, double lonDeg)
+    {
+        double clampedLat = DeterministicMath.Clamp(latDeg, viewport.MinLatDeg, viewport.MaxLatDeg);
+        double dLon = WrapLonDeg(lonDeg - viewport.CenterLonDeg);
+        double u = 0.5 + dLon / viewport.LonSpanDeg;
+        double minY = LatToMercatorY(viewport.MinLatDeg);
+        double maxY = LatToMercatorY(viewport.MaxLatDeg);
         double my = LatToMercatorY(clampedLat);
-        double v = (MercatorMaxY - my) / (MercatorMaxY - MercatorMinY);
+        double v = (maxY - my) / (maxY - minY);
         return (u, v);
     }
 
-    /// <summary>
-    /// Projects WGS84 coordinates without clamping to the visible map box (clamping only
-    /// latitude to [-85, 85] for Mercator safety) so clipped polygons and front arcs extend
-    /// cleanly past the viewport edge.
-    /// </summary>
-    public static (double U, double V) ProjectUnclamped(double latDeg, double lonDeg)
+    public static (double U, double V) ProjectUnclamped(double latDeg, double lonDeg) =>
+        ProjectUnclamped(WeatherMapViewport.Europe, latDeg, lonDeg);
+
+    public static (double U, double V) ProjectUnclamped(in WeatherMapViewport viewport, double latDeg, double lonDeg)
     {
         double safeLat = DeterministicMath.Clamp(latDeg, -85.0, 85.0);
-        double u = (lonDeg - MinLonDeg) / (MaxLonDeg - MinLonDeg);
+        double dLon = WrapLonDeg(lonDeg - viewport.CenterLonDeg);
+        double u = 0.5 + dLon / viewport.LonSpanDeg;
+        double minY = LatToMercatorY(viewport.MinLatDeg);
+        double maxY = LatToMercatorY(viewport.MaxLatDeg);
         double my = LatToMercatorY(safeLat);
-        double v = (MercatorMaxY - my) / (MercatorMaxY - MercatorMinY);
+        double v = (maxY - my) / (maxY - minY);
         return (u, v);
     }
 
-    /// <summary>Inverse Mercator projection from normalized map UV in [0, 1] to WGS84 degrees.</summary>
-    public static (double LatDeg, double LonDeg) Unproject(double u, double v)
+    public static (double U, double V) ProjectUnwrappedLon(in WeatherMapViewport viewport, double latDeg, double unwrappedLonDeg)
+    {
+        double safeLat = DeterministicMath.Clamp(latDeg, -85.0, 85.0);
+        double u = 0.5 + (unwrappedLonDeg - viewport.CenterLonDeg) / viewport.LonSpanDeg;
+        double minY = LatToMercatorY(viewport.MinLatDeg);
+        double maxY = LatToMercatorY(viewport.MaxLatDeg);
+        double my = LatToMercatorY(safeLat);
+        double v = (maxY - my) / (maxY - minY);
+        return (u, v);
+    }
+
+    public static (double LatDeg, double LonDeg) Unproject(double u, double v) =>
+        Unproject(WeatherMapViewport.Europe, u, v);
+
+    public static (double LatDeg, double LonDeg) Unproject(in WeatherMapViewport viewport, double u, double v)
     {
         double cu = DeterministicMath.Clamp(u, 0.0, 1.0);
         double cv = DeterministicMath.Clamp(v, 0.0, 1.0);
-        double lon = MinLonDeg + cu * (MaxLonDeg - MinLonDeg);
-        double my = MercatorMaxY - cv * (MercatorMaxY - MercatorMinY);
+        double lon = WrapLonDeg(viewport.CenterLonDeg + (cu - 0.5) * viewport.LonSpanDeg);
+        double minY = LatToMercatorY(viewport.MinLatDeg);
+        double maxY = LatToMercatorY(viewport.MaxLatDeg);
+        double my = maxY - cv * (maxY - minY);
         double lat = MercatorYToLat(my);
-        return (DeterministicMath.Clamp(lat, MinLatDeg, MaxLatDeg), lon);
+        return (DeterministicMath.Clamp(lat, viewport.MinLatDeg, viewport.MaxLatDeg), lon);
     }
 
     /// <summary>
@@ -248,9 +415,11 @@ public static class WeatherMapPreviewModel
         int rows = DefaultRows,
         int windCols = DefaultWindCols,
         int windRows = DefaultWindRows,
-        double simTimeSec = 0.0)
+        double simTimeSec = 0.0,
+        WeatherMapViewport? viewport = null)
     {
         ArgumentNullException.ThrowIfNull(preset);
+        WeatherMapViewport vp = viewport ?? WeatherMapViewport.Europe;
         if (cols < 2 || rows < 2)
         {
             throw new ArgumentOutOfRangeException(nameof(cols), "Preview grid must be at least 2x2.");
@@ -274,7 +443,7 @@ public static class WeatherMapPreviewModel
             for (int c = 0; c < cols; c++)
             {
                 double u = (c + 0.5) / cols;
-                (double lat, double lon) = Unproject(u, v);
+                (double lat, double lon) = Unproject(in vp, u, v);
                 WeatherSample sample = preset.SampleAt(lat, lon, PreviewSampleAltM, simTimeSec, groundHeightM: 0.0);
                 double pressureHpa = preset.SamplePressureHpa(lat, lon, simTimeSec);
                 WeatherPreviewCell cell = BuildCell(sample, pressureHpa);
@@ -295,7 +464,7 @@ public static class WeatherMapPreviewModel
             for (int wc = 0; wc < windCols; wc++)
             {
                 double u = (wc + 0.5) / windCols;
-                (double lat, double lon) = Unproject(u, v);
+                (double lat, double lon) = Unproject(in vp, u, v);
                 WeatherSample sample = preset.SampleAt(lat, lon, PreviewSampleAltM, simTimeSec, groundHeightM: 0.0);
                 windPoints[wr * windCols + wc] = new WeatherPreviewWindPoint(
                     u,
@@ -308,12 +477,12 @@ public static class WeatherMapPreviewModel
             }
         }
 
-        WeatherPreviewSynopticMarker[] markers = BuildSynopticMarkers(preset, simTimeSec);
+        WeatherPreviewSynopticMarker[] markers = BuildSynopticMarkers(preset, simTimeSec, in vp);
         SynopticFrontCurve[] fronts = WeatherMapForecastGeometry.BuildFrontCurves(
-            preset.SynopticSystems, preset.Dynamics, simTimeSec);
+            preset.SynopticSystems, preset.Dynamics, simTimeSec, vp);
         (WeatherIsobarSegment[] isobars, WeatherIsobarLabel[] isobarLabels) =
             WeatherMapForecastGeometry.BuildIsobars(cells, cols, rows, stepHpa: 4.0);
-        WeatherWindStreamline[] streamlines = WeatherMapForecastGeometry.BuildWindStreamlines(preset, simTimeSec);
+        WeatherWindStreamline[] streamlines = WeatherMapForecastGeometry.BuildWindStreamlines(preset, simTimeSec, vp);
 
         return new WeatherMapPreviewData(
             preset.Name,
@@ -330,7 +499,8 @@ public static class WeatherMapPreviewModel
             fronts,
             isobars,
             isobarLabels,
-            streamlines);
+            streamlines,
+            vp);
     }
 
     /// <summary>
@@ -405,7 +575,10 @@ public static class WeatherMapPreviewModel
     private static double EstimateSynopticPressureHpa(in WeatherSample sample) =>
         SynopticFieldModel.EstimateLegacyPressureHpa(in sample);
 
-    private static WeatherPreviewSynopticMarker[] BuildSynopticMarkers(WeatherPreset preset, double simTimeSec)
+    private static WeatherPreviewSynopticMarker[] BuildSynopticMarkers(
+        WeatherPreset preset,
+        double simTimeSec,
+        in WeatherMapViewport viewport)
     {
         if (preset.SynopticSystems.Count > 0)
         {
@@ -414,13 +587,12 @@ public static class WeatherMapPreviewModel
             {
                 SynopticSystem sys = preset.SynopticSystems[i];
                 preset.Dynamics.AdvectFeature(sys.CenterLatDeg, sys.CenterLonDeg, simTimeSec, out double movedLat, out double movedLon);
-                if (movedLat < MinLatDeg - 1.0 || movedLat > MaxLatDeg + 1.0
-                    || movedLon < MinLonDeg - 1.0 || movedLon > MaxLonDeg + 1.0)
+                if (!viewport.Contains(movedLat, movedLon, marginDeg: 1.0))
                 {
                     continue;
                 }
 
-                (double u, double v) = Project(movedLat, movedLon);
+                (double u, double v) = Project(in viewport, movedLat, movedLon);
                 double pressure = preset.SamplePressureHpa(movedLat, movedLon, simTimeSec);
                 markers.Add(new WeatherPreviewSynopticMarker(
                     sys.Kind == SynopticSystemKind.Low ? "L" : "H",
@@ -448,8 +620,7 @@ public static class WeatherMapPreviewModel
         for (int i = 0; i < preset.Regions.Count; i++)
         {
             WeatherRegion r = preset.Regions[i];
-            if (r.LatDeg < MinLatDeg + 1.0 || r.LatDeg > MaxLatDeg - 1.0
-                || r.LonDeg < MinLonDeg + 1.0 || r.LonDeg > MaxLonDeg - 1.0)
+            if (!viewport.Contains(r.LatDeg, r.LonDeg, marginDeg: -1.0))
             {
                 continue;
             }
@@ -481,7 +652,7 @@ public static class WeatherMapPreviewModel
                 continue;
             }
 
-            (double u, double v) = Project(r.LatDeg, r.LonDeg);
+            (double u, double v) = Project(in viewport, r.LatDeg, r.LonDeg);
             selected.Add(new WeatherPreviewSynopticMarker(
                 isLow ? "L" : "H",
                 u,
@@ -698,14 +869,14 @@ public static class WeatherMapPreviewModel
             alpha);
     }
 
-    private static double LatToMercatorY(double latDeg)
+    internal static double LatToMercatorY(double latDeg)
     {
         double angle = DeterministicMath.QuarterPi + 0.5 * latDeg * DeterministicMath.DegToRad;
         double tanVal = DeterministicMath.Sin(angle) / DeterministicMath.Cos(angle);
         return DeterministicMath.Log(tanVal);
     }
 
-    private static double MercatorYToLat(double mercatorY)
+    internal static double MercatorYToLat(double mercatorY)
     {
         double rad = 2.0 * DeterministicMath.Atan(DeterministicMath.Exp(mercatorY)) - DeterministicMath.HalfPi;
         return rad / DeterministicMath.DegToRad;

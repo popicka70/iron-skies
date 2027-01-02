@@ -58,6 +58,7 @@ LIMITS = {
     ("pe2", "dorsal"): 0.04,  # the station's own hood sill
     ("il4", "dorsal"): 0.10,  # aerial wire, straight aft
     ("ju87d", "rear"): 0.17,  # aerial wire, tailplane and one canopy bow
+    ("d3a1", "rear"): 0.10,  # dorsal radio aerial mast
     ("b24j", "nose"): 0.15,  # the turret ring, 44 mm thick, at one elevation
     ("b24j", "tail"): 0.15,
 }

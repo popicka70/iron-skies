@@ -705,13 +705,6 @@ public sealed partial class Launcher : Control
         LaunchConfig.Weather = _selectedWeather;
         LaunchConfig.WeatherChosen = true;
         double? launchTimeUtc = _selectedTimeOfDayHours;
-        if (launchTimeUtc.HasValue
-            && string.Equals(location.RequiredTheatre, TheatreCatalog.SolomonsId, StringComparison.OrdinalIgnoreCase))
-        {
-            double utc = (launchTimeUtc.Value - 11.0) % 24.0;
-            if (utc < 0.0) utc += 24.0;
-            launchTimeUtc = utc;
-        }
         LaunchConfig.TimeOfDayUtcHours = launchTimeUtc;
         LaunchConfig.MissionDate = _selectedMissionDate;
         LaunchConfig.Bandits = mapEditor ? 0 : _selectedBandits;
@@ -835,13 +828,30 @@ public sealed partial class Launcher : Control
 
         _selectedWeather = initialWeather;
 
+        _selectedTimeReference = GameSettings.SingleTimeReference;
+        _selectedTimePresetId = GameSettings.SingleTimePresetId ?? "";
+
         if (TimeOfDayModel.TryParseUtcHours(ReadOption("--time-of-day"), out double cliHours))
         {
             _selectedTimeOfDayHours = cliHours;
+            _selectedTimePresetId = "";
         }
         else
         {
             _selectedTimeOfDayHours = TimeOfDayModel.ClampUtcHours(GameSettings.SingleTimeOfDayHours);
+            if (_selectedTimeOfDayHours >= 24.0)
+            {
+                _selectedTimeOfDayHours = 0.0;
+            }
+
+            if (string.IsNullOrEmpty(_selectedTimePresetId))
+            {
+                int match = TimeOfDayModel.FindPresetIndexForHours(_selectedTimeOfDayHours);
+                if (match >= 0)
+                {
+                    _selectedTimePresetId = TimeOfDayModel.Presets[match].Id;
+                }
+            }
         }
     }
 
@@ -865,6 +875,8 @@ public sealed partial class Launcher : Control
             GameSettings.SingleWeatherMapLayer = _singleWeatherMapPreview.ActiveLayer;
         }
         GameSettings.SingleTimeOfDayHours = TimeOfDayModel.ClampUtcHours(_selectedTimeOfDayHours);
+        GameSettings.SingleTimeReference = _selectedTimeReference;
+        GameSettings.SingleTimePresetId = _selectedTimePresetId;
         GameSettings.SingleScenario = SingleMissionScenarioModel.Resolve(_selectedScenarioId).Key;
         GameSettings.SingleMissionDate = _selectedMissionDate?.ToIsoString() ?? "";
         GameSettings.SingleBandits = SinglePlayerMissionSettingsModel.ClampBandits(_selectedBandits);
@@ -958,7 +970,7 @@ public sealed partial class Launcher : Control
             ? LocalizationService.Tr("single.loadout_none")
             : GameSettings.PlayerLoadout;
         string weatherLabel = LocalizedWeatherDisplayNameById(_selectedWeather);
-        string timeLabel = TimeOfDayModel.FormatHourMinute(_selectedTimeOfDayHours);
+        string timeLabel = FormatMissionTimeSummary();
         _singleStatus.Text = LocalizationService.TrFormat(
             "single.summary",
             aircraftName,

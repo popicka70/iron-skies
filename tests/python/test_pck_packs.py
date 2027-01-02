@@ -393,6 +393,39 @@ class ModularPckPackTests(unittest.TestCase):
             self.assertNotEqual(res_evil.returncode, 0)
             self.assertFalse((tdp / "sandbox" / "escape.txt").exists())
 
+    def test_pacific_packs_additive_only_groups_and_roundtrip(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tdp = Path(td)
+            game = tdp / "game"
+
+            def put(rel: str, data: bytes) -> None:
+                p = game / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(data)
+
+            pac_heights_files = {
+                "assets/terrain/pacific-geodetic-1942/catalog.json": b'{"version":2,"theatre":"pacific-1942"}',
+                "assets/terrain/pacific-geodetic-1942/LICENSE-DATA.txt": b"copernicus glo-90",
+                "assets/terrain/pacific-geodetic-1942/h1200/103_1.bin": b"H1200SG" * 16,
+                "assets/terrain/pacific-geodetic-1942/h300/103_1.bin": b"H300SG" * 8,
+            }
+            pac_visual_files = {
+                "assets/terrain/pacific-geodetic-1942/rgb225/103_1.bin": b"RGB225SG" * 16,
+                "assets/terrain/pacific-geodetic-1942/rgb900/103_1.bin": b"RGB900SG" * 16,
+                "assets/terrain/pacific-geodetic-detail-1942/catalog.json": b'{"detail":true}',
+                "assets/terrain/pacific-geodetic-detail-1942/LICENSE-DATA.txt": b"sentinel-2",
+                "assets/terrain/pacific-geodetic-detail-1942/rgb3600/207_2.jpg.bin": b"\xff\xd8SGDETAIL",
+            }
+            for rel, data in {**pac_heights_files, **pac_visual_files}.items():
+                put(rel, data)
+
+            specs = bpp.plan_packs(game, only_groups={"pacific-heights", "pacific-visual"})
+            self.assertEqual([s.pack_id for s in specs], ["world-pacific-heights", "world-pacific-visual"])
+            self.assertEqual([s.role for s in specs], ["sim", "visual"])
+            self.assertEqual([s.compress for s in specs], ["none", "none"])
+            self.assertEqual({e.rel_path for e in specs[0].entries}, set(pac_heights_files))
+            self.assertEqual({e.rel_path for e in specs[1].entries}, set(pac_visual_files))
+
 
 if __name__ == "__main__":
     unittest.main()

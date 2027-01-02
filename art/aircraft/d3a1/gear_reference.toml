@@ -1,0 +1,35 @@
+aircraft = "d3a1"
+
+[main]
+retracts = false
+legs_per_side = 1
+wheels_per_side = 1
+track_m = 3.32
+tyre_diameter_m = 0.750
+tyre_width_m = 0.210
+
+[third]
+kind = "tail"
+retracts = false
+tyre_diameter_m = 0.180
+tyre_width_m = 0.068
+wheelbase_m = 7.26
+
+[confidence]
+legs_per_side = "high"
+track_m = "high"
+tyre_diameter_m = "high"
+tyre_width_m = "medium"
+"third.retracts" = "high"
+"third.tyre_diameter_m" = "medium"
+"third.wheelbase_m" = "high"
+
+[[source]]
+id = "S1"
+title = "René J. Francillon, Japanese Aircraft of the Pacific War (Putnam, 1979) — Aichi D3A1 Model 11 dimensions & fixed spatted gear"
+url = "https://en.wikipedia.org/wiki/Aichi_D3A"
+
+[[source]]
+id = "S2"
+title = "U.S. War Dept. FM 30-30 / ONI 208-J Japanese Aircraft Identification — Val three-view (1942-44, Public Domain)"
+url = "https://en.wikipedia.org/wiki/Aichi_D3A"

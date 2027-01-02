@@ -1,0 +1,145 @@
+# Side outline of the Aichi D3A1 Model 11 ("Val", Type 99 Carrier Bomber, 1941, Mitsubishi Kinsei 44)
+# in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py (spec 0140 / spec 0195).
+#
+# Sources (independent published engineering dimensions & PD wartime manuals; zero CC BY-SA/NC/ND):
+#   ONI   U.S. War Dept. FM 30-30 / ONI 208-J "Japanese Aircraft Identification" (1942-44, Public Domain):
+#         Aichi Type 99 Model 11 ("Val") orthographic 3-view confirming wingspan 14.360 m (half-span 7.180 m),
+#         length 10.200 m, low elliptical wing, deep cylindrical Kinsei 44 radial cowling with dorsal carburettor
+#         intake and ventral oil cooler, long tandem two-seat multi-framed greenhouse canopy, distinctive long
+#         dorsal fin fillet rising to a high rounded fin/rudder, and fixed streamlined spatted main undercarriage.
+#   TAIC  U.S. Navy Technical Air Intelligence Center summary for Aichi D3A1 "Val" (1942-44, Public Domain):
+#         3-blade Sumitomo-Hamilton constant-speed propeller diameter 3.100 m, Kinsei 44 cowling diameter ~1.20 m,
+#         tailplane span 4.38 m (half-span 2.19 m), main wheel track 3.32 m, 750 x 210 mm spatted main tyres,
+#         180 x 68 mm fixed tailwheel, 3-point ground pitch angle 11.4 deg.
+
+tolerance_m = 0.035
+
+top = [
+  [2.30, 0.583, 0.04], [1.95, 0.629], [1.45, 0.645], [0.90, 0.721],
+  [0.45, 0.789, 0.045], [0.05, 0.995, 0.04], [-0.35, 0.995], [-0.85, 0.953],
+  [-1.45, 0.929], [-1.95, 0.731, 0.045],
+  [-2.60, 0.570], [-3.50, 0.497], [-4.40, 0.582], [-5.20, 0.638],
+  [-5.80, 1.369, 0.045], [-6.30, 1.845], [-6.70, 1.829], [-7.05, 1.131, 0.045],
+]
+
+bottom = [
+  [2.30, -0.586, 0.04], [1.95, -0.657], [1.45, -0.809, 0.04],
+  [0.90, -1.883, 0.045], [0.45, -1.871, 0.045], [0.05, -1.753, 0.045],
+  [-0.35, -0.692], [-0.85, -0.699], [-1.45, -0.700], [-1.95, -0.700],
+  [-2.60, -0.689], [-3.50, -0.639], [-4.40, -0.570], [-5.20, -0.475],
+  [-5.80, -0.368], [-6.30, -0.469, 0.04], [-6.70, -0.184], [-7.05, -0.112],
+]
+
+[[edge]]
+name = "spinner nose tip"
+node = ["Spinner"]
+edge = "front"
+z = 0.000
+y = 2.890
+tolerance_m = 0.025
+
+[[edge]]
+name = "windscreen front slope"
+node = ["Canopy"]
+edge = "front"
+z = 0.72
+y = 0.498
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, low"
+node = ["Fin"]
+edge = "front"
+z = 0.85
+y = -5.506
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["Fin"]
+edge = "front"
+z = 1.35
+y = -5.789
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 0.85
+y = -7.078
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 1.45
+y = -6.973
+tolerance_m = 0.04
+
+[[level]]
+name = "canopy hood crown"
+node = ["CanopyHoodGlass"]
+window = [-0.65, 0.15]
+side = "high"
+z = 0.995
+tolerance_m = 0.03
+
+[[level]]
+name = "fin and rudder tip"
+node = ["Fin", "Rudder"]
+window = [-6.70, -6.10]
+side = "high"
+z = 1.875
+tolerance_m = 0.03
+
+[[width]]
+name = "wing half-span"
+node = ["ExteriorStatic"]
+y = -0.30
+x = 7.180
+tolerance_m = 0.03
+
+[[width]]
+name = "cowling half-width"
+node = ["FuselageFront"]
+y = 1.75
+x = 0.590
+tolerance_m = 0.03
+
+[[width]]
+name = "canopy half-width"
+node = ["CanopyHoodGlass"]
+y = -0.25
+x = 0.355
+tolerance_m = 0.03
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorStatic", "ElevatorL", "ElevatorR"]
+y = -6.49
+x = 2.188
+tolerance_m = 0.04
+
+[[part]]
+name = "spinner"
+node = ["Spinner"]
+at_y = { front = 2.890, rear = 2.110 }
+at_z = { middle = 0.000 }
+tolerance_m = 0.04
+
+[[part]]
+name = "main wheel"
+node = ["GearWheelR_tyre"]
+at_y = { middle = 0.818 }
+at_z = { low = -2.120, high = -1.370 }
+tolerance_m = 0.025
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -6.442 }
+at_z = { low = -0.655, high = -0.475 }
+tolerance_m = 0.025

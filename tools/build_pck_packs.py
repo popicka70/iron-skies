@@ -64,6 +64,7 @@ GROUP_ORDER: tuple[str, ...] = (
     "structures",
     "water",
     "solomons-heights",
+    "pacific-heights",
     "continental-ortho",
     "europe-30m-ortho",
     "geodetic-rgb",
@@ -71,6 +72,7 @@ GROUP_ORDER: tuple[str, ...] = (
     "forests",
     "baked-lod",
     "solomons-visual",
+    "pacific-visual",
 )
 
 
@@ -530,6 +532,26 @@ def plan_packs(
             max_pack_bytes,
         ))
 
+    # 7b. Wider Pacific sparse geodetic heights (sim, plain .pck — h*/*.bin already compressed)
+    if want("pacific-heights"):
+        pac_h_entries = _scan_dir(
+            game_root,
+            terrain / "pacific-geodetic-1942",
+            lambda p: (
+                (p.parent.name == "pacific-geodetic-1942" and p.name in {"catalog.json", "LICENSE-DATA.txt"})
+                or (p.parent.name.startswith("h") and p.suffix == ".bin")
+            ),
+        )
+        packs.extend(_shard_entries(
+            "world-pacific-heights",
+            "pacific-heights",
+            "sim",
+            "WGS84 universal-globe sparse geodetic elevation tiles (Pacific Theatre 1942: Singapore to Hawaii)",
+            "none",
+            pac_h_entries,
+            max_pack_bytes,
+        ))
+
     # 8. Visual continental orthos + landcover + airfield-ortho + water quays (visual, plain .pck)
     if want("continental-ortho"):
         airfield_ortho = _scan_dir(
@@ -682,6 +704,51 @@ def plan_packs(
             "Solomon Islands 1942 geodetic imagery, detail imagery & tropical forests",
             "none",
             sol_visual_entries,
+            max_pack_bytes,
+        ))
+
+    # 15. Wider Pacific sparse visual bundle: geodetic RGB + 30 m detail RGB (visual, plain .pck)
+    if want("pacific-visual"):
+        pac_rgb_entries = _scan_dir(
+            game_root,
+            terrain / "pacific-geodetic-1942",
+            lambda p: p.parent.name.startswith("rgb") and p.suffix == ".bin",
+        )
+        pac_det_entries = _scan_dir(
+            game_root,
+            terrain / "pacific-geodetic-detail-1942",
+            lambda p: (
+                (p.parent.name == "pacific-geodetic-detail-1942" and p.name in {"catalog.json", "LICENSE-DATA.txt"})
+                or (p.parent.name == "rgb3600" and p.name.endswith(".jpg.bin"))
+            ),
+        )
+        pac_forest_entries: list[SourceEntry] = []
+        pac_zones_cfg = ROOT / "theatres" / "pacific-1942" / "forest_zones.json"
+        if pac_zones_cfg.is_file():
+            for z in json.loads(pac_zones_cfg.read_text(encoding="utf-8")).get("zones", []):
+                z_dir = terrain / z["id"] / "forests"
+                pac_forest_entries.extend(_scan_dir(
+                    game_root,
+                    z_dir,
+                    lambda p: (
+                        (
+                            p.parent.name == "forests"
+                            and (p.name in {"manifest.json", "LICENSE-DATA.txt"} or p.name.endswith(".png.bin"))
+                        )
+                        or (p.parent.name == "tiles" and p.name.endswith(".bin.gz"))
+                    ),
+                ))
+        pac_visual_entries = sorted(
+            pac_rgb_entries + pac_det_entries + pac_forest_entries,
+            key=lambda e: e.rel_path,
+        )
+        packs.extend(_shard_entries(
+            "world-pacific-visual",
+            "pacific-visual",
+            "visual",
+            "Pacific Theatre 1942 geodetic imagery, 30 m Sentinel-2 detail imagery & tropical forests (Singapore to Hawaii)",
+            "none",
+            pac_visual_entries,
             max_pack_bytes,
         ))
 

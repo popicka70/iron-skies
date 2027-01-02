@@ -168,7 +168,7 @@ public sealed partial class ForestStreamer
         for (int i = 0; i < _fieldBocageScratch.Count; i++)
         {
             FieldBocageCandidate c = _fieldBocageScratch[i];
-            if (Airfield.IsInClearZone(c.East, c.North, FieldAirfieldClearanceMeters)
+            if (IsClearOfAirfield(c.East, c.North, FieldAirfieldClearanceMeters)
                 || _precincts?.Contains(c.East, c.North) == true
                 || job.Exclusions.IsBlocked(c.East, c.North)
                 || IsInResidentForest(job.TileMap, c.East, c.North))

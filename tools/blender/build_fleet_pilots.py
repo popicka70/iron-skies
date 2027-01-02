@@ -220,7 +220,7 @@ def _fleet_specs() -> dict[str, dict]:
                  pose="observer", head_yaw_deg=-10.0, leg_scale=0.88),
     ], open_cockpit=False, diag_dist=2.10)
 
-    # --- WW2 IJN (1, replacing cylinder stub) ---
+    # --- WW2 IJN (2) ---
     add("a6m2", [
         CrewSpec("pilot", _read_eye("a6m2"), "ww2_ijn",
                  scale=0.95, head_offset=(0.0, -0.01, -0.012),
@@ -228,6 +228,21 @@ def _fleet_specs() -> dict[str, dict]:
                  head_yaw_deg=11.0, fur_collar=True, oxygen_mask=False,
                  scarf_trail=False, leg_scale=0.90),
     ], open_cockpit=False, diag_dist=1.60)
+
+    add("d3a1", [
+        CrewSpec("pilot", _read_eye("d3a1"), "ww2_ijn",
+                 scale=0.90, head_offset=(0.0, -0.01, -0.028),
+                 shoulder_scale=0.86, arm_spread=0.80,
+                 head_yaw_deg=8.0, fur_collar=True, oxygen_mask=False,
+                 scarf_trail=False, leg_scale=0.86),
+        # Aft-facing rear observer/gunner at gunners.json crew [-1.26, 0, -0.52] -> Blender (0, -1.26, +0.52)
+        CrewSpec("gunner", (0.0, -1.26, 0.69), "ww2_ijn",
+                 scale=0.85, head_offset=(0.0, 0.04, -0.032),
+                 yaw_deg=180.0, lean_deg=4.0,
+                 shoulder_scale=0.84, arm_spread=0.78,
+                 pose="gunner", head_yaw_deg=-10.0, fur_collar=True,
+                 oxygen_mask=False, scarf_trail=False, leg_scale=0.78),
+    ], open_cockpit=False, diag_dist=2.55)
 
     # --- WW2 Luftwaffe Heavy Bomber (1, replacing pilot + observer cylinder stubs) ---
     h_eye = _read_eye("he177")

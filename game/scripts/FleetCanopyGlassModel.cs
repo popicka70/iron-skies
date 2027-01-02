@@ -235,6 +235,7 @@ public static class FleetCanopyGlassModel
             || id.Equals("p47b", StringComparison.OrdinalIgnoreCase)
             || id.Equals("i16", StringComparison.OrdinalIgnoreCase)
             || id.Equals("a6m2", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("d3a1", StringComparison.OrdinalIgnoreCase)
             || id.Equals("mc202", StringComparison.OrdinalIgnoreCase))
         {
             return FramedFighterProfile;

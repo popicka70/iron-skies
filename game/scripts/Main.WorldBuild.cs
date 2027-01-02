@@ -837,7 +837,6 @@ public partial class Main : Node3D
         _waterMask = null;
         _riverData = new RiverData();
         _terrainDirectory = $"res://assets/terrain/{UniversalGlobeTheatreId}";
-        Airfield.RegisterCatalog(Array.Empty<AirfieldPlacementSpec>(), Airfield.LoadCatalog());
         GD.Print($"[globe] universal tangent mode (packs={geographic.MountedPacks.Count}, baseDem={!_emptyGlobeOcean}); EGM2008 payload {GlobeRender.Datum.DatumHash}");
 
         _worldRoot = new Node3D { Name = "WorldRoot" };
@@ -903,23 +902,7 @@ public partial class Main : Node3D
         frameTimer.ProcessPriority = 1000;
         AddChild(frameTimer);
 
-        AirfieldProfileLibrary airfieldProfileLibrary = Airfield.LoadProfileLibrary();
-        _impulseAirfieldProfileLibrary = airfieldProfileLibrary;
-        _cachedImpulseGroundSurface = WheelGroundFxModel.ClassifySurface("default", AirfieldSurfaceType.Grass, onAirfield: false);
-        _cachedImpulseAirfieldIndex = int.MinValue;
-        _airfields = new AirfieldStreamer(
-            _heightmap,
-            _heightmap.Meta.Origin,
-            Array.Empty<AirfieldPlacementSpec>(),
-            airfieldProfileLibrary,
-            UniversalGlobeTheatreId,
-            null,
-            null,
-            null,
-            () => _weatherPreset,
-            universalGlobe,
-            enableProps: false,
-            airfieldSurface: null);
+        _airfields = BuildUniversalGlobeAirfields(universalGlobe);
         _worldRoot.AddChild(_airfields);
         if (!HasUserFlag("--no-clouds") && _volumetricClouds is null)
         {
@@ -939,11 +922,13 @@ public partial class Main : Node3D
         }
 
         _groundClutter = new GroundClutterRing { Name = "GroundClutter" };
-        _groundClutter.Build(_heightmap, null, null, null, _structures, _forests, universalGlobe, enabled: false, gradedGround: _ground);
+        _groundClutter.Build(_heightmap, null, null, null, _structures, _forests, universalGlobe, enabled: !HasUserFlag("--no-ground-clutter"), gradedGround: _ground);
         _worldRoot.AddChild(_groundClutter);
         _alpineOutcrops = new AlpineOutcropStreamer { Name = "AlpineOutcrops" };
         _alpineOutcrops.Build(_heightmap, null, null, null, _structures, _forests, universalGlobe, GameSettings.GraphicsQuality, enabled: false, dayOfYear: _monthDay);
         _worldRoot.AddChild(_alpineOutcrops);
+
+        SyncUniversalSceneryZone(anchorLatDeg, anchorLonDeg, immediate: false);
 
         timer.Stop();
         GD.Print($"Terrain: universal globe base built in {timer.ElapsedMilliseconds} ms (anchor {anchorLatDeg:F2}, {anchorLonDeg:F2})");
@@ -977,6 +962,7 @@ public partial class Main : Node3D
             or "he111-h16" or "he177" or "ju88-a4" or "ju52-3m"
             or "ar234-b2" or "me262-a1a" or "ho229-v3" or "me163-b1a" => "spitfire-mk9",
         "a6m2" => "p51d-25",
+        "d3a1" => "p38j",
         "mc202" => "spitfire-mk9",
         "ju87d" => "hurricane-mk2b",
         "hs129" => "il2m3",

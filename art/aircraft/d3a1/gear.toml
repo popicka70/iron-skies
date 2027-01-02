@@ -1,0 +1,39 @@
+base = "04ff53fdc747baf5bdb6d60d4708fc953882f010a29f4b839f0e448c125b357d"
+base_size = 4755726
+
+[materials]
+dark = [0.09, 0.09, 0.10]
+tyre = [0.07, 0.07, 0.07]
+metal_strut = [0.28, 0.30, 0.32]
+metal_hub = [0.42, 0.44, 0.46]
+chrome = [0.76, 0.78, 0.80]
+
+# Fixed cantilever spatted undercarriage of the Aichi D3A1 Model 11 ("Val").
+# Painted streamlined trouser fairings and wheel spats stay fixed to ExteriorStatic;
+# the internal hydraulic oleo strut, fork, axle, disc hub, and 750x210 mm ribbed
+# main tyres compress cleanly inside the spat boots (ADR-0065 / Spec 0195).
+
+[main]
+retracts = false
+pivot = [1.678, 0.818, -0.620]
+wheel = [1.660, 0.818, -1.745]
+axle = [1.0, 0.0, 0.0]
+node = [{ name = "GearOleo", pivot = [1.660, 0.818, -1.260], dir = [0.0, 0.0, 1.0], oleo = 0.14 }]
+tyre = { dia = 0.750, width = 0.210, rim = 0.340, style = "disc", tread = "ribs", seg = 24 }
+part = [
+  { kind = "tube", a = [1.678, 0.818, -0.640], b = [1.660, 0.818, -1.280], r = 0.026, seg = 12 },
+  { kind = "tube", on = "GearOleo", a = [1.660, 0.818, -1.200], b = [1.660, 0.818, -1.690], r = 0.022, seg = 12 },
+  { kind = "tube", on = "GearOleo", a = [1.560, 0.818, -1.745], b = [1.760, 0.818, -1.745], r = 0.022, seg = 12 },
+]
+
+[third]
+retracts = false
+pivot = [0.0, -6.370, -0.260]
+wheel = [0.0, -6.442, -0.565]
+node = [{ name = "GearTailOleo", pivot = [0.0, -6.400, -0.370], dir = [0.0, 0.0, 1.0], oleo = 0.05 }]
+tyre = { dia = 0.180, width = 0.068, rim = 0.080, style = "disc", tread = "smooth", seg = 16 }
+part = [
+  { kind = "tube", a = [0.0, -6.370, -0.240], b = [0.0, -6.400, -0.380], r = 0.022, seg = 10 },
+  { kind = "tube", on = "GearTailOleo", a = [0.0, -6.400, -0.360], b = [0.0, -6.415, -0.455], r = 0.018, seg = 10 },
+  { kind = "fork", on = "GearTailOleo", a = [0.0, -6.415, -0.445], b = [0.0, -6.442, -0.565], gap = 0.084, r = 0.012 },
+]

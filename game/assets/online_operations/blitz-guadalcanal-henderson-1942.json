@@ -152,6 +152,17 @@
       },
       "planeset": [
         {
+          "aircraftId": "d3a1",
+          "allowedLoadouts": [
+            "1x250kg+2x60kg",
+            "1x250kg",
+            "2x60kg",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
           "aircraftId": "a6m2",
           "allowedLoadouts": [
             "1x250kg",

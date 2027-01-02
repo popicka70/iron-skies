@@ -266,12 +266,12 @@ public sealed partial class ForestStreamer
             && tile.Covered(cell + w);
     }
 
-    private static (double LonDeg, double LatDeg) ResolveApproxLonLat(
+    private (double LonDeg, double LatDeg) ResolveApproxLonLat(
         GlobeRender? globe, double east, double north)
     {
         if (globe is not null)
         {
-            globe.SurfaceAt(east, north, out Vector2 geoUv);
+            ZoneOrGlobeSurface(globe, east, north, out Vector2 geoUv);
             return (geoUv.X, -geoUv.Y);
         }
 
