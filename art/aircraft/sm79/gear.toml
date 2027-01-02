@@ -1,0 +1,60 @@
+# Savoia-Marchetti SM.79 Sparviero (`sm79`): aft-retracting twin-leg main undercarriage into
+# outboard Alfa Romeo 126 RC.34 engine nacelles (5.30 m track, 1,150 x 380 mm tyres, paired
+# nacelle clamshell doors) and fixed non-retracting castering tailwheel (500 x 180 mm).
+# Spec 0200 / ADR-0065.
+base = "d8917f420c5f8daff305cf23706bd35e27e69677a161d61d63d44e603119c6ff"
+base_size = 4798726
+close_skin = true
+
+[materials]
+chrome = [0.80, 0.82, 0.84]
+wheel_well = [0.38, 0.42, 0.40]
+wheel_well_rib = [0.46, 0.50, 0.48]
+door_inner = [0.40, 0.44, 0.42]
+
+[main]
+retracts = true
+pivot = [2.651, 1.188, -0.780]
+wheel = [2.651, 1.188, -2.081]
+swing_axis = [-1.0, 0.0, 0.0]
+swing_deg = 92.0
+window = [0.10, 0.88]
+node = [
+  { name = "GearOleo", pivot = [2.651, 1.188, -1.620], dir = [0.0, 0.0, 1.0], oleo = 0.28 },
+]
+tyre = { dia = 1.150, width = 0.380, rim = 0.52, style = "holes:10", tread = "ribs", seg = 20 }
+part = [
+  # Cross-trunnion hinge tube inside nacelle bay
+  { kind = "tube", a = [2.390, 1.188, -0.780], b = [2.912, 1.188, -0.780], r = 0.040 },
+  # Twin parallel oleo-pneumatic fork legs flanking the wide 1,150 x 380 mm main tyre
+  { kind = "oleo", low_on = "GearOleo", a = [2.426, 1.188, -0.780], b = [2.426, 1.188, -2.081], r = 0.044, stroke = 0.28, split = 0.62 },
+  { kind = "oleo", low_on = "GearOleo", a = [2.876, 1.188, -0.780], b = [2.876, 1.188, -2.081], r = 0.044, stroke = 0.28, split = 0.62 },
+  # Upper structural cross-bridge joining twin oleo barrels
+  { kind = "tube", a = [2.426, 1.188, -1.160], b = [2.876, 1.188, -1.160], r = 0.034 },
+  # Lower wheel axle spanning twin fork legs
+  { kind = "tube", on = "GearOleo", a = [2.400, 1.188, -2.081], b = [2.902, 1.188, -2.081], r = 0.042 },
+]
+link = [
+  { name = "GearDragIn", kind = "fold", a = [2.435, 0.280, -0.760], b = [2.426, 1.160, -1.460], bend = [0.0, -0.35, 1.0], r = 0.022 },
+  { name = "GearDragOut", kind = "fold", a = [2.867, 0.280, -0.760], b = [2.876, 1.160, -1.460], bend = [0.0, -0.35, 1.0], r = 0.022 },
+  { name = "GearJack", kind = "slide", a = [2.651, 0.340, -0.700], b = [2.651, 1.160, -1.140], r = 0.028 },
+]
+well = [
+  # Strictly cuts ONLY the lower nacelle belly skin (range [-1.45, -1.12], >1.5 m below upper wing skin!)
+  { outline = [[2.375, -0.710], [2.927, -0.710], [2.965, 1.320], [2.337, 1.320]], depth = 0.92, ribs = 0.30, range = [-1.45, -1.12] },
+]
+door = [
+  { name = "GearDoorOut", thickness = 0.008, range = [-1.45, -1.12], outline = [[2.651, -0.710], [2.927, -0.710], [2.965, 1.320], [2.651, 1.320]], hinge = [[2.927, -0.680], [2.964, 1.290]], open = 82, keys = [[0, 1], [0.88, 1], [1, 0]] },
+  { name = "GearDoorIn", thickness = 0.008, range = [-1.45, -1.12], outline = [[2.375, -0.710], [2.651, -0.710], [2.651, 1.320], [2.337, 1.320]], hinge = [[2.375, -0.680], [2.338, 1.290]], open = 82, keys = [[0, 1], [0.88, 1], [1, 0]] },
+]
+
+[third]
+# Fixed non-retracting castering tailwheel (500 x 180 mm tyre, SIAI production standard).
+retracts = false
+pivot = [0.0, -10.100, -0.020]
+wheel = [0.0, -10.130, -0.202]
+tyre = { dia = 0.500, width = 0.180, rim = 0.240, style = "disc", seg = 16 }
+part = [
+  { kind = "tube", a = [0.0, -10.100, 0.020], b = [0.0, -10.115, -0.065], r = 0.032 },
+  { kind = "fork", a = [0.0, -10.115, -0.065], b = [0.0, -10.130, -0.202], gap = 0.210, r = 0.016 },
+]
