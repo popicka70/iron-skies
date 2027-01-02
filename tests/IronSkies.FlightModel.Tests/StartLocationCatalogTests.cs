@@ -82,6 +82,12 @@ public sealed class StartLocationCatalogTests
                 Assert.InRange(entry.Latitude, -12.0, -5.0);
                 Assert.InRange(entry.Longitude, 154.0, 163.0);
             }
+            else if (string.Equals(entry.LayerId, StartLocationCatalog.EarthGlobeLayerId, StringComparison.OrdinalIgnoreCase))
+            {
+                Assert.InRange(entry.Latitude, -14.0, 29.0);
+                Assert.True(entry.Longitude >= 99.0 || entry.Longitude <= -153.0,
+                    $"Universal-globe Pacific start '{entry.Id}' lon {entry.Longitude} outside Pacific envelope.");
+            }
             else
             {
                 Assert.InRange(entry.Latitude, 25.0, 72.0);
@@ -141,6 +147,16 @@ public sealed class StartLocationCatalogTests
                 Assert.True(entry.GlobeOnly, $"Solomons start '{entry.Id}' must be globe_only.");
                 Assert.InRange(entry.Longitude, 154.0, 163.0);
                 Assert.InRange(entry.Latitude, -12.0, -5.0);
+                globeCount++;
+                continue;
+            }
+
+            if (string.Equals(entry.LayerId, StartLocationCatalog.EarthGlobeLayerId, StringComparison.OrdinalIgnoreCase))
+            {
+                Assert.True(entry.GlobeOnly, $"Universal-globe start '{entry.Id}' must be globe_only.");
+                Assert.InRange(entry.Latitude, -14.0, 29.0);
+                Assert.True(entry.Longitude >= 99.0 || entry.Longitude <= -153.0,
+                    $"Universal-globe start '{entry.Id}' lon {entry.Longitude} outside Pacific envelope.");
                 globeCount++;
                 continue;
             }

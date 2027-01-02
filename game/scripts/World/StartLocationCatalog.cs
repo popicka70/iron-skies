@@ -43,7 +43,9 @@ public sealed record StartLocationEntry(
     public string RequiredTheatre =>
         string.Equals(LayerId, StartLocationCatalog.SolomonsLayerId, StringComparison.OrdinalIgnoreCase)
             ? StartLocationCatalog.SolomonsLayerId
-            : (RequiresEurope ? StartLocationCatalog.EuropeLayerId : "");
+            : string.Equals(LayerId, StartLocationCatalog.EarthGlobeLayerId, StringComparison.OrdinalIgnoreCase)
+                ? StartLocationCatalog.EarthGlobeLayerId
+                : (RequiresEurope ? StartLocationCatalog.EuropeLayerId : "");
 
     public (double East, double North) ToLocalMeters(
         double originEasting = StartLocationCatalog.EuropeOriginEasting,
@@ -52,9 +54,19 @@ public sealed record StartLocationEntry(
         GlobeGeodesy.Projection projection = string.Equals(LayerId, StartLocationCatalog.SolomonsLayerId, StringComparison.OrdinalIgnoreCase)
             ? GlobeGeodesy.SolomonsUtm57S
             : GlobeGeodesy.EuropeUtm30N;
-        GlobeGeodesy.Utm utm = GlobeGeodesy.Project(
-            GlobeGeodesy.Geodetic.FromDegrees(Latitude, Longitude), projection);
-        return (utm.East - originEasting, utm.North - originNorthing);
+        if (GlobeGeodesy.TryProject(
+            GlobeGeodesy.Geodetic.FromDegrees(Latitude, Longitude), projection, out GlobeGeodesy.Utm utm))
+        {
+            return (utm.East - originEasting, utm.North - originNorthing);
+        }
+
+        // Global/out-of-zone fallback approximate local metres so universal-globe
+        // entries (e.g. Pacific) never throw in legacy flat-grid callers.
+        double dLat = Latitude - 49.2;
+        double dLon = Longitude + 0.36;
+        return (
+            dLon * 111_132.92 * Math.Cos(Latitude * Math.PI / 180.0),
+            dLat * 111_132.92);
     }
 }
 
@@ -69,6 +81,7 @@ public static class StartLocationCatalog
 {
     public const string EuropeLayerId = "europe-1944";
     public const string SolomonsLayerId = "solomons-1942";
+    public const string EarthGlobeLayerId = "earth-globe";
     public const double EuropeOriginEasting = 691506.364;
     public const double EuropeOriginNorthing = 5455241.9;
     public const double FlatSquareHalfExtentMeters = 2_000_000.0;
@@ -209,7 +222,7 @@ public static class StartLocationCatalog
                 continue;
             }
 
-            if (AirfieldCatalog.IsPacificRegion(spec.Region))
+            if (AirfieldCatalog.IsSolomonsRegion(spec.Region))
             {
                 AirfieldPlacementSpec solomonsResolved = AirfieldCatalog.ResolveForSolomons(spec);
                 (double solSpawnLat, double solSpawnLon) = AirfieldCatalog.LocalGridToGeodeticDegreesForCrs(
@@ -229,6 +242,29 @@ public static class StartLocationCatalog
                     solomonsResolved.TrueHeadingDeg,
                     Airborne: false,
                     LayerId: SolomonsLayerId,
+                    RegionId: "",
+                    GlobeOnly: true,
+                    Tier: spec.Tier,
+                    AirfieldRegion: spec.Region,
+                    ActiveFrom: spec.ActiveFrom,
+                    ActiveTo: spec.ActiveTo);
+                continue;
+            }
+
+            if (AirfieldCatalog.IsPacificRegion(spec.Region))
+            {
+                (double pacSpawnLat, double pacSpawnLon) = AirfieldCatalog.ComputeRunwayThresholdGeodetic(spec);
+                entries[i] = new StartLocationEntry(
+                    spec.Id,
+                    spec.Name,
+                    spec.Country,
+                    StartLocationKind.Airfield,
+                    pacSpawnLat,
+                    pacSpawnLon,
+                    0.0,
+                    spec.HeadingDeg,
+                    Airborne: false,
+                    LayerId: EarthGlobeLayerId,
                     RegionId: "",
                     GlobeOnly: true,
                     Tier: spec.Tier,
@@ -405,6 +441,16 @@ public static class StartLocationCatalog
             return new StartLocationAvailability(true, null);
         }
 
+        if (string.Equals(entry.LayerId, EarthGlobeLayerId, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!isTerrainLayerInstalled(EarthGlobeLayerId))
+            {
+                return new StartLocationAvailability(false, "Universal Globe base data not installed");
+            }
+
+            return new StartLocationAvailability(true, null);
+        }
+
         if (!isTerrainLayerInstalled(EuropeLayerId))
         {
             return new StartLocationAvailability(false, "Europe terrain not installed");
@@ -441,6 +487,7 @@ public static class StartLocationCatalog
                 && entry.LayerId.Length > 0
                 && !string.Equals(entry.LayerId, EuropeLayerId, StringComparison.Ordinal)
                 && !string.Equals(entry.LayerId, SolomonsLayerId, StringComparison.Ordinal)
+                && !string.Equals(entry.LayerId, EarthGlobeLayerId, StringComparison.Ordinal)
                 && seen.Add(entry.LayerId))
             {
                 layers.Add(entry.LayerId);

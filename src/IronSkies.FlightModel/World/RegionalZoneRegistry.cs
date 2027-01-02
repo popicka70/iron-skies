@@ -40,6 +40,7 @@ public sealed class RegionalZoneRegistry
 {
     public const string EuropeZoneId = "europe-1944";
     public const string SolomonsZoneId = "solomons-1942";
+    public const string PacificZoneId = "pacific-1942";
     public const double DefaultActivationRadiusKm = 250.0;
     public const double DefaultDeactivationRadiusKm = 300.0;
     private const double EarthMeanRadiusKm = 6371.0088;
@@ -80,6 +81,24 @@ public sealed class RegionalZoneRegistry
         SupportsWaterways: false,
         SupportsDetail30m: false);
 
+    public static readonly RegionalZoneDescriptor PacificZone = new(
+        Id: PacificZoneId,
+        DisplayName: "Pacific Theatre 1942",
+        Crs: AirfieldCatalog.Wgs84Crs,
+        OriginEasting: 0.0,
+        OriginNorthing: 0.0,
+        MinLatDeg: -14.0,
+        MaxLatDeg: 29.0,
+        MinLonDeg: 99.0,
+        MaxLonDeg: -153.0,
+        ActivationRadiusKm: DefaultActivationRadiusKm,
+        DeactivationRadiusKm: DefaultDeactivationRadiusKm,
+        PackSubdir: "pacific-geodetic-1942",
+        SupportsStructures: false,
+        SupportsForests: false,
+        SupportsWaterways: false,
+        SupportsDetail30m: false);
+
     public static RegionalZoneRegistry Default { get; } = CreateDefault();
 
     private readonly List<RegionalZoneDescriptor> _zones = new();
@@ -93,6 +112,7 @@ public sealed class RegionalZoneRegistry
         var registry = new RegionalZoneRegistry();
         registry.Register(EuropeZone);
         registry.Register(SolomonsZone);
+        registry.Register(PacificZone);
         return registry;
     }
 

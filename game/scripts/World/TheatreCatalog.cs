@@ -18,6 +18,7 @@ public static class TheatreCatalog
     public const string LargeId = "france-northwest-1944";
     public const string EuropeId = "europe-1944";
     public const string SolomonsId = "solomons-1942";
+    public const string PacificId = "pacific-1942";
     public const string EarthGlobeId = "earth-globe";
     public const string DetailId = "europe-500m-1944";
     public const string Detail250Id = "europe-250m-1944";
@@ -106,12 +107,28 @@ public static class TheatreCatalog
         !string.IsNullOrEmpty(regionId)
         && FileAccess.FileExists($"res://assets/terrain/{regionId}/structures/manifest.json");
 
-    public static bool IsGeodeticInstalled(string theatreId = EuropeId) =>
-        string.Equals(theatreId, SolomonsId, System.StringComparison.OrdinalIgnoreCase)
-            ? FileAccess.FileExists("user://terrain/solomons-geodetic-1942/catalog.json")
-              || FileAccess.FileExists("res://assets/terrain/solomons-geodetic-1942/catalog.json")
-            : FileAccess.FileExists("user://terrain/europe-geodetic-1944/catalog.json")
-              || FileAccess.FileExists("res://assets/terrain/europe-geodetic-1944/catalog.json");
+    public static bool IsGeodeticInstalled(string theatreId = EuropeId)
+    {
+        if (IsUniversalGlobe(theatreId))
+        {
+            return IsInstalled(EarthGlobeId);
+        }
+
+        if (string.Equals(theatreId, SolomonsId, System.StringComparison.OrdinalIgnoreCase))
+        {
+            return FileAccess.FileExists("user://terrain/solomons-geodetic-1942/catalog.json")
+                || FileAccess.FileExists("res://assets/terrain/solomons-geodetic-1942/catalog.json");
+        }
+
+        if (string.Equals(theatreId, PacificId, System.StringComparison.OrdinalIgnoreCase))
+        {
+            return FileAccess.FileExists("user://terrain/pacific-geodetic-1942/catalog.json")
+                || FileAccess.FileExists("res://assets/terrain/pacific-geodetic-1942/catalog.json");
+        }
+
+        return FileAccess.FileExists("user://terrain/europe-geodetic-1944/catalog.json")
+            || FileAccess.FileExists("res://assets/terrain/europe-geodetic-1944/catalog.json");
+    }
 
     public static StartLocationAvailability CheckStartAvailability(StartLocationEntry entry) =>
         StartLocationCatalog.CheckAvailability(

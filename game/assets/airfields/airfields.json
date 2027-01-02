@@ -221,6 +221,27 @@
       "source": "Algiers-Maison Blanche wartime Allied Torch hub (36°41'28\"N 003°12'55\"E, RWY 05/23, 1942-44)"
     },
     {
+      "id": "airfield-balikpapan-sepinggan",
+      "name": "Balikpapan — Sepinggan Airfield (Borneo)",
+      "country": "Indonesia",
+      "profile": "pacific-coral",
+      "lat": -1.2683,
+      "lon": 116.8945,
+      "headingDeg": 70.0,
+      "lengthMeters": 1550.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "ML-KNIL",
+        "IJN",
+        "RAAF"
+      ],
+      "source": "Historical 1941-45 Dutch East Indies airfield registry (Sepinggan, Balikpapan)"
+    },
+    {
       "id": "airfield-banika-field",
       "name": "Banika Field (Russell Islands)",
       "country": "Solomon Islands",
@@ -261,6 +282,89 @@
         "RNZAF"
       ],
       "source": "Historical 1942-45 South Pacific airfield registry"
+    },
+    {
+      "id": "airfield-barbers-point",
+      "name": "NAS Barbers Point / Ewa (Oahu, Hawaii)",
+      "country": "United States",
+      "profile": "raf-bomber-class-a",
+      "lat": 21.3058,
+      "lon": -158.068,
+      "headingDeg": 44.0,
+      "lengthMeters": 2100.0,
+      "widthMeters": 48.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "clusterId": "oahu-pearl-harbor",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USN",
+        "USMC"
+      ],
+      "source": "Historical 1941-45 Hawaii airfield registry (NAS Barbers Point / Ewa, Oahu)"
+    },
+    {
+      "id": "airfield-barking-sands-kauai",
+      "name": "Barking Sands Field (Kauai, Hawaii)",
+      "country": "United States",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 22.0228,
+      "lon": -159.785,
+      "headingDeg": 162.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "pacific-central",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF",
+        "USN"
+      ],
+      "source": "Historical 1941-45 Hawaii airfield registry (Barking Sands / Mana, Kauai)"
+    },
+    {
+      "id": "airfield-batavia-kemajoran",
+      "name": "Batavia — Kemajoran Airfield (Java)",
+      "country": "Indonesia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": -6.1536,
+      "lon": 106.8492,
+      "headingDeg": 170.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "ML-KNIL",
+        "RAF",
+        "USAAF",
+        "IJA"
+      ],
+      "source": "Historical 1941-45 Dutch East Indies airfield registry (Kemajoran, Batavia)"
+    },
+    {
+      "id": "airfield-bellows-field",
+      "name": "Bellows Field (Oahu, Hawaii)",
+      "country": "United States",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 21.36,
+      "lon": -157.716,
+      "headingDeg": 35.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 44.0,
+      "tier": 2,
+      "region": "pacific-central",
+      "clusterId": "oahu-pearl-harbor",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF"
+      ],
+      "source": "Historical 1941-45 Hawaii airfield registry (Bellows Field, Waimanalo, Oahu)"
     },
     {
       "id": "airfield-benghazi-benina",
@@ -365,6 +469,109 @@
       "source": "Casablanca-Anfa / Cazes wartime USAAF Torch hub (33°33'25\"N 007°39'34\"W, RWY 03/21, 1942-44)"
     },
     {
+      "id": "airfield-cebu-lahug",
+      "name": "Cebu — Lahug Airfield (Philippines)",
+      "country": "Philippines",
+      "profile": "pacific-coral",
+      "lat": 10.33,
+      "lon": 123.906,
+      "headingDeg": 40.0,
+      "lengthMeters": 1450.0,
+      "widthMeters": 44.0,
+      "tier": 2,
+      "region": "pacific-west",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF",
+        "IJN",
+        "USMC"
+      ],
+      "source": "Historical 1941-45 Philippines airfield registry (Lahug Field, Cebu)"
+    },
+    {
+      "id": "airfield-clark-field",
+      "name": "Clark Field (Luzon, Philippines)",
+      "country": "Philippines",
+      "profile": "raf-bomber-class-a",
+      "lat": 15.1859,
+      "lon": 120.5603,
+      "headingDeg": 20.0,
+      "lengthMeters": 2100.0,
+      "widthMeters": 48.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF",
+        "IJN",
+        "IJA"
+      ],
+      "source": "Historical 1941-45 Philippines airfield registry (Clark Field, Pampanga)"
+    },
+    {
+      "id": "airfield-davao",
+      "name": "Davao — Sasa Airfield (Mindanao, Philippines)",
+      "country": "Philippines",
+      "profile": "pacific-coral",
+      "lat": 7.1255,
+      "lon": 125.6458,
+      "headingDeg": 52.0,
+      "lengthMeters": 1650.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "IJA",
+        "USAAF"
+      ],
+      "source": "Historical 1941-45 Philippines airfield registry (Sasa / Davao)"
+    },
+    {
+      "id": "airfield-del-monte",
+      "name": "Del Monte Airfield (Mindanao, Philippines)",
+      "country": "Philippines",
+      "profile": "pacific-coral",
+      "lat": 8.3592,
+      "lon": 124.852,
+      "headingDeg": 50.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 44.0,
+      "tier": 2,
+      "region": "pacific-west",
+      "activeFrom": "1941-09-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF",
+        "IJA"
+      ],
+      "source": "Historical 1941-45 Philippines airfield registry (Del Monte, Bukidnon)"
+    },
+    {
+      "id": "airfield-dobodura",
+      "name": "Dobodura Airfield (New Guinea)",
+      "country": "Papua New Guinea",
+      "profile": "pacific-psp",
+      "lat": -8.7647,
+      "lon": 148.3612,
+      "headingDeg": 142.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "activeFrom": "1942-11-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF",
+        "RAAF"
+      ],
+      "source": "Historical 1942-45 Southwest Pacific airfield registry (Dobodura complex)"
+    },
+    {
       "id": "airfield-el-alamein-lg104",
       "name": "El Alamein (LG-104)",
       "country": "Egypt",
@@ -383,6 +590,27 @@
         "DAF"
       ],
       "source": "RAF / DAF El Alamein Landing Ground 104 sector (30°48'18\"N 028°53'06\"E, RWY 11/29, 1942)"
+    },
+    {
+      "id": "airfield-eniwetok",
+      "name": "Eniwetok — Stickell Field (Marshall Islands)",
+      "country": "Marshall Islands",
+      "profile": "pacific-coral",
+      "lat": 11.3406,
+      "lon": 162.3278,
+      "headingDeg": 60.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1943-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "USAAF",
+        "USN"
+      ],
+      "source": "Historical 1943-45 Marshall Islands airfield registry (Eniwetok Atoll)"
     },
     {
       "id": "airfield-fighter-1-guadalcanal",
@@ -405,6 +633,48 @@
         "USAAF"
       ],
       "source": "Historical 1942-45 South Pacific airfield registry"
+    },
+    {
+      "id": "airfield-guam-andersen",
+      "name": "North Field / Andersen (Guam)",
+      "country": "Guam",
+      "profile": "raf-bomber-class-a",
+      "lat": 13.584,
+      "lon": 144.93,
+      "headingDeg": 62.0,
+      "lengthMeters": 2600.0,
+      "widthMeters": 52.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "clusterId": "guam",
+      "activeFrom": "1944-11-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF"
+      ],
+      "source": "Historical 1944-45 Mariana Islands airfield registry (North Field / Andersen, Guam)"
+    },
+    {
+      "id": "airfield-guam-orote",
+      "name": "Orote Field (Guam)",
+      "country": "Guam",
+      "profile": "pacific-coral",
+      "lat": 13.4375,
+      "lon": 144.644,
+      "headingDeg": 72.0,
+      "lengthMeters": 1650.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "clusterId": "guam",
+      "activeFrom": "1942-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "USMC",
+        "USN"
+      ],
+      "source": "Historical 1942-45 Mariana Islands airfield registry (Orote Peninsula, Guam)"
     },
     {
       "id": "airfield-henderson-field",
@@ -430,6 +700,67 @@
       "source": "Historical 1942-45 South Pacific airfield registry (Lunga Point / Honiara)"
     },
     {
+      "id": "airfield-hickam-field",
+      "name": "Hickam Field (Oahu, Hawaii)",
+      "country": "United States",
+      "profile": "raf-bomber-class-a",
+      "lat": 21.3358,
+      "lon": -157.933,
+      "headingDeg": 86.0,
+      "lengthMeters": 2200.0,
+      "widthMeters": 48.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "clusterId": "oahu-pearl-harbor",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF"
+      ],
+      "source": "Historical 1941-45 Hawaii airfield registry (Hickam Field, Oahu)"
+    },
+    {
+      "id": "airfield-hilo-hawaii",
+      "name": "Hilo — Lyman Field (Hawaii)",
+      "country": "United States",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 19.7203,
+      "lon": -155.0485,
+      "headingDeg": 80.0,
+      "lengthMeters": 1900.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF",
+        "USN"
+      ],
+      "source": "Historical 1941-45 Hawaii airfield registry (General Lyman Field, Hilo)"
+    },
+    {
+      "id": "airfield-iwo-jima-motoyama-1",
+      "name": "Iwo Jima — Motoyama No. 1 Airfield",
+      "country": "Japan",
+      "profile": "pacific-coral",
+      "lat": 24.784,
+      "lon": 141.3227,
+      "headingDeg": 68.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "activeFrom": "1944-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "USAAF",
+        "USMC"
+      ],
+      "source": "Historical 1944-45 Volcano Islands airfield registry (Motoyama Plateau, Iwo Jima)"
+    },
+    {
       "id": "airfield-kahili-buin",
       "name": "Kahili Airfield (Buin, Bougainville)",
       "country": "Papua New Guinea",
@@ -447,6 +778,131 @@
         "IJN"
       ],
       "source": "Historical 1942-45 South Pacific airfield registry"
+    },
+    {
+      "id": "airfield-kahului-maui",
+      "name": "NAS Kahului (Maui, Hawaii)",
+      "country": "United States",
+      "profile": "raf-bomber-class-a",
+      "lat": 20.8986,
+      "lon": -156.4305,
+      "headingDeg": 24.0,
+      "lengthMeters": 2100.0,
+      "widthMeters": 48.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1942-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USN",
+        "USMC"
+      ],
+      "source": "Historical 1942-45 Hawaii airfield registry (NAS Kahului, Maui)"
+    },
+    {
+      "id": "airfield-kallang-singapore",
+      "name": "RAF Kallang (Singapore)",
+      "country": "Singapore",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 1.3069,
+      "lon": 103.8724,
+      "headingDeg": 60.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "clusterId": "singapore",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "RAF",
+        "RAAF",
+        "IJA"
+      ],
+      "source": "Historical 1941-45 Malaya/Singapore airfield registry (Kallang Airport)"
+    },
+    {
+      "id": "airfield-kaneohe-bay",
+      "name": "NAS Kaneohe Bay (Oahu, Hawaii)",
+      "country": "United States",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 21.4468,
+      "lon": -157.753,
+      "headingDeg": 45.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "clusterId": "oahu-pearl-harbor",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USN",
+        "USMC"
+      ],
+      "source": "Historical 1941-45 Hawaii airfield registry (NAS Kaneohe Bay, Mokapu Peninsula)"
+    },
+    {
+      "id": "airfield-kavieng",
+      "name": "Kavieng Airfield (New Ireland)",
+      "country": "Papua New Guinea",
+      "profile": "pacific-coral",
+      "lat": -2.5794,
+      "lon": 150.808,
+      "headingDeg": 120.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 44.0,
+      "tier": 2,
+      "region": "pacific-west",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "RAAF"
+      ],
+      "source": "Historical 1941-45 Bismarck Archipelago airfield registry (Kavieng)"
+    },
+    {
+      "id": "airfield-kota-bharu",
+      "name": "RAF Kota Bharu (Malaya)",
+      "country": "Malaysia",
+      "profile": "pacific-psp",
+      "lat": 6.1669,
+      "lon": 102.293,
+      "headingDeg": 100.0,
+      "lengthMeters": 1450.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "RAAF",
+        "RAF",
+        "IJA"
+      ],
+      "source": "Historical 1941-45 Malaya airfield registry (Pengkalan Chepa / Kota Bharu)"
+    },
+    {
+      "id": "airfield-kuantan",
+      "name": "RAF Kuantan (Malaya)",
+      "country": "Malaysia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 3.7754,
+      "lon": 103.209,
+      "headingDeg": 40.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "RAF",
+        "RAAF",
+        "IJN"
+      ],
+      "source": "Historical 1941-45 Malaya airfield registry (RAF Kuantan)"
     },
     {
       "id": "airfield-kukum-field",
@@ -468,6 +924,90 @@
         "RNZAF"
       ],
       "source": "Historical 1942-45 South Pacific airfield registry"
+    },
+    {
+      "id": "airfield-kwajalein",
+      "name": "Kwajalein — Bucholz Field (Marshall Islands)",
+      "country": "Marshall Islands",
+      "profile": "pacific-coral",
+      "lat": 8.7216,
+      "lon": 167.7309,
+      "headingDeg": 64.0,
+      "lengthMeters": 1750.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "USAAF",
+        "USN"
+      ],
+      "source": "Historical 1941-45 Marshall Islands airfield registry (Kwajalein Atoll)"
+    },
+    {
+      "id": "airfield-lae",
+      "name": "Lae Airfield (New Guinea)",
+      "country": "Papua New Guinea",
+      "profile": "pacific-coral",
+      "lat": -6.7322,
+      "lon": 146.9964,
+      "headingDeg": 140.0,
+      "lengthMeters": 1350.0,
+      "widthMeters": 42.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "IJA",
+        "RAAF",
+        "USAAF"
+      ],
+      "source": "Historical 1941-45 Southwest Pacific airfield registry (Lae Aerodrome)"
+    },
+    {
+      "id": "airfield-midway-henderson",
+      "name": "Midway — Henderson Field (Midway Atoll)",
+      "country": "United States",
+      "profile": "pacific-psp",
+      "lat": 28.2017,
+      "lon": -177.3806,
+      "headingDeg": 62.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USN",
+        "USMC",
+        "USAAF"
+      ],
+      "source": "Historical 1941-45 Central Pacific airfield registry (Henderson Field, Midway Atoll)"
+    },
+    {
+      "id": "airfield-milne-bay-gurney",
+      "name": "Milne Bay — Gurney Field (New Guinea)",
+      "country": "Papua New Guinea",
+      "profile": "pacific-psp",
+      "lat": -10.3115,
+      "lon": 150.3338,
+      "headingDeg": 95.0,
+      "lengthMeters": 1650.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "activeFrom": "1942-07-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "RAAF",
+        "USAAF"
+      ],
+      "source": "Historical 1942-45 Southwest Pacific airfield registry (Milne Bay No. 1 / Gurney)"
     },
     {
       "id": "airfield-munda-point",
@@ -492,6 +1032,215 @@
       "source": "Historical 1942-45 South Pacific airfield registry"
     },
     {
+      "id": "airfield-nichols-field",
+      "name": "Nichols Field (Manila, Philippines)",
+      "country": "Philippines",
+      "profile": "raf-bomber-class-a",
+      "lat": 14.5086,
+      "lon": 121.0194,
+      "headingDeg": 62.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF",
+        "IJN",
+        "IJA"
+      ],
+      "source": "Historical 1941-45 Philippines airfield registry (Nichols Field, Manila)"
+    },
+    {
+      "id": "airfield-okinawa-kadena",
+      "name": "Kadena Airfield (Okinawa)",
+      "country": "Japan",
+      "profile": "pacific-psp",
+      "lat": 26.3556,
+      "lon": 127.7676,
+      "headingDeg": 52.0,
+      "lengthMeters": 2100.0,
+      "widthMeters": 48.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "clusterId": "okinawa-central",
+      "activeFrom": "1944-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJA",
+        "USAAF",
+        "USMC"
+      ],
+      "source": "Historical 1944-45 Ryukyu Islands airfield registry (Kadena / Naka Airfield)"
+    },
+    {
+      "id": "airfield-okinawa-yontan",
+      "name": "Yontan Airfield (Okinawa)",
+      "country": "Japan",
+      "profile": "pacific-coral",
+      "lat": 26.4044,
+      "lon": 127.7525,
+      "headingDeg": 70.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "clusterId": "okinawa-central",
+      "activeFrom": "1944-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJA",
+        "USMC",
+        "USAAF"
+      ],
+      "source": "Historical 1944-45 Ryukyu Islands airfield registry (Yontan / Kita Airfield)"
+    },
+    {
+      "id": "airfield-pearl-harbor-ford-island",
+      "name": "NAS Ford Island (Pearl Harbor, Oahu)",
+      "country": "United States",
+      "profile": "raf-bomber-class-a",
+      "lat": 21.3636,
+      "lon": -157.9597,
+      "headingDeg": 44.0,
+      "lengthMeters": 1220.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "clusterId": "oahu-pearl-harbor",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USN"
+      ],
+      "source": "Historical 1941-45 Hawaii airfield registry (NAS Ford Island, Pearl Harbor)"
+    },
+    {
+      "id": "airfield-peleliu",
+      "name": "Peleliu Airfield (Palau)",
+      "country": "Palau",
+      "profile": "pacific-coral",
+      "lat": 6.9985,
+      "lon": 134.2325,
+      "headingDeg": 45.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "USMC",
+        "USAAF"
+      ],
+      "source": "Historical 1941-45 Caroline/Palau airfield registry (Peleliu Airfield)"
+    },
+    {
+      "id": "airfield-port-moresby-jackson",
+      "name": "Port Moresby — Jackson Field / 7-Mile (New Guinea)",
+      "country": "Papua New Guinea",
+      "profile": "pacific-psp",
+      "lat": -9.4434,
+      "lon": 147.22,
+      "headingDeg": 142.0,
+      "lengthMeters": 1850.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "RAAF",
+        "USAAF"
+      ],
+      "source": "Historical 1941-45 Southwest Pacific airfield registry (7-Mile / Jackson Drome)"
+    },
+    {
+      "id": "airfield-puerto-princesa",
+      "name": "Puerto Princesa Airfield (Palawan, Philippines)",
+      "country": "Philippines",
+      "profile": "pacific-coral",
+      "lat": 9.7421,
+      "lon": 118.7588,
+      "headingDeg": 90.0,
+      "lengthMeters": 1700.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "pacific-west",
+      "activeFrom": "1942-05-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "USAAF"
+      ],
+      "source": "Historical 1942-45 Philippines airfield registry (Puerto Princesa, Palawan)"
+    },
+    {
+      "id": "airfield-rabaul-lakunai",
+      "name": "Rabaul — Lakunai Airfield (New Britain)",
+      "country": "Papua New Guinea",
+      "profile": "pacific-coral",
+      "lat": -4.2225,
+      "lon": 152.192,
+      "headingDeg": 112.0,
+      "lengthMeters": 1450.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "clusterId": "rabaul",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "RAAF"
+      ],
+      "source": "Historical 1941-45 Bismarck Archipelago airfield registry (Lakunai, Rabaul)"
+    },
+    {
+      "id": "airfield-rabaul-vunakanau",
+      "name": "Rabaul — Vunakanau Airfield (New Britain)",
+      "country": "Papua New Guinea",
+      "profile": "pacific-coral",
+      "lat": -4.3334,
+      "lon": 152.1632,
+      "headingDeg": 140.0,
+      "lengthMeters": 1650.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "clusterId": "rabaul",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "RAAF"
+      ],
+      "source": "Historical 1941-45 Bismarck Archipelago airfield registry (Vunakanau, Rabaul)"
+    },
+    {
+      "id": "airfield-saipan-aslito",
+      "name": "Aslito / Isley Field (Saipan)",
+      "country": "Northern Mariana Islands",
+      "profile": "pacific-coral",
+      "lat": 15.119,
+      "lon": 145.7294,
+      "headingDeg": 68.0,
+      "lengthMeters": 2400.0,
+      "widthMeters": 50.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "USAAF",
+        "USMC"
+      ],
+      "source": "Historical 1941-45 Mariana Islands airfield registry (Aslito / Isley Field, Saipan)"
+    },
+    {
       "id": "airfield-segi-point",
       "name": "Segi Point Airfield (New Georgia)",
       "country": "Solomon Islands",
@@ -510,6 +1259,156 @@
         "USAAF"
       ],
       "source": "Historical 1942-45 South Pacific airfield registry"
+    },
+    {
+      "id": "airfield-seletar-singapore",
+      "name": "RAF Seletar (Singapore)",
+      "country": "Singapore",
+      "profile": "raf-bomber-class-a",
+      "lat": 1.4169,
+      "lon": 103.8677,
+      "headingDeg": 32.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "clusterId": "singapore",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "RAF",
+        "RNZAF",
+        "IJN"
+      ],
+      "source": "Historical 1941-45 Malaya/Singapore airfield registry (RAF Seletar)"
+    },
+    {
+      "id": "airfield-sembawang-singapore",
+      "name": "RAF Sembawang (Singapore)",
+      "country": "Singapore",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 1.4253,
+      "lon": 103.8128,
+      "headingDeg": 10.0,
+      "lengthMeters": 1550.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "clusterId": "singapore",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "RAF",
+        "RAAF",
+        "RNZAF",
+        "IJN"
+      ],
+      "source": "Historical 1941-45 Malaya/Singapore airfield registry (RAF Sembawang)"
+    },
+    {
+      "id": "airfield-surabaya-perak",
+      "name": "Surabaya — Perak Airfield (Java)",
+      "country": "Indonesia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": -7.2177,
+      "lon": 112.7211,
+      "headingDeg": 100.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "ML-KNIL",
+        "USAAF",
+        "IJN"
+      ],
+      "source": "Historical 1941-45 Dutch East Indies airfield registry (Perak, Surabaya)"
+    },
+    {
+      "id": "airfield-tacloban",
+      "name": "Tacloban Airfield (Leyte, Philippines)",
+      "country": "Philippines",
+      "profile": "pacific-psp",
+      "lat": 11.2276,
+      "lon": 125.0278,
+      "headingDeg": 180.0,
+      "lengthMeters": 1700.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJA",
+        "USAAF",
+        "USN"
+      ],
+      "source": "Historical 1941-45 Philippines airfield registry (Tacloban / San Jose, Leyte)"
+    },
+    {
+      "id": "airfield-tarawa-hawkins",
+      "name": "Tarawa — Hawkins Field (Betio, Gilbert Islands)",
+      "country": "Kiribati",
+      "profile": "pacific-coral",
+      "lat": 1.3563,
+      "lon": 172.9317,
+      "headingDeg": 98.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 40.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1942-11-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "USMC",
+        "USN",
+        "USAAF"
+      ],
+      "source": "Historical 1942-45 Gilbert Islands airfield registry (Betio / Hawkins Field, Tarawa)"
+    },
+    {
+      "id": "airfield-tengah-singapore",
+      "name": "RAF Tengah (Singapore)",
+      "country": "Singapore",
+      "profile": "raf-bomber-class-a",
+      "lat": 1.3872,
+      "lon": 103.7088,
+      "headingDeg": 180.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-west",
+      "clusterId": "singapore",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "RAF",
+        "RAAF",
+        "IJA"
+      ],
+      "source": "Historical 1941-45 Malaya/Singapore airfield registry (RAF Tengah)"
+    },
+    {
+      "id": "airfield-tinian-north",
+      "name": "North Field (Tinian)",
+      "country": "Northern Mariana Islands",
+      "profile": "pacific-coral",
+      "lat": 15.0706,
+      "lon": 145.6378,
+      "headingDeg": 80.0,
+      "lengthMeters": 2600.0,
+      "widthMeters": 52.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1944-08-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF"
+      ],
+      "source": "Historical 1944-45 Mariana Islands airfield registry (North Field, Tinian)"
     },
     {
       "id": "airfield-tobruk-el-adem",
@@ -576,6 +1475,25 @@
       "source": "Regia Aeronautica / RAF Castel Benito (32°39'49\"N 013°09'32\"E, RWY 09/27, 1941-43)"
     },
     {
+      "id": "airfield-truk-moen",
+      "name": "Truk — Moen Airfield (Caroline Islands)",
+      "country": "Micronesia",
+      "profile": "pacific-coral",
+      "lat": 7.4544,
+      "lon": 151.8536,
+      "headingDeg": 35.0,
+      "lengthMeters": 1550.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN"
+      ],
+      "source": "Historical 1941-45 Caroline Islands airfield registry (Moen No. 1, Truk Lagoon)"
+    },
+    {
       "id": "airfield-tunis-el-aouina",
       "name": "Tunis–El Aouina (Aerodrome)",
       "country": "Tunisia",
@@ -615,6 +1533,46 @@
         "IJN"
       ],
       "source": "Historical 1942-45 South Pacific airfield registry"
+    },
+    {
+      "id": "airfield-wake-island",
+      "name": "Wake Island Airfield",
+      "country": "United States",
+      "profile": "pacific-coral",
+      "lat": 19.2821,
+      "lon": 166.6364,
+      "headingDeg": 100.0,
+      "lengthMeters": 1700.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USMC",
+        "IJN"
+      ],
+      "source": "Historical 1941-45 Central Pacific airfield registry (Wake Island)"
+    },
+    {
+      "id": "airfield-wheeler-field",
+      "name": "Wheeler Field (Oahu, Hawaii)",
+      "country": "United States",
+      "profile": "raf-bomber-class-a",
+      "lat": 21.4835,
+      "lon": -158.0397,
+      "headingDeg": 62.0,
+      "lengthMeters": 1700.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "clusterId": "oahu-pearl-harbor",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF"
+      ],
+      "source": "Historical 1941-45 Hawaii airfield registry (Wheeler Field, Oahu)"
     },
     {
       "id": "al-gjader-air-base",
