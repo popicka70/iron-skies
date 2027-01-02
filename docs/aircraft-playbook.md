@@ -94,6 +94,60 @@ protected per ADR-0015 — `Protected (ADR-0015)` — unless a CC BY-SA drawing 
 
 ---
 
+## 1b. Clean-room third-party donor intake (CC0 / CC BY 4.0)
+
+When adapting a vetted third-party **CC0 1.0** or **CC BY 4.0** exterior donor mesh
+(see [ADR-0077](adr/0077-ww2-global-airwar-asset-expansion.md) §2) rather than lofting
+from scratch, every candidate must clear three mandatory clean-room steps before entering
+`game/assets/`:
+
+1. **Pre-import binary glTF/GLB forensic screening (before Blender opens the file):**
+   - Strictly **CC0 1.0 Public Domain** or **CC BY 4.0 Attribution** only (never CC BY-SA,
+     NC, ND, GPL/LGPL, or unattributed uploads).
+   - Inspect the raw `.glb`/`.gltf`/`.zip` JSON chunk, node names, material names, texture
+     URIs, `asset.generator`, and `asset.extras` before opening it in Blender. Immediately
+     reject and log any candidate showing signatures of:
+     - War Thunder / Dagor Engine rips (`vehicle#`, `dm_`, `_dmg`, `KojfDiscord`),
+     - World of Warships / World of Tanks (`BigWorld`, Wargaming mesh rips),
+     - NinjaRipper / 3D Ripper DX / RenderDoc captures,
+     - SketchUp 3D Warehouse unauthorized re-uploads (`skp_camera_`, `edge_color*` on
+       unverified accounts), or
+     - FlightGear GNU GPL v2+ bundles (e.g. `helijah` uploads bundling shared FlightGear
+       instrument textures).
+   - Keep raw downloaded donor archives strictly outside Git (e.g. under
+     `$XDG_CACHE_HOME/iron-skies/<id>/` or git-ignored `build/`).
+
+2. **Offline `EXT_meshopt_compression` + `EXT_texture_webp` unpack for CC0 donors:**
+   - Direct `.glb` donors from `airmuseums.co.uk` (`mgg8`, CC0 1.0) use
+     `EXT_meshopt_compression` and `EXT_texture_webp`, which Blender 4.5 LTS cannot import
+     directly without unpacking first.
+   - Unpack in a git-ignored local scratch directory before Blender opens the mesh:
+     ```bash
+     scratch="${XDG_CACHE_HOME:-$HOME/.cache}/iron-skies/<id>"
+     mkdir -p "$scratch"
+     npx -y @gltf-transform/cli copy "$scratch/input.glb" "$scratch/input-unpacked.glb"
+     ```
+   - Immediately discard all unpacked third-party textures and images after import.
+
+3. **Blender clean-room import hygiene & provenance logging:**
+   - Reset root/object transforms (`Apply Rotation & Scale`, clear parent offsets) and
+     align to the Iron Skies Blender convention (`+Y` nose, `+Z` up, `+X` starboard, origin
+     at sim CoG).
+   - Unconditionally strip 100% of third-party materials, images, UVs, color attributes,
+     rig/camera/VRML empties, floating 3D decals (including any prohibited political
+     emblems), display stands, static external ordnance, and placeholder pilot/crew meshes.
+   - Level any parked three-point ground attitude back to the `0°` flight datum and verify
+     measured vertex span and length against published dimensions (cross-checking against
+     `art/aircraft/<id>/side_profile.toml` via `tools/check_side_profile.py`).
+   - Author 100% original 4K PBR skins, hero cockpits, crew stations, and modular livery
+     manifests under [ADR-0015](adr/0015-open-code-protected-assets.md) (`LICENSE-ASSETS.md`).
+   - Record donor UID/URL, author, license, SHA-256 prefix, and stripped elements in
+     [`art/reference-models/README.md`](../art/reference-models/README.md),
+     [`docs/assets-and-licensing.md`](assets-and-licensing.md), and the per-asset `LICENSE`
+     file (`python3 tools/check_licenses.py`).
+
+---
+
 ## 2. Blueprint loft (column 2)
 
 ### 2.1 Config
@@ -1442,6 +1496,8 @@ is **31 MB**.
 - [spec 0011 — aircraft roster](specs/0011-aircraft-roster.md)
 - [ADR-0010 — blueprint geometry / data paint](adr/0010-blueprint-driven-aircraft.md)
 - [ADR-0012 — multi-engine propulsion](adr/0012-multi-engine-propulsion.md)
+- [ADR-0015 — open code, protected assets](adr/0015-open-code-protected-assets.md)
+- [ADR-0077 — phased WW2 global airwar asset expansion](adr/0077-ww2-global-airwar-asset-expansion.md)
 - [aircraft reference register](art/aircraft-references.md)
 - [assets and licensing](assets-and-licensing.md)
 - [structures playbook](structures-playbook.md) — the same working style for world

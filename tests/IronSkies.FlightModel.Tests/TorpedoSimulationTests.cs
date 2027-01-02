@@ -276,4 +276,63 @@ public sealed class TorpedoSimulationTests
         });
         Assert.Equal(0L, alloc);
     }
+
+    [Fact]
+    public void ItalianSiluroF200_DropEnvelopeArmingRunHitAndZeroAlloc()
+    {
+        StoreDefinition torp = LoadTorp("it-f200-torp");
+        Assert.Equal(900.0, torp.MassKg, 2);
+        Assert.Equal(200.0, torp.ExplosiveMassKg, 2);
+
+        // Envelope checks: max 92 m/s, 110 m alt, 18 deg pitch, 20 deg bank.
+        Assert.Equal((true, TorpedoFailureReason.None), StoreSystem.EvaluateTorpedoDropEnvelope(torp, 85.0, 60.0, -5.0, 10.0));
+        Assert.Equal((false, TorpedoFailureReason.TooFast), StoreSystem.EvaluateTorpedoDropEnvelope(torp, 98.0, 60.0, -5.0, 10.0));
+        Assert.Equal((false, TorpedoFailureReason.TooHigh), StoreSystem.EvaluateTorpedoDropEnvelope(torp, 85.0, 130.0, -5.0, 10.0));
+        Assert.Equal((false, TorpedoFailureReason.ExcessivePitch), StoreSystem.EvaluateTorpedoDropEnvelope(torp, 85.0, 60.0, -24.0, 10.0));
+        Assert.Equal((false, TorpedoFailureReason.ExcessiveBank), StoreSystem.EvaluateTorpedoDropEnvelope(torp, 85.0, 60.0, -5.0, 26.0));
+
+        MaritimeVesselCatalog vcat = LoadVesselCatalog();
+        var water = new WaterSurface(0.0);
+        Quat faceNorth = Quat.FromAxisAngle(Vec3.UnitZ, DeterministicMath.HalfPi);
+
+        // Armed hit against destroyer at 650 m north (beyond 180 m arming run).
+        var dd = new MaritimeVesselSim(301u, vcat.GetRequired("destroyer"), 0.0, 650.0, headingRad: DeterministicMath.HalfPi);
+        StoreSystem sys = CreateTorpSystem(torp);
+        sys.MaritimeTargetQuery = new VesselTargetAdapter(new List<MaritimeVesselSim> { dd }, waterDepthM: 40.0);
+        bool detonated = false;
+        uint hitId = 0u;
+        MaritimeSegmentHit hit = default;
+        for (int i = 0; i < 2000; i++)
+        {
+            sys.Step(release: i == 0, jettison: false, faceNorth, new Vec3(0.0, 0.0, 35.0), new Vec3(0.0, 82.0, 0.0), water, Dt);
+            if (sys.DetonationCount > 0)
+            {
+                detonated = true;
+                Assert.True(sys.TryGetDetonationDirectVesselHit(0, out hitId, out hit));
+                break;
+            }
+        }
+        Assert.True(detonated, $"Expected it-f200-torp detonation, lastFail={sys.LastTorpedoFailureReason}");
+        Assert.Equal(301u, hitId);
+        Assert.True(hit.IsWaterline);
+
+        // Zero-allocation underwater stepping check.
+        StoreSystem runSys = CreateTorpSystem(torp);
+        runSys.MaritimeTargetQuery = new VesselTargetAdapter(new List<MaritimeVesselSim>(), waterDepthM: 40.0);
+        runSys.Step(true, false, faceNorth, new Vec3(0.0, 0.0, 35.0), new Vec3(0.0, 82.0, 0.0), water, Dt);
+        for (int i = 0; i < 250; i++)
+        {
+            runSys.Step(false, false, faceNorth, new Vec3(0.0, 0.0, 35.0), new Vec3(0.0, 82.0, 0.0), water, Dt);
+        }
+        Assert.Equal(1, runSys.ActiveTorpedoCount);
+        long alloc = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            for (int i = 0; i < 100; i++)
+            {
+                runSys.Step(false, false, faceNorth, new Vec3(0.0, 0.0, 35.0), new Vec3(0.0, 82.0, 0.0), water, Dt);
+                _ = runSys.TryGetActiveTorpedo(0, out _);
+            }
+        });
+        Assert.Equal(0L, alloc);
+    }
 }

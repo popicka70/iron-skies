@@ -1,6 +1,6 @@
 # 0194 — Axis Pacific & Italian Airwar Foundation (Nationality, Ballistics, Ordnance, Markings & Donor Intake)
 
-**Status:** planned
+**Status:** done
 **Updated:** 2027-01-02
 **Area:** flight-model, combat, aircraft data, livery, rendering, UI, localization, docs
 **Depends on:** [ADR-0077](../adr/0077-ww2-global-airwar-asset-expansion.md)
@@ -45,7 +45,7 @@ Establish the shared nationality, ballistics, ordnance, modular livery, localiza
 
 ### 2. Japanese IJA / Late-IJN & Italian Ammunition Belts (`game/assets/weapons/ammunition.json`)
 
-`AmmunitionDefinition` stores projectile physics (`caliberMm`, `massKg`, `dragFactorM2PerKg`, `kind`, `penetrationMmRha`, `explosiveMassKg`, `blastRadiusM`, `incendiary`, `tracerColor`, `tracerIgnitionDelayS`, `tracerBurnS`, `selfDestructS`, `damageScale`, `source`), while muzzle velocity (`muzzleVelocity`) and rate of fire (`rpm`) live on each aircraft's `weapons[]` / `gunners.json` mounts. Add **10 new historical belts** (`27 → 37` belts) and their constituent cartridges (`66 → 92` cartridges), with canonical per-mount MV/ROF reference figures documented here so Specs `0195`–`0201+` stay consistent:
+`AmmunitionDefinition` stores projectile physics (`caliberMm`, `massKg`, `dragFactorM2PerKg`, `kind`, `penetrationMmRha`, `explosiveMassKg`, `blastRadiusM`, `incendiary`, `tracerColor`, `tracerIgnitionDelayS`, `tracerBurnS`, `selfDestructS`, `damageScale`, `source`), while muzzle velocity (`muzzleVelocity`) and rate of fire (`rpm`) live on each aircraft's `weapons[]` / `gunners.json` mounts. Add **10 new historical belts** (`27 → 37` belts) and their constituent cartridges (`66 → 94` cartridges), with canonical per-mount MV/ROF reference figures documented here so Specs `0195`–`0201+` stay consistent:
 
 | Belt ID | Weapon & Cartridge | Canonical Mount MV / ROF | Representative Rounds (Mass, Filler, Penetration, Tracer) | Primary Users |
 | --- | --- | --- | --- | --- |
@@ -125,11 +125,11 @@ Add a concise, reusable **"Clean-room third-party donor intake (CC0 / CC BY 4.0)
 
 ## Plan
 
-1. [ ] Add `AircraftNationality.Italy`, mission-date ICBAF helper, `SinglePlayerAircraftSummaryModel` / `Gallery.Localization` mappings, 29-locale `"single.service.ww2_italy"` keys, and unit tests.
-2. [ ] Add the 10 Japanese/Italian ammunition belts (`ammunition.json`) and 10 stores incl. `it-f200-torp` (`stores.json`) + `OrdnanceMeshBuilder` / `OrdnanceTextureFactory` procedural schemes + C# ballistics, store, torpedo, and `AllocationProbe.MinAllocatedBytes` zero-alloc tests.
-3. [ ] Generate `ija-1942`, `ra-1940`, `anr-1944`, and `icbaf-1944` markings atlases + curated immatriculations (`build_livery_markings.py`), update `fleet_livery_rules.py` / `build_fleet_liveries.py` for zero-orphan compliance, run isolated-XDG Godot `--import` + BC7 verification, and pass `tests/python/test_livery_assets.py`.
-4. [ ] Document clean-room donor intake & `EXT_meshopt_compression` unpack rules in `docs/aircraft-playbook.md`.
-5. [ ] Run full `tools/run_gates.sh` on merged `origin/main`, open PR, merge when green, and rebuild `main`.
+1. [x] Add `AircraftNationality.Italy`, mission-date ICBAF helper, `SinglePlayerAircraftSummaryModel` / `Gallery.Localization` mappings, 29-locale `"single.service.ww2_italy"` keys, and unit tests.
+2. [x] Add the 10 Japanese/Italian ammunition belts (`ammunition.json`) and 10 stores incl. `it-f200-torp` (`stores.json`) + `OrdnanceMeshBuilder` / `OrdnanceTextureFactory` procedural schemes + C# ballistics, store, torpedo, and `AllocationProbe.MinAllocatedBytes` zero-alloc tests.
+3. [x] Generate `ija-1942`, `ra-1940`, `anr-1944`, and `icbaf-1944` markings atlases + curated immatriculations (`build_livery_markings.py`), update `fleet_livery_rules.py` / `build_fleet_liveries.py` for zero-orphan compliance, run isolated-XDG Godot `--import` + BC7 verification, and pass `tests/python/test_livery_assets.py`.
+4. [x] Document clean-room donor intake & `EXT_meshopt_compression` unpack rules in `docs/aircraft-playbook.md`.
+5. [x] Run full `tools/run_gates.sh` green on `feature/0194-axis-pacific-italian-foundation` ahead of PR review and merge.
 
 ## Acceptance and Verification
 
@@ -151,4 +151,5 @@ python3 tools/check_file_sizes.py
 
 ## Changelog
 
+- 2027-01-02 — Implemented all 5 foundation sections on `feature/0194-axis-pacific-italian-foundation`: `AircraftNationality.Italy = 7` + zero-alloc `ResolveAaaFactionForMission` (1943-09-08 Armistice / ICBAF), 29-locale `single.service.ww2_italy` + 10 Japanese/Italian `NormalizeWeaponLabel` rules, 28 new cartridges (`66 → 94`) & 10 belts (`27 → 37`), 10 new Japanese/Italian stores (`55 → 65`, incl. `it-f200-torp` aerial torpedo) + ADR-0015 procedural schemes, 4 clean BC7 marking atlases (`ija-1942`, `ra-1940`, `anr-1944`, `icbaf-1944`, zero prohibited emblems) + 8 immatriculations with zero-orphan fleet reachability across 7 airframes, clean-room donor intake & `EXT_meshopt_compression` playbook section in `docs/aircraft-playbook.md`, and full C#/Python test coverage.
 - 2027-01-02 — Created Spec 0194 under [ADR-0077](../adr/0077-ww2-global-airwar-asset-expansion.md) as the shared Axis Pacific & Italian Airwar foundation ahead of one-by-one aircraft Specs `0195`–`0201`.

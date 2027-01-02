@@ -33,6 +33,9 @@ public sealed class StoreLoaderTests
             "an-m57-250", "an-m66-2000", "uk-mc-250", "sc-1000",
             "tank-75us", "tank-108us", "tank-150us", "tank-45imp", "tank-90imp",
             "tank-300l-lw", "tank-30imp-slipper", "tank-90imp-slipper",
+            "ijn-type99-800-ap", "ijn-type80-800-he",
+            "ija-50kg", "ija-100kg", "ija-250kg",
+            "it-f200-torp", "it-50t", "it-100m", "it-250m", "it-500m",
         };
         foreach (string id in required)
         {
@@ -61,6 +64,9 @@ public sealed class StoreLoaderTests
             "uk-mc-250", "uk-mc-500", "uk-mc-1000", "uk-hc-4000",
             "sc-50", "sc-250", "sc-500", "sc-1000",
             "fab-50sv", "fab-100", "fab-250sv", "fab-500sv",
+            "ijn-type99-800-ap", "ijn-type80-800-he",
+            "ija-50kg", "ija-100kg", "ija-250kg",
+            "it-50t", "it-100m", "it-250m", "it-500m",
         })
         {
             StoreDefinition s = Get(stores, id);
@@ -141,14 +147,61 @@ public sealed class StoreLoaderTests
     public void SovietOrdnance_VisualFieldsAndRocketDeltaV_MatchHistoricalSpecs()
     {
         StoreDefinition[] stores = Load();
-        Assert.Equal(55, stores.Length);
-        foreach (string tid in new[] { "lt-f5b", "uk-mk12-torp", "us-mk13-torp", "vvs-45-36an", "ijn-type91-mod2" })
+        Assert.Equal(65, stores.Length);
+        foreach (string tid in new[] { "lt-f5b", "uk-mk12-torp", "us-mk13-torp", "vvs-45-36an", "ijn-type91-mod2", "it-f200-torp" })
         {
             StoreDefinition torp = Get(stores, tid);
             Assert.Equal(StoreKind.Torpedo, torp.Kind);
             Assert.Equal(WarheadClass.Torpedo, torp.WarheadClass);
             Assert.True(torp.TorpedoRunSpeedMs > 15.0, $"{tid} run speed");
             Assert.True(torp.TorpedoMaxRangeM >= 2000.0, $"{tid} max range");
+        }
+
+        // Spec 0194 Japanese & Italian stores visual profiles, paint schemes & torpedo/AP parameters.
+        StoreDefinition ijnAp = Get(stores, "ijn-type99-800-ap");
+        Assert.Equal(797.0, ijnAp.MassKg, 2);
+        Assert.Equal(22.8, ijnAp.ExplosiveMassKg, 2);
+        Assert.Equal("impact+delay", ijnAp.Fuze);
+        Assert.Equal(0.12, ijnAp.FuzeDelaySeconds, 3);
+        Assert.Equal(2.5, ijnAp.ArmingVaneMinSeconds, 3);
+        Assert.Equal("us-ap-boxfin", ijnAp.VisualProfile);
+        Assert.Equal("ijn-ap-grey-band", ijnAp.VisualPaintScheme);
+
+        StoreDefinition ijnHe = Get(stores, "ijn-type80-800-he");
+        Assert.Equal(805.0, ijnHe.MassKg, 2);
+        Assert.Equal(382.0, ijnHe.ExplosiveMassKg, 2);
+        Assert.Equal("vvs-fab-ring", ijnHe.VisualProfile);
+        Assert.Equal("ijn-navy-grey", ijnHe.VisualPaintScheme);
+        Assert.True(ijnHe.EffectiveSkipCapable);
+
+        foreach (string id in new[] { "ija-50kg", "ija-100kg", "ija-250kg" })
+        {
+            StoreDefinition ija = Get(stores, id);
+            Assert.Equal("vvs-fab-ring", ija.VisualProfile);
+            Assert.Equal("ija-olive-brown", ija.VisualPaintScheme);
+            Assert.True(ija.EffectiveSkipCapable);
+        }
+
+        StoreDefinition itTorp = Get(stores, "it-f200-torp");
+        Assert.Equal(900.0, itTorp.MassKg, 2);
+        Assert.Equal(200.0, itTorp.ExplosiveMassKg, 2);
+        Assert.Equal(20.6, itTorp.TorpedoRunSpeedMs, 2);
+        Assert.Equal(3.0, itTorp.TorpedoRunDepthM, 2);
+        Assert.Equal(3000.0, itTorp.TorpedoMaxRangeM, 2);
+        Assert.Equal(180.0, itTorp.TorpedoArmingDistanceM, 2);
+        Assert.Equal(92.0, itTorp.TorpedoMaxDropSpeedMs, 2);
+        Assert.Equal(110.0, itTorp.TorpedoMaxDropAltitudeM, 2);
+        Assert.Equal(18.0, itTorp.TorpedoMaxEntryPitchDeg, 2);
+        Assert.Equal(20.0, itTorp.TorpedoMaxDropBankDeg, 2);
+        Assert.Equal("torpedo-ww2-tailbox", itTorp.VisualProfile);
+        Assert.Equal("it-torpedo-steel", itTorp.VisualPaintScheme);
+
+        foreach (string id in new[] { "it-50t", "it-100m", "it-250m", "it-500m" })
+        {
+            StoreDefinition itBomb = Get(stores, id);
+            Assert.Equal("lw-sc-ring", itBomb.VisualProfile);
+            Assert.Equal("it-bomb-grey-blue", itBomb.VisualPaintScheme);
+            Assert.True(itBomb.EffectiveSkipCapable);
         }
 
         foreach (string id in new[] { "fab-50sv", "fab-100", "fab-250sv", "fab-500sv" })

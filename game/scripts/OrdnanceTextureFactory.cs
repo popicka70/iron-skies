@@ -235,7 +235,9 @@ public static class OrdnanceTextureFactory
                     ? "vvs-torpedo-grey"
                     : store.Id.StartsWith("ijn-", StringComparison.Ordinal)
                         ? "ijn-torpedo-black"
-                        : "lw-torpedo-grey",
+                        : store.Id.StartsWith("it-", StringComparison.Ordinal)
+                            ? "it-torpedo-steel"
+                            : "lw-torpedo-grey",
         StoreKind.Rocket => store.Id.StartsWith("rp3", StringComparison.Ordinal)
             ? "raf-rp3-od-black"
             : store.Id.StartsWith("hvar", StringComparison.Ordinal)
@@ -260,7 +262,15 @@ public static class OrdnanceTextureFactory
                         ? "lw-rlm02-pc-blue"
                         : store.Id.StartsWith("fab-", StringComparison.Ordinal)
                             ? "vvs-grey-fab"
-                            : "us-od-he-yellow",
+                            : store.Id.StartsWith("ija-", StringComparison.Ordinal)
+                                ? "ija-olive-brown"
+                                : store.Id.StartsWith("ijn-type99", StringComparison.Ordinal)
+                                    ? "ijn-ap-grey-band"
+                                    : store.Id.StartsWith("ijn-", StringComparison.Ordinal)
+                                        ? "ijn-navy-grey"
+                                        : store.Id.StartsWith("it-", StringComparison.Ordinal)
+                                            ? "it-bomb-grey-blue"
+                                            : "us-od-he-yellow",
     };
 
     private static Dictionary<string, PaintSpec> BuildPaintSpecs() => new(StringComparer.Ordinal)
@@ -403,6 +413,25 @@ public static class OrdnanceTextureFactory
         ["ijn-torpedo-black"] = new(ColorFromHex(0x282b2e), ColorFromHex(0x785f41), 0.78f, 0.54f, 0.44f, 0.20f, 0.12f, false, false, new[]
         {
             new BandSpec(0.22f, 0.022f, LwYellow),
+        }),
+        ["ija-olive-brown"] = new(ColorFromHex(0x464838), ColorFromHex(0x37392c), 0.68f, 0.76f, 0.18f, 0.18f, 0.11f, false, false, new[]
+        {
+            new BandSpec(0.16f, 0.024f, ColorFromHex(0xb42c26)),
+            new BandSpec(0.24f, 0.020f, UsYellowBand),
+        }),
+        ["ijn-ap-grey-band"] = new(ColorFromHex(0x495056), ColorFromHex(0x383e43), 0.66f, 0.66f, 0.30f, 0.18f, 0.10f, false, false, new[]
+        {
+            new BandSpec(0.15f, 0.026f, ColorFromHex(0x35648e)),
+            new BandSpec(0.23f, 0.018f, RafWhiteBand),
+        }),
+        ["it-bomb-grey-blue"] = new(ColorFromHex(0x66747e), ColorFromHex(0x525e67), 0.68f, 0.72f, 0.20f, 0.18f, 0.10f, false, false, new[]
+        {
+            new BandSpec(0.20f, 0.024f, ColorFromHex(0xb4302a)),
+            new BandSpec(0.84f, 0.036f, UsYellowBand),
+        }),
+        ["it-torpedo-steel"] = new(ColorFromHex(0x6a7276), ColorFromHex(0x7c6244), 0.78f, 0.56f, 0.42f, 0.20f, 0.12f, false, false, new[]
+        {
+            new BandSpec(0.22f, 0.024f, ColorFromHex(0xb4302a)),
         }),
     };
 
