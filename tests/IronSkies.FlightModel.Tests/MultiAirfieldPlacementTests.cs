@@ -60,10 +60,16 @@ public sealed class MultiAirfieldPlacementTests
         foreach (AirfieldSpec spec in fullCatalog.Specs)
         {
             Assert.Contains(spec.ProfileId, profileIds);
-            if (AirfieldCatalog.IsPacificRegion(spec.Region))
+            if (AirfieldCatalog.IsSolomonsRegion(spec.Region))
             {
                 Assert.InRange(spec.Latitude, -12.0, -5.0);
                 Assert.InRange(spec.Longitude, 154.0, 163.0);
+            }
+            else if (AirfieldCatalog.IsPacificRegion(spec.Region))
+            {
+                Assert.InRange(spec.Latitude, -14.0, 29.0);
+                Assert.True(spec.Longitude >= 99.0 || spec.Longitude <= -153.0,
+                    $"Pacific airfield '{spec.Id}' lon {spec.Longitude} outside Pacific envelope.");
             }
             else
             {

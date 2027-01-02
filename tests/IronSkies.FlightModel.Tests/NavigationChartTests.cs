@@ -39,7 +39,8 @@ public sealed class NavigationChartTests
             Assert.False(string.IsNullOrWhiteSpace(r.Name));
             bool inEurope = r.LatDeg is >= 25.0 and <= 72.0 && r.LonDeg is >= -20.0 and <= 50.0;
             bool inSolomons = r.LatDeg is >= -15.0 and <= 0.0 && r.LonDeg is >= 150.0 and <= 168.0;
-            Assert.True(inEurope || inSolomons, $"Gazetteer entry '{r.Id}' ({r.LatDeg}, {r.LonDeg}) outside supported theatre envelopes.");
+            bool inPacific = r.LatDeg is >= -14.0 and <= 29.0 && (r.LonDeg >= 99.0 || r.LonDeg <= -153.0);
+            Assert.True(inEurope || inSolomons || inPacific, $"Gazetteer entry '{r.Id}' ({r.LatDeg}, {r.LonDeg}) outside supported theatre envelopes.");
             Assert.InRange(r.Priority, (byte)1, (byte)10);
         }
     }

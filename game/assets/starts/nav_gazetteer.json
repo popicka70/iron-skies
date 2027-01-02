@@ -3241,6 +3241,396 @@
       "lon": 154.673,
       "elevM": 10,
       "priority": 8
+    },
+    {
+      "id": "singapore",
+      "name": "Singapore",
+      "region": "Malaya & Singapore",
+      "kind": "major_city",
+      "lat": 1.29,
+      "lon": 103.852,
+      "elevM": 15,
+      "priority": 10
+    },
+    {
+      "id": "kuala-lumpur",
+      "name": "Kuala Lumpur",
+      "region": "Malaya & Singapore",
+      "kind": "major_city",
+      "lat": 3.139,
+      "lon": 101.687,
+      "elevM": 60,
+      "priority": 8
+    },
+    {
+      "id": "kota-bharu",
+      "name": "Kota Bharu",
+      "region": "Malaya & Singapore",
+      "kind": "battlefield",
+      "lat": 6.125,
+      "lon": 102.238,
+      "elevM": 10,
+      "priority": 8
+    },
+    {
+      "id": "kuantan",
+      "name": "Kuantan",
+      "region": "Malaya & Singapore",
+      "kind": "port",
+      "lat": 3.808,
+      "lon": 103.326,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "batavia",
+      "name": "Batavia (Jakarta)",
+      "region": "Dutch East Indies",
+      "kind": "major_city",
+      "lat": -6.175,
+      "lon": 106.827,
+      "elevM": 10,
+      "priority": 9
+    },
+    {
+      "id": "surabaya",
+      "name": "Surabaya",
+      "region": "Dutch East Indies",
+      "kind": "port",
+      "lat": -7.257,
+      "lon": 112.752,
+      "elevM": 10,
+      "priority": 9
+    },
+    {
+      "id": "balikpapan",
+      "name": "Balikpapan",
+      "region": "Dutch East Indies",
+      "kind": "strategic",
+      "lat": -1.238,
+      "lon": 116.853,
+      "elevM": 15,
+      "priority": 8
+    },
+    {
+      "id": "palembang",
+      "name": "Palembang",
+      "region": "Dutch East Indies",
+      "kind": "strategic",
+      "lat": -2.976,
+      "lon": 104.775,
+      "elevM": 10,
+      "priority": 8
+    },
+    {
+      "id": "manila",
+      "name": "Manila",
+      "region": "Philippines",
+      "kind": "major_city",
+      "lat": 14.599,
+      "lon": 120.984,
+      "elevM": 15,
+      "priority": 10
+    },
+    {
+      "id": "corregidor",
+      "name": "Corregidor",
+      "region": "Philippines",
+      "kind": "battlefield",
+      "lat": 14.386,
+      "lon": 120.578,
+      "elevM": 180,
+      "priority": 9
+    },
+    {
+      "id": "bataan",
+      "name": "Bataan",
+      "region": "Philippines",
+      "kind": "battlefield",
+      "lat": 14.642,
+      "lon": 120.482,
+      "elevM": 250,
+      "priority": 9
+    },
+    {
+      "id": "cebu",
+      "name": "Cebu",
+      "region": "Philippines",
+      "kind": "port",
+      "lat": 10.316,
+      "lon": 123.885,
+      "elevM": 20,
+      "priority": 8
+    },
+    {
+      "id": "tacloban",
+      "name": "Tacloban",
+      "region": "Philippines",
+      "kind": "battlefield",
+      "lat": 11.244,
+      "lon": 125.004,
+      "elevM": 10,
+      "priority": 9
+    },
+    {
+      "id": "davao",
+      "name": "Davao",
+      "region": "Philippines",
+      "kind": "port",
+      "lat": 7.073,
+      "lon": 125.613,
+      "elevM": 15,
+      "priority": 8
+    },
+    {
+      "id": "puerto-princesa",
+      "name": "Puerto Princesa",
+      "region": "Philippines",
+      "kind": "port",
+      "lat": 9.739,
+      "lon": 118.735,
+      "elevM": 15,
+      "priority": 7
+    },
+    {
+      "id": "taipei",
+      "name": "Taipei",
+      "region": "Formosa",
+      "kind": "major_city",
+      "lat": 25.033,
+      "lon": 121.565,
+      "elevM": 20,
+      "priority": 9
+    },
+    {
+      "id": "okinawa-naha",
+      "name": "Okinawa (Naha)",
+      "region": "Ryukyu Islands",
+      "kind": "battlefield",
+      "lat": 26.212,
+      "lon": 127.679,
+      "elevM": 30,
+      "priority": 10
+    },
+    {
+      "id": "iwo-jima",
+      "name": "Iwo Jima",
+      "region": "Volcano Islands",
+      "kind": "battlefield",
+      "lat": 24.75,
+      "lon": 141.288,
+      "elevM": 169,
+      "priority": 10
+    },
+    {
+      "id": "port-moresby",
+      "name": "Port Moresby",
+      "region": "New Guinea",
+      "kind": "port",
+      "lat": -9.444,
+      "lon": 147.18,
+      "elevM": 35,
+      "priority": 10
+    },
+    {
+      "id": "milne-bay",
+      "name": "Milne Bay",
+      "region": "New Guinea",
+      "kind": "battlefield",
+      "lat": -10.316,
+      "lon": 150.35,
+      "elevM": 10,
+      "priority": 8
+    },
+    {
+      "id": "buna-gona",
+      "name": "Buna-Gona",
+      "region": "New Guinea",
+      "kind": "battlefield",
+      "lat": -8.671,
+      "lon": 148.404,
+      "elevM": 8,
+      "priority": 8
+    },
+    {
+      "id": "lae",
+      "name": "Lae",
+      "region": "New Guinea",
+      "kind": "port",
+      "lat": -6.733,
+      "lon": 147.0,
+      "elevM": 15,
+      "priority": 9
+    },
+    {
+      "id": "rabaul",
+      "name": "Rabaul",
+      "region": "Bismarck Archipelago",
+      "kind": "strategic",
+      "lat": -4.199,
+      "lon": 152.172,
+      "elevM": 20,
+      "priority": 10
+    },
+    {
+      "id": "kavieng",
+      "name": "Kavieng",
+      "region": "Bismarck Archipelago",
+      "kind": "port",
+      "lat": -2.574,
+      "lon": 150.797,
+      "elevM": 12,
+      "priority": 8
+    },
+    {
+      "id": "truk-lagoon",
+      "name": "Truk Lagoon",
+      "region": "Caroline Islands",
+      "kind": "strategic",
+      "lat": 7.417,
+      "lon": 151.833,
+      "elevM": 20,
+      "priority": 10
+    },
+    {
+      "id": "peleliu",
+      "name": "Peleliu",
+      "region": "Palau",
+      "kind": "battlefield",
+      "lat": 7.002,
+      "lon": 134.229,
+      "elevM": 15,
+      "priority": 9
+    },
+    {
+      "id": "guam",
+      "name": "Guam (Apra Harbour)",
+      "region": "Mariana Islands",
+      "kind": "strategic",
+      "lat": 13.444,
+      "lon": 144.794,
+      "elevM": 60,
+      "priority": 10
+    },
+    {
+      "id": "saipan",
+      "name": "Saipan",
+      "region": "Mariana Islands",
+      "kind": "battlefield",
+      "lat": 15.185,
+      "lon": 145.747,
+      "elevM": 80,
+      "priority": 10
+    },
+    {
+      "id": "tinian",
+      "name": "Tinian",
+      "region": "Mariana Islands",
+      "kind": "strategic",
+      "lat": 15.0,
+      "lon": 145.625,
+      "elevM": 45,
+      "priority": 9
+    },
+    {
+      "id": "kwajalein",
+      "name": "Kwajalein",
+      "region": "Marshall Islands",
+      "kind": "battlefield",
+      "lat": 8.72,
+      "lon": 167.732,
+      "elevM": 4,
+      "priority": 9
+    },
+    {
+      "id": "eniwetok",
+      "name": "Eniwetok",
+      "region": "Marshall Islands",
+      "kind": "battlefield",
+      "lat": 11.35,
+      "lon": 162.333,
+      "elevM": 4,
+      "priority": 8
+    },
+    {
+      "id": "tarawa",
+      "name": "Tarawa (Betio)",
+      "region": "Gilbert Islands",
+      "kind": "battlefield",
+      "lat": 1.356,
+      "lon": 172.932,
+      "elevM": 3,
+      "priority": 10
+    },
+    {
+      "id": "wake-island",
+      "name": "Wake Island",
+      "region": "Central Pacific",
+      "kind": "battlefield",
+      "lat": 19.282,
+      "lon": 166.636,
+      "elevM": 5,
+      "priority": 9
+    },
+    {
+      "id": "midway-atoll",
+      "name": "Midway Atoll",
+      "region": "Central Pacific",
+      "kind": "battlefield",
+      "lat": 28.21,
+      "lon": -177.375,
+      "elevM": 4,
+      "priority": 10
+    },
+    {
+      "id": "pearl-harbor",
+      "name": "Pearl Harbor",
+      "region": "Hawaii",
+      "kind": "strategic",
+      "lat": 21.365,
+      "lon": -157.95,
+      "elevM": 8,
+      "priority": 10
+    },
+    {
+      "id": "honolulu",
+      "name": "Honolulu",
+      "region": "Hawaii",
+      "kind": "major_city",
+      "lat": 21.307,
+      "lon": -157.858,
+      "elevM": 15,
+      "priority": 10
+    },
+    {
+      "id": "hilo",
+      "name": "Hilo",
+      "region": "Hawaii",
+      "kind": "port",
+      "lat": 19.724,
+      "lon": -155.087,
+      "elevM": 20,
+      "priority": 8
+    },
+    {
+      "id": "kahului",
+      "name": "Kahului",
+      "region": "Hawaii",
+      "kind": "port",
+      "lat": 20.889,
+      "lon": -156.473,
+      "elevM": 10,
+      "priority": 8
+    },
+    {
+      "id": "mauna-kea",
+      "name": "Mauna Kea",
+      "region": "Hawaii",
+      "kind": "peak",
+      "lat": 19.821,
+      "lon": -155.468,
+      "elevM": 4207,
+      "priority": 9
     }
   ]
 }

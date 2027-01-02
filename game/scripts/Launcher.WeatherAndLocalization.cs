@@ -333,6 +333,12 @@ public sealed partial class Launcher : Control
             return TheatreCatalog.FormatMissingPackMessage(TheatreCatalog.SolomonsId);
         }
 
+        if (string.Equals(entry.LayerId, TheatreCatalog.EarthGlobeId, StringComparison.OrdinalIgnoreCase)
+            && !TheatreCatalog.IsInstalled(TheatreCatalog.EarthGlobeId))
+        {
+            return TheatreCatalog.FormatMissingPackMessage(TheatreCatalog.EarthGlobeId);
+        }
+
         if (!TheatreCatalog.IsInstalled(StartLocationCatalog.EuropeLayerId))
         {
             return LocalizationService.Tr("single.disabled.europe_not_installed");

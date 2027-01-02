@@ -57,6 +57,18 @@ VALID_SURFACES = {
 MIN_DATE = dt.date(1940, 1, 1)
 MAX_DATE = dt.date(1945, 12, 31)
 
+SOLOMONS_REGIONS = {"solomons", "bougainville"}
+PACIFIC_WIDE_REGIONS = {"pacific", "pacific-west", "pacific-central"}
+
+
+def coords_in_region_bounds(lat: float, lon: float, region: str) -> bool:
+    reg = region.strip().lower()
+    if reg in SOLOMONS_REGIONS:
+        return -15.0 <= lat <= 0.0 and 150.0 <= lon <= 168.0
+    if reg in PACIFIC_WIDE_REGIONS:
+        return -14.0 <= lat <= 29.0 and (lon >= 99.0 or lon <= -153.0)
+    return 25.0 <= lat <= 72.0 and -50.0 <= lon <= 50.0
+
 
 def parse_mission_date(raw: str, *, end_of_span: bool = False) -> dt.date:
     text = raw.strip()
@@ -109,12 +121,7 @@ def validate_airfield(entry: dict, profile_ids: set[str], region_hint: str) -> N
     lat = _check_finite(entry.get("lat"), f"{aid}.lat")
     lon = _check_finite(entry.get("lon"), f"{aid}.lon")
     region = str(entry.get("region", region_hint)).strip().lower()
-    in_bounds = (
-        (-15.0 <= lat <= 0.0 and 150.0 <= lon <= 168.0)
-        if region == "solomons"
-        else (25.0 <= lat <= 72.0 and -50.0 <= lon <= 50.0)
-    )
-    if not in_bounds:
+    if not coords_in_region_bounds(lat, lon, region):
         raise ValueError(f"Airfield '{aid}' coordinates ({lat}, {lon}) outside map bounds")
 
     _check_finite(entry.get("headingDeg"), f"{aid}.headingDeg")

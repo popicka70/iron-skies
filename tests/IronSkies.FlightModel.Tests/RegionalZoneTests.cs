@@ -29,13 +29,17 @@ public sealed class RegionalZoneTests
     public void BuiltInZonesActivateIndependentlyForLondonCentralAsiaAndGuadalcanal()
     {
         RegionalZoneRegistry registry = RegionalZoneRegistry.CreateDefault();
-        Assert.Equal(2, registry.Count);
+        Assert.Equal(3, registry.Count);
         Assert.True(registry.TryGetZone(RegionalZoneRegistry.EuropeZoneId, out RegionalZoneDescriptor? europe));
         Assert.True(registry.TryGetZone(RegionalZoneRegistry.SolomonsZoneId, out RegionalZoneDescriptor? solomons));
+        Assert.True(registry.TryGetZone(RegionalZoneRegistry.PacificZoneId, out RegionalZoneDescriptor? pacific));
         Assert.Equal("EPSG:32630", europe!.Crs);
         Assert.Equal("EPSG:32757", solomons!.Crs);
+        Assert.Equal("EPSG:4326", pacific!.Crs);
+        Assert.Equal("pacific-geodetic-1942", pacific.PackSubdir);
         Assert.True(europe.SupportsStructures && europe.SupportsForests && europe.SupportsWaterways && europe.SupportsDetail30m);
         Assert.True(!solomons.SupportsStructures && solomons.SupportsForests && !solomons.SupportsWaterways && !solomons.SupportsDetail30m);
+        Assert.True(!pacific.SupportsStructures && !pacific.SupportsForests && !pacific.SupportsWaterways && !pacific.SupportsDetail30m);
 
         bool[] active = new bool[registry.Count];
 
@@ -44,6 +48,7 @@ public sealed class RegionalZoneTests
         Assert.Equal(1, count);
         Assert.True(active[0]);
         Assert.False(active[1]);
+        Assert.False(active[2]);
 
         // Central Asia (45 N, 85 E) activates zero zones.
         Array.Clear(active);
@@ -51,13 +56,15 @@ public sealed class RegionalZoneTests
         Assert.Equal(0, count);
         Assert.False(active[0]);
         Assert.False(active[1]);
+        Assert.False(active[2]);
 
-        // Guadalcanal activates only solomons-1942.
+        // Guadalcanal lies inside both solomons-1942 and pacific-1942.
         Array.Clear(active);
         count = registry.EvaluateActiveZones(-9.4280, 160.0548, active);
-        Assert.Equal(1, count);
+        Assert.Equal(2, count);
         Assert.False(active[0]);
         Assert.True(active[1]);
+        Assert.True(active[2]);
     }
 
     [Fact]
@@ -166,16 +173,18 @@ public sealed class RegionalZoneTests
         bool[] active = new bool[registry.Count];
 
         int count = registry.EvaluateActiveZones(observers, active);
-        Assert.Equal(2, count);
+        Assert.Equal(3, count);
         Assert.True(active[0]);
         Assert.True(active[1]);
+        Assert.True(active[2]);
 
-        // Dropping Guadalcanal deactivates solomons-1942 while keeping europe-1944 active.
+        // Dropping Guadalcanal deactivates solomons-1942 and pacific-1942 while keeping europe-1944 active.
         ObserverGeoPoint[] onlyLondon = [new(51.5074, -0.1278)];
         count = registry.EvaluateActiveZones(onlyLondon, active);
         Assert.Equal(1, count);
         Assert.True(active[0]);
         Assert.False(active[1]);
+        Assert.False(active[2]);
     }
 
     [Fact]
@@ -220,13 +229,32 @@ public sealed class RegionalZoneTests
         AirfieldCatalog full = AirfieldCatalog.Load(json);
         AirfieldCatalog europeOnly = full.FilterForTheatre("europe-1944");
         AirfieldCatalog solomonsOnly = full.FilterForTheatre(AirfieldCatalog.SolomonsTheatreId);
+        AirfieldCatalog pacificAll = full.FilterForTheatre(AirfieldCatalog.PacificTheatreId);
         AirfieldCatalog global = full.FilterForEarthGlobe();
 
         Assert.Equal(full.Specs.Count, global.Specs.Count);
-        Assert.Equal(europeOnly.Specs.Count + solomonsOnly.Specs.Count, global.Specs.Count);
+        Assert.Equal(europeOnly.Specs.Count + pacificAll.Specs.Count, global.Specs.Count);
+        Assert.True(pacificAll.Specs.Count >= solomonsOnly.Specs.Count + 40,
+            $"Expected >= 40 Pacific expansion airfields beyond Solomons, got {pacificAll.Specs.Count - solomonsOnly.Specs.Count}");
         Assert.Equal(AirfieldCatalog.EuropeCrs, AirfieldCatalog.CrsForRegion("france"));
         Assert.Equal(AirfieldCatalog.SolomonsCrs, AirfieldCatalog.CrsForRegion("solomons"));
         Assert.Equal(AirfieldCatalog.SolomonsCrs, AirfieldCatalog.CrsForRegion("pacific"));
+        Assert.Equal(AirfieldCatalog.Wgs84Crs, AirfieldCatalog.CrsForRegion("pacific-west"));
+        Assert.Equal(AirfieldCatalog.Wgs84Crs, AirfieldCatalog.CrsForRegion("pacific-central"));
+
+        // Europe stays strictly Europe; Solomons stays strictly inside UTM 57S bounds (zero projection overflow).
+        Assert.All(europeOnly.Specs, s =>
+        {
+            Assert.False(AirfieldCatalog.IsPacificRegion(s.Region));
+            Assert.InRange(s.Latitude, 25.0, 72.0);
+            Assert.InRange(s.Longitude, -50.0, 50.0);
+        });
+        Assert.All(solomonsOnly.Specs, s =>
+        {
+            Assert.True(AirfieldCatalog.IsSolomonsRegion(s.Region));
+            Assert.InRange(s.Latitude, -12.0, -5.0);
+            Assert.InRange(s.Longitude, 154.0, 163.0);
+        });
 
         AirfieldPlacementSpec[] resolved = global.ResolveAllGlobal();
         Assert.Equal(global.Specs.Count, resolved.Length);
@@ -238,6 +266,76 @@ public sealed class RegionalZoneTests
         AirfieldPlacementSpec henderson = resolved.Single(a => a.Id == "airfield-henderson-field");
         Assert.InRange(System.Math.Abs(henderson.CenterEast), 0.0, 1.0);
         Assert.InRange(System.Math.Abs(henderson.CenterNorth), 0.0, 1.0);
+
+        // Key Pacific airfields across West + Central + Antimeridian exist and resolve to finite ECEF.
+        string[] expectedPacificIds =
+        [
+            "airfield-kallang-singapore",
+            "airfield-clark-field",
+            "airfield-rabaul-lakunai",
+            "airfield-guam-andersen",
+            "airfield-midway-henderson",
+            "airfield-pearl-harbor-ford-island",
+        ];
+        foreach (string id in expectedPacificIds)
+        {
+            AirfieldPlacementSpec af = resolved.Single(a => a.Id == id);
+            Assert.True(double.IsFinite(af.EcefX) && double.IsFinite(af.EcefY) && double.IsFinite(af.EcefZ));
+            double r = System.Math.Sqrt(af.EcefX * af.EcefX + af.EcefY * af.EcefY + af.EcefZ * af.EcefZ);
+            Assert.InRange(r, 6_350_000.0, 6_380_000.0);
+        }
+    }
+
+    [Fact]
+    public void PacificZoneActivatesAcrossAntimeridianAndExcludesAustraliaAndMainlandChinaAirfields()
+    {
+        RegionalZoneRegistry registry = RegionalZoneRegistry.CreateDefault();
+        Assert.True(registry.TryGetZone(RegionalZoneRegistry.PacificZoneId, out RegionalZoneDescriptor? pacific));
+        bool[] active = new bool[registry.Count];
+
+        (string Label, double Lat, double Lon)[] pacificPoints =
+        [
+            ("Singapore",     1.35,  103.80),
+            ("Manila",       14.55,  120.85),
+            ("Rabaul",       -4.20,  152.17),
+            ("Guam",         13.45,  144.75),
+            ("Midway",       28.21, -177.37),
+            ("Pearl Harbor", 21.35, -157.95),
+        ];
+        foreach (var pt in pacificPoints)
+        {
+            Array.Clear(active);
+            Assert.Equal(0.0, RegionalZoneRegistry.DistanceToZoneKm(pacific!, pt.Lat, pt.Lon));
+            int count = registry.EvaluateActiveZones(pt.Lat, pt.Lon, active);
+            Assert.True(count >= 1, $"{pt.Label} failed to activate PacificZone");
+            Assert.True(active[2], $"{pt.Label} did not activate pacific-1942");
+            Assert.False(active[0], $"{pt.Label} unexpectedly activated europe-1944");
+        }
+
+        // Mainland Australia (-25, 134) and mainland China (31, 118) stay outside PacificZone & SolomonsZone.
+        Array.Clear(active);
+        Assert.True(RegionalZoneRegistry.DistanceToZoneKm(pacific!, -25.0, 134.0) > 1000.0);
+        Assert.Equal(0, registry.EvaluateActiveZones(-25.0, 134.0, active));
+        Assert.False(active[1]);
+        Assert.False(active[2]);
+
+        Array.Clear(active);
+        double chinaLat = 31.5; // > 250 km north of 29 N boundary
+        Assert.True(RegionalZoneRegistry.DistanceToZoneKm(pacific!, chinaLat, 118.0) > 250.0);
+        Assert.Equal(0, registry.EvaluateActiveZones(chinaLat, 118.0, active));
+
+        // Verify no shipped Pacific airfield lies inside Australia (-25, 134) or mainland China (31, 118) vicinity.
+        string root = FindRepoRoot();
+        AirfieldCatalog full = AirfieldCatalog.Load(
+            File.ReadAllText(Path.Combine(root, "game", "assets", "airfields", "airfields.json")));
+        AirfieldCatalog pacificAirfields = full.FilterForTheatre(AirfieldCatalog.PacificTheatreId);
+        foreach (AirfieldSpec spec in pacificAirfields.Specs)
+        {
+            Assert.True(RegionalZoneRegistry.GreatCircleDistanceKm(spec.Latitude, spec.Longitude, -25.0, 134.0) > 1200.0,
+                $"Airfield '{spec.Id}' unexpectedly close to central Australia.");
+            Assert.True(RegionalZoneRegistry.GreatCircleDistanceKm(spec.Latitude, spec.Longitude, 31.0, 118.0) > 500.0,
+                $"Airfield '{spec.Id}' unexpectedly close to mainland China.");
+        }
     }
 
     [Fact]
