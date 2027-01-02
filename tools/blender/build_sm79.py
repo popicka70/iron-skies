@@ -678,11 +678,13 @@ def build_sm79(src_glb: str, fast: bool = False, reuse_bake: bool = False) -> No
     # Carve surgical openings behind ALL 10 glazing panes in `gobbo_obj`!
     carved_gobbo = carve_window_apertures_behind_glass(gobbo_obj, win_isls, max_dist=0.045, inset_margin=0.010)
     # Also carve the rear dorsal gunner opening at the aft end of `gobbo_obj` (y < -1.05, z > 1.24)
+    # and remove the buried flat bottom cap of `gobbo_obj` inside the flight deck (0.22 < y < 1.66, z < 0.62)
     bm_g = bmesh.new()
     bm_g.from_mesh(gobbo_obj.data)
     g_aft_del = [
         f for f in bm_g.faces
-        if f.calc_center_median().y < -1.05 and f.calc_center_median().z > 1.24 and abs(f.calc_center_median().x) < 0.36
+        if (f.calc_center_median().y < -1.05 and f.calc_center_median().z > 1.24 and abs(f.calc_center_median().x) < 0.36)
+        or (0.22 < f.calc_center_median().y < 1.66 and f.calc_center_median().z < 0.62 and abs(f.calc_center_median().x) < 0.44)
     ]
     if g_aft_del:
         bmesh.ops.delete(bm_g, geom=g_aft_del, context="FACES")
@@ -690,6 +692,26 @@ def build_sm79(src_glb: str, fast: bool = False, reuse_bake: bool = False) -> No
         bm_g.to_mesh(gobbo_obj.data)
         gobbo_obj.data.update()
     bm_g.free()
+
+    # Remove the buried upper crown of the main fuselage cylinder directly underneath the flight-deck gobbo
+    # so the cockpit volume (Y in [0.25..1.65], |X| < 0.39, Z > 0.72) is completely hollow with zero exterior intrusion.
+    buried_fuse_del = 0
+    for fpart in fuse_main_parts:
+        bm_fm = bmesh.new()
+        bm_fm.from_mesh(fpart.data)
+        del_fm = [
+            f for f in bm_fm.faces
+            if 0.22 < f.calc_center_median().y < 1.66
+            and abs(f.calc_center_median().x) < 0.39
+            and f.calc_center_median().z > 0.72
+        ]
+        if del_fm:
+            buried_fuse_del += len(del_fm)
+            bmesh.ops.delete(bm_fm, geom=del_fm, context="FACES")
+            bmesh.ops.delete(bm_fm, geom=[v for v in bm_fm.verts if not v.link_faces], context="VERTS")
+            bm_fm.to_mesh(fpart.data)
+            fpart.data.update()
+        bm_fm.free()
 
     # Carve forward bombardier sighting window & wide aft ventral gunner opening in `gondola_obj`
     bm_v = bmesh.new()
@@ -1139,7 +1161,12 @@ def build_sm79(src_glb: str, fast: bool = False, reuse_bake: bool = False) -> No
     for o in hw_gun:
         apply_material(o, mats["gun_metal"])
 
-    hw_all = hw_dark + hw_metal + hw_exhaust + hw_gun + [nav_red, nav_green, nav_tail]
+    # Interior dark Grigio Azzurro waist-compartment partition at X=0 (added AFTER decimation
+    # so it stays crisp and prevents open-sky port-to-starboard holes while waist gunners stay 100% clear).
+    waist_part = box("WaistInteriorPartition", (0.0, -5.94, 0.56), (0.03, 1.42, 0.94), col_tmp)
+    apply_material(waist_part, mats["cockpit_dark"])
+
+    hw_all = hw_dark + hw_metal + hw_exhaust + hw_gun + [waist_part, nav_red, nav_green, nav_tail]
     for o in hw_all:
         ensure_box_uvs(o)
     ext_hw = join_objects(hw_all, "ExteriorHardware", col_ext)
