@@ -53,7 +53,7 @@ Expected:
 
 ## Risks and decisions
 
-- **Global geoid file size:** A full `8641×4321` (or `8640×4321` periodic) 2.5′ delta-encoded `int16` cm grid is larger than regional crops; keep gzip compression efficient and load lazily only in `UniversalTangent` mode so flat/legacy startup is unaffected.
+- **Global geoid file size:** Measured lossless gzip sizes are `9,521,234 B` (`9.08 MiB`) for `egm2008-global.gz` (periodic `8640×4321` 2.5′ grid encoded losslessly with `<i2` origin seed + `int8` 2D-cross cm residuals in `[-99, +74]`, bit-identical to regional crops) plus `1,117,825 B` (`1.07 MiB`) for `etopo1-global-coarse.gz` (`1/6°` `2160×1081`, ocean-clamped to `-100 m`, delta-1 `<i2` m) = `10,639,059 B` (`10.15 MiB`) combined in regular Git (`*.gz binary`), loaded lazily only in `UniversalTangent` mode so flat/legacy startup is unaffected.
 - **v1 backward compatibility:** Legacy `europe-geodetic-1944` and `solomons-geodetic-1942` installations must keep working unmodified without requiring a rebuild.
 - **ETOPO1 vertical accuracy:** ETOPO1 is strictly coarse visual/fallback relief (~18 km spacing at the equator), never a precision runway surface; paved airfields live inside regional `1°×1°` packs or regional scenery zones ([0192](0192-dynamic-regional-scenery-zones.md)).
 - **Tooling note:** Sparse page masks may omit ocean-only cells; `check_globe_terrain.py` checks shared edges only between pairs of present pages rather than treating omitted ocean cells as missing-file errors.

@@ -86,6 +86,7 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
     private readonly CancellationTokenSource _stop = new();
     private readonly string? _detailDirectory = ResolveDetailDirectory(terrain.Directory);
     private Key? _focus, _applied;
+    private double _focusLonDeg;
     private Key? _requested;
     private GeodeticDetailGrid.Corner? _detailFocus, _detailApplied, _detailRequested;
     private Task<Atlas?>? _pending;
@@ -132,23 +133,25 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
     internal void SetFocus(double east, double north, bool immediate)
     {
         var p = terrain.AtGrid(east, north);
+        double lonDeg = p.Longitude / GlobeGeodesy.Degrees;
+        double latDeg = p.Latitude / GlobeGeodesy.Degrees;
+        _focusLonDeg = lonDeg;
         _focus = PageAt(p);
-        _detailFocus = _detailDirectory is null
+        _detailFocus = _detailDirectory is null && terrain.MountedPacks.Count == 0
             ? null
-            : GeodeticDetailGrid.NearestCorner(
-                p.Longitude / GlobeGeodesy.Degrees, p.Latitude / GlobeGeodesy.Degrees);
+            : GeodeticDetailGrid.NearestCorner(lonDeg, latDeg);
         if (immediate && (_focus != _applied || _detailFocus != _detailApplied))
         {
             ClearStagedUploads();
             if (_focus != _applied)
             {
-                using var atlas = Load(_focus.Value, _detailFocus, prefetch: false);
+                using var atlas = Load(_focus.Value, _focusLonDeg, _detailFocus, prefetch: false);
                 if (atlas is not null)
                     Apply(atlas);
             }
             else if (_detailFocus is { } detailCorner)
             {
-                using var detail = LoadDetail(detailCorner);
+                using var detail = LoadDetail(detailCorner, _focusLonDeg);
                 if (detail is not null)
                     ApplyDetail(detail);
             }
@@ -207,41 +210,41 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
                 _requested = focus;
                 GeodeticDetailGrid.Corner? detail = _detailFocus;
                 _detailRequested = detail;
-                _pending = StartLoad(focus, detail);
+                _pending = StartLoad(focus, _focusLonDeg, detail);
             }
             else if (_pending is null && _detailPending is null
                      && _detailFocus is { } detailCorner
                      && detailCorner != _detailApplied && detailCorner != _detailRequested)
             {
                 _detailRequested = detailCorner;
-                _detailPending = StartDetailLoad(detailCorner);
+                _detailPending = StartDetailLoad(detailCorner, _focusLonDeg);
             }
         }
     }
 
     // Keep the closures out of Update, which runs every frame.
-    private Task<Atlas?> StartLoad(Key center, GeodeticDetailGrid.Corner? detailCorner) =>
-        Task.Run(() => Load(center, detailCorner, prefetch: true));
+    private Task<Atlas?> StartLoad(Key center, double focusLonDeg, GeodeticDetailGrid.Corner? detailCorner) =>
+        Task.Run(() => Load(center, focusLonDeg, detailCorner, prefetch: true));
 
-    private Task<DetailAtlas?> StartDetailLoad(GeodeticDetailGrid.Corner corner) =>
-        Task.Run(() => LoadDetail(corner));
+    private Task<DetailAtlas?> StartDetailLoad(GeodeticDetailGrid.Corner corner, double focusLonDeg) =>
+        Task.Run(() => LoadDetail(corner, focusLonDeg));
 
-    private Atlas? Load(Key center, GeodeticDetailGrid.Corner? detailCorner, bool prefetch)
+    private Atlas? Load(Key center, double focusLonDeg, GeodeticDetailGrid.Corner? detailCorner, bool prefetch)
     {
         if (prefetch)
             terrain.Prefetch(center, _stop.Token);
-        Layer? wide = LoadLayer(center, 225, 8, 4);
+        Layer? wide = LoadLayer(center, focusLonDeg, 225, 8, 4);
         if (wide is null)
             return null;
         Layer? near = null;
         DetailAtlas? detail = null;
         try
         {
-            near = LoadLayer(center, 900, 1, 1);
+            near = LoadLayer(center, focusLonDeg, 900, 1, 1);
             if (near is null)
                 return null;
             if (detailCorner is { } corner)
-                detail = LoadDetail(corner);
+                detail = LoadDetail(corner, focusLonDeg);
             var result = new Atlas(center, wide, near, detail);
             wide = null;
             near = null;
@@ -256,12 +259,12 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
         }
     }
 
-    private DetailAtlas? LoadDetail(GeodeticDetailGrid.Corner corner)
+    private DetailAtlas? LoadDetail(GeodeticDetailGrid.Corner corner, double focusLonDeg)
     {
-        if (_detailDirectory is null)
+        if (_detailDirectory is null && terrain.MountedPacks.Count == 0)
             return null;
         (float west, float negNorth, float width, float height) =
-            GeodeticDetailGrid.WindowShaderRect(corner);
+            GeodeticDetailGrid.WindowShaderRect(corner, focusLonDeg);
         var rect = new Vector4(west, negNorth, width, height);
         int side = GeodeticDetailGrid.WindowSide;
         var pages = new Image?[side * side];
@@ -275,8 +278,14 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
                 int col = idx % side;
                 int row = idx / side;
                 GeodeticDetailGrid.Cell cell = GeodeticDetailGrid.WindowCell(corner, col, row);
-                string path = $"{_detailDirectory}/{cell.FileName}";
-                if (!FileAccess.FileExists(path))
+                string? path = terrain.ResolveDetailPath(cell);
+                if (path is null && _detailDirectory is not null)
+                {
+                    string fallback = $"{_detailDirectory}/{cell.FileName}";
+                    if (FileAccess.FileExists(fallback))
+                        path = fallback;
+                }
+                if (path is null)
                     return;
                 byte[] bytes = ReadFileBytes(path);
                 var page = new Image();
@@ -324,7 +333,14 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
         }
     }
 
-    private Layer? LoadLayer(Key center, int pixels, int halfX, int halfY)
+    private static float UnwrapWestForFocus(int westInt, int widthDeg, double focusLonDeg)
+    {
+        double centerLon = westInt + widthDeg * 0.5;
+        double turns = Math.Round((focusLonDeg - centerLon) / 360.0);
+        return (float)(westInt + turns * 360.0);
+    }
+
+    private Layer? LoadLayer(Key center, double focusLonDeg, int pixels, int halfX, int halfY)
     {
         int west = center.West - halfX, north = center.South + halfY + 1;
         int width = 2 * halfX + 1, height = 2 * halfY + 1;
@@ -340,13 +356,23 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
                     return;
                 int i = idx % width;
                 int j = idx / width;
-                var key = new Key(west + i, north - j - 1);
-                if (!terrain.Extent.Contains(key))
+                int south = north - j - 1;
+                if (south < -90 || south >= 90)
                     return;
-                string path = $"{terrain.Directory}/rgb{pixels}/{key.West}_{key.South}.bin";
+                var key = new Key(WrapLonDeg(west + i), south);
+                if (!terrain.HasPage(key))
+                    return;
+                string? dir = terrain.ResolveDirectoryForPage(key);
+                if (dir is null)
+                    return;
+                string path = $"{dir}/rgb{pixels}/{key.West}_{key.South}.bin";
+                if (!FileAccess.FileExists(path))
+                    return;
                 byte[] bytes = ReadFileBytes(path);
+                if (bytes.Length == 0)
+                    return;
                 var page = new Image();
-                if (bytes.Length == 0 || page.LoadPngFromBuffer(bytes) != Error.Ok ||
+                if (page.LoadPngFromBuffer(bytes) != Error.Ok ||
                     page.GetWidth() != pixels || page.GetHeight() != pixels)
                 {
                     page.Dispose();
@@ -375,7 +401,8 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
                 atlas.BlitRect(page, rect, new Vector2I(i * pixels, j * pixels));
                 count++;
             }
-            return new Layer(new AtlasTexture(atlas, _stop.Token), new Vector4(west, -north, width, height), count);
+            float unwrappedWest = UnwrapWestForFocus(west, width, focusLonDeg);
+            return new Layer(new AtlasTexture(atlas, _stop.Token), new Vector4(unwrappedWest, -north, width, height), count);
         }
         finally
         {
