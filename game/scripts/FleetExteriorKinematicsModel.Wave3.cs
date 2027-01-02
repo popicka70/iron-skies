@@ -405,6 +405,24 @@ public static partial class FleetExteriorKinematicsModel
         flapLeft: H(0.9905f, -0.0909f, 0.1032f),
         flapMaxDeg: 60.0f);
 
+    // Macchi C.202 Folgore (Alfa Romeo RA.1000 / DB 601Aa Italian fighter; Castoldi +20 cm asymmetric
+    // port wing, plane-bisected zero-pivot balanced ailerons, split landing flaps 50 deg, elevators,
+    // rudder, side-hinged canopy hood, inward-retracting 650x200 mm main gear, fixed 290x110 mm tailwheel).
+    private static readonly KinematicsProfile ProfileMc202 = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 16.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 22.0f,
+        rudderMaxDeg: 30.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9930f, -0.0574f, 0.1033f),
+        elevatorLeft: H(0.9996f, 0.0001f, 0.0271f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.325f),
+        thirdWheel: W(0.145f),
+        flapLeft: H(0.9943f, -0.0505f, 0.0939f),
+        flapMaxDeg: 50.0f);
+
     // Heinkel He 177 A-5 Greif (twin coupled 24-cyl DB 610 heavy bomber; plane-bisected zero-pivot
     // ailerons, Fowler flaps 45 deg, elevators, large single rudder, fixed glazed stepless nose,
     // twin-strut 4-wheel main undercarriage with 1300x440 mm tyres and 700x210 mm tailwheel).
