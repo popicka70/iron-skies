@@ -964,7 +964,7 @@ public partial class Main : Node3D
         "a6m2" => "p51d-25",
         "d3a1" => "p38j",
         "g4m1" => "p38j",
-        "mc202" => "spitfire-mk9",
+        "mc202" or "sm79" => "spitfire-mk9",
         "ju87d" => "hurricane-mk2b",
         "hs129" => "il2m3",
         "p51d-25" => "fw190-a8",

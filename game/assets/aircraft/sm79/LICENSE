@@ -1,0 +1,27 @@
+Savoia-Marchetti SM.79 Sparviero (`sm79`) — Asset Provenance & License Notice
+=============================================================================
+
+Exterior Base Mesh Adaptation (CC0 1.0 Public Domain):
+  - Source donor: "Savoia-Marchetti SM.79 Sparviero — 27-2" by mgg8 ("airmuseums")
+  - Canonical URL: https://airmuseums.co.uk/hangar/savoia-marchetti-sm-79
+  - Sketchfab reference: https://sketchfab.com/3d-models/savoia-marchetti-sm79-sparviero-27-2-b60a57a55e964bce8401ad999518e810
+  - Raw GLB SHA-256 prefix: b0a4bcd93c0163dc
+  - Donor license: CC0 1.0 Universal (Public Domain Dedication)
+  - All bundled donor materials, embedded WebP/PNG textures, UVs, the entire
+    `badge_cloud` object, floating 3D fascist fasces/emblem discs, fuselage
+    `27-2` codes, fin Savoy crosses/royal arms, nose cowl shield, and donor
+    gear/cockpit placeholders were unconditionally stripped prior to adaptation
+    into the Iron Skies datum (21.20 m span x 16.20 m length, 3x 3.20 m props).
+
+Iron Skies Original Derivative & Project-Original Artwork (All Rights Reserved — ADR-0015):
+  - All 4K PBR exterior textures (`sm79_paint_albedo.png`, `sm79_camo_normal.png`,
+    `sm79_camo_orm.png`, `sm79_camo_ao.png`), hero 3D tri-motor cockpit
+    (`sm79_cockpit.glb`, `sm79_cockpit_parts.json`), 5 non-pilot crew stations
+    (`sm79_stations.glb`), exterior pilots (`sm79_pilot.glb`, `sm79_pilot_lod1.glb`),
+    Stage 2 data-driven landing gear (`art/aircraft/sm79/gear.toml`, `gear.json`),
+    procedural details, `imposter.png`, and single-asset builder scripts
+    (`tools/blender/build_sm79*.py`) are 100% original Iron Skies artwork governed
+    by `LICENSE-ASSETS.md` (Protected — ADR-0015).
+  - Historical Regia Aeronautica Aerosiluranti / Mediterranean camouflage depicts
+    Giallo Mimetico / Verde Mimetico / Marrone Mimetico over Grigio Azzurro Chiaro 1
+    with strictly zero prohibited political symbols.

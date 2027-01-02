@@ -1,0 +1,118 @@
+# Side outline of the Savoia-Marchetti SM.79-II Sparviero in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py.
+#
+# Sources (measured only; reference photographs are not committed to the repository):
+#   SIAI  S.I.A.I. Istruzioni e norme per il montaggio, la regolazione e la manutenzione
+#         dell'aeroplano S.79 (CA 322, Public Domain): span 21.20 m, length 16.20 m,
+#         3x Alfa Romeo 126 RC.34 radials (1.36 m NACA cowls, 3.20 m 3-blade propellers),
+#         iconic dorsal "gobbo" fairing housing forward fixed & aft dorsal 12.7 mm Breda-SAFAT,
+#         and ventral bombardier/gunner gondola beneath the aft fuselage.
+#   FM30  US War Department FM 30-30 / Navy Department BUAER 3, Aircraft Recognition Pictorial
+#         Manual (1943, Public Domain, 17 U.S.C. Sec. 105): Savoia-Marchetti SM.79 3-view
+#         recognition silhouette (sloped twin-pane windscreen, humped dorsal gobbo, straight
+#         aft spine, ventral gondola step, and straight-edged tall vertical rudder trailing edge).
+#
+# Frame: origin at sim CoG (25% MAC). Centre spinner tip at Y = +5.111 m, rudder trailing edge
+# at Y = -11.090 m (exact 16.201 m length); wing half-span 10.600 m (exact 21.200 m span).
+
+tolerance_m = 0.04
+
+# Upper outline: centre AR.126 NACA cowling, forward deck, sloped windscreen, signature dorsal
+# gobbo crest, straight aft fuselage spine, and tall fin/rudder crown. [y, z]
+top = [
+  [  3.80,  0.718], [  3.20,  0.760], [  2.40,  0.820], [  1.85,  0.958],
+  [  1.10,  1.503], [  0.30,  1.743], [ -0.50,  1.480],
+  [ -2.00,  1.388], [ -3.20,  1.367], [ -4.40,  1.306], [ -5.60,  1.234], [ -7.00,  1.161],
+  [ -8.20,  1.344], [ -9.20,  2.013], [ -9.80,  2.242], [-10.30,  2.374], [-10.70,  2.398], [-10.95,  2.282],
+]
+
+# Lower outline: centre AR.126 NACA cowl bottom, wing nacelle lower envelope, mid fuselage belly,
+# stepped ventral bombardier/gunner gondola (-4.40..-5.60), and upswept aft tail cone. [y, z]
+bottom = [
+  [  3.80, -0.718], [  3.20, -0.728], [  2.40, -1.277], [  1.85, -1.272],
+  [  1.10, -1.275], [  0.30, -1.270], [ -0.50, -1.137], [ -2.00, -1.040],
+  [ -3.20, -0.621], [ -4.40, -0.955], [ -5.60, -0.803],
+  [ -7.00, -0.342], [ -8.20, -0.245], [ -9.20, -0.164], [ -9.80, -0.115], [-10.30, -0.077], [-10.70,  0.002],
+]
+
+[[edge]]
+name = "centre AR.126 cowl front"
+node = ["FuselageFront"]
+edge = "front"
+z = 0.00
+y = 4.267
+tolerance_m = 0.05
+
+[[edge]]
+name = "sloped flight-deck windscreen"
+node = ["Canopy", "WindscreenFrame"]
+edge = "front"
+z = 1.10
+y = 1.692
+tolerance_m = 0.05
+
+[[edge]]
+name = "fin leading edge, lower"
+node = ["Fin"]
+edge = "front"
+z = 1.40
+y = -8.266
+aft_of = -8.00
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["Fin"]
+edge = "front"
+z = 1.90
+y = -8.980
+aft_of = -8.00
+
+[[edge]]
+name = "fin leading edge, upper"
+node = ["Fin"]
+edge = "front"
+z = 2.25
+y = -9.813
+aft_of = -8.00
+
+[[edge]]
+name = "rudder trailing edge, lower"
+node = ["Rudder"]
+edge = "rear"
+z = 0.80
+y = -11.087
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 1.50
+y = -11.088
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 2.10
+y = -11.088
+
+[[width]]
+name = "wing half-span"
+node = ["ExteriorStatic"]
+y = 0.20
+x = 10.600
+tolerance_m = 0.05
+
+[[width]]
+name = "horizontal tailplane half-span"
+node = ["ExteriorStatic"]
+y = -9.20
+x = 2.719
+tolerance_m = 0.05
+
+[[width]]
+name = "fuselage maximum half-width"
+node = ["FuselageCenter"]
+y = 0.00
+x = 0.730
+tolerance_m = 0.04

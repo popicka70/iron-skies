@@ -522,7 +522,8 @@ public sealed class OnlineAiScaler
             || id.Equals("pe2", StringComparison.OrdinalIgnoreCase)
             || id.Equals("tu2", StringComparison.OrdinalIgnoreCase)
             || id.Equals("a20g", StringComparison.OrdinalIgnoreCase)
-            || id.Equals("ar234-b2", StringComparison.OrdinalIgnoreCase))
+            || id.Equals("ar234-b2", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("sm79", StringComparison.OrdinalIgnoreCase))
             return OnlineAiAircraftClass.MediumBomber;
 
         if (id.Equals("mosquito-fb6", StringComparison.OrdinalIgnoreCase)

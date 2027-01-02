@@ -441,6 +441,24 @@ public static partial class FleetExteriorKinematicsModel
         flapLeft: H(0.9943f, -0.0505f, 0.0939f),
         flapMaxDeg: 50.0f);
 
+    // Savoia-Marchetti SM.79 Sparviero (3x Alfa Romeo 126 RC.34 tri-motor medium/torpedo bomber;
+    // plane-bisected zero-pivot ailerons, outboard slotted flaps 45 deg, straight-hinge elevators,
+    // vertical rudder, aft-retracting twin-leg 1,150x380 mm main gear, fixed 500x180 mm tailwheel).
+    private static readonly KinematicsProfile ProfileSm79 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 16.0f,
+        elevatorUpDeg: 25.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9915f, -0.0001f, 0.1300f),
+        elevatorLeft: H(1.0000f, 0.0002f, 0.0022f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.575f),
+        thirdWheel: W(0.250f),
+        flapLeft: H(0.9891f, 0.0000f, 0.1474f),
+        flapMaxDeg: 45.0f);
+
     // Heinkel He 177 A-5 Greif (twin coupled 24-cyl DB 610 heavy bomber; plane-bisected zero-pivot
     // ailerons, Fowler flaps 45 deg, elevators, large single rudder, fixed glazed stepless nose,
     // twin-strut 4-wheel main undercarriage with 1300x440 mm tyres and 700x210 mm tailwheel).
