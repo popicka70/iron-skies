@@ -1,7 +1,7 @@
 # 0169 — WW2 Strategic Oil Refineries: Ploiești (Romania) & European Oil Campaign Plan
 
-**Status:** proposed
-**Updated:** 2026-12-30
+**Status:** active (executing via [Spec 0212](0212-european-industrial-complexes-and-refineries.md))
+**Updated:** 2027-01-02
 **Area:** world, landmarks, structures, combat, mission, multiplayer, tools, docs
 
 > **Related:** [ADR-0011](../adr/0011-world-structures.md),

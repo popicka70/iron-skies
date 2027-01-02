@@ -190,11 +190,20 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
+        const double StrategicRenderBubbleSq = 45_000.0 * 45_000.0;
+        double focusE = _renderOrigin.East;
+        double focusN = _renderOrigin.North;
         int written = 0;
-        for (int f = 0; f < _mpActiveFacilities.Length; f++)
+        for (int f = 0; f < _mpActiveFacilities.Length && written < _mpStratRenderScratch.Length; f++)
         {
             StrategicFacilitySpec fac = _mpActiveFacilities[f];
             Vec3 origin = _mpFacilityOrigins[f];
+            double de = origin.X - focusE;
+            double dn = origin.Y - focusN;
+            if (de * de + dn * dn > StrategicRenderBubbleSq)
+            {
+                continue;
+            }
             double[] compZ = _mpFacilityCompGroundZ[f];
             for (int c = 0; c < fac.Components.Length && written < _mpStratRenderScratch.Length; c++)
             {
