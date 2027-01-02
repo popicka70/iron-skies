@@ -177,6 +177,7 @@ public static class GalleryShowcaseModel
         string.Equals(aircraftId, "bf109-g6", StringComparison.OrdinalIgnoreCase)
         || string.Equals(aircraftId, "bf110-g4", StringComparison.OrdinalIgnoreCase)
         || string.Equals(aircraftId, "c47", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(aircraftId, "cr42", StringComparison.OrdinalIgnoreCase)
         || string.Equals(aircraftId, "d3a1", StringComparison.OrdinalIgnoreCase)
         || string.Equals(aircraftId, "g4m1", StringComparison.OrdinalIgnoreCase)
         || string.Equals(aircraftId, "hs129", StringComparison.OrdinalIgnoreCase)

@@ -1,0 +1,67 @@
+# Mitsubishi A6M5 Model 52 Zero ("Zeke 52"): inward-retracting wide-track main gear (3.54 m track, 600 x 175 mm tyres)
+# and forward-retracting steerable tailwheel (220 x 72 mm tyre). Spec 0197 / Spec 0136 / ADR-0065.
+base = "4dfb2ae74b0422c8c8d23aa65735f160e4a56187a824eaff28e700ff6de136a2"
+base_size = 4740339
+close_skin = true
+
+[materials]
+chrome = [0.80, 0.82, 0.84]
+wheel_well = [0.18, 0.48, 0.54]
+wheel_well_rib = [0.24, 0.56, 0.62]
+door_inner = [0.18, 0.48, 0.54]
+
+# Strip buried internal fuselage cylinder wall strictly inside the lower wing root box (ExteriorStatic provides 100% of the outer wing skin here; zero touch to upper wing skin or visible fuselage).
+[[clean]]
+object = "FuselageFront"
+box = [0.28, 0.62, 0.37, 0.68, -0.525, -0.180]
+
+[[clean]]
+object = "FuselageCenter"
+box = [0.28, 0.62, -0.04, 0.37, -0.525, -0.180]
+
+[main]
+retracts = true
+pivot = [1.825, 0.440, -0.245]
+wheel = [1.770, 0.580, -1.480]
+stowed = [0.594, 0.320, -0.383]
+axle = [1.0, 0.0, 0.0]
+stowed_axle = [-0.120, 0.000, 0.993]
+window = [0.08, 0.86]
+node = [{ name = "GearOleo", pivot = [1.792, 0.525, -0.990], dir = [0.044, -0.112, 0.993], oleo = 0.22 }]
+tyre = { dia = 0.600, width = 0.175, rim = 0.30, style = "holes:6", tread = "ribs", out = -1, seg = 16 }
+part = [
+  { kind = "tube", a = [1.825, 0.375, -0.245], b = [1.825, 0.505, -0.245], r = 0.032 },
+  { kind = "oleo", low_on = "GearOleo", a = [1.825, 0.440, -0.245], b = [1.780, 0.555, -1.260], r = 0.038, stroke = 0.22, split = 0.68 },
+  { kind = "bar", on = "GearOleo", a = [1.825, 0.555, -1.210], b = [1.855, 0.580, -1.480], width = 0.064, height = 0.016, wide = [0, 1, 0] },
+  { kind = "tube", on = "GearOleo", a = [1.862, 0.580, -1.480], b = [1.770, 0.580, -1.480], r = 0.025 },
+]
+link = [
+  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [1.796, 0.490, -0.935], b = [1.782, 0.515, -1.215], knee = [1.789, 0.460, -1.075], bend = [0, -1, 0], width = 0.048, r = 0.008 },
+  { name = "GearJack", kind = "slide", a = [0.960, 0.420, -0.320], b = [1.808, 0.475, -0.560], r = 0.022 },
+]
+well = [
+  { outline = [[0.275, -0.010], [0.920, -0.010], [0.920, 0.645], [0.275, 0.645]], depth = 0.275, ribs = 0.0, range = [-0.585, -0.420], under = "ExteriorStatic" },
+  { outline = [[0.920, 0.270], [1.850, 0.270], [1.850, 0.570], [0.920, 0.570]], depth = 0.175, ribs = 0.0, range = [-0.500, -0.330], under = "ExteriorStatic" },
+]
+door = [
+  { name = "GearLegDoor", on = "GearMain", thickness = 0.005, range = [-0.585, -0.330], outline = [[0.600, -0.010], [0.920, -0.010], [0.920, 0.270], [1.850, 0.270], [1.850, 0.570], [0.920, 0.570], [0.920, 0.645], [0.600, 0.645]] },
+  { name = "GearInnerDoor", thickness = 0.005, range = [-0.585, -0.420], outline = [[0.275, -0.010], [0.600, -0.010], [0.600, 0.645], [0.275, 0.645]], hinge = [[0.275, 0.010, -0.548], [0.275, 0.625, -0.548]], open = 90, keys = [[0, 1], [0.88, 1], [1, 0]] },
+]
+
+[third]
+retracts = true
+pivot = [0.0, -5.760, -0.110]
+wheel = [0.0, -5.960, -0.375]
+stowed = [0.0, -5.430, -0.075]
+window = [0.08, 0.86]
+tyre = { dia = 0.220, width = 0.072, rim = 0.11, style = "disc", seg = 12 }
+part = [
+  { kind = "tube", a = [0.0, -5.760, -0.110], b = [0.0, -5.855, -0.235], r = 0.018 },
+  { kind = "fork", a = [0.0, -5.855, -0.235], b = [0.0, -5.960, -0.375], gap = 0.078, r = 0.007 },
+]
+well = [
+  { outline = [[-0.052, -5.940], [0.052, -5.940], [0.068, -5.300], [-0.068, -5.300]], depth = 0.210, ribs = 0.0, range = [-0.300, -0.100] },
+]
+door = [
+  { name = "GearTailDoor", pair = true, thickness = 0.005, range = [-0.300, -0.100], outline = [[0.0, -5.940], [0.052, -5.940], [0.068, -5.300], [0.0, -5.300]], hinge = [[0.050, -5.920], [0.066, -5.320]], open = 98, keys = [[0, 1], [0.90, 1], [1, 0]] },
+]

@@ -1,0 +1,28 @@
+Mitsubishi A6M5 Model 52 Zero (`a6m5`) — Asset Provenance & License Notice
+==========================================================================
+
+Exterior Base Mesh Adaptation (CC0 1.0 Public Domain):
+  - Source donor: "Mitsubishi A6M5 Zero — 61-120" by mgg8 ("airmuseums")
+  - Canonical URL: https://airmuseums.co.uk/hangar/mitsubishi-zero-and-nakajima-kate
+  - Sketchfab reference: https://sketchfab.com/3d-models/d4c7c301d2754e9da0a37e9992886a2a
+  - Raw GLB SHA-256 prefix: 138db6fe53fb5157
+  - Donor license: CC0 1.0 Universal (Public Domain Dedication)
+  - All bundled donor materials, embedded PNG textures, UVs, floating 3D
+    Hinomaru discs (4 wing + 2 fuselage), fin "61-120" 3D letters, fuselage
+    stencil letters, donor landing gear, and donor cockpit interior junk were
+    unconditionally stripped prior to adaptation into the Iron Skies datum
+    (11.00 m span x 9.12 m length, Sakae 21 individual exhaust stacks,
+    protruding long-barrel 20 mm Type 99 Model 2 wing cannons).
+
+Iron Skies Original Derivative & Project-Original Artwork (All Rights Reserved — ADR-0015):
+  - All 4K PBR exterior textures (`a6m5_paint_albedo.png`, `a6m5_camo_normal.png`,
+    `a6m5_camo_orm.png`, `a6m5_camo_ao.png`), hero 3D cockpit (`a6m5_cockpit.glb`,
+    `a6m5_cockpit_parts.json`), exterior pilot (`a6m5_pilot.glb`, `a6m5_pilot_lod1.glb`),
+    Stage 2 data-driven landing gear (`art/aircraft/a6m5/gear.toml`, `gear.json`),
+    procedural details, `imposter.png`, and single-asset builder scripts
+    (`tools/blender/build_a6m5*.py`) are 100% original Iron Skies artwork governed
+    by `LICENSE-ASSETS.md` (Protected — ADR-0015).
+  - Unmarked late-war Imperial Japanese Navy camouflage depicts Mitsubishi D1
+    Dark Navy Green over J3 Light Grey with Q1 Blue-Black cowling and yellow
+    IFF leading-edge strips; modular Hinomaru markings and unit codes compose
+    live via ADR-0073 `livery.json` with zero prohibited political emblems.

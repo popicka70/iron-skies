@@ -35,6 +35,13 @@ REQUIRED_NODES = {
         "GearMainL", "GearMainR", "GearTail",
         "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
     ],
+    "a6m5": [
+        "Propeller",
+        "AileronL", "AileronR", "FlapL", "FlapR",
+        "ElevatorL", "ElevatorR", "Rudder",
+        "GearMainL", "GearMainR", "GearTail",
+        "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
+    ],
     "d3a1": [
         "Propeller",
         "AileronL", "AileronR", "FlapL", "FlapR",
@@ -65,6 +72,13 @@ REQUIRED_NODES = {
     ],
     "sm79": [
         "Propeller", "PropellerL", "PropellerR",
+        "AileronL", "AileronR", "FlapL", "FlapR",
+        "ElevatorL", "ElevatorR", "Rudder",
+        "GearMainL", "GearMainR", "GearTail",
+        "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
+    ],
+    "cr42": [
+        "Propeller",
         "AileronL", "AileronR", "FlapL", "FlapR",
         "ElevatorL", "ElevatorR", "Rudder",
         "GearMainL", "GearMainR", "GearTail",

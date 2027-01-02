@@ -585,7 +585,7 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
             "vvs-naval-grey", "vvs-postwar-silver",
         ],
     },
-    # --- Imperial Japanese Navy Air Service (1) ---
+    # --- Imperial Japanese Navy Air Service (4) ---
     "a6m2": {
         "role": "fighter",
         "allowedMarkings": ["ijn-1941", "ijn-1943", "ija-1942", "none"],
@@ -596,6 +596,20 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
             "ijn-tainan-grey-green": ["ijn-1941", "ijn-1943"],
             "ijn-d1-dark-green": ["ijn-1943", "ijn-1941"],
             "ijn-d2-mitsubishi-green": ["ijn-1943", "ijn-1941"],
+        },
+    },
+    "a6m5": {
+        "role": "fighter",
+        "allowedMarkings": ["ijn-1943", "ijn-1941", "ija-1942", "none"],
+        "excludedCamos": ["ijn-night-fighter-black", "ijn-training-orange"],
+        "camoMarkings": {
+            "ijn-d1-dark-green": ["ijn-1943", "ijn-1941"],
+            "ijn-d2-mitsubishi-green": ["ijn-1943", "ijn-1941"],
+            "ijn-rabaul-field-mottle": ["ijn-1943", "ijn-1941"],
+            "ijn-guadalcanal-weathered": ["ijn-1943", "ijn-1941"],
+            "ijn-j3-ameiro": ["ijn-1941", "ijn-1943"],
+            "ijn-ash-grey": ["ijn-1941"],
+            "ijn-tainan-grey-green": ["ijn-1943", "ijn-1941"],
         },
     },
     "d3a1": {
@@ -624,13 +638,28 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
             "ijn-tainan-grey-green": ["ijn-1941", "ijn-1943"],
         },
     },
+    # --- Regia Aeronautica / ANR / ICBAF (3) ---
+    "cr42": {
+        "role": "fighter",
+        "allowedMarkings": ["ra-1940", "anr-1944", "icbaf-1944", "none"],
+        "excludedCamos": [],
+        "camoMarkings": {
+            "anr-rlm-74-75-76": ["anr-1944"],
+            "anr-late-verde-mottle": ["anr-1944"],
+            "icbaf-co-belligerent-olive": ["icbaf-1944"],
+            "ra-anelli-di-fumo": ["ra-1940", "anr-1944", "icbaf-1944"],
+            "ra-tavola10-blotch": ["ra-1940", "anr-1944", "icbaf-1944"],
+            "ra-nocciola-desert": ["ra-1940"],
+            "ra-early-3tone-mimetico": ["ra-1940"],
+            "ra-ostfront-winter": ["ra-1940"],
+        },
+    },
     # --- Imperial Japanese Army Air Service (1) ---
     "ki43": {
         "role": "fighter",
         "allowedMarkings": ["ija-1942", "none"],
         "excludedCamos": [],
     },
-    # --- Regia Aeronautica / ANR / ICBAF (2) ---
     "mc202": {
         "role": "fighter",
         "allowedMarkings": ["ra-1940", "anr-1944", "icbaf-1944", "none"],

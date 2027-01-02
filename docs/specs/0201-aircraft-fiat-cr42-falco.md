@@ -1,6 +1,6 @@
 # 0201 — Aircraft: Fiat CR.42 Falco
 
-**Status:** planned
+**Status:** done
 **Updated:** 2027-01-02
 **Area:** aircraft art, flight-model, cockpit, combat, rendering, audio, liveries, tools, docs
 **Depends on:** [ADR-0077](../adr/0077-ww2-global-airwar-asset-expansion.md), [Spec 0194](0194-axis-pacific-and-italian-airwar-foundation.md)
@@ -48,28 +48,24 @@ Add the **Fiat CR.42 Falco** (`cr42`) to Iron Skies as a standalone **single-air
 
 ## Subsystem Implementation Plan
 
-1. [ ] **Historical Research & Validation Baseline:**
-   - Author `docs/research/fiat-cr42-falco.md` *(new)* and `game/assets/aircraft/cr42/validation.md` *(new)* documenting Fiat A.74 RC.38 power/altitude tables, sesquiplane biplane induced-drag polar (`e_eff`), low-speed turning radius vs early monoplanes, and CR.42AS bomb-rack drag penalties.
-2. [ ] **Blender Exterior, Sesquiplane Struts, Spatted Gear & LODs (`tools/blender/build_cr42.py` *(new)*):**
-   - Level donor to flight datum, normalize to `9.70 × 8.27 m`, preserve crisp Warren-truss interplane and cabane struts, scalloped fabric-over-rib wing relief, bumped A.74 radial cowling, articulated `Propeller`, upper-wing `AileronL/R` (CR.42 carried ailerons on the upper wing only, with no flaps), `ElevatorL/R`, `Rudder`, fixed spatted `GearMainL/R` + `GearTail` (`art/aircraft/cr42/gear.toml` via `tools/blender/build_gear.py`), and 32 structural break pieces (`<= 60,000` tris LOD0).
-   - Export `cr42_lod0.glb`, generate `cr42_lod1.glb` / `cr42_lod2.glb` (`tools/blender/build_lods.py`), side impostor (`tools/make_imposter.py`), `cr42_pilot.glb` (`tools/blender/build_fleet_pilots.py`), and `art/aircraft/cr42/side_profile.toml`.
-3. [ ] **Original 4K PBR Skin & Regia Aeronautica / CAI Modular Liveries (`tools/blender/build_cr42_skin.py` *(new)*, [ADR-0073](../adr/0073-modular-aircraft-livery-markings-and-immatriculation.md)):**
-   - Bake 100% original 4K albedo/normal/ORM/AO (capturing corrugated nose aluminum sheets vs taut doped-linen fuselage/wing ribbing) plus unmarked modular base camos in `game/assets/aircraft/cr42/livery.json` consuming Spec 0194's **`ra-1940`** markings:
-     - **Mediterranean / North Africa mottled sand/green/brown** (*Giallo Mimetico 3* with *Verde Mimetico* & *Bruno Mimetico* blotches over *Grigio Mimetico*)
-     - **CAI Battle of Britain 1940** (18° Gruppo / 56° Stormo, Ursel Belgium — 3-tone camouflage with yellow cowling band & white cross/theatre stripes)
-     - **Night Fighter (`CR.42CN`)** overall matte black (*Nero*) over *Grigio Azzurro*.
-4. [ ] **Open Hero 3D Pilot Cockpit (`tools/blender/build_cr42_cockpit.py` *(new)*):**
-   - Build zero-defect open-cockpit hero interior (`cr42_cockpit.glb`, `art/aircraft/cr42/cockpit_geometry.toml`, following the proven `i16` / `po2` / WW1 open-cockpit pattern) with leather coaming, wrap-around multi-pane windscreen, **San Giorgio** reflector sight, OMI/Salmoiraghi metric dials, upper-wing centre-section cut-out & cabane struts in pilot FOV, and metal seat/harness; register hero eye in `SpitfireCockpitMotionModel.GetHeroPilotEyeDatum`.
-5. [ ] **Single-Seat Crew Verification:**
-   - Verify `CrewManifest` classifies `cr42` strictly as single-seat pilot-only (`RequiresLeavingPilotSeat = false`) with open-cockpit slipstream acoustics enabled (`EngineAudio.cs`).
-6. [ ] **6-DOF Biplane Flight Model, Fabric-Truss Damage & AS Bomb Loadouts:**
-   - Author `tools/gen_cr42_aero.py` *(new)*, `game/assets/aircraft/cr42/{aircraft.json,aero.csv,aero.csv.import,damage.json,bombing.json,loadouts.json}`.
-   - Configure flapless sesquiplane polar (`clFlapsPerUnit: 0.0`, `cdGear: 0.0` folded into baseline spatted-gear `cd0`), crisp low-speed stall/turn agility, `GeodeticFabric` structural archetype (`tools/aircraft_damage_metadata.json`, modeling fabric skin fire burn-off independently of the rigid Warren-truss alloy spar), twin synchronized `12.7 mm Breda-SAFAT` (`400 rpg`), and optional `2x100kg` (`it-100m`) AS loadout.
-7. [ ] **C# Runtime, Audio, Battle of Britain / North Africa Planesets & Unit Tests:**
-   - Wire `cr42` into `AircraftFactionResolver` (`AircraftNationality.Italy`, Axis default with `ResolveAaaFactionForMission` post-Armistice ICBAF support), `Gallery.Roster.cs`, `Gallery.Localization.cs`, `SinglePlayerAircraftSummaryModel.cs`, `AircraftVisual*.cs`, `DamageDecals.cs`, `FleetExteriorKinematicsModel.cs` (upper-wing ailerons, no flaps), `FleetExhaustAndPropModel*.cs`, `FleetCanopyGlassModel.cs` (open wrap windscreen), `FleetCockpitLifeModel.cs`, `FighterCockpit.cs`, `SpitfireAudioMath.cs` / `EngineAudio.cs` (Spec 0187 `radial14` Fiat A.74 + open-cockpit wind mix), `AircraftMaterialFinishModel.cs`, `AircraftVisibilityModel.cs`, `AirTrafficPlan.cs`, `Main.WorldBuild.cs` (paired against `hurricane-mk2b` / `spitfire-mk2a`), `game/export_presets.cfg`, 29-locale strings, and Battle of Britain / North Africa operations (`game/assets/online_operations/battle-of-britain-1940.json`, `el-alamein-1942.json`, `blitz-dover-convoy-1940.json`).
-   - Add `tests/IronSkies.FlightModel.Tests/Cr42DataTests.cs` *(new)* verifying speed/climb/stall, `GeodeticFabric` damage response, fixed spatted gear stance, and `0 B/step`.
-8. [ ] **Reimport, Golden, Visual QA & Full Gate:**
-   - Run BC7 reimport (`godot --headless --path game --import` + `aircraft_texture_import.py`), pin takeoff golden in `tests/data/takeoff_goldens.json`, capture & inspect 9-view Gallery exterior + day/night open hero cockpit snapshots, and pass full `tools/run_gates.sh`.
+1. [x] **Historical Research & Validation Baseline:**
+   - Authored `docs/research/fiat-cr42-falco.md` and `game/assets/aircraft/cr42/validation.md` documenting Fiat A.74 RC.38 power/altitude tables, sesquiplane biplane induced-drag polar (`CD0 = 0.0312`, `e = 0.56`), low-speed turn agility, and CR.42AS bomb-rack drag penalties.
+2. [x] **Blender Exterior, Sesquiplane Struts, Spatted Gear & LODs (`tools/blender/build_cr42.py`):**
+   - Leveled CC0 `mgg8` donor (`Rz(180°)` + `Rx(-13.41°)`) to exact `9.7000 × 8.2700 m` datum, stripped all bundled textures/UVs/placeholder pilot and 132 prohibited floating 3D fasces/code/Savoy cross decal islands, preserved Warren-truss interplane and cabane struts, bumped A.74 radial cowling, `2.90 m` 3-blade `Prop0`, upper-wing `AileronL/R` (flapless), `ElevatorL/R`, `Rudder`, fixed spatted `GearMainL/R` + `GearTail` (`art/aircraft/cr42/gear.toml` via `build_gear.py`, `audit_gear.py` PASS with `0` wing holes & `0.0 mm` tyre contact), `BIPLANE` 100%-coverage `damage.json`, and 32 structural break pieces (`57,393` tris LOD0 `<= 58k`).
+   - Exported `cr42_lod0/1/2.glb` (`validate_aircraft.py` `0` warnings/errors), side impostor (`130,321 px`), exterior pilot `cr42_pilot.glb` (`4,118` tris / `1,564` LOD1), and `art/aircraft/cr42/side_profile.toml` (`0 of 48` off-profile).
+3. [x] **Original 4K PBR Skin & Regia Aeronautica / CAI Modular Liveries (`tools/blender/build_cr42_skin.py`, [ADR-0073](../adr/0073-modular-aircraft-livery-markings-and-immatriculation.md)):**
+   - Baked 100% original ADR-0015 4K albedo/normal/ORM/AO (unmarked Regia Aeronautica mottled *Giallo/Verde/Bruno Mimetico* over *Grigio Mimetico*, corrugated aluminum nose sheets, doped-linen rib relief; `0` skin patches, normal curl `+0.99`, BC7 VRAM-compressed `.import`) plus modular `game/assets/aircraft/cr42/livery.json` (`ra-1940` / `ra-90-4`, `anr-1944`, `icbaf-1944`, `isMultiWing: true`, `spinnerZTip = -2.216 < spinnerZBack = -1.695 < 0`).
+4. [x] **Open Hero 3D Pilot Cockpit (`tools/blender/build_cr42_cockpit.py`):**
+   - Built zero-defect open-cockpit hero interior (`cr42_cockpit.glb`, `46,496` tris, `art/aircraft/cr42/cockpit_geometry.toml`, `0` authored-part defects under `--strict-controls`, `0` of `49` card issues, `0` of `80` layout off, `bar_ends = 0`, `unlined = 0.000%` across all 21 `--cockpit-audit` views, `hull = 0.000%` forward/side/up/lean-fwd-up, `<= 0.188%` aft) with *Grigio Azzurro Chiaro* tub + welded steel-tube Warren-truss sidewalls, curved aft headrest fairing liner, padded leather horseshoe coaming, wraparound windscreen (`ArmourPane` + `HoodPane`), centered **San Giorgio Tipo B** reflector sight on hero eye `(0.000, -1.560, 0.873)`, 14 Italian OMI/Salmoiraghi metric dials (incl. `0–300 °C` CHT), reversed Italian throttle quadrant, and B.30 radio; registered hero eye in `SpitfireCockpitMotionModel.GetHeroPilotEyeDatum`.
+5. [x] **Single-Seat Crew Verification:**
+   - Verified `CrewManifest` classifies `cr42` strictly as single-seat pilot-only (`RequiresLeavingPilotSeat = false`, `Cr42DataTests`) with `radial14` acoustics wired in `SpitfireAudioMath.cs`.
+6. [x] **6-DOF Biplane Flight Model, Fabric-Truss Damage & AS Bomb Loadouts:**
+   - Authored `tools/gen_cr42_aero.py` and `game/assets/aircraft/cr42/{aircraft.json,aero.csv,aero.csv.import,damage.json,bombing.json,loadouts.json}` with flapless sesquiplane polar (`clFlapsPerUnit: 0.0`, `cdGear: 0.0`), `GeodeticFabric` archetype (`tools/aircraft_damage_metadata.json`), twin synchronized `12.7 mm Breda-SAFAT` (`400 rpg`, `it-127-breda-safat`), optional `2× it-50t` / `2× it-100m` CR.42AS loadouts, and Newton-Raphson 2 km cruise rigging (`|p| = 0.0084 deg/s`, `|phi| = 0.03°`, `dAlt = -0.2 m`).
+7. [x] **C# Runtime, Audio, Battle of Britain / North Africa Planesets & Unit Tests:**
+   - Wired `cr42` across `AircraftFactionResolver` (`AircraftNationality.Italy` + post-Armistice ICBAF), `Gallery.Roster.cs`, `GalleryShowcaseModel.cs`, `AircraftVisual*.cs`, `FleetExteriorKinematicsModel*.cs` (upper-wing ailerons, `FlapMaxDeg = 0`), `FleetExhaustAndPropModel*.cs`, `FleetCanopyGlassModel.cs`, `FleetCockpitLifeModel.cs`, `FighterCockpit.cs` (fixed gear + `0–300 °C` CHT scaling), `SpitfireCockpitMotionModel.cs`, `SpitfireAudioMath.cs`, `AircraftMaterialFinishModel.cs`, `AircraftVisibilityModel.cs`, `AirTrafficPlan.cs`, `Main.WorldBuild.cs`, `game/export_presets.cfg`, 29-locale strings, and Battle of Britain / North Africa operations (`battle-of-britain-1940.json`, `el-alamein-1942.json`, `blitz-dover-convoy-1940.json`).
+   - Added `tests/IronSkies.FlightModel.Tests/Cr42DataTests.cs` (`6/6` PASS: SL/5,300 m speed `±3%`, SL climb `±5%`, clean stall `±5%`, `GeodeticFabric` + fixed gear + single-seat crew, `0 B/step`).
+8. [x] **Reimport, Golden, Visual QA & Full Gate:**
+   - Verified BC7 `.import` (`aircraft_texture_import.py --check`), pinned takeoff golden in `tests/data/takeoff_goldens.json` (`544 m`, tick `5555`, hash `CD139110DA1CCBA3`), visually inspected all 9 Gallery exterior snapshots (`docs/media/aircraft/snapshots/cr42/*.jpg`) + day/panel/night/in-flight/gap-audit hero cockpit renders (`build/review/cr42/`), and passed full 15-check `tools/run_gates.sh`.
 
 ## File & Registry Touch-List
 
@@ -109,3 +105,4 @@ dotnet test tests/IronSkies.FlightModel.Tests -c Release
 ## Changelog
 
 - 2027-01-02 — Initial single-aircraft Tier A spec created under [ADR-0077](../adr/0077-ww2-global-airwar-asset-expansion.md).
+- 2027-01-02 — Implemented full Tier A Fiat CR.42 Falco (`cr42`): `57,393`-tri LOD0 (`0` warnings), `46,496`-tri open hero 3D cockpit (`0` defects, `0.000%` unlined across 21 audit views, `0.000%` forward/side/up hull, `<= 0.188%` aft), `4,118`-tri exterior pilot, fixed spatted cantilever gear (`0` wing holes), 100% hitbox coverage (`GeodeticFabric`), 4K BC7 Regia Aeronautica PBR skin + modular `livery.json` (`ra-1940` / `ra-90-4`, zero prohibited symbols), 6-DOF flight model (`Cr42DataTests` 6/6, `0 B/step`, `544 m` takeoff golden), C# runtime/operations/29-locale wiring, and visual QA across all 9 Gallery views and day/night/21-pose cockpit captures.

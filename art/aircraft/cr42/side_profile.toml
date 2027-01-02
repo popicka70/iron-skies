@@ -1,0 +1,154 @@
+# Side outline of the Fiat CR.42 Falco (1939-43, Fiat A.74 RC.38 14-cyl radial) in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py (spec 0140 / spec 0201).
+#
+# Sources (independent published engineering dimensions & PD wartime manuals; zero CC BY-SA/NC/ND):
+#   FIAT    Ministero dell'Aeronautica, "Aeroplano Fiat CR.42 Falco — Istruzioni e Norme per il
+#           Montaggio e la Regolazione" (1939-41, Public Domain): unequal-span sesquiplane upper
+#           wingspan 9.700 m / lower wingspan 6.500 m, overall length 8.270 m, 3-blade Fiat-Hamilton
+#           3D.41-1 propeller diameter 2.900 m, bumped Fiat A.74 RC.38 radial cowling (1.24 m dia),
+#           Warren-truss rigid interplane & cabane struts (no wire bracing), open cockpit with
+#           swept wraparound windscreen and high dorsal headrest fairing, fixed cantilever spatted
+#           main undercarriage (1.90 m track, 618 x 150 mm tyres) and spatted tailwheel (200 x 60 mm).
+#   RAF     Air Ministry / Farnborough Technical Evaluation of Captured Fiat CR.42 MM 5701
+#           (1940-41, Public Domain): orthographic GA dimensions & side profile confirming 13.4 deg
+#           ground attitude, swept sesquiplane stagger, rounded dorsal fin/rudder crown, and spatted gear.
+
+tolerance_m = 0.035
+
+# Upper silhouette: bumped A.74 radial cowl, upper sesquiplane wing, swept windscreen, headrest fairing, fin/rudder crown.
+top = [
+  [1.70, 0.506, 0.04], [1.40, 0.622], [1.00, 0.628],
+  [0.50, 1.269, 0.045], [0.00, 1.316], [-0.50, 1.284],
+  [-1.18, 0.931, 0.045], [-2.10, 0.847], [-2.80, 0.682],
+  [-3.50, 0.611], [-4.20, 0.547], [-4.65, 1.367, 0.045],
+  [-5.05, 1.703], [-5.35, 1.689], [-5.65, 1.354, 0.045],
+]
+
+# Lower silhouette: A.74 cowl belly, lower wing / rear fuselage belly tapering to tailwheel spat.
+bottom = [
+  [1.70, -0.512, 0.04], [1.40, -0.668],
+  [-0.50, -0.701], [-0.95, -0.676], [-1.55, -0.597],
+  [-2.10, -0.543], [-2.80, -0.466], [-3.50, -0.390],
+  [-4.20, -0.292], [-4.65, -0.262], [-5.05, -0.242],
+]
+
+[[edge]]
+name = "spinner nose tip"
+node = ["Spinner"]
+edge = "front"
+z = 0.000
+y = 2.216
+tolerance_m = 0.025
+
+[[edge]]
+name = "windscreen front slope"
+node = ["Canopy"]
+edge = "front"
+z = 0.78
+y = -1.015
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, low"
+node = ["Fin"]
+edge = "front"
+z = 0.75
+y = -4.332
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, mid"
+node = ["Fin"]
+edge = "front"
+z = 1.15
+y = -4.566
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, low"
+node = ["Rudder"]
+edge = "rear"
+z = 0.75
+y = -5.804
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 1.45
+y = -5.600
+tolerance_m = 0.04
+
+[[level]]
+name = "windscreen crown"
+node = ["Canopy"]
+window = [-1.25, -1.10]
+side = "high"
+z = 0.969
+tolerance_m = 0.03
+
+[[level]]
+name = "fin and rudder tip"
+node = ["Fin", "Rudder"]
+window = [-5.40, -4.90]
+side = "high"
+z = 1.703
+tolerance_m = 0.03
+
+[[level]]
+name = "elevator hinge line"
+node = ["ElevatorL", "ElevatorR"]
+side = "middle"
+window = [-5.40, -5.15]
+z = 0.230
+tolerance_m = 0.03
+
+[[width]]
+name = "upper sesquiplane wing half-span"
+node = ["ExteriorStatic"]
+y = -0.10
+x = 4.846
+tolerance_m = 0.03
+
+[[width]]
+name = "Fiat A.74 radial cowling half-width"
+node = ["FuselageFront"]
+y = 1.40
+x = 0.622
+tolerance_m = 0.03
+
+[[width]]
+name = "cockpit fuselage half-width"
+node = ["FuselageCenter"]
+y = -1.55
+x = 0.539
+tolerance_m = 0.03
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorStatic", "ElevatorL", "ElevatorR"]
+y = -5.30
+x = 1.608
+tolerance_m = 0.04
+
+[[part]]
+name = "spinner"
+node = ["Spinner"]
+at_y = { front = 2.216, rear = 1.756 }
+at_z = { middle = 0.000 }
+tolerance_m = 0.04
+
+[[part]]
+name = "main wheel"
+node = ["GearWheelR_tyre"]
+at_y = { middle = 0.571 }
+at_z = { low = -1.811, high = -1.193 }
+tolerance_m = 0.025
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -5.544 }
+at_z = { low = -0.355, high = -0.155 }
+tolerance_m = 0.025

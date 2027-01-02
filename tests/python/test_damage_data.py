@@ -26,9 +26,9 @@ def _load_pair(ac_id: str) -> tuple[dict, dict]:
 class CheckDamageDataTests(unittest.TestCase):
     def test_real_fleet_passes_47_of_47_with_zero_errors(self) -> None:
         passed, total, errors = cdd.audit_fleet(ROOT)
-        self.assertEqual(total, 59)
+        self.assertEqual(total, 61)
         self.assertEqual(errors, [])
-        self.assertEqual(passed, 59)
+        self.assertEqual(passed, 61)
 
         proc = subprocess.run(
             [sys.executable, str(ROOT / "tools" / "check_damage_data.py")],
@@ -38,7 +38,7 @@ class CheckDamageDataTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        self.assertEqual(proc.stdout.strip(), "59/59 PASS, 0 errors")
+        self.assertEqual(proc.stdout.strip(), "61/61 PASS, 0 errors")
 
     def test_check1_catches_missing_or_misclassified_cooling_and_governor(self) -> None:
         ac_fw, dmg_fw = _load_pair("fw190-a8")

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "id": "blitz-vila-kolombangara-1943",
-  "title": "Blitz: Vila Kolombangara — Kula Gulf Defense",
+  "title": "Blitz: Vila Kolombangara \u2014 Kula Gulf Defense",
   "titleKey": "online.op.blitz_vila_kolombangara.title",
   "briefingKey": "online.op.blitz_vila_kolombangara.briefing",
   "theatre": "solomons-1942",
@@ -41,13 +41,13 @@
   "coalitions": [
     {
       "id": "allies",
-      "displayName": "Allies — Kula Gulf Strike Wing",
+      "displayName": "Allies \u2014 Kula Gulf Strike Wing",
       "initialTickets": 500,
       "sectorGoal": 0
     },
     {
       "id": "axis",
-      "displayName": "IJN — Kolombangara Defense Force",
+      "displayName": "IJN \u2014 Kolombangara Defense Force",
       "initialTickets": 500,
       "sectorGoal": 0
     }
@@ -72,6 +72,14 @@
       "planeset": [
         {
           "aircraftId": "a6m2",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "a6m5",
           "allowedLoadouts": [
             ""
           ],
@@ -115,12 +123,9 @@
           "replenishSeconds": 0
         },
         {
-          "aircraftId": "ki43",
+          "aircraftId": "a6m5",
           "allowedLoadouts": [
-            "",
-            "2x200l-tank",
-            "2x100kg",
-            "2x250kg"
+            ""
           ],
           "maxStock": -1,
           "replenishSeconds": 0
@@ -132,6 +137,15 @@
             "4x250kg",
             "1x800kg-ap",
             ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ki43",
+          "allowedLoadouts": [
+            "",
+            "2x200l-tank"
           ],
           "maxStock": -1,
           "replenishSeconds": 0

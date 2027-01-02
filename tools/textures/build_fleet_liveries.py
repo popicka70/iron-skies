@@ -118,13 +118,15 @@ AIRCRAFT_PROFILES: dict[str, tuple[list[dict[str, Any]], str, str, str]] = {
     "tu2":            (VVS_CAMOS, "vvs-amt4-6-green-black", "vvs-1943", "vvs-white-27"),
     "il4":            (VVS_CAMOS, "vvs-amt4-6-green-black", "vvs-1943", "vvs-white-27"),
     "po2":            (VVS_CAMOS, "vvs-night-witch", "vvs-1943", "vvs-white-27"),
-    # Imperial Japanese Navy Air Service (3)
+    # Imperial Japanese Navy Air Service (4)
     "a6m2":           (IJN_FIGHTER_CAMOS, "ijn-j3-ameiro", "ijn-1941", "ijn-ai-101"),
+    "a6m5":           (IJN_FIGHTER_CAMOS, "original-baked", "ijn-1943", "ijn-v-103"),
     "d3a1":           (IJN_FIGHTER_CAMOS, "ijn-j3-ameiro", "ijn-1941", "ijn-ai-208"),
     "g4m1":           (IJN_FIGHTER_CAMOS, "ijn-d2-mitsubishi-green", "ijn-1941", "ijn-k-310"),
     # Imperial Japanese Army Air Service (1)
     "ki43":           (IJA_FIGHTER_CAMOS, "original-baked", "ija-1942", "ija-64-sentai-1"),
-    # Regia Aeronautica / ANR / ICBAF (2)
+    # Regia Aeronautica / ANR / ICBAF (3)
+    "cr42":           (ITALIAN_FIGHTER_CAMOS, "original-baked", "ra-1940", "ra-90-4"),
     "mc202":          (ITALIAN_FIGHTER_CAMOS, "original-baked", "ra-1940", "ra-90-4"),
     "sm79":           (ITALIAN_FIGHTER_CAMOS, "original-baked", "ra-1940", "ra-278-1"),
 }
@@ -297,7 +299,7 @@ def compute_placement(aircraft_id: str, aircraft_dir: pathlib.Path) -> dict[str,
     if wing_u is not None:
         wing_slice_mask &= (vz >= wing_u[4] - 0.6) & (vz <= wing_u[5] + 0.6)
     # For biplanes & triplanes, isolate the top wing chord (top half of wing Y range)
-    if aircraft_id in ("po2", "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel") and wing_u is not None:
+    if aircraft_id in ("cr42", "po2", "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel") and wing_u is not None:
         wing_slice_mask &= (vy >= wing_y)
     wing_slice = verts[wing_slice_mask]
     if wing_slice.shape[0] >= 12:
@@ -390,6 +392,12 @@ def compute_placement(aircraft_id: str, aircraft_dir: pathlib.Path) -> dict[str,
             # Short stubby barrel fuselage
             rear_z0 = 0.95
             rear_z1 = 3.05
+        elif aircraft_id == "cr42":
+            # Keep squadriglia code & white Mediterranean band cleanly on the rear
+            # fuselage flank aft of the open cockpit (Godot Z = 1.28..1.85) and ahead
+            # of the horizontal tailplane leading edge (Z = 4.45).
+            rear_z0 = 2.05
+            rear_z1 = 4.25
         elif aircraft_id == "sm79":
             # Place Italian 278-1 squadriglia code cleanly on the solid fuselage flank
             # ahead of the open waist gun hatches (Godot Z = 5.42..6.48), keeping the
@@ -507,7 +515,7 @@ def compute_placement(aircraft_id: str, aircraft_dir: pathlib.Path) -> dict[str,
         "airframeNoseZ": _r(nose_z),
         "airframeTailZ": _r(tail_z),
         "airframeWingY": _r(wing_y),
-        "isMultiWing": aircraft_id in ("po2", "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel"),
+        "isMultiWing": aircraft_id in ("cr42", "po2", "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel"),
     }
 
 

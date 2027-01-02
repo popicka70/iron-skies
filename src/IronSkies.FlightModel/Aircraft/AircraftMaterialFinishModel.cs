@@ -689,10 +689,13 @@ public static class AircraftMaterialFinishModel
                 profile = LuftwaffeTactical with { RoughnessScale = 0.80, ClearcoatStrength = 0.14, ExhaustAndOilStrength = 0.82 };
                 return true;
 
-            // Imperial Japanese Navy fighters & dive bombers (J3 Ameiro lacquer over smooth flush aluminum)
+            // Imperial Japanese Navy fighters & dive bombers (J3 Ameiro lacquer / D1 dark green over flush aluminum)
             case "a6m2":
             case "d3a1":
                 profile = LuftwaffeSatinFighter with { RoughnessScale = 0.68, ClearcoatStrength = 0.24, FabricControlBlend = 0.42, SkinWavinessStrength = 0.18 };
+                return true;
+            case "a6m5":
+                profile = LuftwaffeSatinFighter with { RoughnessScale = 0.72, ClearcoatStrength = 0.20, FabricControlBlend = 0.36, SkinWavinessStrength = 0.20, ExhaustAndOilStrength = 0.64 };
                 return true;
 
             // Imperial Japanese Army fighters (IJA dark green over natural Alclad aluminum, fabric control surfaces)
@@ -706,6 +709,9 @@ public static class AircraftMaterialFinishModel
                 return true;
 
             // Regia Aeronautica fighters & bombers (matte-satin Mediterranean enamel over metal/plywood/fabric)
+            case "cr42":
+                profile = LuftwaffeTactical with { RoughnessScale = 0.82, ClearcoatStrength = 0.12, FabricControlBlend = 0.68, SkinWavinessStrength = 0.14, ExhaustAndOilStrength = 0.72 };
+                return true;
             case "mc202":
                 profile = LuftwaffeSatinFighter with { RoughnessScale = 0.76, ClearcoatStrength = 0.16, FabricControlBlend = 0.40, SkinWavinessStrength = 0.22 };
                 return true;

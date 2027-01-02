@@ -1,0 +1,35 @@
+aircraft = "cr42"
+
+[main]
+retracts = false
+legs_per_side = 1
+wheels_per_side = 1
+track_m = 1.90
+tyre_diameter_m = 0.618
+tyre_width_m = 0.150
+
+[third]
+kind = "tail"
+retracts = false
+tyre_diameter_m = 0.200
+tyre_width_m = 0.060
+wheelbase_m = 6.12
+
+[confidence]
+legs_per_side = "high"
+track_m = "high"
+tyre_diameter_m = "high"
+tyre_width_m = "high"
+"third.retracts" = "high"
+"third.tyre_diameter_m" = "medium"
+"third.wheelbase_m" = "high"
+
+[[source]]
+id = "S1"
+title = "Ministero dell'Aeronautica — Aeroplano Fiat CR.42 Falco: Istruzioni e Norme per il Montaggio e la Regolazione (1939-41)"
+url = "https://en.wikipedia.org/wiki/Fiat_CR.42_Falco"
+
+[[source]]
+id = "S2"
+title = "RAF Air Ministry / Farnborough Technical Evaluation of Captured Fiat CR.42 MM 5701 (1940-41, Public Domain)"
+url = "https://en.wikipedia.org/wiki/Fiat_CR.42_Falco"

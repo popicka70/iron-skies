@@ -405,6 +405,24 @@ public static partial class FleetExteriorKinematicsModel
         flapLeft: H(0.9905f, -0.0909f, 0.1032f),
         flapMaxDeg: 60.0f);
 
+    // Mitsubishi A6M5 Model 52 Zero ("Zeke 52", Sakae 21 carrier fighter; plane-bisected zero-pivot
+    // clipped-wing ailerons, split landing flaps 60 deg, elevators, vertical rudder, sliding canopy hood,
+    // inward-retracting wide-track 600x175 mm main wheels and forward-retracting 220 mm tailwheel).
+    private static readonly KinematicsProfile ProfileA6m5 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 16.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 22.0f,
+        rudderMaxDeg: 30.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.62f,
+        aileronLeft: H(0.9876f, -0.1064f, 0.1156f),
+        elevatorLeft: H(0.9996f, 0.0000f, -0.0275f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.300f),
+        thirdWheel: W(0.110f),
+        flapLeft: H(0.9860f, -0.1111f, 0.1246f),
+        flapMaxDeg: 60.0f);
+
     // Aichi D3A1 Model 11 ("Val", Mitsubishi Kinsei 44 carrier dive bomber; plane-bisected zero-pivot
     // elliptical-wing ailerons, split landing flaps 55 deg, elevators, vertical rudder, sliding pilot
     // canopy hood, fixed spatted 750x210 mm main wheels and fixed 180 mm tailwheel).
@@ -422,6 +440,24 @@ public static partial class FleetExteriorKinematicsModel
         thirdWheel: W(0.090f),
         flapLeft: H(0.9966f, -0.0786f, 0.0233f),
         flapMaxDeg: 55.0f);
+
+    // Fiat CR.42 Falco (Fiat A.74 RC.38 840 hp sesquiplane biplane fighter; plane-bisected
+    // zero-pivot upper-wing ailerons, elevators, vertical rudder, open cockpit, fixed spatted
+    // cantilever 618x150 mm main gear, fixed spatted 200x60 mm tailwheel, no wing flaps).
+    private static readonly KinematicsProfile ProfileCr42 = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 24.0f,
+        rudderMaxDeg: 30.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9992f, -0.0361f, 0.0187f),
+        elevatorLeft: H(0.9999f, -0.0001f, -0.0162f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.309f),
+        thirdWheel: W(0.100f),
+        flapLeft: H(1.0f, 0.0f, 0.0f),
+        flapMaxDeg: 0.0f);
 
     // Macchi C.202 Folgore (Alfa Romeo RA.1000 / DB 601Aa Italian fighter; Castoldi +20 cm asymmetric
     // port wing, plane-bisected zero-pivot balanced ailerons, split landing flaps 50 deg, elevators,

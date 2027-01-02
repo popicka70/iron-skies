@@ -12,10 +12,10 @@
       "tick": 5542,
       "hash": "9402012EB886EB32"
     },
-    "albatros-dva": {
-      "distance_m": 426.0,
-      "tick": 5860,
-      "hash": "5D9465A4AF7CD528"
+    "a6m5": {
+      "distance_m": 701.0,
+      "tick": 5867,
+      "hash": "9F2E7254C7135E87"
     },
     "ar234-b2": {
       "distance_m": 1186.0,
@@ -72,11 +72,6 @@
       "tick": 8240,
       "hash": "04D61C3E541A8A11"
     },
-    "fokker-dr1": {
-      "distance_m": 274.0,
-      "tick": 4360,
-      "hash": "F99804DB23B76905"
-    },
     "fw190-a8": {
       "distance_m": 893.0,
       "tick": 6117,
@@ -122,11 +117,6 @@
       "tick": 6370,
       "hash": "FC737E4A4F5E3A95"
     },
-    "i16": {
-      "distance_m": 658.0,
-      "tick": 5764,
-      "hash": "ECD7AA54492ED1D6"
-    },
     "il2m3": {
       "distance_m": 922.0,
       "tick": 8086,
@@ -152,11 +142,6 @@
       "tick": 6855,
       "hash": "B8F072BDB4C542DD"
     },
-    "ki43": {
-      "distance_m": 583.0,
-      "tick": 5343,
-      "hash": "C07A3D5A2F948869"
-    },
     "la5fn": {
       "distance_m": 793.0,
       "tick": 5796,
@@ -172,11 +157,6 @@
       "tick": 7727,
       "hash": "936CE21B320C1F3D"
     },
-    "mc202": {
-      "distance_m": 700.0,
-      "tick": 5864,
-      "hash": "2511C2DD55A3286B"
-    },
     "me163-b1a": {
       "distance_m": 1163.0,
       "tick": 6863,
@@ -191,11 +171,6 @@
       "distance_m": 825.0,
       "tick": 5506,
       "hash": "AF9271CDE0B16D6B"
-    },
-    "nieuport-17": {
-      "distance_m": 307.0,
-      "tick": 4314,
-      "hash": "E27CF97C9E1B181B"
     },
     "p38j": {
       "distance_m": 1149.0,
@@ -231,21 +206,6 @@
       "distance_m": 316.0,
       "tick": 4676,
       "hash": "5AD150F3B24C49D3"
-    },
-    "sm79": {
-      "distance_m": 844.0,
-      "tick": 7412,
-      "hash": "402962E3A14FC623"
-    },
-    "sopwith-camel": {
-      "distance_m": 289.0,
-      "tick": 4273,
-      "hash": "054005CBFFB492D3"
-    },
-    "sopwith-triplane": {
-      "distance_m": 307.0,
-      "tick": 4580,
-      "hash": "97A718AA904B1F9A"
     },
     "spitfire-mk14": {
       "distance_m": 615.0,
@@ -296,6 +256,56 @@
       "distance_m": 854.0,
       "tick": 6732,
       "hash": "6EC57BFE8A7FAD87"
+    },
+    "i16": {
+      "distance_m": 658.0,
+      "tick": 5764,
+      "hash": "ECD7AA54492ED1D6"
+    },
+    "fokker-dr1": {
+      "distance_m": 274.0,
+      "tick": 4360,
+      "hash": "F99804DB23B76905"
+    },
+    "albatros-dva": {
+      "distance_m": 426.0,
+      "tick": 5860,
+      "hash": "5D9465A4AF7CD528"
+    },
+    "nieuport-17": {
+      "distance_m": 307.0,
+      "tick": 4314,
+      "hash": "E27CF97C9E1B181B"
+    },
+    "sopwith-triplane": {
+      "distance_m": 307.0,
+      "tick": 4580,
+      "hash": "97A718AA904B1F9A"
+    },
+    "sopwith-camel": {
+      "distance_m": 289.0,
+      "tick": 4273,
+      "hash": "054005CBFFB492D3"
+    },
+    "mc202": {
+      "distance_m": 700.0,
+      "tick": 5864,
+      "hash": "2511C2DD55A3286B"
+    },
+    "sm79": {
+      "distance_m": 844.0,
+      "tick": 7412,
+      "hash": "402962E3A14FC623"
+    },
+    "cr42": {
+      "distance_m": 544.0,
+      "tick": 5555,
+      "hash": "CD139110DA1CCBA3"
+    },
+    "ki43": {
+      "distance_m": 583.0,
+      "tick": 5343,
+      "hash": "C07A3D5A2F948869"
     }
   },
   "default": {
