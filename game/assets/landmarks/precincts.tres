@@ -280,7 +280,20 @@ Polygons = Dictionary[String, PackedVector2Array]({
 "alexandria-qaitbay-citadel": PackedVector2Array(-0.500, 0.193, -0.458, 0.097, -0.447, -0.102, -0.416, -0.244, -0.381, -0.377, -0.375, -0.474, 0.032, -0.479, 0.387, -0.458, 0.457, -0.315, 0.500, 0.067, 0.406, 0.139, 0.354, 0.214, 0.338, 0.458, 0.005, 0.472, -0.464, 0.241),
 "tripoli-red-castle": PackedVector2Array(-0.500, -0.360, -0.313, -0.385, 0.292, -0.401, 0.500, -0.500, 0.452, -0.208, 0.328, 0.098, 0.389, 0.188, 0.385, 0.287, 0.328, 0.397, 0.254, 0.500, 0.082, 0.482, -0.051, 0.366, -0.312, 0.355, -0.462, 0.300, -0.500, 0.247, -0.482, -0.127),
 "tunis-zitouna-mosque": PackedVector2Array(-0.487, 0.435, -0.500, 0.229, -0.414, 0.222, -0.440, -0.500, 0.496, -0.471, 0.500, -0.390, 0.437, -0.384, 0.500, 0.358, 0.004, 0.442, 0.011, 0.489, -0.074, 0.498, -0.303, 0.498, -0.416, 0.500),
-"algiers-casbah-citadel": PackedVector2Array(0.488, -0.367, 0.500, -0.313, 0.351, 0.107, 0.006, 0.351, 0.032, 0.437, -0.050, 0.494, -0.075, 0.405, -0.281, 0.500, -0.405, -0.249, -0.500, -0.372, -0.477, -0.432, -0.399, -0.500, -0.316, -0.479, -0.282, -0.349, -0.072, -0.500)
+"algiers-casbah-citadel": PackedVector2Array(0.488, -0.367, 0.500, -0.313, 0.351, 0.107, 0.006, 0.351, 0.032, 0.437, -0.050, 0.494, -0.075, 0.405, -0.281, 0.500, -0.405, -0.249, -0.500, -0.372, -0.477, -0.432, -0.399, -0.500, -0.316, -0.479, -0.282, -0.349, -0.072, -0.500),
+"romano-americana": PackedVector2Array(-0.50, -0.50, 0.50, -0.50, 0.50, 0.50, -0.50, 0.50),
+"unirea-speranta": PackedVector2Array(-0.50, -0.50, 0.50, -0.50, 0.50, 0.50, -0.50, 0.50),
+"columbia-aquila": PackedVector2Array(-0.50, -0.50, 0.50, -0.50, 0.50, 0.50, -0.50, 0.50),
+"creditul-minier-brazi": PackedVector2Array(-0.50, -0.50, 0.50, -0.50, 0.50, 0.50, -0.50, 0.50),
+"steaua-romana-campina": PackedVector2Array(-0.50, -0.50, 0.50, -0.50, 0.50, 0.50, -0.50, 0.50),
+"leuna-merseburg": PackedVector2Array(-0.50, -0.50, 0.50, -0.50, 0.50, 0.50, -0.50, 0.50),
+"poelitz-hydrierwerke": PackedVector2Array(-0.50, -0.50, 0.50, -0.50, 0.50, 0.50, -0.50, 0.50),
+"bruex-most-stw": PackedVector2Array(-0.50, -0.50, 0.50, -0.50, 0.50, 0.50, -0.50, 0.50),
+"blechhammer-north": PackedVector2Array(-0.50, -0.50, 0.50, -0.50, 0.50, 0.50, -0.50, 0.50),
+"gelsenkirchen-scholven": PackedVector2Array(-0.50, -0.50, 0.50, -0.50, 0.50, 0.50, -0.50, 0.50),
+"vienna-lobau-refinery": PackedVector2Array(-0.50, -0.50, 0.50, -0.50, 0.50, 0.50, -0.50, 0.50),
+"bratislava-apollo-refinery": PackedVector2Array(-0.50, -0.50, 0.50, -0.50, 0.50, 0.50, -0.50, 0.50),
+"rotterdam-pernis-refinery": PackedVector2Array(-0.50, -0.50, 0.50, -0.50, 0.50, 0.50, -0.50, 0.50)
 })
 Silhouettes = Dictionary[String, Vector2]({
 "amiens-cathedral": Vector2(12, 3.2),
@@ -544,5 +557,18 @@ Silhouettes = Dictionary[String, Vector2]({
 "alexandria-qaitbay-citadel": Vector2(140, 1.4),
 "tripoli-red-castle": Vector2(160, 1.4),
 "tunis-zitouna-mosque": Vector2(40, 1.8),
-"algiers-casbah-citadel": Vector2(140, 1.4)
+"algiers-casbah-citadel": Vector2(140, 1.4),
+"romano-americana": Vector2(1200, 1.4),
+"unirea-speranta": Vector2(820, 1.4),
+"columbia-aquila": Vector2(780, 1.4),
+"creditul-minier-brazi": Vector2(920, 1.4),
+"steaua-romana-campina": Vector2(680, 1.4),
+"leuna-merseburg": Vector2(1400, 1.6),
+"poelitz-hydrierwerke": Vector2(1240, 1.5),
+"bruex-most-stw": Vector2(1180, 1.5),
+"blechhammer-north": Vector2(1200, 1.5),
+"gelsenkirchen-scholven": Vector2(1080, 1.5),
+"vienna-lobau-refinery": Vector2(1100, 1.4),
+"bratislava-apollo-refinery": Vector2(740, 1.4),
+"rotterdam-pernis-refinery": Vector2(1280, 1.4)
 })

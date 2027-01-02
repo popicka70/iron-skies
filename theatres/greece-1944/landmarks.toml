@@ -95,6 +95,57 @@ height_m = 33.9 # c. 1535 Ottoman cylindrical coastal tower (22.7 m drum diamete
 model = "white-tower-thessaloniki"
 model_heading_deg = 244 # Circular footprint (long edge bears 244.34 deg).
 
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
 
+[[landmark]]
+id = "piraeus-drapetsona-refinery"
+name = "Piraeus–Drapetsona Oil Refineries & Chemical Docks"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Greece, refinery): Industrial dockside oil terminals, fertilizer works, and fuel stores guarding Piraeus harbour; heavily bombed 1941-44.
+lat = 37.94561
+lon = 23.62009
+heading_deg = 112.0
+length_m = 880.0
+width_m = 460.0
+height_m = 14.0
+style = "refinery"
+chimneys = 4
+chimney_m = 42.0
+replace_generic = false
 
+[[landmark]]
+id = "skaramangas-eleusis-shipyard"
+name = "Skaramangas & Eleusis Naval Shipyard and Oil Terminal"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Greece, shipyard): Royal Hellenic / Kriegsmarine Aegean ship-repair dockyard and Eleusis bay petroleum depot.
+lat = 38.00650
+lon = 23.59700
+heading_deg = 166.0
+length_m = 860.0
+width_m = 440.0
+height_m = 16.0
+style = "shipyard"
+chimneys = 2
+chimney_m = 46.0
+replace_generic = false
 
+[[landmark]]
+id = "thessaloniki-port-industrial"
+name = "Thessaloniki Port Fuel Depot & Industrial Silos"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Greece, power_station): Aegean railhead harbour, grain/fuel silos, and power station supporting Axis Balkans logistics.
+lat = 40.63500
+lon = 22.92550
+heading_deg = 126.0
+length_m = 780.0
+width_m = 420.0
+height_m = 20.0
+style = "power_station"
+chimneys = 3
+chimney_m = 48.0
+replace_generic = false

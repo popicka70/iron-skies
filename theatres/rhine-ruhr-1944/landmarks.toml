@@ -472,6 +472,7 @@ osm = "way/60099736"
 # chimney was 106.25 m (Rheinische Industriekultur; demolished 1981, so it
 # stood in 1944) and is the dominant 1944 silhouette. Sheds ≈ 22 m.
 height_m = 22.0
+style = "colliery"
 chimneys = 1
 chimney_m = 106.0
 
@@ -560,4 +561,61 @@ width_m = 11.0
 # valley floor and carries the deck. Built 1894–1897, standing in 1944.
 height_m = 107.0
 style = "deck"
+replace_generic = false
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "gelsenkirchen-scholven"
+name = "Gelsenkirchen–Scholven Synthetic Oil Refinery"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Germany, synthetic_fuel): Hydrierwerk Scholven AG (Ruhr); major hard-coal hydrogenation plant repeatedly hit by RAF Bomber Command & 8th AF.
+lat = 51.60150
+lon = 7.03150
+heading_deg = 16.0
+length_m = 1080.0
+width_m = 680.0
+height_m = 18.0
+style = "synthetic_fuel"
+chimneys = 6
+chimney_m = 82.0
+replace_generic = false
+model = "gelsenkirchen-scholven"
+model_heading_deg = 16.0
+
+[[landmark]]
+id = "wesseling-hydrogenation"
+name = "Wesseling Synthetic Fuel Works (UK Wesseling)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Germany, synthetic_fuel): Union Rheinische Braunkohlen Kraftstoff AG on the Rhine south of Cologne; brown-coal hydrogenation works heavily bombed 1944.
+lat = 50.81800
+lon = 6.98500
+heading_deg = 162.0
+length_m = 1050.0
+width_m = 620.0
+height_m = 18.0
+style = "synthetic_fuel"
+chimneys = 5
+chimney_m = 78.0
+replace_generic = false
+
+[[landmark]]
+id = "krupp-gussstahlfabrik-essen"
+name = "Krupp Gussstahlfabrik Steel & Armaments Works, Essen"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Germany, steelworks): Friedrich Krupp AG flagship steel, armour-plate and heavy artillery works in Essen; primary target of the Battle of the Ruhr.
+lat = 51.45850
+lon = 6.99350
+heading_deg = 84.0
+length_m = 1280.0
+width_m = 740.0
+height_m = 22.0
+style = "steelworks"
+chimneys = 6
+chimney_m = 68.0
 replace_generic = false

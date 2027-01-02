@@ -85,4 +85,74 @@ replace_generic = true
 model = "york-minster"
 model_heading_deg = 90.0 # Oriented envelope +X bears 74.8079 deg (-12.61 deg tilt to liturgical axis).
 
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
 
+[[landmark]]
+id = "stanlow-oil-refinery"
+name = "Stanlow Oil Refinery, Ellesmere Port"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (United Kingdom, refinery): Shell refinery on the Manchester Ship Canal producing 100-octane aviation spirit & lubricants for RAF Bomber Command.
+lat = 53.27700
+lon = -2.85100
+heading_deg = 74.0
+length_m = 1080.0
+width_m = 620.0
+height_m = 14.0
+style = "refinery"
+chimneys = 5
+chimney_m = 46.0
+replace_generic = false
+
+[[landmark]]
+id = "castle-bromwich-spitfire"
+name = "Castle Bromwich Spitfire Aircraft Factory, Birmingham"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (United Kingdom, aircraft_factory): Shadow factory that built over half of all Supermarine Spitfires (~12,129) and Avro Lancasters; bombed by Luftwaffe Aug 1940.
+lat = 52.51500
+lon = -1.79750
+heading_deg = 86.0
+length_m = 980.0
+width_m = 520.0
+height_m = 15.0
+style = "aircraft_factory"
+chimneys = 2
+chimney_m = 48.0
+replace_generic = false
+
+[[landmark]]
+id = "sheffield-don-valley-steel"
+name = "River Don Steel & Armaments Works, Sheffield"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (United Kingdom, steelworks): English Steel / Vickers River Don works forging battleship guns, armour plate, and Tallboy/Grand Slam casings; Sheffield Blitz target.
+lat = 53.39800
+lon = -1.43000
+heading_deg = 52.0
+length_m = 1220.0
+width_m = 560.0
+height_m = 20.0
+style = "steelworks"
+chimneys = 6
+chimney_m = 62.0
+replace_generic = false
+
+[[landmark]]
+id = "barrow-vickers-shipyard"
+name = "Vickers-Armstrongs Naval Shipyard, Barrow-in-Furness"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (United Kingdom, shipyard): Primary British submarine and aircraft-carrier shipyard (Illustrious, Indomitable, T/U/V-class subs); Barrow Blitz Apr-May 1941.
+lat = 54.10750
+lon = -3.23550
+heading_deg = 134.0
+length_m = 1060.0
+width_m = 500.0
+height_m = 18.0
+style = "shipyard"
+chimneys = 2
+chimney_m = 52.0
+replace_generic = false

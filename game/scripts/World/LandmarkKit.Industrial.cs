@@ -363,6 +363,12 @@ public static partial class LandmarkKit
         Color platform = new(6f / 15f, palette.G, 0.0f, palette.A);
         Color glazing = new(10f / 15f, palette.G, 0.0f, palette.A);
 
+        if (TryBuildSpecializedIndustrialWorks(b, obb, nominalHeight, style, parameters, palette,
+                coarse, ground, brick, brickWindows, brickPilaster, roof, roofDark, steel, platform, glazing))
+        {
+            return b.Mesh;
+        }
+
         if (powerStation)
         {
             // One great brick hall on the OBB (Battersea, spec 0010 R04). The
@@ -554,6 +560,7 @@ public static partial class LandmarkKit
             BlastFurnace(b, centre, -obb.V,
                 Math.Clamp(6.0f + yardRng.Float(), 6.0f, 7.0f),
                 furnaceHeight, coarse, steel, platform, glazing, ground);
+            CowperStoveTriplet(b, centre, obb.U, obb.V, coarse, ground, steel, platform);
         }
 
         int holderCount = 1 + (int)(yardRng.Next() % 2);

@@ -79,5 +79,23 @@ replace_generic = true
 model = "durham-castle"
 model_heading_deg = 90.0 # Oriented envelope +X bears 58.8451 deg.
 
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
 
-
+[[landmark]]
+id = "clydebank-john-brown"
+name = "John Brown & Co. Shipyard, Clydebank"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (United Kingdom, shipyard): Premier Royal Navy capital-ship yard (HMS Duke of York, Vanguard, Indefatigable) with iconic Titan hammerhead cranes; Clydebank Blitz Mar 1941.
+lat = 55.89900
+lon = -4.40750
+heading_deg = 118.0
+length_m = 980.0
+width_m = 480.0
+height_m = 18.0
+style = "shipyard"
+chimneys = 2
+chimney_m = 54.0
+replace_generic = false

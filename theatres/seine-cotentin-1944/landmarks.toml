@@ -221,3 +221,24 @@ style = "arch"
 # midpoint (the Sélune runs southwest past the dam), so that is upstream.
 upstream_deg = 146.5
 replace_generic = false
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "gonfreville-oil-refinery"
+name = "CFR Gonfreville-l'Orcher Oil Refinery, Le Havre"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (France, refinery): Compagnie Française de Raffinage Normandy refinery beside the Tancarville canal; France's largest pre-war refinery.
+lat = 49.49000
+lon = 0.21450
+heading_deg = 92.0
+length_m = 1140.0
+width_m = 680.0
+height_m = 14.0
+style = "refinery"
+chimneys = 5
+chimney_m = 44.0
+replace_generic = false

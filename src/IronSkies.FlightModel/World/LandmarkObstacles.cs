@@ -470,6 +470,11 @@ public static partial class LandmarkObstacles
         bool steelworks = landmark.Style == "steelworks";
         bool powerStation = landmark.Style == "power_station";
         double nominalHeight = System.Math.Max(landmark.HeightMeters, 8.0);
+        if (TryBuildSpecializedIndustrialWorksObstacles(boxes, landmark, ground, obb, nominalHeight))
+        {
+            return;
+        }
+
         if (powerStation)
         {
             var hall = BoxRing(obb.Centre, obb.U, obb.V,

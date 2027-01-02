@@ -47,3 +47,24 @@ osm = "way/103635688"
 height_m = 12.0 # Sherwood's 1912 neo-Gothic folly (20 x 10 x 12 m) perched atop the sculpted 25 m Aurora Cliff crag (unrestored 1944 post-1927 earthquake state, no 1968-71 concrete plate).
 model = "swallows-nest"
 model_heading_deg = 42 # +X ENE seaward to the round tower tip (ring long edge bears 42.2 deg).
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "mykolaiv-black-sea-shipyard"
+name = "Mykolaiv (Nikolayev) Black Sea Shipyards"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Ukraine, shipyard): Marti (Black Sea) and 61 Communards naval shipyards on the Southern Bug building Soviet cruisers & battleships.
+lat = 46.96050
+lon = 31.97600
+heading_deg = 88.0
+length_m = 1160.0
+width_m = 520.0
+height_m = 18.0
+style = "shipyard"
+chimneys = 3
+chimney_m = 56.0
+replace_generic = false

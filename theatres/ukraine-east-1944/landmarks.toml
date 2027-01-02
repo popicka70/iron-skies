@@ -78,3 +78,72 @@ replace_generic = false
 model = "dormition-cathedral-kharkiv"
 model_heading_deg = 55.323 # +X NE along the axis; OSM envelope long edge.
 
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "dniprohes-zaporizhzhia"
+name = "Dnieper Hydroelectric Station (DniproHES), Zaporizhzhia"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Ukraine, hydro_power): Monumental Soviet arch-gravity hydroelectric dam & turbine hall on the Dnieper; breached in 1941 & 1943 and iconic aerial landmark.
+lat = 47.86900
+lon = 35.08700
+heading_deg = 54.0
+length_m = 760.0
+width_m = 340.0
+height_m = 32.0
+style = "hydro_power"
+replace_generic = false
+
+[[landmark]]
+id = "zaporizhstal-steelworks"
+name = "Zaporizhstal Integrated Iron & Steel Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Ukraine, steelworks): Giant DniproHES-powered blast-furnace and sheet-steel rolling complex on the eastern bank of Zaporizhzhia.
+lat = 47.87800
+lon = 35.15400
+heading_deg = 128.0
+length_m = 1280.0
+width_m = 680.0
+height_m = 22.0
+style = "steelworks"
+chimneys = 6
+chimney_m = 68.0
+replace_generic = false
+
+[[landmark]]
+id = "kharkiv-tractor-tank-plant"
+name = "Kharkiv Tractor & Tank Plant (KhTZ)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Ukraine, aircraft_factory): Birthplace of the T-34 medium tank (Plant No. 183 / KhTZ) with vast parallel assembly halls; fought over in four Kharkiv battles.
+lat = 49.94150
+lon = 36.37350
+heading_deg = 108.0
+length_m = 1180.0
+width_m = 620.0
+height_m = 16.0
+style = "aircraft_factory"
+chimneys = 4
+chimney_m = 54.0
+replace_generic = false
+
+[[landmark]]
+id = "azovstal-mariupol-steel"
+name = "Azovstal Iron & Steel Works, Mariupol"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Ukraine, steelworks): Sea of Azov coastal integrated blast-furnace and open-hearth steelworks at the mouth of the Kalmius.
+lat = 47.09700
+lon = 37.61150
+heading_deg = 148.0
+length_m = 1260.0
+width_m = 640.0
+height_m = 22.0
+style = "steelworks"
+chimneys = 6
+chimney_m = 66.0
+replace_generic = false

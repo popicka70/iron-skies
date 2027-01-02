@@ -267,3 +267,24 @@ style = "medieval"
 replace_generic = true
 model = "dover-castle"
 model_heading_deg = 66.54
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "fawley-oil-refinery"
+name = "Fawley Oil Refinery, Southampton Water"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (United Kingdom, refinery): AGWI / Esso southern coastal refinery supplying Channel & RAF aviation fuel; target of Luftwaffe raids 1940-41.
+lat = 50.83450
+lon = -1.35100
+heading_deg = 146.0
+length_m = 960.0
+width_m = 580.0
+height_m = 14.0
+style = "refinery"
+chimneys = 5
+chimney_m = 44.0
+replace_generic = false

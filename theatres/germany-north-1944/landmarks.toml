@@ -87,3 +87,109 @@ width_m = 23.0
 height_m = 39.8 # Top of central command blockhouse (radar dish apex ~47.5 m).
 model = "flakturm-zoo-l"
 model_heading_deg = 85.0
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "hamburg-harburg-refineries"
+name = "Hamburg–Harburg Oil Refineries (Rhenania-Ossag / Ebano)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Germany, refinery): Elbe crude-oil and aviation-lubricant refinery cluster (Shell Rhenania-Ossag, Ebano, Eurotank); bombed intensively 1944.
+lat = 53.47757
+lon = 9.95952
+heading_deg = 108.0
+length_m = 1120.0
+width_m = 640.0
+height_m = 14.0
+style = "refinery"
+chimneys = 6
+chimney_m = 48.0
+replace_generic = false
+
+[[landmark]]
+id = "blohm-voss-hamburg"
+name = "Blohm & Voss Shipyard, Hamburg"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Germany, shipyard): Kriegsmarine flagship shipyard on Steinwerder (Bismarck & Type VII/XXI U-boats) with monumental slipway gantry cranes.
+lat = 53.54150
+lon = 9.95650
+heading_deg = 58.0
+length_m = 1040.0
+width_m = 520.0
+height_m = 18.0
+style = "shipyard"
+chimneys = 2
+chimney_m = 54.0
+replace_generic = false
+
+[[landmark]]
+id = "kiel-germaniawerft"
+name = "Germaniawerft & Deutsche Werke Shipyards, Kiel"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Germany, shipyard): Krupp Germaniawerft and Deutsche Werke on the eastern shore of Kiel Fjord; major U-boat and capital-ship construction yards.
+lat = 54.31650
+lon = 10.15600
+heading_deg = 32.0
+length_m = 1150.0
+width_m = 500.0
+height_m = 18.0
+style = "shipyard"
+chimneys = 2
+chimney_m = 56.0
+replace_generic = false
+
+[[landmark]]
+id = "junkers-dessau"
+name = "Junkers Aircraft & Engine Works, Dessau"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Germany, aircraft_factory): Junkers Flugzeug- und Motorenwerke headquarters producing Ju 88 bombers and Jumo 211/004 engines; heavily bombed 1944-45.
+lat = 51.82550
+lon = 12.20150
+heading_deg = 92.0
+length_m = 920.0
+width_m = 480.0
+height_m = 15.0
+style = "aircraft_factory"
+chimneys = 3
+chimney_m = 52.0
+replace_generic = false
+
+[[landmark]]
+id = "peenemuende-research-center"
+name = "Peenemünde Army Research Center & Power Station"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Germany, chemical_works): Heeresversuchsanstalt Peenemünde (V-1/V-2 development, liquid-oxygen plant, coal power station); target of RAF Operation Hydra (17 Aug 1943).
+lat = 54.14250
+lon = 13.77000
+heading_deg = 148.0
+length_m = 960.0
+width_m = 540.0
+height_m = 22.0
+style = "chemical_works"
+chimneys = 4
+chimney_m = 64.0
+replace_generic = false
+
+[[landmark]]
+id = "bremen-deschimag-shipyard"
+name = "Deschimag AG Weser Shipyard, Bremen"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Germany, shipyard): Major Weser U-boat and destroyer shipyard (Type IX/XXI U-boats) heavily bombed by RAF & 8th AF.
+lat = 53.10550
+lon = 8.75800
+heading_deg = 122.0
+length_m = 1020.0
+width_m = 480.0
+height_m = 18.0
+style = "shipyard"
+chimneys = 2
+chimney_m = 54.0
+replace_generic = false

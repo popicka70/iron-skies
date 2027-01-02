@@ -78,3 +78,58 @@ width_m = 23.0
 height_m = 40.0 # spire-and-cross apex, per the cited sources above.
 model = "grodno-fara-vitauta"
 model_heading_deg = 21.0 # +X along the church axis, tower at -X.
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "minsk-kirov-machine-works"
+name = "Minsk Kirov Machine-Tool & Rail Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Belarus, steelworks): Major Minsk industrial and railway repair complex along the Svislach; heavily fought over in 1941 & Operation Bagration 1944.
+lat = 53.89050
+lon = 27.57950
+heading_deg = 118.0
+length_m = 880.0
+width_m = 460.0
+height_m = 17.0
+style = "steelworks"
+chimneys = 4
+chimney_m = 52.0
+replace_generic = false
+
+[[landmark]]
+id = "gomel-rail-industrial-works"
+name = "Gomel Locomotive & Industrial Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Belarus, steelworks): Key Sozh-river railway repair hub and agricultural/ordnance machine works.
+lat = 52.43250
+lon = 30.99200
+heading_deg = 32.0
+length_m = 840.0
+width_m = 440.0
+height_m = 16.0
+style = "steelworks"
+chimneys = 3
+chimney_m = 48.0
+replace_generic = false
+
+[[landmark]]
+id = "mogilev-chemical-fibre-works"
+name = "Mogilev Artificial-Fibre & Chemical Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Belarus, chemical_works): Dnieper-bank rayon and industrial chemical complex defended during the 1941 & 1944 Mogilev battles.
+lat = 53.90850
+lon = 30.36900
+heading_deg = 62.0
+length_m = 780.0
+width_m = 440.0
+height_m = 17.0
+style = "chemical_works"
+chimneys = 3
+chimney_m = 52.0
+replace_generic = false

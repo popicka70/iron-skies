@@ -142,3 +142,107 @@ height_m = 12.5 # Two-storey 1725 manor with a steep gable roof and dormers.
 replace_generic = false
 model = "bergen-kommandantboligen"
 model_heading_deg = 137.898 # +X ESE along the long wing; -X WNW faces Vaagen.
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "vemork-heavy-water-plant"
+name = "Norsk Hydro Vemork Hydroelectric & Heavy-Water Plant, Rjukan"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Norway, hydro_power): Iconic steep-valley hydroelectric powerhouse with parallel steel penstocks & heavy-water electrolysis plant; target of Operation Gunnerside & USAAF 16 Nov 1943 raid.
+lat = 59.87120
+lon = 8.49120
+heading_deg = 92.0
+length_m = 420.0
+width_m = 260.0
+height_m = 24.0
+style = "hydro_power"
+replace_generic = false
+
+[[landmark]]
+id = "heroya-norsk-hydro"
+name = "Norsk Hydro Herøya Light-Metals & Nitrate Complex, Porsgrunn"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Norway, chemical_works): Nordisk Lettmetall aluminium/magnesium smelter and nitrate works on the Frierfjord; heavily bombed by USAAF 8th AF (24 July 1943).
+lat = 59.12000
+lon = 9.63750
+heading_deg = 162.0
+length_m = 1080.0
+width_m = 620.0
+height_m = 19.0
+style = "chemical_works"
+chimneys = 5
+chimney_m = 62.0
+replace_generic = false
+
+[[landmark]]
+id = "knaben-molybdenum-mines"
+name = "Knaben Molybdenum Mines & Processing Plant"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Norway, colliery): Germany's primary European source of alloy-steel molybdenum; bombed by RAF Mosquitoes (3 Mar 1943) and USAAF 8th AF (16 Nov 1943).
+lat = 58.66500
+lon = 6.96850
+heading_deg = 22.0
+length_m = 560.0
+width_m = 340.0
+height_m = 16.0
+style = "colliery"
+chimneys = 2
+chimney_m = 42.0
+replace_generic = false
+
+[[landmark]]
+id = "burmeister-wain-copenhagen"
+name = "Burmeister & Wain Shipyards & Diesel Works, Copenhagen"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Denmark, shipyard): Refshaleøen / Christianshavn diesel-engine and ship works; target of the famous RAF Mosquito precision daylight raid (27 Jan 1943).
+lat = 55.69150
+lon = 12.61300
+heading_deg = 16.0
+length_m = 920.0
+width_m = 460.0
+height_m = 18.0
+style = "shipyard"
+chimneys = 2
+chimney_m = 52.0
+replace_generic = false
+
+[[landmark]]
+id = "aalborg-portland-works"
+name = "Aalborg Portland Cement & Dock Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Denmark, chemical_works): Limfjord rotary-kiln cement works supplying massive concrete volumes for Atlantic Wall fortifications in Jutland & Norway.
+lat = 57.05730
+lon = 9.98433
+heading_deg = 74.0
+length_m = 860.0
+width_m = 480.0
+height_m = 18.0
+style = "chemical_works"
+chimneys = 4
+chimney_m = 62.0
+replace_generic = false
+
+[[landmark]]
+id = "odense-steel-shipyard"
+name = "Odense Steel Shipyard"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Denmark, shipyard): Odense Staalskibsværft on the Odense Canal building wartime merchant hulls and coastal escorts.
+lat = 55.41900
+lon = 10.40200
+heading_deg = 34.0
+length_m = 740.0
+width_m = 380.0
+height_m = 16.0
+style = "shipyard"
+chimneys = 2
+chimney_m = 46.0
+replace_generic = false
