@@ -114,3 +114,96 @@ osm = "way/30611684" # Ratusz w Poznaniu / Posener Rathaus (1550-60 Giovanni Bat
 height_m = 21.5 # Sculpted Renaissance attic parapet over the main hall (three facade turrets 30-34 m; central clock tower rises to 61.0 m).
 model = "poznan-town-hall"
 model_heading_deg = 91 # +X East toward the iconic three-tier Renaissance loggia facade (long edge bears 91.47 deg).
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "poelitz-hydrierwerke"
+name = "Hydrierwerke Pölitz Synthetic Fuel Complex (Police)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Poland, synthetic_fuel): 2nd largest Reich synthetic aviation-fuel plant (~580 kt/yr) north of Stettin on the Oder; bombed repeatedly by 8th AF & RAF 1944-45.
+lat = 53.55800
+lon = 14.55700
+heading_deg = 52.0
+length_m = 1240.0
+width_m = 820.0
+height_m = 19.0
+style = "synthetic_fuel"
+chimneys = 7
+chimney_m = 88.0
+replace_generic = false
+model = "poelitz-hydrierwerke"
+model_heading_deg = 52.0
+
+[[landmark]]
+id = "blechhammer-north"
+name = "Blechhammer & Heydebreck Synthetic Fuel Works (Kędzierzyn)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Poland, synthetic_fuel): Oberschlesische Hydrierwerke AG (Blechhammer) & IG Farben Heydebreck; prime 15th AF deep-penetration targets Jul-Dec 1944.
+lat = 50.34800
+lon = 18.28200
+heading_deg = 75.0
+length_m = 1200.0
+width_m = 780.0
+height_m = 19.0
+style = "synthetic_fuel"
+chimneys = 7
+chimney_m = 84.0
+replace_generic = false
+model = "blechhammer-north"
+model_heading_deg = 75.0
+
+[[landmark]]
+id = "trzebinia-oil-refinery"
+name = "Trzebinia Crude Oil Refinery"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Poland, refinery): Silesian-Galician crude refinery west of Kraków; heavily bombed by 15th AF B-17s on 7 August 1944.
+lat = 50.15500
+lon = 19.46500
+heading_deg = 118.0
+length_m = 780.0
+width_m = 500.0
+height_m = 13.0
+style = "refinery"
+chimneys = 4
+chimney_m = 40.0
+replace_generic = false
+
+[[landmark]]
+id = "gdansk-shipyards"
+name = "Gdańsk (Danzig) Schichau & Danziger Werft Shipyards"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Poland, shipyard): Major Baltic U-boat assembly yards (Type VIIC & Type XXI submarines) lining the Martwa Wisła canal.
+lat = 54.36550
+lon = 18.65300
+heading_deg = 14.0
+length_m = 1120.0
+width_m = 500.0
+height_m = 18.0
+style = "shipyard"
+chimneys = 3
+chimney_m = 54.0
+replace_generic = false
+
+[[landmark]]
+id = "chorzow-steel-nitrogen"
+name = "Chorzów (Königshütte) Steelworks & Nitrogen Plant"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Poland, steelworks): Upper Silesia heavy-industry core combining Königshütte blast furnaces and Zakłady Azotowe synthetic nitrate works.
+lat = 50.30300
+lon = 18.94700
+heading_deg = 86.0
+length_m = 1160.0
+width_m = 620.0
+height_m = 22.0
+style = "steelworks"
+chimneys = 6
+chimney_m = 68.0
+replace_generic = false

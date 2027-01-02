@@ -144,3 +144,77 @@ west_spire = true
 replace_generic = false
 model = "munich-st-peter"
 model_heading_deg = 357.372 # +X north along the nave toward the Alter Peter tower.
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "vienna-lobau-refinery"
+name = "Vienna–Lobau & Schwechat Oil Refineries"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Austria, refinery): Danube oil terminal and Schwechat/Lobau refinery complex supplying Eastern Front & Reich; heavily bombed by 15th AF Jun-Dec 1944.
+lat = 48.16420
+lon = 16.51460
+heading_deg = 58.0
+length_m = 1100.0
+width_m = 740.0
+height_m = 14.0
+style = "refinery"
+chimneys = 6
+chimney_m = 44.0
+replace_generic = false
+model = "vienna-lobau-refinery"
+model_heading_deg = 58.0
+
+[[landmark]]
+id = "wiener-neustadt-wnf"
+name = "Wiener Neustädter Flugzeugwerke (WNF Bf 109 Plant)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Austria, aircraft_factory): Largest Messerschmitt Bf 109 final-assembly plant in the Reich (~8,500 built); prime 15th AF Pointblank target Aug 1943-May 1944.
+lat = 47.83900
+lon = 16.25800
+heading_deg = 45.0
+length_m = 880.0
+width_m = 480.0
+height_m = 15.0
+style = "aircraft_factory"
+chimneys = 3
+chimney_m = 50.0
+replace_generic = false
+
+[[landmark]]
+id = "linz-voest-steelworks"
+name = "Linz Reichswerke Iron & Steel Works (VOEST)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Austria, steelworks): Hermann-Göring-Werke Linz integrated blast furnaces, coke ovens, and tank-armour foundry on the Danube; bombed 1944-45.
+lat = 48.27900
+lon = 14.33100
+heading_deg = 142.0
+length_m = 1220.0
+width_m = 680.0
+height_m = 22.0
+style = "steelworks"
+chimneys = 6
+chimney_m = 68.0
+replace_generic = false
+
+[[landmark]]
+id = "steyr-daimler-puch"
+name = "Steyr-Daimler-Puch Aero-Engine & Armaments Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Austria, aircraft_factory): Major ball-bearing, Daimler-Benz aero-engine, and small-arms complex hit during Big Week (Feb 1944) by 15th AF.
+lat = 48.05500
+lon = 14.43200
+heading_deg = 72.0
+length_m = 780.0
+width_m = 420.0
+height_m = 15.0
+style = "aircraft_factory"
+chimneys = 2
+chimney_m = 48.0
+replace_generic = false

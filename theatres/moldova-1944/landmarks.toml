@@ -73,3 +73,41 @@ top = "lantern"
 replace_generic = false
 model = "chisinau-nativity-belfry"
 model_heading_deg = 20.5 # +X NNE; OSM envelope long edge.
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "chisinau-power-rail-works"
+name = "Chișinău Thermal Power Station & Rail Yard"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Moldova, power_station): Bessarabia capital power plant and main rail freight marshalling yard bombed in 1944 Iași–Chișinău Offensive.
+lat = 47.01550
+lon = 28.86200
+heading_deg = 134.0
+length_m = 720.0
+width_m = 400.0
+height_m = 19.0
+style = "power_station"
+chimneys = 3
+chimney_m = 48.0
+replace_generic = false
+
+[[landmark]]
+id = "bender-dniester-rail-depot"
+name = "Bender (Tighina) Dniester Rail & Fuel Depot"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Moldova, refinery): Strategic Dniester bridgehead rail yard and bulk petroleum transshipment depot.
+lat = 46.83150
+lon = 29.47600
+heading_deg = 162.0
+length_m = 740.0
+width_m = 420.0
+height_m = 12.0
+style = "refinery"
+chimneys = 3
+chimney_m = 36.0
+replace_generic = false

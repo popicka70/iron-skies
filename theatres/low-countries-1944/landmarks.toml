@@ -469,3 +469,111 @@ height_m = 40.0
 spans = 1
 style = "through"
 replace_generic = false
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "antwerp-petroleum-zuid"
+name = "Antwerp Petroleum Zuid Refineries & Oil Docks"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Belgium, refinery): Major Scheldt oil-storage and refining terminal south of Antwerp port; vital Western Front petroleum hub.
+lat = 51.19650
+lon = 4.37150
+heading_deg = 24.0
+length_m = 1060.0
+width_m = 580.0
+height_m = 14.0
+style = "refinery"
+chimneys = 5
+chimney_m = 42.0
+replace_generic = false
+
+[[landmark]]
+id = "cockerill-seraing-liege"
+name = "John Cockerill Iron & Steel Works, Seraing (Liège)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Belgium, steelworks): Historic Meuse valley blast-furnace, coke-oven, and locomotive complex southwest of Liège.
+lat = 50.61300
+lon = 5.50250
+heading_deg = 48.0
+length_m = 1180.0
+width_m = 560.0
+height_m = 22.0
+style = "steelworks"
+chimneys = 6
+chimney_m = 66.0
+replace_generic = false
+
+[[landmark]]
+id = "fn-herstal-armaments"
+name = "Fabrique Nationale (FN) Armaments Works, Herstal"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Belgium, aircraft_factory): Premier Belgian small-arms, aircraft-cannon, and aero-engine plant north of Liège.
+lat = 50.66900
+lon = 5.62950
+heading_deg = 36.0
+length_m = 780.0
+width_m = 420.0
+height_m = 15.0
+style = "aircraft_factory"
+chimneys = 2
+chimney_m = 46.0
+replace_generic = false
+
+[[landmark]]
+id = "rotterdam-pernis-refinery"
+name = "Shell Pernis Oil Refinery & Petroleum Harbour, Rotterdam"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Netherlands, refinery): Bataafsche Petroleum Maatschappij (Shell Pernis) — largest crude refinery in the Low Countries; heavily raided by RAF 1940-44.
+lat = 51.88200
+lon = 4.35200
+heading_deg = 96.0
+length_m = 1280.0
+width_m = 820.0
+height_m = 14.0
+style = "refinery"
+chimneys = 7
+chimney_m = 48.0
+replace_generic = false
+model = "rotterdam-pernis-refinery"
+model_heading_deg = 96.0
+
+[[landmark]]
+id = "ijmuiden-hoogovens-steel"
+name = "Koninklijke Hoogovens Steelworks, IJmuiden"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Netherlands, steelworks): Coastal blast-furnace and coke-oven works at the North Sea Canal entrance; bombed by RAF Bomber Command & 2nd TAF.
+lat = 52.47650
+lon = 4.60700
+heading_deg = 78.0
+length_m = 1140.0
+width_m = 620.0
+height_m = 22.0
+style = "steelworks"
+chimneys = 5
+chimney_m = 66.0
+replace_generic = false
+
+[[landmark]]
+id = "philips-eindhoven-works"
+name = "Philips Radio & Electrical Works, Eindhoven"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Netherlands, aircraft_factory): Strijp-S valve, radio, and radar-tube factory complex; target of the famous RAF low-level daylight Operation Oyster raid (6 Dec 1942).
+lat = 51.44800
+lon = 5.45700
+heading_deg = 118.0
+length_m = 820.0
+width_m = 440.0
+height_m = 16.0
+style = "aircraft_factory"
+chimneys = 2
+chimney_m = 48.0
+replace_generic = false

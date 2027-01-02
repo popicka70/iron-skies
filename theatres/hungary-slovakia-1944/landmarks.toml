@@ -70,3 +70,128 @@ keep_m = 15 # Upper Castle keep stump on the Danube-Morava cliff spur.
 model = "devin-castle"
 model_heading_deg = 301 # +X towards the Upper Castle and Maiden Tower (ring long edge 300.8 deg).
 # replace_generic stays on: the mapped museum shop and exhibition hall are modern.
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "bratislava-apollo-refinery"
+name = "Apollo Oil Refinery, Bratislava"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Slovakia, refinery): Danube crude oil refinery supplying ~80% of Slovakia & Axis Danube fuel; destroyed by 15th AF B-24s on 16 June 1944.
+lat = 48.14150
+lon = 17.13100
+heading_deg = 82.0
+length_m = 740.0
+width_m = 480.0
+height_m = 13.0
+style = "refinery"
+chimneys = 4
+chimney_m = 40.0
+replace_generic = false
+model = "bratislava-apollo-refinery"
+model_heading_deg = 82.0
+
+[[landmark]]
+id = "dubnica-skoda-works"
+name = "Škoda Armaments Works, Dubnica nad Váhom"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Slovakia, steelworks): Major artillery, ammunition, and aero-engine component plant in the Váh valley; bombed by 15th AF on 7 July 1944.
+lat = 48.96150
+lon = 18.17450
+heading_deg = 54.0
+length_m = 860.0
+width_m = 480.0
+height_m = 16.0
+style = "steelworks"
+chimneys = 3
+chimney_m = 52.0
+replace_generic = false
+
+[[landmark]]
+id = "podbrezova-steelworks"
+name = "Podbrezová Iron & Steel Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Slovakia, steelworks): Historic Hron valley rolling mills and steelworks supplying railway rails, pipes, and wartime munitions steel.
+lat = 48.81300
+lon = 19.53550
+heading_deg = 102.0
+length_m = 720.0
+width_m = 360.0
+height_m = 16.0
+style = "steelworks"
+chimneys = 3
+chimney_m = 48.0
+replace_generic = false
+
+[[landmark]]
+id = "almasfuzito-szony-refinery"
+name = "Almásfüzitő & Szőny Danube Oil Refineries"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Hungary, refinery): Major Danube crude refineries processing Hungarian/Romanian oil; heavily bombed by 15th AF in June-August 1944.
+lat = 47.72800
+lon = 18.25000
+heading_deg = 96.0
+length_m = 960.0
+width_m = 560.0
+height_m = 14.0
+style = "refinery"
+chimneys = 5
+chimney_m = 42.0
+replace_generic = false
+
+[[landmark]]
+id = "csepel-manfred-weiss"
+name = "Manfréd Weiss Steel & Aero-Engine Works, Csepel (Budapest)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Hungary, steelworks): Hungary's largest industrial conglomerate (steelworks, tanks, DB 605 aero engines, ammunition) on Csepel Island; heavily bombed 1944.
+lat = 47.42700
+lon = 19.05500
+heading_deg = 8.0
+length_m = 1280.0
+width_m = 680.0
+height_m = 20.0
+style = "steelworks"
+chimneys = 6
+chimney_m = 64.0
+replace_generic = false
+
+[[landmark]]
+id = "gyor-raba-aircraft-works"
+name = "Győr Rába Wagon & Aircraft Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Hungary, aircraft_factory): Magyar Waggon- és Gépgyár producing Turán tanks and Messerschmitt Bf 109 / Me 210 fighters; bombed by 15th AF April 1944.
+lat = 47.69050
+lon = 17.65750
+heading_deg = 72.0
+length_m = 880.0
+width_m = 460.0
+height_m = 15.0
+style = "aircraft_factory"
+chimneys = 3
+chimney_m = 48.0
+replace_generic = false
+
+[[landmark]]
+id = "petfurdo-nitrogen-works"
+name = "Pétfürdő Nitrogen & Chemical Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Hungary, chemical_works): Strategic ammonia, nitric-acid, and wartime explosives precursor plant near Lake Balaton; bombed 1944.
+lat = 47.15900
+lon = 18.12100
+heading_deg = 45.0
+length_m = 820.0
+width_m = 480.0
+height_m = 18.0
+style = "chemical_works"
+chimneys = 4
+chimney_m = 58.0
+replace_generic = false

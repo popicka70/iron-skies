@@ -226,3 +226,77 @@ height_m = 18 # Range parapet walk with its merlons.
 keep_m = 52 # Main tower crown above the courtyard (cs.wikipedia tour routes).
 model = "hluboka-castle"
 model_heading_deg = 139 # +X along the ring's long edge (bearing 138.9 deg).
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "bruex-most-stw"
+name = "Brüx / Most Synthetic Oil Works (STW Záluží)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Czechia, synthetic_fuel): Sudetenländische Treibstoffwerke AG (Záluží) — #3 Reich Bergius brown-coal hydrogenation giant (~450 kt/yr); bombed 17+ times May 1944-Jan 1945.
+lat = 50.56850
+lon = 13.60000
+heading_deg = 32.0
+length_m = 1180.0
+width_m = 780.0
+height_m = 19.0
+style = "synthetic_fuel"
+chimneys = 7
+chimney_m = 86.0
+replace_generic = false
+model = "bruex-most-stw"
+model_heading_deg = 32.0
+
+[[landmark]]
+id = "skoda-works-plzen"
+name = "Škoda Armaments & Heavy Engineering Works, Plzeň"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Czechia, steelworks): Massive heavy ordnance, tank, and locomotive complex targeted repeatedly by RAF Bomber Command & USAAF 8th/15th AF.
+lat = 49.74250
+lon = 13.36100
+heading_deg = 76.0
+length_m = 1250.0
+width_m = 680.0
+height_m = 20.0
+style = "steelworks"
+chimneys = 6
+chimney_m = 65.0
+replace_generic = false
+
+[[landmark]]
+id = "vitkovice-ironworks-ostrava"
+name = "Vítkovice Iron & Steel Works, Ostrava"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Czechia, steelworks): Vítkovické železárny integrated blast furnaces, coking plant, and heavy steelworks in Moravia-Silesia; bombed by 15th AF Aug 1944.
+lat = 49.81850
+lon = 18.27850
+heading_deg = 15.0
+length_m = 1180.0
+width_m = 620.0
+height_m = 22.0
+style = "steelworks"
+chimneys = 6
+chimney_m = 66.0
+replace_generic = false
+
+[[landmark]]
+id = "pardubice-fanto-refinery"
+name = "Fanto Mineral Oil Refinery, Pardubice"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Czechia, refinery): Major Bohemian mineral-oil and lubricants refinery bombed by 15th AF B-24s on 24 August 1944.
+lat = 50.02550
+lon = 15.75100
+heading_deg = 88.0
+length_m = 760.0
+width_m = 480.0
+height_m = 13.0
+style = "refinery"
+chimneys = 4
+chimney_m = 40.0
+replace_generic = false

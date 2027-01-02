@@ -375,3 +375,23 @@ bays = 10
 water_deg = 270.0
 replace_generic = true
 
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "donges-oil-refinery"
+name = "Donges Oil Refinery, Loire Estuary"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (France, refinery): Atlantic estuary crude refinery east of Saint-Nazaire U-boat base; bombed heavily by RAF & USAAF 1944.
+lat = 47.30950
+lon = -2.07550
+heading_deg = 68.0
+length_m = 1020.0
+width_m = 580.0
+height_m = 14.0
+style = "refinery"
+chimneys = 4
+chimney_m = 42.0
+replace_generic = false
