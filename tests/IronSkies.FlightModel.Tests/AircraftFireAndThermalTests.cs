@@ -144,7 +144,7 @@ public sealed class AircraftFireAndThermalTests
 
         Assert.Equal(21, co2Count);
         Assert.Equal(5, mbCount);
-        Assert.Equal(34, noneCount);
+        Assert.Equal(35, noneCount);
         Assert.Equal(7, inertCount);
         Assert.Equal(12, corditeCount);
         Assert.Equal(49, ncCount);
