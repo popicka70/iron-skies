@@ -843,10 +843,42 @@ class TranscriptTests(unittest.TestCase):
     def test_owner_finds_defect_catches_join_and_crash_reports(self) -> None:
         lessons, _ = ledger.load()
         self.assertIn("owner-finds-defect", retro.lesson_hits("owner", "I can't join the match after switching", lessons))
+        self.assertIn("owner-finds-defect", retro.lesson_hits("owner", "Why can't I join our server right now?", lessons))
+        self.assertIn("owner-finds-defect", retro.lesson_hits("owner", "The flap surface is most likely too low and shows internal structure.", lessons))
+        self.assertIn("owner-finds-defect", retro.lesson_hits("owner", "The aircraft had poor stability in online flight.", lessons))
+        self.assertIn("owner-finds-defect", retro.lesson_hits("owner", "Something must be missing and the sortie ended on its own.", lessons))
+        self.assertIn("owner-finds-defect", retro.lesson_hits("owner", "Water looks like a repeating generic pattern, it is too regular.", lessons))
+        self.assertIn("owner-finds-defect", retro.lesson_hits("owner", "Half the coast looks under sea level and I noticed terrible stuttering.", lessons))
+        self.assertIn("owner-finds-defect", retro.lesson_hits("owner", "I experienced occasional stuttering on my last flight.", lessons))
+        self.assertIn("owner-finds-defect", retro.lesson_hits("owner", "There is a wire on the wing that doesn't bellong there.", lessons))
         self.assertIn("owner-finds-defect", retro.lesson_hits("owner", "The next attempt crashes the game", lessons))
         self.assertIn("owner-finds-defect", retro.lesson_hits("owner", "the game crashed on startup", lessons))
         self.assertNotIn("owner-finds-defect", retro.lesson_hits("owner", "Pull latest versions and rebuild", lessons))
         self.assertNotIn("owner-finds-defect", retro.lesson_hits("owner", "Release a new version", lessons))
+        self.assertIn("owner-asks-for-status", retro.lesson_hits("owner", "Are you stuck on that step?", lessons))
+        self.assertIn("owner-asks-for-status", retro.lesson_hits("owner", "It is taking quite long, isn't it?", lessons))
+        self.assertIn("stale-artifact", retro.lesson_hits("owner", "Did you reimport the assets after merging?", lessons))
+
+    def test_raw_git_worktree_add_stopped_in_this_repo_only(self) -> None:
+        def git(where: Path, *args: str) -> str:
+            identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+            return subprocess.run(["git", "-C", str(where), *identity, *args], check=True, text=True,
+                                  capture_output=True).stdout.strip()
+
+        known = [x for x in ledger.load()[0] if x.id == "raw-git-worktree-add"]
+        with tempfile.TemporaryDirectory() as tmp:
+            mine, other = Path(tmp) / "mine", Path(tmp) / "other"
+            for repo in (mine, other):
+                repo.mkdir()
+                git(repo, "init", "-q", "-b", "main")
+                git(repo, "commit", "-q", "--allow-empty", "-m", "start")
+            branch_fn = lambda where: ledger.current_branch(where, mine)  # noqa: E731
+            self.assertTrue(ledger.violations("git worktree add -b feature/x ../wt main", known, str(mine), branch_fn))
+            self.assertTrue(ledger.violations(f"git -C {mine} worktree add -b feature/x ../wt main", known, str(other), branch_fn))
+            self.assertEqual(ledger.violations("git worktree add --detach ../wt HEAD", known, str(mine), branch_fn), [])
+            self.assertEqual(ledger.violations("git worktree add -b feature/x ../wt main", known, str(other), branch_fn), [])
+            self.assertEqual(ledger.violations(f"git -C {other} worktree add -b feature/x ../wt main", known, str(mine), branch_fn), [])
+            self.assertEqual(ledger.violations("tools/new_worktree.sh lane feature/x --no-photos", known, str(mine), branch_fn), [])
 
     def test_new_retro_guards_match_nested_and_heredoc_cases(self) -> None:
         known = {x.id: [x] for x in ledger.load()[0]}

@@ -9,7 +9,7 @@
 # detect: error = tool error text, user = owner message, command = Bash text (all regex).
 #         A lesson with a guard is measured by its guard rule and needs no detect.
 # guard:  match/unless = regex on one simple command (heredocs and quoted text are already removed).
-#         when = "wait-loop" | "pipe-then-chain" | "on-main" | "timeout-before-lock" | "main-moved" | "missing-python-module" | "tail-obsolete-count" | "lfs-show-redirect" | "remote-branch-gone" | "blender-script-under-python" | "cockpit-checks-dict-index" | "inline-python-quote-escape" | "blender-missing-exit-code" | "pacing-csv-raw-reader" | "aircraft-tool-cli-args".
+#         when = "wait-loop" | "pipe-then-chain" | "on-main" | "timeout-before-lock" | "main-moved" | "missing-python-module" | "tail-obsolete-count" | "lfs-show-redirect" | "remote-branch-gone" | "blender-script-under-python" | "cockpit-checks-dict-index" | "inline-python-quote-escape" | "blender-missing-exit-code" | "pacing-csv-raw-reader" | "aircraft-tool-cli-args" | "raw-worktree-add".
 #         block/allow are the rule's tests; there, a commit that starts with 0 does not contain main,
 #         and a branch starting with gone/ is absent on origin.
 
@@ -338,7 +338,7 @@ stage = "gate"
 since = 2027-01-01
 fix = "status.py --remote and Stop hook compare owner checkout HEAD against live GitHub origin/main (ls-remote) and re-check each new merge/swarm batch in long sessions"
 [lesson.detect]
-user = '\b(is|are|was) .{0,60}\b(progressing|stall|still running|rebuilt|persisted|stale)\b|did it stall|what.{0,12} (is )?running|how (is|are) .{0,40}(doing|progressing)|\bstill working\b.{0,12}\bstuck\b|\bunmerged\b|when will it be merged|leave some branches'
+user = '\b(is|are|was) .{0,60}\b(progressing|stall|still running|rebuilt|persisted|stale)\b|did it stall|what.{0,12} (is )?running|how (is|are) .{0,40}(doing|progressing)|\bstill working\b.{0,12}\bstuck\b|\bare you stuck\b|\btaking (?:quite |too )?long\b|\bunmerged\b|when will it be merged|leave some branches'
 
 [[lesson]]
 id = "owner-finds-defect"
@@ -347,7 +347,7 @@ stage = "gate"
 since = 2026-12-31
 fix = "each reported defect becomes a gate check for all aircraft that fails on the old state; reviews also look at operated parts, distant models and online flight"
 [lesson.detect]
-user = "do(es)? not belong|visual flaws?|\\b(is|are|may be|looks?|seems?) (just )?(plain )?wrong\\b|probably the wrong|\\bwrong (shape|position|size|place|angle|direction|alignment|proportions?)\\b|\\bplaced too (high|low|back|forward|far|close|wide|narrow)\\b|\\b(?:may be|is|are|looks?|seems?|taken from a?) too (?:high|low|close|far|hard|dim|faint|dark|bright|small|big|wide|narrow)\\b|\\bobstructed by\\b|\\b(?:is|are|looks?|seems?|very|too) (?:difficult|dificult|hard) to (?:see|spot|read|distinguish)\\b|\\btoo hard to be\\b|\\bfix (?:the )?following (?:problems?|issues?|bugs?)\\b|\\bprotruding\\b|\\bhas no pilot\\b|\\bcan'?t (?:really )?fly\\b|\\bcan'?t (?:join|start|load|open|launch|spawn|connect|enter)\\b|\\bcrashe[sd]? (?:the )?game\\b|\\bgame crashe[sd]?\\b|\\bhang?ing in the air\\b|\\bstran?ge .{0,30}(?:plates?|structures?|parts?|shapes?|artifacts?)\\b|\\bdoesn'?t implement .{0,30}properly\\b|\\bunexpected shapes?\\b|\\bdistorted\\b|\\bhalf[- ]baked\\b|\\bi'?m not seeing\\b|\\bstill don'?t see\\b|\\bnot what i see\\b|strange .{0,40}instead|\\b(is|are) still missing\\b|\\bstrange (angle|axis|way|motion)\\b|\\b(would|does|do) ?(not|n'?t) work\\b|\\b(visual|it'?s a|is a) bug\\b|\\bi (notice|noticed|see|saw)\\b.{0,60}\\b(shak|jitter|flicker|jump|judder)|\\b(moving|moves?) in steps\\b|\\bin (the )?game it (looks?|seems?)\\b|\\b(compare|picture|photo|image)\\b.{0,160}\\bour version (is|has|lacks)\\b|\\b(the|our) game (did|does) ?(not|n'?t)\\b"
+user = "\\bdo(?:es)?(?:n'?t| not) be[l]{1,2}ong\\b|visual flaws?|\\b(is|are|may be|looks?|seems?) (just )?(plain )?wrong\\b|probably the wrong|\\bwrong (shape|position|size|place|angle|direction|alignment|proportions?)\\b|\\bplaced too (high|low|back|forward|far|close|wide|narrow)\\b|\\b(?:may be|is|are|looks?|seems?|taken from a?) (?:(?:most |very |quite |a bit |slightly )?(?:likely |probably )?)?too (?:high|low|close|far|hard|dim|faint|dark|bright|small|big|wide|narrow|regular)\\b|\\bobstructed by\\b|\\b(?:is|are|looks?|seems?|very|too) (?:difficult|dificult|hard) to (?:see|spot|read|distinguish)\\b|\\btoo hard to be\\b|\\bfix (?:the )?following (?:problems?|issues?|bugs?)\\b|\\bprotruding\\b|\\bhas no pilot\\b|\\bshow(?:s|ing)? internal structure\\b|\\bpoor stability\\b|\\bsomething (?:must be|is|seems) missing\\b|\\bended on its own\\b|\\brepeating .{0,20}pattern\\b|\\bunder s(?:ea|ee) level\\b|\\b(?:experienced|experiencing|noticed|noticing|had|have|having|getting|terrible|heavy|bad|severe|occas+ional) .{0,25}stutter(?:ing|s)?\\b|\\bcan'?t (?:(?:i|we) )?(?:really )?(?:fly|join|start|load|open|launch|spawn|connect|enter)\\b|\\bcrashe[sd]? (?:the )?game\\b|\\bgame crashe[sd]?\\b|\\bhang?ing in the air\\b|\\bstran?ge .{0,30}(?:plates?|structures?|parts?|shapes?|artifacts?)\\b|\\bdoesn'?t implement .{0,30}properly\\b|\\bunexpected shapes?\\b|\\bdistorted\\b|\\bhalf[- ]baked\\b|\\bi'?m not seeing\\b|\\bstill don'?t see\\b|\\bnot what i see\\b|strange .{0,40}instead|\\b(is|are) still missing\\b|\\bstrange (angle|axis|way|motion)\\b|\\b(would|does|do) ?(not|n'?t) work\\b|\\b(visual|it'?s a|is a) bug\\b|\\bi (notice|noticed|see|saw)\\b.{0,60}\\b(shak|jitter|flicker|jump|judder)|\\b(moving|moves?) in steps\\b|\\bin (the )?game it (looks?|seems?)\\b|\\b(compare|picture|photo|image)\\b.{0,160}\\bour version (is|has|lacks)\\b|\\b(the|our) game (did|does) ?(not|n'?t)\\b"
 
 [[lesson]]
 id = "stale-artifact"
@@ -357,7 +357,7 @@ since = 2026-12-26
 fix = "loop.py compares artifact hashes; status.py checks game assembly, tracked .import dest_files, source_md5 and .glslinc; run_gates.sh enforces 0 missing imports"
 [lesson.detect]
 error = 'geometry != shipped GLB|rebuild the cockpit first|Unable to open file:.*\.bptc\.ctex'
-user = 'wrong (icon|binary)|not seeing the .{0,40}(menu|change)|basic aircraft'
+user = 'wrong (icon|binary)|not seeing the .{0,40}(menu|change)|basic aircraft|\bdid you reimport\b'
 
 [[lesson]]
 id = "result-read-too-early"
@@ -599,8 +599,8 @@ fix = "use tools/pacing_report.py (or pacing_report.load_trace) or filter leadin
 [lesson.guard]
 match = '^(?:/usr/bin/)?python3?\b'
 when = "pacing-csv-raw-reader"
-message = """`--pacing-trace` CSVs start with a `# {...}` JSON metadata line (and the timestamp column is `t_ms`, not `t_s`), so raw `csv.DictReader(f)` / `csv.reader(f)` fails with `KeyError: 'frame_ms'` or `ValueError`.
-Use `python3 tools/pacing_report.py <csv>...` (or `pacing_report.load_trace`), or strip `#` lines first: `csv.DictReader(l for l in f if not l.startswith('#'))`."""
+message = """`--pacing-trace` CSVs start with a `# {...}` JSON metadata line (and columns are abbreviated, e.g. `t_ms`, not guessed full names), so raw `csv.DictReader(f)` / `csv.reader(f)` fails with `KeyError` or `ValueError`.
+Use `python3 tools/pacing_report.py <csv>...` (or `pacing_report.load_trace`), or strip `#` lines and inspect the header row first: `csv.DictReader(l for l in f if not l.startswith('#'))`."""
 block = [
   "python3 - <<'PY'\nimport csv\nwith open('build/pacing.csv') as f:\n    rows = list(csv.DictReader(f))\nprint(max(float(r['frame_ms']) for r in rows))\nPY",
   '''python3 -c 'import csv; r = csv.reader(open("trace.csv")); next(r); print([float(x[2]) for x in r]) # frame_ms' ''',
@@ -653,6 +653,33 @@ since = 2027-01-01
 fix = "use double everywhere in src/IronSkies.FlightModel (including data/livery types) and run Category7_FlightModelCoreAssembly before full gates"
 [lesson.detect]
 error = 'Category7_FlightModelCoreAssembly_HasZeroGodotSystemMathTranscendentalsOrParallel \[FAIL\]'
+
+[[lesson]]
+id = "raw-git-worktree-add"
+title = "Manual git worktree add omits terrain region links and .godot caches, causing run_gates exit 2 or 6+ min imports"
+stage = "guard"
+since = 2027-01-02
+fix = "always create branch worktrees with tools/new_worktree.sh <lane> <branch> [--no-photos] (or --here in desktop worktrees)"
+[lesson.guard]
+match = '^git( -C \S+)?( -c \S+)* worktree add\b'
+unless = ' (--detach|-d|--help|-h)( |$)'
+when = "raw-worktree-add"
+message = """Do not create branch worktrees with raw `git worktree add`: it omits terrain/region links (`run_gates.sh` exit 2) and `game/.godot/{editor,uid_cache.bin}` (6+ min import scans).
+Use `tools/new_worktree.sh <lane> feature/<topic> [--no-photos]` (or `tools/new_worktree.sh --here` in an existing desktop-app worktree); `--detach` is allowed for temporary read-only checks."""
+block = [
+  'git worktree add -b feature/my-fix ../iron-skies-wt/my-fix main',
+  'git -C /tmp/repo worktree add -q -b feature/retro ../iron-skies-wt/retro origin/main',
+  'git worktree add ../iron-skies-wt/lane feature/existing',
+]
+allow = [
+  'tools/new_worktree.sh my-fix feature/my-fix --no-photos',
+  'tools/new_worktree.sh --here',
+  'git worktree add --detach build/verify/check HEAD',
+  'git worktree add -d /tmp/verify origin/main',
+  'git worktree list',
+  'git worktree remove ../iron-skies-wt/my-fix',
+  'git worktree add --help',
+]
 
 [[lesson]]
 id = "number-collision"
