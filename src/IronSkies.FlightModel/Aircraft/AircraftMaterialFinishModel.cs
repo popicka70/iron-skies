@@ -700,6 +700,11 @@ public static class AircraftMaterialFinishModel
                 profile = LuftwaffeTactical with { RoughnessScale = 0.74, ClearcoatStrength = 0.18, FabricControlBlend = 0.42, ExhaustAndOilStrength = 0.78 };
                 return true;
 
+            // Regia Aeronautica fighters (matte-satin Mediterranean enamel over flush Macchi stressed-skin aluminum)
+            case "mc202":
+                profile = LuftwaffeSatinFighter with { RoughnessScale = 0.76, ClearcoatStrength = 0.16, FabricControlBlend = 0.40, SkinWavinessStrength = 0.22 };
+                return true;
+
             // Corrugated metal
             case "ju52-3m":
                 profile = CorrugatedTransport;

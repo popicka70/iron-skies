@@ -1,0 +1,84 @@
+aircraft = "mc202"
+
+[exterior]
+canopy_objects = ["Canopy", "CanopyHoodGlass", "RearCanopyGlass"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "ExteriorStatic", "ExteriorGearBay_wheel_well", "Fin", "Rudder", "Canopy", "CanopyHoodGlass", "RearCanopyGlass", "CanopyHoodFrame", "WindscreenFrame", "RearCanopyFrame"]
+
+[glazing]
+# Three-panel Italian windscreen + side-hinged hood + 50 mm laminated internal ArmourPane.
+objects = ["HoodPane", "QuarterPanes", "ArmourPane"]
+internal_objects = ["ArmourPane"]
+mount_objects = ["ArmourEdge"]
+
+[frames]
+objects = ["Inner *"]
+materials = ["*Frame*"]
+excluded_objects = ["CabinShadow*"]
+
+[floating]
+detail_objects = ["*rivet*", "*screw*", "*bolt*", "*slot*", "*nut*", "*washer*", "*clamp*", "*placard*", "*dial*", "*toggle*", "*button*", "*guard*", "*cap*", "Needle*", "*glass*", "Type", "ThrottleQuad", "Trim", "Flap", "Gear", "Weapons", "Radio", "Electrical", "OxygenValve"]
+whitelist = { "ReflectorPane*" = "San Giorgio Tipo B optical combiner carried by twin side fork brackets and corner ear clips", "ArmourPane*" = "50 mm flat laminated armoured windscreen seated on forward glare deck sill seal", "ArmourEdge*" = "translucent green edge thickness of 50 mm laminated armoured windscreen", "GaugeGlazing*" = "gauge cover glass mounted to instrument bezels", "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting" }
+
+[skin]
+intrusion_objects = ["FuselageFront", "FuselageRear", "ExteriorStatic"]
+intrusion_box = { min_m = [-0.46, -1.28, -0.02], max_m = [0.46, -0.13, 1.00] }
+penetration_exceptions = { "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting", "* shadow" = "shadow-only canopy frame proxy, not a physical fitting" }
+
+[pilot]
+eye_m = [0.0, -0.840, 0.855]
+windscreen_bow_z_m = 0.996
+reflector_objects = ["ReflectorPane"]
+frame_materials = ["*Frame*"]
+panel_materials = ["*Crackle*", "*Blind*"]
+
+[controls]
+column_objects = ["ControlColumn"]
+require_control_column = true
+
+[see_through]
+deck_objects = ["Forward cowl glare deck"]
+require_extended_heads = true
+
+[bar_ends]
+gate = true
+bars = ["Inner *"]
+not_a_support = ["*shadow*"]
+
+# Measured cockpit stations of the Macchi C.202 Folgore (Alfa Romeo RA.1000 RC.41-I / DB 601Aa, 1941-43)
+# in the frame of the model (x right, y forward, z up, metres; Spec 0199 / Spec 0139).
+# Sources (independent primary engineering manuals & wartime evaluations; zero reference-photos/ committed):
+#   MACCHI  Aeronautica Macchi S.A., Aeroplano M.C.202 Istruzioni per il montaggio (1941-42) & Allied
+#           Air Intelligence evaluation (1943, Public Domain): Grigio Azzurro Chiaro aluminum cockpit
+#           shell, 8 mm steel pilot seatback armour, 50 mm flat armoured windscreen behind outer curved
+#           screen, centered San Giorgio Tipo B reflector gunsight, OMI/Salmoiraghi metric instrument
+#           panel (km/h ASI, metric altimeter, m/s variometer, RA.1000 RPM, ata boost, glycol/oil temp),
+#           port reversed-sense pull-back throttle quadrant, starboard Allocchio Bacchini B.30 radio.
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, y_mid = [-0.840, 0.040], z_mid = [0.855, 0.030], source = "MACCHI" },
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.172, 0.018], y_mid = [-0.289, 0.025], z_mid = [0.685, 0.018], source = "MACCHI" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.086, 0.018], y_mid = [-0.290, 0.025], z_mid = [0.687, 0.018], source = "MACCHI" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [0.000, 0.018], y_mid = [-0.290, 0.025], z_mid = [0.687, 0.018], source = "MACCHI" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [0.086, 0.018], y_mid = [-0.290, 0.025], z_mid = [0.687, 0.018], source = "MACCHI" },
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [0.172, 0.018], y_mid = [-0.289, 0.025], z_mid = [0.685, 0.018], source = "MACCHI" },
+  { name = "gear indicator housing", objects = ["Gear indicator housing"], x_mid = [-0.178, 0.020], y_mid = [-0.291, 0.025], z_mid = [0.611, 0.020], source = "MACCHI" },
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.086, 0.018], y_mid = [-0.290, 0.025], z_mid = [0.611, 0.018], source = "MACCHI" },
+  { name = "TurnBank dial", objects = ["TurnBank dial"], x_mid = [0.000, 0.018], y_mid = [-0.290, 0.025], z_mid = [0.611, 0.018], source = "MACCHI" },
+  { name = "SlipBall", objects = ["SlipBall"], x_mid = [0.000, 0.018], y_mid = [-0.304, 0.025], z_mid = [0.596, 0.018], source = "MACCHI" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.086, 0.018], y_mid = [-0.290, 0.025], z_mid = [0.611, 0.018], source = "MACCHI" },
+  { name = "Compass dial", objects = ["Compass dial"], x_mid = [0.172, 0.018], y_mid = [-0.289, 0.025], z_mid = [0.611, 0.018], source = "MACCHI" },
+  { name = "Boost dial", objects = ["Boost dial"], x_mid = [-0.086, 0.018], y_mid = [-0.289, 0.025], z_mid = [0.535, 0.018], source = "MACCHI" },
+  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [0.000, 0.018], y_mid = [-0.289, 0.025], z_mid = [0.535, 0.018], source = "MACCHI" },
+  { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [0.086, 0.018], y_mid = [-0.289, 0.025], z_mid = [0.535, 0.018], source = "MACCHI" },
+  { name = "Coolant dial", objects = ["Coolant dial"], x_mid = [0.172, 0.018], y_mid = [-0.289, 0.025], z_mid = [0.535, 0.018], source = "MACCHI" },
+  { name = "main instrument panel", objects = ["Main instrument panel"], x_size = [0.508, 0.025], y_mid = [-0.285, 0.025], z_max = [0.751, 0.020], z_min = [0.470, 0.025], source = "MACCHI" },
+  { name = "San Giorgio optical body", objects = ["San Giorgio Tipo B optical body"], y_mid = [-0.435, 0.030], z_mid = [0.786, 0.025], source = "MACCHI" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_size = [0.068, 0.015], y_mid = [-0.445, 0.030], z_mid = [0.855, 0.015], source = "MACCHI" },
+  { name = "windscreen bow", objects = ["Inner Windscreen"], y_mid = [-0.515, 0.025], z_max = [0.996, 0.025], source = "MACCHI" },
+  { name = "Macchi stick grip", objects = ["Macchi stick grip body"], x_mid = [0.000, 0.025], y_mid = [-0.668, 0.055], z_max = [0.535, 0.040], source = "MACCHI" },
+  { name = "rudder pedals", objects = ["Macchi cast rudder pedal *"], x_size = [0.412, 0.045], y_mid = [-0.265, 0.055], z_mid = [0.185, 0.045], source = "MACCHI" },
+  { name = "cockpit floor", objects = ["Cockpit floor pan"], z_min = [0.038, 0.045], source = "MACCHI" },
+  { name = "seat base frame", objects = ["Pilot seat base frame"], y_mid = [-0.940, 0.055], z_min = [0.084, 0.045], source = "MACCHI" },
+  { name = "RA.1000 throttle quadrant", objects = ["RA.1000 quadrant housing"], x_mid = [-0.305, 0.035], y_mid = [-0.620, 0.055], z_mid = [0.345, 0.035], source = "MACCHI" },
+  { name = "Allocchio Bacchini radio", objects = ["Allocchio Bacchini B.30 radio"], x_mid = [0.290, 0.035], y_mid = [-0.480, 0.055], z_mid = [0.345, 0.035], source = "MACCHI" },
+]

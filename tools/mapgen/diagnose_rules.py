@@ -724,7 +724,7 @@ def diagnose(theatre: sc.Theatre, boxes: list[Box], *,
     if len(set(names)) != len(names):
         raise SystemExit(f"duplicate box name(s) in {names}; names key the report")
     if registry is None:
-        registry = sc.load_registry()
+        registry = sc.load_registry(theatre.registry_path)
     if theatre.id in registry:
         registry = list(registry[:registry.index(theatre.id) + 1])
     regions = bs.region_entries(theatre, registry)

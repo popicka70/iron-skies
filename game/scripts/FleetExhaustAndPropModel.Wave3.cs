@@ -89,6 +89,9 @@ public static partial class FleetExhaustAndPropModel
             case "g4m1":
                 profile = new(true, 2, 3, 1.700f, 0.128f, 0.0f, 0.5000f, 2450.0f, new(0.68f, 0.70f, 0.72f), new(0.82f, 0.18f, 0.16f), 0.70f, false);
                 return true;
+            case "mc202":
+                profile = new(true, 1, 3, 1.525f, 0.125f, 0.0f, 0.645f, 2500.0f, LuftwaffeRlm70BladeColor, SpitfireTipColor, 0.45f, false);
+                return true;
             case "he177":
                 profile = new(true, 2, 4, 2.250f, 0.175f, 0.0f, 0.417f, 2800.0f, LuftwaffeRlm70BladeColor, LuftwaffeWornTipColor, 0.20f, false);
                 return true;
@@ -211,6 +214,10 @@ public static partial class FleetExhaustAndPropModel
             case "g4m1":
                 profile = new(true, ExhaustTopology.RadialCollectorRing, 2, 180.0f, 460.0f, 2450.0f,
                     RadialFlameCore, RadialFlameTip, 0.98f, 1.12f, false, 1.04f, PistonSmokeDark, PistonSmokeLight, 3.8f);
+                return true;
+            case "mc202":
+                profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 480.0f, 2500.0f,
+                    InlineAmberCore, InlineAmberTip, 1.05f, 1.02f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.5f);
                 return true;
             case "he177":
                 profile = new(true, ExhaustTopology.InlineEjectorBanks, 2, 180.0f, 500.0f, 2800.0f,
@@ -340,6 +347,10 @@ public static partial class FleetExhaustAndPropModel
                 hubs[0] = new(-2.937f, 0.0f, -4.008f);
                 hubs[1] = new(2.937f, 0.0f, -4.008f);
                 count = 2;
+                return true;
+            case "mc202":
+                hubs[0] = new(0.0f, 0.0f, -3.0589f);
+                count = 1;
                 return true;
             case "he177":
                 hubs[0] = new(-3.620f, 0.0f, -3.550f);
@@ -607,6 +618,15 @@ public static partial class FleetExhaustAndPropModel
                     lengthM: 0.62f, startHalfW: 0.044f, endHalfW: 0.115f, smokeScale: 1.05f,
                     ref emitterCounter, dst, count);
                 return true;
+            case "mc202":
+                // Alfa Romeo RA.1000 RC.41-I Monsone (DB 601Aa) 12-cylinder inverted-V12 6+6 individual side ejector stubs.
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
+                    xFront: 0.365f, xAft: 0.405f, yFront: -0.150f, yAft: -0.150f,
+                    zFront: 0.72f, zAft: 1.62f,
+                    outwardDirX: 0.18f, dirY: -0.03f,
+                    lengthM: 0.54f, startHalfW: 0.030f, endHalfW: 0.084f, smokeScale: 0.98f,
+                    ref emitterCounter, dst, count);
+                return true;
             case "he177":
                 // Coupled 24-cylinder DB 610 twin-bank shrouded ejector rows on both nacelle flanks.
                 count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
@@ -732,6 +752,11 @@ public static partial class FleetExhaustAndPropModel
             case "g4m1":
                 anchors = new(new(-12.410f, 1.160f, 0.140f), new(12.410f, 1.160f, 0.140f), new(0.0f, 0.070f, 12.960f),
                     new(-4.800f, 0.240f, -1.550f), 0.044f, 0.72f, -10.0f, 200.0f, 32.0f);
+                return true;
+            case "mc202":
+                // Asymmetric Castoldi wingtips: port -5.389 m (+20 cm), starboard +5.189 m.
+                anchors = new(new(-5.389f, -0.116f, -0.414f), new(5.189f, -0.123f, -0.407f), new(0.0f, 0.751f, 4.962f),
+                    new(-2.350f, -0.340f, -1.160f), 0.030f, 0.50f, -11.0f, 170.0f, 32.0f);
                 return true;
             case "he177":
                 anchors = new(new(-15.680f, 0.650f, 0.080f), new(15.680f, 0.650f, 0.080f), new(0.0f, 0.610f, 14.040f),

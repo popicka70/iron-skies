@@ -48,7 +48,7 @@ public sealed class FluidLeaksAndEngineThermalsTests
     public void Fleet47_ExplicitCoolingPropGovernorFuelTanks_AndNoMisclassification()
     {
         string[] ids = AllAircraftIds();
-        Assert.Equal(56, ids.Length);
+        Assert.Equal(57, ids.Length);
 
         var expectedRadials = new HashSet<string>(StringComparer.Ordinal)
         {

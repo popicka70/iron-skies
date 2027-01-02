@@ -1,0 +1,145 @@
+# Side outline of the Macchi C.202 Folgore (1941-43, Alfa Romeo RA.1000 RC.41-I / DB 601Aa) in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py (spec 0140 / spec 0199).
+#
+# Sources (independent published engineering dimensions & PD wartime manuals; zero CC BY-SA/NC/ND):
+#   MACCHI  Aeronautica Macchi S.A., Aeroplano M.C.202 Istruzioni per il montaggio (1941-42) & Allied
+#           Air Intelligence evaluation (1943, Public Domain): asymmetric Castoldi wingspan 10.580 m
+#           (port wing +0.200 m longer than starboard to counter RA.1000 prop torque: -5.390/+5.190 m),
+#           length 8.850 m, 3-blade Piaggio P.1001 propeller diameter 3.050 m, ventral glycol radiator
+#           bath under center fuselage, chin tropical oil cooler, port supercharger sand-filter scoop,
+#           main wheel track 2.90 m (650 x 200 mm tyres), fixed production tailwheel (290 x 110 mm).
+#   WD      U.S. War Dept. / Air Ministry wartime aircraft recognition handbooks (1942-44, Public Domain):
+#           Macchi C.202 Folgore orthographic 3-view confirming slender inline inverted-V12 nose,
+#           3-panel armoured windscreen, side-hinged hood, high dorsal spine fairing, rounded fin/rudder,
+#           and ventral radiator bath.
+
+tolerance_m = 0.035
+
+top = [
+  [2.85, 0.366, 0.04], [2.50, 0.485], [2.00, 0.597], [1.40, 0.659],
+  [0.70, 0.702], [0.00, 0.740], [-0.35, 0.928, 0.045], [-0.65, 0.998],
+  [-0.95, 0.996], [-1.25, 0.971], [-1.75, 0.930], [-2.40, 0.774],
+  [-3.10, 0.655], [-3.80, 0.817, 0.045], [-4.30, 1.611, 0.045], [-4.65, 1.636],
+  [-5.00, 0.379, 0.045], [-5.25, 0.325, 0.04],
+]
+
+bottom = [
+  [2.85, -0.349, 0.04], [2.50, -0.425], [2.00, -0.620, 0.04], [1.40, -0.550],
+  [0.70, -0.550], [0.00, -0.547], [-0.35, -0.739, 0.04], [-0.65, -0.754],
+  [-0.95, -0.718], [-1.25, -0.577], [-1.75, -0.391], [-2.40, -0.308],
+  [-3.10, -0.202], [-3.80, -0.086], [-4.30, 0.017], [-4.65, 0.103],
+  [-5.00, 0.188], [-5.25, 0.261],
+]
+
+[[edge]]
+name = "spinner nose tip"
+node = ["Spinner"]
+edge = "front"
+z = 0.000
+y = 3.505
+tolerance_m = 0.025
+
+[[edge]]
+name = "windscreen front slope"
+node = ["Canopy"]
+edge = "front"
+z = 0.82
+y = -0.234
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, low"
+node = ["Fin"]
+edge = "front"
+z = 0.80
+y = -3.792
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["Fin"]
+edge = "front"
+z = 1.30
+y = -4.044
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 0.80
+y = -4.959
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 1.35
+y = -4.838
+tolerance_m = 0.04
+
+[[level]]
+name = "canopy hood crown"
+node = ["CanopyHoodGlass"]
+window = [-1.05, -0.55]
+side = "high"
+z = 0.998
+tolerance_m = 0.03
+
+[[level]]
+name = "fin and rudder tip"
+node = ["Fin", "Rudder"]
+window = [-5.00, -4.40]
+side = "high"
+z = 1.695
+tolerance_m = 0.03
+
+[[width]]
+name = "port asymmetric wing half-span (+20 cm Castoldi)"
+node = ["ExteriorStatic"]
+y = 0.40
+x = 5.390
+tolerance_m = 0.03
+
+[[width]]
+name = "cowling half-width (incl. port sand-filter scoop)"
+node = ["FuselageFront"]
+y = 1.80
+x = 0.631
+tolerance_m = 0.03
+
+[[width]]
+name = "canopy half-width"
+node = ["CanopyHoodGlass"]
+y = -0.75
+x = 0.309
+tolerance_m = 0.03
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorStatic", "ElevatorL", "ElevatorR"]
+y = -4.15
+x = 1.535
+tolerance_m = 0.04
+
+[[part]]
+name = "spinner"
+node = ["Spinner"]
+at_y = { front = 3.505, rear = 2.940 }
+at_z = { middle = 0.000 }
+tolerance_m = 0.04
+
+[[part]]
+name = "main wheel"
+node = ["GearWheelR_tyre"]
+at_y = { middle = 0.620 }
+at_z = { low = -1.660, high = -1.010 }
+tolerance_m = 0.025
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -4.695 }
+at_z = { low = -0.331, high = -0.041 }
+tolerance_m = 0.025

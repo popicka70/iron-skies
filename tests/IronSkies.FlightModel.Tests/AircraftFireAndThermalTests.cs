@@ -92,7 +92,7 @@ public sealed class AircraftFireAndThermalTests
     public void Fleet47_FireCountermeasuresUllageInertingPropellantAndDeltaDrevesina_ValidAcrossFleet()
     {
         string[] ids = AllAircraftIds();
-        Assert.Equal(56, ids.Length);
+        Assert.Equal(57, ids.Length);
 
         var expectedInerting = new HashSet<string>(StringComparer.Ordinal)
         {

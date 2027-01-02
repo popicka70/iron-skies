@@ -25,7 +25,7 @@ AIRCRAFT = ("hs129", "il4", "tu2", "yak1", "pe2", "il2m3", "yak9", "la5fn", "me1
             "he111-h16", "a20g", "tempest-v", "spitfire-mk14", "fw190-d9", "bf109-k4",
             "bf110-g4", "ju52-3m", "b24j", "halifax-b3", "ar234-b2", "me262-a1a",
             "mosquito-fb6", "p38j", "p39q", "yak3", "la7", "i16", "po2", "fokker-dr1", "albatros-dva",
-            "nieuport-17", "sopwith-triplane", "sopwith-camel", "a6m2", "he177", "d3a1", "g4m1")
+            "nieuport-17", "sopwith-triplane", "sopwith-camel", "a6m2", "he177", "d3a1", "g4m1", "mc202")
 RATIOS = {1: 0.45, 2: 0.16}
 
 
