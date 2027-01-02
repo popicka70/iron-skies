@@ -281,6 +281,11 @@
       "distance_m": 700.0,
       "tick": 5864,
       "hash": "2511C2DD55A3286B"
+    },
+    "sm79": {
+      "distance_m": 844.0,
+      "tick": 7412,
+      "hash": "402962E3A14FC623"
     }
   },
   "default": {

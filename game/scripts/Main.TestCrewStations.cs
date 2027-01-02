@@ -40,6 +40,7 @@ public partial class Main : Node3D
         "ju88-a4",
         "bf110-g4",
         "ju52-3m",
+        "sm79",
         "mosquito-fb6",
         "c47",
         "tu2",

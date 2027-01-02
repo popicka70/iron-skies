@@ -1,0 +1,65 @@
+aircraft = "sm79"
+
+[main]
+retracts = true
+motion = "aft"
+well = "nacelle"
+legs_per_side = 2
+wheels_per_side = 1
+swing_deg = 92.0
+wheel_twist_deg = 0.0
+leg_shortens_m = 0.0
+stowed = "flush"
+track_m = 5.30
+tyre_diameter_m = 1.15
+tyre_width_m = 0.38
+actuator = "hydraulic"
+doors_on_leg = false
+doors_on_airframe = true
+airframe_doors_closed_when_down = false
+
+[third]
+kind = "tail"
+retracts = false
+motion = "none"
+stowed = "none"
+tyre_diameter_m = 0.50
+wheelbase_m = 11.32
+doors = false
+
+[confidence]
+motion = "high"
+well = "high"
+legs_per_side = "high"
+swing_deg = "medium"
+wheel_twist_deg = "high"
+leg_shortens_m = "high"
+stowed = "medium"
+track_m = "high"
+tyre_diameter_m = "medium"
+tyre_width_m = "medium"
+actuator = "high"
+doors_on_leg = "high"
+doors_on_airframe = "high"
+airframe_doors_closed_when_down = "high"
+"third.retracts" = "high"
+"third.motion" = "high"
+"third.stowed" = "high"
+"third.tyre_diameter_m" = "medium"
+"third.wheelbase_m" = "high"
+"third.doors" = "high"
+
+[[source]]
+id = "S1"
+title = "SIAI Istruzioni e norme per il montaggio, la regolazione e la manutenzione dell'aeroplano S.79 (CA 322)"
+url = "https://archive.org/details/siai-s79-manual"
+
+[[source]]
+id = "S2"
+title = "U.S. War Department FM 30-30 Aircraft Recognition: Savoia-Marchetti SM.79 Sparviero"
+url = "https://commons.wikimedia.org/wiki/Category:Savoia-Marchetti_SM.79"
+
+[[source]]
+id = "S3"
+title = "Museo Storico dell'Aeronautica Militare (Vigna di Valle) SM.79 preservation walkaround"
+url = "https://commons.wikimedia.org/wiki/Category:Savoia-Marchetti_SM.79_at_Museo_storico_dell%27Aeronautica_Militare"

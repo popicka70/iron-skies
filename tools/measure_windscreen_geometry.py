@@ -129,6 +129,7 @@ NON_ARMORED_EYES: dict[str, tuple[float, float, float]] = {
     "sopwith-camel": (0.0, 0.770, 0.460),
     "a6m2": (0.0, 0.790, 0.320),
     "d3a1": (0.0, 0.765, 0.340),
+    "sm79": (-0.200, 1.075, -1.040),
     "he177": (-0.280, 0.220, -6.980),
 }
 ALL_EYES: dict[str, tuple[float, float, float]] = {**EYES, **NON_ARMORED_EYES}

@@ -1,0 +1,45 @@
+{
+  "aircraftId": "sm79",
+  "sight": "GoerzGv219",
+  "secondarySight": "None",
+  "sightVariantId": "it-jozza-u3",
+  "secondarySightVariantId": null,
+  "autopilot": "None",
+  "defaultApproach": "medium-level",
+  "defaultFuze": "Instant",
+  "rackProfile": "siai-vertical+aerosilurante",
+  "optics": {
+    "magnification": 1.2,
+    "fovDeg": 38.0,
+    "maxForwardDeg": 68.0,
+    "trailMaxMrad": 280.0
+  },
+  "station": {
+    "eyeBody": [-3.75, 0.0, 0.62],
+    "lookDirBody": [0.52, 0.0, 0.854],
+    "freeLookFovDeg": 64.0,
+    "opticalFlatBody": [-3.52, 0.0, 0.86],
+    "isGlazedNose": false,
+    "hasExteriorCutout": true,
+    "posture": "prone-ventral"
+  },
+  "bombBay": {
+    "style": "VerticalCells",
+    "zMin": 0.45,
+    "zMax": 2.85,
+    "halfWidth": 0.54,
+    "bottomY": -0.64,
+    "topY": 0.55,
+    "hasCenterCatwalk": false,
+    "interiorColor": "#4f5855",
+    "exteriorColor": "#7c8882",
+    "transitSeconds": 4.5,
+    "openDragAreaM2": 0.72,
+    "pitchMomentCue": -0.008,
+    "cameraPosLocal": [0.0, -0.95, 3.65],
+    "cameraLookLocal": [0.0, -0.65, 1.65],
+    "cameraFovDeg": 64.0,
+    "wingCells": []
+  },
+  "diveBrakes": null
+}
