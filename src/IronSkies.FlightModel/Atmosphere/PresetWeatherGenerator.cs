@@ -106,7 +106,7 @@ public static class PresetWeatherGenerator
         var draw = new Draw(code.Seed, $"preset:{basePreset.Name}");
 
         WeatherPreset built = basePreset.HasRegions
-            ? GenerateRegional(basePreset, generatedName, code.Constant, clampedStartH, in draw)
+            ? GenerateRegional(basePreset, generatedName, code.Constant, clampedStartH, refLatDeg, refLonDeg, in draw)
             : GenerateUniform(basePreset, generatedName, code.Constant, clampedStartH, refLatDeg ?? 49.27, refLonDeg ?? -0.36, in draw);
 
         return WeatherNetProtocol.Canonical(built);
@@ -183,6 +183,8 @@ public static class PresetWeatherGenerator
         string generatedName,
         bool constant,
         double startUtcHours,
+        double? refLatDeg,
+        double? refLonDeg,
         in Draw draw)
     {
         // Measure preset's synoptic character to calibrate macro shift and dynamics realistically.
@@ -211,7 +213,62 @@ public static class PresetWeatherGenerator
         avgWind /= (regCount + 1);
         bool isCalmOrFog = fogRegions >= 3 || (avgWind < 5.0 && maxPrecip < 0.35);
 
-        // Coherent synoptic macro displacement & subtle rotation around Central Europe.
+        // Compute authored region envelope and anchor. Keep exact Europe anchor/clamps when
+        // the preset is European and spawn is inside (or omitted); otherwise shift/clamp to spawn.
+        double minAuthLat = double.PositiveInfinity, maxAuthLat = double.NegativeInfinity;
+        double minAuthLon = double.PositiveInfinity, maxAuthLon = double.NegativeInfinity;
+        double sumSinLon = 0.0, sumCosLon = 0.0, sumLat = 0.0;
+        for (int i = 0; i < regCount; i++)
+        {
+            WeatherRegion r = basePreset.Regions[i];
+            if (r.LatDeg < minAuthLat) minAuthLat = r.LatDeg;
+            if (r.LatDeg > maxAuthLat) maxAuthLat = r.LatDeg;
+            if (r.LonDeg < minAuthLon) minAuthLon = r.LonDeg;
+            if (r.LonDeg > maxAuthLon) maxAuthLon = r.LonDeg;
+            sumLat += r.LatDeg;
+            double lonRad = r.LonDeg * DeterministicMath.DegToRad;
+            sumSinLon += DeterministicMath.Sin(lonRad);
+            sumCosLon += DeterministicMath.Cos(lonRad);
+        }
+
+        double authCenterLat = regCount > 0 ? sumLat / regCount : EuropeAnchorLatDeg;
+        double authCenterLon = regCount > 0
+            ? WeatherMapPreviewModel.WrapLonDeg(DeterministicMath.Atan2(sumSinLon, sumCosLon) / DeterministicMath.DegToRad)
+            : EuropeAnchorLonDeg;
+        bool authoredInEurope = regCount > 0
+            && minAuthLat >= 25.0 && maxAuthLat <= 68.0
+            && minAuthLon >= -20.0 && maxAuthLon <= 40.0;
+        bool refOutsidePreset = false;
+        double shiftLat = 0.0;
+        double shiftLon = 0.0;
+        if (refLatDeg is { } rLat && refLonDeg is { } rLon && double.IsFinite(rLat) && double.IsFinite(rLon))
+        {
+            double cleanRefLon = WeatherMapPreviewModel.WrapLonDeg(rLon);
+            bool refInEuropeTheatre = rLat >= 24.0 && rLat <= 68.0 && cleanRefLon >= -20.0 && cleanRefLon <= 48.0;
+            bool insidePresetEnvelope = authoredInEurope
+                ? refInEuropeTheatre
+                : (rLat >= minAuthLat - 2.0 && rLat <= maxAuthLat + 2.0
+                    && cleanRefLon >= minAuthLon - 2.0 && cleanRefLon <= maxAuthLon + 2.0);
+            if (!insidePresetEnvelope)
+            {
+                double dLonToAuth = WeatherMapPreviewModel.WrapLonDeg(cleanRefLon - authCenterLon);
+                refOutsidePreset = true;
+                shiftLat = rLat - authCenterLat;
+                shiftLon = dLonToAuth;
+            }
+        }
+
+        bool useEuropeClamps = authoredInEurope && !refOutsidePreset;
+        double pivotLatDeg = useEuropeClamps ? EuropeAnchorLatDeg : authCenterLat;
+        double pivotLonDeg = useEuropeClamps ? EuropeAnchorLonDeg : authCenterLon;
+        double anchorLatDeg = useEuropeClamps
+            ? EuropeAnchorLatDeg
+            : DeterministicMath.Clamp(authCenterLat + shiftLat, -72.0, 72.0);
+        double anchorLonDeg = useEuropeClamps
+            ? EuropeAnchorLonDeg
+            : WeatherMapPreviewModel.WrapLonDeg(authCenterLon + shiftLon);
+
+        // Coherent synoptic macro displacement & subtle rotation around anchor.
         double latSpan = isCalmOrFog ? 1.05 : 1.75;
         double lonSpan = isCalmOrFog ? 1.60 : 2.70;
         double macroDLat = (draw["macro.lat"] * 2.0 - 1.0) * latSpan;
@@ -265,14 +322,18 @@ public static class PresetWeatherGenerator
             string key = $"r.{r.Name}";
 
             // Macro synoptic rotation + translation + local jitter.
-            double dLat0 = r.LatDeg - EuropeAnchorLatDeg;
-            double dLon0 = r.LonDeg - EuropeAnchorLonDeg;
-            double rotLat = EuropeAnchorLatDeg + dLat0 * cosRot - dLon0 * sinRot * 0.65;
-            double rotLon = EuropeAnchorLonDeg + dLat0 * sinRot * 1.15 + dLon0 * cosRot;
+            double dLat0 = r.LatDeg - pivotLatDeg;
+            double dLon0 = WeatherMapPreviewModel.WrapLonDeg(r.LonDeg - pivotLonDeg);
+            double rotLat = anchorLatDeg + dLat0 * cosRot - dLon0 * sinRot * 0.65;
+            double rotLon = anchorLonDeg + dLat0 * sinRot * 1.15 + dLon0 * cosRot;
             double localDLat = (draw[key + ".lat"] * 2.0 - 1.0) * 0.62;
             double localDLon = (draw[key + ".lon"] * 2.0 - 1.0) * 0.92;
-            double lat = DeterministicMath.Clamp(rotLat + macroDLat + localDLat, 28.0, 66.0);
-            double lon = DeterministicMath.Clamp(rotLon + macroDLon + localDLon, -16.0, 36.0);
+            double lat = useEuropeClamps
+                ? DeterministicMath.Clamp(rotLat + macroDLat + localDLat, 28.0, 66.0)
+                : DeterministicMath.Clamp(rotLat + macroDLat + localDLat, -72.0, 72.0);
+            double lon = useEuropeClamps
+                ? DeterministicMath.Clamp(rotLon + macroDLon + localDLon, -16.0, 36.0)
+                : WeatherMapPreviewModel.WrapLonDeg(rotLon + macroDLon + localDLon);
 
             double radiusScale = 0.86 + draw[key + ".rad"] * 0.30; // [0.86, 1.16]
             double innerKm = DeterministicMath.Max(0.0, r.InnerRadiusKm * radiusScale);
@@ -332,7 +393,7 @@ public static class PresetWeatherGenerator
         int mesoscaleWanted = regCount <= RegionalWeatherMap.MaxRegions - 3
             ? 2 + (draw["meso.count"] > 0.45 ? 1 : 0)
             : 0;
-        var mesoscale = BuildMesoscaleCells(regions, usedNames, mesoscaleWanted, in draw);
+        var mesoscale = BuildMesoscaleCells(regions, usedNames, mesoscaleWanted, useEuropeClamps, in draw);
         for (int i = 0; i < mesoscale.Count; i++)
         {
             regions.Add(mesoscale[i]);
@@ -340,7 +401,7 @@ public static class PresetWeatherGenerator
 
         RegionalWeatherDynamics dynamics = constant
             ? RegionalWeatherDynamics.None
-            : BuildRegionalDynamics(basePreset, windESum, windNSum, regCount, isCalmOrFog, maxPrecip, maxStorm, startUtcHours, in draw);
+            : BuildRegionalDynamics(basePreset, windESum, windNSum, regCount, isCalmOrFog, maxPrecip, maxStorm, startUtcHours, anchorLatDeg, in draw);
 
         WeatherProfile? baseProfile = PerturbProfile(basePreset.Profile, macroTempDelta, macroWindScale, macroWindVeerDeg);
         WeatherPreset candidate = BuildRegionalPreset(
@@ -390,6 +451,7 @@ public static class PresetWeatherGenerator
         List<WeatherRegion> perturbedRegions,
         HashSet<string> usedNames,
         int count,
+        bool useEuropeClamps,
         in Draw draw)
     {
         var cells = new List<WeatherRegion>(count);
@@ -406,8 +468,12 @@ public static class PresetWeatherGenerator
 
             double dLat = (draw[key + ".dlat"] * 2.0 - 1.0) * 1.45;
             double dLon = (draw[key + ".dlon"] * 2.0 - 1.0) * 2.10;
-            double lat = DeterministicMath.Clamp(anchor.LatDeg + dLat, 32.0, 62.5);
-            double lon = DeterministicMath.Clamp(anchor.LonDeg + dLon, -10.0, 29.0);
+            double lat = useEuropeClamps
+                ? DeterministicMath.Clamp(anchor.LatDeg + dLat, 32.0, 62.5)
+                : DeterministicMath.Clamp(anchor.LatDeg + dLat, -72.0, 72.0);
+            double lon = useEuropeClamps
+                ? DeterministicMath.Clamp(anchor.LonDeg + dLon, -10.0, 29.0)
+                : WeatherMapPreviewModel.WrapLonDeg(anchor.LonDeg + dLon);
             double innerKm = 36.0 + draw[key + ".in"] * 34.0;   // 36..70 km
             double outerKm = innerKm + 70.0 + draw[key + ".out"] * 50.0; // 106..190 km
 
@@ -545,6 +611,7 @@ public static class PresetWeatherGenerator
         double maxPrecip,
         double maxStorm,
         double startUtcHours,
+        double anchorLatDeg,
         in Draw draw)
     {
         // Derive continental synoptic steering velocity from the preset's mean flow,
@@ -584,7 +651,7 @@ public static class PresetWeatherGenerator
         return new RegionalWeatherDynamics(
             DriftEastKmh: driftEastKmh,
             DriftNorthKmh: driftNorthKmh,
-            RefLatDeg: EuropeAnchorLatDeg,
+            RefLatDeg: anchorLatDeg,
             StartUtcHours: startUtcHours,
             CyclePeriodHours: cyclePeriodH,
             CyclePhaseRad: cyclePhaseRad,

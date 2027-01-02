@@ -18,7 +18,9 @@ public sealed partial class WeatherMapPreview
 
         private void DrawLandPolygons(Vector2 sz)
         {
-            WeatherMapPolyline[] polys = EuropeanCoastlinesData.Polygons;
+            WeatherMapPolyline[] polys = _viewport.IsEurope
+                ? EuropeanCoastlinesData.Polygons
+                : WeatherMapPreviewModel.GlobalCoastlines;
             var buffer = new List<Vector2>(384);
 
             for (int i = 0; i < polys.Length; i++)
@@ -31,14 +33,31 @@ public sealed partial class WeatherMapPreview
                 }
 
                 buffer.Clear();
+                double minU = double.PositiveInfinity, maxU = double.NegativeInfinity;
+                double minV = double.PositiveInfinity, maxV = double.NegativeInfinity;
+                double prevUnwrapped = _viewport.CenterLonDeg + WeatherMapPreviewModel.WrapLonDeg(pairs[1] - _viewport.CenterLonDeg);
                 for (int k = 0; k < count; k++)
                 {
-                    (double u, double v) = WeatherMapPreviewModel.ProjectUnclamped(pairs[k * 2], pairs[k * 2 + 1]);
+                    double rawLon = pairs[k * 2 + 1];
+                    double unwrappedLon = k == 0
+                        ? prevUnwrapped
+                        : prevUnwrapped + WeatherMapPreviewModel.WrapLonDeg(rawLon - prevUnwrapped);
+                    prevUnwrapped = unwrappedLon;
+                    (double u, double v) = WeatherMapPreviewModel.ProjectUnwrappedLon(in _viewport, pairs[k * 2], unwrappedLon);
+                    if (u < minU) minU = u;
+                    if (u > maxU) maxU = u;
+                    if (v < minV) minV = v;
+                    if (v > maxV) maxV = v;
                     var pt = new Vector2((float)(u * sz.X), (float)(v * sz.Y));
                     if (buffer.Count == 0 || buffer[^1].DistanceSquaredTo(pt) > 0.04f)
                     {
                         buffer.Add(pt);
                     }
+                }
+
+                if (maxU < -0.25 || minU > 1.25 || maxV < -0.25 || minV > 1.25)
+                {
+                    continue;
                 }
 
                 if (buffer.Count >= 3 && buffer[0].DistanceSquaredTo(buffer[^1]) <= 0.04f)
@@ -57,6 +76,209 @@ public sealed partial class WeatherMapPreview
                 {
                     DrawColoredPolygon(pts, LandFillColor);
                 }
+            }
+        }
+
+        private void DrawViewportCoastlines(Vector2 sz)
+        {
+            var casingColor = new Color(0.03f, 0.06f, 0.10f, 0.82f);
+            var lineColor = new Color(0.84f, 0.90f, 0.95f, 0.84f);
+            bool isEurope = _viewport.IsEurope;
+            WeatherMapPolyline[] lines = isEurope
+                ? EuropeanCoastlinesData.Polygons
+                : WeatherMapPreviewModel.GlobalCoastlines;
+            var run = new List<Vector2>(128);
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                double[] pairs = lines[i].LatLonPairs;
+                int count = pairs.Length / 2;
+                if (count < 2)
+                {
+                    continue;
+                }
+
+                run.Clear();
+                double prevUnwrapped = _viewport.CenterLonDeg + WeatherMapPreviewModel.WrapLonDeg(pairs[1] - _viewport.CenterLonDeg);
+                for (int k = 0; k < count; k++)
+                {
+                    int next = (k + 1) % count;
+                    double lat0 = pairs[k * 2];
+                    double lon0 = pairs[k * 2 + 1];
+                    double lat1 = pairs[next * 2];
+                    double lon1 = pairs[next * 2 + 1];
+                    if (isEurope && EuropeanCoastlinesData.IsClipBoundarySegment(lat0, lon0, lat1, lon1))
+                    {
+                        FlushCoastRun(run, casingColor, lineColor);
+                        prevUnwrapped = _viewport.CenterLonDeg + WeatherMapPreviewModel.WrapLonDeg(lon1 - _viewport.CenterLonDeg);
+                        continue;
+                    }
+
+                    double uLon0 = k == 0 ? prevUnwrapped : prevUnwrapped;
+                    double dLon = WeatherMapPreviewModel.WrapLonDeg(lon1 - uLon0);
+                    double uLon1 = uLon0 + dLon;
+                    prevUnwrapped = uLon1;
+
+                    if (Math.Abs(dLon) > 120.0)
+                    {
+                        FlushCoastRun(run, casingColor, lineColor);
+                        continue;
+                    }
+
+                    (double u0, double v0) = WeatherMapPreviewModel.ProjectUnwrappedLon(in _viewport, lat0, uLon0);
+                    (double u1, double v1) = WeatherMapPreviewModel.ProjectUnwrappedLon(in _viewport, lat1, uLon1);
+                    if ((u0 < -0.2 && u1 < -0.2) || (u0 > 1.2 && u1 > 1.2)
+                        || (v0 < -0.2 && v1 < -0.2) || (v0 > 1.2 && v1 > 1.2))
+                    {
+                        FlushCoastRun(run, casingColor, lineColor);
+                        continue;
+                    }
+
+                    var p0 = new Vector2((float)(u0 * sz.X), (float)(v0 * sz.Y));
+                    var p1 = new Vector2((float)(u1 * sz.X), (float)(v1 * sz.Y));
+                    if (run.Count == 0)
+                    {
+                        run.Add(p0);
+                    }
+
+                    run.Add(p1);
+                }
+
+                FlushCoastRun(run, casingColor, lineColor);
+            }
+        }
+
+        private void DrawViewportGraticule(Vector2 sz)
+        {
+            var gridColor = new Color(0.22f, 0.34f, 0.46f, 0.28f);
+            var labelColor = new Color(0.45f, 0.58f, 0.68f, 0.65f);
+            Font? font = ThemeDB.FallbackFont;
+
+            double latStart = Math.Ceiling(_viewport.MinLatDeg / 5.0) * 5.0;
+            for (double lat = latStart; lat <= _viewport.MaxLatDeg; lat += 5.0)
+            {
+                (_, double v) = WeatherMapPreviewModel.Project(in _viewport, lat, _viewport.CenterLonDeg);
+                float y = (float)(v * sz.Y);
+                DrawLine(new Vector2(0.0f, y), new Vector2(sz.X, y), gridColor, 1.0f);
+                if (font is not null && ((int)Math.Round(lat) % 10 == 0))
+                {
+                    int rounded = (int)Math.Round(lat);
+                    string lbl = rounded == 0 ? "0°" : rounded > 0 ? $"{rounded}°N" : $"{-rounded}°S";
+                    DrawString(font, new Vector2(4.0f, y - 2.0f), lbl, HorizontalAlignment.Left, -1, 9, labelColor);
+                }
+            }
+
+            double minUnwrapped = _viewport.CenterLonDeg - _viewport.HalfLonSpanDeg;
+            double maxUnwrapped = _viewport.CenterLonDeg + _viewport.HalfLonSpanDeg;
+            double lonStart = Math.Ceiling(minUnwrapped / 10.0) * 10.0;
+            for (double uLon = lonStart; uLon <= maxUnwrapped; uLon += 10.0)
+            {
+                double u = 0.5 + (uLon - _viewport.CenterLonDeg) / _viewport.LonSpanDeg;
+                float x = (float)(u * sz.X);
+                DrawLine(new Vector2(x, 0.0f), new Vector2(x, sz.Y), gridColor, 1.0f);
+                if (font is not null && u > 0.06 && u < 0.94)
+                {
+                    int wrapped = (int)Math.Round(WeatherMapPreviewModel.WrapLonDeg(uLon));
+                    string lbl = wrapped == 0 ? "0°"
+                        : Math.Abs(wrapped) == 180 ? "180°"
+                        : wrapped > 0 ? $"{wrapped}°E" : $"{-wrapped}°W";
+                    DrawString(font, new Vector2(x + 2.0f, sz.Y - 4.0f), lbl, HorizontalAlignment.Left, -1, 9, labelColor);
+                }
+            }
+        }
+
+        private void DrawViewportHubs(Vector2 sz)
+        {
+            Font? font = ThemeDB.FallbackFont;
+            if (font is null)
+            {
+                return;
+            }
+
+            WeatherMapHub[] hubs = _viewport.IsEurope
+                ? WeatherMapPreviewModel.EuropeanHubs
+                : WeatherMapPreviewModel.GlobalHubs;
+            var placed = new List<Vector2>(24);
+            for (int i = 0; i < hubs.Length; i++)
+            {
+                WeatherMapHub h = hubs[i];
+                if (!h.IsPrimary || !_viewport.Contains(h.LatDeg, h.LonDeg))
+                {
+                    continue;
+                }
+
+                (double u, double v) = WeatherMapPreviewModel.Project(in _viewport, h.LatDeg, h.LonDeg);
+                if (u < 0.04 || u > 0.94 || v < 0.06 || v > 0.94)
+                {
+                    continue;
+                }
+
+                Vector2 pos = new((float)(u * sz.X), (float)(v * sz.Y));
+                bool overlaps = false;
+                for (int j = 0; j < placed.Count; j++)
+                {
+                    if (Math.Abs(pos.X - placed[j].X) < 42.0f && Math.Abs(pos.Y - placed[j].Y) < 14.0f)
+                    {
+                        overlaps = true;
+                        break;
+                    }
+                }
+
+                if (overlaps)
+                {
+                    continue;
+                }
+
+                placed.Add(pos);
+                DrawCircle(pos, 2.6f, new Color(0.02f, 0.04f, 0.08f, 0.85f));
+                DrawCircle(pos, 1.7f, new Color(0.88f, 0.94f, 0.98f, 0.90f));
+                if (_layer != WeatherMapLayer.Temperature)
+                {
+                    DrawOutlinedText(font, pos + new Vector2(4.0f, 3.0f), h.Name, 9, new Color(0.86f, 0.92f, 0.96f, 0.88f));
+                }
+            }
+        }
+
+        private void DrawViewportTempHubs(Vector2 sz, Font font)
+        {
+            WeatherMapHub[] hubs = _viewport.IsEurope
+                ? WeatherMapPreviewModel.EuropeanHubs
+                : WeatherMapPreviewModel.GlobalHubs;
+            var placed = new List<Vector2>(24);
+            for (int i = 0; i < hubs.Length; i++)
+            {
+                WeatherMapHub h = hubs[i];
+                if (!h.IsPrimary || !_viewport.Contains(h.LatDeg, h.LonDeg))
+                {
+                    continue;
+                }
+
+                (double u, double v) = WeatherMapPreviewModel.Project(in _viewport, h.LatDeg, h.LonDeg);
+                if (u < 0.04 || u > 0.94 || v < 0.06 || v > 0.94)
+                {
+                    continue;
+                }
+
+                Vector2 p = new((float)(u * sz.X), (float)(v * sz.Y));
+                bool overlaps = false;
+                for (int j = 0; j < placed.Count; j++)
+                {
+                    if (Math.Abs(p.X - placed[j].X) < 34.0f && Math.Abs(p.Y - placed[j].Y) < 14.0f)
+                    {
+                        overlaps = true;
+                        break;
+                    }
+                }
+
+                if (overlaps)
+                {
+                    continue;
+                }
+
+                placed.Add(p);
+                WeatherPreviewCell hc = WeatherMapPreviewModel.InspectAt(_preset!, h.LatDeg, h.LonDeg, _simTimeSec);
+                string txt = string.Format(CultureInfo.InvariantCulture, "{0:F0}°", hc.TemperatureC);
+                DrawOutlinedText(font, p + new Vector2(5.0f, -4.0f), txt, 10, new Color(1.0f, 0.98f, 0.86f));
             }
         }
 

@@ -52,7 +52,10 @@ public sealed partial class Launcher : Control
     private OptionButton _singleMonthOption = null!;
     private OptionButton _singleWeatherOption = null!;
     private OptionButton _singleTimeOption = null!;
+    private Button _singleTimeLocalButton = null!;
+    private Button _singleTimeUtcButton = null!;
     private SpinBox _singleTimeSpin = null!;
+    private Label _singleTimeDualLabel = null!;
     private Label _singleWeatherSummary = null!;
     private Label _singleWeatherMapHeader = null!;
     private WeatherMapPreview _singleWeatherMapPreview = null!;
@@ -75,6 +78,8 @@ public sealed partial class Launcher : Control
     private string _selectedWeather = "calm";
     private int _selectedWeatherMonth = WeatherPresetHelper.DefaultContinentalMonth;
     private double _selectedTimeOfDayHours = TimeOfDayModel.DefaultUtcHours;
+    private TimeReferenceMode _selectedTimeReference = TimeOfDayModel.DefaultReferenceMode;
+    private string _selectedTimePresetId = "midday";
     private string _selectedScenarioId = SingleMissionScenarioModel.DefaultKey;
     private MissionDate? _selectedMissionDate;
     private int _selectedBandits = SingleMissionScenarioModel.Default.DefaultBandits;

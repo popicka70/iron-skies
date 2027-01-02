@@ -150,6 +150,10 @@ public static class GameSettings
     public static WeatherMapLayer SingleWeatherMapLayer { get; set; } = WeatherMapLayer.Radar;
     /// <summary>Persisted Single Player time of day in UTC hours [0, 24].</summary>
     public static double SingleTimeOfDayHours { get; set; } = TimeOfDayModel.DefaultUtcHours;
+    /// <summary>Persisted Single Player time reference mode (<see cref="TimeReferenceMode.Local"/> or <see cref="TimeReferenceMode.Utc"/>).</summary>
+    public static TimeReferenceMode SingleTimeReference { get; set; } = TimeOfDayModel.DefaultReferenceMode;
+    /// <summary>Persisted solar time preset id (<c>midday</c>, <c>dawn</c>, <c>morning</c>, <c>dusk</c>, <c>night</c>, or empty for custom).</summary>
+    public static string SingleTimePresetId { get; set; } = "midday";
     /// <summary>Persisted Single Player scenario key (<see cref="SingleMissionScenarioModel"/>).</summary>
     public static string SingleScenario { get; set; } = SingleMissionScenarioModel.DefaultKey;
     /// <summary>Persisted Single Player historical mission date (ISO YYYY-MM-DD, or empty for All 1940–45).</summary>
@@ -261,6 +265,12 @@ public static class GameSettings
                 SinglePlayerMissionSettingsModel.ToConfigString(WeatherMapLayer.Radar)).AsString());
         SingleTimeOfDayHours = TimeOfDayModel.ClampUtcHours(
             config.GetValue("single_player", "time_of_day_hours", TimeOfDayModel.DefaultUtcHours).AsDouble());
+        string savedTimeRefRaw = config.GetValue(
+            "single_player", "time_reference", TimeOfDayModel.FormatReferenceMode(TimeOfDayModel.DefaultReferenceMode)).AsString();
+        SingleTimeReference = TimeOfDayModel.TryParseReferenceMode(savedTimeRefRaw, out TimeReferenceMode parsedTimeRef)
+            ? parsedTimeRef
+            : TimeOfDayModel.DefaultReferenceMode;
+        SingleTimePresetId = config.GetValue("single_player", "time_preset", "").AsString().Trim();
         SingleScenario = SingleMissionScenarioModel.Resolve(
             config.GetValue("single_player", "scenario", SingleMissionScenarioModel.DefaultKey).AsString()).Key;
         SingleMissionDate = SinglePlayerMissionSettingsModel.NormalizeMissionDateSetting(
@@ -419,6 +429,14 @@ public static class GameSettings
             "single_player",
             "time_of_day_hours",
             TimeOfDayModel.ClampUtcHours(SingleTimeOfDayHours));
+        config.SetValue(
+            "single_player",
+            "time_reference",
+            TimeOfDayModel.FormatReferenceMode(SingleTimeReference));
+        config.SetValue(
+            "single_player",
+            "time_preset",
+            SingleTimePresetId ?? "");
         config.SetValue(
             "single_player",
             "scenario",

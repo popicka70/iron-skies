@@ -76,6 +76,23 @@ NE_LAND_URL = (
     "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/"
     "master/geojson/ne_110m_land.geojson"
 )
+NE_50M_LAND_URL = (
+    "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/"
+    "master/geojson/ne_50m_land.geojson"
+)
+GLOBAL_COAST_OUT = ROOT / "data" / "weather" / "global_coastlines_ne110m.json"
+GLOBAL_COAST_CS = ROOT / "src" / "IronSkies.FlightModel" / "Atmosphere" / "GlobalCoastlinesData.cs"
+# Pacific WW2 island groups omitted or collapsed at 1:110m scale (min_lat, min_lon, max_lat, max_lon).
+PACIFIC_DETAIL_BOXES: tuple[tuple[str, float, float, float, float], ...] = (
+    ("singapore", 1.15, 103.55, 1.50, 104.12),
+    ("oahu_maui_kauai", 20.45, -160.35, 22.30, -155.90),
+    ("guam_marianas", 13.15, 144.55, 15.35, 145.90),
+    ("okinawa", 25.95, 127.45, 27.00, 128.40),
+    ("leyte_cebu", 9.65, 123.30, 11.65, 125.60),
+    ("solomons_guadalcanal", -10.85, 155.40, -5.00, 162.55),
+    ("new_britain_rabaul", -6.50, 148.20, -2.50, 153.20),
+    ("midway", 28.10, -177.50, 28.35, -177.25),
+)
 COAST_LAT_MIN = 29.0
 COAST_LAT_MAX = 64.0
 COAST_LON_MIN = -13.0
@@ -509,6 +526,184 @@ def fetch_coastlines() -> None:
     )
 
 
+def _rdp_simplify_ring(ring: list[tuple[float, float]], eps_deg: float) -> list[tuple[float, float]]:
+    if len(ring) <= 5 or eps_deg <= 0.0:
+        return ring
+
+    def perp_dist(pt: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
+        dx = b[0] - a[0]
+        dy = b[1] - a[1]
+        if dx == 0.0 and dy == 0.0:
+            return math.hypot(pt[0] - a[0], pt[1] - a[1])
+        t = max(0.0, min(1.0, ((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dy) / (dx * dx + dy * dy)))
+        return math.hypot(pt[0] - (a[0] + t * dx), pt[1] - (a[1] + t * dy))
+
+    def rdp(pts: list[tuple[float, float]]) -> list[tuple[float, float]]:
+        if len(pts) <= 2:
+            return pts
+        best_i = 0
+        best_d = -1.0
+        a, b = pts[0], pts[-1]
+        for i in range(1, len(pts) - 1):
+            d = perp_dist(pts[i], a, b)
+            if d > best_d:
+                best_d = d
+                best_i = i
+        if best_d > eps_deg:
+            left = rdp(pts[: best_i + 1])
+            right = rdp(pts[best_i:])
+            return left[:-1] + right
+        return [a, b]
+
+    return rdp(ring)
+
+
+def _extract_ring_latlon(raw_ring: list[list[float]], eps_deg: float, min_span_deg: float) -> list[list[float]]:
+    pts = [(float(p[0]), float(p[1])) for p in raw_ring if len(p) >= 2]
+    if len(pts) < 4:
+        return []
+    lons = [p[0] for p in pts]
+    lats = [p[1] for p in pts]
+    # Drop Antarctica below -78°S (outside Mercator weather map bounds).
+    if max(lats) < -78.0:
+        return []
+    if (max(lons) - min(lons)) < min_span_deg and (max(lats) - min(lats)) < min_span_deg:
+        return []
+    if pts[0] == pts[-1]:
+        pts = pts[:-1]
+    if len(pts) < 3:
+        return []
+    # Keep closed loop continuity when simplifying.
+    half = len(pts) // 2
+    simp = _rdp_simplify_ring(pts[: half + 1], eps_deg)[:-1] + _rdp_simplify_ring(pts[half:] + [pts[0]], eps_deg)[:-1]
+    dedup: list[list[float]] = []
+    for lon, lat in simp:
+        cl_lat = max(-82.0, min(84.0, lat))
+        pt = [round(cl_lat, 2), round(lon, 2)]
+        if not dedup or dedup[-1] != pt:
+            dedup.append(pt)
+    if len(dedup) >= 2 and dedup[0] == dedup[-1]:
+        dedup.pop()
+    if len(dedup) < 3:
+        return []
+    dedup.append(list(dedup[0]))
+    return dedup
+
+
+def _ring_bbox_overlaps(raw_ring: list[list[float]], min_lat: float, min_lon: float, max_lat: float, max_lon: float) -> bool:
+    r_lats = [float(p[1]) for p in raw_ring if len(p) >= 2]
+    r_lons = [float(p[0]) for p in raw_ring if len(p) >= 2]
+    if not r_lats:
+        return False
+    # Only include small/medium islands inside the detail box (avoid duplicating Eurasia/New Guinea!).
+    if max(r_lons) - min(r_lons) > 8.0 or max(r_lats) - min(r_lats) > 8.0:
+        return False
+    return not (max(r_lats) < min_lat or min(r_lats) > max_lat or max(r_lons) < min_lon or min(r_lons) > max_lon)
+
+
+def _iter_outer_rings(geojson: dict[str, Any]):
+    for feature in geojson.get("features", []):
+        geom = feature.get("geometry") or {}
+        gtype = geom.get("type")
+        coords = geom.get("coordinates") or []
+        if gtype == "Polygon":
+            poly_list = [coords]
+        elif gtype == "MultiPolygon":
+            poly_list = coords
+        else:
+            continue
+        for poly in poly_list:
+            if poly and poly[0]:
+                yield poly[0]
+
+
+def fetch_global_coastlines() -> None:
+    GLOBAL_COAST_OUT.parent.mkdir(parents=True, exist_ok=True)
+    raw110 = _http_get_bytes(NE_LAND_URL, timeout=60, max_attempts=4)
+    gj110 = json.loads(raw110.decode("utf-8"))
+    raw50 = _http_get_bytes(NE_50M_LAND_URL, timeout=60, max_attempts=4)
+    gj50 = json.loads(raw50.decode("utf-8"))
+
+    polys: list[dict[str, Any]] = []
+    idx = 0
+    for outer in _iter_outer_rings(gj110):
+        ring = _extract_ring_latlon(outer, eps_deg=0.22, min_span_deg=0.6)
+        if ring:
+            polys.append({"name": f"land_{idx}", "points": ring})
+            idx += 1
+
+    # Add 1:50m Pacific WW2 island groups omitted or collapsed at 1:110m scale.
+    existing_centers = []
+    for p in polys:
+        pts = p["points"][:-1]
+        existing_centers.append((sum(x[0] for x in pts) / len(pts), sum(x[1] for x in pts) / len(pts)))
+
+    added_50m = 0
+    for outer in _iter_outer_rings(gj50):
+        matched_name = None
+        for bname, min_lat, min_lon, max_lat, max_lon in PACIFIC_DETAIL_BOXES:
+            if _ring_bbox_overlaps(outer, min_lat, min_lon, max_lat, max_lon):
+                matched_name = bname
+                break
+        if matched_name is None:
+            continue
+        ring = _extract_ring_latlon(outer, eps_deg=0.05, min_span_deg=0.14)
+        if not ring:
+            continue
+        pts = ring[:-1]
+        clat = sum(x[0] for x in pts) / len(pts)
+        clon = sum(x[1] for x in pts) / len(pts)
+        # Skip islands already closely represented by 110m (except Singapore/Guam/etc.).
+        if any(abs(clat - el) < 0.25 and abs(clon - en) < 0.25 for el, en in existing_centers):
+            continue
+        existing_centers.append((clat, clon))
+        polys.append({"name": f"pac_{matched_name}_{added_50m}", "points": ring})
+        added_50m += 1
+
+    total_verts = sum(len(p["points"]) for p in polys)
+    out_doc = {
+        "schemaVersion": 1,
+        "source": "Natural Earth 110m Land + 50m Pacific islands (ne_110m_land.geojson, ne_50m_land.geojson)",
+        "licence": "Public Domain",
+        "coordOrder": "lat,lon",
+        "polygonCount": len(polys),
+        "vertexCount": total_verts,
+        "polygons": polys,
+    }
+    GLOBAL_COAST_OUT.write_text(json.dumps(out_doc, separators=(",", ":")) + "\n", encoding="utf-8")
+
+    lines = [
+        "// Generated from data/weather/global_coastlines_ne110m.json (Natural Earth 110m + 50m Pacific Land, Public Domain).",
+        "// Pure double-precision WGS84 (latDeg, lonDeg) closed polygons for the global spawn-centered weather map.",
+        "// Zero float, zero System.Math, zero Godot references.",
+        "",
+        "namespace IronSkies.FlightModel.Atmosphere;",
+        "",
+        "/// <summary>",
+        f"/// Public-domain Natural Earth 110m global land polygons plus 50m Pacific WW2 islands",
+        f"/// ({len(polys)} polygons, {total_verts} vertices) for the global weather forecast map.",
+        "/// </summary>",
+        "public static class GlobalCoastlinesData",
+        "{",
+        f"    public const int TotalVertexCount = {total_verts};",
+        "",
+        "    public static readonly WeatherMapPolyline[] Polygons =",
+        "    {",
+    ]
+    for poly in polys:
+        flat = [f"{lat:.2f},{lon:.2f}" for lat, lon in poly["points"]]
+        # Pack compactly so the generated file stays well under the 1200-line file-size cap.
+        joined = ",".join(flat)
+        lines.append(f'        new("{poly["name"]}", true, new double[] {{ {joined} }}),')
+    lines.extend(["    };", "}", ""])
+    GLOBAL_COAST_CS.write_text("\n".join(lines), encoding="utf-8")
+    print(
+        f"[global-coastlines] wrote {GLOBAL_COAST_OUT.relative_to(ROOT)} and "
+        f"{GLOBAL_COAST_CS.relative_to(ROOT)} ({len(polys)} polygons, {added_50m} 50m Pacific, "
+        f"{total_verts} verts, {len(lines)} lines, {GLOBAL_COAST_CS.stat().st_size:,} bytes)"
+    )
+
+
 def self_test() -> int:
     errors: list[str] = []
 
@@ -597,10 +792,11 @@ def main() -> int:
     parser.add_argument("--satellite", action="store_true", help="Fetch NASA GIBS satellite images into reference-photos/weather/")
     parser.add_argument("--era5", action="store_true", help="Fetch gridded ERA5 synoptic snapshots")
     parser.add_argument("--coastlines", action="store_true", help="Fetch Natural Earth 110m land polygons")
+    parser.add_argument("--global-coastlines", action="store_true", help="Fetch Natural Earth 110m global + 50m Pacific land polygons and generate GlobalCoastlinesData.cs")
     parser.add_argument("--self-test", action="store_true", help="Validate committed JSON datasets offline")
     args = parser.parse_args()
 
-    if not any((args.all, args.satellite, args.era5, args.coastlines, args.self_test)):
+    if not any((args.all, args.satellite, args.era5, args.coastlines, args.global_coastlines, args.self_test)):
         parser.print_help()
         return 1
 
@@ -610,6 +806,8 @@ def main() -> int:
         fetch_era5()
     if args.all or args.coastlines:
         fetch_coastlines()
+    if args.global_coastlines:
+        fetch_global_coastlines()
     if args.self_test or args.all:
         return self_test()
     return 0

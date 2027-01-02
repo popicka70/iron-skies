@@ -250,12 +250,16 @@ public sealed partial class Launcher : Control
             : spec.Summary;
     }
 
-    private static string LocalizedTimePresetDisplayName(TimeOfDayPreset preset)
+    private string LocalizedTimePresetDisplayName(TimeOfDayPreset preset)
     {
-        string key = $"single.time_preset.{preset.Id}";
-        return LocalizationService.Catalog.ContainsKey(key)
-            ? LocalizationService.Tr(key)
-            : preset.DisplayName;
+        (double lat, double lon) = SituationPlace();
+        double localHours = TimeOfDayModel.ResolvePresetLocalHours(
+            preset.Id, lat, lon, WeatherRequest.MiddleOf(SituationMonth));
+        string nameKey = $"single.time_preset_name.{preset.Id}";
+        string shortName = LocalizationService.Catalog.ContainsKey(nameKey)
+            ? LocalizationService.Tr(nameKey)
+            : preset.DisplayName.Split('(')[0].Trim();
+        return $"{shortName} ({TimeOfDayModel.FormatHourMinute(localHours)})";
     }
 
     private static string LocalizedWeatherDisplayName(WeatherPreset preset)
