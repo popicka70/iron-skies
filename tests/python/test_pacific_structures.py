@@ -165,12 +165,29 @@ class PacificMultiCrsTests(unittest.TestCase):
                 self.assertEqual(len(bindings[palette_name]["roofMaterials"]), 8)
 
         pacific_reg = sc.load_registry(sc.THEATRES / "pacific-structures-regions.toml")
-        self.assertEqual(len(pacific_reg), 10)
+        self.assertEqual(len(pacific_reg), 32)
+        from rasterio.warp import transform_bounds
+        wgs_boxes = []
         for region_id in pacific_reg:
             theatre = sc.load_theatre(region_id)
             self.assertEqual(theatre.registry_path,
                              sc.THEATRES / "pacific-structures-regions.toml")
             self.assertEqual(theatre.config["region"]["height_source"], "geodetic")
+            w, s, e, n = theatre.bounds_m
+            gw, gs, ge, gn = transform_bounds(
+                theatre.crs, "EPSG:4326",
+                theatre.origin_e + w, theatre.origin_n + s,
+                theatre.origin_e + e, theatre.origin_n + n,
+            )
+            wgs_boxes.append((region_id, gw, gs, ge, gn))
+        for i in range(len(wgs_boxes)):
+            id1, w1, s1, e1, n1 = wgs_boxes[i]
+            for j in range(i + 1, len(wgs_boxes)):
+                id2, w2, s2, e2, n2 = wgs_boxes[j]
+                self.assertFalse(
+                    w1 < e2 and w2 < e1 and s1 < n2 and s2 < n1,
+                    f"Snapped bounds_m of {id1} and {id2} overlap in WGS84",
+                )
 
     def test_ghsl_zip_validator_and_cog_extractor(self):
         import zipfile

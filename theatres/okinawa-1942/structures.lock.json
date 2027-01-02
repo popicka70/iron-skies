@@ -1,0 +1,22 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R6_C30": "672507c94d4961132a32a9d0ce2e7d3d2b8555e53fe19972bbbb7acd0f911b9c",
+      "R6_C31": "f2c735c06178e5500838984cb848a0e25edda3ac6cd64bd7b6c8190e7c8db94b"
+    },
+    "tiles": [
+      "R6_C30",
+      "R6_C31"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 321303779,
+      "file": "kyushu-270101.osm.pbf",
+      "region": "asia/japan/kyushu",
+      "sha256": "18e69e47a34e3e8441cfd10d4b7e73ad005e8bef3de9050f420364d436b324fc"
+    }
+  ]
+}

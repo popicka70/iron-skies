@@ -1,4 +1,4 @@
-# Pacific theatre structure regions in ownership priority order (Spec 0210).
+# Pacific theatre structure regions in ownership priority order (Specs 0210 & 0211).
 # Each region declares its own UTM CRS, origin and bounds_m in theatres/<id>/structures.toml.
 # build_structures.py filters ownership checks to regions sharing the exact same (crs, origin_e, origin_n).
 regions = [
@@ -12,4 +12,26 @@ regions = [
   "port-moresby-1942",
   "guam-marianas-1942",
   "iwo-jima-1942",
+  "okinawa-1942",
+  "surabaya-1942",
+  "batavia-1942",
+  "balikpapan-1942",
+  "kota-bharu-1942",
+  "kuantan-1942",
+  "cebu-1942",
+  "mindanao-1942",
+  "palawan-1942",
+  "lae-1942",
+  "dobodura-1942",
+  "milne-bay-1942",
+  "kavieng-1942",
+  "peleliu-1942",
+  "truk-1942",
+  "eniwetok-1942",
+  "kwajalein-1942",
+  "tarawa-1942",
+  "wake-1942",
+  "kauai-1942",
+  "maui-1942",
+  "hawaii-big-island-1942",
 ]

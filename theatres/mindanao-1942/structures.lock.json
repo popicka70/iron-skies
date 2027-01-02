@@ -1,0 +1,22 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R8_C31": "629cbf658140d058888f3fb7171cc9e9a9a53811ac3ca839e4113bc9caf9f18b",
+      "R9_C31": "025b1001e9a4e0b37cc13d73c51299fd14d7eb448ffe92bb56694cb26018a42b"
+    },
+    "tiles": [
+      "R8_C31",
+      "R9_C31"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 618172235,
+      "file": "philippines-270101.osm.pbf",
+      "region": "asia/philippines",
+      "sha256": "2dbf06683c3201d02c8231d8399546c49d0e7f97ea446fed1307a50d1b7e87c0"
+    }
+  ]
+}

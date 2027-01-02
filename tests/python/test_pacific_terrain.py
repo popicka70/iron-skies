@@ -27,7 +27,7 @@ class PacificTerrainTests(unittest.TestCase):
         self.assertEqual(cfg["bounds"], [99, -14, -153, 29])
         self.assertGreaterEqual(len(cfg["excludeBoxes"]), 6)
         self.assertGreaterEqual(len(cfg["mustIncludePages"]), 20)
-        self.assertEqual(len(cfg["detailBattlefields"]), 10)
+        self.assertEqual(len(cfg["detailBattlefields"]), 32)
 
         # Every mustIncludePage lies inside the wrapped Pacific bounds and outside exclusion boxes.
         dense_set = set(bgt.pages(cfg["bounds"]))
@@ -172,9 +172,12 @@ class PacificTerrainTests(unittest.TestCase):
     def test_detail_battlefield_cells_cover_all_flagships(self) -> None:
         cfg = bpt.load_config()
         cells = set(bpt.collect_detail_cells(cfg, geo_dir=None))
-        self.assertEqual(len(cells), 29)
-        # Spot-check Midway (-355, 56), Oahu (-316, 42), Singapore (207, 2), Iwo Jima (282, 49).
-        for expected in ((-355, 56), (-316, 42), (207, 2), (282, 49)):
+        self.assertEqual(len(cells), 85)
+        # Spot-check original flagships + Spec 0211 hubs (Okinawa, Surabaya, Truk, Tarawa, Wake, Big Island).
+        for expected in (
+            (-355, 56), (-316, 42), (207, 2), (282, 49),
+            (255, 52), (225, -15), (303, 14), (345, 2), (333, 38), (-311, 39),
+        ):
             self.assertIn(expected, cells)
 
     def test_no_private_paths_and_generic_user_agent(self) -> None:

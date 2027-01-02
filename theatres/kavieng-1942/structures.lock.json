@@ -1,0 +1,20 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R10_C34": "b60d77f3fd86810b03c2df79a54b65f98fe562146a22526dbf6c00906444513f"
+    },
+    "tiles": [
+      "R10_C34"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 54833240,
+      "file": "papua-new-guinea-270101.osm.pbf",
+      "region": "australia-oceania/papua-new-guinea",
+      "sha256": "30c0158a49d66610eb06810b4a16df320a994dc44732064a9ac1ab5bc63ca88a"
+    }
+  ]
+}

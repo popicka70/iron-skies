@@ -1,0 +1,20 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R7_C35": "52676eeaece4beee725f9b780d6496e00e8ca9e05499283f0ae0408eaec68335"
+    },
+    "tiles": [
+      "R7_C35"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 5392281,
+      "file": "american-oceania-270101.osm.pbf",
+      "region": "australia-oceania/american-oceania",
+      "sha256": "c38f6f7540d2cfa3dd220591be5b3f65252a9e7754287175472b0cddcadb70f0"
+    }
+  ]
+}

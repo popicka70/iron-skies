@@ -1,0 +1,20 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R10_C30": "8411cb60f55848685a4d9f94728d11588169fc3fc58c7c20bdff2edc89e2e8fd"
+    },
+    "tiles": [
+      "R10_C30"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 147831805,
+      "file": "kalimantan-270101.osm.pbf",
+      "region": "asia/indonesia/kalimantan",
+      "sha256": "5323161f7920399de8eef8d410f63e7c4f6c832b4cfb89f04308fdae482b1c45"
+    }
+  ]
+}
