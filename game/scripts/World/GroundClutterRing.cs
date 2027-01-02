@@ -234,6 +234,23 @@ public sealed partial class GroundClutterRing : Node3D
         SetProcess(false);
     }
 
+    internal void SetScenerySources(StructureStreamer? structures, ForestStreamer? forests)
+    {
+        _structures = structures;
+        _forests = forests;
+        _lastStructureRoadsideRev = -1;
+        _snapshotRoadsideRev = -1;
+        _cacheRevision++;
+        _hasCell = false;
+    }
+
+    internal void OnUniversalAnchorRebased()
+    {
+        _cacheRevision++;
+        _hasCell = false;
+        _hasPendingRequest = false;
+    }
+
     public override void _ExitTree()
     {
         Volatile.Write(ref _disposed, true);

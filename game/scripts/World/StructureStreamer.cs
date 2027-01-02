@@ -295,7 +295,10 @@ public sealed partial class StructureStreamer : Node3D
     /// catalogs (spec 0010 P7). Returns false (and stays inert) when no bundle is
     /// installed.
     /// </summary>
-    public bool Build(ITerrainSource map)
+    public bool Build(
+        ITerrainSource map,
+        string[]? allowedRegionIds = null,
+        HashSet<string>? excludedRegionIds = null)
     {
         _map = map;
         _blockMap = CreateBlockHeightSource(map);
@@ -307,7 +310,10 @@ public sealed partial class StructureStreamer : Node3D
                 map.Meta.Origin.Easting + map.HalfExtent + 48_000.0,
                 map.Meta.Origin.Northing + map.HalfExtent + 48_000.0)
             : null;
-        List<Bundle> bundles = OrderBundles(DiscoverBundles(bounds));
+        HashSet<string>? allowedSet = allowedRegionIds is { Length: > 0 }
+            ? new HashSet<string>(allowedRegionIds, StringComparer.OrdinalIgnoreCase)
+            : null;
+        List<Bundle> bundles = OrderBundles(DiscoverBundles(bounds, allowedSet, excludedRegionIds));
         // Hand the ordered directories to the obstacle bootstrap that runs next, so it does
         // not parse every region manifest a second time (~0.1-0.5 s per region).
         _orderedDirectoriesHandoff = bundles.ConvertAll(bundle => bundle.Directory);
@@ -648,7 +654,7 @@ public sealed partial class StructureStreamer : Node3D
     public void SetFocus(double east, double north, bool immediate = false,
         double immediateBlockRadius = double.PositiveInfinity)
     {
-        if (!_enabled)
+        if (!_enabled || !ToZoneFocus(east, north, out east, out north))
         {
             return;
         }

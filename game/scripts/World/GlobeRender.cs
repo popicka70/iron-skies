@@ -290,10 +290,73 @@ internal sealed class GlobeRender
             Apply(node, placement);
     }
 
+    internal Unit ZoneUnitAt(RegionalZoneDescriptor zone, double localEast, double localNorth) =>
+        GlobeGeodesy.AnchorRegionalZone(
+            zone.OriginEasting + localEast,
+            zone.OriginNorthing + localNorth,
+            GlobeGeodesy.ProjectionForCrs(zone.Crs),
+            ActiveDatum);
+
+    internal Frame ZoneSurfaceAt(RegionalZoneDescriptor zone, double localEast, double localNorth) =>
+        ZoneUnitAt(zone, localEast, localNorth).Basis;
+
+    internal Frame ZoneSurfaceAt(RegionalZoneDescriptor zone, double localEast, double localNorth, out Vector2 geographicUv)
+    {
+        Unit unit = GlobeGeodesy.AnchorRegionalZone(
+            zone.OriginEasting + localEast,
+            zone.OriginNorthing + localNorth,
+            GlobeGeodesy.ProjectionForCrs(zone.Crs),
+            ActiveDatum,
+            out double latRad,
+            out double lonRad);
+        double lonDeg = Mode == GlobeCoordinateMode.UniversalTangent
+            ? Anchor.UnwrapLonDeg(lonRad * GlobeTangentAnchor.RadToDeg)
+            : lonRad * GlobeTangentAnchor.RadToDeg;
+        geographicUv = new((float)lonDeg, (float)(-latRad * GlobeTangentAnchor.RadToDeg));
+        return unit.Basis;
+    }
+
+    internal Vector3 ZonePosition(RegionalZoneDescriptor zone, Vec3 zoneLocal) =>
+        SimBridge.ToGodot(_frame.ToLocal(ZoneSurfaceAt(zone, zoneLocal.X, zoneLocal.Y).ToEcef(new Vec3(0, 0, zoneLocal.Z))));
+
+    internal Vec3 ZoneGridPosition(RegionalZoneDescriptor zone, Vector3 render)
+    {
+        Vec3 ecef = _frame.ToEcef(SimBridge.ToSim(render));
+        GlobeTangentAnchor.FromEcefGeodetic(ecef, out double latRad, out double lonRad, out double height);
+        var proj = GlobeGeodesy.ProjectionForCrs(zone.Crs);
+        if (!GlobeGeodesy.TryProjectRegionalZone(new Geodetic(latRad, lonRad, height), proj, out Utm u))
+        {
+            return new(double.NaN, double.NaN, height);
+        }
+
+        return new(
+            u.East - zone.OriginEasting,
+            u.North - zone.OriginNorthing,
+            height - ActiveDatum.Undulation(latRad, lonRad, renderEdge: true));
+    }
+
+    internal void ProjectZoneMesh(RegionalZoneDescriptor zone, double east, double north, Frame anchor,
+        System.Span<Vector3> vertices, System.Span<Vector3> normals = default, double scale = 1)
+    {
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            Vector3 p = vertices[i];
+            Frame surface = ZoneSurfaceAt(zone, east + p.X, north - p.Z);
+            Vector3 projected = MeshPosition(anchor, surface, p.Y);
+            vertices[i] = scale == 1 ? projected :
+                new Vector3((float)(projected.X / scale), projected.Y, (float)(projected.Z / scale));
+            if (!normals.IsEmpty)
+                normals[i] = MeshNormal(anchor, surface, normals[i]);
+        }
+    }
+
     internal void Place(Node3D node, double east, double north, double lift = 0, bool gridUv = false,
+        bool exactMesh = false, bool absoluteVertices = false, Basis? modelBasis = null) =>
+        PlaceAtUnit(node, UnitAt(east, north), east, north, lift, gridUv, exactMesh, absoluteVertices, modelBasis);
+
+    internal void PlaceAtUnit(Node3D node, Unit unit, double east, double north, double lift = 0, bool gridUv = false,
         bool exactMesh = false, bool absoluteVertices = false, Basis? modelBasis = null)
     {
-        Unit unit = UnitAt(east, north);
         if (exactMesh) unit = new(unit.Basis, 1);
         var placement = new Placement(unit, east, north, lift, gridUv, absoluteVertices, modelBasis, AnchorEpoch);
         if (!_nodes.ContainsKey(node))

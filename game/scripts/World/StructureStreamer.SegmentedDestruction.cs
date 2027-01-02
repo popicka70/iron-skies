@@ -243,8 +243,9 @@ public sealed partial class StructureStreamer
             StructureNetwork.BuildCellBridges(bridgeNet, cellX, cellY, _map, _destructionState);
             if (Globe is { } globe && bridgeNet.Count > 0)
             {
-                GlobeGeodesy.Unit unit = globe.UnitAt(centreEast, centreNorth);
-                globe.ProjectMesh(
+                GlobeGeodesy.Unit unit = UnitOnGlobe(centreEast, centreNorth)!.Value;
+                ProjectOnGlobe(
+                    globe,
                     centreEast, centreNorth, unit.Basis,
                     System.Runtime.InteropServices.CollectionsMarshal.AsSpan(bridgeNet.Vertices),
                     scale: unit.MetresPerGridMetre);

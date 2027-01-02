@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "source": "ESA WorldCover 10 m v200 (2021), CC BY 4.0",
+  "zones": [
+    {
+      "id": "singapore-1942",
+      "crs": "EPSG:32648",
+      "origin_e": 368722.413,
+      "origin_n": 149247.692,
+      "bounds_wgs84": [103.4, 0.9, 104.6, 1.8],
+      "half_extent_m": 96000,
+      "include_shrub": false
+    },
+    {
+      "id": "manila-1942",
+      "crs": "EPSG:32651",
+      "origin_e": 263105.982,
+      "origin_n": 1626299.610,
+      "bounds_wgs84": [119.9, 13.9, 121.6, 15.6],
+      "half_extent_m": 128000,
+      "include_shrub": false
+    },
+    {
+      "id": "leyte-1942",
+      "crs": "EPSG:32651",
+      "origin_e": 718529.113,
+      "origin_n": 1216707.409,
+      "bounds_wgs84": [124.4, 10.4, 125.6, 11.6],
+      "half_extent_m": 96000,
+      "include_shrub": false
+    },
+    {
+      "id": "rabaul-1942",
+      "crs": "EPSG:32756",
+      "origin_e": 400121.995,
+      "origin_n": 9530180.525,
+      "bounds_wgs84": [151.4, -4.7, 152.6, -3.8],
+      "half_extent_m": 96000,
+      "include_shrub": false
+    },
+    {
+      "id": "port-moresby-1942",
+      "crs": "EPSG:32755",
+      "origin_e": 521954.999,
+      "origin_n": 8955390.169,
+      "bounds_wgs84": [146.8, -10.0, 147.8, -8.9],
+      "half_extent_m": 96000,
+      "include_shrub": false
+    },
+    {
+      "id": "guam-marianas-1942",
+      "crs": "EPSG:32655",
+      "origin_e": 305843.180,
+      "origin_n": 1581658.710,
+      "bounds_wgs84": [144.4, 13.1, 146.0, 15.5],
+      "half_extent_m": 160000,
+      "include_shrub": false
+    },
+    {
+      "id": "iwo-jima-1942",
+      "crs": "EPSG:32654",
+      "origin_e": 532348.478,
+      "origin_n": 2740625.682,
+      "bounds_wgs84": [141.0, 24.5, 141.6, 25.0],
+      "half_extent_m": 48000,
+      "include_shrub": true
+    },
+    {
+      "id": "midway-1942",
+      "crs": "EPSG:32601",
+      "origin_e": 462709.972,
+      "origin_n": 3120523.957,
+      "bounds_wgs84": [-177.6, 28.0, -177.1, 28.5],
+      "half_extent_m": 48000,
+      "include_shrub": true
+    },
+    {
+      "id": "pearl-harbor-1942",
+      "crs": "EPSG:32604",
+      "origin_e": 605690.520,
+      "origin_n": 2372295.749,
+      "bounds_wgs84": [-158.5, 21.1, -157.5, 21.9],
+      "half_extent_m": 80000,
+      "include_shrub": true
+    }
+  ]
+}

@@ -62,10 +62,32 @@ internal static class GlobeGeodesy
         return new Frame(origin, east, north, up);
     }
 
-    internal static Projection ProjectionForCrs(string? crs) =>
-        string.Equals(crs?.Trim(), "EPSG:32757", StringComparison.OrdinalIgnoreCase)
-            ? SolomonsUtm57S
-            : EuropeUtm30N;
+    internal static Projection ProjectionForCrs(string? crs)
+    {
+        if (!string.IsNullOrWhiteSpace(crs))
+        {
+            string trimmed = crs.Trim();
+            if (trimmed.StartsWith("EPSG:", StringComparison.OrdinalIgnoreCase)
+                && int.TryParse(trimmed.AsSpan(5), out int epsg))
+            {
+                if (epsg == 32630) return EuropeUtm30N;
+                if (epsg == 32757) return SolomonsUtm57S;
+                if (epsg is >= 32601 and <= 32660)
+                {
+                    int zone = epsg - 32600;
+                    return new Projection($"EPSG:{epsg}", (zone - 1) * 6.0 - 177.0, 500000.0, 0.0);
+                }
+
+                if (epsg is >= 32701 and <= 32760)
+                {
+                    int zone = epsg - 32700;
+                    return new Projection($"EPSG:{epsg}", (zone - 1) * 6.0 - 177.0, 500000.0, 10000000.0);
+                }
+            }
+        }
+
+        return EuropeUtm30N;
+    }
 
     internal static void SetActiveCrs(string? crs) => SetActiveProjection(ProjectionForCrs(crs));
 
@@ -177,9 +199,15 @@ internal static class GlobeGeodesy
 
     internal static bool TryProject(Geodetic p, out Utm utm) => TryProject(p, _activeProjection, out utm);
 
-    internal static bool TryProject(Geodetic p, Projection projection, out Utm utm)
+    internal static bool TryProject(Geodetic p, Projection projection, out Utm utm) =>
+        TryProjectCore(p, projection, countAsUniversalLeak: true, out utm);
+
+    internal static bool TryProjectRegionalZone(Geodetic p, Projection projection, out Utm utm) =>
+        TryProjectCore(p, projection, countAsUniversalLeak: false, out utm);
+
+    private static bool TryProjectCore(Geodetic p, Projection projection, bool countAsUniversalLeak, out Utm utm)
     {
-        if (_coordinateMode == GlobeCoordinateMode.UniversalTangent)
+        if (countAsUniversalLeak && _coordinateMode == GlobeCoordinateMode.UniversalTangent)
             Interlocked.Increment(ref _universalModeUtmCalls);
         if (!double.IsFinite(p.Latitude) || !double.IsFinite(p.Longitude))
         {
@@ -239,7 +267,7 @@ internal static class GlobeGeodesy
 
     internal static bool TryUnproject(double east, double north, Projection projection, out Geodetic result, double height = 0)
     {
-        if (!TryInverse(east, north, false, projection, out var inv))
+        if (!TryInverse(east, north, false, projection, out var inv, countAsUniversalLeak: true))
         {
             result = default;
             return false;
@@ -247,6 +275,47 @@ internal static class GlobeGeodesy
 
         result = new(Atan2(inv.Tau, 1), projection.MeridianRad + Atan2(inv.Sh, inv.Cx), height);
         return true;
+    }
+
+    internal static bool TryUnprojectRegionalZone(double east, double north, Projection projection, out Geodetic result, double height = 0)
+    {
+        if (!TryInverse(east, north, false, projection, out var inv, countAsUniversalLeak: false))
+        {
+            result = default;
+            return false;
+        }
+
+        result = new(Atan2(inv.Tau, 1), projection.MeridianRad + Atan2(inv.Sh, inv.Cx), height);
+        return true;
+    }
+
+    internal static Unit AnchorRegionalZone(double east, double north, Projection projection, GlobeDatum? datum = null)
+    {
+        if (!TryUnprojectRegionalZone(east, north, projection, out Geodetic geo)
+            || !TryProjectRegionalZone(geo, projection, out Utm u))
+        {
+            throw new ArgumentOutOfRangeException(nameof(east), $"Outside regional zone {projection.Crs} bounds.");
+        }
+
+        double h = datum?.Undulation(geo.Latitude, geo.Longitude, renderEdge: true) ?? 0.0;
+        Frame frame = Tangent(geo with { Height = h }, u.Convergence);
+        return new(frame, 1.0 / u.Scale);
+    }
+
+    internal static Unit AnchorRegionalZone(double east, double north, Projection projection, GlobeDatum? datum,
+        out double latitudeRad, out double longitudeRad)
+    {
+        if (!TryUnprojectRegionalZone(east, north, projection, out Geodetic geo)
+            || !TryProjectRegionalZone(geo, projection, out Utm u))
+        {
+            throw new ArgumentOutOfRangeException(nameof(east), $"Outside regional zone {projection.Crs} bounds.");
+        }
+
+        latitudeRad = geo.Latitude;
+        longitudeRad = geo.Longitude;
+        double h = datum?.Undulation(geo.Latitude, geo.Longitude, renderEdge: true) ?? 0.0;
+        Frame frame = Tangent(geo with { Height = h }, u.Convergence);
+        return new(frame, 1.0 / u.Scale);
     }
 
     internal static Frame GridSurface(double east, double north, GlobeDatum? datum = null) =>
@@ -284,9 +353,10 @@ internal static class GlobeGeodesy
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static bool TryInverse(
         double east, double north, bool tangent, Projection projection,
-        out (double Tau, double Sh, double Cx, double SinGamma, double CosGamma) result)
+        out (double Tau, double Sh, double Cx, double SinGamma, double CosGamma) result,
+        bool countAsUniversalLeak = true)
     {
-        if (_coordinateMode == GlobeCoordinateMode.UniversalTangent)
+        if (countAsUniversalLeak && _coordinateMode == GlobeCoordinateMode.UniversalTangent)
             Interlocked.Increment(ref _universalModeUtmCalls);
         double xi = (north - projection.FalseNorthing) / GridRadius;
         double eta = (east - projection.FalseEasting) / GridRadius;
