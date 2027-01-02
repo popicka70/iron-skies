@@ -1,0 +1,26 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R10_C34": "b60d77f3fd86810b03c2df79a54b65f98fe562146a22526dbf6c00906444513f",
+      "R10_C35": "23d3f1363c7eb47127dc5ac0a088263e423605d34dea58e16f2718fdc1e91cd2",
+      "R11_C34": "f0eb6936b79e692697cba014747b9b7da5eac7d2f1dba88219bad8681ed4bb46",
+      "R11_C35": "e037275145914ef6fce33125768489b1a97fa5ad0d364684b6de4907c924f048"
+    },
+    "tiles": [
+      "R10_C34",
+      "R10_C35",
+      "R11_C34",
+      "R11_C35"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 12308133,
+      "file": "solomon-islands-270101.osm.pbf",
+      "region": "australia-oceania/solomon-islands",
+      "sha256": "e204514b3c343e160b4856e12bd2b71c5e76005ff6b6e3b2a764167b9d298968"
+    }
+  ]
+}

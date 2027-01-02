@@ -27,6 +27,7 @@ import os
 import struct
 import sys
 import time
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -65,6 +66,7 @@ GROUP_ORDER: tuple[str, ...] = (
     "water",
     "solomons-heights",
     "pacific-heights",
+    "pacific-structures",
     "continental-ortho",
     "europe-30m-ortho",
     "geodetic-rgb",
@@ -247,6 +249,25 @@ def _scan_dir(
             entries.append(SourceEntry(rel, full, full.stat().st_size))
     entries.sort(key=lambda e: e.rel_path)
     return entries
+
+
+def _pacific_structure_zone_ids() -> tuple[str, ...]:
+    reg_path = ROOT / "theatres" / "pacific-structures-regions.toml"
+    if not reg_path.is_file():
+        return ()
+    data = tomllib.loads(reg_path.read_text(encoding="utf-8"))
+    return tuple(str(r) for r in data.get("regions", ()))
+
+
+def _scan_structure_dir(game_root: Path, sdir: Path) -> list[SourceEntry]:
+    return _scan_dir(
+        game_root,
+        sdir,
+        lambda p: (
+            (p.parent.name == "structures" and p.name in {"manifest.json", "LICENSE-DATA.txt", "landmarks.json"})
+            or (p.parent.name in {"cells", "blocks"} and p.suffix == ".bin")
+        ),
+    )
 
 
 def _shard_entries(
@@ -451,24 +472,22 @@ def plan_packs(
             max_pack_bytes,
         ))
 
-    # 5. World structures for all non-Normandy regions (sim, plain .pck — already zlib .bin)
+    # 5. World structures for all non-Normandy Europe/North Africa regions (sim, plain .pck — already zlib .bin)
+    pacific_struct_ids = set(_pacific_structure_zone_ids())
     if want("structures"):
         struct_units: list[tuple[str, list[SourceEntry]]] = []
         if terrain.is_dir():
             for region_dir in sorted(terrain.iterdir()):
-                if not region_dir.is_dir() or region_dir.name == "normandy-1944":
+                if (
+                    not region_dir.is_dir()
+                    or region_dir.name == "normandy-1944"
+                    or region_dir.name in pacific_struct_ids
+                ):
                     continue
                 sdir = region_dir / "structures"
                 if not sdir.is_dir():
                     continue
-                items = _scan_dir(
-                    game_root,
-                    sdir,
-                    lambda p: (
-                        (p.parent.name == "structures" and p.name in {"manifest.json", "LICENSE-DATA.txt", "landmarks.json"})
-                        or (p.parent.name in {"cells", "blocks"} and p.suffix == ".bin")
-                    ),
-                )
+                items = _scan_structure_dir(game_root, sdir)
                 if items:
                     struct_units.append((region_dir.name, items))
         packs.extend(_shard_grouped_units(
@@ -478,6 +497,26 @@ def plan_packs(
             "1944 OSM world structures, networks & landmarks (Europe & North Africa)",
             "none",
             struct_units,
+            max_pack_bytes,
+        ))
+
+    # 5b. Pacific OSM world structures, networks & landmarks (sim, plain .pck — additive)
+    if want("pacific-structures"):
+        pac_struct_units: list[tuple[str, list[SourceEntry]]] = []
+        for zone_id in _pacific_structure_zone_ids():
+            sdir = terrain / zone_id / "structures"
+            if not sdir.is_dir():
+                continue
+            items = _scan_structure_dir(game_root, sdir)
+            if items:
+                pac_struct_units.append((zone_id, items))
+        packs.extend(_shard_grouped_units(
+            "world-pacific-structures",
+            "pacific-structures",
+            "sim",
+            "1941-42 OSM world structures, networks & landmarks (Pacific & Solomons)",
+            "none",
+            pac_struct_units,
             max_pack_bytes,
         ))
 

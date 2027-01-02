@@ -24,8 +24,11 @@ from __future__ import annotations
 
 import argparse
 import math
+import re
 import sys
+import tempfile
 import urllib.request
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -37,8 +40,10 @@ USER_AGENT = "IronSkies/0.1 (terrain tooling)"
 GEOFABRIK = "https://download.geofabrik.de"
 GHSL_ROOT = ("https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/"
              "GHS_BUILT_S_GLOBE_R2023A")
+GHSL_S3_COG_ROOT = "https://jrc-ghsl.s3.amazonaws.com/ghs-built-s/r2023a/54009/100m"
 # GHSL Mollweide (ESRI:54009) tiling: 1,000 km tiles, 1-based rows/columns.
 GHSL_TILE_M = 1_000_000.0
+GHSL_TILE_PX = 10_000
 GHSL_X0 = -18_041_000.0
 GHSL_Y0 = 9_000_000.0
 
@@ -98,6 +103,81 @@ def ghsl_url(product: str, version: str, tile: str) -> str:
     vtag = version.replace("-", "_")
     return (f"{GHSL_ROOT}/{product}/{version}/tiles/"
             f"{product}_{vtag}_{tile}.zip")
+
+
+def _ghsl_s3_cog_url(product: str, version: str) -> str | None:
+    if not (product.startswith("GHS_BUILT_S_E") and "54009_100" in product):
+        return None
+    match = re.search(r"_E(\d{4})_", product)
+    if not match:
+        return None
+    epoch = match.group(1)
+    vtag = version.replace("-", "_")
+    return f"{GHSL_S3_COG_ROOT}/{epoch}/{product}_{vtag}.tif"
+
+
+def _is_valid_ghsl_zip(path: Path) -> bool:
+    if not path.is_file() or not zipfile.is_zipfile(path):
+        return False
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return any(name.endswith(".tif") for name in archive.namelist())
+    except zipfile.BadZipFile:
+        return False
+
+
+def extract_ghsl_tile_from_cog(
+    cog_url: str, product: str, version: str, tile: str, destination: Path,
+    tile_px: int = GHSL_TILE_PX,
+) -> None:
+    import rasterio
+    from rasterio.windows import Window
+    from rasterio.windows import transform as window_transform
+
+    match = re.fullmatch(r"R(\d+)_C(\d+)", tile)
+    if not match:
+        raise ValueError(f"invalid GHSL tile id {tile!r}")
+    row, col = int(match.group(1)), int(match.group(2))
+    col_off = (col - 1) * tile_px
+    row_off = (row - 1) * tile_px
+    source = f"/vsicurl/{cog_url}" if cog_url.startswith(("http://", "https://")) else cog_url
+    vtag = version.replace("-", "_")
+    tif_name = f"{product}_{vtag}_{tile}.tif"
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    partial = destination.with_suffix(destination.suffix + ".part")
+    with rasterio.Env(GDAL_HTTP_USERAGENT=USER_AGENT):
+        with rasterio.open(source) as src:
+            w = min(tile_px, src.width - col_off)
+            h = min(tile_px, src.height - row_off)
+            if w <= 0 or h <= 0:
+                raise ValueError(f"GHSL tile {tile} outside raster {src.width}x{src.height}")
+            window = Window(col_off, row_off, w, h)
+            data = src.read(1, window=window)
+            with tempfile.TemporaryDirectory() as td:
+                tif_path = Path(td) / tif_name
+                with rasterio.open(
+                    tif_path,
+                    "w",
+                    driver="GTiff",
+                    width=w,
+                    height=h,
+                    count=1,
+                    dtype=data.dtype,
+                    crs=src.crs,
+                    transform=window_transform(window, src.transform),
+                    nodata=src.nodata,
+                    tiled=True,
+                    blockxsize=min(256, max(16, (w // 16) * 16)),
+                    blockysize=min(256, max(16, (h // 16) * 16)),
+                    compress="deflate",
+                ) as dst:
+                    dst.write(data, 1)
+                with zipfile.ZipFile(partial, "w", compression=zipfile.ZIP_STORED) as zf:
+                    info = zipfile.ZipInfo(filename=tif_name, date_time=(2023, 1, 1, 0, 0, 0))
+                    info.compress_type = zipfile.ZIP_STORED
+                    zf.writestr(info, tif_path.read_bytes())
+    partial.replace(destination)
 
 
 def fetch_osm(theatre: Theatre, lock: dict, repin: bool) -> None:
@@ -185,8 +265,32 @@ def fetch_ghsl(theatre: Theatre, lock: dict, repin: bool) -> None:
                  "tiles": ghsl_tiles(theatre), "sha256": {}}
     for tile in entry["tiles"]:
         path = CACHE / "ghsl" / f"{product}_{tile}.zip"
+        if path.exists() and not _is_valid_ghsl_zip(path):
+            print(f"  removing invalid cached GHSL archive {path.name}")
+            path.unlink()
         if not path.exists():
-            download(ghsl_url(product, version, tile), path)
+            primary_err: Exception | None = None
+            try:
+                download(ghsl_url(product, version, tile), path)
+            except Exception as error:  # noqa: BLE001 - try official S3 COG fallback
+                primary_err = error
+            if not _is_valid_ghsl_zip(path):
+                if path.exists():
+                    path.unlink()
+                cog_url = _ghsl_s3_cog_url(product, version)
+                if not cog_url:
+                    raise SystemExit(
+                        f"GHSL {tile} invalid/unavailable from JRC ({primary_err}); "
+                        "no AWS S3 COG fallback for this product")
+                print(f"  fallback S3 COG: {tile} from {cog_url}")
+                try:
+                    extract_ghsl_tile_from_cog(cog_url, product, version, tile, path)
+                except Exception as s3_err:  # noqa: BLE001
+                    if path.exists():
+                        path.unlink()
+                    raise SystemExit(
+                        f"GHSL {tile} failed from both JRC ({primary_err}) and "
+                        f"AWS S3 COG ({s3_err})")
         digest = sha256_file(path)
         pinned = entry["sha256"].get(tile)
         if pinned and pinned != digest and not repin:

@@ -43,6 +43,21 @@ def projected_region_bounds(west: float, south: float, east: float, north: float
             math.ceil((n - ORIGIN_NORTHING) / step) * step)
 
 
+def projected_zone_bounds(crs: str, origin_e: float, origin_n: float,
+                          west: float, south: float, east: float, north: float):
+    """Snap a WGS84 bounding box to an arbitrary projected CRS 8 km block grid."""
+    from rasterio.warp import transform_bounds
+
+    if not (west < east and south < north):
+        raise ValueError(f"invalid WGS84 bounds: {(west, south, east, north)!r}")
+    w, s, e, n = transform_bounds("EPSG:4326", crs, west, south, east, north, densify_pts=255)
+    step = BOUNDS_STEP_M
+    return (math.floor((w - origin_e) / step) * step,
+            math.floor((s - origin_n) / step) * step,
+            math.ceil((e - origin_e) / step) * step,
+            math.ceil((n - origin_n) / step) * step)
+
+
 @dataclass(frozen=True)
 class Theatre:
     id: str
@@ -53,6 +68,14 @@ class Theatre:
     tier: str
     config: dict
     lock_path: Path
+
+    @property
+    def registry_path(self) -> Path:
+        """``[region] registry`` relative to ``theatres/``, defaulting to Europe."""
+        reg = self.config.get("region", {}).get("registry")
+        if isinstance(reg, str) and reg:
+            return THEATRES / reg
+        return REGISTRY_PATH
 
     @property
     def cell_size(self) -> float:
@@ -188,21 +211,36 @@ def load_theatre(theatre_id: str) -> Theatre:
     palette = region.get("palette")
     if palette is not None and not isinstance(palette, str):
         raise SystemExit(f"{config_path} [region] palette {palette!r} is not a string")
+    raw_crs = region.get("crs", CRS)
+    if not isinstance(raw_crs, str) or not raw_crs:
+        raise SystemExit(f"{config_path} [region] crs {raw_crs!r} is not a string")
+    raw_origin_e = region.get("origin_e", ORIGIN_EASTING)
+    raw_origin_n = region.get("origin_n", ORIGIN_NORTHING)
+    if isinstance(raw_origin_e, bool) or not isinstance(raw_origin_e, (int, float)):
+        raise SystemExit(f"{config_path} [region] origin_e {raw_origin_e!r} is not a number")
+    if isinstance(raw_origin_n, bool) or not isinstance(raw_origin_n, (int, float)):
+        raise SystemExit(f"{config_path} [region] origin_n {raw_origin_n!r} is not a number")
+    raw_registry = region.get("registry")
+    if raw_registry is not None and (not isinstance(raw_registry, str) or not raw_registry):
+        raise SystemExit(f"{config_path} [region] registry {raw_registry!r} is not a string")
+    target_crs = raw_crs
+    origin_e = float(raw_origin_e)
+    origin_n = float(raw_origin_n)
     meta_path = TERRAIN_ROOT / theatre_id / "meta.json"
     if meta_path.exists():
         meta = json.loads(meta_path.read_text())
-        crs = meta.get("crs", CRS)
+        crs = meta.get("crs", target_crs)
         easting = float(meta["origin"]["easting"])
         northing = float(meta["origin"]["northing"])
-        if crs != CRS or easting != ORIGIN_EASTING or northing != ORIGIN_NORTHING:
+        if crs != target_crs or easting != origin_e or northing != origin_n:
             raise SystemExit(
-                f"{meta_path}: frame {crs} @ {easting},{northing} != shared "
-                f"{CRS} @ {ORIGIN_EASTING},{ORIGIN_NORTHING}")
+                f"{meta_path}: frame {crs} @ {easting},{northing} != expected "
+                f"{target_crs} @ {origin_e},{origin_n}")
     return Theatre(
         id=theatre_id,
-        crs=CRS,
-        origin_e=ORIGIN_EASTING,
-        origin_n=ORIGIN_NORTHING,
+        crs=target_crs,
+        origin_e=origin_e,
+        origin_n=origin_n,
         bounds_m=bounds,
         tier=tier,
         config=config,
@@ -336,7 +374,7 @@ def read_poly(path: Path) -> list[tuple[bool, list[tuple[float, float]]]]:
 
 
 def poly_geometry(path: Path, origin_e: float = ORIGIN_EASTING,
-                  origin_n: float = ORIGIN_NORTHING):
+                  origin_n: float = ORIGIN_NORTHING, crs: str = CRS):
     """Project a ``.poly`` to local-metre shapely polygons (union)."""
     from rasterio.warp import transform
     from shapely.geometry import Polygon
@@ -348,7 +386,7 @@ def poly_geometry(path: Path, origin_e: float = ORIGIN_EASTING,
     for hole, ring in read_poly(path):
         lons = [point[0] for point in ring]
         lats = [point[1] for point in ring]
-        xs, ys = transform("EPSG:4326", CRS, lons, lats)
+        xs, ys = transform("EPSG:4326", crs, lons, lats)
         points = [(x - origin_e, y - origin_n) for x, y in zip(xs, ys)]
         if hole:
             if outer is not None:
@@ -377,7 +415,9 @@ def poly_digest(theatre: "Theatre") -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def geographic_clip_geometry(clip_deg):
+def geographic_clip_geometry(clip_deg, crs: str = CRS,
+                             origin_e: float = ORIGIN_EASTING,
+                             origin_n: float = ORIGIN_NORTHING):
     """Project a WGS84 ``[west, south, east, north]`` rectangle to local metres.
 
     The rectangle's edges are densified before the UTM projection, so the
@@ -411,8 +451,8 @@ def geographic_clip_geometry(clip_deg):
         t = index / steps
         lons.append(west)
         lats.append(north - (north - south) * t)
-    xs, ys = transform("EPSG:4326", CRS, lons, lats)
-    ring = [(x - ORIGIN_EASTING, y - ORIGIN_NORTHING) for x, y in zip(xs, ys)]
+    xs, ys = transform("EPSG:4326", crs, lons, lats)
+    ring = [(x - origin_e, y - origin_n) for x, y in zip(xs, ys)]
     return Polygon(ring)
 
 
@@ -437,12 +477,14 @@ def ownership_geometry(theatre: "Theatre"):
     if missing:
         raise SystemExit(f"missing extract outline(s) {missing}; run "
                          "fetch_structure_sources.py")
-    area = unary_union([poly_geometry(path, theatre.origin_e, theatre.origin_n)
+    area = unary_union([poly_geometry(path, theatre.origin_e, theatre.origin_n,
+                                      theatre.crs)
                         for path in paths])
     area = area.intersection(box(*theatre.bounds_m))
     clip = theatre.config.get("region", {}).get("ownership_clip_deg")
     if clip:
-        area = area.intersection(geographic_clip_geometry(clip))
+        area = area.intersection(geographic_clip_geometry(
+            clip, theatre.crs, theatre.origin_e, theatre.origin_n))
     return area
 
 

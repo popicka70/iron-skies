@@ -105,6 +105,83 @@ class GeodeticHeightSourceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             projected_region_bounds(-12.5, 28.0, 0.0, 35.0)
 
+    def test_sparse_v2_pacific_geodetic_returns_zero_on_missing_pages_and_disables_polder_mask(self):
+        from rasterio.warp import transform
+
+        crs = "EPSG:32648"
+        origin_e, origin_n = 368722.413, 149247.692
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            region = root / "singapore-test"
+            region.mkdir()
+            (region / "structures.toml").write_text(
+                '[region]\n'
+                f'crs = "{crs}"\n'
+                f'origin_e = {origin_e}\n'
+                f'origin_n = {origin_n}\n'
+                'height_source = "geodetic"\n'
+                'height_pack = "pacific-geodetic-1942"\n'
+            )
+            bundle = root / "pacific-geodetic-1942"
+            (bundle / "h2").mkdir(parents=True)
+            (bundle / "catalog.json").write_text(json.dumps({
+                "version": 2,
+                "dem": "copernicus-glo90",
+                "bounds": [99, -14, -153, 29],
+                "pages": [[103, 1]],
+            }))
+            grid = np.array([[10, 20, 30], [40, 50, 60], [70, 80, 90]], dtype="<i2")
+            (bundle / "h2" / "103_1.bin").write_bytes(zlib.compress(grid.tobytes()))
+
+            def to_local(lon, lat):
+                east, north = transform("EPSG:4326", crs, [lon], [lat])
+                return east[0] - origin_e, north[0] - origin_n
+
+            with patch.object(hs, "THEATRES", root), patch.object(hs._GeodeticSet, "density", 2):
+                height = hs.HeightSource("singapore-test", root)
+                self.assertIsNone(height.mask)
+                self.assertEqual(height.found, ["pacific-geodetic-1942 GLO-90"])
+                lx, ly = to_local(103.5, 1.5)
+                self.assertAlmostEqual(height(lx, ly), 50.0)
+                # Absent page over open sea returns 0.0 instead of raising.
+                ox, oy = to_local(104.5, 1.5)
+                self.assertEqual(height(ox, oy), 0.0)
+
+    def test_v1_solomons_southern_hemisphere_geodetic_source(self):
+        from rasterio.warp import transform
+
+        crs = "EPSG:32757"
+        origin_e, origin_n = 615804.019, 8957654.151
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            region = root / "solomons-test"
+            region.mkdir()
+            (region / "structures.toml").write_text(
+                '[region]\n'
+                f'crs = "{crs}"\n'
+                f'origin_e = {origin_e}\n'
+                f'origin_n = {origin_n}\n'
+                'height_source = "geodetic"\n'
+                'height_pack = "solomons-geodetic-1942"\n'
+            )
+            bundle = root / "solomons-geodetic-1942"
+            (bundle / "h2").mkdir(parents=True)
+            (bundle / "catalog.json").write_text(json.dumps({
+                "version": 1,
+                "dem": "copernicus-glo90",
+                "bounds": [154, -12, 163, -5],
+            }))
+            grid = np.full((3, 3), 123, dtype="<i2")
+            (bundle / "h2" / "159_-10.bin").write_bytes(zlib.compress(grid.tobytes()))
+            east, north = transform("EPSG:4326", crs, [159.5], [-9.5])
+            with patch.object(hs, "THEATRES", root), patch.object(hs._GeodeticSet, "density", 2):
+                height = hs.HeightSource("solomons-test", root)
+                self.assertIsNone(height.mask)
+                self.assertAlmostEqual(height(east[0] - origin_e, north[0] - origin_n), 123.0)
+                east_out, north_out = transform("EPSG:4326", crs, [164.0], [-9.5])
+                with self.assertRaisesRegex(ValueError, "outside geodetic coverage"):
+                    height(east_out[0] - origin_e, north_out[0] - origin_n)
+
 
 def shifted(tiles, offset):
     return {key: [[value + offset for value in row] for row in rows]

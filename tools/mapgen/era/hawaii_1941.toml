@@ -1,0 +1,220 @@
+# Era rules for Hawaii & Midway, December 1941 (Spec 0210).
+# Covers Pearl Harbor & Oahu and Midway Atoll. Pre-war plantation bungalows,
+# Navy Yard & Hickam Field hangars/barracks, low-rise Honolulu/Waikiki.
+# TOML 1.0: inline tables stay on one line.
+
+region = "hawaii_1941"
+year = 1941
+palette = "hawaii_1941"
+
+[keep]
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "temple", "shrine",
+  "castle", "fort", "farm", "barn", "farm_auxiliary", "stable", "cowshed",
+  "ruins", "monastery", "presbytery", "train_station", "windmill", "bunker",
+  "hangar",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = ["lighthouse", "water_tower", "windmill", "chimney", "works", "bunker"]
+military = ["bunker"]
+max_start_date = 1941
+
+[drop]
+min_start_date = 1942
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 1800 },
+  { building = "apartments", area_m2 = 1500 },
+  { building = "hotel", area_m2 = 2000 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "stadium", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+  { building = "ship", area_m2 = 0 },
+  { building = "boat", area_m2 = 0 },
+  { building = "houseboat", area_m2 = 0 },
+]
+min_area_m2 = 25
+max_levels = 4
+landuse = ["retail", "commercial"]
+
+[drop.modern_slabs]
+# Suppress post-war Waikiki high-rises and modern condominiums.
+building = ["apartments", "residential", "office", "tower", "hotel", "yes"]
+min_length_m = 55
+min_levels = 4
+min_height_m = 20
+level_implied = ["apartments"]
+length_any_levels_m = 80
+core_radius_m = { city = 1500, town = 300 }
+
+[drop.modern_halls]
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway", "aeroway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = ["Navy", "Dock", "Hangar", "Pearl", "Hickam", "Wheeler", "Ford", "Schofield", "Fort"]
+
+[roads]
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true
+track_types = ["grade1", "grade2"]
+
+[railways]
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+drop_structures = ["cable-stayed", "extradosed"]
+
+[ghsl]
+epoch = 1975
+built_fraction = 0.12
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+
+[density]
+max_per_ha = { city = 50, town = 32, village = 20, rural = 8 }
+
+[archetypes.house]
+eave_m = 3.8
+roofs = ["hip", "gable", "hip"]
+pitch = [18, 28]
+
+[archetypes.townhouse]
+eave_m = 7.5
+roofs = ["hip", "gable", "flat"]
+pitch = [18, 28]
+
+[archetypes.apartment]
+eave_m = 10.0
+roofs = ["hip", "flat", "gable"]
+pitch = [16, 26]
+
+[archetypes.farmhouse]
+eave_m = 3.8
+roofs = ["gable", "hip", "gable"]
+pitch = [20, 30]
+
+[archetypes.barn]
+eave_m = 4.5
+roofs = ["gable", "shed"]
+pitch = [18, 28]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [14, 24]
+
+[archetypes.church]
+eave_m = 10.5
+roofs = ["gable", "hip"]
+pitch = [28, 38]
+
+[archetypes.chapel]
+eave_m = 6.0
+roofs = ["gable", "hip"]
+pitch = [26, 36]
+
+[archetypes.church_tower]
+eave_m = 20.0
+roofs = ["pyramid", "spire"]
+pitch = [50, 65]
+
+[archetypes.cathedral]
+eave_m = 18.0
+roofs = ["gable", "hip"]
+pitch = [28, 38]
+
+[archetypes.abbey]
+eave_m = 13.0
+roofs = ["hip", "gable"]
+pitch = [26, 36]
+
+[archetypes.castle]
+eave_m = 9.0
+roofs = ["flat", "hip"]
+pitch = [18, 28]
+
+[archetypes.chateau]
+eave_m = 9.0
+roofs = ["hip", "flat"]
+pitch = [20, 30]
+
+[archetypes.manor]
+eave_m = 7.0
+roofs = ["hip", "gable"]
+pitch = [20, 30]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+eave_m = 7.5
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [14, 24]
+
+[archetypes.hangar]
+eave_m = 9.5
+roofs = ["barrel", "gable"]
+pitch = [16, 26]
+
+[archetypes.station]
+eave_m = 7.5
+roofs = ["hip", "gable"]
+pitch = [20, 30]
+
+[archetypes.lighthouse]
+eave_m = 22.0
+roofs = ["pyramid"]
+pitch = [35, 45]
+
+[archetypes.water_tower]
+eave_m = 16.0
+roofs = ["pyramid", "flat"]
+pitch = [25, 35]
+
+[archetypes.windmill]
+eave_m = 9.0
+roofs = ["pyramid"]
+pitch = [40, 50]
+
+[archetypes.chimney]
+eave_m = 28.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"
