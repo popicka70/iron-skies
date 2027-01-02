@@ -137,13 +137,13 @@ public static class AlpineTreelineModel
     }
 
     /// <summary>
-    /// Smooth latitude-based European fallback timberline (m MSL): <c>2,150 m</c> at <c>44°N</c>
-    /// tapering smoothly to <c>600 m</c> at <c>65°N</c>.
+    /// Symmetric latitude-based fallback timberline (m MSL): <c>2,150 m</c> at <c>|lat| = 44°</c>
+    /// tapering smoothly to <c>600 m</c> at <c>|lat| = 65°</c> in both hemispheres.
     /// </summary>
     public static double FallbackTimberlineMeters(double latDeg)
     {
-        double safeLat = double.IsFinite(latDeg) ? latDeg : 48.0;
-        double t = DeterministicMath.Clamp((safeLat - 44.0) / (65.0 - 44.0), 0.0, 1.0);
+        double absLat = DeterministicMath.Abs(double.IsFinite(latDeg) ? latDeg : 48.0);
+        double t = DeterministicMath.Clamp((absLat - 44.0) / (65.0 - 44.0), 0.0, 1.0);
         return DeterministicMath.Lerp(2150.0, 600.0, t);
     }
 
@@ -153,7 +153,7 @@ public static class AlpineTreelineModel
     /// </summary>
     public static AlpineTreelineProfile ResolveProfile(double lonDeg, double latDeg)
     {
-        double safeLon = double.IsFinite(lonDeg) ? lonDeg : 0.0;
+        double safeLon = GlobalBiomeModel.WrapLonDeg(double.IsFinite(lonDeg) ? lonDeg : 0.0);
         double safeLat = double.IsFinite(latDeg) ? latDeg : 48.0;
 
         if (DeterministicMath.Abs(safeLat) <= 23.5)

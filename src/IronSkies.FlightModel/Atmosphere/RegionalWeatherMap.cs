@@ -937,7 +937,8 @@ public sealed class RegionalWeatherMap
             return 0.0;
         }
 
-        double spatialPhase = latDeg * 0.37 + lonDeg * 0.53;
+        double wrappedLon = WrapLongitudeDeg(lonDeg);
+        double spatialPhase = latDeg * 0.37 + wrappedLon * (30.0 * DeterministicMath.DegToRad);
         double waveA = DeterministicMath.Sin(simTimeSec * 2.3 + spatialPhase);
         double waveB = DeterministicMath.Sin(simTimeSec * 5.7 + spatialPhase * 1.9);
         double combined = 0.5 * (waveA * waveB + 1.0);
@@ -947,27 +948,15 @@ public sealed class RegionalWeatherMap
         return DeterministicMath.Clamp(flash * thunderstormActivity, 0.0, 1.0);
     }
 
-    private static double WrapLongitudeDeg(double lonDeg)
-    {
-        double wrapped = (lonDeg + 180.0) % 360.0;
-        if (wrapped < 0.0)
-        {
-            wrapped += 360.0;
-        }
+    /// <summary>Wraps a longitude delta (degrees) across the <c>±180°</c> Antimeridian into <c>[-180, 180]</c>.</summary>
+    public static double WrapDeltaLonDeg(double dLonDeg) =>
+        World.GlobalBiomeModel.WrapDeltaLonDeg(dLonDeg);
 
-        return wrapped - 180.0;
-    }
+    private static double WrapLongitudeDeg(double lonDeg) =>
+        World.GlobalBiomeModel.WrapLonDeg(lonDeg);
 
-    private static double WrapLongitudeDeltaDeg(double dLonDeg)
-    {
-        double wrapped = (dLonDeg + 180.0) % 360.0;
-        if (wrapped < 0.0)
-        {
-            wrapped += 360.0;
-        }
-
-        return wrapped - 180.0;
-    }
+    private static double WrapLongitudeDeltaDeg(double dLonDeg) =>
+        World.GlobalBiomeModel.WrapDeltaLonDeg(dLonDeg);
 
     private struct CloudBandAccumulator
     {

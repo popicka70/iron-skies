@@ -154,9 +154,43 @@ internal sealed partial class NavigationChartRenderer
         float night = pal.NightFactor;
         Color coastInk = LerpColor(new(0.20f, 0.34f, 0.44f, 0.72f), new(0.56f, 0.22f, 0.14f, 0.65f), night);
         double aspect = chartRect.Size.X / Math.Max(1.0, chartRect.Size.Y);
-        bool useSolomons = vp.CenterLatDeg < 0.0 && vp.CenterLonDeg > 140.0;
-        WeatherMapPolyline[] polys = useSolomons ? SolomonsCoastlinesData.Polygons : EuropeanCoastlinesData.Polygons;
+        vp.ScreenToWorld(0.0, 0.0, aspect, out _, out _, out double maxLat, out double minLon);
+        vp.ScreenToWorld(1.0, 1.0, aspect, out _, out _, out double minLat, out double maxLon);
 
+        if (ViewportIntersectsGeoBox(
+            minLat, maxLat, minLon, maxLon,
+            EuropeanCoastlinesData.ClipMinLatDeg, EuropeanCoastlinesData.ClipMaxLatDeg,
+            EuropeanCoastlinesData.ClipMinLonDeg, EuropeanCoastlinesData.ClipMaxLonDeg))
+        {
+            DrawCoastlineSet(canvas, chartRect, vp, aspect, coastInk, EuropeanCoastlinesData.Polygons, clipEuropeBounds: true);
+        }
+
+        if (ViewportIntersectsGeoBox(minLat, maxLat, minLon, maxLon, -11.5, -4.5, 154.0, 163.0))
+        {
+            DrawCoastlineSet(canvas, chartRect, vp, aspect, coastInk, SolomonsCoastlinesData.Polygons, clipEuropeBounds: false);
+        }
+    }
+
+    private static bool ViewportIntersectsGeoBox(
+        double viewMinLat, double viewMaxLat, double viewMinLon, double viewMaxLon,
+        double boxMinLat, double boxMaxLat, double boxMinLon, double boxMaxLon)
+    {
+        if (viewMaxLat < boxMinLat || viewMinLat > boxMaxLat)
+            return false;
+        if (viewMinLon <= viewMaxLon)
+            return viewMaxLon >= boxMinLon && viewMinLon <= boxMaxLon;
+        return viewMinLon <= boxMaxLon || viewMaxLon >= boxMinLon;
+    }
+
+    private static void DrawCoastlineSet(
+        Control canvas,
+        Rect2 chartRect,
+        NavigationChartViewportModel vp,
+        double aspect,
+        Color coastInk,
+        WeatherMapPolyline[] polys,
+        bool clipEuropeBounds)
+    {
         for (int i = 0; i < polys.Length; i++)
         {
             double[] pairs = polys[i].LatLonPairs;
@@ -168,8 +202,8 @@ internal sealed partial class NavigationChartRenderer
                 int next = (k + 1) % n;
                 double lat0 = pairs[k * 2], lon0 = pairs[k * 2 + 1];
                 double lat1 = pairs[next * 2], lon1 = pairs[next * 2 + 1];
-                if (!useSolomons && EuropeanCoastlinesData.IsClipBoundarySegment(lat0, lon0, lat1, lon1)) continue;
-                if (Math.Abs(lat1 - lat0) > 1.2 || Math.Abs(lon1 - lon0) > 1.6) continue;
+                if (clipEuropeBounds && EuropeanCoastlinesData.IsClipBoundarySegment(lat0, lon0, lat1, lon1)) continue;
+                if (Math.Abs(lat1 - lat0) > 1.2 || Math.Abs(NavigationChartViewportModel.WrapLon(lon1 - lon0)) > 1.6) continue;
 
                 vp.ProjectWorldToUv(0, 0, lat0, lon0, aspect, out double u0, out double v0, out _);
                 vp.ProjectWorldToUv(0, 0, lat1, lon1, aspect, out double u1, out double v1, out _);
@@ -211,7 +245,10 @@ internal sealed partial class NavigationChartRenderer
         {
             NavRiverEntry river = catalog.Rivers[r];
             bool intersects = vp.UseGlobeGeodetic
-                ? river.IntersectsGeo(minLat, maxLat, minLon, maxLon)
+                ? (minLon <= maxLon
+                    ? river.IntersectsGeo(minLat, maxLat, minLon, maxLon)
+                    : river.IntersectsGeo(minLat, maxLat, minLon, 180.0)
+                        || river.IntersectsGeo(minLat, maxLat, -180.0, maxLon))
                 : river.IntersectsEnu(minE, maxE, minN, maxN);
             if (!intersects) continue;
 
@@ -358,9 +395,13 @@ internal sealed partial class NavigationChartRenderer
                 canvas.DrawString(font, new Vector2(chartRect.Position.X + 5.0f, y - 1.0f), tag, HorizontalAlignment.Left, 42.0f, 9, ringLblCol);
             }
 
+            double lonSpan = maxLon - minLon;
+            if (lonSpan < 0.0) lonSpan += 360.0;
+            double unwrappedMaxLon = minLon + lonSpan;
             double firstLon = Math.Ceiling(minLon / stepDeg) * stepDeg;
-            for (double lon = firstLon; lon <= maxLon + 1e-6; lon += stepDeg)
+            for (double rawLon = firstLon; rawLon <= unwrappedMaxLon + 1e-6; rawLon += stepDeg)
             {
+                double lon = NavigationChartViewportModel.WrapLon(rawLon);
                 vp.ProjectWorldToUv(0, 0, vp.CenterLatDeg, lon, aspect, out double u, out _, out _);
                 float x = chartRect.Position.X + (float)u * chartRect.Size.X;
                 if (x <= chartRect.Position.X + 38.0f || x >= chartRect.End.X - 38.0f) continue;

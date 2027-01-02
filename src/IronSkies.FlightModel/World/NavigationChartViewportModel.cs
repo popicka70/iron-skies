@@ -293,10 +293,16 @@ public sealed class NavigationChartViewportModel
             || !double.IsFinite(minLon) || !double.IsFinite(maxLon)) return;
         FollowOwnship = false;
         double midLat = 0.5 * (minLat + maxLat);
-        double midLon = 0.5 * (minLon + maxLon);
+        double dLon = maxLon - minLon;
+        if (dLon < 0.0)
+        {
+            dLon += 360.0;
+        }
+
+        double midLon = WrapLon(minLon + 0.5 * dLon);
         double cosLat = DeterministicMath.Max(0.10, DeterministicMath.Cos(midLat * DeterministicMath.DegToRad));
         double halfNorthM = DeterministicMath.Abs(maxLat - minLat) * 0.5 * MetersPerDegLat;
-        double halfEastM = DeterministicMath.Abs(maxLon - minLon) * 0.5 * MetersPerDegLat * cosLat;
+        double halfEastM = DeterministicMath.Abs(dLon) * 0.5 * MetersPerDegLat * cosLat;
         double safeAspect = aspect > 0.2 ? aspect : 1.0;
         double neededHalfY = DeterministicMath.Max(halfNorthM, halfEastM / safeAspect) * 1.12;
         CenterLatDeg = DeterministicMath.Clamp(midLat, -85.0, 85.0);

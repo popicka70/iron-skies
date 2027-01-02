@@ -154,7 +154,7 @@ public static class NavigationChartTerrainRasterizer
                 double u = (px + 0.5) / size;
                 double dEast = (u - 0.5) * span;
                 double coordA = req.UseGlobeGeodetic
-                    ? req.CenterLonDeg + dEast * invMetersPerDegLon
+                    ? GlobalBiomeModel.WrapLonDeg(req.CenterLonDeg + dEast * invMetersPerDegLon)
                     : req.CenterEastM + dEast;
 
                 double h = req.UseGlobeGeodetic
@@ -490,7 +490,9 @@ public static class NavigationChartTerrainRasterizer
                 double dEast = (u - 0.5) * span;
                 double dNorth = (0.5 - v) * span;
                 double lat = req.CenterLatDeg + dNorth * invMetersPerDegLat;
-                double lon = req.CenterLonDeg + dEast * invMetersPerDegLon;
+                double lon = req.UseGlobeGeodetic
+                    ? GlobalBiomeModel.WrapLonDeg(req.CenterLonDeg + dEast * invMetersPerDegLon)
+                    : req.CenterLonDeg + dEast * invMetersPerDegLon;
                 var candidate = new NavSpotHeight(
                     u, v, lat, lon, req.CenterEastM + dEast, req.CenterNorthM + dNorth,
                     (int)DeterministicMath.Floor(bestH + 0.5));
