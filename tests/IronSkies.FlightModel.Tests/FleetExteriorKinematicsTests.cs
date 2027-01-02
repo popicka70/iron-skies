@@ -110,7 +110,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(57, catalog.Length);
+        Assert.Equal(58, catalog.Length);
 
         Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior("spitfire-mk9"));
         Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior(""));
@@ -140,7 +140,7 @@ public class FleetExteriorKinematicsTests
             }
         }
 
-        Assert.Equal(56, fleetCount);
+        Assert.Equal(57, fleetCount);
     }
 
     [Fact]
@@ -148,7 +148,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(57, catalog.Length);
+        Assert.Equal(58, catalog.Length);
 
         var expectedTwinTail = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -216,7 +216,7 @@ public class FleetExteriorKinematicsTests
             {
                 Assert.InRange(profile.RudderMaxDeg, 20.0f, 32.0f);
             }
-            if (id is "po2" or "fokker-dr1" or "albatros-dva" or "nieuport-17" or "sopwith-triplane" or "sopwith-camel")
+            if (id is "cr42" or "po2" or "fokker-dr1" or "albatros-dva" or "nieuport-17" or "sopwith-triplane" or "sopwith-camel")
             {
                 Assert.Equal(0.0f, profile.FlapMaxDeg);
             }
@@ -655,7 +655,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(57, catalog.Length);
+        Assert.Equal(58, catalog.Length);
 
         // Verify Wellington bomb-bay runtime wiring scans and cuts FuselageCenter/FuselageRear.
         string bombBayPath = Path.Combine(RepoRoot(), "game", "scripts", "AircraftVisual.BombBay.cs");
@@ -711,12 +711,12 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(57, catalog.Length);
+        Assert.Equal(58, catalog.Length);
 
         foreach (AircraftCatalogEntry entry in catalog)
         {
             string id = entry.Id;
-            if (id is "spitfire-mk9" or "po2" or "fokker-dr1" or "albatros-dva" or "nieuport-17" or "sopwith-triplane" or "sopwith-camel")
+            if (id is "spitfire-mk9" or "cr42" or "po2" or "fokker-dr1" or "albatros-dva" or "nieuport-17" or "sopwith-triplane" or "sopwith-camel")
             {
                 continue;
             }

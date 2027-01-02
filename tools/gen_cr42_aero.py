@@ -26,11 +26,11 @@ CD0 = 0.0312
 OSWALD_E = 0.56
 CL0 = 0.28
 CL_ALPHA = 5.10  # /rad
-ALPHA_CREST_START_DEG = 12.0
+ALPHA_CREST_START_DEG = 14.5
 ALPHA_STALL_DEG = 17.5
 CL_MAX = 1.88
-CM0 = 0.018
-CM_ALPHA = -0.54
+CM0 = 0.0
+CM_ALPHA = -0.60
 
 
 def cl_of(alpha_deg: float) -> float:

@@ -47,7 +47,7 @@ public sealed partial class AircraftVisual : Node3D
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "he177", "hs129", "hurricane-mk2b", "il2m3", "il4", "ju52-3m", "ju87d", "ju88-a4", "la5fn", "la7", "lancaster-b1",
         "mosquito-fb6", "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "pe2", "po2", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
-        "tempest-v", "tu2", "typhoon-1b", "wellington-bx", "yak1", "yak3", "yak9", "i16", "mc202", "sm79",
+        "tempest-v", "tu2", "typhoon-1b", "wellington-bx", "yak1", "yak3", "yak9", "i16", "cr42", "mc202", "sm79",
         "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel",
     };
 
@@ -60,7 +60,7 @@ public sealed partial class AircraftVisual : Node3D
     {
         "a6m2", "albatros-dva",
         "bf109-f2", "bf109-g6", "bf109-k4",
-        "d3a1",
+        "cr42", "d3a1",
         "fokker-dr1", "fw190-a8", "fw190-d9",
         "he177", "hs129", "il4", "ju87d",
         "mc202", "me262-a1a", "nieuport-17", "po2",
@@ -80,7 +80,7 @@ public sealed partial class AircraftVisual : Node3D
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "he177", "hs129", "hurricane-mk2b", "il2m3", "il4", "ju52-3m", "ju87d", "ju88-a4", "la5fn", "la7", "lancaster-b1", "me262-a1a",
         "mosquito-fb6", "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "pe2", "po2", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
-        "tempest-v", "tu2", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a", "yak1", "yak3", "yak9", "i16", "mc202", "sm79",
+        "tempest-v", "tu2", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a", "yak1", "yak3", "yak9", "i16", "cr42", "mc202", "sm79",
         "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel",
     };
 
@@ -92,7 +92,7 @@ public sealed partial class AircraftVisual : Node3D
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "he177", "hs129", "hurricane-mk2b", "il2m3", "il4", "ju52-3m", "ju87d", "ju88-a4", "la5fn", "la7", "lancaster-b1", "me262-a1a",
         "mosquito-fb6", "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "pe2", "po2", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
-        "tempest-v", "tu2", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a", "yak1", "yak3", "yak9", "i16", "mc202", "sm79",
+        "tempest-v", "tu2", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a", "yak1", "yak3", "yak9", "i16", "cr42", "mc202", "sm79",
         "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel",
     };
 
@@ -127,7 +127,7 @@ public sealed partial class AircraftVisual : Node3D
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "he177", "hs129", "hurricane-mk2b", "il2m3", "il4", "ju52-3m", "ju87d", "ju88-a4", "la5fn", "la7", "lancaster-b1", "me262-a1a",
         "mosquito-fb6", "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "pe2", "po2", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
-        "tempest-v", "tu2", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a", "yak1", "yak3", "yak9", "i16", "mc202", "sm79",
+        "tempest-v", "tu2", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a", "yak1", "yak3", "yak9", "i16", "cr42", "mc202", "sm79",
         "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel",
     };
 
@@ -590,6 +590,7 @@ public sealed partial class AircraftVisual : Node3D
             "bf109-f2" => 8.94f,
             "yak3" => 8.52f,
             "i16" => 6.13f,
+            "cr42" => 8.27f,
             "bf109-g6" => 9.07f,
             "bf109-k4" => 9.02f,
             "ju87d" => 11.50f,

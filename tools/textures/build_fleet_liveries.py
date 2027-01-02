@@ -120,7 +120,8 @@ AIRCRAFT_PROFILES: dict[str, tuple[list[dict[str, Any]], str, str, str]] = {
     # Imperial Japanese Navy Air Service (2)
     "a6m2":           (IJN_FIGHTER_CAMOS, "ijn-j3-ameiro", "ijn-1941", "ijn-ai-101"),
     "d3a1":           (IJN_FIGHTER_CAMOS, "ijn-j3-ameiro", "ijn-1941", "ijn-ai-208"),
-    # Regia Aeronautica / ANR / ICBAF (2)
+    # Regia Aeronautica / ANR / ICBAF (3)
+    "cr42":           (ITALIAN_FIGHTER_CAMOS, "original-baked", "ra-1940", "ra-90-4"),
     "mc202":          (ITALIAN_FIGHTER_CAMOS, "original-baked", "ra-1940", "ra-90-4"),
     "sm79":           (ITALIAN_FIGHTER_CAMOS, "original-baked", "ra-1940", "ra-278-1"),
 }
@@ -293,7 +294,7 @@ def compute_placement(aircraft_id: str, aircraft_dir: pathlib.Path) -> dict[str,
     if wing_u is not None:
         wing_slice_mask &= (vz >= wing_u[4] - 0.6) & (vz <= wing_u[5] + 0.6)
     # For biplanes & triplanes, isolate the top wing chord (top half of wing Y range)
-    if aircraft_id in ("po2", "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel") and wing_u is not None:
+    if aircraft_id in ("cr42", "po2", "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel") and wing_u is not None:
         wing_slice_mask &= (vy >= wing_y)
     wing_slice = verts[wing_slice_mask]
     if wing_slice.shape[0] >= 12:
@@ -386,6 +387,12 @@ def compute_placement(aircraft_id: str, aircraft_dir: pathlib.Path) -> dict[str,
             # Short stubby barrel fuselage
             rear_z0 = 0.95
             rear_z1 = 3.05
+        elif aircraft_id == "cr42":
+            # Keep squadriglia code & white Mediterranean band cleanly on the rear
+            # fuselage flank aft of the open cockpit (Godot Z = 1.28..1.85) and ahead
+            # of the horizontal tailplane leading edge (Z = 4.45).
+            rear_z0 = 2.05
+            rear_z1 = 4.25
         elif aircraft_id == "sm79":
             # Place Italian 278-1 squadriglia code cleanly on the solid fuselage flank
             # ahead of the open waist gun hatches (Godot Z = 5.42..6.48), keeping the
@@ -503,7 +510,7 @@ def compute_placement(aircraft_id: str, aircraft_dir: pathlib.Path) -> dict[str,
         "airframeNoseZ": _r(nose_z),
         "airframeTailZ": _r(tail_z),
         "airframeWingY": _r(wing_y),
-        "isMultiWing": aircraft_id in ("po2", "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel"),
+        "isMultiWing": aircraft_id in ("cr42", "po2", "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel"),
     }
 
 

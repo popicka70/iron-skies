@@ -19,11 +19,11 @@ pivot = [0.950, 0.571, -1.040]
 wheel = [0.950, 0.571, -1.502]
 axle = [1.0, 0.0, 0.0]
 node = [{ name = "GearOleo", pivot = [0.950, 0.571, -1.160], dir = [0.0, 0.0, 1.0], oleo = 0.14 }]
-tyre = { dia = 0.618, width = 0.150, rim = 0.280, style = "disc", tread = "ribs", seg = 24 }
+tyre = { dia = 0.618, width = 0.150, rim = 0.280, style = "disc", tread = "ribs", seg = 20 }
 part = [
-  { kind = "tube", a = [0.950, 0.571, -1.040], b = [0.950, 0.571, -1.240], r = 0.022, seg = 12 },
-  { kind = "tube", on = "GearOleo", a = [0.950, 0.571, -1.160], b = [0.950, 0.571, -1.460], r = 0.018, seg = 12 },
-  { kind = "tube", on = "GearOleo", a = [0.870, 0.571, -1.502], b = [1.030, 0.571, -1.502], r = 0.018, seg = 12 },
+  { kind = "tube", a = [0.950, 0.571, -1.040], b = [0.950, 0.571, -1.240], r = 0.022, seg = 8 },
+  { kind = "tube", on = "GearOleo", a = [0.950, 0.571, -1.160], b = [0.950, 0.571, -1.460], r = 0.018, seg = 8 },
+  { kind = "tube", on = "GearOleo", a = [0.870, 0.571, -1.502], b = [1.030, 0.571, -1.502], r = 0.018, seg = 8 },
 ]
 
 [third]
@@ -31,8 +31,8 @@ retracts = false
 pivot = [0.0, -5.544, -0.145]
 wheel = [0.0, -5.544, -0.255]
 node = [{ name = "GearTailOleo", pivot = [0.0, -5.544, -0.170], dir = [0.0, 0.0, 1.0], oleo = 0.04 }]
-tyre = { dia = 0.200, width = 0.060, rim = 0.090, style = "disc", tread = "smooth", seg = 16 }
+tyre = { dia = 0.200, width = 0.060, rim = 0.090, style = "disc", tread = "smooth", seg = 12 }
 part = [
-  { kind = "tube", a = [0.0, -5.544, -0.140], b = [0.0, -5.544, -0.180], r = 0.016, seg = 10 },
+  { kind = "tube", a = [0.0, -5.544, -0.140], b = [0.0, -5.544, -0.180], r = 0.016, seg = 8 },
   { kind = "fork", on = "GearTailOleo", a = [0.0, -5.544, -0.175], b = [0.0, -5.544, -0.255], gap = 0.072, r = 0.010 },
 ]

@@ -145,7 +145,7 @@ public static class FleetCockpitLifeModel
         "spitfire-mk14" => SingleInline5BladeProfile,
         "p51d-25" or "typhoon-1b" or "tempest-v" => SingleInline4BladeProfile,
         "hurricane-mk2b" or "il2m3" or "p39q" or "yak1" or "yak9" or "yak3" or "spitfire-mk2a" or "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-d9" or "ju87d" or "albatros-dva" or "mc202" => SingleInline3BladeProfile,
-        "fw190-a8" or "p47b" or "p47d-25" or "la5fn" or "la7" or "i16" or "a6m2" or "d3a1" or "po2" or "fokker-dr1" or "nieuport-17" or "sopwith-triplane" or "sopwith-camel" => SingleRadialFighterProfile,
+        "fw190-a8" or "p47b" or "p47d-25" or "la5fn" or "la7" or "i16" or "a6m2" or "d3a1" or "cr42" or "po2" or "fokker-dr1" or "nieuport-17" or "sopwith-triplane" or "sopwith-camel" => SingleRadialFighterProfile,
         "p38j" or "mosquito-fb6" or "bf110-g4" or "hs129" => TwinPistonFighterProfile,
         "b17g" or "b24j" or "lancaster-b1" or "halifax-b3" or "wellington-bx"
             or "he111-h16" or "he177" or "ju88-a4" or "ju52-3m" or "sm79" or "c47"

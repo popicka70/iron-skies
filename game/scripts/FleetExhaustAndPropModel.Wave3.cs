@@ -86,6 +86,9 @@ public static partial class FleetExhaustAndPropModel
             case "d3a1":
                 profile = new(true, 1, 3, 1.550f, 0.118f, 0.0f, 0.7000f, 2500.0f, new(0.68f, 0.70f, 0.72f), new(0.82f, 0.18f, 0.16f), 0.72f, false);
                 return true;
+            case "cr42":
+                profile = new(true, 1, 3, 1.450f, 0.140f, 0.0f, 0.655f, 2520.0f, new(0.68f, 0.70f, 0.72f), SpitfireTipColor, 0.45f, false);
+                return true;
             case "mc202":
                 profile = new(true, 1, 3, 1.525f, 0.125f, 0.0f, 0.645f, 2500.0f, LuftwaffeRlm70BladeColor, SpitfireTipColor, 0.45f, false);
                 return true;
@@ -210,6 +213,10 @@ public static partial class FleetExhaustAndPropModel
             case "d3a1":
                 profile = new(true, ExhaustTopology.RadialCollectorRing, 1, 180.0f, 450.0f, 2500.0f,
                     RadialFlameCore, RadialFlameTip, 0.90f, 1.08f, false, 0.92f, PistonSmokeDark, PistonSmokeLight, 3.6f);
+                return true;
+            case "cr42":
+                profile = new(true, ExhaustTopology.RadialCollectorRing, 1, 180.0f, 450.0f, 2520.0f,
+                    RadialFlameCore, RadialFlameTip, 0.88f, 1.05f, false, 0.90f, PistonSmokeDark, PistonSmokeLight, 3.5f);
                 return true;
             case "mc202":
                 profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 480.0f, 2500.0f,
@@ -341,6 +348,10 @@ public static partial class FleetExhaustAndPropModel
                 return true;
             case "d3a1":
                 hubs[0] = new(0.0f, 0.0f, -2.5244f);
+                count = 1;
+                return true;
+            case "cr42":
+                hubs[0] = new(0.0f, 0.0f, -1.811f);
                 count = 1;
                 return true;
             case "mc202":
@@ -611,6 +622,15 @@ public static partial class FleetExhaustAndPropModel
                     lengthM: 0.52f, startHalfW: 0.036f, endHalfW: 0.095f, smokeScale: 0.96f,
                     ref emitterCounter, dst, count);
                 return true;
+            case "cr42":
+                // Fiat A.74 RC.38 14-cylinder twin-row radial feeding twin lower-flank collector pipes.
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 1,
+                    xFront: 0.692f, xAft: 0.692f, yFront: -0.551f, yAft: -0.551f,
+                    zFront: 1.275f, zAft: 1.275f,
+                    outwardDirX: 0.18f, dirY: -0.05f,
+                    lengthM: 0.54f, startHalfW: 0.048f, endHalfW: 0.115f, smokeScale: 0.92f,
+                    ref emitterCounter, dst, count);
+                return true;
             case "mc202":
                 // Alfa Romeo RA.1000 RC.41-I Monsone (DB 601Aa) 12-cylinder inverted-V12 6+6 individual side ejector stubs.
                 count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
@@ -750,6 +770,11 @@ public static partial class FleetExhaustAndPropModel
             case "d3a1":
                 anchors = new(new(-7.150f, 0.190f, 0.250f), new(7.150f, 0.190f, 0.250f), new(0.0f, 0.240f, 7.300f),
                     new(-2.650f, -0.360f, -0.580f), 0.033f, 0.54f, -11.0f, 175.0f, 32.0f);
+                return true;
+            case "cr42":
+                // Upper sesquiplane wingtips (9.70 m span, z_godot ~ 0.12 m) + sternpost tail light.
+                anchors = new(new(-4.846f, 1.245f, 0.120f), new(4.846f, 1.245f, 0.120f), new(0.0f, 0.250f, 6.000f),
+                    new(-1.800f, -0.580f, -0.250f), 0.028f, 0.46f, -11.0f, 160.0f, 32.0f);
                 return true;
             case "mc202":
                 // Asymmetric Castoldi wingtips: port -5.389 m (+20 cm), starboard +5.189 m.

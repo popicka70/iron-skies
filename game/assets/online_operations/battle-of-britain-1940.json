@@ -230,6 +230,16 @@
           "replenishSeconds": 0
         },
         {
+          "aircraftId": "cr42",
+          "allowedLoadouts": [
+            "",
+            "2x50kg",
+            "2x100kg"
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
           "aircraftId": "ju87d",
           "allowedLoadouts": [
             "",
