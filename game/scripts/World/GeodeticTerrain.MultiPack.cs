@@ -12,6 +12,16 @@ internal sealed partial class GeodeticTerrain
     private const string DefaultUserTerrainRoot = "user://terrain";
     private const string DefaultResTerrainRoot = "res://assets/terrain";
     private const string BundledBaseDemResourcePath = "res://assets/geodesy/etopo1-global-coarse.gz";
+    internal const string PacificTheatreId = "pacific-1942";
+
+    internal static string ResolvePackTheatreId(string packName)
+    {
+        if (packName.Contains("solomons", StringComparison.OrdinalIgnoreCase))
+            return TheatreCatalog.SolomonsId;
+        if (packName.Contains("pacific", StringComparison.OrdinalIgnoreCase))
+            return PacificTheatreId;
+        return TheatreCatalog.EuropeId;
+    }
 
     internal sealed record PackMount(
         string PackId,
@@ -101,9 +111,7 @@ internal sealed partial class GeodeticTerrain
 
             try
             {
-                string theatreId = name.Contains("solomons", StringComparison.OrdinalIgnoreCase)
-                    ? TheatreCatalog.SolomonsId
-                    : TheatreCatalog.EuropeId;
+                string theatreId = ResolvePackTheatreId(name);
                 Catalog catalog = Catalog.ParseJson(FileAccess.GetFileAsString(catalogPath), dir, theatreId, catalogPath);
                 int priority = (isUserRoot ? 1000 : 0) + (catalog.Version == 2 ? 100 : 0);
                 string? detailDir = ResolvePackDetailDirectory(name, dir);
@@ -220,44 +228,27 @@ internal sealed partial class GeodeticTerrain
         return sample < FallbackHeightMeters ? FallbackHeightMeters : sample;
     }
 
+    private readonly struct TerrainBoundaryQuery(GeodeticTerrain terrain) : IGeodeticBoundaryQuery
+    {
+        public bool HasPage(int west, int south) => terrain.HasPage(new Key(west, south));
+
+        public double SamplePageEdgeMsl(int pageWest, int pageSouth, double edgeFx, double edgeFy) =>
+            terrain.SampleCoarsePageMsl(new Key(pageWest, pageSouth), edgeFx, edgeFy);
+
+        public double SampleFallbackMsl(double latDeg, double lonDeg) =>
+            terrain.SampleFallbackMsl(latDeg, lonDeg);
+    }
+
+    private double SampleCoarsePageMsl(Key key, double fx, double fy)
+    {
+        short[] page = _coarse.Get(key, Coarse);
+        return GeodeticBoundaryFeather.SampleGridBilinear(page, Coarse, fx, fy);
+    }
+
     private double FeatherTowardFallback(Key key, double latDeg, double lonDeg, double height)
     {
-        double fx = lonDeg - Math.Floor(lonDeg);
-        double fy = latDeg - Math.Floor(latDeg);
-        if (fx >= BoundaryFeatherDeg && 1.0 - fx >= BoundaryFeatherDeg
-            && fy >= BoundaryFeatherDeg && 1.0 - fy >= BoundaryFeatherDeg)
-        {
-            return height;
-        }
-
-        double minDist = BoundaryFeatherDeg;
-        bool missing = false;
-        for (int dy = -1; dy <= 1; dy++)
-        {
-            for (int dx = -1; dx <= 1; dx++)
-            {
-                if (dx == 0 && dy == 0)
-                    continue;
-                var neighbor = new Key(WrapLonDeg(key.West + dx), key.South + dy);
-                if (neighbor.South < -90 || neighbor.South >= 90 || HasPage(neighbor))
-                    continue;
-                double ex = dx < 0 ? fx : dx > 0 ? 1.0 - fx : 0.0;
-                double ey = dy < 0 ? fy : dy > 0 ? 1.0 - fy : 0.0;
-                double dist = Math.Sqrt(ex * ex + ey * ey);
-                if (dist < minDist)
-                {
-                    minDist = dist;
-                    missing = true;
-                }
-            }
-        }
-
-        if (!missing)
-            return height;
-
-        double t = Math.Clamp(minDist / BoundaryFeatherDeg, 0.0, 1.0);
-        double smooth = t * t * (3.0 - 2.0 * t);
-        double fallback = SampleFallbackMsl(latDeg, lonDeg);
-        return fallback + (height - fallback) * smooth;
+        var query = new TerrainBoundaryQuery(this);
+        return GeodeticBoundaryFeather.Apply(
+            in query, key.West, key.South, latDeg, lonDeg, height, BoundaryFeatherDeg);
     }
 }
