@@ -215,6 +215,7 @@ public partial class Main : Node3D
                 CloudFields.ActiveUniversalAnchor = newAnchor;
                 _terrain?.BeginUniversalAnchorRebase();
                 ReprojectUniversalAirfieldsForAnchor(newAnchor);
+                _groundClutter?.OnUniversalAnchorRebased();
             }
             else
             {

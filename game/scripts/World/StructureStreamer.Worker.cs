@@ -186,7 +186,7 @@ public sealed partial class StructureStreamer : Node3D
 
                 bool PointInWater(double worldE, double worldN)
                 {
-                    if (Airfield.IsInClearZone(worldE, worldN, 40.0))
+                    if (IsClearOfAirfield(worldE, worldN, 40.0))
                     {
                         return false;
                     }
@@ -271,7 +271,7 @@ public sealed partial class StructureStreamer : Node3D
             RoadsideBlockData? roadsideBlock = request.Kind == Kind.Block
                 ? RoadsideAvenuePlanner.PlanBlock(
                     request.X, request.Y, _blockSize, data,
-                    Precincts, static (e, n) => Airfield.IsInClearZone(e, n, 40.0))
+                    Precincts, (e, n) => IsClearOfAirfield(e, n, 40.0))
                 : null;
             RoadsideExclusionIndex? roadsideCell = request.Kind == Kind.Cell
                 ? RoadsideAvenuePlanner.BuildCellExclusion(request.X, request.Y, _cellSize, data)
@@ -428,7 +428,7 @@ public sealed partial class StructureStreamer : Node3D
 
         foreach (JunctionCapPlan cap in polish.JunctionCaps)
         {
-            if (!Airfield.IsInClearZone(cap.East, cap.North))
+            if (!IsClearOfAirfield(cap.East, cap.North))
             {
                 StructureNetwork.AddJunctionCap(roads, cap, frame, heightMap, roadSurface);
             }
@@ -436,7 +436,7 @@ public sealed partial class StructureStreamer : Node3D
 
         foreach (LevelCrossingPlan crossing in polish.LevelCrossings)
         {
-            if (!Airfield.IsInClearZone(crossing.CenterEast, crossing.CenterNorth))
+            if (!IsClearOfAirfield(crossing.CenterEast, crossing.CenterNorth))
             {
                 StructureNetwork.AddLevelCrossing(roads, crossing, frame, heightMap);
             }

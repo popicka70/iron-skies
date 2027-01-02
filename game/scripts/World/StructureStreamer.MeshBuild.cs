@@ -250,12 +250,12 @@ public sealed partial class StructureStreamer : Node3D
         return true;
     }
 
-    private static bool LineInClearZone(StructureCell.Line line, double originEast,
+    private bool LineInClearZone(StructureCell.Line line, double originEast,
         double originNorth)
     {
         for (int i = 0; i < line.Points.Length; i += 2)
         {
-            if (Airfield.IsInClearZone(originEast + line.Points[i],
+            if (IsClearOfAirfield(originEast + line.Points[i],
                     originNorth + line.Points[i + 1]))
             {
                 return true;
@@ -265,13 +265,13 @@ public sealed partial class StructureStreamer : Node3D
         return false;
     }
 
-    private static bool EmbankmentInClearZone(
+    private bool EmbankmentInClearZone(
         in RailEmbankmentRun run, List<RailEmbankmentNode> nodes)
     {
         for (int i = 0; i < run.NodeCount; i++)
         {
             RailEmbankmentNode n = nodes[run.StartNode + i];
-            if (Airfield.IsInClearZone(n.East, n.North))
+            if (IsClearOfAirfield(n.East, n.North))
             {
                 return true;
             }
@@ -298,7 +298,7 @@ public sealed partial class StructureStreamer : Node3D
             byte recFlags = StructureIdentity.IsChurchTower(canonicalId)
                 ? ResidentRecordRef.FlagChurchTower
                 : (byte)0;
-            bool skipped = Airfield.IsInClearZone(east, north, AirfieldMargin)
+            bool skipped = IsClearOfAirfield(east, north, AirfieldMargin)
                 || Precincts.Contains(east, north) || inWater;
             if (skipped)
             {
@@ -316,7 +316,7 @@ public sealed partial class StructureStreamer : Node3D
                 return;
             }
         }
-        else if (Airfield.IsInClearZone(east, north, AirfieldMargin)
+        else if (IsClearOfAirfield(east, north, AirfieldMargin)
             || Precincts.Contains(east, north) || inWater)
         {
             // Zero-scale instance: keeps buffer layout simple, draws nothing.
@@ -467,7 +467,7 @@ public sealed partial class StructureStreamer : Node3D
             sumN += mesh.Points[i * 2 + 1];
         }
 
-        if (Airfield.IsInClearZone(originEast + sumE / points, originNorth + sumN / points,
+        if (IsClearOfAirfield(originEast + sumE / points, originNorth + sumN / points,
                 AirfieldMargin))
         {
             if (kind == Kind.Cell)
@@ -807,7 +807,7 @@ public sealed partial class StructureStreamer : Node3D
             };
             _buildNodes.Add(job.Key, node);
             AddChild(node);
-            Globe?.Place(node, centreEast, centreNorth);
+            PlaceOnGlobe(node, centreEast, centreNorth);
         }
 
         job.Node = node;
@@ -932,7 +932,7 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
-        GlobeGeodesy.Unit? networkAnchor = Globe?.UnitAt(centreEast, centreNorth);
+        GlobeGeodesy.Unit? networkAnchor = UnitOnGlobe(centreEast, centreNorth);
         if (block)
         {
             job.QuadrantMeshes ??= new List<NetMesh>(12);
