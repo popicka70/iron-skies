@@ -1,4 +1,5 @@
 using System;
+using IronSkies.FlightModel.World;
 
 namespace IronSkies.FlightModel.Combat;
 
@@ -19,6 +20,7 @@ public enum AircraftNationality : byte
     SovietUnion = 4,
     France = 5,
     Japan = 6,
+    Italy = 7,
 }
 
 /// <summary>
@@ -30,6 +32,9 @@ public enum AircraftNationality : byte
 /// </summary>
 public static class AircraftFactionResolver
 {
+    /// <summary>Armistice of Cassibile (8 September 1943) separating Regia Aeronautica Axis service from post-Armistice ICBAF co-belligerent operations.</summary>
+    public static readonly MissionDate ItalianArmisticeDate = new(1943, 9, 8);
+
     /// <summary>Returns the historical era (<see cref="AircraftEra.Ww1"/> or <see cref="AircraftEra.Ww2"/>) for <paramref name="aircraftId"/>.</summary>
     public static AircraftEra ResolveEra(string? aircraftId)
     {
@@ -38,7 +43,7 @@ public static class AircraftFactionResolver
             return AircraftEra.Ww2;
         }
 
-        string id = aircraftId.Trim();
+        ReadOnlySpan<char> id = aircraftId.AsSpan().Trim();
         if (id.Equals("fokker-dr1", StringComparison.OrdinalIgnoreCase)
             || id.Equals("albatros-dva", StringComparison.OrdinalIgnoreCase)
             || id.Equals("nieuport-17", StringComparison.OrdinalIgnoreCase)
@@ -79,7 +84,7 @@ public static class AircraftFactionResolver
             return AircraftNationality.Unknown;
         }
 
-        string id = aircraftId.Trim();
+        ReadOnlySpan<char> id = aircraftId.AsSpan().Trim();
         if (id.Equals("ar234-b2", StringComparison.OrdinalIgnoreCase)
             || id.Equals("albatros-dva", StringComparison.OrdinalIgnoreCase)
             || id.Equals("bf109-f2", StringComparison.OrdinalIgnoreCase)
@@ -158,6 +163,13 @@ public static class AircraftFactionResolver
             return AircraftNationality.Japan;
         }
 
+        if (id.Equals("mc202", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("sm79", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("cr42", StringComparison.OrdinalIgnoreCase))
+        {
+            return AircraftNationality.Italy;
+        }
+
         return AircraftNationality.Unknown;
     }
 
@@ -165,12 +177,41 @@ public static class AircraftFactionResolver
     public static bool IsAxisAircraft(string? aircraftId)
     {
         AircraftNationality nat = ResolveNationality(aircraftId);
-        return nat == AircraftNationality.Germany || nat == AircraftNationality.Japan;
+        return nat == AircraftNationality.Germany
+            || nat == AircraftNationality.Japan
+            || nat == AircraftNationality.Italy;
     }
 
     /// <summary>Resolves the historical <see cref="AaaFaction"/> for <paramref name="aircraftId"/>.</summary>
     public static AaaFaction ResolveAaaFaction(string? aircraftId) =>
         IsAxisAircraft(aircraftId) ? AaaFaction.Axis : AaaFaction.Allied;
+
+    /// <summary>
+    /// Resolves the <see cref="AaaFaction"/> for <paramref name="aircraftId"/> in an explicit
+    /// mission context. Defaults to the aircraft's historical side (<see cref="ResolveAaaFaction"/>),
+    /// and assigns <see cref="AaaFaction.Allied"/> to Italian aircraft when the mission explicitly
+    /// models post-Armistice (<c>&gt;= 1943-09-08</c>) Italian Co-Belligerent Air Force (ICBAF)
+    /// operations while preserving ADR-0073 §5's visual-only livery boundary.
+    /// </summary>
+    public static AaaFaction ResolveAaaFactionForMission(
+        string? aircraftId,
+        MissionDate missionDate,
+        bool coBelligerentItalianAllied = false)
+    {
+        AircraftNationality nat = ResolveNationality(aircraftId);
+        if (coBelligerentItalianAllied
+            && nat == AircraftNationality.Italy
+            && missionDate >= ItalianArmisticeDate)
+        {
+            return AaaFaction.Allied;
+        }
+
+        return nat == AircraftNationality.Germany
+            || nat == AircraftNationality.Japan
+            || nat == AircraftNationality.Italy
+            ? AaaFaction.Axis
+            : AaaFaction.Allied;
+    }
 
     /// <summary>
     /// Returns true when <paramref name="shooterFaction"/> and <paramref name="targetFaction"/> are

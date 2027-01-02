@@ -93,6 +93,7 @@ public static class SinglePlayerAircraftSummaryModel
             (_, AircraftNationality.Germany) => "gallery.nation.luftwaffe",
             (_, AircraftNationality.SovietUnion) => "single.service.ww2_ussr",
             (_, AircraftNationality.Japan) => "single.service.ww2_japan",
+            (_, AircraftNationality.Italy) => "single.service.ww2_italy",
             (_, AircraftNationality.France) => "single.service.ww2_france",
             _ => "gallery.nation.unknown",
         };
@@ -399,8 +400,49 @@ public static class SinglePlayerAircraftSummaryModel
             return "12.7 mm Berezin UBS";
         }
 
-        if (baseName.Contains("Type 99", StringComparison.OrdinalIgnoreCase)) return "20 mm Type 99";
+        if (baseName.Contains("Type 99", StringComparison.OrdinalIgnoreCase))
+        {
+            if (baseName.Contains("Mk 2", StringComparison.OrdinalIgnoreCase)
+                || baseName.Contains("Mk2", StringComparison.OrdinalIgnoreCase)
+                || baseName.Contains("Model 2", StringComparison.OrdinalIgnoreCase)
+                || baseName.Contains("99-2", StringComparison.OrdinalIgnoreCase))
+            {
+                return "20 mm Type 99 Mk 2";
+            }
+
+            return "20 mm Type 99";
+        }
+
         if (baseName.Contains("Type 97", StringComparison.OrdinalIgnoreCase)) return "7.7 mm Type 97";
+        if (baseName.Contains("Type 89", StringComparison.OrdinalIgnoreCase)) return "7.7 mm Type 89";
+        if (baseName.Contains("Type 92", StringComparison.OrdinalIgnoreCase)) return "7.7 mm Type 92";
+        if (baseName.Contains("Ho-103", StringComparison.OrdinalIgnoreCase)
+            || baseName.Contains("Ho 103", StringComparison.OrdinalIgnoreCase))
+        {
+            return "12.7 mm Ho-103";
+        }
+
+        if (baseName.Contains("Type 3", StringComparison.OrdinalIgnoreCase)) return "13.2 mm Type 3";
+        if (baseName.Contains("Ho-203", StringComparison.OrdinalIgnoreCase)
+            || baseName.Contains("Ho 203", StringComparison.OrdinalIgnoreCase))
+        {
+            return "37 mm Ho-203";
+        }
+
+        if (baseName.Contains("Ho-5", StringComparison.OrdinalIgnoreCase)
+            || baseName.Contains("Ho 5", StringComparison.OrdinalIgnoreCase))
+        {
+            return "20 mm Ho-5";
+        }
+
+        if (baseName.Contains("Type 5", StringComparison.OrdinalIgnoreCase)) return "30 mm Type 5";
+        if (baseName.Contains("Breda-SAFAT", StringComparison.OrdinalIgnoreCase)
+            || baseName.Contains("Breda SAFAT", StringComparison.OrdinalIgnoreCase))
+        {
+            return baseName.Contains("12.7", StringComparison.OrdinalIgnoreCase)
+                ? "12.7 mm Breda-SAFAT"
+                : "7.7 mm Breda-SAFAT";
+        }
         if (baseName.Contains("Hispano", StringComparison.OrdinalIgnoreCase))
         {
             if (baseName.Contains("20 mm", StringComparison.OrdinalIgnoreCase)

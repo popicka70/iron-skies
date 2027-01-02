@@ -23,6 +23,7 @@ public sealed partial class Gallery : Node3D
         "RAF (United Kingdom)" => LocalizationService.Tr("gallery.nation.raf"),
         "USAAF (United States)" => LocalizationService.Tr("gallery.nation.usaaf"),
         "Luftwaffe (Germany)" => LocalizationService.Tr("gallery.nation.luftwaffe"),
+        "Regia Aeronautica (Italy)" => LocalizationService.Tr("single.service.ww2_italy"),
         "Allied" => LocalizationService.Tr("gallery.nation.allied"),
         "Unknown" => LocalizationService.Tr("gallery.nation.unknown"),
         _ => nation,

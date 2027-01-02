@@ -163,4 +163,25 @@ public sealed class SinglePlayerAircraftSummaryTests
         Assert.Contains("Unmarked", customLine);
         Assert.Contains("Custom: SK-44", customLine);
     }
+
+    [Fact]
+    public void ItalianServiceKey_And_JapaneseItalianWeaponLabelNormalization()
+    {
+        Assert.Equal(
+            "single.service.ww2_italy",
+            SinglePlayerAircraftSummaryModel.ResolveServiceLocalizationKey(AircraftEra.Ww2, AircraftNationality.Italy));
+
+        Assert.Equal("7.7 mm Type 89", SinglePlayerAircraftSummaryModel.NormalizeWeaponLabel("7.7 mm Type 89 (left wing)"));
+        Assert.Equal("7.7 mm Type 92", SinglePlayerAircraftSummaryModel.NormalizeWeaponLabel("7.7 mm Type 92 (rear flexible)"));
+        Assert.Equal("12.7 mm Ho-103", SinglePlayerAircraftSummaryModel.NormalizeWeaponLabel("12.7 mm Type 1 Ho-103 Left"));
+        Assert.Equal("13.2 mm Type 3", SinglePlayerAircraftSummaryModel.NormalizeWeaponLabel("13.2 mm Type 3 (right wing)"));
+        Assert.Equal("20 mm Type 99", SinglePlayerAircraftSummaryModel.NormalizeWeaponLabel("20 mm Type 99 Model 1 (left wing)"));
+        Assert.Equal("20 mm Type 99 Mk 2", SinglePlayerAircraftSummaryModel.NormalizeWeaponLabel("20 mm Type 99 Model 2 (left wing)"));
+        Assert.Equal("20 mm Type 99 Mk 2", SinglePlayerAircraftSummaryModel.NormalizeWeaponLabel("20 mm Type 99 Mk 2 Right"));
+        Assert.Equal("20 mm Ho-5", SinglePlayerAircraftSummaryModel.NormalizeWeaponLabel("20 mm Ho-5 (right wing)"));
+        Assert.Equal("30 mm Type 5", SinglePlayerAircraftSummaryModel.NormalizeWeaponLabel("30 mm Type 5 (nose)"));
+        Assert.Equal("37 mm Ho-203", SinglePlayerAircraftSummaryModel.NormalizeWeaponLabel("37 mm Ho-203 (nose)"));
+        Assert.Equal("7.7 mm Breda-SAFAT", SinglePlayerAircraftSummaryModel.NormalizeWeaponLabel("7.7 mm Breda-SAFAT (left wing)"));
+        Assert.Equal("12.7 mm Breda-SAFAT", SinglePlayerAircraftSummaryModel.NormalizeWeaponLabel("12.7 mm Breda-SAFAT Right"));
+    }
 }
