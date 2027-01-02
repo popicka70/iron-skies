@@ -758,11 +758,11 @@ public partial class Main : Node3D
 
         var placements = new (uint Id, string Archetype, double OffE, double OffN, double HeadingRad)[]
         {
-            (901u, "freighter", -12.0, 10.0, DeterministicMath.Pi * 0.5),
-            (902u, "coastal-steamer", -168.0, 62.0, DeterministicMath.Pi * 0.5),
-            (903u, "merchant-coaster-hh", 82.0, 58.0, DeterministicMath.Pi * 0.5),
-            (904u, "type-viic-uboat", 92.0, -34.0, DeterministicMath.Pi * 0.46),
-            (905u, "destroyer", -64.0, -56.0, DeterministicMath.Pi * 0.5),
+            (901u, "freighter", 0.0, 0.0, DeterministicMath.Pi * 0.5),
+            (902u, "coastal-steamer", -480.0, 290.0, DeterministicMath.Pi * 0.5),
+            (903u, "merchant-coaster-hh", 460.0, 260.0, DeterministicMath.Pi * 0.5),
+            (904u, "type-viic-uboat", 360.0, -340.0, DeterministicMath.Pi * 0.46),
+            (905u, "destroyer", -360.0, -360.0, DeterministicMath.Pi * 0.5),
         };
 
         foreach (var p in placements)
