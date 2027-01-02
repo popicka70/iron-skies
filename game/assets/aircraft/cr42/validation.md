@@ -31,7 +31,7 @@
 | Fixed spatted gear | `0` clashes / holes / errors | `0` wing holes, `0.0 mm` tyre contact, `13.4°` tail-down stance | `audit_gear.py --aircraft cr42` |
 | Side profile & skin | `0` off-profile / `0` patches | `0 of 48` points off (`285 mm`), `0` patches, fin tip `0.5 mm`, spine slits `0.00 deg²`, normal curl `+0.99` | `check_side_profile`, `check_airframe_skin`, `check_normal_maps`, `check_fin_tip`, `check_spine_slits` |
 | Damage hitboxes | `>= 98%` wing/tail/fin coverage | `100.0%` (`WingInnerR`, `WingOuterR`, `TailplaneR`, `Fin`), 32 break pieces | `build_hit_volumes.py`, `check_damage_data.py` |
-| Open hero 3D cockpit | `0` authored-part defects | `42,888` tris, `0` defects, `0` of `49` cards, `0` of `80` layout, `glazing_fit 2.20 mm`, `bar_ends 0`, `unlined 0.000%` (21/21 views) | `check_cockpit_geometry.py --strict-controls`, `cockpit_smoke_test.sh`, `--cockpit-audit` |
+| Open hero 3D cockpit | `0` authored-part defects | `46,496` tris, `0` defects, `0` of `49` cards, `0` of `80` layout, `glazing_fit 2.20 mm`, `bar_ends 0`, `unlined 0.000%` (21/21 views), `hull 0.000%` forward/side/up/lean-fwd-up (`<= 0.188%` aft) | `check_cockpit_geometry.py --strict-controls`, `cockpit_smoke_test.sh`, `--cockpit-audit` |
 
 ## Cockpit & Operational Notes
 

@@ -828,15 +828,15 @@ def build_tub_and_controls(c: "Cr42ShowcaseCockpit", ext: dict) -> None:
     hull_bvh = ext["hull_bvh"]
 
     # Cockpit strictly inside FuselageCenter [-1.920, -0.920]
-    y_aft, y_fwd = -1.890, -0.950
+    y_aft, y_fwd = -1.906, -0.942
     ys = [y_aft + i * (y_fwd - y_aft) / 30 for i in range(31)]
 
     def tub_half_ring(y: float) -> list[tuple[float, float, float]]:
         sx_rim, sz_rim = cockpit_rim_half_w_and_z(y)
         z_top = min(0.675, sz_rim - 0.008)
         z_levels = [-0.24, -0.10, 0.08, 0.26, 0.44, 0.57, z_top]
-        inset = 0.014 if (y < -1.85 or y > -0.99) else 0.012
-        pts = [_clamp_inside_hull(0.0, y, -0.26, hull_bvh, margin=0.018)]
+        inset = 0.010 if (y < -1.85 or y > -0.99) else 0.009
+        pts = [_clamp_inside_hull(0.0, y, -0.26, hull_bvh, margin=0.016)]
         for zi, z in enumerate(z_levels):
             ox = fuselage_outer_x(y, z, fuse_bvh)
             if zi == len(z_levels) - 1:
@@ -855,111 +855,158 @@ def build_tub_and_controls(c: "Cr42ShowcaseCockpit", ext: dict) -> None:
         rings.append(port + sb)
     c.skin("Fiat Grigio Azzurro cabin shell", rings, "paint", thickness=0.006, smooth=True)
 
-    # Forward A.74 engine firewall (y = -0.954) & aft closure bulkheads (y = -1.886 & -1.808)
-    fw_pts = [_clamp_inside_hull(p[0] * 0.99, -0.954, p[2], hull_bvh, margin=0.008) for p in rings[-1]]
-    c.plate("Forward A.74 firewall", [(p[0], p[2]) for p in fw_pts], -0.954, .012, "frame", .002)
-    aft_pts = [_clamp_inside_hull(p[0] * 0.99, -1.886, p[2], hull_bvh, margin=0.008) for p in rings[0]]
-    c.plate("Rear fuselage bulkhead", [(p[0], p[2]) for p in aft_pts], -1.886, .014, "paint", .002)
-    seat_bk = [_clamp_inside_hull(p[0] * 0.99, -1.808, min(p[2], 0.665), hull_bvh, margin=0.008) for p in rings[3]]
+    # Forward A.74 engine firewall (y = -0.946, crowned up to cowl underside) & aft bulkheads
+    fw_base = [_clamp_inside_hull(p[0] * 0.995, -0.946, p[2], hull_bvh, margin=0.006) for p in rings[-1]]
+    fw_crown = []
+    for k in range(13):
+        u = 1.0 - 2.0 * k / 12.0  # +1 (stbd) -> -1 (port)
+        fx = u * 0.295
+        ht = fuse_bvh.ray_cast(Vector((fx, -0.946, 1.5)), Vector((0.0, 0.0, -1.0)), 2.0)[0]
+        fz = (ht.z - 0.005) if (ht is not None and ht.z > 0.65) else (0.748 - 0.068 * u * u)
+        fw_crown.append(_clamp_inside_hull(fx, -0.946, fz, hull_bvh, margin=0.005))
+    fw_outline = [(p[0], p[2]) for p in fw_base] + [(p[0], p[2]) for p in fw_crown]
+    c.plate("Forward A.74 firewall", fw_outline, -0.946, .012, "frame", .002)
+    aft_pts = [_clamp_inside_hull(p[0] * 0.995, -1.904, p[2], hull_bvh, margin=0.006) for p in rings[0]]
+    c.plate("Rear fuselage bulkhead", [(p[0], p[2]) for p in aft_pts], -1.904, .014, "paint", .002)
+    seat_bk = [_clamp_inside_hull(p[0] * 0.995, -1.808, min(p[2], 0.695), hull_bvh, margin=0.006) for p in rings[3]]
     c.plate("Aft seat bulkhead", [(p[0], p[2]) for p in seat_bk], -1.808, .014, "frame", .002)
 
-    # Curved aft headrest dome closure bulkhead sealing the hollow upper headrest fairing
-    # behind the pilot's seat (y = -1.835, z = 0.60..0.875) strictly inside FuselageCenter!
-    hr_y = -1.835
-    hr_top = fuse_bvh.ray_cast(Vector((0.0, hr_y, 1.5)), Vector((0.0, 0.0, -1.0)), 2.0)[0]
-    hr_z_top = (hr_top.z - 0.012) if (hr_top is not None and hr_top.z > 0.72) else 0.855
-    hr_outline = []
-    for k in range(17):
-        ang = math.pi * k / 16.0  # 0 (stbd) -> pi (port)
-        z = 0.600 + (hr_z_top - 0.600) * math.sin(ang)
-        ox = max(0.02, fuselage_outer_x(hr_y, min(z, hr_z_top - 0.008), fuse_bvh) - 0.012)
-        x = ox * math.cos(ang)
-        p = _clamp_inside_hull(x, hr_y, z, hull_bvh, margin=0.010)
-        hr_outline.append((p[0], p[2]))
-    c.plate("Aft headrest closure bulkhead", hr_outline, hr_y, .016, "paint", .002)
+    # Smooth curved interior headrest fairing liner (`y = -1.808 .. -1.906`):
+    # - Starts flush on Aft seat bulkhead (y = -1.808, z = 0.65) and curves cleanly beneath the
+    #   continuous rear brown leather bolster (y = -1.825) so ZERO lower-aft wedge gap exists;
+    # - Behind y = -1.845, conforms 2.5 mm inside the trimmed central dome (|x| < 0.135 -> zero
+    #   crest sliver at z = 0.890!) while stepping cleanly 8 mm inside the untrimmed exterior camo
+    #   cheeks (|x| >= 0.145 -> zero exterior poke-through on 10-l145/11-r145!).
+    hr_ys = (-1.808, -1.826, -1.842, -1.852, -1.862, -1.873, -1.884, -1.896, -1.908)
+    hr_rings = []
+    n_hr = 33
+    for hy in hr_ys:
+        ox_base = max(0.25, fuselage_outer_x(hy, 0.620, fuse_bvh) - 0.006)
+        row_hr = []
+        row_hr.append(_clamp_inside_hull(-ox_base, hy, 0.590, hull_bvh, margin=0.005))
+        for j in range(n_hr):
+            u = -1.0 + 2.0 * j / (n_hr - 1)
+            x = u * ox_base
+            ax = abs(x)
+            if hy >= -1.830:
+                # Deck tucked cleanly underneath rear leather bolster (joining Aft seat bulkhead)
+                z = 0.696 - 0.050 * (u * u)
+                row_hr.append(_clamp_inside_hull(x, hy, z, hull_bvh, margin=0.006))
+            else:
+                ht = fuse_bvh.ray_cast(Vector((x, hy, 1.5)), Vector((0.0, 0.0, -1.0)), 2.0)[0]
+                # Tight 1.2 mm inset across trimmed central dome (|x| < 0.088 -> zero crest hairline),
+                # stepping cleanly to 9.5 mm inset across untrimmed painted outer cheeks (zero z-fight!).
+                cheek_blend = max(0.0, min(1.0, (ax - 0.082) / 0.022))
+                dome_inset = 0.0012 * (1.0 - cheek_blend) + 0.0095 * cheek_blend
+                if ht is not None and ht.z > 0.64:
+                    z = ht.z - dome_inset
+                else:
+                    z = 0.720 - 0.068 * (u * u)
+                z = max(0.605, z)
+                row_hr.append(_clamp_inside_hull(x, hy, z, hull_bvh, margin=0.0012 if ax < 0.088 else 0.007))
+        row_hr.append(_clamp_inside_hull(+ox_base, hy, 0.590, hull_bvh, margin=0.005))
+        hr_rings.append(row_hr)
+    c.skin("Aft headrest fairing liner", hr_rings, "paint", thickness=0.002, smooth=True)
+    # Close the aft end of the headrest dome at y = -1.908 (strictly inside FuselageCenter > -1.920)
+    hr_cap_pts = [(p[0], p[2]) for p in hr_rings[-1]]
+    c.plate("Aft headrest closure bulkhead", hr_cap_pts, -1.908, .010, "paint", .002)
 
-    # Forward anti-glare cowl deck ending cleanly right at panel top (y = -1.135, 10 mm eyebrow lip)
-    # so ALL 3 rows (14 dials) on Main instrument panel are 100% unobstructed from pilot's eye,
-    # and extending forward to y = -0.925 (strictly below outer cowling skin -> zero exterior bleed!).
-    cowl_ys = [-1.135, -1.105, -1.065, -1.020, -0.975, -0.925]
+    # Forward anti-glare cowl deck:
+    # - Aft eyebrow sits at y = -1.135 (10 mm aft of Main instrument panel, keeping ALL 14 dials clear)
+    # - Ramps smoothly upward forward of y = -1.110 to hug 4.5 mm beneath the trimmed exterior nose
+    #   cowl lip (h_top.z - 0.0045 ~ 0.750 at y = -1.000..-0.938), sealing 100% of the forward slot!
+    cowl_ys = [-1.135, -1.112, -1.080, -1.040, -1.000, -0.968, -0.938]
     cowl_rings = []
-    n_cx = 23
+    n_cx = 25
     for cy in cowl_ys:
-        sx_deck = max(0.22, fuselage_outer_x(cy, 0.64, fuse_bvh) - 0.014)
+        t_ramp = max(0.0, min(1.0, (cy - (-1.135)) / ((-1.000) - (-1.135))))
+        t_smooth = t_ramp * t_ramp * (3.0 - 2.0 * t_ramp)
+        sx_deck = max(0.24, fuselage_outer_x(cy, 0.640, fuse_bvh) - 0.006)
         row = []
-        row.append(_clamp_inside_hull(-sx_deck, cy, 0.635, hull_bvh, margin=0.012))
+        row.append(_clamp_inside_hull(-sx_deck, cy, 0.630, hull_bvh, margin=0.006))
         for j in range(n_cx):
             u = -1.0 + 2.0 * j / (n_cx - 1)
             x = u * sx_deck
             h_top = fuse_bvh.ray_cast(Vector((x, cy, 1.5)), Vector((0.0, 0.0, -1.0)), 2.0)[0]
-            z_arch = 0.722 - 0.048 * (u * u)
-            if h_top is not None and h_top.z > 0.62:
-                z_arch = min(z_arch, h_top.z - 0.018)
-            z_arch = max(0.660, z_arch)
-            row.append(_clamp_inside_hull(x, cy, z_arch, hull_bvh, margin=0.014))
-        row.append(_clamp_inside_hull(+sx_deck, cy, 0.635, hull_bvh, margin=0.012))
+            z_eyebrow = 0.724 - 0.044 * (u * u)
+            z_cowl = (h_top.z - 0.0045) if (h_top is not None and h_top.z > 0.64) else (0.749 - 0.072 * (u * u))
+            z_arch = z_eyebrow * (1.0 - t_smooth) + z_cowl * t_smooth
+            if h_top is not None and h_top.z > 0.64:
+                z_arch = min(z_arch, h_top.z - 0.0045)
+            z_arch = max(0.645, z_arch)
+            row.append(_clamp_inside_hull(x, cy, z_arch, hull_bvh, margin=0.0045))
+        row.append(_clamp_inside_hull(+sx_deck, cy, 0.630, hull_bvh, margin=0.006))
         cowl_rings.append(row)
-    c.skin("Forward cowl glare deck", cowl_rings, "black", thickness=0.006, smooth=True)
+    c.skin("Forward cowl glare deck", cowl_rings, "black", thickness=0.005, smooth=True)
 
     # Hull-clamped internal lateral panel surround cheeks closing gap between panel edge and inner tub
     # (strictly inside fuselage skin — zero exterior protrusion!).
     for side in (-1, 1):
         sfx = "R" if side > 0 else "L"
         ck_rings = []
-        for cy in (-1.132, -1.080, -1.015, -0.954):
+        for cy in (-1.132, -1.080, -1.015, -0.946):
             row_ck = []
-            for z in (0.435, 0.520, 0.610, 0.678):
-                ox = max(0.248, fuselage_outer_x(cy, z, fuse_bvh) - 0.014)
+            for z in (0.435, 0.520, 0.610, 0.688):
+                ox = max(0.248, fuselage_outer_x(cy, z, fuse_bvh) - 0.007)
                 x_in = min(0.240, ox - 0.012)
-                row_ck.append(_clamp_inside_hull(side * x_in, cy, z, hull_bvh, margin=0.012))
-            for z in (0.678, 0.610, 0.520, 0.435):
-                ox = max(0.248, fuselage_outer_x(cy, z, fuse_bvh) - 0.014)
-                row_ck.append(_clamp_inside_hull(side * ox, cy, z, hull_bvh, margin=0.012))
+                row_ck.append(_clamp_inside_hull(side * x_in, cy, z, hull_bvh, margin=0.006))
+            for z in (0.688, 0.610, 0.520, 0.435):
+                ox = max(0.248, fuselage_outer_x(cy, z, fuse_bvh) - 0.007)
+                row_ck.append(_clamp_inside_hull(side * ox, cy, z, hull_bvh, margin=0.006))
             if side < 0:
                 row_ck.reverse()
             ck_rings.append(row_ck)
-        c.skin(f"Forward cheek seal {sfx}", ck_rings, "frame", thickness=0.005, smooth=False)
+        c.skin(f"Forward cheek seal {sfx}", ck_rings, "frame", thickness=0.005, smooth=True)
 
-    # Open-cockpit sill combing aprons sealing tub-to-rim transition around cutout
-    combing_ys = [y_aft + i * (y_fwd - y_aft) / 24 for i in range(25)]
+    # Smooth curved open-cockpit sill combing aprons sealing continuously from inner tub wall
+    # right underneath the padded leather coaming rim out to 3.5 mm beneath the outer hull shoulder
+    # (eliminates BOTH faceted sawtooth triangles AND outer-rim magenta slivers on 01-fwd/02-fwd-down/06-09!).
+    combing_ys = [y_aft + i * (y_fwd - y_aft) / 32 for i in range(33)]
     for side in (-1, 1):
         sfx = "R" if side > 0 else "L"
         comb_rings = []
         for cy in combing_ys:
             sx, sz = cockpit_rim_half_w_and_z(cy)
-            ox = fuselage_outer_x(cy, sz - 0.02, fuse_bvh)
-            x_in = max(0.14, sx - 0.020)
-            x_out = min(ox - 0.014, sx + 0.050)
+            ox = fuselage_outer_x(cy, sz - 0.030, fuse_bvh)
+            x_in = max(0.14, sx - 0.018)
+            x_mid = max(x_in + 0.012, min(ox - 0.012, sx + 0.025))
+            x_out = max(x_mid + 0.010, ox - 0.004)
+            ht_mid = fuse_bvh.ray_cast(Vector((side * x_mid, cy, 1.5)), Vector((0.0, 0.0, -1.0)), 2.0)[0]
+            ht_out = fuse_bvh.ray_cast(Vector((side * x_out, cy, 1.5)), Vector((0.0, 0.0, -1.0)), 2.0)[0]
+            z_in_top = sz - 0.008
+            z_mid_top = (ht_mid.z - 0.004) if (ht_mid is not None and ht_mid.z > 0.58) else (sz - 0.005)
+            z_out_top = (ht_out.z - 0.004) if (ht_out is not None and ht_out.z > 0.55) else (sz - 0.008)
             row_c = [
-                _clamp_inside_hull(side * x_in, cy, sz - 0.045, hull_bvh, margin=0.012),
-                _clamp_inside_hull(side * x_out, cy, sz - 0.030, hull_bvh, margin=0.012),
-                _clamp_inside_hull(side * x_out, cy, sz - 0.008, hull_bvh, margin=0.010),
-                _clamp_inside_hull(side * x_in, cy, sz - 0.006, hull_bvh, margin=0.010),
+                _clamp_inside_hull(side * x_in, cy, sz - 0.056, hull_bvh, margin=0.005),
+                _clamp_inside_hull(side * x_out, cy, sz - 0.048, hull_bvh, margin=0.005),
+                _clamp_inside_hull(side * x_out, cy, z_out_top, hull_bvh, margin=0.004),
+                _clamp_inside_hull(side * x_mid, cy, z_mid_top, hull_bvh, margin=0.004),
+                _clamp_inside_hull(side * x_in, cy, z_in_top, hull_bvh, margin=0.005),
             ]
             if side < 0:
                 row_c.reverse()
             comb_rings.append(row_c)
-        c.skin(f"Cockpit sill combing {sfx}", comb_rings, "frame", thickness=0.005, smooth=False)
+        c.skin(f"Cockpit sill combing {sfx}", comb_rings, "frame", thickness=0.004, smooth=True)
 
-    # Padded Chestnut-Brown Leather Horseshoe Coaming Rim hugging the open cockpit lip
+    # Padded Chestnut-Brown Leather Horseshoe Coaming Rim wrapping continuously around the open
+    # cockpit lip strictly in front of the curved aft headrest fairing (cy >= -1.825 -> unbroken pad!).
     coam_pts = []
-    # Port forward -> aft along cutout -> semicircular rear bolster -> starboard aft -> forward
-    side_ys = [-1.290, -1.340, -1.400, -1.480, -1.560, -1.640, -1.720, -1.780]
+    side_ys = [-1.290, -1.340, -1.400, -1.480, -1.560, -1.640, -1.720, -1.775]
     for cy in side_ys:
         sx, sz = cockpit_rim_half_w_and_z(cy)
-        coam_pts.append(_clamp_inside_hull(-(sx - 0.006), cy, sz - 0.004, hull_bvh, margin=0.008))
+        coam_pts.append(_clamp_inside_hull(-(sx - 0.002), cy, sz + 0.001, hull_bvh, margin=0.005))
     for k in range(1, 24):
         ang = math.pi * k / 24.0
-        cx = -0.220 * math.cos(ang)
-        cy = -1.780 - 0.068 * math.sin(ang)
-        cz = 0.692 + 0.036 * math.sin(ang)
-        coam_pts.append(_clamp_inside_hull(cx, cy, cz, hull_bvh, margin=0.008))
+        cx = -0.224 * math.cos(ang)
+        cy = -1.775 - 0.048 * math.sin(ang)
+        cz = 0.696 + 0.030 * math.sin(ang)
+        coam_pts.append(_clamp_inside_hull(cx, cy, cz, hull_bvh, margin=0.005))
     for cy in reversed(side_ys):
         sx, sz = cockpit_rim_half_w_and_z(cy)
-        coam_pts.append(_clamp_inside_hull(+(sx - 0.006), cy, sz - 0.004, hull_bvh, margin=0.008))
-    c.tube("Padded leather cockpit coaming rim", coam_pts, .016, "leather", 4)
+        coam_pts.append(_clamp_inside_hull(+(sx - 0.002), cy, sz + 0.001, hull_bvh, margin=0.005))
+    c.tube("Padded leather cockpit coaming rim", coam_pts, .018, "leather", 4)
     for ep in (coam_pts[0], coam_pts[-1]):
-        c.knob_sculpted("Coaming end cap", ep[0], ep[1], ep[2], .0155, .0155, .0155, "leather")
+        c.knob_sculpted("Coaming end cap", ep[0], ep[1], ep[2], .0175, .0175, .0175, "leather")
 
     # Authentic Fiat Welded Steel-Tube Warren-Truss Sidewall Framing (anchored onto cabin shell!)
     truss_ys = (-1.80, -1.56, -1.32, -1.04)
@@ -1134,8 +1181,8 @@ def build_panel_and_sight(c: "Cr42ShowcaseCockpit") -> None:
     # to sy = -1.218 above the panel sightline (zero obstruction of the top row of gauges!).
     eye = pilot_eye_blender(CARD_AUDIT_ID)  # (0.000, -1.560, 0.873)
     sy = -1.218
-    c.box("San Giorgio mount bracket", (0.0, -1.095, 0.724), (.068, .085, .022), "frame", .003)
-    c.rod("San Giorgio cantilever arm", (0.0, -1.095, 0.730), (0.0, sy + 0.014, 0.785), .016, "frame", 12)
+    c.box("San Giorgio mount bracket", (0.0, -1.095, 0.734), (.068, .085, .022), "frame", .003)
+    c.rod("San Giorgio cantilever arm", (0.0, -1.095, 0.738), (0.0, sy + 0.014, 0.785), .016, "frame", 12)
     c.box("San Giorgio Tipo B optical body", (0.0, sy + 0.010, 0.804), (.058, .106, .042), "black", .004)
     c.disk("San Giorgio condenser lens collar", (0.0, sy - 0.002, 0.828), .022, .012, "steel", 20, (0, 0, 1))
     c.knob_sculpted("San Giorgio dimmer rheostat", .034, sy + 0.018, 0.804, .009, .011, .011, "brass")
