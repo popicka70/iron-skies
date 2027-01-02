@@ -1,6 +1,6 @@
 # 0212 — Pan-European WW2 Industrial Complexes, Oil Refineries, Air Defences & Start Locations
 
-**Status:** active
+**Status:** implemented
 **Updated:** 2027-01-02
 **Area:** world, landmarks, structures, combat, art, starts, tools, docs
 
@@ -57,7 +57,7 @@ A visual and architectural audit of the existing 9 European `works` landmarks (`
 - **Balanced, authentic WW2 AAA (`ADR-0069`, Spec `0185`):** Major targets receive historically matched Axis/Allied radar-directed heavy flak, searchlights, light flak, and barrage balloons while keeping per-site unit density realistic (5–9 units per major complex ring, paired with `pairedFacilityId` and mission-date windows).
 - **File sizes:** All touched C# and Python tool/test files stay `<= 1,200` lines (`tools/check_file_sizes.py`).
 
-## Pan-European Master Roster (34 Countries, 125 New + 9 Existing = 134 Industrial Complexes)
+## Pan-European Master Roster (34 Countries, 126 New + 9 Existing = 135 Industrial Complexes)
 
 ### Part A — Romania (Priority Focus: All 7 Operation Tidal Wave / Prahova Refineries + 2 National Flagships)
 
@@ -127,11 +127,11 @@ Every European structure-covered country receives 2–12 historically authentic 
 ## Plan
 
 1. [x] Complete design review of existing industrial landmarks and author Spec `0212` with the 34-country pan-European roster.
-2. [ ] Collect and visually verify archival/aerial photo documentation for Ploiești refineries, Reich synthetic fuel plants, and European industrial archetypes in the external reference library (`reference-photos/industrial/`).
-3. [ ] Upgrade `LandmarkKit.Industrial.cs` (+ `LandmarkKit.IndustrialArchetypes.cs` to stay `<= 1,200` lines) and `LandmarkObstacles.cs` with aerial-recognizable procedural layouts for `refinery`, `synthetic_fuel`, `steelworks`, `aircraft_factory`, `shipyard`, `chemical_works`, `colliery`, `power_station`, and `hydro_power`; add proximity culling for strategic facilities in `Main.LivingWorld.cs` and `MultiplayerMain.StrategicTargets.cs`.
-4. [ ] Overhaul `tools/blender/landmarks/refinery.py`, rebuild `astra-romana.glb` and `concordia-vega.glb` to Round-3 photo-grounded fidelity, and author new DEM-fitted consolidated GLBs for the 5 remaining Ploiești/Prahova refineries plus the 8 flagship European refineries/synthetic fuel complexes (15 authored refinery GLBs total).
-5. [ ] Add all 126 pan-European industrial complexes to `theatres/*/landmarks.toml`, update `game/assets/landmarks/precincts.tres`, `docs/art/landmark-references.md`, and `docs/assets-and-licensing.md`, regenerate `game/assets/starts/start_locations_landmarks.json`, rebuild local `landmarks.json` bundles, and pair all complexes with multi-component `strategic_facilities.json` zones and heavy WW2 `aaa_sites.json` defence rings.
-6. [ ] Run Godot `--import`, capture and visually inspect in-engine aerial screenshots of upgraded/new Ploiești refineries, Reich synthetic oil giants, and upgraded procedural archetypes, and run full verification gates (`tools/run_gates.sh`, unit tests, online operations, start-location & structure checks).
+2. [x] Collect and visually verify archival/aerial photo documentation for Ploiești refineries, Reich synthetic fuel plants, and European industrial archetypes in the external reference library (git-ignored `reference-photos/industrial/`, 29 verified complex sets, zero images committed here).
+3. [x] Upgrade `LandmarkKit.Industrial.cs` (+ `LandmarkKit.IndustrialArchetypes.cs` to stay `<= 1,200` lines) and `LandmarkObstacles.Industrial.cs` with aerial-recognizable procedural layouts for `refinery`, `synthetic_fuel`, `steelworks`, `aircraft_factory`, `shipyard`, `chemical_works`, `colliery`, `power_station`, and `hydro_power`; add runtime `works` precinct suppression in `StructureStreamer.Landmarks.cs` and 45 km proximity culling for strategic facilities in `Main.LivingWorld.cs` and `MultiplayerMain.StrategicTargets.cs`.
+4. [x] Overhaul `tools/blender/landmarks/refinery.py`, rebuild `astra-romana.glb` and `concordia-vega.glb` to Round-3.5 photo-grounded fidelity (removing the flat dark outer site apron in favour of DEM-fitted skirted zone pads, 20-sided conical tanks in pale-ochre dykes, horizontal rail tank-car consists, cooling towers, blast collars, and gasometers), and author 13 new DEM-fitted consolidated GLBs for the 5 remaining Ploiești/Prahova refineries plus 8 flagship European synthetic/crude refineries (15 authored refinery GLBs total, `29.9k–79.6k` LOD0 tris, `1` material, `0` textures).
+5. [x] Add all 126 pan-European industrial complexes across 38 `theatres/*/landmarks.toml`, update `game/assets/landmarks/precincts.tres`, `docs/art/landmark-references.md`, and `docs/assets-and-licensing.md`, regenerate `game/assets/starts/start_locations_landmarks.json` (`566` landmark starts across `38` countries), rebuild local `landmarks.json` bundles, verify dry-land seating against `water-*/water/*.water` (moving Danube/river overlaps such as Vienna–Lobau and Bratislava–Apollo onto dry riverbanks), and pair all complexes with multi-component `strategic_facilities.json` zones (`154` total) and heavy WW2 `aaa_sites.json` defence rings (`143` total, incl. 6 Festung Ploiești flak sites).
+6. [x] Run Godot `--import`, capture and visually inspect 16 in-engine aerial screenshots under `docs/media/structures/` covering upgraded/new Ploiești refineries, Reich synthetic oil giants, Danube/Rotterdam refineries, and upgraded procedural archetypes, and run full verification gates (`tools/run_gates.sh --changed origin/main`, unit tests, online operations, start-location & structure checks).
 
 ## Acceptance and verification
 
@@ -157,8 +157,9 @@ Visual acceptance: in-engine aerial screenshots under `docs/media/structures/` v
 
 ## Remaining work
 
-- Steps 2–6 in progress on `feature/0212-european-industrial-complexes`.
+- None for Spec `0212` core deliverables. Dedicated Ploiești / Oil Campaign SP missions, Online Theatre Operations, and radar-triggered chemical smoke-screen generators continue under [Spec 0169](0169-ww2-european-and-romanian-refineries-plan.md).
 
 ## Changelog
 
 - 2027-01-02 — initial spec — Created Spec `0212` with baseline design review of existing industrial landmarks, 34-country pan-European industrial complex roster (126 new + 9 existing), refinery overhaul architecture, and AAA/strategic integration plan.
+- 2027-01-02 — implemented — Shipped all 126 new European industrial complexes across 38 theatre configs (`566` landmark starts, `154` strategic facilities, `143` AAA sites), 9 procedural industrial archetypes + zero-alloc obstacles + runtime `works` precinct suppression + 45 km strategic proximity culling, 15 photo-grounded DEM-fitted colour-only refinery GLBs (`29.9k–79.6k` LOD0 tris, `0` textures), dry-land water-polygon verification across all river/coastal sites (including Vienna–Lobau and Bratislava–Apollo), and 16 visually verified in-engine aerial screenshots in `docs/media/structures/`.
