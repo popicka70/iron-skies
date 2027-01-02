@@ -293,6 +293,16 @@
           "replenishSeconds": 0
         },
         {
+          "aircraftId": "mc202",
+          "allowedLoadouts": [
+            "",
+            "2x50kg",
+            "2x100kg"
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
           "aircraftId": "ju87d",
           "allowedLoadouts": [
             "",
@@ -325,6 +335,16 @@
             "4xsc50",
             "2xwgr21",
             "4xsd50"
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "mc202",
+          "allowedLoadouts": [
+            "",
+            "2x50kg",
+            "2x100kg"
           ],
           "maxStock": -1,
           "replenishSeconds": 0

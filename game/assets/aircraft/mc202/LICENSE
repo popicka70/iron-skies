@@ -1,0 +1,26 @@
+Macchi C.202 Folgore (`mc202`) — Asset Provenance & License Notice
+==================================================================
+
+Exterior Base Mesh Adaptation (CC0 1.0 Public Domain):
+  - Source donor: "Macchi C.202 Folgore — MM 9476" by mgg8 ("airmuseums")
+  - Canonical URL: https://airmuseums.co.uk/hangar/macchi-c-202-folgore
+  - Sketchfab reference: https://sketchfab.com/3d-models/macchi-c202-folgore-mm-9476-3c078c6a7488484b99ed8406a35764db
+  - Raw GLB SHA-256 prefix: 2ed1330ae1f60737
+  - Donor license: CC0 1.0 Universal (Public Domain Dedication)
+  - All bundled donor materials, embedded WebP/PNG textures, UVs, floating 3D
+    fascist fasces wing roundels, port cowl shield, fuselage unit codes/badges,
+    fin Savoy cross/arms, and donor cockpit interior placeholders were
+    unconditionally stripped prior to adaptation into the Iron Skies datum
+    (+20 cm Castoldi port wing extension, 10.58 m span x 8.85 m length).
+
+Iron Skies Original Derivative & Project-Original Artwork (All Rights Reserved — ADR-0015):
+  - All 4K PBR exterior textures (`mc202_paint_albedo.png`, `mc202_camo_normal.png`,
+    `mc202_camo_orm.png`, `mc202_camo_ao.png`), hero 3D cockpit (`mc202_cockpit.glb`,
+    `mc202_cockpit_parts.json`), exterior pilot (`mc202_pilot.glb`, `mc202_pilot_lod1.glb`),
+    Stage 2 data-driven landing gear (`art/aircraft/mc202/gear.toml`, `gear.json`),
+    procedural details, `imposter.png`, and single-asset builder scripts
+    (`tools/blender/build_mc202*.py`) are 100% original Iron Skies artwork governed
+    by `LICENSE-ASSETS.md` (Protected — ADR-0015).
+  - Historical Regia Aeronautica Mediterranean camouflage depicts Nocciola Chiaro 4
+    with airbrushed Verde Oliva Scuro 2 anelli di fumo ("smoke rings") over Grigio
+    Azzurro Chiaro 1 with strictly zero prohibited political symbols.

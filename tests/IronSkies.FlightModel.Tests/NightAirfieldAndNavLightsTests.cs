@@ -26,7 +26,7 @@ public sealed class NightAirfieldAndNavLightsTests
     [Fact]
     public void All26Aircraft_HaveValidNonNanNavAndLandingLightAnchors()
     {
-        Assert.Equal(55, FleetExhaustAndPropModel.All26Aircraft.Length);
+        Assert.Equal(56, FleetExhaustAndPropModel.All26Aircraft.Length);
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (string id in FleetExhaustAndPropModel.All26Aircraft)
@@ -44,12 +44,22 @@ public sealed class NightAirfieldAndNavLightsTests
             AssertFiniteVec3(resolved.TailPosition, $"{id}.Tail");
             AssertFiniteVec3(resolved.LandingLightPosition, $"{id}.Landing");
 
-            // Port is negative X, starboard is positive X, symmetric across centerline.
+            // Port is negative X, starboard is positive X, symmetric across centerline
+            // except Macchi C.202 Folgore (Castoldi's historical +0.20 m port wing extension).
             Assert.True(resolved.PortPosition.X < -3.2f, $"{id} port X={resolved.PortPosition.X}");
             Assert.True(resolved.StarboardPosition.X > 3.2f, $"{id} stbd X={resolved.StarboardPosition.X}");
-            Assert.Equal(-resolved.PortPosition.X, resolved.StarboardPosition.X, precision: 3);
-            Assert.Equal(resolved.PortPosition.Y, resolved.StarboardPosition.Y, precision: 3);
-            Assert.Equal(resolved.PortPosition.Z, resolved.StarboardPosition.Z, precision: 3);
+            if (string.Equals(id, "mc202", StringComparison.Ordinal))
+            {
+                Assert.Equal(0.20f, -resolved.PortPosition.X - resolved.StarboardPosition.X, precision: 2);
+                Assert.InRange(resolved.PortPosition.Y - resolved.StarboardPosition.Y, 0.0f, 0.015f);
+                Assert.InRange(MathF.Abs(resolved.PortPosition.Z - resolved.StarboardPosition.Z), 0.0f, 0.015f);
+            }
+            else
+            {
+                Assert.Equal(-resolved.PortPosition.X, resolved.StarboardPosition.X, precision: 3);
+                Assert.Equal(resolved.PortPosition.Y, resolved.StarboardPosition.Y, precision: 3);
+                Assert.Equal(resolved.PortPosition.Z, resolved.StarboardPosition.Z, precision: 3);
+            }
 
             // Tail white light sits near centerline aft of the CG (short-coupled flying wings sit ~3.0-3.6 m aft).
             Assert.InRange(resolved.TailPosition.X, -0.25f, 0.25f);

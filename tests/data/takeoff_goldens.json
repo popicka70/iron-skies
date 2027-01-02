@@ -276,6 +276,11 @@
       "distance_m": 289.0,
       "tick": 4273,
       "hash": "054005CBFFB492D3"
+    },
+    "mc202": {
+      "distance_m": 700.0,
+      "tick": 5864,
+      "hash": "2511C2DD55A3286B"
     }
   },
   "default": {

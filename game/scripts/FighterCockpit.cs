@@ -11,7 +11,7 @@ internal sealed class FighterCockpit
 {
     private static readonly StringName HorizonPitchParam = "pitch";
     private static readonly StringName HorizonRollParam = "roll";
-    internal enum Fit { Bf109, Bf109K4, Ju87, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Airacobra, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu, VvsFighter, VvsTwin, Ww1Scout, IjnFighter }
+    internal enum Fit { Bf109, Bf109K4, Ju87, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Airacobra, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu, VvsFighter, VvsTwin, Ww1Scout, IjnFighter, ItalianFighter }
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
@@ -249,6 +249,7 @@ internal sealed class FighterCockpit
             "tu2" => (Fit.VvsTwin, "Tupolev Tu-2S"),
             "a6m2" => (Fit.IjnFighter, "Mitsubishi A6M2 Model 21 Zero"),
             "d3a1" => (Fit.IjnFighter, "Aichi D3A1 Model 11 Val"),
+            "mc202" => (Fit.ItalianFighter, "Macchi C.202 Folgore"),
             "he177" => (Fit.Ju88, "Heinkel He 177 A-5 Greif"),
             _ => throw new ArgumentOutOfRangeException(nameof(aircraftId), aircraftId, "No fighter cockpit fit"),
         };
@@ -265,7 +266,7 @@ internal sealed class FighterCockpit
         {
             Fit.Bf109 or Fit.Bf109K4 or Fit.Ju87 or Fit.Komet => [.. CommonMovingNodes, .. Bf109K4MovingNodes],
             Fit.Mustang => [.. CommonMovingNodes, .. MustangMovingNodes],
-            Fit.Airacobra or Fit.Ww1Scout or Fit.IjnFighter => [.. CommonMovingNodes, .. Bf109MovingNodes],
+            Fit.Airacobra or Fit.Ww1Scout or Fit.IjnFighter or Fit.ItalianFighter => [.. CommonMovingNodes, .. Bf109MovingNodes],
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
             Fit.Me262 or Fit.Ar234 => Me262MovingNodes,
@@ -708,6 +709,7 @@ internal sealed class FighterCockpit
                 ? Interpolate(ias * 3.6, SpeedMarks, SpeedAngles)
                 : Interpolate(ias * 3.6, VvsSpeedMarks, VvsSpeedAngles),
             Fit.IjnFighter => Linear(ias * 1.94384449, 0, 350, -144, 144),
+            Fit.ItalianFighter => Linear(ias * 3.6, 0, 800, -144, 144),
             _ => Interpolate(ias * 3.6, SpeedMarks, SpeedAngles),
         });
         const double FeetPerMetre = 3.280839895;
@@ -860,10 +862,10 @@ internal sealed class FighterCockpit
         bool isRocket = sim.Definition.EngineUnits.Length > 0 && sim.Definition.EngineUnits[0].IsRocket;
         SetAngle("NeedleRpm", isRocket
             ? Linear(sim.EngineRpm, 0.0, Math.Max(1.0, sim.Definition.EngineUnits[0].MaxRpm))
-            : Linear(sim.EngineRpm, us || typhoon || _fit is Fit.VvsFighter or Fit.Ww1Scout or Fit.IjnFighter ? 0 : 500, _fit switch
+            : Linear(sim.EngineRpm, us || typhoon || _fit is Fit.VvsFighter or Fit.Ww1Scout or Fit.IjnFighter or Fit.ItalianFighter ? 0 : 500, _fit switch
             {
                 Fit.Ww1Scout => 2000,
-                Fit.Fw190 or Fit.IjnFighter => 3000,
+                Fit.Fw190 or Fit.IjnFighter or Fit.ItalianFighter => 3000,
                 Fit.Fw190D9 => 3500,
                 Fit.Thunderbolt => 4500,
                 Fit.Typhoon => 4000,
@@ -928,6 +930,11 @@ internal sealed class FighterCockpit
             {
                 // Air-cooled radial (ASh-82FN, Sakae 12) reads 0..300 °C CHT; liquid-cooled reads 0..120 °C.
                 SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0.0, sim.Definition.CoolantMaxC > 140.0 ? 300.0 : 120.0));
+            }
+            else if (_fit == Fit.ItalianFighter && _moving.ContainsKey("NeedleCoolant"))
+            {
+                // Regia Aeronautica RA.1000 liquid glycol coolant thermometer: 0..130 °C.
+                SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0.0, 130.0));
             }
             else if (_fit == Fit.Ww1Scout && _moving.ContainsKey("NeedleCoolant"))
             {
@@ -1012,7 +1019,9 @@ internal sealed class FighterCockpit
                     throttle, engineRpm, idleRpm, maxRpm, mixture);
             if (_throttleLever is not null)
             {
-                _throttleLever.RotationDegrees = new Vector3(levers.ThrottlePitchDeg, 0.0f, 0.0f);
+                // Italian Regia Aeronautica fighters (C.202) pull throttle BACK for full power (INDIETRO = MASSIMO).
+                float throttleDeg = _fit == Fit.ItalianFighter ? -levers.ThrottlePitchDeg : levers.ThrottlePitchDeg;
+                _throttleLever.RotationDegrees = new Vector3(throttleDeg, 0.0f, 0.0f);
             }
             if (_propLever is not null)
             {

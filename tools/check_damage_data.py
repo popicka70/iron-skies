@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_FLEET_COUNT = 55
+EXPECTED_FLEET_COUNT = 56
 
 VALID_COOLING_TYPES = frozenset({"liquid", "air", "jet", "rocket"})
 VALID_PROP_GOVERNOR_TYPES = frozenset({
@@ -81,7 +81,7 @@ KNOWN_METHYL_BROMIDE = frozenset({
 })
 KNOWN_SINGLE_ENGINE_NO_EXTINGUISHER = frozenset({
     "a6m2", "albatros-dva", "bf109-f2", "bf109-g6", "bf109-k4", "d3a1", "fokker-dr1", "fw190-a8", "fw190-d9", "hurricane-mk2b",
-    "i16", "il2m3", "ju87d", "la5fn", "la7", "me163-b1a", "nieuport-17", "p39q", "p47b", "p47d-25",
+    "i16", "il2m3", "ju87d", "la5fn", "la7", "mc202", "me163-b1a", "nieuport-17", "p39q", "p47b", "p47d-25",
     "p51d-25", "po2", "sopwith-camel", "sopwith-triplane", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
     "typhoon-1b", "yak1", "yak3", "yak9",
 })
