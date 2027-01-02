@@ -1,0 +1,123 @@
+# Side outline of the Nakajima Ki-43-II Hayabusa ("Oscar", 1942-45, Nakajima Ha-115) in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py (spec 0140 / spec 0198).
+#
+# Sources (independent published engineering dimensions & PD wartime manuals; zero CC BY-SA/NC/ND):
+#   TAIC  Allied Air Intelligence TAIC Report No. 107B — Nakajima Ki-43-II Oscar Mark 2 (1944,
+#         Public Domain): wingspan 10.840 m, length 8.920 m, 3-blade constant-speed propeller
+#         diameter 2.900 m, slender Ha-115 cowling diameter 1.14 m (half-width 0.57 m), tailplane
+#         span 4.28 m (half-span 2.14 m), main wheel track 3.406 m, 580 x 170 mm main tyres, fixed
+#         200 x 72 mm tailwheel.
+#   FM    U.S. War Dept. FM 30-30 / ONI 208-J "Japanese Aircraft Identification" (1942-44, Public Domain):
+#         Ki-43-II "Oscar" orthographic 3-view confirming tight cylindrical radial cowl with ventral
+#         oil-cooler scoop, compact low-drag framed canopy peaking aft of windscreen bow, gently
+#         tapering slender rear fuselage, and distinctive tall forward-set triangular fin & rudder.
+
+tolerance_m = 0.035
+
+top = [
+  [2.10, 0.201, 0.04], [1.80, 0.646, 0.04], [1.35, 0.650], [0.90, 0.657],
+  [0.45, 0.664], [0.15, 0.667], [-0.15, 0.884, 0.045], [-0.50, 0.960],
+  [-0.90, 0.929], [-1.35, 0.754, 0.04],
+  [-1.85, 0.596], [-2.55, 0.550], [-3.35, 0.479], [-4.15, 0.414],
+  [-4.85, 0.368], [-5.35, 1.018, 0.045], [-5.85, 1.497], [-6.25, 1.249, 0.045],
+]
+
+bottom = [
+  [2.10, -0.201, 0.04], [1.80, -0.515, 0.04], [1.35, -0.601], [0.90, -0.785, 0.04],
+  [0.45, -0.590], [0.15, -0.603], [-0.15, -0.615], [-0.50, -0.614],
+  [-0.90, -0.597], [-1.35, -0.572], [-1.85, -0.565], [-2.55, -0.480],
+  [-3.35, -0.403], [-4.15, -0.327], [-4.85, -0.262], [-5.35, -0.214],
+  [-5.85, -0.171], [-6.25, -0.115],
+]
+
+[[edge]]
+name = "spinner nose tip"
+node = ["Spinner"]
+edge = "front"
+z = 0.000
+y = 2.434
+tolerance_m = 0.025
+
+[[edge]]
+name = "windscreen front slope"
+node = ["Canopy"]
+edge = "front"
+z = 0.76
+y = -0.003
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, low"
+node = ["Fin"]
+edge = "front"
+z = 0.60
+y = -5.092
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["Fin"]
+edge = "front"
+z = 1.10
+y = -5.407
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 0.60
+y = -6.451
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 1.10
+y = -6.318
+tolerance_m = 0.04
+
+[[level]]
+name = "canopy hood crown"
+node = ["CanopyHoodGlass"]
+window = [-0.85, -0.32]
+side = "high"
+z = 0.960
+tolerance_m = 0.03
+
+[[level]]
+name = "fin and rudder tip"
+node = ["Fin", "Rudder"]
+window = [-6.40, -5.50]
+side = "high"
+z = 1.497
+tolerance_m = 0.03
+
+[[width]]
+name = "wing half-span"
+node = ["ExteriorStatic"]
+y = -0.10
+x = 5.400
+tolerance_m = 0.03
+
+[[width]]
+name = "cowling half-width"
+node = ["FuselageFront"]
+y = 1.35
+x = 0.571
+tolerance_m = 0.03
+
+[[width]]
+name = "canopy half-width"
+node = ["CanopyHoodGlass"]
+y = -0.55
+x = 0.268
+tolerance_m = 0.03
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorStatic", "ElevatorL", "ElevatorR"]
+y = -5.65
+x = 2.136
+tolerance_m = 0.03

@@ -1,0 +1,54 @@
+aircraft = "ki43"
+
+[main]
+retracts = true
+motion = "inward"
+well = "wing"
+legs_per_side = 1
+wheels_per_side = 1
+wheel_twist_deg = 0.0
+stowed = "flush"
+track_m = 3.41
+tyre_diameter_m = 0.580
+tyre_width_m = 0.170
+actuator = "hydraulic"
+brace = "scissor"
+doors_on_leg = true
+doors_on_airframe = true
+airframe_doors_closed_when_down = false
+
+[third]
+kind = "tail"
+retracts = false
+tyre_diameter_m = 0.200
+tyre_width_m = 0.072
+wheelbase_m = 5.70
+doors = false
+
+[confidence]
+motion = "high"
+wheel_twist_deg = "high"
+stowed = "high"
+track_m = "high"
+tyre_diameter_m = "high"
+tyre_width_m = "high"
+actuator = "high"
+brace = "high"
+doors_on_leg = "high"
+doors_on_airframe = "high"
+airframe_doors_closed_when_down = "high"
+"third.retracts" = "high"
+"third.tyre_diameter_m" = "high"
+"third.tyre_width_m" = "high"
+"third.wheelbase_m" = "high"
+"third.doors" = "high"
+
+[[source]]
+id = "S1"
+title = "Allied Air Intelligence TAIC Report No. 107B — Nakajima Ki-43-II Oscar Mark 2 (1944, Public Domain)"
+url = "https://en.wikipedia.org/wiki/Nakajima_Ki-43_Hayabusa"
+
+[[source]]
+id = "S2"
+title = "U.S. War Dept. FM 30-30 / ONI Recognition Plates — Oscar Ki-43 (Public Domain)"
+url = "https://en.wikipedia.org/wiki/Nakajima_Ki-43_Hayabusa"

@@ -1,0 +1,28 @@
+Nakajima Ki-43-II Hayabusa (`ki43`) — Asset Provenance & License Notice
+=======================================================================
+
+Exterior Base Mesh Adaptation (CC0 1.0 Public Domain):
+  - Source donor: "Nakajima Ki-43-II Hayabusa — 6430" by mgg8 ("airmuseums")
+  - Canonical URL: https://airmuseums.co.uk/hangar/nakajima-ki-43-hayabusa
+  - Sketchfab reference: https://sketchfab.com/3d-models/39680b038f75498d9266ab4016e7e14e
+  - Raw GLB SHA-256 prefix: 3194bb548e45660e
+  - Donor license: CC0 1.0 Universal (Public Domain Dedication)
+  - All bundled donor materials, embedded WebP/PNG textures, UVs, floating 3D
+    Hinomaru discs (2 fuselage + 4 wing), fin tail code ("13"), donor landing
+    gear, and donor cockpit interior placeholders were unconditionally stripped
+    prior to adaptation into the Iron Skies datum (10.84 m span x 8.92 m length,
+    rescaled 2.90 m 3-blade propeller).
+
+Iron Skies Original Derivative & Project-Original Artwork (All Rights Reserved — ADR-0015):
+  - All 4K PBR exterior textures (`ki43_paint_albedo.png`, `ki43_camo_normal.png`,
+    `ki43_camo_orm.png`, `ki43_camo_ao.png`), hero 3D cockpit (`ki43_cockpit.glb`,
+    `ki43_cockpit_parts.json`), exterior pilot (`ki43_pilot.glb`, `ki43_pilot_lod1.glb`),
+    Stage 2 data-driven landing gear (`art/aircraft/ki43/gear.toml`, `gear.json`),
+    procedural details, `imposter.png`, and single-asset builder scripts
+    (`tools/blender/build_ki43*.py`) are 100% original Iron Skies artwork governed
+    by `LICENSE-ASSETS.md` (Protected — ADR-0015).
+  - Historical IJA camouflage depicts factory/operational IJA #1 Dark Green over
+    natural Alclad aluminum undersides with yellow IJA IFF wing leading-edge strips
+    and strictly zero baked markings or prohibited symbols; modular `ija-1942`
+    markings and Sentai presets (`ija-64-sentai-1`, `ija-50-sentai-24`) project
+    live through ADR-0073 `livery.json`.

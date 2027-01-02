@@ -1777,6 +1777,29 @@
       "skipCapable": true,
       "armingVaneMinSeconds": 2.0,
       "source": "Regia Aeronautica 500 kg M (500M) HE bomb: 500.0 kg total, 440 mm body diameter, 2,080 mm overall length, 252.0 kg TNT filler (US War Dept. TM 9-1985-6 Italian and French Explosive Ordnance; frontal area = pi/4*d^2). Damage radius = 3.7*cbrt(252.0) = 23.4 m."
+    },
+    {
+      "id": "tank-200l-ija",
+      "displayName": "IJA 200 L underwing drop tank",
+      "kind": "droptank",
+      "massKg": 20.0,
+      "referenceAreaM2": 0.102,
+      "cdAttached": 0.24,
+      "cdFreeFall": 0.68,
+      "lengthM": 2.05,
+      "diameterM": 0.36,
+      "fuelCapacityKg": 144.0,
+      "warheadType": "fuel-tank",
+      "explosiveType": "hydrocarbon-fuel",
+      "visualLengthM": 2.05,
+      "visualBodyLengthM": 2.05,
+      "visualDiameterM": 0.36,
+      "visualProfile": "tank-teardrop",
+      "visualPaintScheme": "ija-aluminum-tank",
+      "visualLugSpacingM": 0.356,
+      "skipCapable": false,
+      "armingVaneMinSeconds": 0.0,
+      "source": "Imperial Japanese Army Air Service 200 L (53 US gal) underwing aluminum drop tank (Ki-43-II / Ki-44 / Ki-61 / Ki-84): ~144 kg aviation gasoline (200 L x 0.72 kg/L), ~20 kg empty light-alloy shell, ~2.05 m long x 0.36 m diameter (TAIC Report No. 107B Nakajima Ki-43-II; frontal area = pi/4*d^2)."
     }
   ]
 }

@@ -77,6 +77,15 @@
           ],
           "maxStock": -1,
           "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ki43",
+          "allowedLoadouts": [
+            "",
+            "2x200l-tank"
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
         }
       ]
     },
@@ -101,6 +110,17 @@
           "aircraftId": "a6m2",
           "allowedLoadouts": [
             ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ki43",
+          "allowedLoadouts": [
+            "",
+            "2x200l-tank",
+            "2x100kg",
+            "2x250kg"
           ],
           "maxStock": -1,
           "replenishSeconds": 0

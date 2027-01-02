@@ -51,7 +51,7 @@ public sealed class LoadoutLoaderTests
             .Where(d => File.Exists(Path.Combine(d, "aircraft.json")))
             .OrderBy(d => Path.GetFileName(d), StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(58, dirs.Length);
+        Assert.Equal(59, dirs.Length);
 
         int armedCount = 0;
         foreach (string dir in dirs)
@@ -92,7 +92,7 @@ public sealed class LoadoutLoaderTests
             }
         }
 
-        Assert.Equal(49, armedCount);
+        Assert.Equal(50, armedCount);
     }
 
     [Fact]

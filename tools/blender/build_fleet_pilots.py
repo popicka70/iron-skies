@@ -258,6 +258,15 @@ def _fleet_specs() -> dict[str, dict]:
                  oxygen_mask=False, scarf_trail=False, leg_scale=0.90),
     ], open_cockpit=False, diag_dist=2.65)
 
+    # --- WW2 IJA (1) ---
+    add("ki43", [
+        CrewSpec("pilot", _read_eye("ki43"), "ww2_ijn",
+                 scale=0.86, head_offset=(0.0, -0.01, -0.024),
+                 shoulder_scale=0.80, arm_spread=0.76,
+                 head_yaw_deg=9.0, fur_collar=True, oxygen_mask=False,
+                 scarf_trail=False, leg_scale=0.84),
+    ], open_cockpit=False, diag_dist=1.55)
+
     # --- WW2 Luftwaffe Heavy Bomber (1, replacing pilot + observer cylinder stubs) ---
     h_eye = _read_eye("he177")
     add("he177", [

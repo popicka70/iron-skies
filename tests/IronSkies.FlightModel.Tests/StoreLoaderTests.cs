@@ -32,7 +32,7 @@ public sealed class StoreLoaderTests
             "rp3-60", "hvar-5in", "wgr-21", "rs-82", "rs-132",
             "an-m57-250", "an-m66-2000", "uk-mc-250", "sc-1000",
             "tank-75us", "tank-108us", "tank-150us", "tank-45imp", "tank-90imp",
-            "tank-300l-lw", "tank-30imp-slipper", "tank-90imp-slipper",
+            "tank-300l-lw", "tank-30imp-slipper", "tank-90imp-slipper", "tank-200l-ija",
             "ijn-type99-800-ap", "ijn-type80-800-he",
             "ija-50kg", "ija-100kg", "ija-250kg",
             "it-f200-torp", "it-50t", "it-100m", "it-250m", "it-500m",
@@ -100,7 +100,7 @@ public sealed class StoreLoaderTests
         foreach (string id in new[]
         {
             "tank-75us", "tank-108us", "tank-150us", "tank-45imp", "tank-90imp",
-            "tank-300l-lw", "tank-30imp-slipper", "tank-90imp-slipper",
+            "tank-300l-lw", "tank-30imp-slipper", "tank-90imp-slipper", "tank-200l-ija",
         })
         {
             StoreDefinition s = Get(stores, id);
@@ -147,7 +147,12 @@ public sealed class StoreLoaderTests
     public void SovietOrdnance_VisualFieldsAndRocketDeltaV_MatchHistoricalSpecs()
     {
         StoreDefinition[] stores = Load();
-        Assert.Equal(65, stores.Length);
+        Assert.Equal(66, stores.Length);
+        StoreDefinition ijaTank = Get(stores, "tank-200l-ija");
+        Assert.Equal(StoreKind.DropTank, ijaTank.Kind);
+        Assert.Equal(144.0, ijaTank.FuelCapacityKg, 2);
+        Assert.Equal("tank-teardrop", ijaTank.VisualProfile);
+        Assert.Equal("ija-aluminum-tank", ijaTank.VisualPaintScheme);
         foreach (string tid in new[] { "lt-f5b", "uk-mk12-torp", "us-mk13-torp", "vvs-45-36an", "ijn-type91-mod2", "it-f200-torp" })
         {
             StoreDefinition torp = Get(stores, tid);

@@ -123,6 +123,7 @@ case "$aircraft" in
   sopwith-triplane) hero="Sopwith Triplane" ;;
   sopwith-camel) hero="Sopwith F.1 Camel" ;;
   a6m2) hero="Mitsubishi A6M2 Model 21 Zero" ;;
+  ki43) hero="Nakajima Ki-43-II Hayabusa" ;;
   he177) hero="Heinkel He 177 A-5 Greif" ;;
 esac
 if [ -n "$hero" ]; then

@@ -695,6 +695,11 @@ public static class AircraftMaterialFinishModel
                 profile = LuftwaffeSatinFighter with { RoughnessScale = 0.68, ClearcoatStrength = 0.24, FabricControlBlend = 0.42, SkinWavinessStrength = 0.18 };
                 return true;
 
+            // Imperial Japanese Army fighters (IJA dark green over natural Alclad aluminum, fabric control surfaces)
+            case "ki43":
+                profile = LuftwaffeSatinFighter with { RoughnessScale = 0.66, ClearcoatStrength = 0.22, FabricControlBlend = 0.44, SkinWavinessStrength = 0.20 };
+                return true;
+
             // Imperial Japanese Navy land-based medium bombers (D2/D1 dark navy green over J3 grey)
             case "g4m1":
                 profile = LuftwaffeTactical with { RoughnessScale = 0.74, ClearcoatStrength = 0.18, FabricControlBlend = 0.42, ExhaustAndOilStrength = 0.78 };

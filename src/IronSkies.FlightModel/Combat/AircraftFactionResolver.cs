@@ -160,7 +160,8 @@ public static class AircraftFactionResolver
 
         if (id.Equals("a6m2", StringComparison.OrdinalIgnoreCase)
             || id.Equals("d3a1", StringComparison.OrdinalIgnoreCase)
-            || id.Equals("g4m1", StringComparison.OrdinalIgnoreCase))
+            || id.Equals("g4m1", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("ki43", StringComparison.OrdinalIgnoreCase))
         {
             return AircraftNationality.Japan;
         }

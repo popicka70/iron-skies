@@ -1,0 +1,79 @@
+{
+  "loadouts": [
+    {
+      "name": "2x200l-tank",
+      "releaseMode": "pairs",
+      "source": "IJA Nakajima Ki-43-II Hayabusa standard long-range escort fit: 2x 200 L underwing jettisonable aluminum drop tanks (288 kg additional fuel) outboard of main gear legs. TAIC Report No. 107B.",
+      "stations": [
+        {
+          "store": "tank-200l-ija",
+          "count": 1,
+          "position": [0.10, -2.24, 0.61],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "tank-200l-ija",
+          "count": 1,
+          "position": [0.10, 2.24, 0.61],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "2x100kg",
+      "releaseMode": "pairs",
+      "source": "IJA Nakajima Ki-43-II light fighter-bomber fit: 2x IJA Type 94 (100 kg) HE bombs on underwing racks. TAIC Report No. 107B / TM 9-1985-4.",
+      "stations": [
+        {
+          "store": "ija-100kg",
+          "count": 1,
+          "position": [0.10, -2.24, 0.54],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "ija-100kg",
+          "count": 1,
+          "position": [0.10, 2.24, 0.54],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "2x250kg",
+      "releaseMode": "pairs",
+      "source": "IJA Nakajima Ki-43-II heavy strike fit: 2x IJA Type 92 (250 kg) HE bombs on underwing racks. TAIC Report No. 107B / TM 9-1985-4.",
+      "stations": [
+        {
+          "store": "ija-250kg",
+          "count": 1,
+          "position": [0.10, -2.24, 0.58],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "ija-250kg",
+          "count": 1,
+          "position": [0.10, 2.24, 0.58],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    }
+  ]
+}

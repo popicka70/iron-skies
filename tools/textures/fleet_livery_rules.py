@@ -624,6 +624,12 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
             "ijn-tainan-grey-green": ["ijn-1941", "ijn-1943"],
         },
     },
+    # --- Imperial Japanese Army Air Service (1) ---
+    "ki43": {
+        "role": "fighter",
+        "allowedMarkings": ["ija-1942", "none"],
+        "excludedCamos": [],
+    },
     # --- Regia Aeronautica / ANR / ICBAF (2) ---
     "mc202": {
         "role": "fighter",
