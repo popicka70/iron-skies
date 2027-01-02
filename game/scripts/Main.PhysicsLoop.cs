@@ -687,6 +687,7 @@ public partial class Main : Node3D
             {
                 playerControls = ComputePlayerLearnedAiControls(playerControls);
             }
+            EnsureMaritimeStoreTargetAdapter();
             double playerHealthBefore = _sim.Health;
             if (_globeFlight is { } globeFlight)
             {

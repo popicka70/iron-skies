@@ -304,7 +304,7 @@ public partial class Main : Node3D
             return;
         }
 
-        bool hasTargets = (_groundVehicles is { Count: > 0 }) || (_trains is { Count: > 0 }) || HasStrategicGunTargets();
+        bool hasTargets = (_groundVehicles is { Count: > 0 }) || (_trains is { Count: > 0 }) || _vessels.Count > 0 || HasStrategicGunTargets();
         if (!hasTargets)
         {
             _lwPlayerForwardedImpactSeq = _sim.Weapons.ImpactEventTotal;
@@ -440,6 +440,7 @@ public partial class Main : Node3D
             }
         }
 
+        IncludeMaritimeVesselBounds(ref minX, ref maxX, ref minY, ref maxY, ref maxZ, ref any);
         IncludeStrategicFacilityBounds(ref minX, ref maxX, ref minY, ref maxY, ref maxZ, ref any);
         return any;
     }
@@ -613,8 +614,8 @@ public partial class Main : Node3D
             }
         }
 
-        hits += ForwardWeaponSegmentToStrategicFacilities(
-            segStart, segEnd, caliberMm, penetrationMmRha, kineticDamage, incendiary);
+        hits += ForwardWeaponSegmentToMaritimeVessels(segStart, segEnd, caliberMm, penetrationMmRha, kineticDamage, explosiveMassKg, incendiary);
+        hits += ForwardWeaponSegmentToStrategicFacilities(segStart, segEnd, caliberMm, penetrationMmRha, kineticDamage, incendiary);
         return hits;
     }
 

@@ -255,6 +255,11 @@ public sealed class StoreHudState
         "tank-45imp" => "45 imp",
         "tank-90imp" => "90 imp",
         "tank-90imp-slipper" => "90 imp S",
+        "lt-f5b" => "LT F5b",
+        "uk-mk12-torp" => "Mk XII",
+        "us-mk13-torp" => "Mk 13",
+        "vvs-45-36an" => "45-36AN",
+        "ijn-type91-mod2" => "Type 91",
         _ => id,
     };
 }

@@ -1067,7 +1067,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 player.Poses.Add(index, Position(player));
             }
 
-            foreach (ServerPlayer player in _players.Values)
+            foreach ((long peerId, ServerPlayer player) in _players)
             {
                 foreach ((byte victimId, DamageTarget target) in player.Targets)
                 {
@@ -1100,6 +1100,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                     player.PendingPriorityEvent = true;
                 }
 
+                AttachServerMaritimeStoreQuery(player);
                 StoreSystem stores = player.Sim.Stores;
                 int detCount = stores.DetonationCount;
                 if (detCount > 0 || stores.FallingCount != player.PrevFallingCount)
@@ -1107,8 +1108,13 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                     player.PendingPriorityEvent = true;
                     player.PrevFallingCount = stores.FallingCount;
                 }
+                ForwardServerPlayerGunsToMaritimeVessels(peerId, player);
                 for (int d = 0; d < detCount; d++)
-                    BroadcastCosmeticDetonation(player, stores.DetonationAt(d));
+                {
+                    DetonationEvent det = stores.DetonationAt(d);
+                    ApplyServerMaritimeBlast(stores, d, in det, peerId);
+                    BroadcastCosmeticDetonation(player, det);
+                }
                 for (int f = 0; f < stores.ImpactFxCount; f++)
                     BroadcastCosmeticDetonation(player, stores.ImpactFxAt(f));
 

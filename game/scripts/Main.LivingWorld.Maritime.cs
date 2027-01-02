@@ -50,7 +50,9 @@ public partial class Main : Node3D
     private bool _maritimeBubbleInitialized;
 
     private bool IsStagedMaritimeShowcase() =>
-        _lwShowcaseScenario == "maritime-uboat" || _lwShowcaseScenario == "destroyer-v-class";
+        _lwShowcaseScenario == "maritime-uboat"
+        || _lwShowcaseScenario == "destroyer-v-class"
+        || _lwShowcaseScenario == "naval-torpedo-strike";
 
     private Vec3 ResolveLivingWorldPlayerFocusLocal()
     {
@@ -666,7 +668,10 @@ public partial class Main : Node3D
             }
         }
 
-        var vessel = new MaritimeVesselSim((uint)meta.ActorId, meta.Spec, startE, startN, headingRad);
+        var vessel = new MaritimeVesselSim((uint)meta.ActorId, meta.Spec, startE, startN, headingRad)
+        {
+            RuntimeFaction = MapTrafficFactionToVessel(meta.Faction),
+        };
         if (meta.IsDocked)
         {
             var hold = new MaritimeControlInput(Throttle: 0.0, Rudder: 0.0);
@@ -810,42 +815,47 @@ public partial class Main : Node3D
         in Vec3 playerFocusLocal)
     {
         const double alertRSq = SubmarineAircraftAlertRadiusM * SubmarineAircraftAlertRadiusM;
-        // Player and wingmen fly Allied; hostile to Axis submarines.
-        if (subFaction == TrafficFaction.Axis)
+        bool subAxis = subFaction == TrafficFaction.Axis;
+        bool subAllied = subFaction is TrafficFaction.Allies or TrafficFaction.Soviet;
+        if (_sim is not null)
         {
-            double dx = playerFocusLocal.X - subEastM;
-            double dy = playerFocusLocal.Y - subNorthM;
+            bool playerAxis = IronSkies.FlightModel.Combat.AircraftFactionResolver.IsAxisAircraft(_sim.Definition.Id);
+            if ((subAxis && !playerAxis) || (subAllied && playerAxis))
+            {
+                double dx = playerFocusLocal.X - subEastM;
+                double dy = playerFocusLocal.Y - subNorthM;
+                if (dx * dx + dy * dy <= alertRSq)
+                {
+                    return true;
+                }
+            }
+        }
+
+        for (int i = 0; i < _enemies.Count; i++)
+        {
+            if (_enemies[i].Down) continue;
+            bool eAxis = IronSkies.FlightModel.Combat.AircraftFactionResolver.IsAxisAircraft(_enemies[i].Sim.Definition.Id);
+            if ((subAxis && eAxis) || (subAllied && !eAxis)) continue;
+            Vec3 ep = ResolveAircraftPosLocal(_enemies[i].Sim.State.Position);
+            double dx = ep.X - subEastM;
+            double dy = ep.Y - subNorthM;
             if (dx * dx + dy * dy <= alertRSq)
             {
                 return true;
             }
         }
 
-        // Check active enemy/bomber aircraft (Axis) against Allied/Soviet submarines.
-        if (subFaction is TrafficFaction.Allies or TrafficFaction.Soviet)
+        for (int i = 0; i < _bombers.Count; i++)
         {
-            for (int i = 0; i < _enemies.Count; i++)
+            if (_bombers[i].Down) continue;
+            bool bAxis = IronSkies.FlightModel.Combat.AircraftFactionResolver.IsAxisAircraft(_bombers[i].Sim.Definition.Id);
+            if ((subAxis && bAxis) || (subAllied && !bAxis)) continue;
+            Vec3 bp = ResolveAircraftPosLocal(_bombers[i].Sim.State.Position);
+            double dx = bp.X - subEastM;
+            double dy = bp.Y - subNorthM;
+            if (dx * dx + dy * dy <= alertRSq)
             {
-                if (_enemies[i].Down) continue;
-                Vec3 ep = ResolveAircraftPosLocal(_enemies[i].Sim.State.Position);
-                double dx = ep.X - subEastM;
-                double dy = ep.Y - subNorthM;
-                if (dx * dx + dy * dy <= alertRSq)
-                {
-                    return true;
-                }
-            }
-
-            for (int i = 0; i < _bombers.Count; i++)
-            {
-                if (_bombers[i].Down) continue;
-                Vec3 bp = ResolveAircraftPosLocal(_bombers[i].Sim.State.Position);
-                double dx = bp.X - subEastM;
-                double dy = bp.Y - subNorthM;
-                if (dx * dx + dy * dy <= alertRSq)
-                {
-                    return true;
-                }
+                return true;
             }
         }
 

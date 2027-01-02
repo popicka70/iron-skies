@@ -370,6 +370,12 @@ public static class OrdnanceMeshBuilder
             case "tank-slipper":
                 BuildSlipperTank(body, steel, alloy, len, dia);
                 break;
+            case "torpedo-ww2":
+                BuildTorpedo(body, steel, brass, alloy, gun, len, bodyLen, dia, finSpan, lugSpacing, withTailbox: false);
+                break;
+            case "torpedo-ww2-tailbox":
+                BuildTorpedo(body, steel, brass, alloy, gun, len, bodyLen, dia, finSpan, lugSpacing, withTailbox: true);
+                break;
             default:
                 BuildUsBoxFinBomb(body, steel, brass, len, bodyLen, dia, finSpan, lugSpacing, "us-gp-boxfin");
                 break;
@@ -387,6 +393,7 @@ public static class OrdnanceMeshBuilder
 
     private static string InferFallbackProfile(StoreDefinition store) => store.Kind switch
     {
+        StoreKind.Torpedo => store.Id is "us-mk13-torp" or "ijn-type91-mod2" ? "torpedo-ww2-tailbox" : "torpedo-ww2",
         StoreKind.Rocket => store.Id.StartsWith("rp3", StringComparison.Ordinal) ? "rocket-rp3"
             : store.Id.StartsWith("hvar", StringComparison.Ordinal) ? "rocket-hvar"
             : store.Id.StartsWith("wgr", StringComparison.Ordinal) ? "rocket-wgr21"
@@ -914,6 +921,69 @@ public static class OrdnanceMeshBuilder
         steel.AddFinCross(zTail - finLen * 0.58f, finSpan, finLen, 0.007f);
         steel.AddBox(new Vector3(0.0f, r + 0.009f, zNose + bodyLen * 0.35f), new Vector3(0.018f, 0.016f, 0.028f));
         steel.AddBox(new Vector3(0.0f, r + 0.009f, zNose + bodyLen * 0.78f), new Vector3(0.018f, 0.016f, 0.028f));
+    }
+
+    private static void BuildTorpedo(
+        SurfaceBuf body, SurfaceBuf steel, SurfaceBuf brass, SurfaceBuf alloy, SurfaceBuf gun,
+        float len, float bodyLen, float dia, float finSpan, float lugSpacing, bool withTailbox)
+    {
+        float r = dia * 0.5f;
+        float zNose = -len * 0.5f;
+        float zTail = len * 0.5f;
+        float noseLen = MathF.Min(r * 1.15f, len * 0.14f);
+        float zBodyEnd = zNose + MathF.Max(bodyLen, len * 0.68f);
+        float tailLen = MathF.Max(0.45f, zTail - zBodyEnd);
+
+        // Hemispherical warhead nose -> cylindrical air-flask/warhead body -> tapered afterbody cone.
+        Span<Vector2> prof = stackalloc Vector2[12]
+        {
+            new(zNose, r * 0.18f),
+            new(zNose + noseLen * 0.18f, r * 0.58f),
+            new(zNose + noseLen * 0.48f, r * 0.86f),
+            new(zNose + noseLen * 0.80f, r * 0.98f),
+            new(zNose + noseLen, r),
+            new(Mathf.Lerp(zNose + noseLen, zBodyEnd, 0.50f), r),
+            new(zBodyEnd, r),
+            new(zBodyEnd + tailLen * 0.25f, r * 0.84f),
+            new(zBodyEnd + tailLen * 0.55f, r * 0.58f),
+            new(zBodyEnd + tailLen * 0.82f, r * 0.34f),
+            new(zTail - 0.10f, r * 0.22f),
+            new(zTail, r * 0.14f),
+        };
+        body.AddLathe(prof, TankRadialSegs);
+
+        // Contact pistol whisker ring & warhead seam collar.
+        steel.AddBox(new Vector3(0.0f, 0.0f, zNose - 0.025f), new Vector3(r * 0.32f, r * 0.32f, 0.05f));
+        alloy.AddTubeRing(zNose + len * 0.23f, r * 0.99f, 0.012f, 0.045f, TankRadialSegs, doubleSided: false);
+        gun.AddTubeRing(zBodyEnd, r * 0.98f, 0.012f, 0.032f, TankRadialSegs, doubleSided: false);
+
+        // Cruciform tail fins + protective shroud ring (or breakaway wooden tailbox on Mk 13 / Type 91).
+        float finLen = MathF.Max(0.32f, tailLen * 0.55f);
+        float zFin = zTail - finLen * 0.72f;
+        steel.AddFinCross(zFin, finSpan, finLen, 0.012f);
+        if (withTailbox)
+        {
+            steel.AddBoxShroud(zTail - 0.22f, finSpan * 0.96f, 0.44f, 0.016f);
+        }
+        else
+        {
+            steel.AddTubeRing(zFin, finSpan * 0.48f, 0.012f, finLen * 0.36f, 16);
+        }
+
+        // Twin contra-rotating brass propellers at aft tail hub.
+        for (int p = 0; p < 2; p++)
+        {
+            float zProp = zTail - 0.08f + p * 0.075f;
+            float twist = p == 0 ? 0.35f : -0.35f;
+            brass.AddFinCross(zProp, dia * 0.74f, 0.035f, 0.009f, spinAngleRad: twist, diagonal: p == 1);
+        }
+
+        // Overhead lifting band / lug spacing for ventral torpedo crutches.
+        float zLug = zNose + len * 0.44f;
+        if (lugSpacing > 0.01f)
+        {
+            AddDualSuspensionLugs(steel, r, zLug, lugSpacing);
+        }
     }
 
     private static void BuildTeardropTank(SurfaceBuf body, SurfaceBuf alloy, SurfaceBuf steel, float len, float dia)

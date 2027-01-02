@@ -57,6 +57,8 @@ public partial class Main : Node3D
                 HandleVehicleOrTrainHazardEvent(in _lwVehicleHazardScratch[i], isTrain: false);
             }
         }
+
+        DrainMaritimeHazardsAndSyncBurningPlumes();
     }
 
     private void HandleVehicleOrTrainHazardEvent(in VehicleHazardEvent evt, bool isTrain)

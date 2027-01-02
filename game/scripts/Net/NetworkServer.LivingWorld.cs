@@ -628,6 +628,7 @@ public sealed partial class NetworkServer
 
         // Step authoritative AAA with real solar elevation & live weather wind, then replicate
         // dirty Ch 2 states + interest-culled (<= 20 km, <= 2.5 KB/s/peer) Ch 3 Type 58 ballistic events.
+        SyncServerMaritimeCombatMirror(dt, playerCount);
         if (_lwAaa is not null && playerCount > 0)
         {
             double sunElevDeg = ComputeServerAaaSunElevationDeg();
@@ -639,7 +640,7 @@ public sealed partial class NetworkServer
                 _lwCatalogs?.Vehicles,
                 groundVehicles: null,
                 _lwTrains,
-                vessels: null,
+                _serverMaritimeVessels,
                 _lwAaaTargetScratch.AsSpan(0, aaaTargetCount),
                 sunElevDeg,
                 AiCloudSight(),

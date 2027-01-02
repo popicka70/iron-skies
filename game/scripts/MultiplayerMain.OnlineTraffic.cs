@@ -341,6 +341,14 @@ public sealed partial class MultiplayerMain : Node3D
         p.Flags = d.Flags; p.Fire01 = MathF.Max(p.Fire01, d.FireByte / 255.0f);
         p.Dead = (d.Flags & (byte)TrafficActorFlags.Dead) != 0; p.AgeSinceDeltaS = 0.0;
         _mpVesselLastPos[p.ActorId] = new Vec3(p.TargetEastM, p.TargetNorthM, -p.DepthM);
+        if (p.Fire01 >= 0.25f)
+        {
+            UpdateClientShipBurningPlume(p.ActorId, new Vec3(p.TargetEastM, p.TargetNorthM, 1.5), p.Fire01, active: !p.Dead);
+        }
+        else if (p.Dead)
+        {
+            UpdateClientShipBurningPlume(p.ActorId, new Vec3(p.TargetEastM, p.TargetNorthM, 0.0), 0.0, active: false);
+        }
         double dx = p.TargetEastM - p.EastM, dy = p.TargetNorthM - p.NorthM;
         if (dx * dx + dy * dy > 350.0 * 350.0) { p.EastM = p.TargetEastM; p.NorthM = p.TargetNorthM; }
     }
