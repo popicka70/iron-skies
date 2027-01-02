@@ -458,6 +458,30 @@ gzip-compressed, SHA-256 `e003d0223d2c82eba62635b2b4649b95f652d406e539d99099ed75
 uncompressed encoded payload `3b189c5ae6969fb9f34e55509a93e9a9813a651b064195be287a0f2d73ca62da`).
 Rebuild with `python3 tools/build_globe_geoid.py /path/to/us_nga_egm08_25.tif --theatre solomons-1942`.
 
+`game/assets/geodesy/egm2008-global.gz` is derived from the same public-domain
+NGA EGM2008 2.5′ grid (`us_nga_egm08_25.tif`, SHA-256
+`4191d471eefebf24091b56dbc604353cb3b8cf8cc70e448bb9ae56a272bef17a`) covering the
+full periodic planet `[-180°..+180°, -90°..+90°]` (`8,640 × 4,321` point-registered
+grid at `1/24°`, wrapping modulo `360°` across `±180°`). Losslessly encoded as a
+2-byte little-endian `int16` origin seed plus `int8` 2D-cross centimetre residuals
+(all residuals in `[-99, +74]`, bit-identical to `egm2008-europe.gz` and
+`egm2008-solomons.gz` inside their bounds): 9,521,234 bytes gzip-compressed,
+SHA-256 `7498304dd6c419edce42f21e51932a62b31ac0f6e9aeaa096edcacd0cd5bda6c`
+(uncompressed encoded payload:
+`9c340b340f7bd8c4c4eda682ff2b35a85dd7fc663932d5815b04c72f5fda0ea4`).
+Rebuild with `python3 tools/build_globe_geoid.py /path/to/us_nga_egm08_25.tif --global`.
+
+`game/assets/geodesy/etopo1-global-coarse.gz` is derived from the public-domain
+NOAA/NCEI ETOPO1 1′ Ice-Surface Global Relief Model (`ETOPO1_Ice_g_geotiff.tif`,
+SHA-256 `e4c4d8a98aba483012ebafd304942d09e4b880e1e596016573493c1b9536ddb3`)
+subsampled to a periodic `1/6°` (`2,160 × 1,081`, ~18.5 km spacing) coarse
+fallback DEM clamped to `-100 m` seafloor depth and row-wise delta-encoded as
+little-endian `int16` metres: 1,117,825 bytes gzip-compressed, SHA-256
+`be0fb2f7c277ec6bc4ce21448d1ddcdfa6804bf06f75555f1ef443b2873b89ff`
+(uncompressed encoded payload:
+`132540e3952810579e9c8a84af82c356f723965720dafda99e5fd14c8f54aa22`).
+Rebuild with `python3 tools/build_globe_base_dem.py /path/to/ETOPO1_Ice_g_geotiff.tif`.
+
 Point-registered (TIFF pixel centres), 2,403 columns west to east and 1,131 rows
 north to south at 1/24°; first sample at 72°02′30″ N, 50°02′30″ W. This covers
 the Europe theatre bounds plus one node on every side. Each row starts with
