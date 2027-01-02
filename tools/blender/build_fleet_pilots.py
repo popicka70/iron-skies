@@ -242,6 +242,14 @@ def _fleet_specs() -> dict[str, dict]:
                  pose="observer", head_yaw_deg=-12.0, leg_scale=0.90),
     ], open_cockpit=False, diag_dist=2.30)
 
+    # --- WW2 Regia Aeronautica (1) ---
+    add("mc202", [
+        CrewSpec("pilot", _read_eye("mc202"), "ww2_luftwaffe",
+                 scale=0.90, head_offset=(0.0, -0.01, -0.015),
+                 shoulder_scale=0.90, arm_spread=0.84,
+                 head_yaw_deg=8.0, leg_scale=0.88),
+    ], open_cockpit=False, diag_dist=1.55)
+
     return specs
 
 

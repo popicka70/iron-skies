@@ -1,0 +1,60 @@
+# Macchi C.202 Folgore (`mc202`): inward-retracting wide-track main gear (2.90 m track, 650 x 200 mm tyres)
+# and fixed castering tailwheel (290 x 110 mm tyre, Serie III-XI production standard). Spec 0199 / ADR-0065.
+base = "f92b26cc1f983b92bce69e5bedd052f57b255abcdfd6d81034abd7b615eed3cb"
+base_size = 4526881
+close_skin = true
+
+[materials]
+chrome = [0.80, 0.82, 0.84]
+wheel_well = [0.46, 0.50, 0.48]
+wheel_well_rib = [0.54, 0.58, 0.56]
+door_inner = [0.48, 0.52, 0.50]
+
+# Strip buried donor internal wheel-well walls & internal fuselage side strictly inside wing box (above lower wing skin z = -0.450, below upper wing skin z = -0.117).
+[[clean]]
+object = "ExteriorStatic"
+box = [0.08, 1.56, 0.20, 0.94, -0.425, -0.155]
+
+[[clean]]
+object = "FuselageFront"
+box = [0.08, 0.54, 0.20, 0.94, -0.460, -0.155]
+
+[main]
+retracts = true
+pivot = [1.500, 0.520, -0.305]
+wheel = [1.450, 0.620, -1.335]
+stowed = [0.465, 0.570, -0.335]
+axle = [1.0, 0.0, 0.0]
+stowed_axle = [-0.025, 0.048, 0.998]
+window = [0.08, 0.86]
+node = [{ name = "GearOleo", pivot = [1.470, 0.580, -0.920], dir = [0.048, -0.096, 0.994], oleo = 0.20 }]
+tyre = { dia = 0.650, width = 0.200, rim = 0.32, style = "holes:8", tread = "ribs", out = -1, seg = 28 }
+part = [
+  { kind = "tube", a = [1.500, 0.455, -0.305], b = [1.500, 0.585, -0.305], r = 0.032 },
+  { kind = "oleo", low_on = "GearOleo", a = [1.500, 0.520, -0.305], b = [1.460, 0.600, -1.135], r = 0.038, stroke = 0.20, split = 0.66 },
+  { kind = "bar", on = "GearOleo", a = [1.540, 0.600, -1.100], b = [1.555, 0.620, -1.335], width = 0.064, height = 0.016, wide = [0, 1, 0] },
+  { kind = "tube", on = "GearOleo", a = [1.560, 0.620, -1.335], b = [1.450, 0.620, -1.335], r = 0.026 },
+]
+link = [
+  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [1.475, 0.545, -0.845], b = [1.460, 0.570, -1.110], knee = [1.468, 0.505, -0.980], bend = [0, -1, 0], width = 0.048, r = 0.008 },
+  { name = "GearJack", kind = "slide", a = [0.780, 0.515, -0.315], b = [1.490, 0.540, -0.500], r = 0.022 },
+]
+well = [
+  { outline = [[0.080, 0.200], [0.850, 0.200], [0.850, 0.380], [1.575, 0.380], [1.575, 0.720], [0.850, 0.720], [0.850, 0.940], [0.080, 0.940]], depth = 0.255, ribs = 0.0, range = [-0.560, -0.420] },
+]
+door = [
+  { name = "GearLegDoor", on = "GearMain", thickness = 0.005, range = [-0.560, -0.420], outline = [[0.490, 0.200], [0.850, 0.200], [0.850, 0.380], [1.575, 0.380], [1.575, 0.720], [0.850, 0.720], [0.850, 0.940], [0.490, 0.940]] },
+  { name = "GearInnerDoor", thickness = 0.005, range = [-0.560, -0.460], outline = [[0.080, 0.200], [0.490, 0.200], [0.490, 0.940], [0.080, 0.940]], hinge = [[0.080, 0.220, -0.546], [0.080, 0.920, -0.546]], open = 94, keys = [[0, 1], [0.90, 1], [1, 0]] },
+]
+
+[third]
+# Fixed production castering tailwheel (Serie III-XI standard; 290 x 110 mm tyre).
+retracts = false
+pivot = [0.0, -4.640, 0.130]
+wheel = [0.0, -4.695, -0.186]
+tyre = { dia = 0.290, width = 0.110, rim = 0.145, style = "disc", seg = 24 }
+part = [
+  { kind = "tube", a = [0.0, -4.640, 0.155], b = [0.0, -4.665, -0.025], r = 0.024 },
+  { kind = "tube", a = [0.0, -4.660, 0.015], b = [0.0, -4.666, -0.032], r = 0.032 },
+  { kind = "fork", a = [0.0, -4.665, -0.025], b = [0.0, -4.695, -0.186], gap = 0.128, r = 0.011 },
+]

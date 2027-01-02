@@ -1,0 +1,54 @@
+{
+  "loadouts": [
+    {
+      "name": "2x50kg",
+      "releaseMode": "pairs",
+      "source": "Regia Aeronautica Macchi C.202 Folgore fighter-bomber fit (North Africa / Malta / Sicily 1942-43): 2x 50 kg T (50T) HE bombs on underwing racks outboard of the 7.7 mm wing gun bays.",
+      "stations": [
+        {
+          "store": "it-50t",
+          "count": 1,
+          "position": [0.55, -2.05, 0.61],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "it-50t",
+          "count": 1,
+          "position": [0.55, 2.05, 0.61],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "2x100kg",
+      "releaseMode": "pairs",
+      "source": "Regia Aeronautica Macchi C.202 Folgore heavy fighter-bomber fit: 2x 100 kg M (100M) HE bombs on reinforced underwing racks.",
+      "stations": [
+        {
+          "store": "it-100m",
+          "count": 1,
+          "position": [0.55, -2.05, 0.64],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "it-100m",
+          "count": 1,
+          "position": [0.55, 2.05, 0.64],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    }
+  ]
+}

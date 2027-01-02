@@ -277,17 +277,12 @@ def main() -> None:
         albedo,
     )
 
-    # Subtle matte anti-glare strip directly ahead of the armoured windscreen (y = -0.18..+1.35)
-    ag_mask = is_fuse & (y > -0.18) & (y < 1.38) & (z > 0.56) & (ax < 0.24)
-    ag_w = smoothstep(0.24, 0.15, ax) * smoothstep(-0.18, -0.08, y) * smoothstep(1.38, 1.15, y) * ag_mask.astype(np.float32) * 0.78
-    albedo = albedo * (1.0 - ag_w[..., None]) + COL_ANTIGLARE[None, None, :] * ag_w[..., None]
-
-    # Canopy frames painted camouflaged sand-olive
+    # Unbroken Nocciola Chiaro + smoke rings run right up to the armoured windscreen on RA Folgores.
+    # Authentic port-only narrow matte non-slip boarding walkway matching the port fuselage footstep.
     albedo = np.where(is_frame[..., None], COL_CANOPY_FRAME[None, None, :] * (0.94 + 0.10 * n_fine[..., None]), albedo)
 
-    # Wing-root black non-slip walkways (port & starboard inner wing beside cockpit)
-    walk_m = is_wing & (nz > 0.45) & (ax > 0.50) & (ax < 0.88) & (y > -0.82) & (y < 0.45)
-    albedo = np.where(walk_m[..., None], COL_WALKWAY[None, None, :] * (0.92 + 0.14 * n_fine[..., None]), albedo)
+    walk_m = is_wing & (nz > 0.45) & (x < -0.52) & (x > -0.82) & (y > -0.72) & (y < 0.28)
+    albedo = np.where(walk_m[..., None], (COL_WALKWAY * 1.45)[None, None, :] * (0.92 + 0.14 * n_fine[..., None]), albedo)
 
     # RA.1000 / DB 601Aa inline exhaust soot streaks (both flanks trailing aft of stubs at y = +1.45..+2.35, z = -0.15)
     exh_dy = np.clip(2.35 - y, 0.0, 2.6)
@@ -365,18 +360,17 @@ def main() -> None:
     groove = np.clip(-height * 0.34, 0.0, 0.26)
     albedo = albedo * (1.0 - groove[..., None]) * (0.76 + 0.24 * ao_clean[..., None])
 
-    # Desert sand abrasion / leading-edge & wing-root aluminum chipping (subtle)
+    # Desert sand abrasion / leading-edge & port boarding-root aluminum chipping (subtle)
     chip_le = (is_wing & (y > 0.95) & (ax > 0.75) & (n_fine > 0.87) & (n_med > 0.62)).astype(np.float32) * 0.55
-    chip_root = (is_wing & (nz > 0.5) & (ax > 0.50) & (ax < 0.95) & (y > -0.70) & (y < 0.35) & (n_fine > 0.86)).astype(np.float32) * 0.45
+    chip_root = (is_wing & (nz > 0.5) & (x < -0.50) & (x > -0.88) & (y > -0.70) & (y < 0.30) & (n_fine > 0.88)).astype(np.float32) * 0.35
     chip_m = np.maximum(chip_le, chip_root)
     albedo = albedo * (1.0 - chip_m[..., None]) + COL_CHIP_ALU[None, None, :] * chip_m[..., None]
 
     # Roughness & Metallic maps (ORM: R=AO, G=Roughness, B=Metallic)
     # Italian wartime matte-satin desert enamel (~0.56 upper, ~0.52 lower, ~0.68 fabric, ~0.46 spinner)
     rough = np.where(upper_mask > 0.5, 0.56, 0.52).astype(np.float32)
-    rough = np.where(ag_mask, 0.78, rough)
     rough = np.where(is_fabric, 0.68, rough)
-    rough = np.where(walk_m, 0.88, rough)
+    rough = np.where(walk_m, 0.90, rough)
     rough = np.where(is_spinner, 0.42, rough)
     rough = np.where(band_m, 0.50, rough)
     rough = np.clip(rough + (n_med - 0.5) * 0.08 + soot_w * 0.30 - oil_w * 0.16, 0.18, 0.94)
