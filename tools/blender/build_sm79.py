@@ -1009,7 +1009,7 @@ def build_sm79(src_glb: str, fast: bool = False, reuse_bake: bool = False) -> No
 
     # 7. Flight-deck `Canopy` glazing + `WindscreenFrame` & aft *gobbo* glazing + frames
     ws_glass = join_objects(fwd_glass_parts, "Canopy", col_ext)
-    decimate(ws_glass, 0.25)
+    decimate(ws_glass, 0.16)
     # Orient windscreen glass outward from pilot cabin center (0, 1.05, 0.90)
     bm_wg = bmesh.new()
     bm_wg.from_mesh(ws_glass.data)
@@ -1023,7 +1023,7 @@ def build_sm79(src_glb: str, fast: bool = False, reuse_bake: bool = False) -> No
     ensure_box_uvs(ws_glass)
 
     aft_glass = join_objects(aft_glass_parts, "RearCanopyGlass", col_ext)
-    decimate(aft_glass, 0.25)
+    decimate(aft_glass, 0.16)
     bm_ag = bmesh.new()
     bm_ag.from_mesh(aft_glass.data)
     for f in bm_ag.faces:
@@ -1067,7 +1067,7 @@ def build_sm79(src_glb: str, fast: bool = False, reuse_bake: bool = False) -> No
         spin_obj.data.name = f"Spinner{suffix}"
 
         blades_obj = join_objects(blade_list, f"PropellerBlades{suffix}", col_ext)
-        decimate(blades_obj, 0.16)
+        decimate(blades_obj, 0.08)
         weld_and_orient(blades_obj, dist=0.001, check_volume=False)
 
         b_pts = [v.co for v in blades_obj.data.vertices]
@@ -1104,15 +1104,19 @@ def build_sm79(src_glb: str, fast: bool = False, reuse_bake: bool = False) -> No
         shackle_a = box(f"TorpCrutchAft_{side_tag}", (sx, -0.42, -0.688), (0.14, 0.14, 0.045), col_tmp)
         hw_dark.extend([crutch_beam, shackle_f, shackle_a])
 
-    # Trim high-density radial engine & collector-ring hardware cleanly to stay well inside 58k LOD0 budget
+    # Trim high-density unpainted radial engine & collector-ring hardware cleanly to stay well inside 58k LOD0 budget
     if hw_metal:
         hw_metal_joined = join_objects(hw_metal, "HwMetalJoined", col_tmp)
-        decimate(hw_metal_joined, 0.52)
+        decimate(hw_metal_joined, 0.30)
         hw_metal = [hw_metal_joined]
     if hw_exhaust:
         hw_exhaust_joined = join_objects(hw_exhaust, "HwExhaustJoined", col_tmp)
-        decimate(hw_exhaust_joined, 0.58)
+        decimate(hw_exhaust_joined, 0.36)
         hw_exhaust = [hw_exhaust_joined]
+    if hw_dark:
+        hw_dark_joined = join_objects(hw_dark, "HwDarkJoined", col_tmp)
+        decimate(hw_dark_joined, 0.52)
+        hw_dark = [hw_dark_joined]
 
     nav_red = named["nav_1"]
     nav_green = named["nav_-1"]
