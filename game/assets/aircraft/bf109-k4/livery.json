@@ -256,6 +256,7 @@
   "aircraftRole": "fighter",
   "allowedMarkings": [
     "luftwaffe-1944",
+    "anr-1944",
     "czechoslovak-1945",
     "none"
   ]

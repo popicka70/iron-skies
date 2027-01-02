@@ -8,8 +8,8 @@ political emblems):
       Q1 (512..1024, 0..512)   : Lower wing insignia
       Q2 (0..512, 512..1024)   : Fuselage side insignia
       Q3 (512..1024, 512..1024): Fin / rudder national flash (transparent when clean)
-  - game/assets/liveries/markings.json          (20 national marking sets)
-  - game/assets/liveries/immatriculations.json  (28 curated presets + None + Custom)
+  - game/assets/liveries/markings.json          (29 national marking sets incl. none)
+  - game/assets/liveries/immatriculations.json  (50 curated presets + None + Custom)
   - game/assets/liveries/LICENSE
 
 Usage:
@@ -50,8 +50,11 @@ FRENCH_BLUE = (26, 62, 138, 255)
 FRENCH_RED = (182, 36, 36, 255)
 ITALIAN_GREEN = (42, 118, 62, 255)
 ITALIAN_RED = (178, 38, 38, 255)
+ANR_YELLOW = (212, 168, 36, 255)
+RA_SLATE = (42, 44, 46, 255)
 FINNISH_BLUE = (34, 92, 168, 255)
 IJN_RED = (166, 26, 28, 255)
+IJA_RED = (176, 32, 28, 255)
 
 SS = 2
 QUAD = 512
@@ -311,6 +314,97 @@ def draw_italian_rudder() -> Image.Image:
     return _finish_quad(img)
 
 
+def draw_ra_wing_disc(upper: bool = True) -> Image.Image:
+    """Regia Aeronautica (1940-43) clean neutral geometric wing disc (zero prohibited political symbols)."""
+    img, draw, s = _new_quad()
+    c = s * 0.5
+    if upper:
+        # Dark slate-charcoal disc with crisp matte white contrast rim and clean geometric inner ring
+        rings = [
+            (0.455, WHITE),
+            (0.415, RA_SLATE),
+            (0.305, WHITE),
+            (0.280, RA_SLATE),
+        ]
+    else:
+        # Light underside matte white disc with dark slate outer trim and clean geometric inner ring
+        rings = [
+            (0.455, RA_SLATE),
+            (0.425, WHITE),
+            (0.305, RA_SLATE),
+            (0.278, WHITE),
+        ]
+    for rf, col in rings:
+        r = s * rf
+        draw.ellipse([c - r, c - r, c + r, c + r], fill=col)
+    return _finish_quad(img)
+
+
+def draw_ra_savoy_cross_rudder() -> Image.Image:
+    """Regia Aeronautica (1940-43) clean matte white Savoy cross on rudder (zero prohibited symbols)."""
+    img, draw, s = _new_quad()
+    c = s * 0.5
+    arm_half = s * 0.115
+    pad = s * 0.014
+    x0, x1 = s * 0.05, s * 0.95
+    y0, y1 = s * 0.04, s * 0.96
+    edge = (36, 38, 40, 220)
+    # Subtle dark edge outline so the white Savoy cross stays crisp over pale desert tails
+    draw.rectangle([x0 - pad, c - arm_half - pad, x1 + pad, c + arm_half + pad], fill=edge)
+    draw.rectangle([c - arm_half - pad, y0 - pad, c + arm_half + pad, y1 + pad], fill=edge)
+    draw.rectangle([x0, c - arm_half, x1, c + arm_half], fill=WHITE)
+    draw.rectangle([c - arm_half, y0, c + arm_half, y1], fill=WHITE)
+    return _finish_quad(img)
+
+
+def draw_anr_wing_bracket() -> Image.Image:
+    """ANR (1943-45) clean geometric yellow/black two-bar square-bracket flash (zero prohibited symbols)."""
+    img, draw, s = _new_quad()
+    x_l0, x_l1 = s * 0.14, s * 0.37
+    x_r0, x_r1 = s * 0.63, s * 0.86
+    y0, y1 = s * 0.12, s * 0.88
+    bar_t = s * 0.105
+    pad = s * 0.024
+
+    def _draw_bracket(outer_x: float, inner_x: float, extra: float, col: tuple[int, int, int, int]) -> None:
+        # Left bracket opens right (outer_x < inner_x); right bracket opens left (outer_x > inner_x)
+        if outer_x < inner_x:
+            vx0, vx1 = outer_x - extra, outer_x + bar_t + extra
+            hx0, hx1 = outer_x - extra, inner_x + extra
+        else:
+            vx0, vx1 = outer_x - bar_t - extra, outer_x + extra
+            hx0, hx1 = inner_x - extra, outer_x + extra
+        draw.rectangle([vx0, y0 - extra, vx1, y1 + extra], fill=col)
+        draw.rectangle([hx0, y0 - extra, hx1, y0 + bar_t + extra], fill=col)
+        draw.rectangle([hx0, y1 - bar_t - extra, hx1, y1 + extra], fill=col)
+
+    _draw_bracket(x_l0, x_l1, pad, ANR_YELLOW)
+    _draw_bracket(x_r1, x_r0, pad, ANR_YELLOW)
+    _draw_bracket(x_l0, x_l1, 0.0, BLACK)
+    _draw_bracket(x_r1, x_r0, 0.0, BLACK)
+    return _finish_quad(img)
+
+
+def draw_anr_fuselage_flag() -> Image.Image:
+    """ANR (1943-45) clean rectangular green-white-red tricolour fuselage flash with yellow border."""
+    img, draw, s = _new_quad()
+    x0, x1 = int(s * 0.08), int(s * 0.92)
+    y0, y1 = int(s * 0.22), int(s * 0.78)
+    edge = int(s * 0.012)
+    border = int(s * 0.036)
+    draw.rectangle([x0 - edge, y0 - edge, x1 + edge, y1 + edge], fill=BLACK)
+    draw.rectangle([x0, y0, x1, y1], fill=ANR_YELLOW)
+    ix0, ix1 = x0 + border, x1 - border
+    iy0, iy1 = y0 + border, y1 - border
+    w = ix1 - ix0
+    t1 = ix0 + w // 3
+    t2 = ix0 + (2 * w) // 3
+    draw.rectangle([ix0, iy0, t1, iy1], fill=ITALIAN_GREEN)
+    draw.rectangle([t1, iy0, t2, iy1], fill=WHITE)
+    draw.rectangle([t2, iy0, ix1, iy1], fill=ITALIAN_RED)
+    return _finish_quad(img)
+
+
 def draw_finnish_1945_roundel() -> Image.Image:
     """Post-1945 Finnish Air Force clean white-blue-white roundel (zero prohibited symbols)."""
     img, draw, s = _new_quad()
@@ -484,6 +578,21 @@ def draw_ijn_hinomaru(with_white_border: bool = False) -> Image.Image:
     return _finish_quad(img)
 
 
+def draw_ija_hinomaru(with_white_border: bool = False) -> Image.Image:
+    """Imperial Japanese Army Air Service Hinomaru (vermilion-crimson disc, subtle contrast rim on dark camo)."""
+    img, draw, s = _new_quad()
+    c = s * 0.5
+    if with_white_border:
+        r_outer = s * 0.455
+        r_red = s * 0.405
+        draw.ellipse([c - r_outer, c - r_outer, c + r_outer, c + r_outer], fill=WHITE)
+        draw.ellipse([c - r_red, c - r_red, c + r_red, c + r_red], fill=IJA_RED)
+    else:
+        r_red = s * 0.445
+        draw.ellipse([c - r_red, c - r_red, c + r_red, c + r_red], fill=IJA_RED)
+    return _finish_quad(img)
+
+
 def compose_atlas(q0: Image.Image | None, q1: Image.Image | None, q2: Image.Image | None, q3: Image.Image | None) -> Image.Image:
     atlas = Image.new("RGBA", (QUAD * 2, QUAD * 2), (0, 0, 0, 0))
     if q0 is not None:
@@ -535,6 +644,13 @@ def main() -> None:
     cz_roundel = draw_czechoslovak_roundel()
     ijn_41 = draw_ijn_hinomaru(with_white_border=False)
     ijn_43 = draw_ijn_hinomaru(with_white_border=True)
+    ija_bordered = draw_ija_hinomaru(with_white_border=True)
+    ija_plain = draw_ija_hinomaru(with_white_border=False)
+    ra_wing_upper = draw_ra_wing_disc(upper=True)
+    ra_wing_lower = draw_ra_wing_disc(upper=False)
+    ra_rudder = draw_ra_savoy_cross_rudder()
+    anr_wing = draw_anr_wing_bracket()
+    anr_fuse = draw_anr_fuselage_flag()
 
     atlases: dict[str, Image.Image] = {
         "raf-1944": compose_atlas(raf_b, raf_c, raf_c1, raf_fin44),
@@ -553,11 +669,15 @@ def main() -> None:
         "luftwaffe-1941": compose_atlas(lw_early, lw_early, lw_early, None),
         "ijn-1941": compose_atlas(ijn_41, ijn_41, ijn_41, None),
         "ijn-1943": compose_atlas(ijn_43, ijn_41, ijn_43, None),
+        "ija-1942": compose_atlas(ija_bordered, ija_plain, ija_bordered, None),
         "ww1-german-1917": compose_atlas(ww1_iron, ww1_iron, ww1_iron, None),
         "ww1-rfc-1917": compose_atlas(ww1_rfc, ww1_rfc, ww1_rfc, ww1_rfc_rud),
         "ww1-french-1916": compose_atlas(fr_roundel, fr_roundel, fr_roundel, fr_rudder),
         "hungarian-mkhl": compose_atlas(hun_cross, hun_cross, hun_cross, hun_rudder),
         "romanian-arr": compose_atlas(rom_cross, rom_cross, rom_cross, rom_rudder),
+        "ra-1940": compose_atlas(ra_wing_upper, ra_wing_lower, None, ra_rudder),
+        "anr-1944": compose_atlas(anr_wing, anr_wing, anr_fuse, None),
+        "icbaf-1944": compose_atlas(it_roundel, it_roundel, it_roundel, it_rudder),
         "italian-anr": compose_atlas(it_roundel, it_roundel, it_roundel, it_rudder),
         "finnish-1945": compose_atlas(fin_roundel, fin_roundel, fin_roundel, None),
         "swiss-1944": compose_atlas(swiss_sq, swiss_sq, swiss_sq, swiss_rud),
@@ -587,11 +707,15 @@ def main() -> None:
             {"id": "luftwaffe-1941", "displayName": "Luftwaffe (1941-1943 Mid-War)", "nation": "Germany", "era": "1941-1943", "atlas": "luftwaffe-1941.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
             {"id": "ijn-1941", "displayName": "Imperial Japanese Navy (1941-1942 Hinomaru)", "nation": "Japan", "era": "1941-1942", "atlas": "ijn-1941.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
             {"id": "ijn-1943", "displayName": "Imperial Japanese Navy (1943-1945 White-Bordered)", "nation": "Japan", "era": "1943-1945", "atlas": "ijn-1943.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
+            {"id": "ija-1942", "displayName": "Imperial Japanese Army Air Service (IJAAF 1941-1945)", "nation": "Japan", "era": "1941-1945", "atlas": "ija-1942.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
             {"id": "ww1-german-1917", "displayName": "Luftstreitkräfte (WW1 1917 Eisernes Kreuz)", "nation": "German Empire (WW1)", "era": "1914-1918", "atlas": "ww1-german-1917.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
             {"id": "ww1-rfc-1917", "displayName": "RFC / RNAS (WW1 1916-1918 Type A Roundel)", "nation": "United Kingdom (WW1)", "era": "1914-1918", "atlas": "ww1-rfc-1917.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
             {"id": "ww1-french-1916", "displayName": "Aéronautique Militaire (WW1 1916-1918 Cocarde)", "nation": "France (WW1)", "era": "1914-1918", "atlas": "ww1-french-1916.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
             {"id": "hungarian-mkhl", "displayName": "Royal Hungarian Air Force (MKHL)", "nation": "Hungary", "era": "1942-1945", "atlas": "hungarian-mkhl.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
             {"id": "romanian-arr", "displayName": "Royal Romanian Air Force (ARR)", "nation": "Romania", "era": "1941-1944", "atlas": "romanian-arr.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
+            {"id": "ra-1940", "displayName": "Regia Aeronautica (1940-1943)", "nation": "Italy", "era": "1940-1943", "atlas": "ra-1940.png", "wingUpper": True, "wingLower": True, "fuselage": False, "finRudder": True},
+            {"id": "anr-1944", "displayName": "Aeronautica Nazionale Repubblicana (1943-1945)", "nation": "Italy", "era": "1943-1945", "atlas": "anr-1944.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
+            {"id": "icbaf-1944", "displayName": "Italian Co-Belligerent Air Force (1943-1945)", "nation": "Italy", "era": "1943-1945", "atlas": "icbaf-1944.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
             {"id": "italian-anr", "displayName": "Italian Co-Belligerent Air Force (1944)", "nation": "Italy", "era": "1943-1945", "atlas": "italian-anr.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
             {"id": "finnish-1945", "displayName": "Finnish Air Force (1945 Roundel)", "nation": "Finland", "era": "1945", "atlas": "finnish-1945.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": False},
             {"id": "swiss-1944", "displayName": "Swiss Air Force (1944 Neutrality)", "nation": "Switzerland", "era": "1944", "atlas": "swiss-1944.png", "wingUpper": True, "wingLower": True, "fuselage": True, "finRudder": True},
@@ -641,10 +765,19 @@ def main() -> None:
             {"id": "ijn-ai-101", "displayName": "IJN AI-101 — IJN Carrier Akagi (1st Air Fleet)", "era": "1941-42 IJN", "leadingText": "", "trailingText": "", "finSerial": "AI-101", "textColorHex": "#1B1C1E", "outlineColorHex": "#D4D2C8", "outlineWidthPx": 0, "fuselageBandStyle": "solid", "fuselageBandHex": "#A61A1C", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#B8BEC4", "compatibleMarkings": ["ijn-1941", "ijn-1943"], "compatibleRoles": ["fighter"], "compatibleAircraft": ["a6m2"]},
             {"id": "ijn-bii-124", "displayName": "IJN BII-124 — IJN Carrier Hiryu (2nd CarDiv)", "era": "1941-42 IJN", "leadingText": "", "trailingText": "", "finSerial": "BII-124", "textColorHex": "#1B1C1E", "outlineColorHex": "#D4D2C8", "outlineWidthPx": 0, "fuselageBandStyle": "solid", "fuselageBandHex": "#264688", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#B8BEC4", "compatibleMarkings": ["ijn-1941", "ijn-1943"], "compatibleRoles": ["fighter"], "compatibleAircraft": ["a6m2"]},
             {"id": "ijn-v-103", "displayName": "IJN V-103 — Tainan Kokutai (Lae / Rabaul)", "era": "1942-43 IJN", "leadingText": "", "trailingText": "", "finSerial": "V-103", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 1, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#B8BEC4", "compatibleMarkings": ["ijn-1941", "ijn-1943"], "compatibleRoles": ["fighter"], "compatibleAircraft": ["a6m2"]},
-            # --- Other European WW2 ---
+            {"id": "ijn-ai-208", "displayName": "IJN AI-208 — Carrier Akagi Dive-Bomber", "era": "1941-42 IJN", "leadingText": "", "trailingText": "", "finSerial": "AI-208", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 1, "fuselageBandStyle": "solid", "fuselageBandHex": "#A61A1C", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#242628", "compatibleMarkings": ["ijn-1941", "ijn-1943"], "compatibleRoles": ["fighter", "bomber"]},
+            {"id": "ijn-k-310", "displayName": "IJN K-310 — Kanoya / Takao Kokutai", "era": "1941-43 IJN", "leadingText": "", "trailingText": "", "finSerial": "K-310", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 1, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "default", "spinnerHex": "#242628", "compatibleMarkings": ["ijn-1941", "ijn-1943"], "compatibleRoles": ["fighter", "bomber"]},
+            # --- Imperial Japanese Army Air Service ---
+            {"id": "ija-64-sentai-1", "displayName": "IJA 64th Sentai — White 1 (Burma / China)", "era": "1942-44 IJAAF", "leadingText": "", "trailingText": "", "finSerial": "64-1", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "solid", "fuselageBandHex": "#D6D4CA", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#3A3E38", "compatibleMarkings": ["ija-1942"], "compatibleRoles": ["fighter"]},
+            {"id": "ija-50-sentai-24", "displayName": "IJA 50th Sentai — Yellow 24 (Burma)", "era": "1943-44 IJAAF", "leadingText": "", "trailingText": "", "finSerial": "50-24", "textColorHex": "#D6AC28", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "solid", "fuselageBandHex": "#D6AC28", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#4A3C2C", "compatibleMarkings": ["ija-1942"], "compatibleRoles": ["fighter"]},
+            # --- Other European WW2 & Italian Air Forces ---
             {"id": "hungarian-v8", "displayName": "MKHL V.8+24 — 101. Puma Group", "era": "1944", "leadingText": "V.8", "trailingText": "24", "finSerial": "", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "solid", "fuselageBandHex": "#CCA024", "noseAccentStyle": "full-nose", "noseAccentHex": "#CCA024", "spinnerStyle": "solid", "spinnerHex": "#181E1A", "compatibleMarkings": ["hungarian-mkhl"], "compatibleRoles": ["fighter", "heavy-fighter", "bomber"]},
             {"id": "romanian-yellow-4", "displayName": "ARR Yellow 4 — Grupul 7 Vânătoare", "era": "1943-44", "leadingText": "4", "trailingText": "", "finSerial": "", "textColorHex": "#D8AA22", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "solid", "fuselageBandHex": "#D8AA22", "noseAccentStyle": "lower-cowl", "noseAccentHex": "#D8AA22", "spinnerStyle": "default", "spinnerHex": "#181E1A", "compatibleMarkings": ["romanian-arr"], "compatibleRoles": ["fighter", "heavy-fighter", "bomber"]},
             {"id": "finnish-mt452", "displayName": "Ilmavoimat MT-452 — HLeLv 34", "era": "1945", "leadingText": "MT", "trailingText": "452", "finSerial": "452", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#181E1A", "compatibleMarkings": ["finnish-1945"], "compatibleRoles": ["fighter"], "compatibleAircraft": ["bf109-g6"]},
+            {"id": "ra-90-4", "displayName": "RA 90-4 — 90a Squadriglia (4° Stormo)", "era": "1941-43 RA", "leadingText": "90", "trailingText": "4", "finSerial": "", "textColorHex": "#1B1C1E", "outlineColorHex": "#D6D4CA", "outlineWidthPx": 2, "fuselageBandStyle": "solid", "fuselageBandHex": "#D6D4CA", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#D6D4CA", "compatibleMarkings": ["ra-1940"], "compatibleRoles": ["fighter"]},
+            {"id": "ra-278-1", "displayName": "RA 278-1 — 278a Squadriglia Aerosiluranti", "era": "1941-43 RA", "leadingText": "278", "trailingText": "1", "finSerial": "", "textColorHex": "#1B1C1E", "outlineColorHex": "#D6D4CA", "outlineWidthPx": 2, "fuselageBandStyle": "solid", "fuselageBandHex": "#D6D4CA", "noseAccentStyle": "none", "spinnerStyle": "default", "spinnerHex": "#D6D4CA", "compatibleMarkings": ["ra-1940"], "compatibleRoles": ["bomber"]},
+            {"id": "anr-1-12", "displayName": "ANR 1-12 — 1° Gruppo Caccia", "era": "1944-45 ANR", "leadingText": "1", "trailingText": "12", "finSerial": "", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "white-spiral", "spinnerHex": "#181E1A", "compatibleMarkings": ["anr-1944"], "compatibleRoles": ["fighter", "bomber"]},
+            {"id": "icbaf-51-4", "displayName": "ICBAF 51-4 — 51° Stormo Co-Belligerent", "era": "1943-45 ICBAF", "leadingText": "51", "trailingText": "4", "finSerial": "", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "default", "spinnerHex": "#181E1A", "compatibleMarkings": ["icbaf-1944"], "compatibleRoles": ["fighter"]},
             {"id": "italian-51-4", "displayName": "ICAF 51-4 — 51° Stormo Co-Belligerent", "era": "1944", "leadingText": "51", "trailingText": "4", "finSerial": "", "textColorHex": "#D6D4CA", "outlineColorHex": "#18191A", "outlineWidthPx": 2, "fuselageBandStyle": "none", "noseAccentStyle": "none", "spinnerStyle": "default", "spinnerHex": "#181E1A", "compatibleMarkings": ["italian-anr"], "compatibleRoles": ["fighter"], "compatibleAircraft": ["spitfire-mk9", "p39q"]},
             {"id": "swiss-j704", "displayName": "Swiss J-704 — Neutrality Stripes", "era": "1944", "leadingText": "J", "trailingText": "704", "finSerial": "", "textColorHex": "#1B1C1E", "outlineColorHex": "#D4D2C8", "outlineWidthPx": 2, "fuselageBandStyle": "tricolour-swiss", "fuselageBandHex": "#BC1E22", "noseAccentStyle": "none", "spinnerStyle": "solid", "spinnerHex": "#BC1E22", "compatibleMarkings": ["swiss-1944"], "compatibleRoles": ["fighter", "bomber"]},
             # --- WW1 (1916-1918) ---

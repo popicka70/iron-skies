@@ -73,8 +73,10 @@ class LiveryAssetsTests(unittest.TestCase):
         for req in (
             "raf-1944", "raf-1940", "usaaf-1944", "usaaf-1942", "vvs-1943", "vvs-1941",
             "slovak-snp-1944", "slovak-svz-1941", "czechoslovak-1945", "polish-1944",
-            "free-french-1944", "luftwaffe-1944", "ww1-german-1917", "ww1-rfc-1917", "ww1-french-1916",
-            "hungarian-mkhl", "romanian-arr", "italian-anr", "finnish-1945", "swiss-1944", "none",
+            "free-french-1944", "luftwaffe-1944", "ijn-1941", "ijn-1943", "ija-1942",
+            "ww1-german-1917", "ww1-rfc-1917", "ww1-french-1916",
+            "hungarian-mkhl", "romanian-arr", "ra-1940", "anr-1944", "icbaf-1944",
+            "italian-anr", "finnish-1945", "swiss-1944", "none",
         ):
             self.assertIn(req, ids)
 
@@ -115,6 +117,8 @@ class LiveryAssetsTests(unittest.TestCase):
             "raf-po-s-bomber", "usaaf-g4-c", "usaaf-lg-w-bomber", "vvs-white-14",
             "vvs-normandie-6", "lw-yellow-7-ii", "lw-bomber-a1-af",
             "romanian-yellow-4", "finnish-mt452", "italian-51-4",
+            "ija-64-sentai-1", "ija-50-sentai-24", "ijn-ai-208", "ijn-k-310",
+            "ra-90-4", "ra-278-1", "anr-1-12", "icbaf-51-4",
             "ww1-jasta11-425", "ww1-rfc-b6213", "ww1-spa3-2",
             "none", "custom",
         ):

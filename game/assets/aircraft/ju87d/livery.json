@@ -8,6 +8,8 @@
   "allowedMarkings": [
     "luftwaffe-1941",
     "luftwaffe-1944",
+    "ra-1940",
+    "anr-1944",
     "hungarian-mkhl",
     "romanian-arr",
     "slovak-svz-1941",
@@ -307,7 +309,8 @@
       "useOriginalTexture": false,
       "allowedMarkings": [
         "luftwaffe-1941",
-        "luftwaffe-1944"
+        "luftwaffe-1944",
+        "ra-1940"
       ]
     },
     {
@@ -330,7 +333,8 @@
       "useOriginalTexture": false,
       "allowedMarkings": [
         "luftwaffe-1941",
-        "luftwaffe-1944"
+        "luftwaffe-1944",
+        "ra-1940"
       ]
     },
     {
