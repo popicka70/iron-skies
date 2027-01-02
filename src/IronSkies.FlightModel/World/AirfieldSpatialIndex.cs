@@ -66,7 +66,7 @@ public sealed class AirfieldSpatialIndex
                 }
             }
 
-            int gx = CellCoord(a.Longitude, GeodeticCellSizeDeg);
+            int gx = WrapGeoLonCell(CellCoord(a.Longitude, GeodeticCellSizeDeg));
             int gy = CellCoord(a.Latitude, GeodeticCellSizeDeg);
             AddToBucket(geoBuckets, PackCell(gx, gy), i);
         }
@@ -361,7 +361,7 @@ public sealed class AirfieldSpatialIndex
         {
             for (int gx = minGx; gx <= maxGx; gx++)
             {
-                if (!TryGetGeoRange(gx, gy, out int start, out int end))
+                if (!TryGetGeoRange(WrapGeoLonCell(gx), gy, out int start, out int end))
                 {
                     continue;
                 }
@@ -377,6 +377,19 @@ public sealed class AirfieldSpatialIndex
                 }
             }
         }
+    }
+
+    private static int WrapGeoLonCell(int gx)
+    {
+        const int cellsPerWorld = 720; // 360 deg / 0.5 deg
+        const int halfCells = 360;
+        int offset = (gx + halfCells) % cellsPerWorld;
+        if (offset < 0)
+        {
+            offset += cellsPerWorld;
+        }
+
+        return offset - halfCells;
     }
 
     /// <summary>

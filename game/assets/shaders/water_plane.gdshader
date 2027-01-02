@@ -349,7 +349,8 @@ void fragment() {
     vec3 view_dir = normalize(CAMERA_POSITION_WORLD - world_pos);
     float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(dot(n, view_dir), 0.0, 1.0), 5.0);
 
-    float water_depth = 8.0;
+    float water_depth = 20.0;
+    float depth_sample_fade = 1.0 - smoothstep(6500.0, 9000.0, camera_distance);
     if (camera_distance < 9000.0) {
         float depth = texture(depth_texture, SCREEN_UV).r;
         vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, depth);
@@ -365,7 +366,7 @@ void fragment() {
     vec3 deep_warm = mix(vec3(0.021, 0.064, 0.084), vec3(0.009, 0.048, 0.128), eff_tropical_sea);
     vec3 body = mix(deep_cool, deep_warm, body_mottle);
     float shallow_range = mix(9.0, 16.5, eff_tropical_sea);
-    float shallow = 1.0 - smoothstep(0.3, shallow_range, water_depth);
+    float shallow = (1.0 - smoothstep(0.3, shallow_range, water_depth)) * depth_sample_fade;
     vec3 shallow_col = vec3(0.055, 0.115, 0.105);
     if (eff_tropical_sea > 0.001) {
         float reef_patch = sea_noise(p_sea * 0.0055) * 0.60 + sea_noise(p_sea * 0.019 + vec2(4.3, 7.1)) * 0.40;

@@ -74,7 +74,9 @@ public sealed partial class AirfieldStreamer : Node3D
         _airfieldSurface = airfieldSurface;
         _selector = new AirfieldPlacementSelector(
             airfields,
-            spatialIndex: airfieldSurface?.SpatialIndex ?? Airfield.RegisteredSpatialIndex);
+            spatialIndex: globe?.Mode == GlobeCoordinateMode.UniversalTangent
+                ? new AirfieldSpatialIndex(airfields)
+                : (airfieldSurface?.SpatialIndex ?? Airfield.RegisteredSpatialIndex));
         _orthoPack = AirfieldOrthoPack.TryLoadDefault();
         SetProcess(false);
     }
@@ -123,7 +125,16 @@ public sealed partial class AirfieldStreamer : Node3D
     public void SetFocus(double focusEast, double focusNorth, bool immediate = false,
         double immediateRadius = double.PositiveInfinity)
     {
-        if (_globe is not null)
+        if (_globe is { Mode: GlobeCoordinateMode.UniversalTangent } uGlobe)
+        {
+            if (!uGlobe.Anchor.TryUnprojectSurface(focusEast, focusNorth, out Vec3 ecef))
+            {
+                return;
+            }
+
+            _selector.UpdateEcef(ecef.X, ecef.Y, ecef.Z, _toActivate, _toDeactivate, force: immediate);
+        }
+        else if (_globe is not null)
         {
             GlobeGeodesy.Geodetic p = GlobeGeodesy.Unproject(
                 _origin.Easting + focusEast, _origin.Northing + focusNorth, 0.0);
@@ -166,6 +177,18 @@ public sealed partial class AirfieldStreamer : Node3D
             }
 
             AirfieldPlacementSpec spec = _airfields[idx];
+            if (_globe is { Mode: GlobeCoordinateMode.UniversalTangent } universalGlobe)
+            {
+                if (!AirfieldCatalog.TryProjectOntoUniversalAnchor(
+                        in spec,
+                        universalGlobe.Anchor,
+                        Airfield.RegisteredCatalog.FindById(spec.Id),
+                        out spec))
+                {
+                    continue;
+                }
+            }
+
             double de = spec.CenterEast - focusEast;
             double dn = spec.CenterNorth - focusNorth;
             bool buildSync = immediate && (de * de + dn * dn <= immRadiusSq);
@@ -181,7 +204,10 @@ public sealed partial class AirfieldStreamer : Node3D
                 CancelBuild(idx);
             }
 
-            _airfieldSurface?.WarmAirfield(idx);
+            if (_globe?.Mode != GlobeCoordinateMode.UniversalTangent)
+            {
+                _airfieldSurface?.WarmAirfield(idx);
+            }
             AirfieldSurfaceProfile profile = ResolveProfile(in spec);
             var airfield = new Airfield
             {
@@ -278,6 +304,28 @@ public sealed partial class AirfieldStreamer : Node3D
             && Stopwatch.GetElapsedTime(start).TotalMilliseconds < slice);
 
         StreamBudget.Consume(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+    }
+
+    /// <summary>
+    /// Clears streamed airfield nodes and selector state after a universal globe super-anchor
+    /// recenter so nearby strips rebuild cleanly in the new local tangent frame.
+    /// </summary>
+    internal void OnUniversalAnchorRebased()
+    {
+        for (int i = 0; i < _building.Count; i++)
+        {
+            _building[i].Node.Free();
+        }
+
+        _building.Clear();
+        foreach (Airfield node in _active.Values)
+        {
+            node.QueueFree();
+        }
+
+        _active.Clear();
+        _selector.Reset();
+        SetProcess(false);
     }
 
     public override void _ExitTree()
