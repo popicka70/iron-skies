@@ -69,6 +69,7 @@ public sealed partial class AircraftVisual : Node3D
         "a6m2" => 1.450f,
         "d3a1" => 1.550f,
         "g4m1" => 1.700f,
+        "cr42" => 1.450f,
         "mc202" => 1.525f,
         "sm79" => 1.600f,
         _ => 1.65f,

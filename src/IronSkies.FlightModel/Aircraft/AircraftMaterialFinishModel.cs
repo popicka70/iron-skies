@@ -701,6 +701,9 @@ public static class AircraftMaterialFinishModel
                 return true;
 
             // Regia Aeronautica fighters & bombers (matte-satin Mediterranean enamel over metal/plywood/fabric)
+            case "cr42":
+                profile = LuftwaffeTactical with { RoughnessScale = 0.82, ClearcoatStrength = 0.12, FabricControlBlend = 0.68, SkinWavinessStrength = 0.14, ExhaustAndOilStrength = 0.72 };
+                return true;
             case "mc202":
                 profile = LuftwaffeSatinFighter with { RoughnessScale = 0.76, ClearcoatStrength = 0.16, FabricControlBlend = 0.40, SkinWavinessStrength = 0.22 };
                 return true;

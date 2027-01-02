@@ -260,6 +260,7 @@ internal sealed class FighterCockpit
             "a6m2" => (Fit.IjnFighter, "Mitsubishi A6M2 Model 21 Zero"),
             "d3a1" => (Fit.IjnFighter, "Aichi D3A1 Model 11 Val"),
             "g4m1" => (Fit.IjnTwin, "Mitsubishi G4M1 Model 11 Betty"),
+            "cr42" => (Fit.ItalianFighter, "Fiat CR.42 Falco"),
             "mc202" => (Fit.ItalianFighter, "Macchi C.202 Folgore"),
             "sm79" => (Fit.ItalianTrimotor, "Savoia-Marchetti SM.79 Sparviero"),
             "he177" => (Fit.Ju88, "Heinkel He 177 A-5 Greif"),
@@ -326,7 +327,7 @@ internal sealed class FighterCockpit
 
         MeshInstance3D? Mesh(string name) => root.FindChild(name, true, false) as MeshInstance3D;
         var rearArmour = Mesh("RearArmourPane");
-        bool fixedGear = fit is Fit.TanteJu or Fit.Ju87 or Fit.Ww1Scout || aircraftId is "po2" or "d3a1";
+        bool fixedGear = fit is Fit.TanteJu or Fit.Ju87 or Fit.Ww1Scout || aircraftId is "po2" or "d3a1" or "cr42";
         var gearUpMesh = Mesh("GearUp");
         var gearDownLeft = Mesh("GearDownLeft");
         var gearDownRight = Mesh("GearDownRight");
@@ -952,8 +953,8 @@ internal sealed class FighterCockpit
             }
             else if (_fit == Fit.ItalianFighter && _moving.ContainsKey("NeedleCoolant"))
             {
-                // Regia Aeronautica RA.1000 liquid glycol coolant thermometer: 0..130 °C.
-                SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0.0, 130.0));
+                // Air-cooled radial (Fiat A.74) reads 0..300 °C CHT; liquid glycol (RA.1000) reads 0..130 °C.
+                SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0.0, sim.Definition.CoolantMaxC > 140.0 ? 300.0 : 130.0));
             }
             else if (_fit == Fit.Ww1Scout && _moving.ContainsKey("NeedleCoolant"))
             {

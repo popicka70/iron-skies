@@ -1,0 +1,153 @@
+{
+ "version": 1,
+ "source": "art/aircraft/cr42/gear.toml",
+ "legs": [
+  {
+   "id": "mainR",
+   "movers": [
+    {
+     "node": "GearMainR",
+     "parent": -1,
+     "pivot": [
+      0.95,
+      -1.04,
+      -0.571
+     ]
+    },
+    {
+     "node": "GearOleoR",
+     "parent": 0,
+     "pivot": [
+      0.95,
+      -1.16,
+      -0.571
+     ],
+     "oleo": {
+      "dir": [
+       0.0,
+       1.0,
+       -0.0
+      ],
+      "max": 0.14
+     }
+    },
+    {
+     "node": "GearWheelR",
+     "parent": 1,
+     "pivot": [
+      0.95,
+      -1.502,
+      -0.571
+     ]
+    }
+   ],
+   "wheel": {
+    "node": "GearWheelR",
+    "axis": [
+     1.0,
+     0.0,
+     -0.0
+    ],
+    "radius": 0.309
+   }
+  },
+  {
+   "id": "mainL",
+   "movers": [
+    {
+     "node": "GearMainL",
+     "parent": -1,
+     "pivot": [
+      -0.95,
+      -1.04,
+      -0.571
+     ]
+    },
+    {
+     "node": "GearOleoL",
+     "parent": 0,
+     "pivot": [
+      -0.95,
+      -1.16,
+      -0.571
+     ],
+     "oleo": {
+      "dir": [
+       -0.0,
+       1.0,
+       -0.0
+      ],
+      "max": 0.14
+     }
+    },
+    {
+     "node": "GearWheelL",
+     "parent": 1,
+     "pivot": [
+      -0.95,
+      -1.502,
+      -0.571
+     ]
+    }
+   ],
+   "wheel": {
+    "node": "GearWheelL",
+    "axis": [
+     1.0,
+     -0.0,
+     0.0
+    ],
+    "radius": 0.309
+   }
+  },
+  {
+   "id": "third",
+   "movers": [
+    {
+     "node": "GearTail",
+     "parent": -1,
+     "pivot": [
+      0.0,
+      -0.145,
+      5.544
+     ]
+    },
+    {
+     "node": "GearTailOleo",
+     "parent": 0,
+     "pivot": [
+      0.0,
+      -0.17,
+      5.544
+     ],
+     "oleo": {
+      "dir": [
+       0.0,
+       1.0,
+       -0.0
+      ],
+      "max": 0.04
+     }
+    },
+    {
+     "node": "GearWheelTail",
+     "parent": 1,
+     "pivot": [
+      0.0,
+      -0.255,
+      5.544
+     ]
+    }
+   ],
+   "wheel": {
+    "node": "GearWheelTail",
+    "axis": [
+     1.0,
+     0.0,
+     -0.0
+    ],
+    "radius": 0.1
+   }
+  }
+ ]
+}

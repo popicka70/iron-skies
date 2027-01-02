@@ -82,6 +82,7 @@ public sealed class TrimTests
     [InlineData("yak3", false, false)]
     [InlineData("la7", false, true)]
     [InlineData("a6m2", true, true)]
+    [InlineData("cr42", false, false)]
     [InlineData("mc202", false, false)]
     [InlineData("sm79", true, true)]
     [InlineData("i16", false, false)]
