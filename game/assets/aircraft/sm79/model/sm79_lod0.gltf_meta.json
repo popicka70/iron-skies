@@ -20,7 +20,7 @@
   },
   "expected_span_m": 21.2,
   "expected_length_m": 16.2,
-  "triangles": 56357,
+  "triangles": 56927,
   "objects": 122,
   "meshes": 79,
   "materials": [
@@ -40,6 +40,7 @@
     "starboard_lens",
     "tail_lens",
     "tyre",
+    "waist_interior_shadow",
     "wheel_well",
     "wheel_well_rib"
   ],

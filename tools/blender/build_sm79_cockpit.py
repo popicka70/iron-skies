@@ -836,10 +836,10 @@ def build_flight_deck_and_controls(c: "Sm79ShowcaseCockpit", ext: dict) -> None:
     for ry, rx_max, rz_side in (
         (0.36, 0.36, 1.24),
         (0.68, 0.37, 1.24),
-        (0.94, 0.35, 1.24),
-        (1.16, 0.31, 1.25),
-        (1.36, 0.25, 1.24),
-        (1.52, 0.16, 1.20),
+        (0.94, 0.28, 1.24),
+        (1.16, 0.24, 1.25),
+        (1.36, 0.20, 1.24),
+        (1.52, 0.14, 1.20),
     ):
         row = []
         for k in range(9):
@@ -862,15 +862,15 @@ def build_flight_deck_and_controls(c: "Sm79ShowcaseCockpit", ext: dict) -> None:
         fw_rings.append([(xl + (xr - xl) * (k / 4.0), fw_y, bz) for k in range(5)])
     c.skin("Forward engine firewall", fw_rings, "frame", thickness=0.014, smooth=False)
 
-    # Anti-glare deck seamlessly bridging instrument panel top (Y=1.545, Z=0.930) forward to windscreen base (Y=1.86, Z=0.94)
-    # Kept strictly inside |X| <= 0.315 (matching panel top width so it never overhangs the lower cheek windows!)
+    # Anti-glare deck cleanly forward of Main instrument panel (panel_y=1.545, rear=1.554) and above top bezel row
+    # (cy >= 1.560, zs >= 0.916) so ZERO glare-deck geometry clips through the crinkle panel face!
     cowl_rings = []
     for cy, cw_max, zc, zs in (
-        (1.540, 0.315, 0.932, 0.840),
-        (1.620, 0.295, 0.938, 0.855),
-        (1.700, 0.265, 0.944, 0.875),
-        (1.790, 0.235, 0.946, 0.895),
-        (1.865, 0.205, 0.942, 0.905),
+        (1.560, 0.310, 0.934, 0.916),
+        (1.630, 0.292, 0.940, 0.918),
+        (1.705, 0.265, 0.944, 0.918),
+        (1.790, 0.235, 0.946, 0.918),
+        (1.865, 0.205, 0.942, 0.916),
     ):
         cw = min(cw_max, _hull_x_limit(cy, zs, 1, hull_bvh, margin=0.025, fallback=cw_max))
         row = []
@@ -883,7 +883,7 @@ def build_flight_deck_and_controls(c: "Sm79ShowcaseCockpit", ext: dict) -> None:
                 z = min(z, h_top.z - 0.014)
             row.append(_clamp_box_in_hull(x, cy, z, hull_bvh, margin=0.016))
         cowl_rings.append(row)
-    c.skin("Forward cowl glare deck", cowl_rings, "black", thickness=0.010, smooth=True)
+    c.skin("Forward cowl glare deck", cowl_rings, "black", thickness=0.008, smooth=True)
     # Opaque footwell ceiling shelf behind main instrument panel (Z=0.665, Y=1.54..1.87) + side closing skirts
     # Kept strictly inside inside_boxes (|X| <= 0.335, Z <= 0.72) so 0 mm skin_penetration & 0 under-deck slits!
     c.box("Footwell upper shroud", (0.0, 1.705, 0.668), (0.62, 0.32, 0.016), "frame", .002)
@@ -1029,7 +1029,7 @@ def build_panel_and_sight(c: "Sm79ShowcaseCockpit") -> None:
     ]
     c.panel_plate("Main instrument panel", main_outline, panel_y, .018, "panel_stbd", "frame", .003)
     # Pilot blind-flying instrument board face (matches *Crackle* panel_materials -> facing pilot eye <= 24 deg!)
-    c.panel_plate("Pilot instrument board face", [(-0.330, 0.778), (-0.108, 0.778), (-0.108, 0.928), (-0.308, 0.928), (-0.330, 0.858)],
+    c.panel_plate("Pilot instrument board face", [(-0.323, 0.778), (-0.108, 0.778), (-0.108, 0.928), (-0.308, 0.928), (-0.323, 0.858)],
                   panel_y - .003, .004, "panel", "frame", .002)
     c.placard_front("Type", 0.0, panel_y - .007, 0.916, 0.190, 0.028)
 
@@ -1226,11 +1226,17 @@ def _extract_canopy_glazing_mesh(exterior: Path) -> tuple[list, list, list, list
     hv, hf = _pack(False)
 
     # Extract ONLY flight-deck FuselageCenter window-surround skin inset 5.5 mm inward,
-    # plane-bisected cleanly along y=0.86..1.84 and z>=0.80 so cut edges stay razor-straight
-    # and tucked behind the smooth authored lower cabin walls & glare deck (ZERO sawteeth!).
+    # plane-bisected cleanly along y=0.86..1.84 and z>=0.84, AND trimmed strictly outside
+    # all 6 Canopy glass panes so ZERO raw sawtooth triangles ever jut into any window aperture!
     lv: list[tuple[float, float, float]] = []
     lf: list[tuple[int, int, int]] = []
     center = Vector((0.0, 1.15, 0.92))
+    bm_can = bmesh.new()
+    bm_can.from_mesh(can_obj.data)
+    bm_can.transform(can_obj.matrix_world)
+    can_bvh = BVHTree.FromBMesh(bm_can)
+    bm_can.free()
+
     o = bpy.data.objects.get("FuselageCenter")
     if o is not None:
         bm_l = bmesh.new()
@@ -1239,7 +1245,7 @@ def _extract_canopy_glazing_mesh(exterior: Path) -> tuple[list, list, list, list
         for p_co, p_no in (
             ((0.0, 0.86, 0.0), (0.0, -1.0, 0.0)),   # drop aft of y=0.86 (covered by smooth aft cheeks & roof)
             ((0.0, 1.84, 0.0), (0.0, +1.0, 0.0)),   # drop fwd of y=1.84 (covered by forward glare deck)
-            ((0.0, 0.0, 0.80), (0.0, 0.0, -1.0)),   # drop below z=0.80 (covered by smooth lower cabin walls)
+            ((0.0, 0.0, 0.84), (0.0, 0.0, -1.0)),   # drop below z=0.84 (covered by smooth lower cabin walls)
             ((0.0, 0.0, 1.38), (0.0, 0.0, +1.0)),   # drop above z=1.38 (covered by gobbo roof)
         ):
             geom = bm_l.verts[:] + bm_l.edges[:] + bm_l.faces[:]
@@ -1248,6 +1254,33 @@ def _extract_canopy_glazing_mesh(exterior: Path) -> tuple[list, list, list, list
                     bm_l, geom=geom, plane_co=p_co, plane_no=p_no,
                     clear_outer=True, clear_inner=False,
                 )
+        # Plane-bisect center windscreen spine cleanly along x = +-0.082 (matching Inner WsL/R inner rails)
+        # so the central mullion has razor-straight edges with ZERO triangular notches!
+        for px in (-0.082, +0.082):
+            sp_faces = [
+                f for f in bm_l.faces
+                if 1.32 <= f.calc_center_median().y <= 1.84
+                and abs(f.calc_center_median().x) < 0.24
+                and 0.90 <= f.calc_center_median().z <= 1.28
+            ]
+            if sp_faces:
+                sp_verts = list({v for f in sp_faces for v in f.verts})
+                sp_edges = list({e for f in sp_faces for e in f.edges})
+                bmesh.ops.bisect_plane(
+                    bm_l, geom=sp_faces + sp_edges + sp_verts,
+                    plane_co=(px, 0.0, 0.0), plane_no=(1.0, 0.0, 0.0),
+                    clear_outer=False, clear_inner=False,
+                )
+        # Drop any raw FuselageCenter triangle whose centroid encroaches into the glass pane openings!
+        near_glass = []
+        for f in bm_l.faces:
+            c3 = f.calc_center_median()
+            loc, _, _, dist = can_bvh.find_nearest(c3, 0.012)
+            if loc is not None and dist < 0.012:
+                near_glass.append(f)
+        if near_glass:
+            bmesh.ops.delete(bm_l, geom=near_glass, context="FACES")
+            bmesh.ops.delete(bm_l, geom=[v for v in bm_l.verts if not v.link_faces], context="VERTS")
         bmesh.ops.triangulate(bm_l, faces=bm_l.faces[:])
         bm_l.verts.index_update()
         for v in bm_l.verts:
@@ -1272,20 +1305,41 @@ def build_windscreen_and_frames(c: "Sm79ShowcaseCockpit", ext: dict, canopy_data
             uv[li].uv = (float(li % 2), float((li // 2) % 2))
         c.live.append(obj)
 
-    # 1b. Exact plane-bisected opaque interior window-surround liner from hollow FuselageCenter (smooth, zero sawteeth!)
+    # 1b. Exact plane-bisected opaque interior window-surround liner from hollow FuselageCenter +
+    # smooth center spine backing strip strictly between Inner WsL/R rails (closes every spine notch cleanly!).
     if lv and lf:
         liner_obj = c.mesh("Window surround cabin liner", lv, lf, "paint", smooth=True, split_deg=42.0)
         mod = liner_obj.modifiers.new("LinerDepth", "SOLIDIFY")
         mod.thickness, mod.offset = 0.0025, -1.0
 
+    # Narrow backing strip spanning |X| <= 0.086 directly behind Inner WsL/R inner rails (0 mm exterior poke!)
+    hull_bvh = ext["hull_bvh"]
+    spine_rings = []
+    for sy, sz, hw in (
+        (1.825, 0.962, 0.092),
+        (1.780, 1.014, 0.086),
+        (1.700, 1.088, 0.084),
+        (1.600, 1.162, 0.086),
+        (1.520, 1.210, 0.096),
+        (1.460, 1.242, 0.118),
+    ):
+        row = []
+        for k in range(5):
+            u = -1.0 + 2.0 * k / 4.0
+            px = u * hw
+            pz = sz - 0.004 * (1.0 - u * u)
+            row.append(_clamp_box_in_hull(px, sy, pz, hull_bvh, margin=0.006))
+        spine_rings.append(row)
+    c.skin("Center windscreen spine backing", spine_rings, "paint", thickness=0.004, smooth=True)
+
     # 2. Inner structural Grigio Azzurro frames traced strictly along each of the 6 real Canopy pane boundary loops!
     bar_prof = [
-        (-0.007, 0.000), (0.007, 0.000),
-        (0.008, 0.003), (0.007, 0.010),
-        (0.004, 0.012), (-0.004, 0.012),
-        (-0.007, 0.010), (-0.008, 0.003),
+        (-0.010, 0.000), (0.010, 0.000),
+        (0.011, 0.003), (0.010, 0.011),
+        (0.006, 0.013), (-0.006, 0.013),
+        (-0.010, 0.011), (-0.011, 0.003),
     ]
-    light_prof = [(u * 0.82, v * 0.82) for u, v in bar_prof]
+    light_prof = [(u * 0.85, v * 0.85) for u, v in bar_prof]
     center = Vector((0.0, 1.15, 0.92))
 
     def _split_pca_halves(pts_in: list[tuple[float, float, float]]) -> tuple[list, list]:

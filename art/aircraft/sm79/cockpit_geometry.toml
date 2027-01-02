@@ -24,10 +24,10 @@ intrusion_objects = ["FuselageFront", "FuselageCenter", "ExteriorStatic"]
 intrusion_box = { min_m = [-0.29, 0.42, 0.46], max_m = [0.29, 1.48, 1.12] }
 # Interior regions strictly inside the exterior hull (verified by _box_leaves_hull) visible through carved glass windows.
 inside_boxes = [
-  { min_m = [-0.46, 0.38, 0.36], max_m = [0.46, 1.85, 0.58] },
-  { min_m = [-0.42, 0.38, 0.56], max_m = [0.42, 1.72, 0.72] },
+  { min_m = [-0.44, 0.38, 0.36], max_m = [0.44, 1.84, 0.58] },
+  { min_m = [-0.39, 0.38, 0.56], max_m = [0.39, 1.66, 0.72] },
   { min_m = [-0.26, 0.38, 0.68], max_m = [0.26, 0.88, 1.35] },
-  { min_m = [-0.34, 1.32, 0.68], max_m = [0.34, 1.56, 0.94] },
+  { min_m = [-0.325, 1.32, 0.72], max_m = [0.325, 1.555, 0.935] },
 ]
 penetration_exceptions = { "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting", "* shadow" = "shadow-only canopy frame proxy, not a physical fitting" }
 

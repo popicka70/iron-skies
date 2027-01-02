@@ -159,18 +159,35 @@ def _build_ventral_gondola_bay(root: bpy.types.Object, col: bpy.types.Collection
 
 
 def _build_waist_extras(sid: str, root: bpy.types.Object, col: bpy.types.Collection, side: int) -> None:
-    """SM.79 tubular steel fuselage framing, 500-rd 7.7 mm Breda belt box & Perspex wind baffle."""
+    """SM.79 full enclosing cabin surround around waist hatch, SIAI wall truss, ammo box & wind baffle."""
     s = -1.0 if side < 0 else 1.0
+    eye_ref = (-s * 0.35, 0.0, 0.16)
     mb = MeshBuilder(default_double_sided=True)
     wx = s * 0.22
-    # Clear forward Perspex slipstream deflector beside open hatch
-    mb.quad_face([(wx, 0.44, -0.18), (wx + s * 0.16, 0.40, -0.18),
-                  (wx + s * 0.16, 0.40, 0.32), (wx, 0.44, 0.32)], "perspex_clear", double_sided=True)
-    # Welded steel SIAI diagonal fuselage brace & ammo box
-    mb.tube([(wx - s * 0.06, 0.52, -0.34), (wx - s * 0.06, 0.05, 0.36)], 0.014, "steel_machined", segs=8)
+
+    # Full enclosing Grigio Azzurro fuselage surround walls extending past the 16:9 camera frustum
+    # (exact -0.45..+0.45, z = -0.19..+0.37 window aperture stays 100% open; zero sky/ground corner leaks!)
+    wx_wall = wx + s * 0.008
+    mb.box((wx_wall, -1.00, 0.05), (0.024, 1.10, 2.00), IT_INTERIOR)   # aft flank wall (y = -1.55..-0.45)
+    mb.box((wx_wall, +1.00, 0.05), (0.024, 1.10, 2.00), IT_INTERIOR)   # fwd flank wall (y = +0.45..+1.55)
+    mb.box((wx_wall,  0.00, 0.72), (0.024, 0.94, 0.70), IT_INTERIOR)   # upper lintel wall (z = +0.37..+1.07)
+    mb.box((wx_wall,  0.00, -0.58), (0.024, 0.94, 0.78), IT_INTERIOR)  # lower sill wall (z = -0.97..-0.19)
+    # Cabin ceiling, floor, fore/aft bulkheads & inboard opposite partition sealing the waist compartment
+    mb.box((-s * 0.28, 0.0, +0.96), (1.06, 3.06, 0.03), IT_INTERIOR)
+    mb.box((-s * 0.28, 0.0, -0.88), (1.06, 3.06, 0.03), IT_INTERIOR)
+    mb.box((-s * 0.28, +1.50, 0.04), (1.06, 0.03, 1.90), IT_INTERIOR)
+    mb.box((-s * 0.28, -1.50, 0.04), (1.06, 0.03, 1.90), IT_INTERIOR)
+    mb.box((-s * 0.80, 0.0, 0.04), (0.03, 3.06, 1.90), IT_INTERIOR)
+
+    # Clear forward Perspex slipstream deflector at the forward frame edge (y = +0.45)
+    mb.quad_face([(wx, 0.45, -0.18), (wx + s * 0.14, 0.43, -0.18),
+                  (wx + s * 0.14, 0.43, 0.34), (wx, 0.45, 0.34)], "perspex_clear", double_sided=True)
+    # Welded steel SIAI diagonal fuselage brace strictly on the solid forward wall (y = +0.50..+1.02, OUTSIDE window!)
+    mb.tube([(wx - s * 0.04, 0.52, -0.34), (wx - s * 0.04, 1.02, 0.36)], 0.014, "steel_machined", segs=8)
     mb.box((wx - s * 0.12, 0.34, -0.34), (0.13, 0.26, 0.18), "rlm66_dark_grey", bevel=0.004)
     mb.box((wx - s * 0.08, -0.26, -0.30), (0.09, 0.18, 0.15), "canvas_olive", bevel=0.008)
-    mb.finish(f"BayDetails_{sid}_SiaiWaist", root, col)
+    obj = mb.finish(f"BayDetails_{sid}_SiaiWaist", root, col, eye_ref=eye_ref)
+    ensure_inward_normals(obj, eye_ref)
 
 
 def _build_bombardier_gondola_jozza(root: bpy.types.Object, col: bpy.types.Collection) -> dict[str, bpy.types.Object]:
@@ -182,15 +199,15 @@ def _build_bombardier_gondola_jozza(root: bpy.types.Object, col: bpy.types.Colle
 
     mb = MeshBuilder(default_double_sided=True)
     # Enclosed Grigio Azzurro ventral gondola sidewalls & ceiling (open cleanly downward-forward along look_dir!)
-    mb.box((0.0, -0.18, 0.44), (0.76, 1.38, 0.032), IT_INTERIOR, bevel=0.004)
+    mb.box((0.0, -0.10, 0.44), (0.76, 1.56, 0.032), IT_INTERIOR, bevel=0.004)
     for sx in (-0.37, 0.37):
-        mb.box((sx, -0.18, 0.10), (0.026, 1.38, 0.68), IT_INTERIOR)
+        mb.box((sx, -0.10, 0.04), (0.026, 1.56, 0.82), IT_INTERIOR)
         mb.quad_face([(sx * 0.94, 0.05, -0.18), (sx * 0.94, 0.48, -0.18),
                       (sx * 0.94, 0.48, 0.14), (sx * 0.94, 0.05, 0.14)], "perspex_clear", double_sided=True)
     # Aft bulkhead behind bombardier
-    mb.box((0.0, -0.86, 0.10), (0.76, 0.032, 0.68), IT_INTERIOR)
-    # Forward slanted nose bulkhead of gondola well above/ahead of optical flat
-    mb.box((0.0, 0.58, 0.16), (0.76, 0.032, 0.56), IT_INTERIOR)
+    mb.box((0.0, -0.86, 0.04), (0.76, 0.032, 0.82), IT_INTERIOR)
+    # Forward nose bulkhead of gondola well ahead of optical flat (closes forward corner sky slivers cleanly!)
+    mb.box((0.0, 0.64, 0.06), (0.76, 0.032, 0.78), IT_INTERIOR)
 
     # Prone walkway deck & leather chest cushion stopping cleanly AFT of the Jozza optical window (y <= -0.12)
     mb.box((0.0, -0.52, -0.30), (0.72, 0.78, 0.032), IT_INTERIOR, bevel=0.004)
