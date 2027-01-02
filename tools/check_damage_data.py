@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_FLEET_COUNT = 59
+EXPECTED_FLEET_COUNT = 60
 
 VALID_COOLING_TYPES = frozenset({"liquid", "air", "jet", "rocket"})
 VALID_PROP_GOVERNOR_TYPES = frozenset({
