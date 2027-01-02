@@ -56,6 +56,11 @@ uniform float wave_strength = 0.22;
 uniform float surface_alpha = 0.93;
 uniform float shore_fade_depth = 1.4;
 uniform float tropical_sea = 0.0;
+// Optional global latitude-modulated sea palette (Spec 0193). Defaults keep legacy
+// Europe (tropical_sea = 0.0) and Solomons (tropical_sea = 1.0) bit-identical.
+uniform float global_latitude_sea = 0.0;
+uniform float tropical_sea_lat = 49.2;
+uniform bool sea_use_uv2_lat = false;
 uniform vec2 sea_render_origin = vec2(0.0);
 
 // Night moonlight glitter path & storm rain surface effects (spec 0014).
@@ -77,6 +82,7 @@ varying vec3 world_pos;
 varying vec2 source_pos;
 varying vec2 local_wave_pos;
 varying vec2 origin_wave_pos;
+varying vec2 sea_geo_pos;
 
 float sea_hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -224,6 +230,7 @@ void vertex() {
     source_pos = globe_grid.z > 0.5 ? UV + globe_grid.xy : world.xz;
     local_wave_pos = globe_grid.z > 0.5 ? UV : world.xz;
     origin_wave_pos = globe_grid.z > 0.5 ? globe_grid.xy : sea_render_origin;
+    sea_geo_pos = sea_use_uv2_lat ? UV2 : vec2(0.0, -tropical_sea_lat);
 }
 
 uniform bool lod_debug = false;
@@ -322,8 +329,12 @@ void fragment() {
         strength *= 1.0 + 0.28 * storm_darkening;
     }
 
+    float eff_tropical_sea = (tropical_sea < -0.5 || global_latitude_sea > 0.5)
+        ? (1.0 - smoothstep(18.0, 28.0, abs(sea_use_uv2_lat ? -sea_geo_pos.y : tropical_sea_lat)))
+        : tropical_sea;
+
     vec2 raw_chop = slope_c0 * (0.98 * w0) + slope_c1 * (0.90 * w1);
-    vec2 raw_swell = (slope_c2 * (0.56 * w2) + slope_c3 * (0.22 * w3)) * (1.0 + 0.18 * tropical_sea);
+    vec2 raw_swell = (slope_c2 * (0.56 * w2) + slope_c3 * (0.22 * w3)) * (1.0 + 0.18 * eff_tropical_sea);
     vec2 world_slope = (raw_chop * chop_mod + raw_swell * swell_mod) * strength;
 
     float rain_crown = 0.0;
@@ -349,14 +360,14 @@ void fragment() {
 
     // Deep sea is a dark blue-green in temperate waters and rich clear sapphire-cobalt in the
     // tropical South Pacific; shallow coastal shelves shift to turbid green in Europe or glowing
-    // turquoise/aquamarine coral reef lagoons in the Solomon Islands (tropical_sea = 1.0).
-    vec3 deep_cool = mix(vec3(0.013, 0.049, 0.075), vec3(0.005, 0.030, 0.105), tropical_sea);
-    vec3 deep_warm = mix(vec3(0.021, 0.064, 0.084), vec3(0.009, 0.048, 0.128), tropical_sea);
+    // turquoise/aquamarine coral reef lagoons in the Solomon Islands (eff_tropical_sea = 1.0).
+    vec3 deep_cool = mix(vec3(0.013, 0.049, 0.075), vec3(0.005, 0.030, 0.105), eff_tropical_sea);
+    vec3 deep_warm = mix(vec3(0.021, 0.064, 0.084), vec3(0.009, 0.048, 0.128), eff_tropical_sea);
     vec3 body = mix(deep_cool, deep_warm, body_mottle);
-    float shallow_range = mix(9.0, 16.5, tropical_sea);
+    float shallow_range = mix(9.0, 16.5, eff_tropical_sea);
     float shallow = 1.0 - smoothstep(0.3, shallow_range, water_depth);
     vec3 shallow_col = vec3(0.055, 0.115, 0.105);
-    if (tropical_sea > 0.001) {
+    if (eff_tropical_sea > 0.001) {
         float reef_patch = sea_noise(p_sea * 0.0055) * 0.60 + sea_noise(p_sea * 0.019 + vec2(4.3, 7.1)) * 0.40;
         float sandbar = 1.0 - smoothstep(0.2, 4.8, water_depth);
         vec3 outer_reef = vec3(0.022, 0.215, 0.255);
@@ -364,14 +375,14 @@ void fragment() {
         // Dark coral heads mottling bright sandy reef flats.
         vec3 trop_shallow = mix(outer_reef, inner_lagoon, smoothstep(0.15, 0.85, shallow))
             * mix(0.76, 1.14, smoothstep(0.24, 0.78, reef_patch));
-        shallow_col = mix(shallow_col, trop_shallow, tropical_sea);
+        shallow_col = mix(shallow_col, trop_shallow, eff_tropical_sea);
     }
-    body = mix(body, shallow_col, shallow * mix(0.75, 0.92, tropical_sea));
+    body = mix(body, shallow_col, shallow * mix(0.75, 0.92, eff_tropical_sea));
     float gust_shade = mix(1.06, 0.91, clamp((gust_amp - 0.46) / 1.10, 0.0, 1.0));
     body *= mix(gust_shade, 1.05, calm_slick * 0.65);
     if (storm_darkening > 0.001) {
-        vec3 storm_deep = mix(vec3(0.010, 0.026, 0.035), vec3(0.008, 0.028, 0.058), tropical_sea);
-        vec3 storm_shallow = mix(vec3(0.028, 0.050, 0.052), vec3(0.035, 0.145, 0.155), tropical_sea);
+        vec3 storm_deep = mix(vec3(0.010, 0.026, 0.035), vec3(0.008, 0.028, 0.058), eff_tropical_sea);
+        vec3 storm_shallow = mix(vec3(0.028, 0.050, 0.052), vec3(0.035, 0.145, 0.155), eff_tropical_sea);
         vec3 storm_body = mix(storm_deep, storm_shallow, shallow * 0.65);
         body = mix(body, storm_body, storm_darkening * 0.80);
     }
@@ -474,7 +485,7 @@ void fragment() {
         float breaker_foam = breaker_zone * wave_arc * breaker_breakup;
 
         float surf_wind = mix(0.62, 1.0, smoothstep(1.5, 13.0, wind_speed));
-        float trop_surf = mix(1.0, 1.32, tropical_sea);
+        float trop_surf = mix(1.0, 1.32, eff_tropical_sea);
         surf_foam = clamp((swash_foam * 0.90 + breaker_foam * 1.25) * surf_wind * trop_surf * surf_dist * shore_slope_gate, 0.0, 0.96);
     }
 
@@ -577,14 +588,14 @@ void fragment() {
     direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
     EMISSION = reflection + glint_colour + moon_glint_colour + foam_scatter + storm_fx_emission;
 
-    float eff_shore_fade = mix(shore_fade_depth, 2.35, tropical_sea);
+    float eff_shore_fade = mix(shore_fade_depth, 2.35, eff_tropical_sea);
     float shore = smoothstep(0.02, eff_shore_fade, water_depth);
     float alpha = clamp(surface_alpha * mix(0.08, 1.0, shore), 0.0, 1.0);
     alpha = max(alpha, surf_foam * 0.85);
     // Beyond the shallow shoreline shelf or 9 km depth-texture cutoff,
     // the open sea is fully opaque so underwater terrain/chunk boundaries never bleed through.
     float deep_opaque = max(
-        smoothstep(mix(1.2, 2.2, tropical_sea), mix(4.0, 7.5, tropical_sea), water_depth),
+        smoothstep(mix(1.2, 2.2, eff_tropical_sea), mix(4.0, 7.5, eff_tropical_sea), water_depth),
         smoothstep(8000.0, 9500.0, camera_distance));
     alpha = mix(alpha, 1.0, deep_opaque);
 

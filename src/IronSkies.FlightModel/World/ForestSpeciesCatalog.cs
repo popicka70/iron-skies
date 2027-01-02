@@ -10,6 +10,8 @@ public enum ForestRegion
     Normandy = 2,
     Alps = 3,
     TropicalPacific = 4,
+    TemperatePacific = 5,
+    SouthernTemperate = 6,
 }
 
 /// <summary>
@@ -128,7 +130,9 @@ public static class ForestSpeciesCatalog
     }
 
     /// <summary>
-    /// Classifies an European location into its ecological region for Spec 0079 species mixes.
+    /// Classifies a global location into its ecological region for Spec 0079/0193 species mixes.
+    /// Preserves Europe and Tropical Pacific classifications bit-for-bit while routing Japan/Korea/
+    /// North Pacific and Southern Hemisphere temperate latitudes to non-European mixes.
     /// </summary>
     public static ForestRegion ClassifyRegion(double lonDeg, double latDeg, double elevMeters)
     {
@@ -137,19 +141,33 @@ public static class ForestSpeciesCatalog
             return ForestRegion.TropicalPacific;
         }
 
-        if (elevMeters >= 580.0 || (latDeg >= 45.2 && latDeg <= 48.2 && lonDeg >= 5.5 && lonDeg <= 16.5 && elevMeters >= 420.0))
+        double lon = GlobalBiomeModel.WrapLonDeg(lonDeg);
+        bool inEuropeLonLat = latDeg >= 35.0 && latDeg <= 72.0 && lon >= -25.0 && lon <= 45.0;
+
+        if ((inEuropeLonLat && elevMeters >= 580.0)
+            || (latDeg >= 45.2 && latDeg <= 48.2 && lon >= 5.5 && lon <= 16.5 && elevMeters >= 420.0))
         {
             return ForestRegion.Alps;
         }
 
-        if (latDeg >= 49.9 && latDeg <= 56.5 && lonDeg >= -6.2 && lonDeg <= 2.2)
+        if (latDeg >= 49.9 && latDeg <= 56.5 && lon >= -6.2 && lon <= 2.2)
         {
             return ForestRegion.England;
         }
 
-        if (latDeg >= 47.6 && latDeg <= 49.95 && lonDeg >= -4.8 && lonDeg <= 1.8)
+        if (latDeg >= 47.6 && latDeg <= 49.95 && lon >= -4.8 && lon <= 1.8)
         {
             return ForestRegion.Normandy;
+        }
+
+        if (double.IsFinite(latDeg) && latDeg < -23.5)
+        {
+            return ForestRegion.SouthernTemperate;
+        }
+
+        if (double.IsFinite(latDeg) && latDeg > 23.5 && (lon >= 100.0 || lon <= -100.0))
+        {
+            return ForestRegion.TemperatePacific;
         }
 
         return ForestRegion.CentralEurope;
@@ -218,6 +236,8 @@ public static class ForestSpeciesCatalog
                 ForestRegion.England => roll < 46 ? Oak : roll < 72 ? Elm : roll < 86 ? Ash : roll < 94 ? Lime : OrchardApple,
                 ForestRegion.Normandy => roll < 44 ? Oak : roll < 68 ? Elm : roll < 82 ? Ash : roll < 90 ? Lime : OrchardApple,
                 ForestRegion.Alps => roll < 50 ? Beech : roll < 74 ? Ash : roll < 90 ? Birch : Oak,
+                ForestRegion.TemperatePacific => roll < 48 ? Oak : roll < 72 ? Beech : roll < 86 ? Ash : Birch,
+                ForestRegion.SouthernTemperate => roll < 58 ? Oak : roll < 82 ? Beech : Birch,
                 _ => roll < 54 ? Oak : roll < 72 ? Lime : roll < 86 ? Ash : roll < 95 ? Elm : Beech,
             };
         }
@@ -228,6 +248,8 @@ public static class ForestSpeciesCatalog
             ForestRegion.England => roll < 44 ? Beech : roll < 66 ? Elm : roll < 82 ? Ash : roll < 94 ? Lime : Oak,
             ForestRegion.Normandy => roll < 46 ? Beech : roll < 68 ? Elm : roll < 84 ? Lime : roll < 94 ? Ash : OrchardApple,
             ForestRegion.Alps => roll < 62 ? Beech : roll < 82 ? Ash : Birch,
+            ForestRegion.TemperatePacific => roll < 54 ? Beech : roll < 78 ? Oak : roll < 90 ? Birch : Ash,
+            ForestRegion.SouthernTemperate => roll < 62 ? Beech : roll < 88 ? Oak : Birch,
             _ => roll < 56 ? Beech : roll < 74 ? Lime : roll < 88 ? Ash : roll < 96 ? Oak : Elm,
         };
     }
@@ -249,6 +271,8 @@ public static class ForestSpeciesCatalog
             ForestRegion.Normandy => roll < 36 ? Oak : roll < 62 ? Elm : roll < 78 ? Ash : roll < 90 ? OrchardApple : roll < 96 ? Beech : Lime,
             ForestRegion.England => roll < 36 ? Oak : roll < 66 ? Elm : roll < 82 ? Ash : roll < 90 ? OrchardApple : roll < 96 ? Lime : Beech,
             ForestRegion.Alps => roll < 38 ? Beech : roll < 64 ? Ash : roll < 84 ? Birch : Spruce,
+            ForestRegion.TemperatePacific => roll < 40 ? Oak : roll < 68 ? Beech : roll < 84 ? Birch : ScotsPine,
+            ForestRegion.SouthernTemperate => roll < 48 ? Beech : roll < 78 ? Oak : Birch,
             _ => roll < 38 ? Oak : roll < 58 ? Lime : roll < 76 ? Ash : roll < 88 ? Elm : roll < 95 ? Beech : OrchardApple,
         };
     }
