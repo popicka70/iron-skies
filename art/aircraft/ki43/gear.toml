@@ -1,0 +1,68 @@
+# Nakajima Ki-43-II Hayabusa ("Oscar", `ki43`): inward-retracting wide-track main gear
+# (3.406 m track, 580 x 170 mm tyres, Aotake wheel wells) and fixed castering tailwheel
+# (200 x 72 mm tyre). Spec 0198 / ADR-0065.
+base = "0f3ec3b4765893f54ec97f24f92b6d07867fb4db25a56a8a046fae955d5def4b"
+base_size = 4553603
+close_skin = true
+
+[materials]
+chrome = [0.80, 0.82, 0.84]
+wheel_well = [0.18, 0.48, 0.54]
+wheel_well_rib = [0.24, 0.56, 0.62]
+door_inner = [0.18, 0.48, 0.54]
+
+# Strip buried internal fuselage cylinder faces strictly inside the wing wheel-well box
+# (well above belly skin z = -0.56 and well below upper wing skin z = -0.14), plus the
+# buried vertical internal wing-root rib cap at |x| = 0.599 in ExteriorStatic.
+[[clean]]
+object = "FuselageFront"
+box = [0.175, 0.75, 0.16, 0.58, -0.49, -0.20]
+
+[[clean]]
+object = "FuselageCenter"
+box = [0.175, 0.75, -0.11, 0.16, -0.49, -0.20]
+
+[[clean]]
+object = "ExteriorStatic"
+box = [0.597, 0.602, -0.12, 0.60, -0.47, -0.18]
+
+[main]
+retracts = true
+pivot = [1.855, 0.340, -0.245]
+wheel = [1.703, 0.596, -1.587]
+stowed = [0.489, 0.230, -0.350]
+axle = [1.0, 0.0, 0.0]
+stowed_axle = [-0.045, -0.020, 0.999]
+window = [0.08, 0.86]
+node = [{ name = "GearOleo", pivot = [1.762, 0.497, -1.068], dir = [0.111, -0.186, 0.976], oleo = 0.20 }]
+tyre = { dia = 0.580, width = 0.170, rim = 0.290, style = "holes:8", tread = "ribs", out = -1, seg = 28 }
+part = [
+  { kind = "tube", a = [1.855, 0.280, -0.245], b = [1.855, 0.400, -0.245], r = 0.030 },
+  { kind = "oleo", low_on = "GearOleo", a = [1.855, 0.340, -0.245], b = [1.725, 0.558, -1.390], r = 0.036, stroke = 0.20, split = 0.68 },
+  { kind = "bar", on = "GearOleo", a = [1.785, 0.565, -1.345], b = [1.805, 0.596, -1.587], width = 0.060, height = 0.015, wide = [0, 1, 0] },
+  { kind = "tube", on = "GearOleo", a = [1.812, 0.596, -1.587], b = [1.703, 0.596, -1.587], r = 0.024 },
+]
+link = [
+  { name = "GearScissor", kind = "fold", from = "GearMain", on = "GearOleo", a = [1.782, 0.455, -0.960], b = [1.744, 0.520, -1.250], knee = [1.756, 0.440, -1.105], bend = [0, -1, 0], width = 0.044, r = 0.008 },
+  { name = "GearJack", kind = "slide", a = [1.020, 0.320, -0.310], b = [1.825, 0.390, -0.520], r = 0.020 },
+]
+well = [
+  { outline = [[0.180, -0.100], [0.835, -0.100], [0.835, 0.555], [0.180, 0.555]], depth = 0.290, ribs = 0.0, range = [-0.575, -0.440], under = "ExteriorStatic" },
+  { outline = [[0.835, 0.145], [1.878, 0.145], [1.878, 0.475], [0.835, 0.475]], depth = 0.195, ribs = 0.0, range = [-0.510, -0.340], under = "ExteriorStatic" },
+]
+door = [
+  { name = "GearLegDoor", on = "GearMain", thickness = 0.005, range = [-0.575, -0.340], outline = [[0.525, -0.100], [0.835, -0.100], [0.835, 0.145], [1.878, 0.145], [1.878, 0.475], [0.835, 0.475], [0.835, 0.555], [0.525, 0.555]] },
+  { name = "GearInnerDoor", thickness = 0.005, range = [-0.575, -0.450], outline = [[0.180, -0.100], [0.525, -0.100], [0.525, 0.555], [0.180, 0.555]], hinge = [[0.180, -0.080, -0.560], [0.180, 0.540, -0.540]], open = 94, keys = [[0, 1], [0.90, 1], [1, 0]] },
+]
+
+[third]
+# Fixed production castering tailwheel (200 x 72 mm tyre).
+retracts = false
+pivot = [0.0, -5.060, -0.180]
+wheel = [0.0, -5.108, -0.494]
+tyre = { dia = 0.200, width = 0.072, rim = 0.100, style = "disc", seg = 24 }
+part = [
+  { kind = "tube", a = [0.0, -5.060, -0.165], b = [0.0, -5.085, -0.340], r = 0.020 },
+  { kind = "tube", a = [0.0, -5.082, -0.300], b = [0.0, -5.087, -0.348], r = 0.026 },
+  { kind = "fork", a = [0.0, -5.085, -0.340], b = [0.0, -5.108, -0.494], gap = 0.092, r = 0.009 },
+]

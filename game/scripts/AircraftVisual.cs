@@ -45,7 +45,7 @@ public sealed partial class AircraftVisual : Node3D
     {
         "a20g", "a6m2", "a6m5", "b17g", "b24j", "b25j", "b26b", "d3a1", "g4m1",
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
-        "halifax-b3", "he111-h16", "he177", "hs129", "hurricane-mk2b", "il2m3", "il4", "ju52-3m", "ju87d", "ju88-a4", "la5fn", "la7", "lancaster-b1",
+        "halifax-b3", "he111-h16", "he177", "hs129", "hurricane-mk2b", "il2m3", "il4", "ju52-3m", "ju87d", "ju88-a4", "ki43", "la5fn", "la7", "lancaster-b1",
         "mosquito-fb6", "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "pe2", "po2", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
         "tempest-v", "tu2", "typhoon-1b", "wellington-bx", "yak1", "yak3", "yak9", "i16", "cr42", "mc202", "sm79",
         "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel",
@@ -62,7 +62,7 @@ public sealed partial class AircraftVisual : Node3D
         "bf109-f2", "bf109-g6", "bf109-k4",
         "cr42", "d3a1", "g4m1",
         "fokker-dr1", "fw190-a8", "fw190-d9",
-        "he177", "hs129", "il4", "ju87d",
+        "he177", "hs129", "il4", "ju87d", "ki43",
         "mc202", "me262-a1a", "nieuport-17", "po2",
         "sm79", "sopwith-camel", "sopwith-triplane", "spitfire-mk9",
         "tu2", "wellington-bx",
@@ -78,7 +78,7 @@ public sealed partial class AircraftVisual : Node3D
     {
         "a20g", "a6m2", "a6m5", "ar234-b2", "b17g", "b24j", "b25j", "b26b", "d3a1", "g4m1",
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
-        "halifax-b3", "he111-h16", "he177", "hs129", "hurricane-mk2b", "il2m3", "il4", "ju52-3m", "ju87d", "ju88-a4", "la5fn", "la7", "lancaster-b1", "me262-a1a",
+        "halifax-b3", "he111-h16", "he177", "hs129", "hurricane-mk2b", "il2m3", "il4", "ju52-3m", "ju87d", "ju88-a4", "ki43", "la5fn", "la7", "lancaster-b1", "me262-a1a",
         "mosquito-fb6", "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "pe2", "po2", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
         "tempest-v", "tu2", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a", "yak1", "yak3", "yak9", "i16", "cr42", "mc202", "sm79",
         "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel",
@@ -90,7 +90,7 @@ public sealed partial class AircraftVisual : Node3D
     {
         "a20g", "a6m2", "a6m5", "ar234-b2", "b17g", "b24j", "b25j", "b26b", "d3a1", "g4m1",
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
-        "halifax-b3", "he111-h16", "he177", "hs129", "hurricane-mk2b", "il2m3", "il4", "ju52-3m", "ju87d", "ju88-a4", "la5fn", "la7", "lancaster-b1", "me262-a1a",
+        "halifax-b3", "he111-h16", "he177", "hs129", "hurricane-mk2b", "il2m3", "il4", "ju52-3m", "ju87d", "ju88-a4", "ki43", "la5fn", "la7", "lancaster-b1", "me262-a1a",
         "mosquito-fb6", "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "pe2", "po2", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
         "tempest-v", "tu2", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a", "yak1", "yak3", "yak9", "i16", "cr42", "mc202", "sm79",
         "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel",
@@ -125,7 +125,7 @@ public sealed partial class AircraftVisual : Node3D
     {
         "a20g", "a6m2", "a6m5", "ar234-b2", "b17g", "b24j", "b25j", "b26b", "d3a1", "g4m1",
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
-        "halifax-b3", "he111-h16", "he177", "hs129", "hurricane-mk2b", "il2m3", "il4", "ju52-3m", "ju87d", "ju88-a4", "la5fn", "la7", "lancaster-b1", "me262-a1a",
+        "halifax-b3", "he111-h16", "he177", "hs129", "hurricane-mk2b", "il2m3", "il4", "ju52-3m", "ju87d", "ju88-a4", "ki43", "la5fn", "la7", "lancaster-b1", "me262-a1a",
         "mosquito-fb6", "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "pe2", "po2", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
         "tempest-v", "tu2", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a", "yak1", "yak3", "yak9", "i16", "cr42", "mc202", "sm79",
         "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel",

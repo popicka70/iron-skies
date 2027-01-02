@@ -1,7 +1,7 @@
 {
   "version": 1,
   "id": "blitz-munda-lagoon-1943",
-  "title": "Blitz: Munda Lagoon — New Georgia Defense",
+  "title": "Blitz: Munda Lagoon \u2014 New Georgia Defense",
   "titleKey": "online.op.blitz_munda_lagoon.title",
   "briefingKey": "online.op.blitz_munda_lagoon.briefing",
   "theatre": "solomons-1942",
@@ -41,13 +41,13 @@
   "coalitions": [
     {
       "id": "allies",
-      "displayName": "Allies — Solomons Strike Command",
+      "displayName": "Allies \u2014 Solomons Strike Command",
       "initialTickets": 500,
       "sectorGoal": 0
     },
     {
       "id": "axis",
-      "displayName": "IJN — New Georgia Air Defense",
+      "displayName": "IJN \u2014 New Georgia Air Defense",
       "initialTickets": 500,
       "sectorGoal": 0
     }
@@ -82,6 +82,15 @@
           "aircraftId": "a6m5",
           "allowedLoadouts": [
             ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ki43",
+          "allowedLoadouts": [
+            "",
+            "2x200l-tank"
           ],
           "maxStock": -1,
           "replenishSeconds": 0
@@ -138,6 +147,17 @@
             "4x250kg",
             "1x800kg-he",
             ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "ki43",
+          "allowedLoadouts": [
+            "",
+            "2x200l-tank",
+            "2x100kg",
+            "2x250kg"
           ],
           "maxStock": -1,
           "replenishSeconds": 0

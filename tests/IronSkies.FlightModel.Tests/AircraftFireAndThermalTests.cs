@@ -92,7 +92,7 @@ public sealed class AircraftFireAndThermalTests
     public void Fleet47_FireCountermeasuresUllageInertingPropellantAndDeltaDrevesina_ValidAcrossFleet()
     {
         string[] ids = AllAircraftIds();
-        Assert.Equal(60, ids.Length);
+        Assert.Equal(61, ids.Length);
 
         var expectedInerting = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -144,10 +144,10 @@ public sealed class AircraftFireAndThermalTests
 
         Assert.Equal(21, co2Count);
         Assert.Equal(5, mbCount);
-        Assert.Equal(34, noneCount);
+        Assert.Equal(35, noneCount);
         Assert.Equal(7, inertCount);
         Assert.Equal(12, corditeCount);
-        Assert.Equal(48, ncCount);
+        Assert.Equal(49, ncCount);
         Assert.Equal(2, deltaCount);
 
         // Strict snake_case parser checks.

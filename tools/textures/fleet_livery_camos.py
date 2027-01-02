@@ -592,6 +592,48 @@ IJN_FIGHTER_CAMOS: list[dict[str, Any]] = [
 ]
 
 
+IJA_FIGHTER_CAMOS: list[dict[str, Any]] = [
+    _camo("ija-dark-green-nmf", "IJA #1 Dark Green over Bare Aluminum (64th Sentai Burma / New Guinea)", "1943-1944",
+          "usaaf_solid", "#2F3D29", "#253120", "#B4BAC0",
+          demarc=-0.10, softness=0.06, spinner_hex="#343832", rough_bias=0.02),
+    _camo("ija-bare-metal-50sentai", "IJA Unpainted Natural Alclad Aluminum (50th / 64th Sentai)", "1942-1944",
+          "bare_metal", "#B6BCC2", "#9EA4AA", "#ABB1B8",
+          demarc=-0.50, softness=0.05, extra_trim="anti-glare", spinner_hex="#3A3C38",
+          bare_metal=True, rough_bias=-0.18),
+    _camo("ija-jungle-mottle-nmf", "IJA Field-Applied Dark Green Jungle Mottle over Bare Metal", "1943-1944",
+          "desert_spots", "#B2B8BE", "#2C3B27", "#B0B6BC",
+          demarc=-0.10, softness=0.09, mottle=1.05, spinner_hex="#363A34", rough_bias=0.05),
+    _camo("ija-jungle-mottle-grey", "IJA Dark Green Blotch over Hairyokushoku Grey-Green (Burma / China)", "1942-1943",
+          "desert_spots", "#9BA18E", "#2E3F29", "#9EA492",
+          demarc=-0.10, softness=0.09, mottle=1.0, spinner_hex="#3A3E36", rough_bias=0.05),
+    _camo("ija-hairyokushoku", "IJA Early Hairyokushoku Pale Grey-Green (1942 Malaya / Burma)", "1942",
+          "usaaf_solid", "#A2A894", "#969C88", "#A6AC98",
+          demarc=-0.50, softness=0.08, spinner_hex="#464A42", rough_bias=0.01),
+    _camo("ija-burma-olive-brown", "IJA #7 Ohryoku Nana-Go Olive-Brown over Pale Grey (CBI Front)", "1943-1945",
+          "usaaf_solid", "#4B4830", "#3E3C26", "#A4AA9E",
+          demarc=-0.10, softness=0.07, spinner_hex="#3C382A", rough_bias=0.04),
+    _camo("ija-new-guinea-chipped", "New Guinea / Wewak Heavy-Wear Chipped Dark Green & Alclad", "1943-1944",
+          "ww2_field_bicolor", "#303E29", "#243020", "#B2B8BE", accent="#BCC2C8",
+          demarc=-0.10, softness=0.08, mottle=0.82, spinner_hex="#363A34", rough_bias=0.07),
+    _camo("ija-philippines-bicolor", "Philippines / Leyte Disruptive Green & Earth over Grey-Green", "1944",
+          "raf_disruptive", "#2E3D28", "#5A4E36", "#A2A89C",
+          demarc=-0.12, softness=0.08, spinner_hex="#343832", rough_bias=0.05),
+    _camo("ija-home-defense-band", "Home Islands Defense Dark Green & White Fuselage Band", "1944-1945",
+          "usaaf_solid", "#283624", "#202C1C", "#A8AEB2", accent="#D8D6CE",
+          demarc=-0.10, softness=0.06, extra_trim="ww1-bicolor-tail", spinner_hex="#2A2E28", rough_bias=0.02),
+    _camo("ija-night-interceptor", "IJA Home Defense Night Interceptor Matte Green-Black", "1944-1945",
+          "night_bomber", "#202B20", "#192219", "#171A18",
+          demarc=0.38, softness=0.09, spinner_hex="#181C18", rough_bias=0.10),
+    _camo("ija-manchuria-winter", "Manchuria / Northern Front Worn Winter Whitewash over Olive", "1943-1945",
+          "winter_whitewash", "#CCCAC2", "#34422C", "#A4AAA6",
+          demarc=-0.10, softness=0.10, spinner_hex="#C8CAC6", rough_bias=0.10),
+    _camo("ija-akeno-trainer-orange", "Akeno Fighter School High-Visibility Orange-Yellow", "1942-1945",
+          "usaaf_solid", "#C88424", "#B6741C", "#C48224",
+          demarc=-0.50, softness=0.06, spinner_hex="#26282A", rough_bias=0.02),
+    original_baked_entry(),
+]
+
+
 ITALIAN_FIGHTER_CAMOS: list[dict[str, Any]] = [
     _camo("ra-anelli-di-fumo", "Regia Aeronautica Tavola 10 Desert Mottle (Nocciola Chiaro 4 / Verde Oliva)", "1942-1943",
           "desert_spots", "#AA885A", "#3E4B30", "#A2AEB4",

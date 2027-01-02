@@ -251,7 +251,11 @@ public static class OrdnanceTextureFactory
             ? "lw-rlm76"
             : store.Id.Contains("imp", StringComparison.Ordinal)
                 ? "raf-medium-sea-grey"
-                : "us-aluminum",
+                : store.Id.Contains("ija", StringComparison.Ordinal)
+                    ? "ija-aluminum-tank"
+                    : store.Id.Contains("ijn", StringComparison.Ordinal)
+                        ? "ijn-ameiro-tank"
+                        : "us-aluminum",
         _ => store.Id.StartsWith("uk-", StringComparison.Ordinal)
             ? "raf-dbg-he"
             : store.Id.StartsWith("sc-", StringComparison.Ordinal)
@@ -388,6 +392,10 @@ public static class OrdnanceTextureFactory
         ["ijn-ameiro-tank"] = new(ColorFromHex(0xa8a896), ColorFromHex(0x989988), 0.50f, 0.54f, 0.18f, 0.16f, 0.08f, false, false, new[]
         {
             new BandSpec(0.50f, 0.014f, ColorFromHex(0x9e2424)),
+        }),
+        ["ija-aluminum-tank"] = new(ColorFromHex(0xb8bec2), ColorFromHex(0xa6acb0), 0.50f, 0.38f, 0.74f, 0.18f, 0.08f, false, false, new[]
+        {
+            new BandSpec(0.48f, 0.014f, ColorFromHex(0x9e2424)),
         }),
         ["ijn-navy-grey"] = new(ColorFromHex(0x52585c), ColorFromHex(0x3e4448), 0.65f, 0.74f, 0.22f, 0.18f, 0.10f, false, false, new[]
         {

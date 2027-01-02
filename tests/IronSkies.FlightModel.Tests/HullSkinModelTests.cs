@@ -37,7 +37,7 @@ public class HullSkinModelTests
     public void EveryPaintedPartOfEveryAircraftIsLinedOrMoves()
     {
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(Path.Combine(AppContext.BaseDirectory, "aircraft"));
-        Assert.Equal(60, catalog.Length);
+        Assert.Equal(61, catalog.Length);
 
         var skipped = new List<string>();
         foreach (AircraftCatalogEntry entry in catalog)
@@ -147,7 +147,7 @@ public class HullSkinModelTests
     public void EveryMovingControlSurfaceAcrossAllLodsIsProtectedFromStaticMerge()
     {
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(Path.Combine(AppContext.BaseDirectory, "aircraft"));
-        Assert.Equal(60, catalog.Length);
+        Assert.Equal(61, catalog.Length);
 
         var violations = new List<string>();
         foreach (AircraftCatalogEntry entry in catalog)
@@ -185,7 +185,7 @@ public class HullSkinModelTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(60, catalog.Length);
+        Assert.Equal(61, catalog.Length);
 
         string cockpitViewSrc = File.ReadAllText(Path.Combine(RepoRoot(), "game", "scripts", "AircraftVisual.CockpitView.cs"));
         string fighterCockpitSrc = File.ReadAllText(Path.Combine(RepoRoot(), "game", "scripts", "FighterCockpit.cs"));

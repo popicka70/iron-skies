@@ -71,7 +71,7 @@ public sealed class FlapDragAndFleetDifferentiationTests
                 $"{d.Id}: expected noticeable flap braking >= 0.50 m/s² at {speed:F1} m/s, got {netDecelMs2:F3} m/s²");
         }
 
-        Assert.Equal(53, checkedCount);
+        Assert.Equal(54, checkedCount);
     }
 
     [Fact]

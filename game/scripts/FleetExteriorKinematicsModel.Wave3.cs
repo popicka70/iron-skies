@@ -531,4 +531,23 @@ public static partial class FleetExteriorKinematicsModel
         thirdWheel: W(0.250f),
         flapLeft: H(0.9886f, -0.0904f, 0.1201f),
         flapMaxDeg: 45.0f);
+
+    // Nakajima Ki-43-II Hayabusa ("Oscar", Ha-115 IJA fighter; plane-bisected zero-pivot
+    // tapered ailerons, Nakajima Fowler "butterfly" combat flaps 40 deg, elevators, vertical
+    // sternpost rudder, sliding framed canopy hood, inward-retracting 580x170 mm main gear,
+    // and fixed 200x72 mm tailwheel).
+    private static readonly KinematicsProfile ProfileKi43 = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 22.0f,
+        rudderMaxDeg: 30.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.54f,
+        aileronLeft: H(0.9774f, -0.1045f, 0.1836f),
+        elevatorLeft: H(0.9912f, 0.0000f, 0.1325f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.290f),
+        thirdWheel: W(0.100f),
+        flapLeft: H(0.9773f, -0.1084f, 0.1821f),
+        flapMaxDeg: 40.0f);
 }

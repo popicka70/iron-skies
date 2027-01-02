@@ -654,6 +654,12 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
             "ra-ostfront-winter": ["ra-1940"],
         },
     },
+    # --- Imperial Japanese Army Air Service (1) ---
+    "ki43": {
+        "role": "fighter",
+        "allowedMarkings": ["ija-1942", "none"],
+        "excludedCamos": [],
+    },
     "mc202": {
         "role": "fighter",
         "allowedMarkings": ["ra-1940", "anr-1944", "icbaf-1944", "none"],

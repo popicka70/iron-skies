@@ -385,7 +385,7 @@ public sealed class ControlLinkagesAndStructuralLoadTests(ITestOutputHelper outp
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         string[] dirs = Directory.GetDirectories(aircraftRoot);
-        Assert.Equal(60, dirs.Length);
+        Assert.Equal(61, dirs.Length);
 
         var spit = Load("spitfire-mk9");
         var p47 = Load("p47d-25");
