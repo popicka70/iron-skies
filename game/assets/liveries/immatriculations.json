@@ -883,6 +883,97 @@
       ]
     },
     {
+      "id": "ijn-ai-208",
+      "displayName": "IJN AI-208 — Carrier Akagi Dive-Bomber",
+      "era": "1941-42 IJN",
+      "leadingText": "",
+      "trailingText": "",
+      "finSerial": "AI-208",
+      "textColorHex": "#D6D4CA",
+      "outlineColorHex": "#18191A",
+      "outlineWidthPx": 1,
+      "fuselageBandStyle": "solid",
+      "fuselageBandHex": "#A61A1C",
+      "noseAccentStyle": "none",
+      "spinnerStyle": "solid",
+      "spinnerHex": "#242628",
+      "compatibleMarkings": [
+        "ijn-1941",
+        "ijn-1943"
+      ],
+      "compatibleRoles": [
+        "fighter",
+        "bomber"
+      ]
+    },
+    {
+      "id": "ijn-k-310",
+      "displayName": "IJN K-310 — Kanoya / Takao Kokutai",
+      "era": "1941-43 IJN",
+      "leadingText": "",
+      "trailingText": "",
+      "finSerial": "K-310",
+      "textColorHex": "#D6D4CA",
+      "outlineColorHex": "#18191A",
+      "outlineWidthPx": 1,
+      "fuselageBandStyle": "none",
+      "noseAccentStyle": "none",
+      "spinnerStyle": "default",
+      "spinnerHex": "#242628",
+      "compatibleMarkings": [
+        "ijn-1941",
+        "ijn-1943"
+      ],
+      "compatibleRoles": [
+        "fighter",
+        "bomber"
+      ]
+    },
+    {
+      "id": "ija-64-sentai-1",
+      "displayName": "IJA 64th Sentai — White 1 (Burma / China)",
+      "era": "1942-44 IJAAF",
+      "leadingText": "",
+      "trailingText": "",
+      "finSerial": "64-1",
+      "textColorHex": "#D6D4CA",
+      "outlineColorHex": "#18191A",
+      "outlineWidthPx": 2,
+      "fuselageBandStyle": "solid",
+      "fuselageBandHex": "#D6D4CA",
+      "noseAccentStyle": "none",
+      "spinnerStyle": "solid",
+      "spinnerHex": "#3A3E38",
+      "compatibleMarkings": [
+        "ija-1942"
+      ],
+      "compatibleRoles": [
+        "fighter"
+      ]
+    },
+    {
+      "id": "ija-50-sentai-24",
+      "displayName": "IJA 50th Sentai — Yellow 24 (Burma)",
+      "era": "1943-44 IJAAF",
+      "leadingText": "",
+      "trailingText": "",
+      "finSerial": "50-24",
+      "textColorHex": "#D6AC28",
+      "outlineColorHex": "#18191A",
+      "outlineWidthPx": 2,
+      "fuselageBandStyle": "solid",
+      "fuselageBandHex": "#D6AC28",
+      "noseAccentStyle": "none",
+      "spinnerStyle": "solid",
+      "spinnerHex": "#4A3C2C",
+      "compatibleMarkings": [
+        "ija-1942"
+      ],
+      "compatibleRoles": [
+        "fighter"
+      ]
+    },
+    {
       "id": "hungarian-v8",
       "displayName": "MKHL V.8+24 — 101. Puma Group",
       "era": "1944",
@@ -954,6 +1045,93 @@
       ],
       "compatibleAircraft": [
         "bf109-g6"
+      ]
+    },
+    {
+      "id": "ra-90-4",
+      "displayName": "RA 90-4 — 90a Squadriglia (4° Stormo)",
+      "era": "1941-43 RA",
+      "leadingText": "90",
+      "trailingText": "4",
+      "finSerial": "",
+      "textColorHex": "#1B1C1E",
+      "outlineColorHex": "#D6D4CA",
+      "outlineWidthPx": 2,
+      "fuselageBandStyle": "solid",
+      "fuselageBandHex": "#D6D4CA",
+      "noseAccentStyle": "none",
+      "spinnerStyle": "solid",
+      "spinnerHex": "#D6D4CA",
+      "compatibleMarkings": [
+        "ra-1940"
+      ],
+      "compatibleRoles": [
+        "fighter"
+      ]
+    },
+    {
+      "id": "ra-278-1",
+      "displayName": "RA 278-1 — 278a Squadriglia Aerosiluranti",
+      "era": "1941-43 RA",
+      "leadingText": "278",
+      "trailingText": "1",
+      "finSerial": "",
+      "textColorHex": "#1B1C1E",
+      "outlineColorHex": "#D6D4CA",
+      "outlineWidthPx": 2,
+      "fuselageBandStyle": "solid",
+      "fuselageBandHex": "#D6D4CA",
+      "noseAccentStyle": "none",
+      "spinnerStyle": "default",
+      "spinnerHex": "#D6D4CA",
+      "compatibleMarkings": [
+        "ra-1940"
+      ],
+      "compatibleRoles": [
+        "bomber"
+      ]
+    },
+    {
+      "id": "anr-1-12",
+      "displayName": "ANR 1-12 — 1° Gruppo Caccia",
+      "era": "1944-45 ANR",
+      "leadingText": "1",
+      "trailingText": "12",
+      "finSerial": "",
+      "textColorHex": "#D6D4CA",
+      "outlineColorHex": "#18191A",
+      "outlineWidthPx": 2,
+      "fuselageBandStyle": "none",
+      "noseAccentStyle": "none",
+      "spinnerStyle": "white-spiral",
+      "spinnerHex": "#181E1A",
+      "compatibleMarkings": [
+        "anr-1944"
+      ],
+      "compatibleRoles": [
+        "fighter",
+        "bomber"
+      ]
+    },
+    {
+      "id": "icbaf-51-4",
+      "displayName": "ICBAF 51-4 — 51° Stormo Co-Belligerent",
+      "era": "1943-45 ICBAF",
+      "leadingText": "51",
+      "trailingText": "4",
+      "finSerial": "",
+      "textColorHex": "#D6D4CA",
+      "outlineColorHex": "#18191A",
+      "outlineWidthPx": 2,
+      "fuselageBandStyle": "none",
+      "noseAccentStyle": "none",
+      "spinnerStyle": "default",
+      "spinnerHex": "#181E1A",
+      "compatibleMarkings": [
+        "icbaf-1944"
+      ],
+      "compatibleRoles": [
+        "fighter"
       ]
     },
     {

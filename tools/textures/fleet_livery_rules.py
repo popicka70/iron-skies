@@ -118,12 +118,13 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
         "role": "fighter",
         "allowedMarkings": [
             "luftwaffe-1944", "luftwaffe-1941", "slovak-snp-1944", "slovak-svz-1941",
-            "czechoslovak-1945", "hungarian-mkhl", "romanian-arr", "finnish-1945", "swiss-1944", "none",
+            "czechoslovak-1945", "hungarian-mkhl", "romanian-arr", "ra-1940", "anr-1944",
+            "finnish-1945", "swiss-1944", "none",
         ],
         "excludedCamos": ["rlm-02-71-65-bof"],
         "camoMarkings": {
-            "rlm-79-80-78-trop": ["luftwaffe-1941", "luftwaffe-1944"],
-            "rlm-79-78-sand": ["luftwaffe-1941", "luftwaffe-1944"],
+            "rlm-79-80-78-trop": ["luftwaffe-1941", "luftwaffe-1944", "ra-1940"],
+            "rlm-79-78-sand": ["luftwaffe-1941", "luftwaffe-1944", "ra-1940"],
             "night-rlm-22-75": ["luftwaffe-1944", "luftwaffe-1941"],
             "lw-checker-nose-jg1": ["luftwaffe-1944", "luftwaffe-1941"],
             "lw-reich-defense-high-vis": ["luftwaffe-1944"],
@@ -131,7 +132,7 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
     },
     "bf109-k4": {
         "role": "fighter",
-        "allowedMarkings": ["luftwaffe-1944", "czechoslovak-1945", "none"],
+        "allowedMarkings": ["luftwaffe-1944", "anr-1944", "czechoslovak-1945", "none"],
         "excludedCamos": [
             "rlm-70-71-65-early", "rlm-02-71-65-bof",
             "rlm-79-80-78-trop", "rlm-79-78-sand", "night-rlm-22-75", "lw-checker-nose-jg1",
@@ -154,15 +155,15 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
         "role": "fighter",
         "allowedMarkings": [
             "raf-1944", "usaaf-1944", "vvs-1943", "czechoslovak-1945",
-            "polish-1944", "free-french-1944", "italian-anr", "none",
+            "polish-1944", "free-french-1944", "icbaf-1944", "italian-anr", "none",
         ],
         "excludedCamos": ["raf-bob-temperate", "raf-bob-black-white-belly", "raf-bob-yellow-nose", "raf-night-turbinlite-black"],
         "camoMarkings": {
             "raf-day-fighter-dday": ["raf-1944", "polish-1944", "czechoslovak-1945", "free-french-1944"],
             "raf-day-fighter-dday-lower": ["raf-1944", "polish-1944", "czechoslovak-1945", "free-french-1944"],
             "raf-2taf-field-checker": ["raf-1944", "polish-1944", "czechoslovak-1945", "free-french-1944"],
-            "raf-desert-mto": ["raf-1944", "usaaf-1944", "polish-1944", "free-french-1944", "italian-anr"],
-            "raf-mediterranean-sicily": ["raf-1944", "usaaf-1944", "polish-1944", "free-french-1944", "italian-anr"],
+            "raf-desert-mto": ["raf-1944", "usaaf-1944", "polish-1944", "free-french-1944", "icbaf-1944", "italian-anr"],
+            "raf-mediterranean-sicily": ["raf-1944", "usaaf-1944", "polish-1944", "free-french-1944", "icbaf-1944", "italian-anr"],
             "raf-malta-blue-overpaint": ["raf-1944", "polish-1944", "free-french-1944"],
             "raf-winter-whitewash": ["vvs-1943", "raf-1944"],
             "raf-seac-jungle": ["raf-1944"],
@@ -295,7 +296,7 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
     },
     "p39q": {
         "role": "fighter",
-        "allowedMarkings": ["usaaf-1944", "usaaf-1942", "vvs-1943", "vvs-1941", "free-french-1944", "italian-anr", "none"],
+        "allowedMarkings": ["usaaf-1944", "usaaf-1942", "vvs-1943", "vvs-1941", "free-french-1944", "icbaf-1944", "italian-anr", "none"],
         "excludedCamos": [
             "usaaf-nmf-standard", "usaaf-nmf-dday", "usaaf-nmf-checker-nose",
             "usaaf-nmf-red-tails", "usaaf-nmf-yellow-nose", "usaaf-nmf-blue-nose",
@@ -305,7 +306,7 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
             "usaaf-vvs-lend-lease": ["vvs-1943", "vvs-1941"],
             "usaaf-vvs-pokryshkin-silver": ["vvs-1943", "vvs-1941"],
             "usaaf-winter-whitewash": ["vvs-1943", "vvs-1941"],
-            "usaaf-mto-desert": ["usaaf-1942", "usaaf-1944", "free-french-1944", "italian-anr"],
+            "usaaf-mto-desert": ["usaaf-1942", "usaaf-1944", "free-french-1944", "icbaf-1944", "italian-anr"],
         },
     },
     # --- USAAF Bombers & Transport (6) ---
@@ -426,11 +427,11 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
     },
     "ju87d": {
         "role": "bomber",
-        "allowedMarkings": ["luftwaffe-1941", "luftwaffe-1944", "hungarian-mkhl", "romanian-arr", "slovak-svz-1941", "none"],
+        "allowedMarkings": ["luftwaffe-1941", "luftwaffe-1944", "ra-1940", "anr-1944", "hungarian-mkhl", "romanian-arr", "slovak-svz-1941", "none"],
         "excludedCamos": _LW_FIGHTER_ONLY_CAMOS + ["lw-rlm-02-71-65", "lw-nachtjaeger-squiggle", "lw-bare-metal", "lw-late-field-patchwork"],
         "camoMarkings": {
-            "lw-trop-spotted": ["luftwaffe-1941", "luftwaffe-1944"],
-            "lw-trop-sand": ["luftwaffe-1941", "luftwaffe-1944"],
+            "lw-trop-spotted": ["luftwaffe-1941", "luftwaffe-1944", "ra-1940"],
+            "lw-trop-sand": ["luftwaffe-1941", "luftwaffe-1944", "ra-1940"],
         },
     },
     "hs129": {
@@ -446,12 +447,12 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
     },
     "ju88-a4": {
         "role": "bomber",
-        "allowedMarkings": ["luftwaffe-1941", "luftwaffe-1944", "finnish-1945", "hungarian-mkhl", "romanian-arr", "none"],
+        "allowedMarkings": ["luftwaffe-1941", "luftwaffe-1944", "ra-1940", "anr-1944", "finnish-1945", "hungarian-mkhl", "romanian-arr", "none"],
         "excludedCamos": _LW_FIGHTER_ONLY_CAMOS + ["lw-rlm-02-71-65", "lw-bare-metal"],
         "camoMarkings": {
-            "lw-trop-spotted": ["luftwaffe-1941", "luftwaffe-1944"],
-            "lw-trop-sand": ["luftwaffe-1941", "luftwaffe-1944"],
-            "lw-maritime-72-73": ["luftwaffe-1941", "luftwaffe-1944"],
+            "lw-trop-spotted": ["luftwaffe-1941", "luftwaffe-1944", "ra-1940"],
+            "lw-trop-sand": ["luftwaffe-1941", "luftwaffe-1944", "ra-1940"],
+            "lw-maritime-72-73": ["luftwaffe-1941", "luftwaffe-1944", "ra-1940"],
         },
     },
     "he111-h16": {
@@ -587,7 +588,7 @@ HISTORICAL_RULES: dict[str, dict[str, Any]] = {
     # --- Imperial Japanese Navy Air Service (1) ---
     "a6m2": {
         "role": "fighter",
-        "allowedMarkings": ["ijn-1941", "ijn-1943", "none"],
+        "allowedMarkings": ["ijn-1941", "ijn-1943", "ija-1942", "none"],
         "excludedCamos": ["ijn-night-fighter-black"],
         "camoMarkings": {
             "ijn-j3-ameiro": ["ijn-1941", "ijn-1943"],

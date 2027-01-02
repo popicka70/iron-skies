@@ -432,6 +432,36 @@ public sealed class AircraftLiveryTests
         Assert.Equal("raf-bob-temperate", sandbox.CamouflageId);
         Assert.Equal("luftwaffe-1944", sandbox.MarkingsId);
         Assert.Equal("lw-yellow-7-ii", sandbox.ImmatriculationId);
+
+        // 7. Spec 0194 IJA & Italian modular markings, immatriculations & zero-orphan fleet reachability.
+        Assert.Contains(cat.Markings, m => m.Id == "ija-1942" && !m.HasFinRudder);
+        Assert.Contains(cat.Markings, m => m.Id == "ra-1940" && m.HasFinRudder && !m.HasFuselage);
+        Assert.Contains(cat.Markings, m => m.Id == "anr-1944" && !m.HasFinRudder && m.HasFuselage);
+        Assert.Contains(cat.Markings, m => m.Id == "icbaf-1944" && m.HasFinRudder && m.HasFuselage);
+        Assert.Contains(cat.Markings, m => m.Id == "italian-anr");
+
+        Assert.Contains(g6Marks, m => m.Id == "ra-1940");
+        Assert.Contains(g6Marks, m => m.Id == "anr-1944");
+        Assert.Contains(cat.GetAllowedImmatriculations("bf109-g6", "ra-1940", true), i => i.Id == "ra-90-4");
+        Assert.Contains(cat.GetAllowedImmatriculations("bf109-g6", "anr-1944", true), i => i.Id == "anr-1-12");
+        Assert.Contains(cat.GetAllowedMarkings("bf109-k4", true), m => m.Id == "anr-1944");
+        Assert.Contains(cat.GetAllowedImmatriculations("ju87d", "ra-1940", true), i => i.Id == "ra-278-1");
+        Assert.Contains(cat.GetAllowedImmatriculations("ju88-a4", "ra-1940", true), i => i.Id == "ra-278-1");
+        Assert.Contains(cat.GetAllowedImmatriculations("spitfire-mk9", "icbaf-1944", true), i => i.Id == "icbaf-51-4");
+        Assert.Contains(cat.GetAllowedImmatriculations("p39q", "icbaf-1944", true), i => i.Id == "icbaf-51-4");
+        Assert.Contains(cat.GetAllowedImmatriculations("a6m2", "ija-1942", true), i => i.Id == "ija-64-sentai-1");
+        Assert.Contains(cat.GetAllowedImmatriculations("a6m2", "ija-1942", true), i => i.Id == "ija-50-sentai-24");
+        Assert.Contains(cat.GetAllowedImmatriculations("a6m2", "ijn-1941", true), i => i.Id == "ijn-ai-208");
+        Assert.Contains(cat.GetAllowedImmatriculations("a6m2", "ijn-1941", true), i => i.Id == "ijn-k-310");
+
+        // Verify deterministic stencil rasterization on new Italian & Japanese immatriculation presets.
+        Assert.True(cat.TryResolve("bf109-g6", new AircraftLiverySelection("rlm-74-75-76-standard", "ra-1940", "ra-90-4"), out ResolvedAircraftLivery ra90));
+        Assert.True(AircraftLiveryGlyphRasterizer.TryRasterize(ra90, out byte[] raRgba));
+        Assert.True(CountOpaquePixels(raRgba, 0, 200) > 1500);
+
+        Assert.True(cat.TryResolve("a6m2", new AircraftLiverySelection("ijn-j3-ameiro", "ija-1942", "ija-64-sentai-1"), out ResolvedAircraftLivery ija64));
+        Assert.True(AircraftLiveryGlyphRasterizer.TryRasterize(ija64, out byte[] ijaRgba));
+        Assert.True(CountOpaquePixels(ijaRgba, 400, 512) > 400);
     }
 
     private static AircraftLiveryCatalog LoadShippedCatalog(out List<string> aircraftIds)

@@ -391,6 +391,9 @@ public sealed class WeaponBallisticsDivergenceTests(ITestOutputHelper output)
             "usaaf-50-bomber-m21", "lw-mg81-def", "lw-mg131-mix", "lw-mg151-mgeschoss",
             "lw-mg151-night-glimmspur", "lw-mk108-bomber", "lw-mk108-night-glimmspur",
             "lw-mg17-fighter", "lw-mg151-15", "lw-mk103-heavy",
+            "ija-77-type89", "ijn-77-type92-flex", "ija-127-ho103", "ijn-132-type3",
+            "ijn-20-type99-mk2", "ija-20-ho5", "ijn-30-type5", "ija-37-ho203",
+            "it-77-breda-safat", "it-127-breda-safat",
         ];
         foreach (string beltId in allBeltIds)
         {
@@ -474,6 +477,33 @@ public sealed class WeaponBallisticsDivergenceTests(ITestOutputHelper output)
         Assert.Equal(AmmunitionKind.Incendiary, raf303[1].RoundKind);
         Assert.True(raf303[1].Incendiary);
         Assert.False(raf303[1].Explosive);
+
+        // Spec 0194 Japanese & Italian payload-typed impacts: HEI explosive vs AP-I / AP-T kinetic.
+        List<ProjectileImpactEvent> ho103 = CollectBeltGroundImpacts("ija-127-ho103", 4, catalogue);
+        Assert.Equal(4, ho103.Count);
+        Assert.False(ho103[0].Explosive);
+        Assert.Equal(AmmunitionKind.ArmorPiercingIncendiary, ho103[0].RoundKind);
+        Assert.True(ho103[1].Explosive && ho103[1].Incendiary && ho103[1].RoundKind == AmmunitionKind.HighExplosiveIncendiary);
+
+        List<ProjectileImpactEvent> it127 = CollectBeltGroundImpacts("it-127-breda-safat", 4, catalogue);
+        Assert.Equal(4, it127.Count);
+        Assert.False(it127[0].Explosive);
+        Assert.Equal(AmmunitionKind.ArmorPiercingIncendiary, it127[0].RoundKind);
+        Assert.True(it127[1].Explosive && it127[1].Incendiary && it127[1].RoundKind == AmmunitionKind.HighExplosiveIncendiary);
+
+        List<ProjectileImpactEvent> ijn30 = CollectBeltGroundImpacts("ijn-30-type5", 3, catalogue);
+        Assert.Equal(3, ijn30.Count);
+        Assert.True(ijn30[0].Explosive && ijn30[0].RoundKind == AmmunitionKind.HighExplosiveIncendiary);
+        Assert.Equal(0.045, ijn30[0].ExplosiveMassKg, 6);
+        Assert.False(ijn30[2].Explosive);
+        Assert.Equal(AmmunitionKind.ArmorPiercing, ijn30[2].RoundKind);
+
+        List<ProjectileImpactEvent> ija37 = CollectBeltGroundImpacts("ija-37-ho203", 3, catalogue);
+        Assert.Equal(3, ija37.Count);
+        Assert.True(ija37[0].Explosive && ija37[0].RoundKind == AmmunitionKind.HighExplosiveIncendiary);
+        Assert.Equal(0.040, ija37[0].ExplosiveMassKg, 6);
+        Assert.False(ija37[2].Explosive);
+        Assert.Equal(AmmunitionKind.ArmorPiercing, ija37[2].RoundKind);
     }
 
     [Fact]

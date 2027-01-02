@@ -6,8 +6,8 @@ using IronSkies.FlightModel.Combat;
 namespace IronSkies.Game;
 
 /// <summary>
-/// Builds cached multi-surface procedural <see cref="ArrayMesh"/> silhouettes for all 45 WW2
-/// bombs, rockets, and drop tanks from <see cref="StoreDefinition"/> visual fields (ADR-0015 / ADR-0030).
+/// Builds cached multi-surface procedural <see cref="ArrayMesh"/> silhouettes for WW2
+/// bombs, rockets, drop tanks, and aerial torpedoes from <see cref="StoreDefinition"/> visual fields (ADR-0015 / ADR-0030).
 /// Every projectile mesh is clean: NO rocket launch rails, stubs, mortar tubes, or drop-tank pylons
 /// are baked into the released store geometry (those live in <see cref="OrdnanceRackBuilder"/>).
 /// Local convention: nose forward along <c>-Z</c>, tail aft along <c>+Z</c>, dorsal top along <c>+Y</c>.
@@ -393,7 +393,9 @@ public static class OrdnanceMeshBuilder
 
     private static string InferFallbackProfile(StoreDefinition store) => store.Kind switch
     {
-        StoreKind.Torpedo => store.Id is "us-mk13-torp" or "ijn-type91-mod2" ? "torpedo-ww2-tailbox" : "torpedo-ww2",
+        StoreKind.Torpedo => store.Id is "us-mk13-torp" or "ijn-type91-mod2" or "it-f200-torp"
+            ? "torpedo-ww2-tailbox"
+            : "torpedo-ww2",
         StoreKind.Rocket => store.Id.StartsWith("rp3", StringComparison.Ordinal) ? "rocket-rp3"
             : store.Id.StartsWith("hvar", StringComparison.Ordinal) ? "rocket-hvar"
             : store.Id.StartsWith("wgr", StringComparison.Ordinal) ? "rocket-wgr21"
@@ -408,8 +410,11 @@ public static class OrdnanceMeshBuilder
         _ => store.Id.StartsWith("uk-hc-4000", StringComparison.Ordinal) ? "uk-hc-cookie"
             : store.Id.StartsWith("uk-sbc", StringComparison.Ordinal) ? "uk-sbc-box"
             : store.Id.StartsWith("uk-", StringComparison.Ordinal) ? "uk-mc-drum"
-            : store.Id.StartsWith("sc-", StringComparison.Ordinal) ? "lw-sc-ring"
-            : store.Id.StartsWith("fab-", StringComparison.Ordinal) ? "vvs-fab-ring"
+            : store.Id.StartsWith("sc-", StringComparison.Ordinal) || store.Id.StartsWith("it-", StringComparison.Ordinal) ? "lw-sc-ring"
+            : store.Id.StartsWith("ijn-type99", StringComparison.Ordinal) ? "us-ap-boxfin"
+            : store.Id.StartsWith("fab-", StringComparison.Ordinal)
+                || store.Id.StartsWith("ija-", StringComparison.Ordinal)
+                || store.Id.StartsWith("ijn-", StringComparison.Ordinal) ? "vvs-fab-ring"
             : "us-gp-boxfin",
     };
 

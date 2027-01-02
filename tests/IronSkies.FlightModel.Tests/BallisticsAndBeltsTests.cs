@@ -16,8 +16,8 @@ public sealed class BallisticsAndBeltsTests
     public void AmmunitionCatalogue_LoadsAllCartridgesAndBelts()
     {
         AmmunitionCatalogue catalogue = LoadCatalogue();
-        Assert.Equal(66, catalogue.AmmunitionCount);
-        Assert.Equal(27, catalogue.BeltCount);
+        Assert.Equal(94, catalogue.AmmunitionCount);
+        Assert.Equal(37, catalogue.BeltCount);
 
         Assert.True(catalogue.TryGetBelt("raf-hispano-1944", out BeltDefinition hispano));
         Assert.Equal(4, hispano.Rounds.Length);
@@ -142,6 +142,78 @@ public sealed class BallisticsAndBeltsTests
         Assert.Equal(AmmunitionKind.HighExplosiveIncendiary, ijn20.Rounds[0].Kind);
         Assert.True(ijn20.Rounds[0].ExplosiveMassKg > 0.008);
         Assert.Equal(TracerColorKind.Red, ijn20.Rounds[3].TracerColor);
+
+        // Spec 0194 Axis Pacific (IJA / late-IJN) & Italian (Regia Aeronautica) belts
+        Assert.True(catalogue.TryGetBelt("ija-77-type89", out BeltDefinition ija77));
+        Assert.Equal(5, ija77.Rounds.Length);
+        Assert.Equal(7.7, ija77.Rounds[0].CaliberMm);
+        Assert.Equal(AmmunitionKind.HighExplosiveIncendiary, ija77.Rounds[2].Kind);
+        Assert.Equal(TracerColorKind.Red, ija77.Rounds[4].TracerColor);
+
+        Assert.True(catalogue.TryGetBelt("ijn-77-type92-flex", out BeltDefinition ijn77Flex));
+        Assert.Equal(4, ijn77Flex.Rounds.Length);
+        Assert.Equal(7.7, ijn77Flex.Rounds[0].CaliberMm);
+        Assert.Equal(AmmunitionKind.Incendiary, ijn77Flex.Rounds[2].Kind);
+        Assert.Equal(TracerColorKind.Red, ijn77Flex.Rounds[3].TracerColor);
+
+        Assert.True(catalogue.TryGetBelt("ija-127-ho103", out BeltDefinition ho103));
+        Assert.Equal(4, ho103.Rounds.Length);
+        Assert.Equal(12.7, ho103.Rounds[0].CaliberMm);
+        Assert.Equal(AmmunitionKind.HighExplosiveIncendiary, ho103.Rounds[1].Kind);
+        Assert.Equal(0.0008, ho103.Rounds[1].ExplosiveMassKg, 6);
+        Assert.Equal(TracerColorKind.Red, ho103.Rounds[3].TracerColor);
+
+        Assert.True(catalogue.TryGetBelt("ijn-132-type3", out BeltDefinition type3));
+        Assert.Equal(4, type3.Rounds.Length);
+        Assert.Equal(13.2, type3.Rounds[0].CaliberMm);
+        Assert.Equal(23.0, type3.Rounds[0].PenetrationMmRha);
+        Assert.Equal(0.0015, type3.Rounds[1].ExplosiveMassKg, 6);
+        Assert.Equal(TracerColorKind.Red, type3.Rounds[3].TracerColor);
+
+        Assert.True(catalogue.TryGetBelt("ijn-20-type99-mk2", out BeltDefinition type99Mk2));
+        Assert.Equal(4, type99Mk2.Rounds.Length);
+        Assert.Equal(20.0, type99Mk2.Rounds[0].CaliberMm);
+        Assert.Equal(22.0, type99Mk2.Rounds[2].PenetrationMmRha);
+        Assert.Equal(4.0, type99Mk2.Rounds[3].SelfDestructSeconds, 6);
+        Assert.Equal(TracerColorKind.Red, type99Mk2.Rounds[3].TracerColor);
+
+        Assert.True(catalogue.TryGetBelt("ija-20-ho5", out BeltDefinition ho5));
+        Assert.Equal(4, ho5.Rounds.Length);
+        Assert.Equal(20.0, ho5.Rounds[0].CaliberMm);
+        Assert.Equal(0.0785, ho5.Rounds[0].MassKg, 6);
+        Assert.Equal(19.0, ho5.Rounds[2].PenetrationMmRha);
+        Assert.Equal(TracerColorKind.Red, ho5.Rounds[3].TracerColor);
+
+        Assert.True(catalogue.TryGetBelt("ijn-30-type5", out BeltDefinition type5));
+        Assert.Equal(3, type5.Rounds.Length);
+        Assert.Equal(30.0, type5.Rounds[0].CaliberMm);
+        Assert.Equal(0.045, type5.Rounds[0].ExplosiveMassKg, 6);
+        Assert.Equal(3.5, type5.Rounds[0].SelfDestructSeconds, 6);
+        Assert.Equal(36.0, type5.Rounds[2].PenetrationMmRha);
+        Assert.Equal(TracerColorKind.Orange, type5.Rounds[2].TracerColor);
+
+        Assert.True(catalogue.TryGetBelt("ija-37-ho203", out BeltDefinition ho203));
+        Assert.Equal(3, ho203.Rounds.Length);
+        Assert.Equal(37.0, ho203.Rounds[0].CaliberMm);
+        Assert.Equal(0.040, ho203.Rounds[0].ExplosiveMassKg, 6);
+        Assert.Equal(4.0, ho203.Rounds[0].SelfDestructSeconds, 6);
+        Assert.Equal(32.0, ho203.Rounds[2].PenetrationMmRha);
+        Assert.Equal(TracerColorKind.Red, ho203.Rounds[2].TracerColor);
+
+        Assert.True(catalogue.TryGetBelt("it-77-breda-safat", out BeltDefinition it77));
+        Assert.Equal(5, it77.Rounds.Length);
+        Assert.Equal(7.7, it77.Rounds[0].CaliberMm);
+        Assert.Equal(AmmunitionKind.ArmorPiercing, it77.Rounds[1].Kind);
+        Assert.Equal(AmmunitionKind.Incendiary, it77.Rounds[2].Kind);
+        Assert.Equal(TracerColorKind.YellowWhite, it77.Rounds[4].TracerColor);
+
+        Assert.True(catalogue.TryGetBelt("it-127-breda-safat", out BeltDefinition it127));
+        Assert.Equal(4, it127.Rounds.Length);
+        Assert.Equal(12.7, it127.Rounds[0].CaliberMm);
+        Assert.Equal(19.0, it127.Rounds[0].PenetrationMmRha);
+        Assert.Equal(AmmunitionKind.HighExplosiveIncendiary, it127.Rounds[1].Kind);
+        Assert.Equal(0.0008, it127.Rounds[1].ExplosiveMassKg, 6);
+        Assert.Equal(TracerColorKind.White, it127.Rounds[3].TracerColor);
     }
 
     [Fact]
@@ -582,6 +654,16 @@ public sealed class BallisticsAndBeltsTests
     [InlineData("vvs-ns37", 37.0, 880.0, 250.0)]
     [InlineData("usaaf-37mm-m4", 37.0, 610.0, 150.0)]
     [InlineData("lw-bk37-at", 37.0, 1140.0, 160.0)]
+    [InlineData("ija-77-type89", 7.7, 795.0, 850.0)]
+    [InlineData("ijn-77-type92-flex", 7.7, 750.0, 600.0)]
+    [InlineData("ija-127-ho103", 12.7, 770.0, 800.0)]
+    [InlineData("ijn-132-type3", 13.2, 790.0, 800.0)]
+    [InlineData("ijn-20-type99-mk2", 20.0, 750.0, 500.0)]
+    [InlineData("ija-20-ho5", 20.0, 740.0, 800.0)]
+    [InlineData("ijn-30-type5", 30.0, 730.0, 480.0)]
+    [InlineData("ija-37-ho203", 37.0, 570.0, 120.0)]
+    [InlineData("it-77-breda-safat", 7.7, 740.0, 850.0)]
+    [InlineData("it-127-breda-safat", 12.7, 765.0, 650.0)]
     public void EasternFrontBelts_FireDeterministicallyWithZeroAllocation(
         string beltId, double expectedCaliberMm, double muzzleMs, double rpm)
     {

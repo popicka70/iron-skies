@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.World;
 
 namespace IronSkies.FlightModel.Tests;
 
@@ -57,6 +58,9 @@ public sealed class AircraftFactionResolverTests
     [InlineData("he111-h16", AircraftNationality.Germany, AaaFaction.Axis)]
     [InlineData("he177", AircraftNationality.Germany, AaaFaction.Axis)]
     [InlineData("a6m2", AircraftNationality.Japan, AaaFaction.Axis)]
+    [InlineData("mc202", AircraftNationality.Italy, AaaFaction.Axis)]
+    [InlineData("sm79", AircraftNationality.Italy, AaaFaction.Axis)]
+    [InlineData("cr42", AircraftNationality.Italy, AaaFaction.Axis)]
     [InlineData("ju52-3m", AircraftNationality.Germany, AaaFaction.Axis)]
     [InlineData("me262-a1a", AircraftNationality.Germany, AaaFaction.Axis)]
     [InlineData("spitfire-mk9", AircraftNationality.UnitedKingdom, AaaFaction.Allied)]
@@ -143,5 +147,47 @@ public sealed class AircraftFactionResolverTests
         Assert.False(AircraftFactionResolver.AreHostile(AaaFaction.Neutral, AaaFaction.Allied));
         Assert.True(AircraftFactionResolver.AreHostile(AaaFaction.Axis, AaaFaction.Allied));
         Assert.True(AircraftFactionResolver.AreHostile(AaaFaction.Allied, AaaFaction.Axis));
+    }
+
+    [Fact]
+    public void ItalyNationalityOrdinal_And_MissionDateCoBelligerentResolution_AreZeroAlloc()
+    {
+        Assert.Equal((byte)7, (byte)AircraftNationality.Italy);
+
+        MissionDate preArmistice = new(1943, 9, 7);
+        MissionDate armisticeDay = new(1943, 9, 8);
+        MissionDate postArmistice = new(1944, 6, 15);
+
+        foreach (string id in new[] { "mc202", "sm79", "cr42" })
+        {
+            Assert.Equal(AircraftNationality.Italy, AircraftFactionResolver.ResolveNationality(id));
+            Assert.True(AircraftFactionResolver.IsAxisAircraft(id));
+            Assert.Equal(AaaFaction.Axis, AircraftFactionResolver.ResolveAaaFaction(id));
+
+            // Pre-Armistice Regia Aeronautica stays Axis regardless of co-belligerent flag.
+            Assert.Equal(AaaFaction.Axis, AircraftFactionResolver.ResolveAaaFactionForMission(id, preArmistice, coBelligerentItalianAllied: false));
+            Assert.Equal(AaaFaction.Axis, AircraftFactionResolver.ResolveAaaFactionForMission(id, preArmistice, coBelligerentItalianAllied: true));
+
+            // Post-Armistice: ANR default remains Axis; explicit ICBAF mission resolves Allied.
+            Assert.Equal(AaaFaction.Axis, AircraftFactionResolver.ResolveAaaFactionForMission(id, armisticeDay, coBelligerentItalianAllied: false));
+            Assert.Equal(AaaFaction.Allied, AircraftFactionResolver.ResolveAaaFactionForMission(id, armisticeDay, coBelligerentItalianAllied: true));
+            Assert.Equal(AaaFaction.Allied, AircraftFactionResolver.ResolveAaaFactionForMission(id, postArmistice, coBelligerentItalianAllied: true));
+        }
+
+        // Non-Italian aircraft are unaffected by the Italian co-belligerent flag.
+        Assert.Equal(AaaFaction.Axis, AircraftFactionResolver.ResolveAaaFactionForMission("bf109-g6", postArmistice, coBelligerentItalianAllied: true));
+        Assert.Equal(AaaFaction.Axis, AircraftFactionResolver.ResolveAaaFactionForMission("a6m2", postArmistice, coBelligerentItalianAllied: true));
+        Assert.Equal(AaaFaction.Allied, AircraftFactionResolver.ResolveAaaFactionForMission("spitfire-mk9", postArmistice, coBelligerentItalianAllied: true));
+
+        long alloc = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            for (int i = 0; i < 1000; i++)
+            {
+                _ = AircraftFactionResolver.ResolveAaaFactionForMission(" mc202 ", postArmistice, coBelligerentItalianAllied: true);
+                _ = AircraftFactionResolver.ResolveAaaFactionForMission("sm79", preArmistice, coBelligerentItalianAllied: true);
+                _ = AircraftFactionResolver.ResolveAaaFactionForMission("cr42", armisticeDay, coBelligerentItalianAllied: false);
+            }
+        });
+        Assert.Equal(0L, alloc);
     }
 }

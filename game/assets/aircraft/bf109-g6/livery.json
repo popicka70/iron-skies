@@ -52,7 +52,8 @@
       "roughnessBias": 0.05,
       "allowedMarkings": [
         "luftwaffe-1941",
-        "luftwaffe-1944"
+        "luftwaffe-1944",
+        "ra-1940"
       ]
     },
     {
@@ -65,7 +66,8 @@
       "roughnessBias": 0.06,
       "allowedMarkings": [
         "luftwaffe-1941",
-        "luftwaffe-1944"
+        "luftwaffe-1944",
+        "ra-1940"
       ]
     },
     {
@@ -273,6 +275,8 @@
     "czechoslovak-1945",
     "hungarian-mkhl",
     "romanian-arr",
+    "ra-1940",
+    "anr-1944",
     "finnish-1945",
     "swiss-1944",
     "none"

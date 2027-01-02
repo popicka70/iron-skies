@@ -73,8 +73,10 @@ class LiveryAssetsTests(unittest.TestCase):
         for req in (
             "raf-1944", "raf-1940", "usaaf-1944", "usaaf-1942", "vvs-1943", "vvs-1941",
             "slovak-snp-1944", "slovak-svz-1941", "czechoslovak-1945", "polish-1944",
-            "free-french-1944", "luftwaffe-1944", "ww1-german-1917", "ww1-rfc-1917", "ww1-french-1916",
-            "hungarian-mkhl", "romanian-arr", "italian-anr", "finnish-1945", "swiss-1944", "none",
+            "free-french-1944", "luftwaffe-1944", "ijn-1941", "ijn-1943", "ija-1942",
+            "ww1-german-1917", "ww1-rfc-1917", "ww1-french-1916",
+            "hungarian-mkhl", "romanian-arr", "ra-1940", "anr-1944", "icbaf-1944",
+            "italian-anr", "finnish-1945", "swiss-1944", "none",
         ):
             self.assertIn(req, ids)
 
@@ -115,6 +117,8 @@ class LiveryAssetsTests(unittest.TestCase):
             "raf-po-s-bomber", "usaaf-g4-c", "usaaf-lg-w-bomber", "vvs-white-14",
             "vvs-normandie-6", "lw-yellow-7-ii", "lw-bomber-a1-af",
             "romanian-yellow-4", "finnish-mt452", "italian-51-4",
+            "ija-64-sentai-1", "ija-50-sentai-24", "ijn-ai-208", "ijn-k-310",
+            "ra-90-4", "ra-278-1", "anr-1-12", "icbaf-51-4",
             "ww1-jasta11-425", "ww1-rfc-b6213", "ww1-spa3-2",
             "none", "custom",
         ):
@@ -281,6 +285,31 @@ class LiveryAssetsTests(unittest.TestCase):
                 self.assertGreater(pl.get("finAbsXCenter", 0.0), 1.0, f"{ac} twin-fin finAbsXCenter missing")
             if ac == "p38j":
                 self.assertGreater(pl.get("fuseAbsXCenter", 0.0), 1.0, "p38j twin-boom fuseAbsXCenter missing")
+
+    def test_all_single_prop_aircraft_have_valid_spinner_zones(self) -> None:
+        """Guard against single-prop airframes losing spinner/nose bounds during livery generation."""
+        aircraft_dirs = sorted(
+            p for p in AIRCRAFT_DIR.iterdir()
+            if p.is_dir() and (p / "aircraft.json").is_file() and (p / "damage.json").is_file()
+        )
+        single_prop_checked = 0
+        for d in aircraft_dirs:
+            dmg = json.loads((d / "damage.json").read_text(encoding="utf-8"))
+            parts = {
+                str(v.get("partId", ""))
+                for v in dmg.get("volumes", [])
+                if "center" in v
+            }
+            engines = {p for p in parts if p.startswith("Engine")}
+            props = {p for p in parts if p.startswith("Propeller")}
+            if len(engines) == 1 and len(props) == 1:
+                single_prop_checked += 1
+                pl = json.loads((d / "livery.json").read_text(encoding="utf-8"))["placement"]
+                tip = float(pl.get("spinnerZTip", 0.0))
+                back = float(pl.get("spinnerZBack", 0.0))
+                self.assertLess(tip, back, f"{d.name} single-prop must have spinnerZTip < spinnerZBack (got {tip}, {back})")
+                self.assertLess(back, 0.0, f"{d.name} single-prop must have spinnerZBack < 0.0 (got {back})")
+        self.assertGreaterEqual(single_prop_checked, 30, "Expected >= 30 single-prop fleet aircraft")
 
     def test_exterior_shaders_use_disjoint_instance_uniform_indices(self) -> None:
         """Guard against Godot 4 merged-mesh / NextPass instance_uniform slot collisions."""

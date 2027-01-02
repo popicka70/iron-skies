@@ -12,9 +12,19 @@ public sealed class StoreMetadataTests
     public void Catalogue_AllStoresParseWithValidWarheadAndFiller()
     {
         StoreDefinition[] stores = StoreLoader.LoadFromDirectory(StoresDir);
-        Assert.True(stores.Length >= 24);
+        Assert.True(stores.Length >= 65);
 
         var byId = stores.ToDictionary(s => s.Id, StringComparer.Ordinal);
+        Assert.Equal(WarheadClass.ArmorPiercing, byId["ijn-type99-800-ap"].WarheadClass);
+        Assert.Equal(ExplosiveFillerKind.Tnt, byId["ijn-type99-800-ap"].ExplosiveFiller);
+        Assert.Equal(WarheadClass.GeneralPurpose, byId["ijn-type80-800-he"].WarheadClass);
+        Assert.Equal(WarheadClass.Torpedo, byId["it-f200-torp"].WarheadClass);
+        Assert.Equal(ExplosiveFillerKind.Aluminized, byId["it-f200-torp"].ExplosiveFiller);
+        foreach (string gpId in new[] { "ija-50kg", "ija-100kg", "ija-250kg", "it-50t", "it-100m", "it-250m", "it-500m" })
+        {
+            Assert.Equal(WarheadClass.GeneralPurpose, byId[gpId].WarheadClass);
+            Assert.Equal(ExplosiveFillerKind.Tnt, byId[gpId].ExplosiveFiller);
+        }
         Assert.Equal(WarheadClass.GeneralPurpose, byId["an-m64-500"].WarheadClass);
         Assert.Equal(ExplosiveFillerKind.Tnt, byId["an-m64-500"].ExplosiveFiller);
         Assert.Equal(68.0, byId["an-m64-500"].ExplosiveMassKg);
