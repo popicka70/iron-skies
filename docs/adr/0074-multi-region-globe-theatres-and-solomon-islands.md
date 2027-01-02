@@ -1,6 +1,6 @@
 # ADR-0074 — Multi-Region Round-Earth Globe Theatres and the Solomon Islands
 
-- **Status:** Accepted
+- **Status:** Accepted (partially superseded by [ADR-0076](0076-single-universal-round-earth-globe.md) for global coordinate framing; retains regional `EPSG:32757` scenery zone and Solomon Islands nature/sea/weather decisions)
 - **Date:** 2026-12-31
 - **Extends:** [ADR-0014](0014-round-earth-world.md) (Round-Earth `--globe`), [ADR-0013](0013-content-distribution.md) (Out-of-git content packs), [ADR-0022](0022-continental-multi-runway-airfields.md) (Airfields), [ADR-0041](0041-living-weather-and-cloud-light.md) (Living weather), [ADR-0067](0067-photoreal-finish-atmosphere-clouds-bocage-and-materials.md) (Vegetation & canopy), [ADR-0070](0070-photoreal-rocky-mountains-and-alpine-cliffs.md) (Mountain lithology & treeline)
 
