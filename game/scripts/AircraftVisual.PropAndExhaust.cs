@@ -67,6 +67,8 @@ public sealed partial class AircraftVisual : Node3D
         "p38j" => 1.755f,
         "p39q" => 1.771f,
         "a6m2" => 1.450f,
+        "d3a1" => 1.550f,
+        "mc202" => 1.525f,
         _ => 1.65f,
     };
 

@@ -962,6 +962,8 @@ public partial class Main : Node3D
             or "he111-h16" or "he177" or "ju88-a4" or "ju52-3m"
             or "ar234-b2" or "me262-a1a" or "ho229-v3" or "me163-b1a" => "spitfire-mk9",
         "a6m2" => "p51d-25",
+        "d3a1" => "p38j",
+        "mc202" => "spitfire-mk9",
         "ju87d" => "hurricane-mk2b",
         "hs129" => "il2m3",
         "p51d-25" => "fw190-a8",

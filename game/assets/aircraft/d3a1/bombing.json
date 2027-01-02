@@ -1,0 +1,43 @@
+{
+  "aircraftId": "d3a1",
+  "sight": "ReflectorDive",
+  "secondarySight": "None",
+  "sightVariantId": "ijn-type98",
+  "secondarySightVariantId": null,
+  "autopilot": "None",
+  "defaultApproach": "dive",
+  "defaultFuze": "Instant",
+  "rackProfile": "ijn-trapeze-250+2x-60kg",
+  "optics": {
+    "magnification": 1.0,
+    "fovDeg": 14.0,
+    "maxForwardDeg": 18.0,
+    "trailMaxMrad": 180.0
+  },
+  "station": {
+    "eyeBody": [
+      -0.34,
+      0.0,
+      -0.765
+    ],
+    "lookDirBody": [
+      0.985,
+      0.0,
+      0.174
+    ],
+    "freeLookFovDeg": 60.0,
+    "opticalFlatBody": null,
+    "isGlazedNose": false,
+    "hasExteriorCutout": false,
+    "posture": "pilot"
+  },
+  "bombBay": null,
+  "diveBrakes": {
+    "cd0Increment": 0.095,
+    "transitSeconds": 2.0,
+    "hasAutoPullout": false,
+    "pulloutG": 4.8,
+    "defaultReleaseAglM": 450.0,
+    "hasDiveSiren": false
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "notes": "Aichi D3A1 Model 11 ('Val') rear observer/gunner open dorsal station. Single flexible 7.7 mm Type 92 (Lewis derivative) fed by 97-round top pan drums (7 drums / 679 rounds total, 4.0 s drum reload), ring-and-bead AA sight, folded-down aft turtledeck (open slipstream). Body frame +X forward, +Y right, +Z down, origin at CoG. Vertical tail fin at X = -6.49..-7.20 m, Z = -1.87 m is masked by a dedicated aft occlusion cone.",
+  "mounts": [
+    {
+      "name": "rear",
+      "pivot": [
+        -1.78,
+        0.0,
+        -0.70
+      ],
+      "gun": {
+        "name": "7.7 mm Type 92",
+        "muzzleVelocity": 745,
+        "rpm": 600,
+        "ammo": 679,
+        "damage": 1.6,
+        "dispersion": 0.0046,
+        "projectileMass": 0.0113,
+        "beltId": "ijn-77-type92-flex"
+      },
+      "count": 1,
+      "barrelLengthM": 0.62,
+      "barrelLateralOffsetsM": [
+        0.0
+      ],
+      "azimuth": [
+        115,
+        245
+      ],
+      "elevation": [
+        -8,
+        68
+      ],
+      "startAzimuthDeg": 180,
+      "startElevationDeg": 22,
+      "traverse": 75,
+      "elevationRate": 65,
+      "powered": false,
+      "computingSight": false,
+      "crew": [
+        -1.26,
+        0.0,
+        -0.52
+      ],
+      "crewMemberId": "crew_gunner",
+      "feedKind": "drum",
+      "magazineCapacity": 97,
+      "reloadDurationSec": 4.0,
+      "sightKind": "RingAndBead",
+      "isOpenSlipstream": true,
+      "planformNormPos": [
+        0.5,
+        0.54
+      ],
+      "occlusion": [
+        {
+          "direction": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "halfAngle": 42.0
+        },
+        {
+          "direction": [
+            -0.985,
+            0.0,
+            -0.174
+          ],
+          "halfAngle": 7.5
+        },
+        {
+          "direction": [
+            -0.996,
+            0.0,
+            -0.085
+          ],
+          "halfAngle": 6.5
+        },
+        {
+          "direction": [
+            -0.994,
+            0.0,
+            0.105
+          ],
+          "halfAngle": 5.5
+        },
+        {
+          "direction": [
+            -0.960,
+            0.220,
+            0.172
+          ],
+          "halfAngle": 8.0
+        },
+        {
+          "direction": [
+            -0.960,
+            -0.220,
+            0.172
+          ],
+          "halfAngle": 8.0
+        },
+        {
+          "direction": [
+            -0.895,
+            0.425,
+            0.135
+          ],
+          "halfAngle": 8.0
+        },
+        {
+          "direction": [
+            -0.895,
+            -0.425,
+            0.135
+          ],
+          "halfAngle": 8.0
+        }
+      ],
+      "source": "IJN Type 99 Carrier Bomber Model 11 (Aichi D3A1) rear flexible 7.7 mm Type 92 dorsal mount: 7x 97-rd pan drums (679 rds), az +-65 deg ([115, 245]), el [-8, +68], RingAndBead AA sight, open slipstream aft deck, vertical tail-fin & tailplane occlusion cutouts."
+    }
+  ]
+}

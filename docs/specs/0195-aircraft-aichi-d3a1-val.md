@@ -1,6 +1,6 @@
 # 0195 — Aircraft: Aichi D3A1 Model 11 ("Val")
 
-**Status:** planned
+**Status:** done
 **Updated:** 2027-01-02
 **Area:** aircraft art, flight-model, cockpit, crew-stations, combat, bombing, rendering, audio, liveries, tools, docs
 **Depends on:** [ADR-0077](../adr/0077-ww2-global-airwar-asset-expansion.md), [Spec 0194](0194-axis-pacific-and-italian-airwar-foundation.md)
@@ -49,24 +49,24 @@ Add the **Aichi D3A1 Model 11 ("Val", Type 99 Carrier Bomber)** (`d3a1`) to Iron
 
 ## Subsystem Implementation Plan
 
-1. [ ] **Historical Research & Validation Baseline:**
+1. [x] **Historical Research & Validation Baseline:**
    - Author `docs/research/aichi-d3a1-val.md` *(new)* and `game/assets/aircraft/d3a1/validation.md` *(new)* documenting Kinsei 44 power/altitude tables, elliptical-wing polar, dive-brake terminal speed (`~240 kt` in `60°–70°` dive), swinging trapeze clearance, and Type 97 / Type 92 ballistics.
-2. [ ] **Blender Exterior, Gear, Dive Brakes & LODs (`tools/blender/build_d3a1.py` *(new)*):**
+2. [x] **Blender Exterior, Gear, Dive Brakes & LODs (`tools/blender/build_d3a1.py` *(new)*):**
    - Level donor to flight datum, normalize to `14.36 × 10.20 m`, separate articulated `Propeller`, `AileronL/R`, `FlapL/R`, `DiveBrakeL/R`, `ElevatorL/R`, `Rudder`, fixed spatted `GearMainL/R` + `GearTail` (`art/aircraft/d3a1/gear.toml` + `gear_reference.toml` via `tools/blender/build_gear.py`), sliding rear canopy deck, centerline swinging bomb trapeze, and 32 structural break pieces (`<= 60,000` tris LOD0).
    - Export `d3a1_lod0.glb`, generate `d3a1_lod1.glb` / `d3a1_lod2.glb` (`tools/blender/build_lods.py`), side impostor (`tools/make_imposter.py`), `d3a1_pilot.glb` (`tools/blender/build_fleet_pilots.py`), and `art/aircraft/d3a1/side_profile.toml`.
-3. [ ] **Original 4K PBR Skin & Modular 3-Layer Liveries (`tools/blender/build_d3a1_skin.py` *(new)*, [ADR-0073](../adr/0073-modular-aircraft-livery-markings-and-immatriculation.md)):**
+3. [x] **Original 4K PBR Skin & Modular 3-Layer Liveries (`tools/blender/build_d3a1_skin.py` *(new)*, [ADR-0073](../adr/0073-modular-aircraft-livery-markings-and-immatriculation.md)):**
    - Bake 100% original 4K albedo/normal/ORM/AO (`<= 0` skin patches) plus unmarked modular base camos in `game/assets/aircraft/d3a1/livery.json`: Pearl Harbor / Coral Sea *J3 Ameiro* light grey-green (carrier *Akagi* `ijn-ai-208` from [Spec 0194](0194-axis-pacific-and-italian-airwar-foundation.md), *Kaga* `AII-205`, *Shokaku* `EI-201`), *Zuikaku* Coral Sea / Solomons scheme, and late-1942 *D1* dark-green-over-grey Solomons field repaint (`ijn-1941`, `ijn-1943` markings).
-4. [ ] **Hero 3D Pilot Cockpit (`tools/blender/build_d3a1_cockpit.py` *(new)*):**
+4. [x] **Hero 3D Pilot Cockpit (`tools/blender/build_d3a1_cockpit.py` *(new)*):**
    - Build zero-defect two-seat greenhouse hero cockpit (`d3a1_cockpit.glb`, `art/aircraft/d3a1/cockpit_geometry.toml`) featuring Kinsei radial metric gauges, dive-angle windscreen graticule lines, telescopic/Type 98 reflector dive sight (`ReflectorDive`), bomb-trapeze selector, dive-brake lever, and pilot seat/harness; register hero eye in `SpitfireCockpitMotionModel.GetHeroPilotEyeDatum` and add `FighterCockpit.cs` fit mapping.
-5. [ ] **Rear Gunner 3D Station (`tools/blender/build_d3a1_stations.py` *(new)*, [ADR-0046](../adr/0046-non-pilot-crew-stations-architecture.md), [ADR-0064](../adr/0064-crew-station-ui-mode-and-weapon-separation.md)):**
-   - Author `d3a1_stations.glb`, `game/assets/aircraft/d3a1/crew.json`, and `game/assets/aircraft/d3a1/gunners.json` for the rear observer/gunner station (`dorsal_rear`): articulated flexible `7.7 mm Type 92` mount with `97`-rd pan drum reload animation, `RingAndBead` 3D sight, fold-down turtledeck framing, open-slipstream acoustics (`isOpenSlipstream: true`), and vertical tail-fin occlusion cones (`0` self-hits).
-6. [ ] **6-DOF Flight Model, Damage, Dive Bombing & Loadouts:**
+5. [x] **Rear Gunner 3D Station (`tools/blender/build_d3a1_stations.py` *(new)*, [ADR-0046](../adr/0046-non-pilot-crew-stations-architecture.md), [ADR-0064](../adr/0064-crew-station-ui-mode-and-weapon-separation.md)):**
+   - Author `d3a1_stations.glb`, `game/assets/aircraft/d3a1/crew.json`, and `game/assets/aircraft/d3a1/gunners.json` for the rear observer/gunner station (`rear`): articulated flexible `7.7 mm Type 92` mount with `97`-rd pan drum reload animation, `RingAndBead` 3D sight, fold-down turtledeck framing, open-slipstream acoustics (`isOpenSlipstream: true`), and vertical tail-fin occlusion cones (`0` self-hits).
+6. [x] **6-DOF Flight Model, Damage, Dive Bombing & Loadouts:**
    - Author `tools/gen_d3a1_aero.py` *(new)*, `game/assets/aircraft/d3a1/{aircraft.json,aero.csv,aero.csv.import,damage.json,bombing.json,loadouts.json}`.
    - Configure `diveBrakes` drag & dive-recovery trim response, non-self-sealing wing tanks (`selfSealing: false`), `SingleSparMetal` damage overrides in `tools/aircraft_damage_metadata.json`, and loadouts (`1x250kg+2x60kg`, `1x250kg`, `2x60kg`).
-7. [ ] **C# Runtime, Audio, Solomons Planeset & Unit Tests:**
+7. [x] **C# Runtime, Audio, Solomons Planeset & Unit Tests:**
    - Wire `d3a1` into `AircraftFactionResolver` (`AircraftNationality.Japan`, Axis), `Gallery.Roster.cs`, `SinglePlayerAircraftSummaryModel.cs`, `AircraftVisual*.cs` (incl. `AircraftVisual.CrewStations.cs`), `DamageDecals.cs`, `FleetExteriorKinematicsModel.cs` (incl. `DiveBrakeL/R` deflection), `FleetExhaustAndPropModel*.cs`, `FleetCanopyGlassModel.cs`, `FleetCockpitLifeModel.cs`, `SpitfireAudioMath.cs` / `EngineAudio.cs` (Spec 0187 `radial14` Kinsei 44), `AircraftMaterialFinishModel.cs`, `AircraftVisibilityModel.cs`, `AirTrafficPlan.cs`, `Main.WorldBuild.cs`, `Main.TestCrewStations.cs`, `game/export_presets.cfg`, 29-locale display/station strings, and Solomons Blitz/online operations (`game/assets/online_operations/blitz-guadalcanal-henderson-1942.json`, `blitz-munda-lagoon-1943.json`).
    - Add `tests/IronSkies.FlightModel.Tests/D3a1DataTests.cs` *(new)* verifying speed, climb, stall, dive-brake deceleration, zero-alloc step, and crew manifest integrity.
-8. [ ] **Reimport, Golden, Visual QA & Full Gate:**
+8. [x] **Reimport, Golden, Visual QA & Full Gate:**
    - Run `XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import` + `python3 tools/aircraft_texture_import.py` (BC7 VRAM compression) + second import; pin takeoff golden in `tests/data/takeoff_goldens.json`; capture & inspect 9-view Gallery exterior + day/night pilot cockpit + rear gunner station snapshots; pass full `tools/run_gates.sh`.
 
 ## File & Registry Touch-List
@@ -108,3 +108,4 @@ dotnet test tests/IronSkies.FlightModel.Tests -c Release
 ## Changelog
 
 - 2027-01-02 — Initial single-aircraft Tier A spec created under [ADR-0077](../adr/0077-ww2-global-airwar-asset-expansion.md).
+- 2027-01-02 — Completed full Tier A `d3a1` implementation: LOD0 (`57,604` tris, `14.361 × 10.200 × 4.012 m`, `0` skin patches, `0` side-profile errors, `0` gear audit issues, `99%` hitbox coverage), hero 3D cockpit (`56,014` tris, `0` authored-part defects, `0.0/0.0 deg²` see-through, `0/76` layout errors), rear flexible 7.7 mm Type 92 station (`rear` ID aligned with `ju87d`/`po2` and 29-locale `"crew.station.rear"`, `4,666` tris, `0/398` gun self-hits, `--crew-station-test` PASS), tandem exterior crew (`5,988`/`2,274` tris), 4K BC7 PBR *Ameiro* skin + modular liveries (*Akagi* `AI-208`, *Kaga* `AII-205`, *Shokaku* `EI-201`), calibrated Kinsei 44 6-DOF FDM (`max|p|=0.003 deg/s` hands-off cruise, `816 m` pinned takeoff golden), Solomons Blitz ops, and full 15-check gate green.

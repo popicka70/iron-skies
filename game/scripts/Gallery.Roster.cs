@@ -54,6 +54,8 @@ public sealed partial class Gallery
         new("yak3", "Yak-3", "Yakovlev Yak-3"),
         new("i16", "I-16 Type 24", "Polikarpov I-16 Type 24 'Ishak'"),
         new("a6m2", "A6M2 Zero", "Mitsubishi A6M2 Model 21 Zero"),
+        new("d3a1", "D3A1 Val", "Aichi D3A1 Model 11 Val"),
+        new("mc202", "C.202 Folgore", "Macchi C.202 Folgore"),
         new("po2", "Po-2 (U-2VS)", "Polikarpov Po-2 (U-2VS)"),
         new("fokker-dr1", "Fokker Dr.I", "Fokker Dr.I Dreidecker (WW1)"),
         new("albatros-dva", "Albatros D.Va", "Albatros D.Va (WW1)"),

@@ -1,0 +1,79 @@
+{
+  "loadouts": [
+    {
+      "name": "1x250kg+2x60kg",
+      "releaseMode": "single",
+      "source": "Aichi D3A1 Model 11 standard carrier dive-bombing strike fit: 1x Type 98 No. 25 (250 kg) bomb on centerline swinging trapeze + 2x Type 97 No. 6 (60 kg) bombs on outboard wing shackles (370 kg total). Body-frame stations measured against d3a1_lod0.glb.",
+      "stations": [
+        {
+          "store": "ijn-type98-250",
+          "count": 1,
+          "position": [-0.30, 0.0, 0.90],
+          "internal": false,
+          "rackStyle": "etc-500",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "ijn-type97-60",
+          "count": 1,
+          "position": [-0.15, -4.72, 0.45],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "ijn-type97-60",
+          "count": 1,
+          "position": [-0.15, 4.72, 0.45],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "1x250kg",
+      "releaseMode": "single",
+      "source": "Aichi D3A1 Model 11 long-range anti-shipping carrier strike fit: 1x Type 98 No. 25 (250 kg) bomb on centerline swinging trapeze. Body-frame station measured against d3a1_lod0.glb.",
+      "stations": [
+        {
+          "store": "ijn-type98-250",
+          "count": 1,
+          "position": [-0.30, 0.0, 0.90],
+          "internal": false,
+          "rackStyle": "etc-500",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "2x60kg",
+      "releaseMode": "pairs",
+      "source": "Aichi D3A1 Model 11 light tactical / reconnaissance strike fit: 2x Type 97 No. 6 (60 kg) bombs on outboard wing shackles. Body-frame stations measured against d3a1_lod0.glb.",
+      "stations": [
+        {
+          "store": "ijn-type97-60",
+          "count": 1,
+          "position": [-0.15, -4.72, 0.45],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "ijn-type97-60",
+          "count": 1,
+          "position": [-0.15, 4.72, 0.45],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    }
+  ]
+}

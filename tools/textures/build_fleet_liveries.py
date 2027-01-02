@@ -35,6 +35,7 @@ if str(_THIS_DIR) not in sys.path:
 
 from fleet_livery_camos import (
     IJN_FIGHTER_CAMOS,
+    ITALIAN_FIGHTER_CAMOS,
     LUFTWAFFE_CAMOS,
     RAF_BOMBER_CAMOS,
     RAF_FIGHTER_CAMOS,
@@ -116,8 +117,11 @@ AIRCRAFT_PROFILES: dict[str, tuple[list[dict[str, Any]], str, str, str]] = {
     "tu2":            (VVS_CAMOS, "vvs-amt4-6-green-black", "vvs-1943", "vvs-white-27"),
     "il4":            (VVS_CAMOS, "vvs-amt4-6-green-black", "vvs-1943", "vvs-white-27"),
     "po2":            (VVS_CAMOS, "vvs-night-witch", "vvs-1943", "vvs-white-27"),
-    # Imperial Japanese Navy Air Service (1)
+    # Imperial Japanese Navy Air Service (2)
     "a6m2":           (IJN_FIGHTER_CAMOS, "ijn-j3-ameiro", "ijn-1941", "ijn-ai-101"),
+    "d3a1":           (IJN_FIGHTER_CAMOS, "ijn-j3-ameiro", "ijn-1941", "ijn-ai-208"),
+    # Regia Aeronautica / ANR / ICBAF (1)
+    "mc202":          (ITALIAN_FIGHTER_CAMOS, "original-baked", "ra-1940", "ra-90-4"),
 }
 
 
