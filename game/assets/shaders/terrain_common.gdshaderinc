@@ -195,6 +195,17 @@ float inset_weight(vec2 uv, float feather) {
     return weight.x * weight.y;
 }
 
+// Unwraps longitude (x) across the +-180 deg Antimeridian only when a rect crosses it,
+// leaving non-wrapping regional rects (Europe, Solomons) completely unchanged.
+vec2 geo_rect_uv(vec2 geo_pos, vec4 rect) {
+    float dx = geo_pos.x - rect.x;
+    if (rect.x + rect.z > 180.0 || rect.x < -180.0) {
+        if (dx < -180.0) dx += 360.0;
+        else if (dx > 180.0) dx -= 360.0;
+    }
+    return vec2(dx, geo_pos.y - rect.y) / rect.zw;
+}
+
 bool geo_detail_in_mask(ivec2 cell, int mask) {
     if (any(lessThan(cell, ivec2(0))) || any(greaterThan(cell, ivec2(1))))
         return false;
@@ -468,14 +479,16 @@ void fragment() {
     } else if (geo_photo) {
         vec2 gdx = dFdx(geographic_pos);
         vec2 gdy = dFdy(geographic_pos);
-        vec2 wide_uv = (geographic_pos - geo_wide_rect.xy) / geo_wide_rect.zw;
-        vec2 near_uv = (geographic_pos - geo_near_rect.xy) / geo_near_rect.zw;
+        if (gdx.x < -180.0) gdx.x += 360.0; else if (gdx.x > 180.0) gdx.x -= 360.0;
+        if (gdy.x < -180.0) gdy.x += 360.0; else if (gdy.x > 180.0) gdy.x -= 360.0;
+        vec2 wide_uv = geo_rect_uv(geographic_pos, geo_wide_rect);
+        vec2 near_uv = geo_rect_uv(geographic_pos, geo_near_rect);
         vec4 wide = textureGrad(geo_wide_tex, wide_uv, gdx / geo_wide_rect.zw, gdy / geo_wide_rect.zw);
         vec4 near_photo = textureGrad(geo_near_tex, near_uv, gdx / geo_near_rect.zw, gdy / geo_near_rect.zw);
         albedo = mix(vec3(0.12, 0.14, 0.08), wide.rgb, wide.a * inset_weight(wide_uv, 0.025));
         albedo = mix(albedo, near_photo.rgb, near_photo.a * inset_weight(near_uv, 0.15));
         if (geo_detail_enabled && geo_detail_mask != 0) {
-            vec2 gdetail_uv = (geographic_pos - geo_detail_rect.xy) / geo_detail_rect.zw;
+            vec2 gdetail_uv = geo_rect_uv(geographic_pos, geo_detail_rect);
             float gdetail_w = geo_detail_tile_weight(gdetail_uv);
             if (gdetail_w > 0.0) {
                 vec3 gdetail = textureGrad(geo_detail_tex, gdetail_uv,
@@ -953,6 +966,7 @@ void fragment() {
                     ? geographic_pos.x
                     : -0.37 + (source_pos.x - (map_rect.x + 0.5 * map_rect.z))
                         / (111320.0 * max(cos(radians(gd_lat)), 0.1));
+                float gd_lon_wrap = mod(gd_lon + 180.0, 360.0) - 180.0;
 
                 // Perceptual sRGB metrics of the underlying Sentinel-2 / base orthophoto.
                 vec3 p_srgb = sqrt(max(photo, vec3(0.0)));
@@ -972,12 +986,20 @@ void fragment() {
                 float dark_wood_photo = (1.0 - smoothstep(0.24, 0.42, p_luma)) * smoothstep(-0.01, 0.03, p_green);
                 float alpine_fac = max(smoothstep(650.0, 1350.0, gd_elev_m),
                     smoothstep(0.24, 0.48, gd_sin_slope) * smoothstep(260.0, 680.0, gd_elev_m));
-                float med_lat = (1.0 - smoothstep(43.2, 45.6, gd_lat)) * smoothstep(23.5, 29.0, gd_lat);
+                float med_lon = smoothstep(-11.0, -9.5, gd_lon_wrap) * (1.0 - smoothstep(38.0, 43.0, gd_lon_wrap));
+                float med_lat = (1.0 - smoothstep(43.2, 45.6, gd_lat)) * smoothstep(23.5, 29.0, gd_lat) * med_lon;
                 float med_dry = smoothstep(0.02, 0.14, p_warm) * (1.0 - smoothstep(0.025, 0.075, p_green));
                 // Tropical South Pacific / equatorial rainforest mask (0.0 poleward of 23.5 deg).
                 float tropical_lat = 1.0 - smoothstep(17.5, 23.5, abs(gd_lat));
-                // Arid North Africa / Sahara desert mask (strictly 16..37.6 N; 0.0 in Europe and tropics).
-                float arid_lat = (1.0 - smoothstep(36.8, 37.6, gd_lat)) * smoothstep(16.0, 22.0, gd_lat);
+                // Longitude-gated Sahara/North Africa/Arabia plus SH Outback/Namib/Atacama deserts
+                // (mirrors GlobalBiomeModel.AridClimateFactor; 0.0 in Europe, Japan, Okinawa, Florida, China, Solomons).
+                float sahara_lon = smoothstep(-20.0, -17.0, gd_lon_wrap) * (1.0 - smoothstep(58.0, 64.0, gd_lon_wrap));
+                float arid_north = (1.0 - smoothstep(36.8, 37.6, gd_lat)) * smoothstep(16.0, 22.0, gd_lat) * sahara_lon;
+                float sh_desert_lat = smoothstep(18.0, 21.5, -gd_lat) * (1.0 - smoothstep(30.0, 34.0, -gd_lat));
+                float au_lon = smoothstep(114.0, 118.0, gd_lon_wrap) * (1.0 - smoothstep(140.0, 144.0, gd_lon_wrap));
+                float af_lon = smoothstep(11.0, 14.0, gd_lon_wrap) * (1.0 - smoothstep(24.0, 27.0, gd_lon_wrap));
+                float sa_lon = smoothstep(-73.0, -70.5, gd_lon_wrap) * (1.0 - smoothstep(-67.5, -65.5, gd_lon_wrap));
+                float arid_lat = max(arid_north, sh_desert_lat * max(au_lon, max(af_lon, sa_lon)));
                 float desert_sand = arid_lat
                     * (1.0 - smoothstep(-0.004, 0.018, p_green))
                     * smoothstep(0.055, 0.135, p_warm)
@@ -1064,8 +1086,11 @@ void fragment() {
                     blend1 = 0.0;
                 }
                 env_scale *= 1.0 - 0.62 * plan_w * (1.0 - 0.5 * plan_green);
+                float eu_field_lon = smoothstep(-28.0, -25.0, gd_lon_wrap) * (1.0 - smoothstep(42.0, 46.0, gd_lon_wrap));
+                float eu_field_lat = smoothstep(35.0, 36.5, gd_lat) * (1.0 - smoothstep(71.0, 74.0, gd_lat));
                 float field_far = 1.0 - smoothstep(6500.0, 11000.0, gd_cam_dist);
                 float field_w = field_far * (1.0 - plan_w)
+                    * (eu_field_lon * eu_field_lat)
                     * (1.0 - arid_lat)
                     * (1.0 - tropical_lat)
                     * (1.0 - smoothstep(0.07, 0.22, town))
@@ -1086,7 +1111,7 @@ void fragment() {
                 vec3 field_nrm_pert = vec3(0.0);
                 if (on_field) {
                     // Bocage: small fields and a hedge on every line (matches FieldBocageModel.ComputeBocageSmallFactor).
-                    float small = smoothstep(-2.8, -2.2, gd_lon) * (1.0 - smoothstep(0.10, 0.50, gd_lon))
+                    float small = smoothstep(-2.8, -2.2, gd_lon_wrap) * (1.0 - smoothstep(0.10, 0.50, gd_lon_wrap))
                         * smoothstep(47.9, 48.3, gd_lat) * (1.0 - smoothstep(49.7, 50.0, gd_lat));
                     float hedge_h = mix(2.7, 4.6, small);
                     vec2 flat_sun = atmo_sun.xz / max(length(atmo_sun.xz), 0.001);

@@ -52,6 +52,8 @@ internal sealed partial class WeatherVisualController
     private double _lastWindSpeed = double.NaN;
     private double _lastWindDir = double.NaN;
     private double _lastCelestialSimTime = double.NaN;
+    private double _lastCelestialLatDeg = double.NaN;
+    private double _lastCelestialLonDeg = double.NaN;
     private GraphicsQualityPreset? _lastQualityPreset;
     private float _lastCloudFogBegin = float.NaN;
     private float _lastCloudFogEnd = float.NaN;
@@ -199,6 +201,8 @@ internal sealed partial class WeatherVisualController
         _timeOfDayUtcHours = timeOfDayUtcHours;
         _dayOfYear = dayOfYear;
         _lastCelestialSimTime = double.NaN;
+        _lastCelestialLatDeg = double.NaN;
+        _lastCelestialLonDeg = double.NaN;
         _lastAtmoUpdateSimTimeSec = double.NaN;
         _hasLastAppliedVol = false;
         _hasLastCelestial = false;
@@ -251,14 +255,20 @@ internal sealed partial class WeatherVisualController
         visual = AtObserver(in visual, in sample, sim, ground, origin, camera, simTimeSec);
 
         bool hasTimeOfDay = _timeOfDayUtcHours.HasValue;
+        (double observerLatDeg, double observerLonDeg) = ResolveObserverGeodeticDeg(sim, origin, globe);
+        bool observerMovedForEphemeris = globe is not null
+            && (double.IsNaN(_lastCelestialLatDeg)
+                || Math.Abs(observerLatDeg - _lastCelestialLatDeg) >= CelestialObserverMoveThresholdDeg
+                || Math.Abs(GlobalBiomeModel.WrapDeltaLonDeg(observerLonDeg - _lastCelestialLonDeg)) >= CelestialObserverMoveThresholdDeg);
         bool celestialTickDue = hasTimeOfDay && (force
             || double.IsNaN(_lastCelestialSimTime)
-            || Math.Abs(simTimeSec - _lastCelestialSimTime) >= 0.5);
+            || Math.Abs(simTimeSec - _lastCelestialSimTime) >= 0.5
+            || observerMovedForEphemeris);
         GraphicsQualityPreset currentPreset = GameSettings.GraphicsQuality;
         bool qualityChanged = _lastQualityPreset != currentPreset;
 
-        double observerLatDeg = ResolveObserverLatitudeDeg(sim, origin, globe);
-        bool auroraCandidate = observerLatDeg >= AuroraSkyModel.MinLatitudeDeg
+        double auroraAbsLatDeg = Math.Abs(observerLatDeg);
+        bool auroraCandidate = auroraAbsLatDeg >= AuroraSkyModel.MinLatitudeDeg
             && (hasTimeOfDay
                 ? (!_hasLastCelestial || _lastCelestial.SolarElevationDeg < AuroraSkyModel.MaxSunElevationDeg)
                 : _baseSunElevationDeg < AuroraSkyModel.MaxSunElevationDeg);
@@ -346,9 +356,13 @@ internal sealed partial class WeatherVisualController
             if (celestialTickDue || !_hasLastCelestial)
             {
                 _lastCelestialSimTime = simTimeSec;
+                double ephLatDeg = globe is not null ? observerLatDeg : _latitudeDeg;
+                double ephLonDeg = globe is not null ? observerLonDeg : _longitudeDeg;
+                _lastCelestialLatDeg = ephLatDeg;
+                _lastCelestialLonDeg = ephLonDeg;
                 double utcHours = _timeOfDayUtcHours!.Value + simTimeSec / 3600.0;
                 celestial = CelestialEphemeris.Evaluate(
-                    utcHours, _latitudeDeg, _longitudeDeg, _dayOfYear);
+                    utcHours, ephLatDeg, ephLonDeg, _dayOfYear);
                 _lastCelestial = celestial;
                 _hasLastCelestial = true;
             }
@@ -395,7 +409,7 @@ internal sealed partial class WeatherVisualController
         ApplyExposure(camera, delta, force);
 
         AuroraSkyModel.AuroraSkyParams aurora = AuroraSkyModel.Compute(
-            observerLatDeg,
+            auroraAbsLatDeg,
             atmo.SunElevationDegrees,
             atmo.OvercastFactor,
             moonIllum,
@@ -726,28 +740,39 @@ internal sealed partial class WeatherVisualController
     }
 
     private const double MinShadowCoverage = 0.05;
+    private const double CelestialObserverMoveThresholdDeg = 0.05;
     private const double ImmersionPathM = 250.0;  // full mist from about 0.01 per metre
     private const double SunPathTopM = 15_000.0;  // above every cloud
     private const double SunPathMaxM = 40_000.0;
     private const double SunPathStopAt = 4.0;     // 2 % of the sun is left
 
-    private double ResolveObserverLatitudeDeg(
+    private (double LatDeg, double LonDeg) ResolveObserverGeodeticDeg(
         AircraftSimulator? sim,
         TerrainOrigin origin,
         GlobeFlight? globe)
     {
         if (globe is not null)
         {
-            return globe.GeodeticPosition.Latitude / GlobeGeodesy.Degrees;
+            return (
+                globe.GeodeticPosition.Latitude / GlobeGeodesy.Degrees,
+                GlobalBiomeModel.WrapLonDeg(globe.GeodeticPosition.Longitude / GlobeGeodesy.Degrees));
         }
 
         if (origin.Easting != 0.0 || origin.Northing != 0.0)
         {
             double east = sim is not null ? origin.Easting + sim.State.Position.X : origin.Easting;
             double north = sim is not null ? origin.Northing + sim.State.Position.Y : origin.Northing;
-            return GlobeGeodesy.Unproject(east, north).Latitude / GlobeGeodesy.Degrees;
+            GlobeGeodesy.Geodetic geo = GlobeGeodesy.Unproject(east, north);
+            return (
+                geo.Latitude / GlobeGeodesy.Degrees,
+                GlobalBiomeModel.WrapLonDeg(geo.Longitude / GlobeGeodesy.Degrees));
         }
 
-        return _latitudeDeg;
+        return (_latitudeDeg, _longitudeDeg);
     }
+
+    private double ResolveObserverLatitudeDeg(
+        AircraftSimulator? sim,
+        TerrainOrigin origin,
+        GlobeFlight? globe) => ResolveObserverGeodeticDeg(sim, origin, globe).LatDeg;
 }
