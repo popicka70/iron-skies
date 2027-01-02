@@ -70,26 +70,33 @@ Ju 88), `AileronL/R`, `FlapL/R`, `ElevatorL/R`, `Rudder`, `GearMainL/R`, `GearTa
 python3 tools/blueprint_extract.py --aircraft <id> --profiles
 
 # 1. build LOD0 + rebake normal/AO/paint (1–3 minutes per aircraft)
-blender --background --python-exit-code 1 --python tools/blender/build_<id>.py
+flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/build_<id>.py
 
 # 1b. silhouette score against the drawing (IoU >= 0.93)
 python3 tools/blueprint_score.py --aircraft <id>
 
+# 1c. Spec 0136 Stage 2 retractable gear (REQUIRED for any aircraft with art/aircraft/<id>/gear.toml):
+#     Keep the Stage 1 base .blend committed in Git LFS, update `base` (sha256) and `base_size` in
+#     art/aircraft/<id>/gear.toml to match it, then cut wells/doors/legs before build_lods.py —
+#     skipping this wipes Stage 2 gear nodes (e.g. GearRestDoorL/R) on rebuild.
+flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/build_gear.py -- <id>
+flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/audit_gear.py -- <id>
+
 # 2. validate span/length/tris and contract nodes
-blender --background --python-exit-code 1 --python tools/blender/validate_aircraft.py -- \
+flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/validate_aircraft.py -- \
   --glb game/assets/aircraft/<id>/model/<id>_lod0.glb \
   --id <id> --span <s> --length <l>
 
 # 3. review sheets (turntable + orthographic silhouettes)
-blender --background --python-exit-code 1 --python tools/blender/render_turntable.py -- \
+flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/render_turntable.py -- \
   --glb game/assets/aircraft/<id>/model/<id>_lod0.glb \
   --prefix <id> --out docs/media/aircraft
-blender --background --python-exit-code 1 --python tools/blender/render_silhouette.py -- \
+flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/render_silhouette.py -- \
   --glb game/assets/aircraft/<id>/model/<id>_lod0.glb \
   --prefix <id> --out docs/media/aircraft --views side,top,front
 
-# 4. LOD1/LOD2 from the same source
-blender --background --python-exit-code 1 --python tools/blender/build_lods.py -- --aircraft <id>
+# 4. LOD1/LOD2 from the same source (after Stage 2 gear is baked into LOD0)
+flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/build_lods.py -- --aircraft <id>
 
 # 5. MANDATORY reimport, then in-engine snapshots
 XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import

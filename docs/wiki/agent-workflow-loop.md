@@ -1,5 +1,5 @@
 ---
-updated: 2027-01-01
+updated: 2027-01-02
 covers:
   - "tools/workflow/**"
   - ".claude/**"
@@ -113,7 +113,8 @@ way is impossible). Text that did not help is not rewritten, it moves up.
   comparing rendered colours after tone-mapping), calibrate it once on a known defect and verify the reported number matches the
   picture. When counting repeated runs of a flaky test, check every run's `Passed` count — not only the failure count — so a run
   that executed zero tests cannot count as green.
-- **Godot 4 spatial shader lint (`tests/python/test_shader_lint.py`):** Rejects `return` directly inside `void fragment()` of `shader_type spatial;` shaders (which fail silently at runtime with no build-time error).
+- **Godot 4 shader lint (`tests/python/test_shader_lint.py`):** Rejects `return` directly inside `void fragment()` of `shader_type spatial;` shaders and function parameters in `.gdshader`/transitively `#include`d `.gdshaderinc` files that shadow shader `uniform`s (`SHADER ERROR: Redefinition of '<uniform>'`, where Godot exits 0 silently).
+- **Manual `git worktree add` guard (`raw-git-worktree-add`):** Blocks creating branch worktrees in this repository with raw `git worktree add` (which omits terrain/region symlinks and `game/.godot/{editor,uid_cache.bin}`, causing `run_gates.sh` exit 2 or 6+ min imports) and points to `tools/new_worktree.sh <lane> feature/<topic> [--no-photos]` (or `--here`); `--detach` read-only checks and other repositories pass.
 - **Generic guard-tag parsing (`transcripts.py`):** `GUARD_ID_RE` / `GUARD_DENY_RE` match `[<prefix>-guard:<id>]` pre-tool denial tags (not only `[workflow-guard:<id>]`) so hook denials from wrapper environments count under `stopped` instead of appearing as uncovered error groups.
 - **Session handoff briefs are not owner messages:** `transcripts.py` skips `"Background (from the session..."` handoff preambles in
   `_owner_text()` so delegated continuations do not produce false `owner-asks-for-status` or `owner-finds-defect` hits.
@@ -149,6 +150,11 @@ The loop may not do these alone. Remove an entry when it is decided or done.
   in batch mode on unknown view keys), reject or document `--ai-skill` values outside `novice|average|veteran` in
   `Main.CliOptions.cs`, and verify donor cutout extent / closed-gear underside coverage in `tools/blender/gear_skin.py:heal()`
   so patches crossing empty space inside a wider cutout do not leave flank holes.
+- **Livery/camo generator hygiene & `RenderEngine.csproj` link parity:** Add `--only <id>` (or byte-identical skip) to
+  `tools/textures/build_livery_markings.py` so adding a national atlas does not dirty untouched LFS PNGs; make
+  `tools/textures/build_bf109_camos.py` preserve existing `schemaVersion >= 2` `livery.json` unless `--write-livery-json` is passed;
+  and build `tools/audio/RenderEngine.csproj` (or assert its manual `<Compile Include=...>` links cover every `SpitfireAudioMath*.cs` /
+  `SpitfireSoundscapeSynth*.cs` partial file) in `run_gates.sh` or `tests/python/`.
 
 ## Key Entry Points
 
