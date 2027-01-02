@@ -284,6 +284,43 @@ public sealed class RegionalZoneTests
             double r = System.Math.Sqrt(af.EcefX * af.EcefX + af.EcefY * af.EcefY + af.EcefZ * af.EcefZ);
             Assert.InRange(r, 6_350_000.0, 6_380_000.0);
         }
+
+        // ResolveAllForTheatre must delegate earth-globe, pacific-1942, and EPSG:4326 to ResolveAllGlobal
+        // without projecting Singapore/Tarawa/Midway/Pearl Harbor through Europe UTM 30N.
+        AirfieldPlacementSpec[] earthResolved = full
+            .FilterForTheatre(AirfieldCatalog.EarthGlobeTheatreId)
+            .ResolveAllForTheatre(AirfieldCatalog.EarthGlobeTheatreId, 0.0, 0.0, AirfieldCatalog.Wgs84Crs);
+        Assert.Equal(full.Specs.Count, earthResolved.Length);
+        Assert.All(earthResolved, a =>
+        {
+            Assert.True(double.IsFinite(a.CenterEast) && double.IsFinite(a.CenterNorth)
+                && double.IsFinite(a.EcefX) && double.IsFinite(a.EcefY) && double.IsFinite(a.EcefZ)
+                && double.IsFinite(a.GridHeadingRad));
+            if (AirfieldCatalog.IsPacificRegion(a.Region) && !AirfieldCatalog.IsSolomonsRegion(a.Region))
+            {
+                Assert.Equal(0.0, a.CenterEast);
+                Assert.Equal(0.0, a.CenterNorth);
+            }
+        });
+
+        AirfieldPlacementSpec[] pacResolved = full
+            .FilterForTheatre(AirfieldCatalog.PacificTheatreId)
+            .ResolveAllForTheatre(AirfieldCatalog.PacificTheatreId, 0.0, 0.0, AirfieldCatalog.Wgs84Crs);
+        Assert.Equal(pacificAll.Specs.Count, pacResolved.Length);
+        foreach (string id in new[]
+        {
+            "airfield-kallang-singapore",
+            "airfield-tarawa-hawkins",
+            "airfield-midway-henderson",
+            "airfield-pearl-harbor-ford-island",
+        })
+        {
+            AirfieldPlacementSpec af = pacResolved.Single(a => a.Id == id);
+            Assert.Equal(0.0, af.CenterEast);
+            Assert.Equal(0.0, af.CenterNorth);
+            double r = System.Math.Sqrt(af.EcefX * af.EcefX + af.EcefY * af.EcefY + af.EcefZ * af.EcefZ);
+            Assert.InRange(r, 6_350_000.0, 6_380_000.0);
+        }
     }
 
     [Fact]

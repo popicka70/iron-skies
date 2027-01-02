@@ -191,6 +191,13 @@ public sealed partial class AirfieldCatalog
         double originNorthing,
         string? crs)
     {
+        if (string.Equals(theatreId, EarthGlobeTheatreId, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(theatreId, PacificTheatreId, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(crs?.Trim(), Wgs84Crs, StringComparison.OrdinalIgnoreCase))
+        {
+            return ResolveAllGlobal();
+        }
+
         if (!string.Equals(crs?.Trim(), SolomonsCrs, StringComparison.OrdinalIgnoreCase))
         {
             return ResolveAll(originEasting, originNorthing);
