@@ -1,0 +1,27 @@
+Fiat CR.42 Falco (`cr42`) — Asset Provenance & License Notice
+=============================================================
+
+Exterior Base Mesh Adaptation (CC0 1.0 Public Domain):
+  - Source donor: "Fiat CR.42 Falco" by mgg8 ("airmuseums")
+  - Canonical URL: https://airmuseums.co.uk/hangar/fiat-cr-42-falco
+  - Sketchfab reference: https://sketchfab.com/3d-models/fiat-cr42-falco-92016bf987b94d7e996899153012bdf8
+  - Raw GLB SHA-256 prefix: 26656faacbf7a937
+  - Donor license: CC0 1.0 Universal (Public Domain Dedication)
+  - All bundled donor materials, embedded WebP/PNG textures, UVs, ALL 4x floating
+    3D fascist fasces wing roundels, fuselage circular discs, fuselage "13"/"95"
+    unit codes/crests, fin Savoy cross and royal crown, raw donor wheels, and
+    donor cockpit interior placeholders were unconditionally stripped prior to
+    adaptation into the Iron Skies datum (9.700 m upper / 6.500 m lower sesquiplane
+    span x 8.270 m length, leveled -13.41 deg to flight datum).
+
+Iron Skies Original Derivative & Project-Original Artwork (All Rights Reserved — ADR-0015):
+  - All 4K PBR exterior textures (`cr42_paint_albedo.png`, `cr42_camo_normal.png`,
+    `cr42_camo_orm.png`, `cr42_camo_ao.png`), open hero 3D cockpit (`cr42_cockpit.glb`,
+    `cr42_cockpit_parts.json`), exterior pilot (`cr42_pilot.glb`, `cr42_pilot_lod1.glb`),
+    Stage 2 data-driven fixed spatted undercarriage (`art/aircraft/cr42/gear.toml`,
+    `gear.json`), procedural details, `imposter.png`, and single-asset builder scripts
+    (`tools/blender/build_cr42*.py`) are 100% original Iron Skies artwork governed
+    by `LICENSE-ASSETS.md` (Protected — ADR-0015).
+  - Historical Regia Aeronautica Mediterranean camouflage depicts Giallo Mimetico 3
+    mottled with Verde Mimetico 3 and Bruno Mimetico over Grigio Mimetico with
+    strictly zero prohibited political symbols.
