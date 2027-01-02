@@ -287,6 +287,6 @@ public sealed class GalleryShowcaseTests
 
         Assert.Equal(3, jetCount);
         Assert.Equal(1, rocketCount);
-        Assert.Equal(52, pistonCount);
+        Assert.Equal(53, pistonCount);
     }
 }

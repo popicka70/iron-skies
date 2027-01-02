@@ -140,7 +140,7 @@ public class FleetExteriorKinematicsTests
             }
         }
 
-        Assert.Equal(55, fleetCount);
+        Assert.Equal(56, fleetCount);
     }
 
     [Fact]

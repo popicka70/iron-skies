@@ -98,7 +98,7 @@ public class FleetExhaustAndPropTests
             }
         }
 
-        Assert.Equal(52, propBlurEnabledCount);
+        Assert.Equal(53, propBlurEnabledCount);
         Assert.Equal(57, exhaustEnabledCount);
     }
 
@@ -430,7 +430,7 @@ public class FleetExhaustAndPropTests
                 separateCount++;
             }
         }
-        Assert.Equal(51, separateCount);
+        Assert.Equal(52, separateCount);
 
         // Verify representative blade vs spinner/hub names across fleet variants.
         Assert.True(FleetExhaustAndPropModel.IsPropellerBladeNodeName("PropellerBlades"));

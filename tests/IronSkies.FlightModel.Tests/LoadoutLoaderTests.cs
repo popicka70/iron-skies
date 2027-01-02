@@ -92,7 +92,7 @@ public sealed class LoadoutLoaderTests
             }
         }
 
-        Assert.Equal(47, armedCount);
+        Assert.Equal(48, armedCount);
     }
 
     [Fact]

@@ -144,10 +144,10 @@ public sealed class AircraftFireAndThermalTests
 
         Assert.Equal(19, co2Count);
         Assert.Equal(5, mbCount);
-        Assert.Equal(32, noneCount);
+        Assert.Equal(33, noneCount);
         Assert.Equal(7, inertCount);
         Assert.Equal(12, corditeCount);
-        Assert.Equal(44, ncCount);
+        Assert.Equal(45, ncCount);
         Assert.Equal(2, deltaCount);
 
         // Strict snake_case parser checks.
