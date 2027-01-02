@@ -1,0 +1,27 @@
+# World structures inputs for palawan-1942 (Spec 0211, ADR-0078).
+era = "pacific_island_1942"
+cell_size_m = 2000
+block_size_m = 8000
+
+[region]
+crs = "EPSG:32650"
+origin_e = 693068.276
+origin_n = 1077167.980
+bounds_m = [-64000, -64000, 64000, 64000]
+tier = "A"
+palette = "pacific_island"
+registry = "pacific-structures-regions.toml"
+height_source = "geodetic"
+height_pack = "pacific-geodetic-1942"
+
+[osm]
+provider = "geofabrik"
+extracts = ["asia/philippines"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

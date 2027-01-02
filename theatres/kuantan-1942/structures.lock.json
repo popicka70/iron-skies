@@ -1,0 +1,20 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R9_C29": "bf162b1303a544106d5173d92361852125f151c21371934127df0c658cfe77f7"
+    },
+    "tiles": [
+      "R9_C29"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 255932015,
+      "file": "malaysia-singapore-brunei-270101.osm.pbf",
+      "region": "asia/malaysia-singapore-brunei",
+      "sha256": "ed13ea6a953b4c80fd68cb532425a708035e3ad916cb114fa4b67f2911a7d964"
+    }
+  ]
+}

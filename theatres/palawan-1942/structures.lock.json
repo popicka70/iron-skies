@@ -1,0 +1,20 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R8_C30": "e710e1dbc889f30459f9d07846b6228a77866346f32b19b88f93877fe9e0c00c"
+    },
+    "tiles": [
+      "R8_C30"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 618172235,
+      "file": "philippines-270101.osm.pbf",
+      "region": "asia/philippines",
+      "sha256": "2dbf06683c3201d02c8231d8399546c49d0e7f97ea446fed1307a50d1b7e87c0"
+    }
+  ]
+}

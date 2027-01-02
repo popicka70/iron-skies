@@ -1,0 +1,20 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R9_C34": "eba56edbae25f48f7c96673df5157b6ddf7d22620527648f3a6ce9d03bd907ac"
+    },
+    "tiles": [
+      "R9_C34"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 1988993,
+      "file": "micronesia-270101.osm.pbf",
+      "region": "australia-oceania/micronesia",
+      "sha256": "a6d9143f4804c393f9e7ba0baaf9c79d9e8f6652b4d63dab07381952be897087"
+    }
+  ]
+}
