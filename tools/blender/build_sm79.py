@@ -676,7 +676,7 @@ def build_sm79(src_glb: str, fast: bool = False, reuse_bake: bool = False) -> No
             aft_glass_parts.append(g)
 
     # Carve surgical openings behind ALL 10 glazing panes in `gobbo_obj`!
-    carved_gobbo = carve_window_apertures_behind_glass(gobbo_obj, win_isls, max_dist=0.045, inset_margin=0.010)
+    carved_gobbo = carve_window_apertures_behind_glass(gobbo_obj, win_isls, max_dist=0.055, inset_margin=0.002)
     # Also carve the rear dorsal gunner opening at the aft end of `gobbo_obj` (y < -1.05, z > 1.24)
     # and remove the buried flat bottom cap of `gobbo_obj` inside the flight deck (0.22 < y < 1.66, z < 0.62)
     bm_g = bmesh.new()
@@ -693,15 +693,37 @@ def build_sm79(src_glb: str, fast: bool = False, reuse_bake: bool = False) -> No
         gobbo_obj.data.update()
     bm_g.free()
 
-    # Remove the buried upper crown of the main fuselage cylinder directly underneath the flight-deck gobbo
-    # so the cockpit volume (Y in [0.25..1.65], |X| < 0.39, Z > 0.72) is completely hollow with zero exterior intrusion.
+    # Plane-bisect & remove the buried upper crown of the main fuselage cylinder underneath the flight-deck gobbo
+    # cleanly along straight planes (y in 0.28..1.84, |x| < 0.39, z > 0.72) so ZERO sawtooth edges poke into the cockpit!
     buried_fuse_del = 0
     for fpart in fuse_main_parts:
         bm_fm = bmesh.new()
         bm_fm.from_mesh(fpart.data)
+        for p_co, p_no in (
+            ((0.0, 0.28, 0.0), (0.0, 1.0, 0.0)),
+            ((0.0, 1.84, 0.0), (0.0, 1.0, 0.0)),
+            ((-0.39, 0.0, 0.0), (1.0, 0.0, 0.0)),
+            ((+0.39, 0.0, 0.0), (1.0, 0.0, 0.0)),
+            ((0.0, 0.0, 0.72), (0.0, 0.0, 1.0)),
+        ):
+            zone_faces = [
+                f for f in bm_fm.faces
+                if 0.05 < f.calc_center_median().y < 2.05
+                and abs(f.calc_center_median().x) < 0.58
+                and f.calc_center_median().z > 0.50
+            ]
+            if not zone_faces:
+                continue
+            z_verts = list({v for f in zone_faces for v in f.verts})
+            z_edges = list({e for f in zone_faces for e in f.edges})
+            bmesh.ops.bisect_plane(
+                bm_fm, geom=zone_faces + z_edges + z_verts,
+                plane_co=p_co, plane_no=p_no,
+                clear_outer=False, clear_inner=False,
+            )
         del_fm = [
             f for f in bm_fm.faces
-            if 0.22 < f.calc_center_median().y < 1.66
+            if 0.28 < f.calc_center_median().y < 1.84
             and abs(f.calc_center_median().x) < 0.39
             and f.calc_center_median().z > 0.72
         ]
@@ -890,22 +912,50 @@ def build_sm79(src_glb: str, fast: bool = False, reuse_bake: bool = False) -> No
     weld_and_orient(fuse_all, dist=0.0012, check_volume=False)
     orient_airframe_outward(fuse_all)
 
-    # Carve full open port & starboard waist gunner hatches (-6.48..-5.42, z in 0.20..0.96)
+    # Plane-bisect crisp rectangular port & starboard waist gunner hatches (-6.44..-5.46, z in 0.26..0.90)
+    # AFTER decimation so all 4 cutout edges stay razor-straight (zero sawtooth zigzag triangles!).
     bm_f = bmesh.new()
     bm_f.from_mesh(fuse_all.data)
+    for p_co, p_no in (
+        ((0.0, -6.44, 0.0), (0.0, 1.0, 0.0)),
+        ((0.0, -5.46, 0.0), (0.0, 1.0, 0.0)),
+        ((0.0, 0.0, 0.26), (0.0, 0.0, 1.0)),
+        ((0.0, 0.0, 0.90), (0.0, 0.0, 1.0)),
+    ):
+        w_faces = [
+            f for f in bm_f.faces
+            if abs(f.calc_center_median().x) > 0.34
+            and -7.15 < f.calc_center_median().y < -4.75
+            and -0.10 < f.calc_center_median().z < 1.25
+            and abs(f.normal.x) > 0.30
+        ]
+        if w_faces:
+            w_verts = list({v for f in w_faces for v in f.verts})
+            w_edges = list({e for f in w_faces for e in f.edges})
+            bmesh.ops.bisect_plane(
+                bm_f, geom=w_faces + w_edges + w_verts,
+                plane_co=p_co, plane_no=p_no,
+                clear_outer=False, clear_inner=False,
+            )
     waist_del = [
         f for f in bm_f.faces
-        if abs(f.calc_center_median().x) > 0.42
-        and -6.48 < f.calc_center_median().y < -5.42
-        and 0.20 < f.calc_center_median().z < 0.96
+        if abs(f.calc_center_median().x) > 0.40
+        and -6.44 < f.calc_center_median().y < -5.46
+        and 0.26 < f.calc_center_median().z < 0.90
         and abs(f.normal.x) > 0.45
     ]
+    # Measure exact fuselage skin half-width along the hatch rim for flush exterior framing bars
+    waist_rim_x = [abs(v.co.x) for f in waist_del for v in f.verts]
+    waist_skin_x = (sum(waist_rim_x) / len(waist_rim_x)) if waist_rim_x else 0.595
     if waist_del:
         bmesh.ops.delete(bm_f, geom=waist_del, context="FACES")
         bmesh.ops.delete(bm_f, geom=[v for v in bm_f.verts if not v.link_faces], context="VERTS")
         bm_f.to_mesh(fuse_all.data)
         fuse_all.data.update()
     bm_f.free()
+
+    # Post-decimate cleanup behind forward glazing panes so decimation never leaves stray triangles inside windows
+    carve_window_apertures_behind_glass(fuse_all, fwd_glass_parts, max_dist=0.055, inset_margin=0.002)
 
     fuse_ref = duplicate_mesh(fuse_all, "FuseNormalRef", col_tmp)
     fuse_front, fuse_mid_rear = bisect_plane_split(
@@ -1161,12 +1211,25 @@ def build_sm79(src_glb: str, fast: bool = False, reuse_bake: bool = False) -> No
     for o in hw_gun:
         apply_material(o, mats["gun_metal"])
 
-    # Interior dark Grigio Azzurro waist-compartment partition at X=0 (added AFTER decimation
-    # so it stays crisp and prevents open-sky port-to-starboard holes while waist gunners stay 100% clear).
-    waist_part = box("WaistInteriorPartition", (0.0, -5.94, 0.56), (0.03, 1.42, 0.94), col_tmp)
-    apply_material(waist_part, mats["cockpit_dark"])
+    # Deep shadowed matte interior waist-compartment partition at X=0 + crisp flush perimeter hatch rims
+    # (added AFTER decimation so both open waist ports read as clean dark factory rectangular hatches).
+    mats["waist_dark"] = make_material("waist_interior_shadow", (0.06, 0.07, 0.065), metallic=0.05, roughness=0.92)
+    waist_part = box("WaistInteriorPartition", (0.0, -5.95, 0.58), (0.03, 1.56, 1.04), col_tmp)
+    apply_material(waist_part, mats["waist_dark"])
+    waist_rims: list[bpy.types.Object] = []
+    for s_tag, sgn in (("L", -1.0), ("R", +1.0)):
+        rx = sgn * (waist_skin_x - 0.004)
+        for rname, ctr, sz in (
+            (f"WaistRimTop_{s_tag}", (rx, -5.95, 0.905), (0.032, 1.01, 0.024)),
+            (f"WaistRimBot_{s_tag}", (rx, -5.95, 0.255), (0.032, 1.01, 0.024)),
+            (f"WaistRimFwd_{s_tag}", (rx, -5.455, 0.580), (0.032, 0.024, 0.67)),
+            (f"WaistRimAft_{s_tag}", (rx, -6.445, 0.580), (0.032, 0.024, 0.67)),
+        ):
+            rb = box(rname, ctr, sz, col_tmp)
+            apply_material(rb, mats["dark"])
+            waist_rims.append(rb)
 
-    hw_all = hw_dark + hw_metal + hw_exhaust + hw_gun + [waist_part, nav_red, nav_green, nav_tail]
+    hw_all = hw_dark + hw_metal + hw_exhaust + hw_gun + [waist_part] + waist_rims + [nav_red, nav_green, nav_tail]
     for o in hw_all:
         ensure_box_uvs(o)
     ext_hw = join_objects(hw_all, "ExteriorHardware", col_ext)

@@ -2,8 +2,8 @@
 # outboard Alfa Romeo 126 RC.34 engine nacelles (5.30 m track, 1,150 x 380 mm tyres, paired
 # nacelle clamshell doors) and fixed non-retracting castering tailwheel (500 x 180 mm).
 # Spec 0200 / ADR-0065.
-base = "d8917f420c5f8daff305cf23706bd35e27e69677a161d61d63d44e603119c6ff"
-base_size = 4798726
+base = "d1f35657e58dda23b3f1c8b54073e1723919a6db7a77400d8002af3e2edc5cb5"
+base_size = 4857701
 close_skin = true
 
 [materials]
