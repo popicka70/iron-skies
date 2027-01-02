@@ -112,7 +112,7 @@ public sealed partial class TerrainWorld : Node3D
             latRad * GlobeTangentAnchor.RadToDeg,
             lonRad * GlobeTangentAnchor.RadToDeg,
             density);
-        return h <= -0.5 ? -10.0 : h;
+        return GeodeticBoundaryFeather.SinkOceanSurfaceForMesh(h);
     }
 
     private double UniversalFarRingHeightAt(double x, double y, int ringIndex)

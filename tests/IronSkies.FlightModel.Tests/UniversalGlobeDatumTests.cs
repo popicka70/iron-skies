@@ -312,4 +312,22 @@ public sealed class UniversalGlobeDatumTests
         Assert.Equal(0L, alloc);
         Assert.True(double.IsFinite(sink));
     }
+
+    [Fact]
+    public void GeodeticBoundaryFeather_SinkOceanSurfaceForMesh_MatchesNearChunkWaterCutoff()
+    {
+        // Copernicus GLO-90 stores open ocean at 0.0 m MSL; Universal Globe far clipmap rings
+        // must sink <= 0.5 m to -10.0 m (matching near-chunk MeshWaterHeight) so 1°×1° sparse
+        // island page boundaries never show a 10 m vertical ocean cliff trench.
+        Assert.Equal(-10.0, GeodeticBoundaryFeather.SinkOceanSurfaceForMesh(0.0), precision: 12);
+        Assert.Equal(-10.0, GeodeticBoundaryFeather.SinkOceanSurfaceForMesh(0.5), precision: 12);
+        Assert.Equal(-10.0, GeodeticBoundaryFeather.SinkOceanSurfaceForMesh(-0.4), precision: 12);
+        Assert.Equal(-10.0, GeodeticBoundaryFeather.SinkOceanSurfaceForMesh(-0.5), precision: 12);
+        Assert.Equal(-10.0, GeodeticBoundaryFeather.SinkOceanSurfaceForMesh(-10.0), precision: 12);
+
+        // Low coral atolls and island coastlines (> 0.5 m) stay strictly un-eroded.
+        Assert.Equal(0.51, GeodeticBoundaryFeather.SinkOceanSurfaceForMesh(0.51), precision: 12);
+        Assert.Equal(4.0, GeodeticBoundaryFeather.SinkOceanSurfaceForMesh(4.0), precision: 12);
+        Assert.Equal(232.0, GeodeticBoundaryFeather.SinkOceanSurfaceForMesh(232.0), precision: 12);
+    }
 }

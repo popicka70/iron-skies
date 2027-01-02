@@ -30,6 +30,17 @@ public static class GeodeticBoundaryFeather
     public const double DefaultFeatherDeg = 0.15;
     public const double SeaThresholdMeters = 1.0;
     public const double InlandFullFeatherMeters = 5.0;
+    public const double MeshSeaFloorCutoffMeters = 0.5;
+    public const double MeshOceanFloorMeters = -10.0;
+
+    /// <summary>
+    /// Sinks Copernicus GLO-90 ocean surface posts (<c>0.0 m</c> MSL, &lt;= <see cref="MeshSeaFloorCutoffMeters"/>)
+    /// to <see cref="MeshOceanFloorMeters"/> below the sea plane so Universal Globe far clipmap rings
+    /// match near-chunk <c>MeshWaterHeight</c> and never form 10 m vertical cliff trenches along
+    /// 1°×1° sparse page boundaries, while preserving low island terrain (&gt; 0.5 m).
+    /// </summary>
+    public static double SinkOceanSurfaceForMesh(double heightMsl) =>
+        heightMsl <= MeshSeaFloorCutoffMeters ? MeshOceanFloorMeters : heightMsl;
 
     /// <summary>Wraps an integer degree longitude into <c>[-180, 179]</c>.</summary>
     public static int WrapLonDeg(int west) => ((west + 180) % 360 + 360) % 360 - 180;
