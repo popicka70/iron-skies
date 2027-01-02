@@ -109,6 +109,20 @@ public sealed partial class StoreSystem
         public int SkipBounces;
         public bool SkipDelayActive;
         public double SkipDelayRemaining;
+        public bool TorpedoInWater;
+        public bool TorpedoArmedInWater;
+        public double TorpedoRunDistanceM;
+        public double TorpedoDepthM;
+        public double TorpedoSurfaceElevM;
+        public double TorpedoHeadingRad;
+        public double TorpedoDropIasMs;
+        public double TorpedoDropAglM;
+        public double TorpedoDropPitchDeg;
+        public double TorpedoDropRollDeg;
+        public Vec3 TorpedoEnuPosition;
+        public uint DirectVesselId;
+        public bool HasDirectVesselHit;
+        public Vehicles.MaritimeSegmentHit DirectVesselHit;
     }
 
     private readonly List<Station> _stations = new();
@@ -132,6 +146,7 @@ public sealed partial class StoreSystem
     private bool _lastFireRockets;
     private bool _trainActive;
     private double _trainCountdown;
+    private IGroundSurface? _stepGround;
     private DeterministicRandom _blastRng = new(0x5708_B1A5_7160_0001UL);
 
     /// <summary>Number of stations still carrying at least one store.</summary>
@@ -538,6 +553,8 @@ public sealed partial class StoreSystem
         _eventCount = 0;
         _impactFxCount = 0;
         _releaseEventCount = 0;
+        ClearDirectVesselEventRing();
+        _stepGround = ground;
         TickDropTankLeaks(dt);
         Vec3 windWorld = frame?.ToWorldVector(wind) ?? wind;
 
@@ -624,6 +641,11 @@ public sealed partial class StoreSystem
             }
 
             store.Age += dt;
+            if (store.TorpedoInWater)
+            {
+                StepTorpedoInWater(store, dt, frame);
+                continue;
+            }
             if (store.Armed)
             {
                 store.FuzeDelay -= dt;
@@ -742,6 +764,20 @@ public sealed partial class StoreSystem
                     HandleSurfaceContact(store, structContact, ImpactMediumKind.UrbanStructure, frame);
                     continue;
                 }
+            }
+
+            if (TryCheckDirectVesselHit(store, prevPos, store.Position, frame, out uint vesselId, out Vehicles.MaritimeSegmentHit vHit))
+            {
+                Vec3 worldHit = frame is not null && frame.TryLocalEnuToWorld(vHit.WorldHitPos, out Vec3 wHit) ? wHit : vHit.WorldHitPos;
+                store.Position = worldHit;
+                store.ImpactVelocity = store.Velocity;
+                store.ImpactMedium = ImpactMediumKind.UrbanStructure;
+                store.DirectVesselId = vesselId;
+                store.HasDirectVesselHit = true;
+                store.DirectVesselHit = vHit;
+                Detonate(store, worldHit);
+                store.Active = false;
+                continue;
             }
 
             if (onGround)
@@ -914,6 +950,7 @@ public sealed partial class StoreSystem
         slot.ImpactMedium = ImpactMediumKind.SoilGrass;
         slot.IsBuriedOrInterior = false;
         InitializeBombingSlot(slot, station.Store);
+        InitializeTorpedoSlot(slot, station.Store, orientation, position, velocity, _stepGround ?? FlatGround.Instance, frame);
         if (station.Store.IsCargo || station.Store.IsParatroop)
         {
             slot.Inert = true;
@@ -966,51 +1003,16 @@ public sealed partial class StoreSystem
         return null;
     }
 
-    private ImpactMediumKind ClassifyGroundMedium(Vec3 contact, IGroundSurface ground, ICombatFrame? frame)
-    {
-        double eastM = contact.X;
-        double northM = contact.Y;
-        if (frame is not null)
-        {
-            frame.TryWorldToHorizontal(contact, out eastM, out northM);
-        }
-
-        // With a combat frame the point above is a map coordinate, but the ground may expect the
-        // aircraft's local frame, so only an unframed ground can classify it.
-        if (frame is null && ground is ISurfaceMaterialQuery matQuery)
-        {
-            GroundSurfaceKind surface = matQuery.SurfaceAt(eastM, northM).Kind;
-            switch (surface)
-            {
-                case GroundSurfaceKind.Water:
-                    return ImpactMediumKind.Water;
-                case GroundSurfaceKind.Concrete:
-                case GroundSurfaceKind.Tarmac:
-                case GroundSurfaceKind.SommerfeldTrack:
-                case GroundSurfaceKind.CrushedLimestone:
-                    return ImpactMediumKind.ConcreteTarmac;
-                case GroundSurfaceKind.DesertSand:
-                    return ImpactMediumKind.DrySand;
-                case GroundSurfaceKind.WinterSnow:
-                    return ImpactMediumKind.Snow;
-                case GroundSurfaceKind.Mud:
-                    return ImpactMediumKind.Mud;
-            }
-        }
-
-        if (ForestCanopyQuery is not null && ForestCanopyQuery.CanopyHeightAt(eastM, northM) > 1.5)
-        {
-            return ImpactMediumKind.ForestWoodland;
-        }
-
-        return ImpactMediumKind.SoilGrass;
-    }
-
     private void HandleSurfaceContact(FallingStore store, Vec3 contact, ImpactMediumKind medium, ICombatFrame? frame)
     {
         Vec3 impactVel = store.Velocity;
         store.ImpactVelocity = impactVel;
         store.ImpactMedium = medium;
+
+        if (TryHandleTorpedoSplash(store, contact, medium, frame))
+        {
+            return;
+        }
 
         if (TryHandleBombingContact(store, contact, medium, frame, impactVel))
         {
@@ -1142,6 +1144,7 @@ public sealed partial class StoreSystem
             DetonationEventKind.Explosive);
         if (_eventCount < MaxEvents)
         {
+            RecordDirectVesselForDetonation(_eventCount, store);
             _events[_eventCount++] = evt;
         }
 

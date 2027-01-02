@@ -340,6 +340,39 @@
           "orientation": "vertical-nose-up"
         }
       ]
+    },
+    {
+      "name": "2xlt-f5b",
+      "releaseMode": "single",
+      "source": "He 111 H-6/H-16 Lufttorpedo anti-shipping fit: two LT F5b (45 cm) torpedoes on external PVC 1006 ventral racks. He 111 H Flughandbuch.",
+      "stations": [
+        {
+          "store": "lt-f5b",
+          "count": 1,
+          "position": [
+            0.2,
+            -0.58,
+            1.48
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "lt-f5b",
+          "count": 1,
+          "position": [
+            0.2,
+            0.58,
+            1.48
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
     }
   ]
 }

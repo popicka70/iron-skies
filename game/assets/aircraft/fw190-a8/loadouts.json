@@ -112,6 +112,26 @@
           "orientation": "horizontal"
         }
       ]
+    },
+    {
+      "name": "1xlt-f5b",
+      "releaseMode": "single",
+      "source": "Fw 190 A-5/U14 & A-8 torpedo-carrier trial fit: one LT F5b (45 cm) torpedo on centerline ventral ETC 501 rack.",
+      "stations": [
+        {
+          "store": "lt-f5b",
+          "count": 1,
+          "position": [
+            0.15,
+            0.0,
+            1.08
+          ],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
     }
   ]
 }

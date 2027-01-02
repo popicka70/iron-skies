@@ -84,6 +84,15 @@ public static class StoreLoader
                 MotorBurnSeconds = row.MotorBurnSeconds,
                 PropellantMassKg = row.PropellantMassKg,
                 FuelCapacityKg = row.FuelCapacityKg,
+                TorpedoRunSpeedMs = row.TorpedoRunSpeedMs,
+                TorpedoRunDepthM = row.TorpedoRunDepthM,
+                TorpedoMaxRangeM = row.TorpedoMaxRangeM,
+                TorpedoArmingDistanceM = row.TorpedoArmingDistanceM,
+                TorpedoMaxDropSpeedMs = row.TorpedoMaxDropSpeedMs,
+                TorpedoMaxDropAltitudeM = row.TorpedoMaxDropAltitudeM,
+                TorpedoMaxEntryPitchDeg = row.TorpedoMaxEntryPitchDeg,
+                TorpedoMaxDropBankDeg = row.TorpedoMaxDropBankDeg,
+                TorpedoProximityRadiusM = row.TorpedoProximityRadiusM,
                 Source = row.Source ?? "",
             };
             store.Validate(id);
@@ -107,6 +116,7 @@ public static class StoreLoader
             "droptank" or "drop-tank" or "drop_tank" => StoreKind.DropTank,
             "cargo" => StoreKind.Cargo,
             "paratroop" or "paratroops" => StoreKind.Paratroop,
+            "torpedo" => StoreKind.Torpedo,
             _ => throw new InvalidDataException($"store '{id}': unknown kind '{kind}'"),
         };
     }
@@ -122,6 +132,7 @@ public static class StoreLoader
             {
                 StoreKind.DropTank => WarheadClass.FuelTank,
                 StoreKind.Rocket => WarheadClass.RocketHe,
+                StoreKind.Torpedo => WarheadClass.Torpedo,
                 _ => WarheadClass.GeneralPurpose,
             };
         }
@@ -137,6 +148,7 @@ public static class StoreLoader
             "incendiaryoil" or "oilincendiary" => WarheadClass.IncendiaryOil,
             "rockethe" or "rocket" => WarheadClass.RocketHe,
             "fueltank" or "droptank" => WarheadClass.FuelTank,
+            "torpedo" => WarheadClass.Torpedo,
             _ => throw new InvalidDataException($"store '{id}': unknown warheadType '{raw}'"),
         };
     }
@@ -202,6 +214,15 @@ internal sealed class StoreDto
     public double MotorBurnSeconds { get; init; }
     public double PropellantMassKg { get; init; }
     public double FuelCapacityKg { get; init; }
+    public double TorpedoRunSpeedMs { get; init; }
+    public double TorpedoRunDepthM { get; init; }
+    public double TorpedoMaxRangeM { get; init; }
+    public double TorpedoArmingDistanceM { get; init; }
+    public double TorpedoMaxDropSpeedMs { get; init; }
+    public double TorpedoMaxDropAltitudeM { get; init; }
+    public double TorpedoMaxEntryPitchDeg { get; init; }
+    public double TorpedoMaxDropBankDeg { get; init; }
+    public double TorpedoProximityRadiusM { get; init; }
     public string? Source { get; init; }
 }
 

@@ -360,6 +360,39 @@
           "orientation": "horizontal"
         }
       ]
+    },
+    {
+      "name": "2xlt-f5b",
+      "releaseMode": "single",
+      "source": "Ju 88 A-4/A-17 torpedo-bomber fit: two LT F5b (45 cm) torpedoes on inner-wing PVC 1006 racks.",
+      "stations": [
+        {
+          "store": "lt-f5b",
+          "count": 1,
+          "position": [
+            0.3,
+            -2.5,
+            0.25
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "lt-f5b",
+          "count": 1,
+          "position": [
+            0.3,
+            2.5,
+            0.25
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
     }
   ]
 }

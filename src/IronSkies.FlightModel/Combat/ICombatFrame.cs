@@ -1,3 +1,4 @@
+using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Combat;
@@ -21,6 +22,34 @@ public interface ICombatFrame
     {
         eastM = world.X;
         northM = world.Y;
+        return false;
+    }
+
+    /// <summary>
+    /// Samples the ground surface material at a persistent world coordinate (ADR-0075).
+    /// Enables accurate water classification under round-Earth <c>--globe</c> mode.
+    /// </summary>
+    bool TrySampleSurfaceMaterial(in Vec3 worldPos, out GroundSurfaceKind material)
+    {
+        material = default;
+        return false;
+    }
+
+    /// <summary>
+    /// Converts a persistent world coordinate into theatre-local ENU metres plus MSL altitude (ADR-0075).
+    /// </summary>
+    bool TryWorldToLocalEnu(in Vec3 worldPos, out Vec3 enuPos)
+    {
+        enuPos = worldPos;
+        return false;
+    }
+
+    /// <summary>
+    /// Converts theatre-local ENU metres plus MSL altitude back into the persistent world frame (ADR-0075).
+    /// </summary>
+    bool TryLocalEnuToWorld(in Vec3 enuPos, out Vec3 worldPos)
+    {
+        worldPos = enuPos;
         return false;
     }
 }

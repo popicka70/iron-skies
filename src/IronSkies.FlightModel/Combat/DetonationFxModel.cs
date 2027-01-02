@@ -289,8 +289,9 @@ public static class DetonationFxModel
 
         bool isHc = evt.Warhead == WarheadClass.HighCapacity;
         bool isMc = evt.Warhead == WarheadClass.MediumCapacity;
-        bool isAlum = evt.Filler == ExplosiveFillerKind.Aluminized;
-        bool isWater = evt.Medium == ImpactMediumKind.Water;
+        bool isTorpedo = evt.Warhead == WarheadClass.Torpedo;
+        bool isAlum = evt.Filler == ExplosiveFillerKind.Aluminized || isTorpedo;
+        bool isWater = evt.Medium == ImpactMediumKind.Water || isTorpedo;
         bool isAir = evt.Medium == ImpactMediumKind.Air;
         bool isBuried = evt.IsBuriedOrInterior && !isWater && !isAir;
         bool isEarthquakeHeave = isBuried && explosiveKg >= SubterraneanHeaveMinExplosiveKg;
@@ -329,7 +330,7 @@ public static class DetonationFxModel
         // Ejecta curtain cone angle & debris budget.
         double coneMin = isHc ? 30.0 : (evt.Warhead == WarheadClass.RocketHe ? 35.0 : 45.0);
         double coneMax = isHc ? 50.0 : (evt.Warhead == WarheadClass.RocketHe ? 60.0 : 65.0);
-        double ejectaH = 8.2 * DeterministicMath.Pow(c, 1.20);
+        double ejectaH = 8.2 * DeterministicMath.Pow(c, 1.20) * (isTorpedo ? 1.45 : 1.0);
         int debrisCount = (int)DeterministicMath.Clamp(16.0 + 5.2 * c, 14.0, 64.0);
         if (isHc) debrisCount = (int)DeterministicMath.Clamp(debrisCount * 0.70, 14.0, 48.0);
 

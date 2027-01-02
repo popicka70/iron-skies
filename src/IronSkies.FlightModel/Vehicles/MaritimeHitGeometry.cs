@@ -428,6 +428,11 @@ public static class MaritimeHitGeometry
         double impactSpeedMs,
         WarheadClass warhead)
     {
+        if (warhead == WarheadClass.Torpedo)
+        {
+            return 250.0;
+        }
+
         double m = DeterministicMath.Max(1.0, massKg > 0.0 ? massKg : explosiveKg * 2.2);
         double v = DeterministicMath.Clamp(impactSpeedMs > 1.0 ? impactSpeedMs : 180.0, 20.0, 650.0);
         double basePen = DeterministicMath.Pow(m, 0.33) * (v / 220.0);

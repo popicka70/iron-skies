@@ -195,4 +195,31 @@ internal sealed class GlobeContactSurface(double easting, double northing, IGrou
         east = p.East - easting;
         north = p.North - northing;
     }
+
+    internal bool TrySampleSurfaceMaterial(Vec3 ecef, out IronSkies.FlightModel.Aircraft.GroundSurfaceKind kind)
+    {
+        if (ground is not ISurfaceMaterialQuery matQuery)
+        {
+            kind = default;
+            return false;
+        }
+
+        EcefToGridHorizontal(ecef, out double east, out double north);
+        kind = matQuery.SurfaceAt(east, north).Kind;
+        return true;
+    }
+
+    internal bool TryEcefToLocalEnu(Vec3 ecef, out Vec3 enuPos)
+    {
+        Geodetic geo = FromEcef(ecef);
+        Utm p = Project(geo);
+        enuPos = new Vec3(p.East - easting, p.North - northing, datum.OrthometricHeight(geo));
+        return true;
+    }
+
+    internal bool TryLocalEnuToEcef(Vec3 enuPos, out Vec3 ecef)
+    {
+        ecef = ToEcef(datum.ToEllipsoidal(Unproject(easting + enuPos.X, northing + enuPos.Y, enuPos.Z)));
+        return true;
+    }
 }

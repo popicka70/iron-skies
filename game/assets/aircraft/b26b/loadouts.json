@@ -202,6 +202,26 @@
           "orientation": "horizontal"
         }
       ]
+    },
+    {
+      "name": "1xus-mk13-torp",
+      "releaseMode": "single",
+      "source": "Martin B-26B Marauder anti-shipping fit (Midway/Aleutians): one US Navy Mk 13 aerial torpedo on ventral centerline crutch.",
+      "stations": [
+        {
+          "store": "us-mk13-torp",
+          "count": 1,
+          "position": [
+            0.3,
+            0.0,
+            1.15
+          ],
+          "internal": false,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
     }
   ]
 }
