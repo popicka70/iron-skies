@@ -1,6 +1,6 @@
 # 0189 — Multi-Zone Maritime Damage, Aerial Torpedoes, Naval AAA & Convoy Spacing
 
-**Status:** active
+**Status:** done
 **Updated:** 2027-01-02
 **Area:** combat, flight-model, vehicles, traffic, rendering, multiplayer, missions, tools
 
@@ -33,7 +33,7 @@ Give ships realistic, flight-simulator-grade combat behavior across single-playe
 3. [x] Realistic convoy spacing & runtime COLREGs avoidance — add `MaritimeConvoyFormation.cs`, `MaritimeCollisionAvoidance.cs`, wire `MaritimeRouteAutopilot.cs`, `Main.LivingWorld.Maritime.cs`, `Main.LivingWorld.MaritimeSeeding.cs`, `TrafficWorld.cs`, `Main.LivingWorldShowcase.cs`, add `MaritimeConvoyAndAvoidanceTests.cs`.
 4. [x] Aerial torpedoes, `--globe` water classification & direct vessel OBB hits — extend `ICombatFrame.cs`, `GlobeCombatFrame.cs`, `GlobeContactSurface.cs`, `StoreSystem.cs`, `StoreDefinition.cs`, `StoreLoader.cs`, `DetonationFxModel.cs`, add 5 torpedoes to `stores.json` + 7 aircraft `loadouts.json`, add `IMaritimeStoreTargetQuery.cs`, `StoreSystem.Torpedo.cs`, `TorpedoSimulationTests.cs`, update `StoreLoaderTests.cs`.
 5. [x] Visuals/wakes, SP & MP combat, Major Burning Ship plumes, mission & showcase — extend `OrdnanceMeshBuilder.cs`, `OrdnanceTextureFactory.cs`, `StoreHudState.cs`, `StrategicPlumeSimulation.cs`; add `TorpedoWakeVisual.cs`, `Main.LivingWorld.MaritimeCombat.cs`, `NetworkServer.MaritimeCombat.cs`, `Main.LivingWorldShowcase.Maritime.cs`, `14-channel-torpedo-strike.json` (`gen_export_presets.py`, `ScriptedMissionTests.cs`), dynamic burning-ship plumes, runtime faction fixes, extend `Main.TestLivingWorld.cs`.
-6. [ ] Visual QA, wiki, full gates, PR, merge & owner-checkout rebuild — update spec/wiki, `--import`, headless checks, GPU screenshot inspection of `naval-torpedo-strike`, full 15-check `tools/run_gates.sh` (`GATE PASSED`), PR merge, rebuild owner checkout.
+6. [x] Visual QA, wiki, full gates, PR, merge & owner-checkout rebuild — update spec/wiki, `--import`, headless checks, GPU screenshot inspection of `naval-torpedo-strike`, full 15-check `tools/run_gates.sh` (`GATE PASSED`), PR merge, rebuild owner checkout.
 
 ## Acceptance and verification
 
@@ -56,9 +56,10 @@ Give ships realistic, flight-simulator-grade combat behavior across single-playe
 
 ## Remaining work
 
-- Steps 2–6.
+None — completed and verified.
 
 ## Changelog
 
 - 2027-01-02 — initial — Created ADR-0075 and Spec 0189 on `feature/maritime-damage-torpedoes-and-convoys`.
 - 2027-01-02 — steps 1–4 — Implemented 3D hitboxes, vital modules, outcome variety, per-mount live-faction AAA, length-scaled convoys + COLREGs avoidance, 5 aerial torpedoes + `--globe` water classification + wakes, SP/MP maritime combat + dynamic 60 km burning-ship plumes, mission `14-channel-torpedo-strike`, showcase `naval-torpedo-strike`, and extended `--living-world-test` (`5,748 / 5,748` unit tests PASS).
+- 2027-01-02 — step 6 — Verified `naval-torpedo-strike` GPU visual QA over the English Channel (straight foaming bubble wake, burning/listing Liberty freighter hull above waves, towering 60 km Major Burning Target plume, hydrodynamic water plume, spaced convoy), updated `.cs.uid` files, ran full 15-check `tools/run_gates.sh`, merged PR to `main`, and rebuilt owner checkout.

@@ -10,6 +10,8 @@ namespace IronSkies.Game;
 public partial class Main : Node3D
 {
     private double _navalTorpShowcaseProgressM;
+    private Vec3 _navalTorpStartA;
+    private Vec3 _navalTorpStartB;
     private bool _navalTorpImpactTriggered;
     private bool _navalTankerHitTriggered;
 
@@ -26,11 +28,11 @@ public partial class Main : Node3D
         // Spaced WW2 convoy: tankers/freighters >= 550 m apart, escorts wide on flanks.
         var placements = new (uint Id, string Archetype, double OffE, double OffN, double HeadingRad, VesselFaction Faction)[]
         {
-            (951u, "oil-tanker", 0.0, 0.0, DeterministicMath.HalfPi, VesselFaction.Axis),
-            (952u, "freighter", -620.0, 520.0, DeterministicMath.HalfPi, VesselFaction.Axis),
-            (953u, "freighter", 640.0, 520.0, DeterministicMath.HalfPi, VesselFaction.Axis),
-            (954u, "destroyer", -580.0, -560.0, DeterministicMath.HalfPi, VesselFaction.Axis),
-            (955u, "vorpostenboot", 620.0, -520.0, DeterministicMath.HalfPi, VesselFaction.Axis),
+            (951u, "freighter", 0.0, 0.0, DeterministicMath.HalfPi, VesselFaction.Axis),
+            (952u, "oil-tanker", -560.0, 480.0, DeterministicMath.HalfPi, VesselFaction.Axis),
+            (953u, "freighter", 580.0, 480.0, DeterministicMath.HalfPi, VesselFaction.Axis),
+            (954u, "destroyer", -540.0, -520.0, DeterministicMath.HalfPi, VesselFaction.Axis),
+            (955u, "vorpostenboot", 580.0, -480.0, DeterministicMath.HalfPi, VesselFaction.Axis),
         };
 
         var deepWater = new DeepChannelShowcaseWater(surfaceM: 0.0);
@@ -53,12 +55,17 @@ public partial class Main : Node3D
             _vessels.Add(v);
         }
 
-        // Ignite a dramatic tanker fuel-bunker fire at staging so the 60 km Major Burning Target plume develops.
+        // Fixed water-space torpedo launch points so bubble wakes run dead-straight across the Channel.
         if (_vessels.Count > 0)
         {
+            _navalTorpStartA = new Vec3(_vessels[0].EastM + 18.0, _vessels[0].NorthM - 380.0, 0.25);
             _vessels[0].ApplyDetailedProjectileHit(new MaritimeProjectileHit(
-                VesselHitZone.Midships, VesselWeaponKind.Rocket, 50.0, 75.0, 22.0, 10.0,
+                VesselHitZone.Bow, VesselWeaponKind.Rocket, 45.0, 55.0, 18.0, 10.0,
                 IsIncendiary: true, TargetModule: VesselVitalModule.FuelBunker, SideSign: 1.0));
+        }
+        if (_vessels.Count > 1)
+        {
+            _navalTorpStartB = new Vec3(_vessels[1].EastM + 45.0, _vessels[1].NorthM - 380.0, 0.25);
         }
 
         DrainMaritimeHazardsAndSyncBurningPlumes();
@@ -73,45 +80,43 @@ public partial class Main : Node3D
         }
 
         var deepWater = new DeepChannelShowcaseWater(surfaceM: 0.0);
-        var cruise = new MaritimeControlInput(Throttle: 0.70, Rudder: 0.0);
+        var cruise = new MaritimeControlInput(Throttle: 0.65, Rudder: 0.0);
         for (int i = 0; i < _vessels.Count; i++)
         {
             _vessels[i].Step(in cruise, deepWater, _weatherPreset, dt);
         }
 
-        MaritimeVesselSim tanker = _vessels[0];
-        MaritimeVesselSim freighter = _vessels.Count > 1 ? _vessels[1] : tanker;
+        MaritimeVesselSim leadShip = _vessels[0];
+        MaritimeVesselSim tanker = _vessels.Count > 1 ? _vessels[1] : leadShip;
 
-        // Drive two visible foaming torpedo bubble wakes converging on the tanker and freighter.
-        _navalTorpShowcaseProgressM = System.Math.Min(420.0, _navalTorpShowcaseProgressM + 48.0 * dt);
-        Vec3 torpStartA = new(tanker.EastM + 40.0, tanker.NorthM - 420.0, 0.25);
-        Vec3 torpHeadA = new(tanker.EastM + 40.0, tanker.NorthM - 420.0 + _navalTorpShowcaseProgressM, 0.25);
+        // Drive two straight foaming torpedo bubble wakes from fixed water launch points.
+        _navalTorpShowcaseProgressM = System.Math.Min(370.0, _navalTorpShowcaseProgressM + 52.0 * dt);
+        Vec3 torpHeadA = new(_navalTorpStartA.X, _navalTorpStartA.Y + _navalTorpShowcaseProgressM, 0.25);
         _torpedoWakeVisual?.UpsertWake(901, in torpHeadA, 0.0);
 
-        Vec3 torpHeadB = new(freighter.EastM + 10.0, freighter.NorthM - 420.0 + System.Math.Min(380.0, _navalTorpShowcaseProgressM * 0.9), 0.25);
+        Vec3 torpHeadB = new(_navalTorpStartB.X, _navalTorpStartB.Y + System.Math.Min(370.0, _navalTorpShowcaseProgressM * 0.85), 0.25);
         _torpedoWakeVisual?.UpsertWake(902, in torpHeadB, 0.0);
-        _ = torpStartA;
 
-        if (!_navalTankerHitTriggered && _lwShowcaseElapsedSec >= 2.2)
+        if (!_navalTankerHitTriggered && _lwShowcaseElapsedSec >= 3.2)
         {
             _navalTankerHitTriggered = true;
-            tanker.ApplyDetailedProjectileHit(new MaritimeProjectileHit(
-                VesselHitZone.Midships, VesselWeaponKind.Torpedo, 250.0, 320.0, 272.0, 27.0,
-                IsIncendiary: true, IsWaterline: true, SideSign: -1.0,
-                Filler: ExplosiveFillerKind.Aluminized, IsBelowWaterline: true));
+            // Waterline torpedo plume + fire/list while keeping the burning lead ship clearly visible above waves.
+            leadShip.ApplyDetailedProjectileHit(new MaritimeProjectileHit(
+                VesselHitZone.Bow, VesselWeaponKind.Rocket, 55.0, 90.0, 28.0, 14.0,
+                IsIncendiary: true, IsWaterline: true, SideSign: -1.0));
             _detonationFx?.EnqueueEvent(new DetonationEvent(
-                new Vec3(tanker.EastM, tanker.NorthM - 10.0, 0.5),
+                new Vec3(leadShip.EastM + 10.0, leadShip.NorthM - 12.0, 0.5),
                 32.0, 272.0, WarheadClass.Torpedo, ExplosiveFillerKind.Aluminized, ImpactMediumKind.Water), isEcef: false);
         }
 
-        if (!_navalTorpImpactTriggered && _lwShowcaseElapsedSec >= 5.2 && _vessels.Count > 1)
+        if (!_navalTorpImpactTriggered && _lwShowcaseElapsedSec >= 6.5 && _vessels.Count > 1)
         {
             _navalTorpImpactTriggered = true;
-            freighter.ApplyDetailedProjectileHit(new MaritimeProjectileHit(
+            tanker.ApplyDetailedProjectileHit(new MaritimeProjectileHit(
                 VesselHitZone.Bow, VesselWeaponKind.Torpedo, 250.0, 280.0, 200.0, 24.0,
                 IsWaterline: true, SideSign: -1.0, Filler: ExplosiveFillerKind.Aluminized, IsBelowWaterline: true));
             _detonationFx?.EnqueueEvent(new DetonationEvent(
-                new Vec3(freighter.EastM + 40.0, freighter.NorthM - 8.0, 0.5),
+                new Vec3(tanker.EastM + 30.0, tanker.NorthM - 8.0, 0.5),
                 26.0, 200.0, WarheadClass.Torpedo, ExplosiveFillerKind.Aluminized, ImpactMediumKind.Water), isEcef: false);
         }
 
@@ -126,7 +131,7 @@ public partial class Main : Node3D
         out float fov)
     {
         lookUp = Vector3.Up;
-        fov = 52.0f;
+        fov = 50.0f;
         if (_vessels.Count == 0)
         {
             desiredPos = Vector3.Zero;
@@ -134,14 +139,14 @@ public partial class Main : Node3D
             return false;
         }
 
-        MaritimeVesselSim tanker = _vessels[0];
-        Vector3 tankerPos = SimBridge.ToGodot(new Vec3(tanker.EastM, tanker.NorthM, tanker.WaterSurfaceM + 10.0), _renderOrigin);
+        MaritimeVesselSim leadShip = _vessels[0];
+        Vector3 leadShipPos = SimBridge.ToGodot(new Vec3(leadShip.EastM, leadShip.NorthM, leadShip.WaterSurfaceM + 10.0), _renderOrigin);
         double sweep = System.Math.Clamp(t / 14.0, 0.0, 1.0);
-        double camE = tanker.EastM - 280.0 + sweep * 140.0;
-        double camN = tanker.NorthM - 620.0 + sweep * 120.0;
-        double camZ = 145.0 + sweep * 45.0;
+        double camE = leadShip.EastM - 210.0 + sweep * 120.0;
+        double camN = leadShip.NorthM - 470.0 + sweep * 80.0;
+        double camZ = 105.0 + sweep * 30.0;
         desiredPos = SimBridge.ToGodot(new Vec3(camE, camN, camZ), _renderOrigin);
-        desiredLook = tankerPos + Vector3.Up * 18.0f;
+        desiredLook = leadShipPos + Vector3.Up * 14.0f;
         return true;
     }
 }
