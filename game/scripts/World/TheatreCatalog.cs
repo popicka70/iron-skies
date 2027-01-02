@@ -18,6 +18,7 @@ public static class TheatreCatalog
     public const string LargeId = "france-northwest-1944";
     public const string EuropeId = "europe-1944";
     public const string SolomonsId = "solomons-1942";
+    public const string EarthGlobeId = "earth-globe";
     public const string DetailId = "europe-500m-1944";
     public const string Detail250Id = "europe-250m-1944";
     public const string Tiles90Id = "europe-90m-tiles-1944";
@@ -27,18 +28,46 @@ public static class TheatreCatalog
 
     public static readonly Entry[] All =
     {
+        new(EarthGlobeId, "Earth — Universal Globe (all theatres)"),
         new(EuropeId, "Europe — 4,000 km (coarse)"),
         new(LargeId, "North-west France — 400 km"),
         new(DefaultId, "Normandy — 40 km detail"),
         new(SolomonsId, "Solomon Islands — 1942 (South Pacific)"),
     };
 
+    public static bool IsUniversalGlobe(string? id) =>
+        string.Equals(id, EarthGlobeId, System.StringComparison.OrdinalIgnoreCase);
+
     public static bool IsGlobeNativeTheatre(string? id) =>
         string.Equals(id, SolomonsId, System.StringComparison.OrdinalIgnoreCase);
 
     public static bool SupportsGlobe(string? id) =>
         string.Equals(id, EuropeId, System.StringComparison.OrdinalIgnoreCase)
-        || IsGlobeNativeTheatre(id);
+        || IsGlobeNativeTheatre(id)
+        || IsUniversalGlobe(id);
+
+    public static IReadOnlyList<RegionalZoneDescriptor> InstalledRegionalZones() =>
+        RegionalZoneManager.DetectInstalledZones();
+
+    public static string FormatUniversalGlobeCoverageSuffix()
+    {
+        IReadOnlyList<RegionalZoneDescriptor> zones = InstalledRegionalZones();
+        if (zones.Count == 0)
+        {
+            return "0";
+        }
+
+        var names = new string[zones.Count];
+        for (int i = 0; i < zones.Count; i++)
+        {
+            string packKey = $"theatre.pack.{zones[i].Id}";
+            names[i] = LocalizationService.Catalog.ContainsKey(packKey)
+                ? LocalizationService.Tr(packKey)
+                : zones[i].DisplayName;
+        }
+
+        return $"{zones.Count}: {string.Join(", ", names)}";
+    }
 
     private const string StartLocationsPath = "res://assets/starts/start_locations.json";
     private const string LandmarkStartLocationsPath = "res://assets/starts/start_locations_landmarks.json";
@@ -119,6 +148,13 @@ public static class TheatreCatalog
 
     public static bool IsInstalled(string id)
     {
+        if (IsUniversalGlobe(id))
+        {
+            return FileAccess.FileExists($"res://assets/terrain/{EarthGlobeId}/meta.json")
+                && FileAccess.FileExists("res://assets/geodesy/egm2008-global.gz")
+                && FileAccess.FileExists("res://assets/geodesy/etopo1-global-coarse.gz");
+        }
+
         if (IsGlobeNativeTheatre(id))
         {
             return FileAccess.FileExists($"res://assets/terrain/{id}/meta.json")

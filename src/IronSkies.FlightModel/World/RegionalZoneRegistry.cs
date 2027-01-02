@@ -1,0 +1,364 @@
+using System;
+using System.Collections.Generic;
+using IronSkies.FlightModel.Math;
+
+namespace IronSkies.FlightModel.World;
+
+/// <summary>
+/// Geographic observer position (WGS84 decimal degrees) used when evaluating
+/// active regional scenery zones for single-player or multi-AO servers.
+/// </summary>
+public readonly record struct ObserverGeoPoint(double LatDeg, double LonDeg);
+
+/// <summary>
+/// Metadata descriptor for a native-CRS regional scenery zone ("scenery island")
+/// mounted dynamically on the universal round-Earth globe (ADR-0076, Spec 0192).
+/// </summary>
+public sealed record RegionalZoneDescriptor(
+    string Id,
+    string DisplayName,
+    string Crs,
+    double OriginEasting,
+    double OriginNorthing,
+    double MinLatDeg,
+    double MaxLatDeg,
+    double MinLonDeg,
+    double MaxLonDeg,
+    double ActivationRadiusKm = RegionalZoneRegistry.DefaultActivationRadiusKm,
+    double DeactivationRadiusKm = RegionalZoneRegistry.DefaultDeactivationRadiusKm,
+    string PackSubdir = "",
+    bool SupportsStructures = false,
+    bool SupportsForests = false,
+    bool SupportsWaterways = false,
+    bool SupportsDetail30m = false);
+
+/// <summary>
+/// Engine-free registry and hysteresis evaluator for native-CRS regional scenery zones.
+/// Pure <see cref="double"/> + <see cref="DeterministicMath"/>; zero steady-state allocations.
+/// </summary>
+public sealed class RegionalZoneRegistry
+{
+    public const string EuropeZoneId = "europe-1944";
+    public const string SolomonsZoneId = "solomons-1942";
+    public const double DefaultActivationRadiusKm = 250.0;
+    public const double DefaultDeactivationRadiusKm = 300.0;
+    private const double EarthMeanRadiusKm = 6371.0088;
+
+    public static readonly RegionalZoneDescriptor EuropeZone = new(
+        Id: EuropeZoneId,
+        DisplayName: "Europe & North Africa",
+        Crs: AirfieldCatalog.EuropeCrs,
+        OriginEasting: AirfieldCatalog.DefaultEuropeOriginEasting,
+        OriginNorthing: AirfieldCatalog.DefaultEuropeOriginNorthing,
+        MinLatDeg: 26.0,
+        MaxLatDeg: 64.0,
+        MinLonDeg: -14.0,
+        MaxLonDeg: 42.0,
+        ActivationRadiusKm: DefaultActivationRadiusKm,
+        DeactivationRadiusKm: DefaultDeactivationRadiusKm,
+        PackSubdir: "europe-geodetic-1944",
+        SupportsStructures: true,
+        SupportsForests: true,
+        SupportsWaterways: true,
+        SupportsDetail30m: true);
+
+    public static readonly RegionalZoneDescriptor SolomonsZone = new(
+        Id: SolomonsZoneId,
+        DisplayName: "Solomon Islands 1942",
+        Crs: AirfieldCatalog.SolomonsCrs,
+        OriginEasting: AirfieldCatalog.DefaultSolomonsOriginEasting,
+        OriginNorthing: AirfieldCatalog.DefaultSolomonsOriginNorthing,
+        MinLatDeg: -12.0,
+        MaxLatDeg: -5.0,
+        MinLonDeg: 154.0,
+        MaxLonDeg: 163.0,
+        ActivationRadiusKm: DefaultActivationRadiusKm,
+        DeactivationRadiusKm: DefaultDeactivationRadiusKm,
+        PackSubdir: "solomons-geodetic-1942",
+        SupportsStructures: false,
+        SupportsForests: true,
+        SupportsWaterways: false,
+        SupportsDetail30m: false);
+
+    public static RegionalZoneRegistry Default { get; } = CreateDefault();
+
+    private readonly List<RegionalZoneDescriptor> _zones = new();
+    private RegionalZoneDescriptor[] _zoneArray = Array.Empty<RegionalZoneDescriptor>();
+
+    public int Count => _zoneArray.Length;
+    public IReadOnlyList<RegionalZoneDescriptor> Zones => _zoneArray;
+
+    public static RegionalZoneRegistry CreateDefault()
+    {
+        var registry = new RegionalZoneRegistry();
+        registry.Register(EuropeZone);
+        registry.Register(SolomonsZone);
+        return registry;
+    }
+
+    public RegionalZoneDescriptor GetAt(int index) => _zoneArray[index];
+
+    public bool TryGetZone(string? id, out RegionalZoneDescriptor? zone)
+    {
+        if (!string.IsNullOrWhiteSpace(id))
+        {
+            RegionalZoneDescriptor[] zones = _zoneArray;
+            for (int i = 0; i < zones.Length; i++)
+            {
+                if (string.Equals(zones[i].Id, id, StringComparison.OrdinalIgnoreCase))
+                {
+                    zone = zones[i];
+                    return true;
+                }
+            }
+        }
+
+        zone = null;
+        return false;
+    }
+
+    public void Register(RegionalZoneDescriptor zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        if (string.IsNullOrWhiteSpace(zone.Id))
+        {
+            throw new ArgumentException("Regional zone id must not be empty.", nameof(zone));
+        }
+
+        if (string.IsNullOrWhiteSpace(zone.Crs))
+        {
+            throw new ArgumentException($"Regional zone '{zone.Id}' must declare a CRS.", nameof(zone));
+        }
+
+        if (!double.IsFinite(zone.MinLatDeg) || !double.IsFinite(zone.MaxLatDeg)
+            || zone.MinLatDeg < -90.0 || zone.MaxLatDeg > 90.0 || zone.MinLatDeg > zone.MaxLatDeg)
+        {
+            throw new ArgumentOutOfRangeException(nameof(zone), $"Invalid latitude bounds for zone '{zone.Id}'.");
+        }
+
+        if (!double.IsFinite(zone.MinLonDeg) || !double.IsFinite(zone.MaxLonDeg))
+        {
+            throw new ArgumentOutOfRangeException(nameof(zone), $"Invalid longitude bounds for zone '{zone.Id}'.");
+        }
+
+        if (!double.IsFinite(zone.ActivationRadiusKm) || zone.ActivationRadiusKm < 0.0
+            || !double.IsFinite(zone.DeactivationRadiusKm) || zone.DeactivationRadiusKm < zone.ActivationRadiusKm)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(zone),
+                $"Zone '{zone.Id}' must satisfy 0 <= ActivationRadiusKm <= DeactivationRadiusKm.");
+        }
+
+        int existingIndex = -1;
+        for (int i = 0; i < _zones.Count; i++)
+        {
+            if (string.Equals(_zones[i].Id, zone.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                existingIndex = i;
+                break;
+            }
+        }
+
+        if (existingIndex >= 0)
+        {
+            _zones[existingIndex] = zone;
+        }
+        else
+        {
+            _zones.Add(zone);
+        }
+
+        _zoneArray = _zones.ToArray();
+    }
+
+    /// <summary>Wraps any finite longitude in degrees into <c>[-180, 180)</c>.</summary>
+    public static double WrapLonDeg(double lonDeg)
+    {
+        double wrapped = lonDeg - 360.0 * DeterministicMath.Floor((lonDeg + 180.0) / 360.0);
+        return wrapped >= 180.0 ? wrapped - 360.0 : wrapped;
+    }
+
+    /// <summary>Great-circle spherical distance between two WGS84 lat/lon points in km.</summary>
+    public static double GreatCircleDistanceKm(
+        double lat1Deg, double lon1Deg, double lat2Deg, double lon2Deg)
+    {
+        double lat1Rad = DeterministicMath.Clamp(lat1Deg, -90.0, 90.0) * DeterministicMath.DegToRad;
+        double lat2Rad = DeterministicMath.Clamp(lat2Deg, -90.0, 90.0) * DeterministicMath.DegToRad;
+        double dLonRad = WrapLonDeg(lon2Deg - lon1Deg) * DeterministicMath.DegToRad;
+        return GreatCircleDistanceKmRad(lat1Rad, lat2Rad, dLonRad);
+    }
+
+    /// <summary>
+    /// Antimeridian-safe shortest spherical distance (km) from an observer to the
+    /// lat/lon envelope of <paramref name="zone"/>. Returns <c>0</c> inside the envelope.
+    /// Zones with <c>MinLonDeg &gt; MaxLonDeg</c> are treated as crossing ±180°.
+    /// </summary>
+    public static double DistanceToZoneKm(RegionalZoneDescriptor zone, double latDeg, double lonDeg)
+    {
+        if (!double.IsFinite(latDeg) || !double.IsFinite(lonDeg))
+        {
+            return double.PositiveInfinity;
+        }
+
+        double obsLatDeg = DeterministicMath.Clamp(latDeg, -90.0, 90.0);
+        double obsLonDeg = WrapLonDeg(lonDeg);
+        bool fullLonSpan = zone.MaxLonDeg - zone.MinLonDeg >= 360.0;
+        double minLon = WrapLonDeg(zone.MinLonDeg);
+        double maxLon = WrapLonDeg(zone.MaxLonDeg);
+        bool lonInside = fullLonSpan
+            || (minLon <= maxLon
+                ? (obsLonDeg >= minLon && obsLonDeg <= maxLon)
+                : (obsLonDeg >= minLon || obsLonDeg <= maxLon));
+
+        if (lonInside && obsLatDeg >= zone.MinLatDeg && obsLatDeg <= zone.MaxLatDeg)
+        {
+            return 0.0;
+        }
+
+        double obsLatRad = obsLatDeg * DeterministicMath.DegToRad;
+        double minLatRad = zone.MinLatDeg * DeterministicMath.DegToRad;
+        double maxLatRad = zone.MaxLatDeg * DeterministicMath.DegToRad;
+        double bestKm = double.PositiveInfinity;
+
+        if (lonInside)
+        {
+            double clampedLatRad = DeterministicMath.Clamp(obsLatRad, minLatRad, maxLatRad);
+            bestKm = GreatCircleDistanceKmRad(obsLatRad, clampedLatRad, 0.0);
+        }
+
+        if (!fullLonSpan)
+        {
+            double sinObsLat = DeterministicMath.Sin(obsLatRad);
+            double cosObsLat = DeterministicMath.Cos(obsLatRad);
+            double dMinLon = DistanceToMeridianArcKm(
+                obsLatRad, obsLonDeg, sinObsLat, cosObsLat, minLon, minLatRad, maxLatRad);
+            double dMaxLon = DistanceToMeridianArcKm(
+                obsLatRad, obsLonDeg, sinObsLat, cosObsLat, maxLon, minLatRad, maxLatRad);
+            bestKm = DeterministicMath.Min(bestKm, DeterministicMath.Min(dMinLon, dMaxLon));
+        }
+
+        return bestKm;
+    }
+
+    public int EvaluateActiveZones(
+        double observerLatDeg,
+        double observerLonDeg,
+        Span<bool> activeInOut) =>
+        EvaluateActiveZones(observerLatDeg, observerLonDeg, activeInOut, activeInOut);
+
+    public int EvaluateActiveZones(
+        double observerLatDeg,
+        double observerLonDeg,
+        ReadOnlySpan<bool> currentlyActive,
+        Span<bool> nextActive)
+    {
+        RegionalZoneDescriptor[] zones = _zoneArray;
+        EnsureCapacity(zones.Length, currentlyActive.Length, nextActive.Length);
+
+        int activeCount = 0;
+        for (int i = 0; i < zones.Length; i++)
+        {
+            RegionalZoneDescriptor zone = zones[i];
+            double distKm = DistanceToZoneKm(zone, observerLatDeg, observerLonDeg);
+            double thresholdKm = currentlyActive[i] ? zone.DeactivationRadiusKm : zone.ActivationRadiusKm;
+            bool isActive = distKm <= thresholdKm;
+            nextActive[i] = isActive;
+            if (isActive)
+            {
+                activeCount++;
+            }
+        }
+
+        return activeCount;
+    }
+
+    public int EvaluateActiveZones(
+        ReadOnlySpan<ObserverGeoPoint> observers,
+        Span<bool> activeInOut) =>
+        EvaluateActiveZones(observers, activeInOut, activeInOut);
+
+    public int EvaluateActiveZones(
+        ReadOnlySpan<ObserverGeoPoint> observers,
+        ReadOnlySpan<bool> currentlyActive,
+        Span<bool> nextActive)
+    {
+        RegionalZoneDescriptor[] zones = _zoneArray;
+        EnsureCapacity(zones.Length, currentlyActive.Length, nextActive.Length);
+
+        int activeCount = 0;
+        for (int i = 0; i < zones.Length; i++)
+        {
+            RegionalZoneDescriptor zone = zones[i];
+            double minDistKm = double.PositiveInfinity;
+            for (int o = 0; o < observers.Length; o++)
+            {
+                ObserverGeoPoint obs = observers[o];
+                double distKm = DistanceToZoneKm(zone, obs.LatDeg, obs.LonDeg);
+                if (distKm < minDistKm)
+                {
+                    minDistKm = distKm;
+                    if (minDistKm <= 0.0)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            double thresholdKm = currentlyActive[i] ? zone.DeactivationRadiusKm : zone.ActivationRadiusKm;
+            bool isActive = minDistKm <= thresholdKm;
+            nextActive[i] = isActive;
+            if (isActive)
+            {
+                activeCount++;
+            }
+        }
+
+        return activeCount;
+    }
+
+    private static void EnsureCapacity(int zoneCount, int currentLen, int nextLen)
+    {
+        if (currentLen < zoneCount)
+        {
+            throw new ArgumentException($"currentlyActive span length {currentLen} < zone count {zoneCount}.");
+        }
+
+        if (nextLen < zoneCount)
+        {
+            throw new ArgumentException($"nextActive span length {nextLen} < zone count {zoneCount}.");
+        }
+    }
+
+    private static double DistanceToMeridianArcKm(
+        double obsLatRad,
+        double obsLonDeg,
+        double sinObsLat,
+        double cosObsLat,
+        double edgeLonDeg,
+        double minLatRad,
+        double maxLatRad)
+    {
+        double dLonRad = WrapLonDeg(obsLonDeg - edgeLonDeg) * DeterministicMath.DegToRad;
+        double cosDLon = DeterministicMath.Cos(dLonRad);
+        if (cosDLon > 0.0)
+        {
+            double optLatRad = DeterministicMath.Clamp(
+                DeterministicMath.Atan2(sinObsLat, cosObsLat * cosDLon), minLatRad, maxLatRad);
+            return GreatCircleDistanceKmRad(obsLatRad, optLatRad, dLonRad);
+        }
+
+        double dMin = GreatCircleDistanceKmRad(obsLatRad, minLatRad, dLonRad);
+        double dMax = GreatCircleDistanceKmRad(obsLatRad, maxLatRad, dLonRad);
+        return DeterministicMath.Min(dMin, dMax);
+    }
+
+    private static double GreatCircleDistanceKmRad(double lat1Rad, double lat2Rad, double dLonRad)
+    {
+        double sinHalfDLat = DeterministicMath.Sin((lat2Rad - lat1Rad) * 0.5);
+        double sinHalfDLon = DeterministicMath.Sin(dLonRad * 0.5);
+        double h = sinHalfDLat * sinHalfDLat
+            + DeterministicMath.Cos(lat1Rad) * DeterministicMath.Cos(lat2Rad) * sinHalfDLon * sinHalfDLon;
+        double clampedH = DeterministicMath.Clamp(h, 0.0, 1.0);
+        return 2.0 * EarthMeanRadiusKm * DeterministicMath.Asin(DeterministicMath.Sqrt(clampedH));
+    }
+}
