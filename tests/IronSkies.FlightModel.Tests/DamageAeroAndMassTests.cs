@@ -129,7 +129,7 @@ public sealed class DamageAeroAndMassTests
     public void All27AircraftWithDeferredIntactFuelShift_ExhibitNonzeroCogShiftMomentsOnDetachment()
     {
         string[] ids = AllAircraftIds();
-        Assert.Equal(59, ids.Length);
+        Assert.Equal(60, ids.Length);
 
         // Spec 0158 populated fuelTanks[] on all 47 aircraft; the 27 newly-tanked aircraft carry
         // intactFuelMassShift: false so intact flight keeps CoG at datum while detachment and
@@ -683,7 +683,7 @@ public sealed class DamageAeroAndMassTests
     public void SeededRandomDetachmentMasks_1000CasesAcrossAll47Aircraft_MaintainSpdInertiaFiniteStateAndContinuousMomentum()
     {
         string[] ids = AllAircraftIds();
-        Assert.Equal(59, ids.Length);
+        Assert.Equal(60, ids.Length);
 
         var defs = new AircraftDefinition[ids.Length];
         var layouts = new AirframeHitboxLayout[ids.Length];

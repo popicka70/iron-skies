@@ -1,0 +1,89 @@
+aircraft = "cr42"
+
+[exterior]
+canopy_objects = ["Canopy"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Fin", "Rudder", "Canopy", "WindscreenFrame"]
+
+[glazing]
+# Open-cockpit swept wraparound windscreen (`ArmourPane` front + `HoodPane` wrap cheeks, 2.2 mm inside exterior `Canopy`).
+objects = ["ArmourPane*", "HoodPane*"]
+
+[frames]
+objects = ["Inner *"]
+materials = ["*Frame*"]
+excluded_objects = ["CabinShadow*", "* shadow"]
+
+[floating]
+detail_objects = ["*rivet*", "*screw*", "*bolt*", "*slot*", "*nut*", "*washer*", "*clamp*", "*placard*", "*dial*", "*toggle*", "*button*", "*guard*", "*cap*", "Needle*", "*glass*", "Type", "ThrottleQuad", "Trim", "Weapons", "Radio", "Electrical", "OxygenValve"]
+whitelist = { "ReflectorPane*" = "San Giorgio Tipo B optical combiner carried by twin side fork brackets and corner ear clips", "GaugeGlazing*" = "gauge cover glass mounted to instrument bezels", "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting" }
+
+[skin]
+intrusion_objects = ["FuselageFront", "FuselageRear", "ExteriorStatic"]
+intrusion_box = { min_m = [-0.52, -1.91, -0.35], max_m = [0.52, -0.93, 0.99] }
+penetration_exceptions = { "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting", "* shadow" = "shadow-only canopy frame proxy, not a physical fitting" }
+
+[pilot]
+eye_m = [0.0, -1.560, 0.873]
+windscreen_bow_z_m = 0.966
+open_cockpit = true
+reflector_objects = ["ReflectorPane"]
+frame_materials = ["*Frame*"]
+panel_materials = ["*Crackle*", "*Blind*"]
+
+[controls]
+column_objects = ["ControlColumn"]
+require_control_column = true
+
+[see_through]
+deck_objects = ["Forward cowl glare deck"]
+
+[bar_ends]
+gate = true
+bars = ["Inner *"]
+not_a_support = ["*shadow*"]
+
+[thresholds]
+# Open-cockpit biplane eye sits high above cowl deck (0.873 m vs 0.708 m panel top at y=-1.125 -> ~34 deg downward glance).
+panel_angle_deg = 36.0
+
+# Measured open-cockpit stations of the Fiat CR.42 Falco (Fiat A.74 RC.38 840 hp radial, 1939-43)
+# in the frame of the model (x right, y forward, z up, metres; Spec 0201 / Spec 0139).
+# Sources (independent primary manuals & RAF evaluation; zero reference-photos/ committed):
+#   FIAT  Ministero dell'Aeronautica, "Aeroplano Fiat CR.42 Falco — Istruzioni e Norme per il
+#         Montaggio e la Regolazione" (1939-41, Public Domain) & RAF Farnborough evaluation of
+#         captured MM 5701 (1940-41): welded steel-tube Warren-truss cockpit painted Grigio Azzurro
+#         Chiaro, padded brown leather horseshoe coaming, swept wraparound open windscreen, centered
+#         San Giorgio Tipo B reflector gunsight, OMI/Salmoiraghi metric instruments (km/h ASI,
+#         metric altimeter, m/s variometer, A.74 RPM, ata boost, CHT, oil temp, 460 L fuel),
+#         reversed-sense port pull-back throttle quadrant (INDIETRO = MASSIMO), starboard B.30 radio.
+[layout]
+item = [
+  { name = "pilot's eye", eye = true, y_mid = [-1.560, 0.045], z_mid = [0.873, 0.030], source = "FIAT" },
+  { name = "Clock dial", objects = ["Clock dial"], x_mid = [-0.172, 0.018], y_mid = [-1.129, 0.025], z_mid = [0.654, 0.018], source = "FIAT" },
+  { name = "Altitude dial", objects = ["Altitude dial"], x_mid = [-0.086, 0.018], y_mid = [-1.130, 0.025], z_mid = [0.656, 0.018], source = "FIAT" },
+  { name = "Direction dial", objects = ["Direction dial"], x_mid = [0.000, 0.018], y_mid = [-1.130, 0.025], z_mid = [0.656, 0.018], source = "FIAT" },
+  { name = "Horizon dial", objects = ["Horizon dial"], x_mid = [0.086, 0.018], y_mid = [-1.130, 0.025], z_mid = [0.656, 0.018], source = "FIAT" },
+  { name = "Fuel dial", objects = ["Fuel dial"], x_mid = [0.172, 0.018], y_mid = [-1.129, 0.025], z_mid = [0.654, 0.018], source = "FIAT" },
+  { name = "Oxygen dial", objects = ["Oxygen dial"], x_mid = [-0.172, 0.018], y_mid = [-1.129, 0.025], z_mid = [0.584, 0.018], source = "FIAT" },
+  { name = "Airspeed dial", objects = ["Airspeed dial"], x_mid = [-0.086, 0.018], y_mid = [-1.130, 0.025], z_mid = [0.584, 0.018], source = "FIAT" },
+  { name = "TurnBank dial", objects = ["TurnBank dial"], x_mid = [0.000, 0.018], y_mid = [-1.130, 0.025], z_mid = [0.584, 0.018], source = "FIAT" },
+  { name = "SlipBall", objects = ["SlipBall"], x_mid = [0.000, 0.018], y_mid = [-1.144, 0.025], z_mid = [0.569, 0.018], source = "FIAT" },
+  { name = "Climb dial", objects = ["Climb dial"], x_mid = [0.086, 0.018], y_mid = [-1.130, 0.025], z_mid = [0.584, 0.018], source = "FIAT" },
+  { name = "Compass dial", objects = ["Compass dial"], x_mid = [0.172, 0.018], y_mid = [-1.129, 0.025], z_mid = [0.584, 0.018], source = "FIAT" },
+  { name = "Boost dial", objects = ["Boost dial"], x_mid = [-0.129, 0.018], y_mid = [-1.129, 0.025], z_mid = [0.512, 0.018], source = "FIAT" },
+  { name = "Rpm dial", objects = ["Rpm dial"], x_mid = [-0.043, 0.018], y_mid = [-1.129, 0.025], z_mid = [0.512, 0.018], source = "FIAT" },
+  { name = "OilTemp dial", objects = ["OilTemp dial"], x_mid = [0.043, 0.018], y_mid = [-1.129, 0.025], z_mid = [0.512, 0.018], source = "FIAT" },
+  { name = "Coolant dial", objects = ["Coolant dial"], x_mid = [0.129, 0.018], y_mid = [-1.129, 0.025], z_mid = [0.512, 0.018], source = "FIAT" },
+  { name = "main instrument panel", objects = ["Main instrument panel"], x_size = [0.508, 0.025], y_mid = [-1.125, 0.025], z_max = [0.708, 0.020], z_min = [0.448, 0.025], source = "FIAT" },
+  { name = "San Giorgio optical body", objects = ["San Giorgio Tipo B optical body"], y_mid = [-1.208, 0.030], z_mid = [0.804, 0.025], source = "FIAT" },
+  { name = "reflector glass", objects = ["ReflectorPane"], x_size = [0.068, 0.015], y_mid = [-1.218, 0.030], z_mid = [0.873, 0.015], source = "FIAT" },
+  { name = "wrap windscreen", objects = ["ArmourPane", "HoodPane"], x_size = [0.475, 0.035], y_min = [-1.245, 0.025], y_max = [-0.954, 0.025], z_max = [0.967, 0.025], source = "FIAT" },
+  { name = "windscreen bow", objects = ["Inner AftBow"], y_mid = [-1.242, 0.025], z_max = [0.967, 0.025], source = "FIAT" },
+  { name = "Fiat stick grip", objects = ["Fiat stick grip body"], x_mid = [0.000, 0.025], y_mid = [-1.438, 0.055], z_max = [0.365, 0.040], source = "FIAT" },
+  { name = "rudder pedals", objects = ["Fiat cast rudder pedal *"], x_size = [0.412, 0.045], y_mid = [-1.070, 0.055], z_mid = [0.030, 0.045], source = "FIAT" },
+  { name = "cockpit floor", objects = ["Cockpit floor pan"], z_min = [-0.184, 0.045], source = "FIAT" },
+  { name = "seat base frame", objects = ["Pilot seat base frame"], y_mid = [-1.620, 0.055], z_min = [-0.136, 0.045], source = "FIAT" },
+  { name = "padded leather coaming rim", objects = ["Padded leather cockpit coaming rim"], x_size = [0.580, 0.060], y_max = [-1.290, 0.040], z_max = [0.735, 0.045], source = "FIAT" },
+  { name = "A.74 throttle quadrant", objects = ["A.74 quadrant housing"], x_mid = [-0.355, 0.035], y_mid = [-1.360, 0.055], z_mid = [0.275, 0.035], source = "FIAT" },
+  { name = "Allocchio Bacchini radio", objects = ["Allocchio Bacchini B.30 radio"], x_mid = [0.340, 0.035], y_mid = [-1.240, 0.055], z_mid = [0.275, 0.035], source = "FIAT" },
+]

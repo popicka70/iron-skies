@@ -441,6 +441,24 @@ public static partial class FleetExteriorKinematicsModel
         flapLeft: H(0.9966f, -0.0786f, 0.0233f),
         flapMaxDeg: 55.0f);
 
+    // Fiat CR.42 Falco (Fiat A.74 RC.38 840 hp sesquiplane biplane fighter; plane-bisected
+    // zero-pivot upper-wing ailerons, elevators, vertical rudder, open cockpit, fixed spatted
+    // cantilever 618x150 mm main gear, fixed spatted 200x60 mm tailwheel, no wing flaps).
+    private static readonly KinematicsProfile ProfileCr42 = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 24.0f,
+        rudderMaxDeg: 30.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9992f, -0.0361f, 0.0187f),
+        elevatorLeft: H(0.9999f, -0.0001f, -0.0162f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.309f),
+        thirdWheel: W(0.100f),
+        flapLeft: H(1.0f, 0.0f, 0.0f),
+        flapMaxDeg: 0.0f);
+
     // Macchi C.202 Folgore (Alfa Romeo RA.1000 / DB 601Aa Italian fighter; Castoldi +20 cm asymmetric
     // port wing, plane-bisected zero-pivot balanced ailerons, split landing flaps 50 deg, elevators,
     // rudder, side-hinged canopy hood, inward-retracting 650x200 mm main gear, fixed 290x110 mm tailwheel).

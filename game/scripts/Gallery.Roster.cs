@@ -57,6 +57,7 @@ public sealed partial class Gallery
         new("a6m5", "A6M5 Zero", "Mitsubishi A6M5 Model 52 Zero"),
         new("d3a1", "D3A1 Val", "Aichi D3A1 Model 11 Val"),
         new("g4m1", "G4M1 Betty", "Mitsubishi G4M1 Model 11 Betty"),
+        new("cr42", "CR.42 Falco", "Fiat CR.42 Falco"),
         new("mc202", "C.202 Folgore", "Macchi C.202 Folgore"),
         new("sm79", "SM.79 Sparviero", "Savoia-Marchetti SM.79 Sparviero"),
         new("po2", "Po-2 (U-2VS)", "Polikarpov Po-2 (U-2VS)"),

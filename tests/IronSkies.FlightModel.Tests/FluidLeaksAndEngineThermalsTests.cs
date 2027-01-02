@@ -48,18 +48,18 @@ public sealed class FluidLeaksAndEngineThermalsTests
     public void Fleet47_ExplicitCoolingPropGovernorFuelTanks_AndNoMisclassification()
     {
         string[] ids = AllAircraftIds();
-        Assert.Equal(59, ids.Length);
+        Assert.Equal(60, ids.Length);
 
         var expectedRadials = new HashSet<string>(StringComparer.Ordinal)
         {
-            "a20g", "a6m2", "a6m5", "b17g", "b24j", "b26b", "c47", "d3a1", "fw190-a8", "g4m1", "halifax-b3", "hs129", "ju52-3m",
+            "a20g", "a6m2", "a6m5", "b17g", "b24j", "b26b", "c47", "cr42", "d3a1", "fw190-a8", "g4m1", "halifax-b3", "hs129", "ju52-3m",
             "i16", "la5fn", "la7", "p47b", "p47d-25", "po2", "fokker-dr1", "nieuport-17", "sopwith-triplane", "sopwith-camel", "b25j", "il4", "sm79", "tu2", "wellington-bx",
         };
         var expectedSabres = new HashSet<string>(StringComparer.Ordinal) { "typhoon-1b", "tempest-v" };
         var expectedJets = new HashSet<string>(StringComparer.Ordinal) { "ar234-b2", "me262-a1a", "ho229-v3" };
         var expectedFuselageOnly = new HashSet<string>(StringComparer.Ordinal)
         {
-            "ar234-b2", "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9",
+            "ar234-b2", "bf109-f2", "bf109-g6", "bf109-k4", "cr42", "fw190-a8", "fw190-d9",
             "i16", "il2m3", "me262-a1a", "p47b", "p47d-25", "po2", "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel", "spitfire-mk2a", "spitfire-mk9",
         };
 

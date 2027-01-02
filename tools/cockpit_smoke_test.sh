@@ -124,6 +124,7 @@ case "$aircraft" in
   sopwith-camel) hero="Sopwith F.1 Camel" ;;
   a6m2) hero="Mitsubishi A6M2 Model 21 Zero" ;;
   he177) hero="Heinkel He 177 A-5 Greif" ;;
+  cr42) hero="Fiat CR.42 Falco" ;;
 esac
 if [ -n "$hero" ]; then
   if ! grep -Fq "[cockpit] $hero 3D panel active" "$log" \

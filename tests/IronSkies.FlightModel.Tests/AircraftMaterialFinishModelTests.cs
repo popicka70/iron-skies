@@ -19,7 +19,7 @@ public class AircraftMaterialFinishModelTests
     {
         AircraftCatalogEntry[] catalog =
             AircraftCatalog.LoadFromDirectory(Path.Combine(AppContext.BaseDirectory, "aircraft"));
-        Assert.Equal(59, catalog.Length);
+        Assert.Equal(60, catalog.Length);
 
         foreach (AircraftCatalogEntry entry in catalog)
         {
