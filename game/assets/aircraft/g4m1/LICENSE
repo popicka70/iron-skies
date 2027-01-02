@@ -1,0 +1,27 @@
+Mitsubishi G4M1 Model 11 ("Betty", `g4m1`) — Asset Provenance & License Notice
+==============================================================================
+
+Exterior Base Mesh Adaptation (CC0 1.0 Public Domain):
+  - Source donor: "Mitsubishi G4M — T1-323" by mgg8 ("airmuseums")
+  - Canonical URL: https://airmuseums.co.uk/hangar/mitsubishi-g4m
+  - Sketchfab reference: https://sketchfab.com/3d-models/52df65347ae54a028586dbf90e2492a3
+  - Raw GLB SHA-256 prefix: `7fcf39dd17fadba8`
+  - Donor license: CC0 1.0 Universal (Public Domain Dedication)
+  - All bundled donor materials, embedded textures, UVs, floating 3D decals
+    (4 wing Hinomaru, 2 fuselage Hinomaru rings, fin code letters), donor gear
+    doors/wheels/struts, and raw interior cockpit placeholders were stripped
+    prior to adaptation into the Iron Skies datum and articulated hierarchy.
+
+Iron Skies Original Derivative & Project-Original Artwork (All Rights Reserved — ADR-0015):
+  - All 4K PBR exterior textures (`g4m1_paint_albedo.png`, `g4m1_camo_normal.png`,
+    `g4m1_camo_orm.png`, `g4m1_camo_ao.png`), hero 3D flight-deck cockpit
+    (`g4m1_cockpit.glb`, `g4m1_cockpit_parts.json`), 5-compartment / 6-view 3D
+    non-pilot crew & gunner stations (`g4m1_stations.glb`), 3D exterior flight
+    crew (`g4m1_pilot.glb`, `g4m1_pilot_lod1.glb`), data-driven landing gear rig
+    (`gear.json`, `art/aircraft/g4m1/gear.toml`), `imposter.png`, and single-asset
+    builder scripts (`tools/blender/build_g4m1*.py`) are 100% original Iron Skies
+    artwork governed by `LICENSE-ASSETS.md` (Protected — ADR-0015).
+  - Exterior base skin is clean unmarked IJN D1 dark green over J3 grey with Q1
+    blue-black cowlings; historical IJN Hinomaru insignia and Kokutai tail codes
+    (`ijn-1941`, `ijn-1943`, `ijn-k-310`) are rendered via ADR-0073 modular
+    liveries (zero prohibited political emblems).
