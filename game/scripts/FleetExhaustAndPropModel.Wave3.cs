@@ -94,6 +94,7 @@ public static partial class FleetExhaustAndPropModel
                 return true;
             case "cr42":
                 profile = new(true, 1, 3, 1.450f, 0.140f, 0.0f, 0.655f, 2520.0f, new(0.68f, 0.70f, 0.72f), SpitfireTipColor, 0.45f, false);
+                return true;
             case "ki43":
                 profile = new(true, 1, 3, 1.450f, 0.118f, 0.0f, 0.6875f, 2700.0f, new(0.28f, 0.22f, 0.18f), new(0.82f, 0.66f, 0.16f), 0.65f, false);
                 return true;
@@ -233,6 +234,7 @@ public static partial class FleetExhaustAndPropModel
             case "cr42":
                 profile = new(true, ExhaustTopology.RadialCollectorRing, 1, 180.0f, 450.0f, 2520.0f,
                     RadialFlameCore, RadialFlameTip, 0.88f, 1.05f, false, 0.90f, PistonSmokeDark, PistonSmokeLight, 3.5f);
+                return true;
             case "ki43":
                 profile = new(true, ExhaustTopology.RadialCollectorRing, 1, 180.0f, 460.0f, 2700.0f,
                     RadialFlameCore, RadialFlameTip, 0.90f, 1.06f, false, 0.92f, PistonSmokeDark, PistonSmokeLight, 3.5f);
@@ -380,6 +382,8 @@ public static partial class FleetExhaustAndPropModel
                 return true;
             case "cr42":
                 hubs[0] = new(0.0f, 0.0f, -1.811f);
+                count = 1;
+                return true;
             case "ki43":
                 hubs[0] = new(0.0f, 0.0f, -1.9499f);
                 count = 1;
@@ -677,6 +681,8 @@ public static partial class FleetExhaustAndPropModel
                     zFront: 1.275f, zAft: 1.275f,
                     outwardDirX: 0.18f, dirY: -0.05f,
                     lengthM: 0.54f, startHalfW: 0.048f, endHalfW: 0.115f, smokeScale: 0.92f,
+                    ref emitterCounter, dst, count);
+                return true;
             case "ki43":
                 // Nakajima Ha-115 14-cylinder twin-row radial recessed twin cowl-flank collector manifolds.
                 count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 1,
@@ -838,6 +844,7 @@ public static partial class FleetExhaustAndPropModel
                 // Upper sesquiplane wingtips (9.70 m span, z_godot ~ 0.12 m) + sternpost tail light.
                 anchors = new(new(-4.846f, 1.245f, 0.120f), new(4.846f, 1.245f, 0.120f), new(0.0f, 0.250f, 6.000f),
                     new(-1.800f, -0.580f, -0.250f), 0.028f, 0.46f, -11.0f, 160.0f, 32.0f);
+                return true;
             case "ki43":
                 anchors = new(new(-5.292f, 0.160f, -0.317f), new(5.292f, 0.160f, -0.317f), new(0.0f, 0.399f, 6.470f),
                     new(-2.300f, -0.220f, -0.780f), 0.030f, 0.50f, -11.0f, 170.0f, 32.0f);
