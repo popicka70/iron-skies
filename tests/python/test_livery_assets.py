@@ -286,6 +286,31 @@ class LiveryAssetsTests(unittest.TestCase):
             if ac == "p38j":
                 self.assertGreater(pl.get("fuseAbsXCenter", 0.0), 1.0, "p38j twin-boom fuseAbsXCenter missing")
 
+    def test_all_single_prop_aircraft_have_valid_spinner_zones(self) -> None:
+        """Guard against single-prop airframes losing spinner/nose bounds during livery generation."""
+        aircraft_dirs = sorted(
+            p for p in AIRCRAFT_DIR.iterdir()
+            if p.is_dir() and (p / "aircraft.json").is_file() and (p / "damage.json").is_file()
+        )
+        single_prop_checked = 0
+        for d in aircraft_dirs:
+            dmg = json.loads((d / "damage.json").read_text(encoding="utf-8"))
+            parts = {
+                str(v.get("partId", ""))
+                for v in dmg.get("volumes", [])
+                if "center" in v
+            }
+            engines = {p for p in parts if p.startswith("Engine")}
+            props = {p for p in parts if p.startswith("Propeller")}
+            if len(engines) == 1 and len(props) == 1:
+                single_prop_checked += 1
+                pl = json.loads((d / "livery.json").read_text(encoding="utf-8"))["placement"]
+                tip = float(pl.get("spinnerZTip", 0.0))
+                back = float(pl.get("spinnerZBack", 0.0))
+                self.assertLess(tip, back, f"{d.name} single-prop must have spinnerZTip < spinnerZBack (got {tip}, {back})")
+                self.assertLess(back, 0.0, f"{d.name} single-prop must have spinnerZBack < 0.0 (got {back})")
+        self.assertGreaterEqual(single_prop_checked, 30, "Expected >= 30 single-prop fleet aircraft")
+
     def test_exterior_shaders_use_disjoint_instance_uniform_indices(self) -> None:
         """Guard against Godot 4 merged-mesh / NextPass instance_uniform slot collisions."""
         seen: dict[int, tuple[str, str]] = {}

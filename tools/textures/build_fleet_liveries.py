@@ -263,7 +263,8 @@ def compute_placement(aircraft_id: str, aircraft_dir: pathlib.Path) -> dict[str,
     prop_keys = [k for k in boxes if k.startswith("Propeller")]
     eng_abs_xs = [abs(0.5 * (b[0] + b[1])) for k in engine_keys for b in boxes[k]]
     max_eng_x = max(eng_abs_xs) if eng_abs_xs else 0.0
-    is_single_prop = (len(engine_keys) == 1 and len(prop_keys) == 1 and max_eng_x < 0.35)
+    is_single_prop = (len(engine_keys) == 1 and len(prop_keys) == 1)
+    has_outboard_engines = (len(engine_keys) > 1 and max_eng_x > 0.60)
 
     # Wing vertical reference & outer-wing box
     wing_boxes = boxes.get("WingInnerR", []) + boxes.get("WingOuterR", [])
@@ -271,7 +272,7 @@ def compute_placement(aircraft_id: str, aircraft_dir: pathlib.Path) -> dict[str,
     wing_y = 0.5 * (wing_u[2] + wing_u[3]) if wing_u else 0.0
 
     # Wing marking spanwise center cleanly outboard of engine nacelles & inboard of wingtip
-    if max_eng_x > 0.60:
+    if has_outboard_engines:
         # Multi-engine: place cleanly outboard of the outermost engine nacelle
         outboard_start = max_eng_x + max(0.85, half_span * 0.08)
         outboard_end = half_span * 0.89
@@ -304,7 +305,7 @@ def compute_placement(aircraft_id: str, aircraft_dir: pathlib.Path) -> dict[str,
     if aircraft_id == "ho229-v3":
         wing_size = min(wing_size, 1.45)
 
-    wing_x_min = max(max_eng_x + 0.45 if max_eng_x > 0.60 else half_span * 0.28, wing_abs_x - wing_size * 0.78)
+    wing_x_min = max(max_eng_x + 0.45 if has_outboard_engines else half_span * 0.28, wing_abs_x - wing_size * 0.78)
     wing_x_max = min(half_span - 0.12, wing_abs_x + wing_size * 0.78)
     wing_z_min = z_le - 0.18
     wing_z_max = z_te + 0.18
