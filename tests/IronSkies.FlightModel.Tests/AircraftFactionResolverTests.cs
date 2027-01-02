@@ -58,6 +58,7 @@ public sealed class AircraftFactionResolverTests
     [InlineData("he111-h16", AircraftNationality.Germany, AaaFaction.Axis)]
     [InlineData("he177", AircraftNationality.Germany, AaaFaction.Axis)]
     [InlineData("a6m2", AircraftNationality.Japan, AaaFaction.Axis)]
+    [InlineData("a6m5", AircraftNationality.Japan, AaaFaction.Axis)]
     [InlineData("mc202", AircraftNationality.Italy, AaaFaction.Axis)]
     [InlineData("sm79", AircraftNationality.Italy, AaaFaction.Axis)]
     [InlineData("cr42", AircraftNationality.Italy, AaaFaction.Axis)]
@@ -177,6 +178,7 @@ public sealed class AircraftFactionResolverTests
         // Non-Italian aircraft are unaffected by the Italian co-belligerent flag.
         Assert.Equal(AaaFaction.Axis, AircraftFactionResolver.ResolveAaaFactionForMission("bf109-g6", postArmistice, coBelligerentItalianAllied: true));
         Assert.Equal(AaaFaction.Axis, AircraftFactionResolver.ResolveAaaFactionForMission("a6m2", postArmistice, coBelligerentItalianAllied: true));
+        Assert.Equal(AaaFaction.Axis, AircraftFactionResolver.ResolveAaaFactionForMission("a6m5", postArmistice, coBelligerentItalianAllied: true));
         Assert.Equal(AaaFaction.Allied, AircraftFactionResolver.ResolveAaaFactionForMission("spitfire-mk9", postArmistice, coBelligerentItalianAllied: true));
 
         long alloc = AllocationProbe.MinAllocatedBytes(() =>

@@ -1,0 +1,144 @@
+# Side outline of the Mitsubishi A6M5 Model 52 Zero (late 1943-45, Nakajima Sakae 21) in the frame of the model (y forward, z up, metres).
+# Checked by tools/check_side_profile.py (spec 0140 / spec 0197).
+#
+# Sources (independent published engineering dimensions & PD wartime manuals; zero CC BY-SA/NC/ND):
+#   TAIC  U.S. Navy Technical Air Intelligence Center Report No. 101A / 159 "Zeke 52" (1944-45,
+#         Public Domain): clipped rounded wingspan 11.000 m, length 9.120 m, 3-blade Sumitomo-Hamilton
+#         propeller diameter 3.050 m, Nakajima Sakae 21 cowling diameter ~1.23 m (half-width 0.615 m)
+#         with 8 individual rearward thrust exhaust stacks, tailplane span 4.71 m (half-span 2.357 m),
+#         main wheel track 3.54 m, 600 x 175 mm main tyres, retractable 220 mm tailwheel.
+#   ONI   U.S. War Dept. ONI 208-J / TAIC Manual No. 1 Japanese Aircraft (1944-45, Public Domain):
+#         A6M5 Model 52 orthographic 3-view confirming Sakae 21 cylindrical radial cowling with chin
+#         oil-cooler intake, high multi-framed greenhouse canopy, clean tapering aft fuselage spine,
+#         tall swept fin with overhanging balanced rudder tip, and clipped rounded wingtips.
+
+tolerance_m = 0.035
+
+top = [
+  [1.80, 0.636], [1.35, 0.654], [0.85, 0.650],
+  [0.30, 0.772, 0.045], [0.00, 0.958, 0.045], [-0.45, 1.011], [-0.90, 0.990],
+  [-1.45, 0.866, 0.04], [-2.05, 0.635, 0.04],
+  [-2.75, 0.556], [-3.55, 0.493], [-4.35, 0.413],
+  [-4.80, 0.937, 0.045], [-5.20, 1.470, 0.045], [-5.60, 1.633], [-6.00, 1.301, 0.045],
+]
+
+bottom = [
+  [1.80, -0.578], [1.35, -0.610], [0.85, -0.769, 0.045],
+  [0.30, -0.597], [0.00, -0.598], [-0.45, -0.588], [-0.90, -0.598],
+  [-1.45, -0.594], [-2.05, -0.579],
+  [-2.75, -0.530], [-3.55, -0.469], [-4.35, -0.389],
+  [-4.80, -0.336], [-5.20, -0.286], [-5.60, -0.209], [-6.00, -0.159],
+]
+
+[[edge]]
+name = "spinner nose tip"
+node = ["Spinner"]
+edge = "front"
+z = 0.000
+y = 2.581
+tolerance_m = 0.025
+
+[[edge]]
+name = "windscreen front slope"
+node = ["Canopy"]
+edge = "front"
+z = 0.78
+y = 0.237
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, low"
+node = ["Fin"]
+edge = "front"
+z = 0.85
+y = -4.729
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["Fin"]
+edge = "front"
+z = 1.35
+y = -5.127
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 0.85
+y = -6.122
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 1.35
+y = -5.982
+tolerance_m = 0.04
+
+[[level]]
+name = "canopy hood crown"
+node = ["CanopyHoodGlass"]
+window = [-0.85, -0.05]
+side = "high"
+z = 1.011
+tolerance_m = 0.03
+
+[[level]]
+name = "fin and rudder tip"
+node = ["Fin", "Rudder"]
+window = [-5.80, -5.30]
+side = "high"
+z = 1.633
+tolerance_m = 0.03
+
+[[width]]
+name = "wing half-span"
+node = ["ExteriorStatic"]
+y = 0.00
+x = 5.500
+tolerance_m = 0.03
+
+[[width]]
+name = "cowling half-width"
+node = ["FuselageFront"]
+y = 1.50
+x = 0.615
+tolerance_m = 0.03
+
+[[width]]
+name = "canopy half-width"
+node = ["CanopyHoodGlass"]
+y = -0.45
+x = 0.345
+tolerance_m = 0.03
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorStatic", "ElevatorL", "ElevatorR"]
+y = -5.00
+x = 2.357
+tolerance_m = 0.04
+
+[[part]]
+name = "spinner"
+node = ["Spinner"]
+at_y = { front = 2.581, rear = 1.980 }
+at_z = { middle = 0.000 }
+tolerance_m = 0.04
+
+[[part]]
+name = "main wheel"
+node = ["GearWheelR_tyre"]
+at_y = { middle = 0.580 }
+at_z = { low = -1.780, high = -1.180 }
+tolerance_m = 0.025
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -5.960 }
+at_z = { low = -0.485, high = -0.265 }
+tolerance_m = 0.025

@@ -77,6 +77,14 @@
           ],
           "maxStock": -1,
           "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "a6m5",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
         }
       ]
     },
@@ -99,6 +107,14 @@
       "planeset": [
         {
           "aircraftId": "a6m2",
+          "allowedLoadouts": [
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "a6m5",
           "allowedLoadouts": [
             ""
           ],

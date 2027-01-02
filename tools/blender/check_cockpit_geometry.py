@@ -63,6 +63,7 @@ AIRCRAFT = (
     "sopwith-triplane",
     "sopwith-camel",
     "a6m2",
+    "a6m5",
     "he177",
     "d3a1",
     "g4m1",

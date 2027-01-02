@@ -961,7 +961,7 @@ public partial class Main : Node3D
         "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
             or "he111-h16" or "he177" or "ju88-a4" or "ju52-3m"
             or "ar234-b2" or "me262-a1a" or "ho229-v3" or "me163-b1a" => "spitfire-mk9",
-        "a6m2" => "p51d-25",
+        "a6m2" or "a6m5" => "p51d-25",
         "d3a1" => "p38j",
         "g4m1" => "p38j",
         "mc202" or "sm79" => "spitfire-mk9",

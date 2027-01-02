@@ -159,6 +159,7 @@ public static class AircraftFactionResolver
         }
 
         if (id.Equals("a6m2", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("a6m5", StringComparison.OrdinalIgnoreCase)
             || id.Equals("d3a1", StringComparison.OrdinalIgnoreCase)
             || id.Equals("g4m1", StringComparison.OrdinalIgnoreCase))
         {

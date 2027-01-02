@@ -83,6 +83,9 @@ public static partial class FleetExhaustAndPropModel
             case "a6m2":
                 profile = new(true, 1, 3, 1.450f, 0.118f, 0.0f, 0.6875f, 2550.0f, new(0.68f, 0.70f, 0.72f), new(0.82f, 0.18f, 0.16f), 0.72f, false);
                 return true;
+            case "a6m5":
+                profile = new(true, 1, 3, 1.525f, 0.116f, 0.0f, 0.6875f, 2750.0f, new(0.24f, 0.17f, 0.13f), SpitfireTipColor, 0.70f, false);
+                return true;
             case "d3a1":
                 profile = new(true, 1, 3, 1.550f, 0.118f, 0.0f, 0.7000f, 2500.0f, new(0.68f, 0.70f, 0.72f), new(0.82f, 0.18f, 0.16f), 0.72f, false);
                 return true;
@@ -209,6 +212,10 @@ public static partial class FleetExhaustAndPropModel
             case "a6m2":
                 profile = new(true, ExhaustTopology.RadialCollectorRing, 1, 180.0f, 450.0f, 2550.0f,
                     RadialFlameCore, RadialFlameTip, 0.88f, 1.05f, false, 0.90f, PistonSmokeDark, PistonSmokeLight, 3.5f);
+                return true;
+            case "a6m5":
+                profile = new(true, ExhaustTopology.RadialSideStubs, 1, 180.0f, 460.0f, 2750.0f,
+                    RadialFlameCore, RadialFlameTip, 0.94f, 1.06f, false, 0.94f, PistonSmokeDark, PistonSmokeLight, 3.5f);
                 return true;
             case "d3a1":
                 profile = new(true, ExhaustTopology.RadialCollectorRing, 1, 180.0f, 450.0f, 2500.0f,
@@ -344,6 +351,10 @@ public static partial class FleetExhaustAndPropModel
                 return true;
             case "a6m2":
                 hubs[0] = new(0.0f, 0.0f, -2.5404f);
+                count = 1;
+                return true;
+            case "a6m5":
+                hubs[0] = new(0.0f, 0.0f, -2.1283f);
                 count = 1;
                 return true;
             case "d3a1":
@@ -614,6 +625,15 @@ public static partial class FleetExhaustAndPropModel
                     lengthM: 0.54f, startHalfW: 0.048f, endHalfW: 0.115f, smokeScale: 0.95f,
                     ref emitterCounter, dst, count);
                 return true;
+            case "a6m5":
+                // Nakajima Sakae 21 14-cylinder twin-row radial with 8 individual rearward thrust exhaust stacks (4 per flank).
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 4,
+                    xFront: 0.580f, xAft: 0.420f, yFront: 0.290f, yAft: -0.460f,
+                    zFront: 1.03f, zAft: 1.18f,
+                    outwardDirX: 0.18f, dirY: -0.04f,
+                    lengthM: 0.50f, startHalfW: 0.030f, endHalfW: 0.084f, smokeScale: 0.94f,
+                    ref emitterCounter, dst, count);
+                return true;
             case "d3a1":
                 // Mitsubishi Kinsei 44 14-cylinder twin-row radial twin-side collector exhaust stubs.
                 count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 3,
@@ -767,6 +787,10 @@ public static partial class FleetExhaustAndPropModel
             case "a6m2":
                 anchors = new(new(-5.980f, 0.400f, -0.350f), new(5.980f, 0.400f, -0.350f), new(0.0f, 0.300f, 5.800f),
                     new(-2.400f, -0.180f, -0.950f), 0.031f, 0.52f, -11.0f, 172.0f, 32.0f);
+                return true;
+            case "a6m5":
+                anchors = new(new(-5.480f, 0.300f, -0.440f), new(5.480f, 0.300f, -0.440f), new(0.0f, 0.380f, 6.280f),
+                    new(-3.300f, -0.210f, -0.720f), 0.031f, 0.52f, -11.0f, 178.0f, 32.0f);
                 return true;
             case "d3a1":
                 anchors = new(new(-7.150f, 0.190f, 0.250f), new(7.150f, 0.190f, 0.250f), new(0.0f, 0.240f, 7.300f),

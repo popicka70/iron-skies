@@ -1,6 +1,6 @@
 # 0197 — Aircraft: Mitsubishi A6M5 Model 52 Zero
 
-**Status:** planned
+**Status:** done
 **Updated:** 2027-01-02
 **Area:** aircraft art, flight-model, cockpit, combat, rendering, audio, liveries, tools, docs
 **Depends on:** [ADR-0077](../adr/0077-ww2-global-airwar-asset-expansion.md), [Spec 0194](0194-axis-pacific-and-italian-airwar-foundation.md)
@@ -47,25 +47,24 @@ Add the **Mitsubishi A6M5 Model 52 Zero ("Zeke")** (`a6m5`) to Iron Skies as a s
 
 ## Subsystem Implementation Plan
 
-1. [ ] **Historical Research & Validation Baseline:**
-   - Author `docs/research/mitsubishi-a6m5-zero.md` *(new)* and `game/assets/aircraft/a6m5/validation.md` *(new)* documenting Sakae 21 2-speed supercharger curves, individual exhaust-stack thrust increment, clipped-wing roll & Vne deltas versus `a6m2`, and `Type 99 Model 2` long-barrel ballistics.
-2. [ ] **Blender Exterior, Exhaust Stacks, Gear & LODs (`tools/blender/build_a6m5.py` *(new)*):**
-   - Level donor to flight datum, normalize to `11.00 × 9.12 m`, model prominent individual rearward thrust exhaust stacks along the aft Sakae 21 cowling perimeter, protruding long `20 mm Type 99 Model 2` wing barrels, articulated `Propeller`, `AileronL/R`, `FlapL/R`, `ElevatorL/R`, `Rudder`, sliding `Canopy`, inward-retracting main gear + wells (`art/aircraft/a6m5/gear.toml` via `tools/blender/build_gear.py`), and 32 structural break pieces (`<= 60,000` tris LOD0).
-   - Export `a6m5_lod0.glb`, generate `a6m5_lod1.glb` / `a6m5_lod2.glb` (`tools/blender/build_lods.py`), side impostor (`tools/make_imposter.py`), `a6m5_pilot.glb` (`tools/blender/build_fleet_pilots.py`), and `art/aircraft/a6m5/side_profile.toml`.
-3. [ ] **Original 4K PBR Skin & Modular 3-Layer Liveries (`tools/blender/build_a6m5_skin.py` *(new)*, [ADR-0073](../adr/0073-modular-aircraft-livery-markings-and-immatriculation.md)):**
-   - Bake 100% original 4K albedo/normal/ORM/AO with heat-blued individual exhaust staining plus unmarked modular base camos in `game/assets/aircraft/a6m5/livery.json`: IJN *D1* Mitsubishi dark-green-over-grey (261st / 253rd / 653rd *Kokutai*, white-bordered `ijn-1943` hinomaru), Nakajima dark-green-over-grey-green (`ijn-1943`), weathered Rabaul island-defense finish, and yellow IFF wing leading-edge strips.
-4. [ ] **Hero 3D Pilot Cockpit (`tools/blender/build_a6m5_cockpit.py` *(new)*):**
-   - Build zero-defect Model 52 hero cockpit (`a6m5_cockpit.glb`, `art/aircraft/a6m5/cockpit_geometry.toml`) extending the `a6m2` pattern with Sakae 21 two-speed supercharger control, wing-tank CO2 fire-extinguisher pull handle, `125 rpg` Type 99 Model 2 cannon switches, Type 98 reflector sight, and Nakajima/Mitsubishi interior green-grey finish; register hero eye in `SpitfireCockpitMotionModel.GetHeroPilotEyeDatum` (`Fit.IjnFighter` in `FighterCockpit.cs`).
-5. [ ] **Single-Seat Crew Verification:**
-   - Verify `CrewManifest` classifies `a6m5` strictly as single-seat pilot-only (`RequiresLeavingPilotSeat = false`, zero non-pilot stations).
-6. [ ] **6-DOF Flight Model, Damage & Loadouts:**
-   - Author `tools/gen_a6m5_aero.py` *(new)*, `game/assets/aircraft/a6m5/{aircraft.json,aero.csv,aero.csv.import,damage.json,bombing.json,loadouts.json}`.
-   - Configure two-stage `superchargerGears` (low `2,850 m`, high `6,000 m`), raised `vneIasMs = 184.7` and `aileronStiffeningQPa = 11500.0`, `extinguisherType: "co2"`, `2× 20 mm Type 99 Model 2` (`ijn-20-type99-mk2`, `125 rpg`, `750 m/s`), and centerline/wing loadouts (`1x330l-tank`, `1x250kg`, `2x60kg`).
-7. [ ] **C# Runtime, Audio, Solomons/Pacific Planesets & Unit Tests:**
-   - Wire `a6m5` into `AircraftFactionResolver` (`AircraftNationality.Japan`, Axis), `Gallery.Roster.cs`, `SinglePlayerAircraftSummaryModel.cs`, `AircraftVisual*.cs`, `DamageDecals.cs`, `FleetExteriorKinematicsModel.cs`, `FleetExhaustAndPropModel*.cs` (individual stack flame emitters), `FleetCanopyGlassModel.cs`, `FleetCockpitLifeModel.cs`, `SpitfireAudioMath.cs` / `EngineAudio.cs` (Spec 0187 `radial14` with `exhaust: "stubs"` & `boostStages: 2`), `AircraftMaterialFinishModel.cs`, `AircraftVisibilityModel.cs`, `AirTrafficPlan.cs`, `Main.WorldBuild.cs` (paired against `p51d-25` / `p38j`), `game/export_presets.cfg`, 29-locale keys, and late-Solomons Blitz operations (`blitz-munda-lagoon-1943.json`, `blitz-vila-kolombangara-1943.json`).
-   - Add `tests/IronSkies.FlightModel.Tests/A6m5DataTests.cs` *(new)* validating speed/climb/stall, A6M5 vs A6M2 dive-speed & roll-rate deltas, 2-stage supercharger transition, and `0 B/step`.
-8. [ ] **Reimport, Golden, Visual QA & Full Gate:**
-   - Run BC7 reimport (`godot --headless --path game --import` + `aircraft_texture_import.py`), record takeoff golden in `tests/data/takeoff_goldens.json`, capture & inspect 9-view Gallery exterior + day/night hero cockpit snapshots, and pass full `tools/run_gates.sh`.
+1. [x] **Historical Research & Validation Baseline:**
+   - Authored `docs/research/mitsubishi-a6m5-zero.md`, `docs/research/landing-gear/a6m5.md`, and `game/assets/aircraft/a6m5/validation.md` documenting Sakae 21 2-speed supercharger curves, individual exhaust-stack thrust increment, clipped-wing roll & Vne deltas versus `a6m2`, and `Type 99 Model 2` long-barrel ballistics.
+2. [x] **Blender Exterior, Exhaust Stacks, Gear & LODs (`tools/blender/build_a6m5.py`):**
+   - Leveled CC0 `mgg8` donor (`Rz(180°)` + `Rx(-11.20°)`), normalized to `11.000 × 9.120 m`, stripped 100% of donor materials/UVs/floating 3D Hinomaru/`61-120` decals/crew, modeled 8 individual rearward thrust exhaust stacks, protruding long `20 mm Type 99 Model 2` wing barrels, articulated zero-pivot control surfaces, Stage 2 inward-retracting main gear + retractable tailwheel (`art/aircraft/a6m5/gear.toml` -> `gear.json`, `audit_gear.py` `PASS` with `0` clashes/pokes/holes), and 32 structural break pieces (`57,459` tris LOD0, `validate_aircraft.py` `OK`).
+   - Exported `a6m5_lod0.glb`, `a6m5_lod1.glb` / `a6m5_lod2.glb`, `imposter.png`, `a6m5_pilot*.glb` (`4,078`/`1,549` tris), and `art/aircraft/a6m5/side_profile.toml` (`0 of 53` points off).
+3. [x] **Original 4K PBR Skin & Modular 3-Layer Liveries (`tools/blender/build_a6m5_skin.py`, [ADR-0073](../adr/0073-modular-aircraft-livery-markings-and-immatriculation.md)):**
+   - Baked 100% original unmarked 4K PBR IJN *D1* Mitsubishi dark-green-over-*J3*-grey skin (`a6m5_paint_albedo.png`, `a6m5_camo_normal.png`, `a6m5_camo_orm.png`, `a6m5_camo_ao.png`) with yellow IFF leading edges and heat-blued exhaust staining + modular `game/assets/aircraft/a6m5/livery.json` (`defaultMarkings: "ijn-1943"`, `defaultImmatriculation: "ijn-v-103"`).
+4. [x] **Hero 3D Pilot Cockpit (`tools/blender/build_a6m5_cockpit.py`):**
+   - Built zero-defect late-war Model 52 hero cockpit (`a6m5_cockpit.glb`, `art/aircraft/a6m5/cockpit_geometry.toml`, `8/8 PASS`, `0` defects, `56` cards `0` problems, `glazing_fit 4.95 mm`, `see-through 0.0 / 0.0 deg²`, `bar_ends 0/19`, `layout 0/76 off`, hollow Type 98 D/F loop, 45 mm sloped `ArmourPane`, `measure_windscreen_geometry.py --check` `PASS`), wired to `SpitfireCockpitMotionModel` & `FighterCockpit.cs` (`Fit.IjnFighter`).
+5. [x] **Single-Seat Crew Verification:**
+   - Verified `CrewManifest` classifies `a6m5` strictly as single-seat pilot-only (`RequiresLeavingPilotSeat = false`, zero non-pilot stations).
+6. [x] **6-DOF Flight Model, Damage & Loadouts:**
+   - Authored `tools/gen_a6m5_aero.py`, `game/assets/aircraft/a6m5/{aircraft.json,aero.csv,aero.csv.import,damage.json,bombing.json,loadouts.json}` (`100%` worst hitbox coverage, 2-stage `superchargerGears` `2,850 m` / `6,000 m`, `vneIasMs = 184.7`, `aileronStiffeningQPa = 11500.0`, `extinguisherType: "co2"`, `2× 20 mm Type 99 Model 2` `125 rpg` `750 m/s`, loadouts `1x330l-tank` / `1x250kg` / `2x60kg`).
+7. [x] **C# Runtime, Audio, Solomons/Pacific Planesets & Unit Tests:**
+   - Wired `a6m5` across all C# flight-model & game registries (`AircraftFactionResolver`, `ArmoredWindscreenOptics`, `Gallery.Roster`, `AircraftVisual*`, `FighterCockpit`, `SpitfireCockpitMotionModel`, `FleetExteriorKinematicsModel.Wave3`, `FleetExhaustAndPropModel.Wave3`, `FleetCanopyGlassModel`, `FleetCockpitLifeModel`, `SpitfireAudioMath`, `AircraftMaterialFinishModel`, `AircraftVisibilityModel`, `AirTrafficPlan`, `Main.WorldBuild`), `game/export_presets.cfg`, 29-locale parity (`1,483` keys each), and late-Solomons Blitz operations (`blitz-munda-lagoon-1943.json`, `blitz-vila-kolombangara-1943.json`).
+   - Added `tests/IronSkies.FlightModel.Tests/A6m5DataTests.cs` (`6/6 PASS`, `0 B/step` via `AllocationProbe`).
+8. [x] **Reimport, Golden, Visual QA & Full Gate:**
+   - Completed BC7 Godot reimport (`aircraft_texture_import.py --check` `0` wrong), pinned takeoff golden (`701 m`, `24 s`, `54.1 m/s`, tick `5867`, hash `9F2E7254C7135E87`), captured and visually inspected all 9 Gallery exterior snapshots (`docs/media/aircraft/snapshots/a6m5/*.jpg`), gear-up belly, day/night hero cockpit panels, and 21-pose `--cockpit-audit` (`0.000%` interior, `0.000%–0.004%` unlined), and passed full 15-check `./tools/run_gates.sh`.
 
 ## File & Registry Touch-List
 
@@ -105,3 +104,4 @@ dotnet test tests/IronSkies.FlightModel.Tests -c Release
 ## Changelog
 
 - 2027-01-02 — Initial single-aircraft Tier A spec created under [ADR-0077](../adr/0077-ww2-global-airwar-asset-expansion.md).
+- 2027-01-02 — Implemented full Tier A `a6m5` exterior (`57,459` tris LOD0, Stage 2 `gear.toml`, 4K BC7 IJN D1 skin + modular `livery.json`), zero-defect hero cockpit (`8/8 PASS`, `0.0/0.0 deg²` see-through, `45 mm` `ArmourPane`, hollow Type 98 D/F loop), 6-DOF Sakae 21 flight model & Type 99 Model 2 cannons, Solomons Blitz planesets, 29-locale parity, takeoff golden (`701 m`, tick `5867`), visual QA, and full 15-check gate.
