@@ -227,6 +227,15 @@ public static class OrdnanceTextureFactory
 
     private static string InferFallbackScheme(StoreDefinition store) => store.Kind switch
     {
+        StoreKind.Torpedo => store.Id.StartsWith("uk-", StringComparison.Ordinal)
+            ? "rn-torpedo-green"
+            : store.Id.StartsWith("us-", StringComparison.Ordinal)
+                ? "usn-torpedo-olive"
+                : store.Id.StartsWith("vvs-", StringComparison.Ordinal)
+                    ? "vvs-torpedo-grey"
+                    : store.Id.StartsWith("ijn-", StringComparison.Ordinal)
+                        ? "ijn-torpedo-black"
+                        : "lw-torpedo-grey",
         StoreKind.Rocket => store.Id.StartsWith("rp3", StringComparison.Ordinal)
             ? "raf-rp3-od-black"
             : store.Id.StartsWith("hvar", StringComparison.Ordinal)
@@ -374,6 +383,26 @@ public static class OrdnanceTextureFactory
         {
             new BandSpec(0.16f, 0.032f, ColorFromHex(0x326a3c)),
             new BandSpec(0.24f, 0.018f, ColorFromHex(0xb82e28)),
+        }),
+        ["lw-torpedo-grey"] = new(ColorFromHex(0x6e767b), ColorFromHex(0x4b5154), 0.70f, 0.56f, 0.42f, 0.20f, 0.12f, false, false, new[]
+        {
+            new BandSpec(0.23f, 0.022f, LwRed),
+        }),
+        ["rn-torpedo-green"] = new(ColorFromHex(0x3f4c3f), ColorFromHex(0x2f3533), 0.66f, 0.58f, 0.36f, 0.20f, 0.12f, false, false, new[]
+        {
+            new BandSpec(0.22f, 0.024f, UsYellowBand),
+        }),
+        ["usn-torpedo-olive"] = new(ColorFromHex(0x4f5242), ColorFromHex(0x886b4a), 0.78f, 0.62f, 0.32f, 0.22f, 0.12f, false, false, new[]
+        {
+            new BandSpec(0.24f, 0.022f, UsYellowBand),
+        }),
+        ["vvs-torpedo-grey"] = new(ColorFromHex(0x5b6461), ColorFromHex(0x3d4342), 0.68f, 0.58f, 0.38f, 0.20f, 0.13f, false, false, new[]
+        {
+            new BandSpec(0.23f, 0.020f, VvsRedBand),
+        }),
+        ["ijn-torpedo-black"] = new(ColorFromHex(0x282b2e), ColorFromHex(0x785f41), 0.78f, 0.54f, 0.44f, 0.20f, 0.12f, false, false, new[]
+        {
+            new BandSpec(0.22f, 0.022f, LwYellow),
         }),
     };
 

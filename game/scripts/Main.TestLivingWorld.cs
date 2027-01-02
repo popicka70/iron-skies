@@ -697,6 +697,49 @@ public partial class Main : Node3D
                 return false;
             }
 
+            // 8. Spec 0189 / ADR-0075 maritime OBB strafing, torpedo envelope/arming/hit,
+            //    magazine detonation & Major Burning Target flag, and convoy avoidance check.
+            {
+                MaritimeVesselSpec ddSpec = catalogs.Vessels.GetRequired("destroyer");
+                MaritimeVesselSpec tkSpec = catalogs.Vessels.GetRequired("oil-tanker");
+                var targetDd = new MaritimeVesselSim(7701u, ddSpec, 0.0, 600.0, headingRad: DeterministicMath.HalfPi);
+                Vec3 mountWorld = MaritimeHitGeometry.LocalToWorld(0.0, 0.0, ddSpec.FreeboardM + 2.0, targetDd.EastM, targetDd.NorthM, targetDd.ElevationM, targetDd.HeadingRad);
+                if (!MaritimeHitGeometry.TryIntersectSegment(
+                        targetDd, mountWorld + new Vec3(0.0, -30.0, 0.0), mountWorld + new Vec3(0.0, 30.0, 0.0), out _))
+                {
+                    GD.PushError("[living-world-test] FAIL Spec 0189 OBB strafing segment miss");
+                    return false;
+                }
+
+                var magShip = new MaritimeVesselSim(7702u, tkSpec, 0.0, 0.0, headingRad: 0.0);
+                MaritimeHitResult magRes = magShip.ApplyDetailedProjectileHit(new MaritimeProjectileHit(
+                    VesselHitZone.Midships, VesselWeaponKind.Torpedo, 250.0, 420.0, 272.0, 27.0,
+                    IsIncendiary: true, IsWaterline: true, SideSign: 1.0,
+                    TargetModule: VesselVitalModule.FuelBunker, Filler: ExplosiveFillerKind.Aluminized, IsBelowWaterline: true));
+                if (!magRes.Applied || !magShip.Damage.IsMajorBurningTarget)
+                {
+                    GD.PushError("[living-world-test] FAIL Spec 0189 burning tanker Major Burning Target check");
+                    return false;
+                }
+
+                ConvoyFormationLayout layout = MaritimeConvoyFormation.ComputeConvoyLayout(8, tkSpec.LengthM, ddSpec.LengthM, 6000.0);
+                if (layout.RowSpacingM < 520.0 || layout.ColumnSpacingM < 480.0)
+                {
+                    GD.PushError($"[living-world-test] FAIL Spec 0189 convoy spacing too tight row={layout.RowSpacingM:F1} col={layout.ColumnSpacingM:F1}");
+                    return false;
+                }
+
+                if (!StoreCatalog.Catalogue.TryGetValue("lt-f5b", out StoreDefinition? ltF5b)
+                    || !StoreSystem.EvaluateTorpedoDropEnvelope(ltF5b, 85.0, 45.0, -2.0, 5.0).InEnvelope
+                    || StoreSystem.EvaluateTorpedoDropEnvelope(ltF5b, 150.0, 45.0, -2.0, 5.0).InEnvelope)
+                {
+                    GD.PushError("[living-world-test] FAIL Spec 0189 torpedo envelope check");
+                    return false;
+                }
+
+                GD.Print("[living-world-test] spec-0189 maritime combat + torpedoes + convoys OK");
+            }
+
             GD.Print("living_world=PASS");
             return true;
         }

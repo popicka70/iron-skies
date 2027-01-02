@@ -481,6 +481,7 @@ public partial class Main : Node3D
         }
 
         WireLivingWorldExplosionsAndDestruction();
+        BuildTorpedoWakeVisual();
     }
 
     private void ForwardLivingWorldDetonations()
@@ -510,11 +511,11 @@ public partial class Main : Node3D
                 }
             }
 
-            ApplyBlastToLivingWorld(localPos, det.Radius, det.ExplosiveKg, (uint)_tick);
+            ApplyBlastToLivingWorld(stores, i, in det, localPos, det.Radius, det.ExplosiveKg, (uint)_tick);
         }
     }
 
-    private void ApplyBlastToLivingWorld(Vec3 localPos, double radiusM, double explosiveKg, uint tick)
+    private void ApplyBlastToLivingWorld(StoreSystem? stores, int detIndex, in DetonationEvent det, Vec3 localPos, double radiusM, double explosiveKg, uint tick)
     {
         if (_railGraph is not null && _railState is not null)
         {
@@ -525,38 +526,7 @@ public partial class Main : Node3D
         _groundVehicles?.ApplyBlast(localPos, radiusM, explosiveKg);
         _trains?.ApplyBlast(localPos, radiusM, explosiveKg, _heightmap);
         ApplyBlastToLivingWorldAir(localPos, radiusM, explosiveKg);
-
-        for (int v = 0; v < _vessels.Count; v++)
-        {
-            MaritimeVesselSim vessel = _vessels[v];
-            double dx = localPos.X - vessel.EastM;
-            double dy = localPos.Y - vessel.NorthM;
-            double maxRange = vessel.Spec.LengthM + radiusM * 3.0;
-            if (dx * dx + dy * dy > maxRange * maxRange)
-            {
-                continue;
-            }
-
-            if (localPos.Z <= vessel.WaterSurfaceM + 2.5)
-            {
-                var shock = new MaritimeBlastShock(
-                    localPos, explosiveKg, maxRange, ExplosiveFillerKind.Tnt, ImpactMediumKind.Water);
-                vessel.ApplyUnderwaterShock(in shock);
-            }
-            else
-            {
-                var hit = new MaritimeProjectileHit(
-                    VesselHitZone.Superstructure,
-                    VesselWeaponKind.DirectBomb,
-                    explosiveKg * 0.5,
-                    explosiveKg * 8.0,
-                    explosiveKg,
-                    radiusM,
-                    IsIncendiary: false,
-                    IsWaterline: false);
-                vessel.ApplyProjectileHit(in hit);
-            }
-        }
+        ApplyBlastToMaritimeVessels(stores, detIndex, in det, localPos);
 
         if (_strategicResolver is not null)
         {
@@ -958,7 +928,7 @@ public partial class Main : Node3D
             double aaaExtrap = Math.Clamp(_livingWorldAccumSec + subTickFraction * PhysicsDt, 0.0, LivingWorldSubStepSec);
             using (PerfTrace.Span("lw-aaa-fx")) _aaaBallisticVisuals.UpdateFx(delta, _aaaModel, aaaExtrap);
         }
-        using (PerfTrace.Span("lw-plumes")) UpdateStrategicPlumesPerFrame(delta);
+        using (PerfTrace.Span("lw-plumes")) { UpdateStrategicPlumesPerFrame(delta); SyncTorpedoWakesPerFrame(delta); }
 
         using (PerfTrace.Span("lw-air-preload")) StepAirTypePreload();
 

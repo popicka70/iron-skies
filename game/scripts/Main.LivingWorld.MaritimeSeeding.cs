@@ -262,6 +262,18 @@ public partial class Main : Node3D
                 continue;
             }
 
+            double maxPatrolLen = 80.0;
+            for (int k = 0; k < vesselCount; k++)
+            {
+                string rawP = laneVesselIds.Length > 0 ? laneVesselIds[k % laneVesselIds.Length] : fallbackId;
+                string pId = ResolveFactionDateVesselId(rawP, resolvedFaction, date, catalogs.Vessels);
+                if (catalogs.Vessels.TryGetById(pId, out MaritimeVesselSpec pSpec) && pSpec.LengthM > maxPatrolLen)
+                {
+                    maxPatrolLen = pSpec.LengthM;
+                }
+            }
+            double lineAheadM = MaritimeConvoyFormation.ComputePatrolLineAheadSpacingM(maxPatrolLen);
+
             for (int k = 0; k < vesselCount; k++)
             {
                 if (_maritimeSeededCruisingCount >= maxSeededCruising
@@ -271,9 +283,11 @@ public partial class Main : Node3D
                     break;
                 }
 
-                double progress = isLoop
-                    ? laneLen * (k / (double)vesselCount)
-                    : laneLen * ((k + 0.5) / vesselCount);
+                double evenSpan = isLoop ? laneLen * (k / (double)vesselCount) : laneLen * ((k + 0.5) / vesselCount);
+                double spacedSpan = isLoop
+                    ? (k * lineAheadM) % System.Math.Max(1.0, laneLen)
+                    : System.Math.Clamp(laneLen * 0.5 + (k - (vesselCount - 1) * 0.5) * lineAheadM, 200.0, System.Math.Max(200.0, laneLen - 200.0));
+                double progress = vesselCount > 1 && laneLen / vesselCount < lineAheadM ? spacedSpan : evenSpan;
                 bool reverse = !isLoop && (k & 1) == 1;
                 double lateral = vesselCount > 1
                     ? ((k & 1) == 0 ? maxLat : -maxLat) * (0.5 + 0.5 * ((k / 2) % 2))

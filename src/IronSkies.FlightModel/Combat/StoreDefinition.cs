@@ -13,6 +13,7 @@ public enum StoreKind
     DropTank = 2,
     Cargo = 3,
     Paratroop = 4,
+    Torpedo = 5,
 }
 
 /// <summary>
@@ -30,6 +31,7 @@ public enum WarheadClass : byte
     IncendiaryOil = 6,
     RocketHe = 7,
     FuelTank = 8,
+    Torpedo = 9,
 }
 
 /// <summary>
@@ -148,6 +150,17 @@ public sealed class StoreDefinition
     /// <summary>Drop-tank fuel capacity (kg); 0 for bombs and rockets.</summary>
     public double FuelCapacityKg { get; init; }
 
+    /// <summary>Aerial torpedo running &amp; release-envelope parameters (ADR-0075).</summary>
+    public double TorpedoRunSpeedMs { get; init; }
+    public double TorpedoRunDepthM { get; init; }
+    public double TorpedoMaxRangeM { get; init; }
+    public double TorpedoArmingDistanceM { get; init; }
+    public double TorpedoMaxDropSpeedMs { get; init; }
+    public double TorpedoMaxDropAltitudeM { get; init; }
+    public double TorpedoMaxEntryPitchDeg { get; init; }
+    public double TorpedoMaxDropBankDeg { get; init; }
+    public double TorpedoProximityRadiusM { get; init; }
+
     /// <summary>Citation for every number above (handbook, table or page).</summary>
     public string Source { get; init; } = "";
 
@@ -155,6 +168,7 @@ public sealed class StoreDefinition
     public bool IsRocket => Kind == StoreKind.Rocket;
     public bool IsCargo => Kind == StoreKind.Cargo;
     public bool IsParatroop => Kind == StoreKind.Paratroop;
+    public bool IsTorpedo => Kind == StoreKind.Torpedo;
     public bool IsNonExplosive => Kind is StoreKind.DropTank or StoreKind.Cargo or StoreKind.Paratroop;
 
     public double EffectiveVisualLengthM => VisualLengthM ?? LengthM;
@@ -232,6 +246,18 @@ public sealed class StoreDefinition
         if (Kind == StoreKind.Rocket && PropellantMassKg >= MassKg)
         {
             throw new InvalidOperationException($"{storeId}: propellantMassKg must be < massKg.");
+        }
+
+        if (Kind == StoreKind.Torpedo)
+        {
+            if (TorpedoRunSpeedMs <= 0.0 || TorpedoMaxRangeM <= 0.0 || TorpedoRunDepthM <= 0.0)
+            {
+                throw new InvalidOperationException($"{storeId}: a torpedo needs positive run speed, depth, and max range.");
+            }
+            if (TorpedoArmingDistanceM < 0.0 || TorpedoMaxDropSpeedMs <= 0.0 || TorpedoMaxDropAltitudeM <= 0.0)
+            {
+                throw new InvalidOperationException($"{storeId}: a torpedo needs valid arming distance and drop envelope limits.");
+            }
         }
 
         if (!double.IsFinite(ArmingVaneMinSeconds) || ArmingVaneMinSeconds < 0.0)

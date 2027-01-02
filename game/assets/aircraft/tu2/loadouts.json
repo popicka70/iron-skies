@@ -8,7 +8,11 @@
         {
           "store": "fab-250sv",
           "count": 1,
-          "position": [-0.15, -0.22, 0.42],
+          "position": [
+            -0.15,
+            -0.22,
+            0.42
+          ],
           "internal": true,
           "rackStyle": "internal-bay",
           "bayGroup": "internal",
@@ -17,7 +21,11 @@
         {
           "store": "fab-250sv",
           "count": 1,
-          "position": [-0.15, 0.22, 0.42],
+          "position": [
+            -0.15,
+            0.22,
+            0.42
+          ],
           "internal": true,
           "rackStyle": "internal-bay",
           "bayGroup": "internal",
@@ -26,7 +34,11 @@
         {
           "store": "fab-250sv",
           "count": 1,
-          "position": [-1.65, -0.22, 0.42],
+          "position": [
+            -1.65,
+            -0.22,
+            0.42
+          ],
           "internal": true,
           "rackStyle": "internal-bay",
           "bayGroup": "internal",
@@ -35,7 +47,11 @@
         {
           "store": "fab-250sv",
           "count": 1,
-          "position": [-1.65, 0.22, 0.42],
+          "position": [
+            -1.65,
+            0.22,
+            0.42
+          ],
           "internal": true,
           "rackStyle": "internal-bay",
           "bayGroup": "internal",
@@ -51,7 +67,11 @@
         {
           "store": "fab-500sv",
           "count": 1,
-          "position": [-0.85, -0.24, 0.44],
+          "position": [
+            -0.85,
+            -0.24,
+            0.44
+          ],
           "internal": true,
           "rackStyle": "internal-bay",
           "bayGroup": "internal",
@@ -60,7 +80,11 @@
         {
           "store": "fab-500sv",
           "count": 1,
-          "position": [-0.85, 0.24, 0.44],
+          "position": [
+            -0.85,
+            0.24,
+            0.44
+          ],
           "internal": true,
           "rackStyle": "internal-bay",
           "bayGroup": "internal",
@@ -76,7 +100,11 @@
         {
           "store": "fab-500sv",
           "count": 1,
-          "position": [-0.85, -0.24, 0.44],
+          "position": [
+            -0.85,
+            -0.24,
+            0.44
+          ],
           "internal": true,
           "rackStyle": "internal-bay",
           "bayGroup": "internal",
@@ -85,7 +113,11 @@
         {
           "store": "fab-500sv",
           "count": 1,
-          "position": [-0.85, 0.24, 0.44],
+          "position": [
+            -0.85,
+            0.24,
+            0.44
+          ],
           "internal": true,
           "rackStyle": "internal-bay",
           "bayGroup": "internal",
@@ -94,7 +126,11 @@
         {
           "store": "fab-500sv",
           "count": 1,
-          "position": [0.05, -1.32, 0.16],
+          "position": [
+            0.05,
+            -1.32,
+            0.16
+          ],
           "internal": false,
           "rackStyle": "vvs-der",
           "bayGroup": "external",
@@ -103,7 +139,31 @@
         {
           "store": "fab-500sv",
           "count": 1,
-          "position": [0.05, 1.32, 0.16],
+          "position": [
+            0.05,
+            1.32,
+            0.16
+          ],
+          "internal": false,
+          "rackStyle": "vvs-der",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "1xvvs-45-36an",
+      "releaseMode": "single",
+      "source": "Tupolev Tu-2T torpedo-bomber fit: one Soviet 45-36AN (450 mm) aerial torpedo on ventral centerline rack.",
+      "stations": [
+        {
+          "store": "vvs-45-36an",
+          "count": 1,
+          "position": [
+            -0.3,
+            0.0,
+            0.82
+          ],
           "internal": false,
           "rackStyle": "vvs-der",
           "bayGroup": "external",

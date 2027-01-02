@@ -313,6 +313,30 @@ public sealed partial class MultiplayerMain : Node3D
             _mpStratPlumeWindN);
     }
 
+    private void UpdateClientShipBurningPlume(ulong actorId, in Vec3 pos, double intensity01, bool active)
+    {
+        if (_headlessClient || _mpStrategicPlumeRenderer is null)
+        {
+            return;
+        }
+
+        ulong key = StrategicPlumeSimulation.MakeDynamicSourceKey(MpPlumeCategoryShip, actorId);
+        if (!_mpStrategicPlumeRenderer.Simulation.UpdateDynamicSourcePosition(key, in pos, intensity01, active) && active)
+        {
+            _mpStrategicPlumeRenderer.Simulation.UpsertDynamicSource(
+                key,
+                HazardPlumeKind.OilyBlack,
+                pos,
+                targetHeightM: 1750.0,
+                fireRadiusM: 13.0,
+                durationSec: 600.0,
+                intensity01: Math.Clamp(intensity01, 0.35, 1.0),
+                seed: unchecked((uint)(actorId ^ 0x517C_C1B7UL)),
+                _mpStratPlumeWindE,
+                _mpStratPlumeWindN);
+        }
+    }
+
     private void SyncClientStrategicPlumeAnchors()
     {
         if (_mpStrategicPlumeRenderer is null || _mpStrategicCatalogs is null)

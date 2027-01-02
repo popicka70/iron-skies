@@ -61,12 +61,13 @@ public sealed class ScriptedMissionTests
         ScriptedMissionDefinition[] missions = ScriptedMissionCatalog.LoadFromDirectory(
             MissionsDir, aircraftIds, weatherIds);
 
-        Assert.Equal(13, missions.Length);
+        Assert.Equal(14, missions.Length);
         Assert.Equal("01-normandy-patrol", missions[0].Id);
         Assert.Equal("10-rhine-interception", missions[9].Id);
         Assert.Equal("11-cherbourg-ammo-depot", missions[10].Id);
         Assert.Equal("12-normandy-fuel-train", missions[11].Id);
         Assert.Equal("13-gelsenkirchen-refinery-raid", missions[12].Id);
+        Assert.Equal("14-channel-torpedo-strike", missions[13].Id);
 
         Assert.Equal("ammo_depot", missions[10].StrategicTargetKind);
         Assert.Equal(2002, missions[10].StrategicFacilityId);

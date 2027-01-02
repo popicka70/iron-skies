@@ -236,25 +236,34 @@ public sealed class AaaMobileMountManager
                 Vec3 shipVel = new(sinH * vessel.SpeedMs, cosH * vessel.SpeedMs, 0.0);
                 double deckZ = vessel.ElevationM + vessel.Spec.FreeboardM + 2.0;
 
-                // Unstabilized sea-state roll/pitch disturbance (2°–4° on small craft, damped 0.4× on warships >= 1,000 t).
+                // Unstabilized sea-state roll/pitch disturbance (2°–4° on small craft, damped 0.4× on warships >= 1,000 t),
+                // plus bridge/superstructure damage and severe list-angle penalties (ADR-0075).
                 double rollPitchDeg = DeterministicMath.Sqrt(
                     vessel.RollDeg * vessel.RollDeg + vessel.PitchDeg * vessel.PitchDeg);
                 double baseSeaDeg = DeterministicMath.Clamp(rollPitchDeg * 0.65 + 1.2, 1.5, 4.0);
                 double seaScale = vessel.Spec.DisplacementTonnes >= 1000.0 ? 0.40 : 1.0;
-                double seaDisturbRad = baseSeaDeg * seaScale * DeterministicMath.DegToRad;
+                double bridgePenaltyRad = (1.0 - vessel.Damage.SuperstructureIntegrity01) * 0.03
+                    + (1.0 - vessel.Damage.GetVitalModuleIntegrity01(VesselVitalModule.Bridge)) * 0.05;
+                double listPenaltyRad = DeterministicMath.Abs(vessel.Damage.ListRollDeg) * 0.002;
+                double seaDisturbRad = baseSeaDeg * seaScale * DeterministicMath.DegToRad
+                    + bridgePenaltyRad + listPenaltyRad;
 
-                int count = System.Math.Min(mountIds.Length, 8);
+                int count = System.Math.Min(mountIds.Length, MaritimeHitGeometry.MaxDeckAaaMounts);
                 for (int m = 0; m < count; m++)
                 {
+                    if (!vessel.Damage.IsDeckMountOperational(m))
+                    {
+                        continue;
+                    }
+
                     // Distribute mounts along bow -> midships -> stern to clear ship superstructure arcs.
-                    double alongFrac = count == 1 ? 0.15 : (0.35 - 0.70 * ((double)m / (count - 1)));
-                    double alongM = alongFrac * vessel.Spec.LengthM;
+                    MaritimeHitGeometry.GetDeckMountLocalPos(vessel.Spec, m, out double alongM, out _, out _);
                     Vec3 mountPos = new(
                         vessel.EastM + sinH * alongM,
                         vessel.NorthM + cosH * alongM,
                         deckZ);
 
-                    double arcCenter = alongFrac >= 0.0
+                    double arcCenter = alongM >= 0.0
                         ? vessel.HeadingRad
                         : AaaTurretKinematics.WrapAngleRad(vessel.HeadingRad + DeterministicMath.Pi);
                     double arcHalf = 135.0 * DeterministicMath.DegToRad; // ±135° avoids shooting through own bridge/funnel
@@ -264,14 +273,14 @@ public sealed class AaaMobileMountManager
                         AaaMobilePlatformKind.MaritimeVessel,
                         (ushort)(0xE000u | (vessel.Id & 0x1FFFu)),
                         mountIndex: (byte)m,
-                        MapVesselFaction(vessel.Spec.Faction),
+                        MapVesselFaction(vessel.EffectiveFaction),
                         AaaSiteZoneKind.Naval,
                         mountIds[m],
                         mountPos,
                         shipVel,
                         vessel.WaterSurfaceM,
-                        vessel.Damage.DeckArmamentIntegrity01,
-                        suppressed: vessel.Damage.AaaSuppressedTimerSec > 0.0,
+                        vessel.Damage.GetDeckMountIntegrity01(m),
+                        suppressed: vessel.Damage.IsDeckMountSuppressed(m),
                         seaDisturbanceRad: seaDisturbRad,
                         defaultAzRad: arcCenter,
                         enforceDeckArc: true,

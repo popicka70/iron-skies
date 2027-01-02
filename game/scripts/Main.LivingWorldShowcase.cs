@@ -259,6 +259,14 @@ public partial class Main : Node3D
                 }
                 break;
             }
+            case "naval-torpedo-strike":
+            {
+                if (!TryComputeNavalTorpedoShowcaseCamera(t, out desiredPos, out desiredLook, out lookUp, out fov))
+                {
+                    return false;
+                }
+                break;
+            }
             case "harbour-docked":
             {
                 if (!TryComputeHarbourShowcaseCamera(t, out desiredPos, out desiredLook, out lookUp, out fov))
@@ -563,6 +571,7 @@ public partial class Main : Node3D
             "train-busting" => 660.0,
             "convoy-strike" => 660.0,
             "maritime-uboat" => 740.0,
+            "naval-torpedo-strike" => 900.0,
             "destroyer-v-class" => 650.0,
             "aaa-raid" => 820.0,
             "strategic-refinery" => 600.0,
@@ -588,6 +597,9 @@ public partial class Main : Node3D
                 break;
             case "destroyer-v-class":
                 StageShowcaseDestroyerVClass(catalogs, _lwShowcaseCenterE, _lwShowcaseCenterN);
+                break;
+            case "naval-torpedo-strike":
+                StageShowcaseNavalTorpedoStrike(catalogs, _lwShowcaseCenterE, _lwShowcaseCenterN);
                 break;
             case "channel-traffic":
             case "biscay-traffic":
@@ -758,11 +770,11 @@ public partial class Main : Node3D
 
         var placements = new (uint Id, string Archetype, double OffE, double OffN, double HeadingRad)[]
         {
-            (901u, "freighter", -12.0, 10.0, DeterministicMath.Pi * 0.5),
-            (902u, "coastal-steamer", -168.0, 62.0, DeterministicMath.Pi * 0.5),
-            (903u, "merchant-coaster-hh", 82.0, 58.0, DeterministicMath.Pi * 0.5),
-            (904u, "type-viic-uboat", 92.0, -34.0, DeterministicMath.Pi * 0.46),
-            (905u, "destroyer", -64.0, -56.0, DeterministicMath.Pi * 0.5),
+            (901u, "freighter", 0.0, 0.0, DeterministicMath.Pi * 0.5),
+            (902u, "coastal-steamer", -480.0, 290.0, DeterministicMath.Pi * 0.5),
+            (903u, "merchant-coaster-hh", 460.0, 260.0, DeterministicMath.Pi * 0.5),
+            (904u, "type-viic-uboat", 360.0, -340.0, DeterministicMath.Pi * 0.46),
+            (905u, "destroyer", -360.0, -360.0, DeterministicMath.Pi * 0.5),
         };
 
         foreach (var p in placements)
@@ -976,6 +988,9 @@ public partial class Main : Node3D
                 }
                 break;
             }
+            case "naval-torpedo-strike":
+                StepShowcaseNavalTorpedoStrike(dt);
+                break;
             case "train-busting":
             {
                 if (!_lwShowcasePrimaryTriggered && _lwShowcaseElapsedSec >= 6.8 && _trains is not null && _trains.Count > 0 && _railGraph is not null && _railState is not null)

@@ -310,7 +310,7 @@ public sealed class TrafficWorld
         double headingRad = routeLen > 1.0 ? NormalizeHeadingRad(DeterministicMath.Atan2(dE, dN)) : 0.5;
         double revHeadingRad = NormalizeHeadingRad(headingRad + DeterministicMath.Pi);
         TrafficFaction faction = ParseCoalitionFaction(coalition);
-        double defSpacing = domain switch { TrafficDomain.Sea => 240.0, TrafficDomain.Air => 180.0, TrafficDomain.Rail => 22.0, _ => 45.0 };
+        double defSpacing = domain switch { TrafficDomain.Sea => 620.0, TrafficDomain.Air => 180.0, TrafficDomain.Rail => 22.0, _ => 45.0 };
         double spacing = clamped > 1 && routeLen > 10.0 ? DeterministicMath.Min(defSpacing, (routeLen * 0.15) / (clamped - 1)) : 0.0;
 
         int convoyIdx = _convoyCount++;
@@ -764,15 +764,20 @@ public sealed class TrafficWorld
             double fwdHdg = NormalizeHeadingRad(DeterministicMath.Atan2(eE - sE, eN - sN)), revHdg = NormalizeHeadingRad(fwdHdg + DeterministicMath.Pi);
             bool rev = (rng.NextUInt64() & 1UL) != 0UL;
             int speed = domain switch { TrafficDomain.Air => 6200 + (int)(rng.NextUInt64() % 3200UL), TrafficDomain.Rail => 1200 + (int)(rng.NextUInt64() % 600UL), TrafficDomain.Sea => 550 + (int)(rng.NextUInt64() % 450UL), _ => 900 + (int)(rng.NextUInt64() % 500UL) };
-            double spacing = domain == TrafficDomain.Sea ? 250.0 : 48.0;
-            double baseProg = rng.NextDouble() * DeterministicMath.Max(100.0, len - group * spacing);
+            double spacing = domain == TrafficDomain.Sea ? 650.0 : 48.0;
+            bool twoColSea = domain == TrafficDomain.Sea && group >= 4;
+            int rows = twoColSea ? (group + 1) / 2 : group;
+            double baseProg = rng.NextDouble() * DeterministicMath.Max(100.0, len - rows * spacing);
 
             for (int u = 0; u < group; u++)
             {
-                double prog = DeterministicMath.Clamp(baseProg + u * spacing, 0.0, len), frac = len > 1e-3 ? prog / len : 0.0;
+                int row = twoColSea ? u / 2 : u;
+                double latOff = twoColSea ? (((u & 1) == 0 ? -1.0 : 1.0) * 260.0) : 0.0;
+                double prog = DeterministicMath.Clamp(baseProg + row * spacing, 0.0, len), frac = len > 1e-3 ? prog / len : 0.0;
                 double e = sE + (eE - sE) * frac, n = sN + (eN - sN) * frac, hdg = rev ? revHdg : fwdHdg;
                 if (mode == RouteRoadGraph && _roadGraph is not null) { _roadGraph.SampleEdge((int)routeId, prog, out e, out n, out double eh); hdg = NormalizeHeadingRad(rev ? eh + DeterministicMath.Pi : eh); }
                 else if (mode == RouteMaritimeLane && _maritimeLanes is not null) { _maritimeLanes.SampleLanePosition((int)routeId, prog, rev, out e, out n, out double lh, out _); hdg = NormalizeHeadingRad(lh); }
+                if (twoColSea) { e += DeterministicMath.Cos(hdg) * latOff; n -= DeterministicMath.Sin(hdg) * latOff; }
                 byte cars = domain == TrafficDomain.Rail ? (byte)(6 + (int)(rng.NextUInt64() % 7UL)) : (byte)0;
                 ushort mask = domain switch { TrafficDomain.Air => 0x0001, TrafficDomain.Sea => 0x00FF, TrafficDomain.Rail => (ushort)((1 << cars) - 1), _ => 0x000F };
                 int alt = domain == TrafficDomain.Air ? 800 + (int)(rng.NextUInt64() % 1100UL) : 0;

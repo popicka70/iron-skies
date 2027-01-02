@@ -50,7 +50,9 @@ public partial class Main : Node3D
     private bool _maritimeBubbleInitialized;
 
     private bool IsStagedMaritimeShowcase() =>
-        _lwShowcaseScenario == "maritime-uboat" || _lwShowcaseScenario == "destroyer-v-class";
+        _lwShowcaseScenario == "maritime-uboat"
+        || _lwShowcaseScenario == "destroyer-v-class"
+        || _lwShowcaseScenario == "naval-torpedo-strike";
 
     private Vec3 ResolveLivingWorldPlayerFocusLocal()
     {
@@ -168,16 +170,27 @@ public partial class Main : Node3D
             escortIdx.Clear();
         }
 
-        int cols = merchantIdx.Count >= 7 ? 3 : (merchantIdx.Count >= 2 ? 2 : 1);
-        int rows = (merchantIdx.Count + cols - 1) / cols;
-        const double colSpacingM = 230.0;
-        const double rowSpacingM = 400.0;
-        double safeMaxLat = System.Math.Clamp(chWidth * 0.34, 0.0, 900.0);
-        double halfFormationLen = rows * rowSpacingM * 0.5;
-        double minCenter = System.Math.Min(laneLen * 0.5, halfFormationLen + 900.0);
-        double maxCenter = System.Math.Max(minCenter, laneLen - halfFormationLen - 900.0);
+        double maxMerchantLen = 0.0;
+        double maxMerchantDraft = 6.0;
+        for (int i = 0; i < merchantIdx.Count; i++)
+        {
+            MaritimeVesselSpec s = specs[merchantIdx[i]];
+            if (s.LengthM > maxMerchantLen) maxMerchantLen = s.LengthM;
+            if (s.DraftM > maxMerchantDraft) maxMerchantDraft = s.DraftM;
+        }
+        double maxEscortLen = 0.0;
+        for (int i = 0; i < escortIdx.Count; i++)
+        {
+            double l = specs[escortIdx[i]].LengthM;
+            if (l > maxEscortLen) maxEscortLen = l;
+        }
 
-        // Pick the convoy center along the lane nearest the player's spawn zone when possible.
+        // First pick approximate convoy center near player spawn, then verify column count against water clearance.
+        double estRowSpacing = System.Math.Max(520.0, maxMerchantLen * 3.8 + 160.0);
+        int estRows = (merchantIdx.Count + 1) / 2;
+        double estHalfLen = estRows * estRowSpacing * 0.5;
+        double minCenter = System.Math.Min(laneLen * 0.5, estHalfLen + 900.0);
+        double maxCenter = System.Math.Max(minCenter, laneLen - estHalfLen - 900.0);
         double bestCenter = laneLen * 0.40;
         double bestCenterDistSq = double.PositiveInfinity;
         for (int probe = 1; probe <= 7; probe++)
@@ -195,9 +208,20 @@ public partial class Main : Node3D
         }
 
         double centerProgress = System.Math.Clamp(bestCenter, minCenter, maxCenter);
+        ConvoyFormationLayout layout = MaritimeConvoyFormation.ComputeConvoyLayout(
+            merchantIdx.Count, maxMerchantLen, maxEscortLen, chWidth,
+            catalogs.MaritimeLanes, laneIndex, centerProgress, _navWaterQuery, maxMerchantDraft);
+        int cols = layout.Columns;
+        int rows = layout.Rows;
+        double colSpacingM = layout.ColumnSpacingM;
+        double rowSpacingM = layout.RowSpacingM;
+        double safeMaxLat = layout.SafeMaxLateralM;
+        double halfFormationLen = rows * rowSpacingM * 0.5;
+        minCenter = System.Math.Min(laneLen * 0.5, halfFormationLen + 900.0);
+        maxCenter = System.Math.Max(minCenter, laneLen - halfFormationLen - 900.0);
+        centerProgress = System.Math.Clamp(bestCenter, minCenter, maxCenter);
         double frontRowOff = ((rows - 1) * 0.5) * rowSpacingM;
         double rearRowOff = -frontRowOff;
-        double outerColLat = ((cols - 1) * 0.5) * colSpacingM;
 
         for (int m = 0; m < merchantIdx.Count; m++)
         {
@@ -231,7 +255,6 @@ public partial class Main : Node3D
             _maritimeSeededCruisingCount++;
         }
 
-        double flankLat = outerColLat + 220.0;
         for (int e = 0; e < escortIdx.Count; e++)
         {
             if (_maritimeSeededCruisingCount >= maxSeededCruising
@@ -241,35 +264,8 @@ public partial class Main : Node3D
                 break;
             }
 
-            double progressOffset;
-            double rawLat;
-            switch (e)
-            {
-                case 0:
-                    progressOffset = frontRowOff + 360.0;
-                    rawLat = 0.0;
-                    break;
-                case 1:
-                    progressOffset = 0.0;
-                    rawLat = flankLat;
-                    break;
-                case 2:
-                    progressOffset = 0.0;
-                    rawLat = -flankLat;
-                    break;
-                case 3:
-                    progressOffset = rearRowOff - 320.0;
-                    rawLat = System.Math.Max(200.0, outerColLat);
-                    break;
-                case 4:
-                    progressOffset = rearRowOff - 320.0;
-                    rawLat = -System.Math.Max(200.0, outerColLat);
-                    break;
-                default:
-                    progressOffset = rearRowOff - 360.0 - ((e - 5) / 2) * 340.0;
-                    rawLat = ((e & 1) == 0 ? 1.0 : -1.0) * flankLat;
-                    break;
-            }
+            MaritimeConvoyFormation.GetEscortStationOffset(
+                e, in layout, frontRowOff, rearRowOff, out double progressOffset, out double rawLat);
 
             double progress = System.Math.Clamp(centerProgress + progressOffset, 200.0, System.Math.Max(200.0, laneLen - 200.0));
             double lateral = System.Math.Clamp(rawLat, -safeMaxLat, safeMaxLat);
@@ -672,7 +668,10 @@ public partial class Main : Node3D
             }
         }
 
-        var vessel = new MaritimeVesselSim((uint)meta.ActorId, meta.Spec, startE, startN, headingRad);
+        var vessel = new MaritimeVesselSim((uint)meta.ActorId, meta.Spec, startE, startN, headingRad)
+        {
+            RuntimeFaction = MapTrafficFactionToVessel(meta.Faction),
+        };
         if (meta.IsDocked)
         {
             var hold = new MaritimeControlInput(Throttle: 0.0, Rudder: 0.0);
@@ -798,7 +797,7 @@ public partial class Main : Node3D
                 bool hostileAir = vessel.Spec.IsSubmarine
                     && IsHostileAircraftNearSubmarine(vessel.EastM, vessel.NorthM, meta.Faction, focus);
                 MaritimeControlInput helm = MaritimeRouteAutopilot.ComputeHelm(
-                    vessel, _lwCatalogs.MaritimeLanes, ref meta.Follower, _navWaterQuery, stepDt, hostileAir);
+                    vessel, _lwCatalogs.MaritimeLanes, ref meta.Follower, _navWaterQuery, stepDt, hostileAir, _vessels);
                 vessel.Step(in helm, _navWaterQuery, _weatherPreset, stepDt);
             }
 
@@ -816,42 +815,47 @@ public partial class Main : Node3D
         in Vec3 playerFocusLocal)
     {
         const double alertRSq = SubmarineAircraftAlertRadiusM * SubmarineAircraftAlertRadiusM;
-        // Player and wingmen fly Allied; hostile to Axis submarines.
-        if (subFaction == TrafficFaction.Axis)
+        bool subAxis = subFaction == TrafficFaction.Axis;
+        bool subAllied = subFaction is TrafficFaction.Allies or TrafficFaction.Soviet;
+        if (_sim is not null)
         {
-            double dx = playerFocusLocal.X - subEastM;
-            double dy = playerFocusLocal.Y - subNorthM;
+            bool playerAxis = IronSkies.FlightModel.Combat.AircraftFactionResolver.IsAxisAircraft(_sim.Definition.Id);
+            if ((subAxis && !playerAxis) || (subAllied && playerAxis))
+            {
+                double dx = playerFocusLocal.X - subEastM;
+                double dy = playerFocusLocal.Y - subNorthM;
+                if (dx * dx + dy * dy <= alertRSq)
+                {
+                    return true;
+                }
+            }
+        }
+
+        for (int i = 0; i < _enemies.Count; i++)
+        {
+            if (_enemies[i].Down) continue;
+            bool eAxis = IronSkies.FlightModel.Combat.AircraftFactionResolver.IsAxisAircraft(_enemies[i].Sim.Definition.Id);
+            if ((subAxis && eAxis) || (subAllied && !eAxis)) continue;
+            Vec3 ep = ResolveAircraftPosLocal(_enemies[i].Sim.State.Position);
+            double dx = ep.X - subEastM;
+            double dy = ep.Y - subNorthM;
             if (dx * dx + dy * dy <= alertRSq)
             {
                 return true;
             }
         }
 
-        // Check active enemy/bomber aircraft (Axis) against Allied/Soviet submarines.
-        if (subFaction is TrafficFaction.Allies or TrafficFaction.Soviet)
+        for (int i = 0; i < _bombers.Count; i++)
         {
-            for (int i = 0; i < _enemies.Count; i++)
+            if (_bombers[i].Down) continue;
+            bool bAxis = IronSkies.FlightModel.Combat.AircraftFactionResolver.IsAxisAircraft(_bombers[i].Sim.Definition.Id);
+            if ((subAxis && bAxis) || (subAllied && !bAxis)) continue;
+            Vec3 bp = ResolveAircraftPosLocal(_bombers[i].Sim.State.Position);
+            double dx = bp.X - subEastM;
+            double dy = bp.Y - subNorthM;
+            if (dx * dx + dy * dy <= alertRSq)
             {
-                if (_enemies[i].Down) continue;
-                Vec3 ep = ResolveAircraftPosLocal(_enemies[i].Sim.State.Position);
-                double dx = ep.X - subEastM;
-                double dy = ep.Y - subNorthM;
-                if (dx * dx + dy * dy <= alertRSq)
-                {
-                    return true;
-                }
-            }
-
-            for (int i = 0; i < _bombers.Count; i++)
-            {
-                if (_bombers[i].Down) continue;
-                Vec3 bp = ResolveAircraftPosLocal(_bombers[i].Sim.State.Position);
-                double dx = bp.X - subEastM;
-                double dy = bp.Y - subNorthM;
-                if (dx * dx + dy * dy <= alertRSq)
-                {
-                    return true;
-                }
+                return true;
             }
         }
 

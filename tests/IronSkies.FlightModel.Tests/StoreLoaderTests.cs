@@ -141,7 +141,15 @@ public sealed class StoreLoaderTests
     public void SovietOrdnance_VisualFieldsAndRocketDeltaV_MatchHistoricalSpecs()
     {
         StoreDefinition[] stores = Load();
-        Assert.Equal(50, stores.Length);
+        Assert.Equal(55, stores.Length);
+        foreach (string tid in new[] { "lt-f5b", "uk-mk12-torp", "us-mk13-torp", "vvs-45-36an", "ijn-type91-mod2" })
+        {
+            StoreDefinition torp = Get(stores, tid);
+            Assert.Equal(StoreKind.Torpedo, torp.Kind);
+            Assert.Equal(WarheadClass.Torpedo, torp.WarheadClass);
+            Assert.True(torp.TorpedoRunSpeedMs > 15.0, $"{tid} run speed");
+            Assert.True(torp.TorpedoMaxRangeM >= 2000.0, $"{tid} max range");
+        }
 
         foreach (string id in new[] { "fab-50sv", "fab-100", "fab-250sv", "fab-500sv" })
         {

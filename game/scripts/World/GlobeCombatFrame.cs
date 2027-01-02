@@ -113,4 +113,13 @@ internal sealed class GlobeCombatFrame(
         ground.EcefToGridHorizontal(world, out eastM, out northM);
         return true;
     }
+
+    public bool TrySampleSurfaceMaterial(in Vec3 worldPos, out IronSkies.FlightModel.Aircraft.GroundSurfaceKind material) =>
+        ground.TrySampleSurfaceMaterial(worldPos, out material);
+
+    public bool TryWorldToLocalEnu(in Vec3 worldPos, out Vec3 enuPos) =>
+        ground.TryEcefToLocalEnu(worldPos, out enuPos);
+
+    public bool TryLocalEnuToWorld(in Vec3 enuPos, out Vec3 worldPos) =>
+        ground.TryLocalEnuToEcef(enuPos, out worldPos);
 }

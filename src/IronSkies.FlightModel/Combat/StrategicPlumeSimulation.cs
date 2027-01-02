@@ -243,6 +243,36 @@ public sealed class StrategicPlumeSimulation
     }
 
     /// <summary>
+    /// Updates an existing dynamic plume's base position and intensity without emitting an extra surge
+    /// parcel — used for drifting/maneuvering burning ships (ADR-0075).
+    /// </summary>
+    public bool UpdateDynamicSourcePosition(ulong sourceKey, in Vec3 position, double intensity01, bool active)
+    {
+        int slot = FindSlotByKey(sourceKey);
+        if (slot < 0)
+        {
+            return false;
+        }
+
+        ref StrategicPlumeState st = ref _plumes[slot];
+        st.BasePosition = position;
+        if (!active)
+        {
+            st.RemainingSec = 0.0;
+            st.Intensity01 = 0.0;
+            return true;
+        }
+
+        st.Intensity01 = DeterministicMath.Clamp(intensity01, 0.0, 1.0);
+        if (st.RemainingSec < 30.0)
+        {
+            st.RemainingSec = 30.0;
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Injects a secondary explosion / BLEVE thermal fireball pulse into an existing plume slot,
     /// boosting base flames and launching glowing soot-wrapped embers up the rising smoke stem.
     /// </summary>

@@ -43,7 +43,17 @@ public static class MaritimeRouteAutopilot
         ref MaritimeRouteFollowerState state,
         INavigableWaterQuery waterQuery,
         double dtSec,
-        bool hostileAircraftNearby = false)
+        bool hostileAircraftNearby = false) =>
+        ComputeHelm(vessel, lanes, ref state, waterQuery, dtSec, hostileAircraftNearby, nearbyVessels: null);
+
+    public static MaritimeControlInput ComputeHelm(
+        MaritimeVesselSim vessel,
+        MaritimeLaneCatalog lanes,
+        ref MaritimeRouteFollowerState state,
+        INavigableWaterQuery waterQuery,
+        double dtSec,
+        bool hostileAircraftNearby,
+        IReadOnlyList<MaritimeVesselSim>? nearbyVessels)
     {
         if (state.IsDocked
             || vessel.State == SubmarineState.Sinking
@@ -222,6 +232,15 @@ public static class MaritimeRouteAutopilot
             throttle *= 0.55;
         }
 
+        MaritimeCollisionAvoidance.ComputeAvoidance(
+            vessel,
+            nearbyVessels,
+            portClear: portInnerOk && portOuterOk,
+            starboardClear: stbdInnerOk && stbdOuterOk,
+            out double colBias,
+            out double colThrottleScale);
+        throttle *= colThrottleScale;
+
         double rudder;
         if (fwdFarBlocked)
         {
@@ -245,7 +264,7 @@ public static class MaritimeRouteAutopilot
         }
         else
         {
-            double avoidBias = 0.0;
+            double avoidBias = colBias;
             if (!portInnerOk && stbdInnerOk)
             {
                 avoidBias += 0.55;
