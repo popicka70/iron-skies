@@ -695,6 +695,11 @@ public static class AircraftMaterialFinishModel
                 profile = LuftwaffeSatinFighter with { RoughnessScale = 0.68, ClearcoatStrength = 0.24, FabricControlBlend = 0.42, SkinWavinessStrength = 0.18 };
                 return true;
 
+            // Imperial Japanese Navy land-based medium bombers (D2/D1 dark navy green over J3 grey)
+            case "g4m1":
+                profile = LuftwaffeTactical with { RoughnessScale = 0.74, ClearcoatStrength = 0.18, FabricControlBlend = 0.42, ExhaustAndOilStrength = 0.78 };
+                return true;
+
             // Corrugated metal
             case "ju52-3m":
                 profile = CorrugatedTransport;

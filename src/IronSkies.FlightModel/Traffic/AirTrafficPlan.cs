@@ -145,6 +145,7 @@ public sealed partial class AirTrafficPlanner
         new(207u, "he177", TrafficFaction.Axis, 102.0, 56.0, 4.2, 1450.0, 1200.0, 2500.0, false, true, 31.44, 22.0),
         new(208u, "a6m2", TrafficFaction.Axis, 96.0, 42.0, 9.0, 850.0, 620.0, 1600.0, true, false, 12.0, 9.06),
         new(209u, "d3a1", TrafficFaction.Axis, 82.0, 40.0, 5.5, 850.0, 680.0, 1600.0, true, true, 14.36, 10.20),
+        new(210u, "g4m1", TrafficFaction.Axis, 88.0, 44.0, 4.6, 1150.0, 950.0, 2200.0, false, true, 24.89, 19.97),
 
         // Soviet — Lend-Lease transport/utility/training types operated historically by VVS
         new(300u, "c47", TrafficFaction.Soviet, 72.0, 44.0, 4.0, 900.0, 750.0, 1750.0, true, true, 29.1, 19.6),

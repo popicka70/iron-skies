@@ -147,7 +147,7 @@ public static class AircraftVisibilityModel
 
             // Matte / dark bomber and night finishes
             "lancaster-b1" or "halifax-b3" or "wellington-bx" => (0.56, 0.16),
-            "he111-h16" or "he177" or "hs129" or "ju87d" or "ju88-a4" or "mosquito-fb6" or "pe2" or "po2" or "il4" or "tu2" or "fokker-dr1" or "albatros-dva" or "sopwith-triplane" or "sopwith-camel" => (0.62, 0.20),
+            "he111-h16" or "he177" or "hs129" or "ju87d" or "ju88-a4" or "mosquito-fb6" or "pe2" or "po2" or "il4" or "tu2" or "g4m1" or "fokker-dr1" or "albatros-dva" or "sopwith-triplane" or "sopwith-camel" => (0.62, 0.20),
             "nieuport-17" => (0.72, 0.34),
             "a6m2" or "d3a1" => (0.80, 0.34),
 

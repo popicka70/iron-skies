@@ -1,0 +1,82 @@
+{
+  "loadouts": [
+    {
+      "name": "1xtype91-torp",
+      "releaseMode": "single",
+      "source": "Mitsubishi G4M1 Model 11 anti-shipping torpedo strike load (Force Z, Savo Island, Solomons 1941-43): 1 x IJN Type 91 Mod 2 aerial torpedo (838 kg, 5.27 m) carried on centerline crutch inside the clamshell internal bomb bay (ADR-0030 >= 0.90 door-open interlock / ADR-0075 torpedo release).",
+      "stations": [
+        {
+          "store": "ijn-type91-mod2",
+          "count": 1,
+          "position": [0.70, 0.0, 0.92],
+          "internal": true,
+          "rackStyle": "internal-bay",
+          "bayGroup": "internal",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "1x800kg-ap",
+      "releaseMode": "single",
+      "source": "Mitsubishi G4M1 Model 11 heavy anti-capital-ship level-bombing load: 1 x IJN Type 99 No. 80 Mk 5 800 kg armor-piercing bomb (797 kg) carried horizontally on the centerline bomb-bay shackle.",
+      "stations": [
+        {
+          "store": "ijn-type99-800-ap",
+          "count": 1,
+          "position": [0.60, 0.0, 0.88],
+          "internal": true,
+          "rackStyle": "internal-bay",
+          "bayGroup": "internal",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "1x800kg-he",
+      "releaseMode": "single",
+      "source": "Mitsubishi G4M1 Model 11 airfield and installation strike load: 1 x IJN Type 80 No. 80 800 kg land HE bomb (805 kg) carried horizontally on the centerline bomb-bay shackle.",
+      "stations": [
+        {
+          "store": "ijn-type80-800-he",
+          "count": 1,
+          "position": [0.60, 0.0, 0.88],
+          "internal": true,
+          "rackStyle": "internal-bay",
+          "bayGroup": "internal",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "4x250kg",
+      "releaseMode": "pairs",
+      "source": "Mitsubishi G4M1 Model 11 standard 1,000 kg tactical bombing load (Henderson Field / Port Moresby raids): 4 x IJN Type 98 No. 25 250 kg HE bombs in twin tandem internal bomb-bay stations.",
+      "stations": [
+        {"store": "ijn-type98-250", "count": 1, "position": [1.55, -0.26, 0.88], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal"},
+        {"store": "ijn-type98-250", "count": 1, "position": [1.55,  0.26, 0.88], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal"},
+        {"store": "ijn-type98-250", "count": 1, "position": [-0.45, -0.26, 0.88], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal"},
+        {"store": "ijn-type98-250", "count": 1, "position": [-0.45,  0.26, 0.88], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal"}
+      ]
+    },
+    {
+      "name": "12x60kg",
+      "releaseMode": "salvo",
+      "source": "Mitsubishi G4M1 Model 11 airfield dispersal & troop saturation load: 12 x IJN Type 97 No. 6 60 kg bombs (720 kg total) in twin stacked internal bomb-bay cassettes.",
+      "stations": [
+        {"store": "ijn-type97-60", "count": 1, "position": [1.95, -0.28, 0.94], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal"},
+        {"store": "ijn-type97-60", "count": 1, "position": [1.95,  0.28, 0.94], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal"},
+        {"store": "ijn-type97-60", "count": 1, "position": [1.95, -0.28, 0.56], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal"},
+        {"store": "ijn-type97-60", "count": 1, "position": [1.95,  0.28, 0.56], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal"},
+        {"store": "ijn-type97-60", "count": 1, "position": [0.60, -0.28, 0.94], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal"},
+        {"store": "ijn-type97-60", "count": 1, "position": [0.60,  0.28, 0.94], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal"},
+        {"store": "ijn-type97-60", "count": 1, "position": [0.60, -0.28, 0.56], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal"},
+        {"store": "ijn-type97-60", "count": 1, "position": [0.60,  0.28, 0.56], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal"},
+        {"store": "ijn-type97-60", "count": 1, "position": [-0.75, -0.28, 0.94], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal"},
+        {"store": "ijn-type97-60", "count": 1, "position": [-0.75,  0.28, 0.94], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal"},
+        {"store": "ijn-type97-60", "count": 1, "position": [-0.75, -0.28, 0.56], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal"},
+        {"store": "ijn-type97-60", "count": 1, "position": [-0.75,  0.28, 0.56], "internal": true, "rackStyle": "internal-bay", "bayGroup": "internal", "orientation": "horizontal"}
+      ]
+    }
+  ]
+}

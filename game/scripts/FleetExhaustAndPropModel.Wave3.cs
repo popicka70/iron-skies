@@ -86,6 +86,9 @@ public static partial class FleetExhaustAndPropModel
             case "d3a1":
                 profile = new(true, 1, 3, 1.550f, 0.118f, 0.0f, 0.7000f, 2500.0f, new(0.68f, 0.70f, 0.72f), new(0.82f, 0.18f, 0.16f), 0.72f, false);
                 return true;
+            case "g4m1":
+                profile = new(true, 2, 3, 1.700f, 0.128f, 0.0f, 0.5000f, 2450.0f, new(0.68f, 0.70f, 0.72f), new(0.82f, 0.18f, 0.16f), 0.70f, false);
+                return true;
             case "he177":
                 profile = new(true, 2, 4, 2.250f, 0.175f, 0.0f, 0.417f, 2800.0f, LuftwaffeRlm70BladeColor, LuftwaffeWornTipColor, 0.20f, false);
                 return true;
@@ -204,6 +207,10 @@ public static partial class FleetExhaustAndPropModel
             case "d3a1":
                 profile = new(true, ExhaustTopology.RadialCollectorRing, 1, 180.0f, 450.0f, 2500.0f,
                     RadialFlameCore, RadialFlameTip, 0.90f, 1.08f, false, 0.92f, PistonSmokeDark, PistonSmokeLight, 3.6f);
+                return true;
+            case "g4m1":
+                profile = new(true, ExhaustTopology.RadialCollectorRing, 2, 180.0f, 460.0f, 2450.0f,
+                    RadialFlameCore, RadialFlameTip, 0.98f, 1.12f, false, 1.04f, PistonSmokeDark, PistonSmokeLight, 3.8f);
                 return true;
             case "he177":
                 profile = new(true, ExhaustTopology.InlineEjectorBanks, 2, 180.0f, 500.0f, 2800.0f,
@@ -328,6 +335,11 @@ public static partial class FleetExhaustAndPropModel
             case "d3a1":
                 hubs[0] = new(0.0f, 0.0f, -2.5244f);
                 count = 1;
+                return true;
+            case "g4m1":
+                hubs[0] = new(-2.937f, 0.0f, -4.008f);
+                hubs[1] = new(2.937f, 0.0f, -4.008f);
+                count = 2;
                 return true;
             case "he177":
                 hubs[0] = new(-3.620f, 0.0f, -3.550f);
@@ -586,6 +598,15 @@ public static partial class FleetExhaustAndPropModel
                     lengthM: 0.52f, startHalfW: 0.036f, endHalfW: 0.095f, smokeScale: 0.96f,
                     ref emitterCounter, dst, count);
                 return true;
+            case "g4m1":
+                // Twin Mitsubishi MK4A Kasei 11 14-cylinder twin-row radial lower-cowl collector stacks.
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 2,
+                    xFront: 0.640f, xAft: 0.420f, yFront: -0.460f, yAft: -0.690f,
+                    zFront: 1.85f, zAft: 2.08f,
+                    outwardDirX: 0.18f, dirY: -0.08f,
+                    lengthM: 0.62f, startHalfW: 0.044f, endHalfW: 0.115f, smokeScale: 1.05f,
+                    ref emitterCounter, dst, count);
+                return true;
             case "he177":
                 // Coupled 24-cylinder DB 610 twin-bank shrouded ejector rows on both nacelle flanks.
                 count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
@@ -707,6 +728,10 @@ public static partial class FleetExhaustAndPropModel
             case "d3a1":
                 anchors = new(new(-7.150f, 0.190f, 0.250f), new(7.150f, 0.190f, 0.250f), new(0.0f, 0.240f, 7.300f),
                     new(-2.650f, -0.360f, -0.580f), 0.033f, 0.54f, -11.0f, 175.0f, 32.0f);
+                return true;
+            case "g4m1":
+                anchors = new(new(-12.410f, 1.160f, 0.140f), new(12.410f, 1.160f, 0.140f), new(0.0f, 0.070f, 12.960f),
+                    new(-4.800f, 0.240f, -1.550f), 0.044f, 0.72f, -10.0f, 200.0f, 32.0f);
                 return true;
             case "he177":
                 anchors = new(new(-15.680f, 0.650f, 0.080f), new(15.680f, 0.650f, 0.080f), new(0.0f, 0.610f, 14.040f),

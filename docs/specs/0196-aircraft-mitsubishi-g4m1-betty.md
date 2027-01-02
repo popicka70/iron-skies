@@ -1,6 +1,6 @@
 # 0196 — Aircraft: Mitsubishi G4M1 Model 11 ("Betty")
 
-**Status:** planned
+**Status:** done
 **Updated:** 2027-01-02
 **Area:** aircraft art, flight-model, cockpit, crew-stations, combat, bombing, torpedoes, rendering, audio, liveries, tools, docs
 **Depends on:** [ADR-0077](../adr/0077-ww2-global-airwar-asset-expansion.md), [Spec 0194](0194-axis-pacific-and-italian-airwar-foundation.md)
@@ -47,28 +47,28 @@ Add the **Mitsubishi G4M1 Model 11 ("Betty", Type 1 Land Attack Bomber)** (`g4m1
 
 ## Subsystem Implementation Plan
 
-1. [ ] **Historical Research & Validation Baseline:**
+1. [x] **Historical Research & Validation Baseline:**
    - Author `docs/research/mitsubishi-g4m1-betty.md` *(new)* and `game/assets/aircraft/g4m1/validation.md` *(new)* documenting Kasei 11 altitude ratings, single-engine climb/feathering margins, integral wet-wing fuel distribution, `Type 91 Mod 2` torpedo drop envelope (`<= 135 m/s`, `<= 180 m` AGL), and 5-gun firing arcs.
-2. [ ] **Blender Exterior, Bomb Bay, Gear & LODs (`tools/blender/build_g4m1.py` *(new)*):**
+2. [x] **Blender Exterior, Bomb Bay, Gear & LODs (`tools/blender/build_g4m1.py` *(new)*):**
    - Level donor to flight datum, normalize to `24.89 × 19.97 m`, cut articulated `PropellerL/R`, `AileronL/R`, `FlapL/R`, `ElevatorL/R`, `Rudder`, clamshell bomb-bay doors (`BombBayDoorL/R` with interior structural bay & torpedo/bomb shackles), articulated exterior gun barrels (`ExteriorTurretYaw_*`/`Pitch_*`), retractable main gear + wheel wells (`art/aircraft/g4m1/gear.toml` via `tools/blender/build_gear.py`), and 32 structural break pieces (`<= 60,000` tris LOD0).
    - Export `g4m1_lod0.glb`, generate `g4m1_lod1.glb` / `g4m1_lod2.glb` (`tools/blender/build_lods.py`), side impostor (`tools/make_imposter.py`), `g4m1_pilot.glb` (`tools/blender/build_fleet_pilots.py`), and `art/aircraft/g4m1/side_profile.toml`.
-3. [ ] **Original 4K PBR Skin & Modular 3-Layer Liveries (`tools/blender/build_g4m1_skin.py` *(new)*, [ADR-0073](../adr/0073-modular-aircraft-livery-markings-and-immatriculation.md)):**
+3. [x] **Original 4K PBR Skin & Modular 3-Layer Liveries (`tools/blender/build_g4m1_skin.py` *(new)*, [ADR-0073](../adr/0073-modular-aircraft-livery-markings-and-immatriculation.md)):**
    - Bake 100% original 4K albedo/normal/ORM/AO plus unmarked modular base camos in `game/assets/aircraft/g4m1/livery.json`: *Kanoya* / *Takao* / *4th Kokutai* (Rabaul 1942, curated preset `ijn-k-310` from [Spec 0194](0194-axis-pacific-and-italian-airwar-foundation.md)) IJN *D1* dark green over *J3* light grey, mottled green-brown field camouflage (Solomons 1942–43), and late-war dark-green-over-grey with white-bordered hinomaru (`ijn-1941`, `ijn-1943`).
-4. [ ] **Hero 3D Pilot/Co-Pilot Flight Deck (`tools/blender/build_g4m1_cockpit.py` *(new)*):**
+4. [x] **Hero 3D Pilot/Co-Pilot Flight Deck (`tools/blender/build_g4m1_cockpit.py` *(new)*):**
    - Build zero-defect two-pilot greenhouse flight deck (`g4m1_cockpit.glb`, `art/aircraft/g4m1/cockpit_geometry.toml`) with dual control yokes, twin Kasei 11 manifold/RPM/CHT gauges, central throttle/prop/mixture pedestal, bomb-bay door & torpedo-arming switches, and clear forward/downward glazing; register hero eye in `SpitfireCockpitMotionModel.GetHeroPilotEyeDatum`.
-5. [ ] **5 Non-Pilot Gunner & Glazed-Nose Bombardier 3D Stations (`tools/blender/build_g4m1_stations.py` *(new)*, [ADR-0046](../adr/0046-non-pilot-crew-stations-architecture.md), [ADR-0064](../adr/0064-crew-station-ui-mode-and-weapon-separation.md)):**
+5. [x] **5 Non-Pilot Gunner & Glazed-Nose Bombardier 3D Stations (`tools/blender/build_g4m1_stations.py` *(new)*, [ADR-0046](../adr/0046-non-pilot-crew-stations-architecture.md), [ADR-0064](../adr/0064-crew-station-ui-mode-and-weapon-separation.md)):**
    - Author `g4m1_stations.glb`, `game/assets/aircraft/g4m1/crew.json`, and `game/assets/aircraft/g4m1/gunners.json` covering `6` non-pilot views across `5` crew compartments:
      - `bombardier` + `nose` (dual-role `crew_bombardier`): glazed nose interior with `Type 90 Model 2` optical bombsight & flexible `7.7 mm Type 92`.
      - `dorsal`: upper fuselage blister with flexible `7.7 mm Type 92` + vertical-fin occlusion cones.
      - `waist_left` & `waist_right`: side blister hatches (`isOpenSlipstream: true`) with flexible `7.7 mm Type 92` & propeller-disc/tailplane occlusion cones.
      - `tail`: glazed tail-cone compartment with flexible **`20 mm Type 99 Model 1`** cannon (`60`-rd drum reload animation, recoil kickback, clear rear hemisphere cone).
-6. [ ] **6-DOF Twin-Engine Flight Model, Unarmored Fuel Fire, Bombing & Torpedo Loadouts:**
+6. [x] **6-DOF Twin-Engine Flight Model, Unarmored Fuel Fire, Bombing & Torpedo Loadouts:**
    - Author `tools/gen_g4m1_aero.py` *(new)*, `game/assets/aircraft/g4m1/{aircraft.json,aero.csv,aero.csv.import,damage.json,bombing.json,loadouts.json}`.
    - Configure twin `engines[]` (`left`, `right`) with feathering, 4 non-self-sealing integral wing fuel tanks (`zoneIndex` 1/2, `selfSealing: false`) so incendiary hits reliably ignite realistic wing-spar fires ([ADR-0068](../adr/0068-damage-coupled-flight-dynamics-systems-and-fire.md)), `BombBayStyle.Clamshell` (`>= 0.90` release interlock), `BombsightKind.Lotfe7` (or new `Type90` enum if optical lead differs) with `sightVariantId: "ijn-type90-mod2"`, and loadouts (`1xtype91-torp` using existing `ijn-type91-mod2`, `1x800kg-ap`, `1x800kg-he`, `4x250kg`, `12x60kg`).
-7. [ ] **C# Runtime, Audio, Solomons Blitz/Theatre Ops & Unit Tests:**
+7. [x] **C# Runtime, Audio, Solomons Blitz/Theatre Ops & Unit Tests:**
    - Wire `g4m1` into `AircraftFactionResolver` (`AircraftNationality.Japan`, Axis), `Gallery.Roster.cs`, `SinglePlayerAircraftSummaryModel.cs`, `AircraftVisual*.cs` (incl. `AircraftVisual.BombBay.cs` & `AircraftVisual.CrewStations.cs`), `DamageDecals.cs`, `BombBayVisual.cs`, `FleetExteriorKinematicsModel.cs`, `FleetExhaustAndPropModel*.cs`, `FleetCanopyGlassModel.cs`, `FleetCockpitLifeModel.cs`, `FighterCockpit.cs`, `SpitfireAudioMath.cs` / `EngineAudio.cs` (Spec 0187 twin `radial14` Kasei 11), `AircraftMaterialFinishModel.cs`, `AircraftVisibilityModel.cs`, `AirTrafficPlan.cs`, `OnlineAiScaler.cs`, `Main.WorldBuild.cs`, `Main.TestCrewStations.cs`, `game/export_presets.cfg`, 29-locale strings, and Solomons Blitz & Theatre Ops planesets (`blitz-guadalcanal-henderson-1942.json`, `blitz-munda-lagoon-1943.json`, `blitz-vila-kolombangara-1943.json`).
    - Add `tests/IronSkies.FlightModel.Tests/G4m1DataTests.cs` *(new)* covering speed/climb/stall, single-engine feathering, bomb-bay interlock, `ijn-type91-mod2` torpedo release, unarmored wet-wing fire ignition, and 6-station `CrewManifest` tests.
-8. [ ] **Reimport, Golden, Visual QA & Full Gate:**
+8. [x] **Reimport, Golden, Visual QA & Full Gate:**
    - Run BC7 reimport (`godot --headless --path game --import` + `aircraft_texture_import.py`), record takeoff golden in `tests/data/takeoff_goldens.json`, capture & inspect 9-view Gallery exterior, flight-deck cockpit, and all 6 non-pilot station views, and pass full `tools/run_gates.sh`.
 
 ## File & Registry Touch-List
@@ -107,6 +107,14 @@ dotnet test tests/IronSkies.FlightModel.Tests -c Release
 - **Torpedo Carriage & Bomb-Bay Interlock:** Real G4M1 torpedo-strike units frequently removed or opened the clamshell bomb-bay doors to clear the `5.27 m` `Type 91 Mod 2`; enforce the ADR-0030 `>= 0.90` door-open interlock and verify clean belly clearance without clipping `BombBayDoorL/R` meshes.
 - **Multi-Station Complexity Budget:** Reuse `tools/blender/gunner_station_kit.py` shared weapon/sight primitives to keep `g4m1_stations.glb` compact (`<= 25k` tris, `<= 1.5 MB`, [ADR-0013](../adr/0013-content-distribution.md)).
 
+## Verification Results
+
+- **Exterior & Geometry:** `g4m1_lod0.glb` `57,190` tris (`24.8995 × 20.3400 × 6.0985 m`, `0` missing nodes/warnings/failures), `g4m1_lod1.glb` `25,708` tris, `g4m1_lod2.glb` `9,869` tris, `imposter.png` `101,325` px, `g4m1_pilot.glb` `5,988` tris / `g4m1_pilot_lod1.glb` `2,275` tris (`crew=2, outH=0, outS=0, belly=0`). `audit_gear.py`: PASS (`poke=0, clash_wheel=0, clash_leg=0, clash_door=0, exposed=0.0, contact_mm=0.0`). `check_side_profile.py`: `0/53 off, 14 mm`. `check_airframe_skin.py`: `0 patches`. `check_normal_maps.py`: PASS (`+0.91..+1.00`). `check_fin_tip.py`: `5.1 mm`. `check_spine_slits.py`: `0.00 deg2`. `check_flap_kinematics.py` & `check_flap_protrusions.py`: PASS (`max=45deg, ax=0.02deg, det=0.54cm, 0 protrusions`). `damage.json`: worst `99%` hitbox coverage (`56/56 PASS`). All 3 LOD0 sidecars BC7 (`compress/mode=2`).
+- **Hero Cockpit & 6 Non-Pilot Stations:** `g4m1_cockpit.glb` (`51,320` tris): `check_cockpit_geometry.py --strict-controls` `0` defects (`glazing_fit 4.84 mm`, `frames_hug_glass 18.39 mm`, `floating_parts 0`, `skin_penetration 0`, `bar_ends 0/17`, `layout 0/53, 0.0 mm`, `card audit 86/86`), `measure_windscreen_geometry.py --check g4m1` PASS (`157.2 mm` @ 0°, `224.8 mm` @ -2°), `--cockpit-audit` `21/21` views `0.000%` unlined / `0.000%` interior. `g4m1_stations.glb` (`18,762` tris, `879.6 KB`): `check_crew_stations --strict-starts --require-all` PASS, `check_gun_placement` PASS, `check_gun_arcs` `0` self-hits across all 5 mounts, `check_station_arcs` PASS (`nose 0%, dorsal 8%, waist_left 0%, waist_right 0%, tail 2%`), headless `--crew-station-test` PASS (`21/21`, `g4m1 stations=7 gun=5 bomb=1 shots=15`).
+- **Visual QA & Merge Fix:** Inspected all 9 Gallery exterior snapshots (`docs/media/aircraft/snapshots/g4m1/*.jpg`), retracted-gear view, and day/panel/night hero cockpit captures. Visual inspection caught Godot 4.7 `instance_index` wet-chrome sheen on `Fin`/`FuselageFront` caused by `MergeNode` merging uncontracted `TurretGlass` (`spitfire_canopy_glass.gdshader`, `CastShadow=Off`) into opaque `ExteriorGearBay_wheel_well_merged`; fixed in `AircraftVisual.LoadingAndLods.cs` by excluding `_exteriorCanopyMaterial` meshes from static airframe merges (`MergeTest.tscn` PASS, re-verified matte Fin/Nose across all 9 snapshots).
+- **Flight Model, Locales & Gate:** `dotnet test` `5,902/5,902` PASS (`0` failed, incl. `7/7` `G4m1DataTests`), `check_takeoffs.py --only g4m1` PASS (`628 m`, `18 s`, `57.4 m/s`, `tick=4501`, `hash=B1DCA03313079CDB`), `check_locales.py` `29` locales × `1,483` keys (`0` missing glyphs), `check_licenses.py` OK, `check_file_sizes.py` OK (`<= 1200`), `gen_export_presets.py --check` OK.
+
 ## Changelog
 
 - 2027-01-02 — Initial single-aircraft Tier A spec created under [ADR-0077](../adr/0077-ww2-global-airwar-asset-expansion.md).
+- 2027-01-02 — Full Tier A implementation, visual QA (incl. `MergeNode` transparent-glass separation fix), and verification completed (`57,190` tris LOD0, `0`-defect twin-pilot cockpit, `6` non-pilot stations with tail `20 mm Type 99`, `5,902/5,902` C# tests, `628 m` takeoff golden).
