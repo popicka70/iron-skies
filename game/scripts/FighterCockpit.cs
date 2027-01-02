@@ -258,6 +258,7 @@ internal sealed class FighterCockpit
             "il4" => (Fit.VvsTwin, "Ilyushin Il-4 (DB-3F)"),
             "tu2" => (Fit.VvsTwin, "Tupolev Tu-2S"),
             "a6m2" => (Fit.IjnFighter, "Mitsubishi A6M2 Model 21 Zero"),
+            "a6m5" => (Fit.IjnFighter, "Mitsubishi A6M5 Model 52 Zero"),
             "d3a1" => (Fit.IjnFighter, "Aichi D3A1 Model 11 Val"),
             "g4m1" => (Fit.IjnTwin, "Mitsubishi G4M1 Model 11 Betty"),
             "cr42" => (Fit.ItalianFighter, "Fiat CR.42 Falco"),

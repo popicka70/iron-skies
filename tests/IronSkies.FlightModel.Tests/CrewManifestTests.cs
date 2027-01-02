@@ -85,6 +85,7 @@ public sealed class CrewManifestTests
     [InlineData("la7")]
     [InlineData("i16")]
     [InlineData("a6m2")]
+    [InlineData("a6m5")]
     public void SingleSeatFighters_ArePilotOnlyWithNoPilotLeaveFlag(string aircraftId)
     {
         CrewManifest manifest = LoadAircraftManifest(aircraftId);

@@ -144,6 +144,7 @@ public sealed partial class AirTrafficPlanner
         new(206u, "hs129", TrafficFaction.Axis, 82.0, 46.0, 5.5, 900.0, 720.0, 1650.0, true, true, 14.2, 9.75),
         new(207u, "he177", TrafficFaction.Axis, 102.0, 56.0, 4.2, 1450.0, 1200.0, 2500.0, false, true, 31.44, 22.0),
         new(208u, "a6m2", TrafficFaction.Axis, 96.0, 42.0, 9.0, 850.0, 620.0, 1600.0, true, false, 12.0, 9.06),
+        new(213u, "a6m5", TrafficFaction.Axis, 106.0, 44.0, 9.8, 850.0, 680.0, 1700.0, true, false, 11.0, 9.12),
         new(209u, "d3a1", TrafficFaction.Axis, 82.0, 40.0, 5.5, 850.0, 680.0, 1600.0, true, true, 14.36, 10.20),
         new(210u, "mc202", TrafficFaction.Axis, 102.0, 48.0, 8.5, 900.0, 680.0, 1650.0, true, false, 10.58, 8.85),
         new(211u, "g4m1", TrafficFaction.Axis, 88.0, 44.0, 4.6, 1150.0, 950.0, 2200.0, false, true, 24.89, 19.97),

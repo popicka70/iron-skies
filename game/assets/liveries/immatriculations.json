@@ -828,7 +828,8 @@
         "fighter"
       ],
       "compatibleAircraft": [
-        "a6m2"
+        "a6m2",
+        "a6m5"
       ]
     },
     {
@@ -854,7 +855,8 @@
         "fighter"
       ],
       "compatibleAircraft": [
-        "a6m2"
+        "a6m2",
+        "a6m5"
       ]
     },
     {
@@ -879,7 +881,8 @@
         "fighter"
       ],
       "compatibleAircraft": [
-        "a6m2"
+        "a6m2",
+        "a6m5"
       ]
     },
     {

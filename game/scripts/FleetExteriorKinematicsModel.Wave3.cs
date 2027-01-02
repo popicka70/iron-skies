@@ -405,6 +405,24 @@ public static partial class FleetExteriorKinematicsModel
         flapLeft: H(0.9905f, -0.0909f, 0.1032f),
         flapMaxDeg: 60.0f);
 
+    // Mitsubishi A6M5 Model 52 Zero ("Zeke 52", Sakae 21 carrier fighter; plane-bisected zero-pivot
+    // clipped-wing ailerons, split landing flaps 60 deg, elevators, vertical rudder, sliding canopy hood,
+    // inward-retracting wide-track 600x175 mm main wheels and forward-retracting 220 mm tailwheel).
+    private static readonly KinematicsProfile ProfileA6m5 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 16.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 22.0f,
+        rudderMaxDeg: 30.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.62f,
+        aileronLeft: H(0.9876f, -0.1064f, 0.1156f),
+        elevatorLeft: H(0.9996f, 0.0000f, -0.0275f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.300f),
+        thirdWheel: W(0.110f),
+        flapLeft: H(0.9860f, -0.1111f, 0.1246f),
+        flapMaxDeg: 60.0f);
+
     // Aichi D3A1 Model 11 ("Val", Mitsubishi Kinsei 44 carrier dive bomber; plane-bisected zero-pivot
     // elliptical-wing ailerons, split landing flaps 55 deg, elevators, vertical rudder, sliding pilot
     // canopy hood, fixed spatted 750x210 mm main wheels and fixed 180 mm tailwheel).

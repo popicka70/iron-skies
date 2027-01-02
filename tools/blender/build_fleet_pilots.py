@@ -220,13 +220,21 @@ def _fleet_specs() -> dict[str, dict]:
                  pose="observer", head_yaw_deg=-10.0, leg_scale=0.88),
     ], open_cockpit=False, diag_dist=2.10)
 
-    # --- WW2 IJN (2) ---
+    # --- WW2 IJN (4) ---
     add("a6m2", [
         CrewSpec("pilot", _read_eye("a6m2"), "ww2_ijn",
                  scale=0.95, head_offset=(0.0, -0.01, -0.012),
                  shoulder_scale=0.90, arm_spread=0.84,
                  head_yaw_deg=11.0, fur_collar=True, oxygen_mask=False,
                  scarf_trail=False, leg_scale=0.90),
+    ], open_cockpit=False, diag_dist=1.60)
+
+    add("a6m5", [
+        CrewSpec("pilot", _read_eye("a6m5"), "ww2_ijn",
+                 scale=0.92, head_offset=(0.0, -0.01, -0.018),
+                 shoulder_scale=0.88, arm_spread=0.82,
+                 head_yaw_deg=10.0, fur_collar=True, oxygen_mask=False,
+                 scarf_trail=False, leg_scale=0.88),
     ], open_cockpit=False, diag_dist=1.60)
 
     add("d3a1", [
@@ -465,7 +473,7 @@ def render_diagnostics(
         low = obj.name.lower()
         if any(k in low for k in ("canopy", "glass", "kopfpanzer")) and "frame" not in low:
             obj.hide_render = True
-        if "legacy" in low and aid in ("a6m2", "he177", "g4m1"):
+        if "legacy" in low and aid in ("a6m2", "a6m5", "he177", "g4m1"):
             obj.hide_render = True
         if "canopyhoodframe" in low or "rearcanopyframe" in low:
             obj.hide_render = True

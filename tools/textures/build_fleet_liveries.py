@@ -117,8 +117,9 @@ AIRCRAFT_PROFILES: dict[str, tuple[list[dict[str, Any]], str, str, str]] = {
     "tu2":            (VVS_CAMOS, "vvs-amt4-6-green-black", "vvs-1943", "vvs-white-27"),
     "il4":            (VVS_CAMOS, "vvs-amt4-6-green-black", "vvs-1943", "vvs-white-27"),
     "po2":            (VVS_CAMOS, "vvs-night-witch", "vvs-1943", "vvs-white-27"),
-    # Imperial Japanese Navy Air Service (3)
+    # Imperial Japanese Navy Air Service (4)
     "a6m2":           (IJN_FIGHTER_CAMOS, "ijn-j3-ameiro", "ijn-1941", "ijn-ai-101"),
+    "a6m5":           (IJN_FIGHTER_CAMOS, "original-baked", "ijn-1943", "ijn-v-103"),
     "d3a1":           (IJN_FIGHTER_CAMOS, "ijn-j3-ameiro", "ijn-1941", "ijn-ai-208"),
     "g4m1":           (IJN_FIGHTER_CAMOS, "ijn-d2-mitsubishi-green", "ijn-1941", "ijn-k-310"),
     # Regia Aeronautica / ANR / ICBAF (3)

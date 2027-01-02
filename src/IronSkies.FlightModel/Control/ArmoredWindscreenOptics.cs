@@ -190,7 +190,7 @@ public static class ArmoredWindscreenOptics
     private static readonly string[] Ids =
     [
         "fw190-a8", "fw190-d9", "bf109-f2", "bf109-g6", "bf109-k4", "hurricane-mk2b", "il2m3", "yak1", "yak9", "yak3", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "p51d-25",
-        "p47b", "p47d-25", "typhoon-1b", "tempest-v", "me262-a1a", "ho229-v3", "me163-b1a", "p38j", "p39q", "bf110-g4", "hs129", "ju87d", "mosquito-fb6", "la5fn", "la7", "pe2", "tu2", "il4", "mc202",
+        "p47b", "p47d-25", "typhoon-1b", "tempest-v", "me262-a1a", "ho229-v3", "me163-b1a", "p38j", "p39q", "bf110-g4", "hs129", "ju87d", "mosquito-fb6", "la5fn", "la7", "pe2", "tu2", "il4", "mc202", "a6m5",
     ];
 
     /// <summary>All aircraft with a modelled armoured windscreen, in database order.</summary>
@@ -257,6 +257,8 @@ public static class ArmoredWindscreenOptics
             "tu2" => new("tu2", 0.055, Glass, 0.0, 1.0, 53.1, Integral, Low),
             // Macchi C.202 Folgore: 50 mm laminated bullet-resistant flat front glass slab behind outer windscreen.
             "mc202" => new("mc202", 0.050, Glass, 0.0, 1.0, 45.0, SeparateInternal, High),
+            // Mitsubishi A6M5 Model 52 Zero: 45 mm flat laminated bullet-resistant windscreen slab inside outer windscreen.
+            "a6m5" => new("a6m5", 0.045, Glass, 0.0, 1.0, 51.6, SeparateInternal, High),
             _ => default,
         };
         return spec.GlassThicknessM > 0.0;

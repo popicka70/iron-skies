@@ -54,6 +54,7 @@ public sealed class AircraftGunsightModelTests
     [InlineData("bf109-g6")]
     [InlineData("p51d-25")]
     [InlineData("a6m2")]
+    [InlineData("a6m5")]
     public void Ww2AircraftDoNotExposeWw1SelectableSightOverride(string aircraftId)
     {
         Assert.False(AircraftGunsightModel.HasSelectableGunsight(aircraftId));
