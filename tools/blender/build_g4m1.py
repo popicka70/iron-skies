@@ -1,34 +1,11 @@
 """Build the photoreal Mitsubishi G4M1 Model 11 ("Betty", `g4m1`) exterior from CC0 1.0 donor GLB.
 
-Adapts the unpacked CC0 1.0 donor ("Mitsubishi G4M — T1-323" by mgg8 / airmuseums.co.uk,
-Sketchfab `52df65347ae54a028586dbf90e2492a3`, SHA-256 `7fcf39dd17fadba8`) into the Iron
-Skies Blender datum (+Y nose, +X starboard, +Z up, CoG at origin, thrust axis Z = 0.000 m,
-exact 24.890 m span x 19.970 m airframe length):
-- Strips 100% of bundled materials, 16 embedded textures, UVs, 4 floating 3D wing
-  Hinomaru discs, 4 floating 3D fuselage Hinomaru discs/rings, 6 floating 3D fin letters,
-  raw donor gear/doors/well-plates, and raw donor cockpit/crew placeholders.
-- Rotates Rz(180 deg) then levels -5.79 deg from three-point tail-dragger stance to flight
-  datum, aligns twin Kasei 11 thrust axes to Z = 0.000 m and CoG to origin, and normalizes
-  to published 24.890 m span x 19.970 m fuselage length (scaling on airframe glazing, not
-  protruding gun barrels).
-- Rescales twin 3-blade Hamilton-Sumitomo propellers (`PropellerL`/`PropellerR`) to exact
-  3.400 m diameter (R = 1.700 m) centered on twin MK4A Kasei 11 14-cylinder radials.
-- Slices `FuselageFront`/`FuselageCenter`/`FuselageRear`, `Fin`, and exact plane-bisected
-  zero-pivot `AileronL/R`, nacelle-slotted split `FlapL/R`, `ElevatorL/R`, and vertical
-  sternpost `Rudder` with sealed coves (`Pivot = Vec3F.Zero`).
-- Carves clean dorsal and port/starboard waist blister openings beneath `ExteriorHideCap_*`
-  assemblies (`ExteriorHideCap_nose` -> nested `ExteriorHideCap_bombardier`,
-  `ExteriorHideCap_dorsal`, `ExteriorHideCap_waist_left`, `ExteriorHideCap_waist_right`,
-  `ExteriorHideCap_tail`) so entering any of the 6 non-pilot stations hides its exterior
-  blister, framing, backing bulkhead, and static gun cleanly while keeping all other
-  stations visible.
-- Packs unified 4K `UVMap`, bakes world pos/nrm/tag + Cycles AO with `POS_OFFSET = 20.0`
-  (mandatory for 24.89 m wingspan so wingtips never clip!), synthesizes 100% original
-  Protected ADR-0015 unmarked IJN dark-green-over-grey 4K PBR skin (modular markings via
-  ADR-0073 `livery.json`), closes skin holes (`close_skin`), and exports
-  `game/assets/aircraft/g4m1/model/g4m1_lod0.glb` + `art/aircraft/g4m1/g4m1.blend`.
-
-Copyright (c) Iron Skies contributors. All rights reserved (Protected — ADR-0015).
+Adapts CC0 1.0 donor ("Mitsubishi G4M — T1-323", mgg8 / airmuseums.co.uk, Sketchfab
+`52df65347ae54a028586dbf90e2492a3`, SHA-256 `7fcf39dd17fadba8`) into Iron Skies datum
+(+Y nose, +X starboard, +Z up, CoG at origin, 24.890 m span x 19.970 m length): strips
+bundled materials/textures/UVs/3D decals/gear/interior junk; builds plane-bisected zero-pivot
+control surfaces, nacelle-slotted flaps, twin 3.40 m props, nested `ExteriorHideCap_*` mounts,
+and original Protected ADR-0015 4K PBR unmarked skin (`POS_OFFSET=20.0`).
 """
 
 from __future__ import annotations
@@ -46,30 +23,13 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from aircraft_common import (  # noqa: E402
-    cylinder,
-    cylinder_between,
-)
-from hinged_surface import (  # noqa: E402
-    chord_fraction_hinge,
-    godot_axis,
-    rebuild_trailing_surface,
-)
+from aircraft_common import cylinder, cylinder_between  # noqa: E402
+from hinged_surface import chord_fraction_hinge, godot_axis, rebuild_trailing_surface  # noqa: E402
 from skin_closure import close_skin  # noqa: E402
 from wave3_builder_lib import (  # noqa: E402
-    add_fallback_floor,
-    add_needle_stubs,
-    apply_material,
-    create_common_materials,
-    duplicate_mesh,
-    empty_node,
-    export_aircraft_glb,
-    join_objects,
-    make_material,
-    pack_shared_uv_atlas,
-    repivot_and_parent,
-    set_smooth_shading,
-    set_tag_attribute,
+    add_fallback_floor, add_needle_stubs, apply_material, create_common_materials,
+    duplicate_mesh, empty_node, export_aircraft_glb, join_objects, make_material,
+    pack_shared_uv_atlas, repivot_and_parent, set_smooth_shading, set_tag_attribute,
 )
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -1000,6 +960,25 @@ def main() -> None:
         decimate(o, r)
         weld_and_orient(o, dist=0.001, recalc=True)
         set_smooth_shading(o)
+
+    # Seat forward aerial mast base cleanly on top of FuselageFront dorsal skin
+    # so zero vertices poke down into the nose/bombardier ceiling (Spec 0196 QA).
+    from mathutils.bvhtree import BVHTree
+    bm_ff = bmesh.new()
+    bm_ff.from_mesh(f_front.data)
+    bmesh.ops.triangulate(bm_ff, faces=bm_ff.faces[:])
+    ff_bvh = BVHTree.FromBMesh(bm_ff)
+    bm_ff.free()
+    mast_clamped = 0
+    for v in hw_obj.data.vertices:
+        if abs(v.co.x) < 0.08 and 5.00 < v.co.y < 5.60 and v.co.z < 1.30:
+            hit_ff = ff_bvh.ray_cast(Vector((v.co.x, v.co.y, 2.50)), Vector((0.0, 0.0, -1.0)), 2.0)[0]
+            z_floor = (hit_ff.z + 0.004) if hit_ff is not None else 1.142
+            if v.co.z < z_floor:
+                v.co.z = z_floor
+                mast_clamped += 1
+    hw_obj.data.update()
+    print(f"[g4m1] forward aerial mast base seated flush on dorsal skin ({mast_clamped} verts clamped)")
 
     nav_objs = []
     for raw_n, out_n, mat_k in (
