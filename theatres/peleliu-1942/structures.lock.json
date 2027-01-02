@@ -1,0 +1,20 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R9_C32": "4501a029e53bb0880b92fac01a419c6b23b32db9ec7703e54e91a972fd7b9281"
+    },
+    "tiles": [
+      "R9_C32"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 824938,
+      "file": "palau-270101.osm.pbf",
+      "region": "australia-oceania/palau",
+      "sha256": "046b3aceaf41977e887451f85d582845c5a1e87457c7edc7170420fd8672fbfe"
+    }
+  ]
+}

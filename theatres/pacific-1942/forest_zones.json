@@ -7,7 +7,12 @@
       "crs": "EPSG:32648",
       "origin_e": 368722.413,
       "origin_n": 149247.692,
-      "bounds_wgs84": [103.4, 0.9, 104.6, 1.8],
+      "bounds_wgs84": [
+        103.4,
+        0.9,
+        104.6,
+        1.8
+      ],
       "half_extent_m": 96000,
       "include_shrub": false
     },
@@ -15,8 +20,13 @@
       "id": "manila-1942",
       "crs": "EPSG:32651",
       "origin_e": 263105.982,
-      "origin_n": 1626299.610,
-      "bounds_wgs84": [119.9, 13.9, 121.6, 15.6],
+      "origin_n": 1626299.61,
+      "bounds_wgs84": [
+        119.9,
+        13.9,
+        121.6,
+        15.6
+      ],
       "half_extent_m": 128000,
       "include_shrub": false
     },
@@ -25,7 +35,12 @@
       "crs": "EPSG:32651",
       "origin_e": 718529.113,
       "origin_n": 1216707.409,
-      "bounds_wgs84": [124.4, 10.4, 125.6, 11.6],
+      "bounds_wgs84": [
+        124.4,
+        10.4,
+        125.6,
+        11.6
+      ],
       "half_extent_m": 96000,
       "include_shrub": false
     },
@@ -34,7 +49,12 @@
       "crs": "EPSG:32756",
       "origin_e": 400121.995,
       "origin_n": 9530180.525,
-      "bounds_wgs84": [151.4, -4.7, 152.6, -3.8],
+      "bounds_wgs84": [
+        151.4,
+        -4.7,
+        152.6,
+        -3.8
+      ],
       "half_extent_m": 96000,
       "include_shrub": false
     },
@@ -43,16 +63,26 @@
       "crs": "EPSG:32755",
       "origin_e": 521954.999,
       "origin_n": 8955390.169,
-      "bounds_wgs84": [146.8, -10.0, 147.8, -8.9],
+      "bounds_wgs84": [
+        146.8,
+        -10.0,
+        147.8,
+        -8.9
+      ],
       "half_extent_m": 96000,
       "include_shrub": false
     },
     {
       "id": "guam-marianas-1942",
       "crs": "EPSG:32655",
-      "origin_e": 305843.180,
-      "origin_n": 1581658.710,
-      "bounds_wgs84": [144.4, 13.1, 146.0, 15.5],
+      "origin_e": 305843.18,
+      "origin_n": 1581658.71,
+      "bounds_wgs84": [
+        144.4,
+        13.1,
+        146.0,
+        15.5
+      ],
       "half_extent_m": 160000,
       "include_shrub": false
     },
@@ -61,7 +91,12 @@
       "crs": "EPSG:32654",
       "origin_e": 532348.478,
       "origin_n": 2740625.682,
-      "bounds_wgs84": [141.0, 24.5, 141.6, 25.0],
+      "bounds_wgs84": [
+        141.0,
+        24.5,
+        141.6,
+        25.0
+      ],
       "half_extent_m": 48000,
       "include_shrub": true
     },
@@ -70,17 +105,335 @@
       "crs": "EPSG:32601",
       "origin_e": 462709.972,
       "origin_n": 3120523.957,
-      "bounds_wgs84": [-177.6, 28.0, -177.1, 28.5],
+      "bounds_wgs84": [
+        -177.6,
+        28.0,
+        -177.1,
+        28.5
+      ],
       "half_extent_m": 48000,
       "include_shrub": true
     },
     {
       "id": "pearl-harbor-1942",
       "crs": "EPSG:32604",
-      "origin_e": 605690.520,
+      "origin_e": 605690.52,
       "origin_n": 2372295.749,
-      "bounds_wgs84": [-158.5, 21.1, -157.5, 21.9],
+      "bounds_wgs84": [
+        -158.5,
+        21.1,
+        -157.5,
+        21.9
+      ],
       "half_extent_m": 80000,
+      "include_shrub": true
+    },
+    {
+      "id": "okinawa-1942",
+      "crs": "EPSG:32652",
+      "origin_e": 378263.701,
+      "origin_n": 2915020.388,
+      "bounds_wgs84": [
+        127.2,
+        26.0,
+        128.4,
+        27.0
+      ],
+      "half_extent_m": 80000,
+      "include_shrub": false
+    },
+    {
+      "id": "surabaya-1942",
+      "crs": "EPSG:32749",
+      "origin_e": 692122.163,
+      "origin_n": 9201564.059,
+      "bounds_wgs84": [
+        112.4,
+        -7.55,
+        113.15,
+        -6.9
+      ],
+      "half_extent_m": 48000,
+      "include_shrub": false
+    },
+    {
+      "id": "batavia-1942",
+      "crs": "EPSG:32748",
+      "origin_e": 704716.786,
+      "origin_n": 9319859.896,
+      "bounds_wgs84": [
+        106.5,
+        -6.45,
+        107.2,
+        -5.9
+      ],
+      "half_extent_m": 48000,
+      "include_shrub": false
+    },
+    {
+      "id": "balikpapan-1942",
+      "crs": "EPSG:32750",
+      "origin_e": 487762.733,
+      "origin_n": 9859626.35,
+      "bounds_wgs84": [
+        116.4,
+        -1.7,
+        117.4,
+        -0.8
+      ],
+      "half_extent_m": 64000,
+      "include_shrub": false
+    },
+    {
+      "id": "kota-bharu-1942",
+      "crs": "EPSG:32648",
+      "origin_e": 200070.05,
+      "origin_n": 682759.584,
+      "bounds_wgs84": [
+        101.7,
+        5.6,
+        102.9,
+        6.6
+      ],
+      "half_extent_m": 80000,
+      "include_shrub": false
+    },
+    {
+      "id": "kuantan-1942",
+      "crs": "EPSG:32648",
+      "origin_e": 301215.964,
+      "origin_n": 418014.415,
+      "bounds_wgs84": [
+        102.6,
+        3.3,
+        103.8,
+        4.3
+      ],
+      "half_extent_m": 80000,
+      "include_shrub": false
+    },
+    {
+      "id": "cebu-1942",
+      "crs": "EPSG:32651",
+      "origin_e": 599633.588,
+      "origin_n": 1142040.706,
+      "bounds_wgs84": [
+        123.3,
+        9.8,
+        124.35,
+        10.9
+      ],
+      "half_extent_m": 80000,
+      "include_shrub": false
+    },
+    {
+      "id": "mindanao-1942",
+      "crs": "EPSG:32651",
+      "origin_e": 748158.759,
+      "origin_n": 857317.457,
+      "bounds_wgs84": [
+        124.3,
+        6.6,
+        126.2,
+        8.9
+      ],
+      "half_extent_m": 144000,
+      "include_shrub": false
+    },
+    {
+      "id": "palawan-1942",
+      "crs": "EPSG:32650",
+      "origin_e": 693068.276,
+      "origin_n": 1077167.98,
+      "bounds_wgs84": [
+        118.2,
+        9.2,
+        119.3,
+        10.3
+      ],
+      "half_extent_m": 64000,
+      "include_shrub": false
+    },
+    {
+      "id": "lae-1942",
+      "crs": "EPSG:32755",
+      "origin_e": 500000.0,
+      "origin_n": 9256098.529,
+      "bounds_wgs84": [
+        146.4,
+        -7.3,
+        147.6,
+        -6.2
+      ],
+      "half_extent_m": 80000,
+      "include_shrub": false
+    },
+    {
+      "id": "dobodura-1942",
+      "crs": "EPSG:32755",
+      "origin_e": 649593.731,
+      "origin_n": 9031410.956,
+      "bounds_wgs84": [
+        147.85,
+        -9.2,
+        148.9,
+        -8.2
+      ],
+      "half_extent_m": 64000,
+      "include_shrub": false
+    },
+    {
+      "id": "milne-bay-1942",
+      "crs": "EPSG:32756",
+      "origin_e": 207561.858,
+      "origin_n": 8859092.335,
+      "bounds_wgs84": [
+        149.8,
+        -10.8,
+        150.9,
+        -9.8
+      ],
+      "half_extent_m": 64000,
+      "include_shrub": false
+    },
+    {
+      "id": "kavieng-1942",
+      "crs": "EPSG:32756",
+      "origin_e": 256493.742,
+      "origin_n": 9714620.984,
+      "bounds_wgs84": [
+        150.3,
+        -3.1,
+        151.3,
+        -2.1
+      ],
+      "half_extent_m": 64000,
+      "include_shrub": false
+    },
+    {
+      "id": "peleliu-1942",
+      "crs": "EPSG:32653",
+      "origin_e": 414950.208,
+      "origin_n": 773818.516,
+      "bounds_wgs84": [
+        133.9,
+        6.8,
+        134.8,
+        7.8
+      ],
+      "half_extent_m": 96000,
+      "include_shrub": false
+    },
+    {
+      "id": "truk-1942",
+      "crs": "EPSG:32656",
+      "origin_e": 371989.168,
+      "origin_n": 821451.906,
+      "bounds_wgs84": [
+        151.4,
+        7.0,
+        152.3,
+        7.8
+      ],
+      "half_extent_m": 64000,
+      "include_shrub": true
+    },
+    {
+      "id": "eniwetok-1942",
+      "crs": "EPSG:32658",
+      "origin_e": 208560.327,
+      "origin_n": 1254909.771,
+      "bounds_wgs84": [
+        161.9,
+        11.1,
+        162.6,
+        11.8
+      ],
+      "half_extent_m": 64000,
+      "include_shrub": true
+    },
+    {
+      "id": "kwajalein-1942",
+      "crs": "EPSG:32658",
+      "origin_e": 800401.55,
+      "origin_n": 964982.002,
+      "bounds_wgs84": [
+        166.7,
+        8.5,
+        167.9,
+        9.5
+      ],
+      "half_extent_m": 128000,
+      "include_shrub": true
+    },
+    {
+      "id": "tarawa-1942",
+      "crs": "EPSG:32659",
+      "origin_e": 716967.587,
+      "origin_n": 150408.802,
+      "bounds_wgs84": [
+        172.6,
+        1.1,
+        173.4,
+        1.7
+      ],
+      "half_extent_m": 64000,
+      "include_shrub": true
+    },
+    {
+      "id": "wake-1942",
+      "crs": "EPSG:32658",
+      "origin_e": 672337.587,
+      "origin_n": 2132623.844,
+      "bounds_wgs84": [
+        166.4,
+        19.1,
+        166.9,
+        19.5
+      ],
+      "half_extent_m": 32000,
+      "include_shrub": true
+    },
+    {
+      "id": "kauai-1942",
+      "crs": "EPSG:32604",
+      "origin_e": 443235.868,
+      "origin_n": 2435142.831,
+      "bounds_wgs84": [
+        -160.1,
+        21.8,
+        -159.2,
+        22.3
+      ],
+      "half_extent_m": 64000,
+      "include_shrub": true
+    },
+    {
+      "id": "maui-1942",
+      "crs": "EPSG:32604",
+      "origin_e": 767341.836,
+      "origin_n": 2313220.358,
+      "bounds_wgs84": [
+        -157.3,
+        20.5,
+        -155.95,
+        21.3
+      ],
+      "half_extent_m": 96000,
+      "include_shrub": true
+    },
+    {
+      "id": "hawaii-big-island-1942",
+      "crs": "EPSG:32605",
+      "origin_e": 243206.24,
+      "origin_n": 2182350.353,
+      "bounds_wgs84": [
+        -156.1,
+        18.8,
+        -154.7,
+        20.3
+      ],
+      "half_extent_m": 112000,
       "include_shrub": true
     }
   ]

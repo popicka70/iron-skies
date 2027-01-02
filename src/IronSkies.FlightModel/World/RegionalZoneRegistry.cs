@@ -225,6 +225,57 @@ public sealed class RegionalZoneRegistry
         SupportsStructures: true,
         SupportsForests: true);
 
+    private static RegionalZoneDescriptor PacificHub(
+        string id,
+        string displayName,
+        string crs,
+        double originEasting,
+        double originNorthing,
+        double minLatDeg,
+        double maxLatDeg,
+        double minLonDeg,
+        double maxLonDeg) => new(
+        Id: id,
+        DisplayName: displayName,
+        Crs: crs,
+        OriginEasting: originEasting,
+        OriginNorthing: originNorthing,
+        MinLatDeg: minLatDeg,
+        MaxLatDeg: maxLatDeg,
+        MinLonDeg: minLonDeg,
+        MaxLonDeg: maxLonDeg,
+        ActivationRadiusKm: 180.0,
+        DeactivationRadiusKm: 220.0,
+        PackSubdir: "pacific-geodetic-1942",
+        SupportsStructures: true,
+        SupportsForests: true);
+
+    private static readonly RegionalZoneDescriptor[] ExtendedPacificZones =
+    [
+        PacificHub("okinawa-1942", "Okinawa & Ryukyus 1942", "EPSG:32652", 378263.701, 2915020.388, 26.0, 27.0, 127.2, 128.4),
+        PacificHub("surabaya-1942", "Surabaya & Madura Strait 1942", "EPSG:32749", 692122.163, 9201564.059, -7.55, -6.9, 112.4, 113.15),
+        PacificHub("batavia-1942", "Batavia & West Java 1942", "EPSG:32748", 704716.786, 9319859.896, -6.45, -5.9, 106.5, 107.2),
+        PacificHub("balikpapan-1942", "Balikpapan & Makassar Strait 1942", "EPSG:32750", 487762.733, 9859626.350, -1.7, -0.8, 116.4, 117.4),
+        PacificHub("kota-bharu-1942", "Kota Bharu & North Malaya 1942", "EPSG:32648", 200070.050, 682759.584, 5.6, 6.6, 101.7, 102.9),
+        PacificHub("kuantan-1942", "Kuantan & East Malaya 1942", "EPSG:32648", 301215.964, 418014.415, 3.3, 4.3, 102.6, 103.8),
+        PacificHub("cebu-1942", "Cebu & Central Visayas 1942", "EPSG:32651", 599633.588, 1142040.706, 9.8, 10.9, 123.3, 124.35),
+        PacificHub("mindanao-1942", "Mindanao (Davao & Del Monte) 1942", "EPSG:32651", 748158.759, 857317.457, 6.6, 8.9, 124.3, 126.2),
+        PacificHub("palawan-1942", "Palawan & Puerto Princesa 1942", "EPSG:32650", 693068.276, 1077167.980, 9.2, 10.3, 118.2, 119.3),
+        PacificHub("lae-1942", "Lae & Huon Gulf 1942", "EPSG:32755", 500000.000, 9256098.529, -7.3, -6.2, 146.4, 147.6),
+        PacificHub("dobodura-1942", "Dobodura & Buna-Gona 1942", "EPSG:32755", 649593.731, 9031410.956, -9.2, -8.2, 147.85, 148.9),
+        PacificHub("milne-bay-1942", "Milne Bay 1942", "EPSG:32756", 207561.858, 8859092.335, -10.8, -9.8, 149.8, 150.9),
+        PacificHub("kavieng-1942", "Kavieng & New Ireland 1942", "EPSG:32756", 256493.742, 9714620.984, -3.1, -2.1, 150.3, 151.3),
+        PacificHub("peleliu-1942", "Peleliu & Palau 1942", "EPSG:32653", 414950.208, 773818.516, 6.8, 7.8, 133.9, 134.8),
+        PacificHub("truk-1942", "Truk Lagoon (Chuuk) 1942", "EPSG:32656", 371989.168, 821451.906, 7.0, 7.8, 151.4, 152.3),
+        PacificHub("eniwetok-1942", "Eniwetok Atoll 1942", "EPSG:32658", 208560.327, 1254909.771, 11.1, 11.8, 161.9, 162.6),
+        PacificHub("kwajalein-1942", "Kwajalein Atoll 1942", "EPSG:32658", 800401.550, 964982.002, 8.5, 9.5, 166.7, 167.9),
+        PacificHub("tarawa-1942", "Tarawa Atoll 1942", "EPSG:32659", 716967.587, 150408.802, 1.1, 1.7, 172.6, 173.4),
+        PacificHub("wake-1942", "Wake Atoll 1942", "EPSG:32658", 672337.587, 2132623.844, 19.1, 19.5, 166.4, 166.9),
+        PacificHub("kauai-1942", "Kauai & Niihau 1942", "EPSG:32604", 443235.868, 2435142.831, 21.8, 22.3, -160.1, -159.2),
+        PacificHub("maui-1942", "Maui & Molokai 1942", "EPSG:32604", 767341.836, 2313220.358, 20.5, 21.3, -157.3, -155.95),
+        PacificHub("hawaii-big-island-1942", "Hawaii Big Island 1942", "EPSG:32605", 243206.240, 2182350.353, 18.8, 20.3, -156.1, -154.7),
+    ];
+
     public static readonly RegionalZoneDescriptor PacificZone = new(
         Id: PacificZoneId,
         DisplayName: "Pacific Theatre 1942",
@@ -265,6 +316,11 @@ public sealed class RegionalZoneRegistry
         registry.Register(IwoJimaZone);
         registry.Register(MidwayZone);
         registry.Register(PearlHarborZone);
+        for (int i = 0; i < ExtendedPacificZones.Length; i++)
+        {
+            registry.Register(ExtendedPacificZones[i]);
+        }
+
         registry.Register(PacificZone);
         return registry;
     }
