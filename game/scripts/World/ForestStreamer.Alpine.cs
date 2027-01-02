@@ -232,7 +232,7 @@ public sealed partial class ForestStreamer
     {
         if (globe is not null)
         {
-            globe.SurfaceAt(east, north, out Vector2 geoUv);
+            ZoneOrGlobeSurface(globe, east, north, out Vector2 geoUv);
             return (geoUv.X, -geoUv.Y);
         }
 

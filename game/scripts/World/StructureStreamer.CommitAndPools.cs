@@ -308,7 +308,7 @@ public sealed partial class StructureStreamer : Node3D
                 for (int i = from; i < from + count; i += projectionSlice)
                 {
                     int first = i, length = Math.Min(projectionSlice, from + count - i);
-                    steps.Add(() => globe.ProjectMesh(east, north, unit.Basis,
+                    steps.Add(() => ProjectOnGlobe(globe, east, north, unit.Basis,
                         System.Runtime.InteropServices.CollectionsMarshal.AsSpan(vertices).Slice(first, length),
                         scale: unit.MetresPerGridMetre));
                 }

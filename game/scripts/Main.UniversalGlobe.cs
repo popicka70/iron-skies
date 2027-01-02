@@ -74,6 +74,10 @@ public partial class Main : Node3D
         _lastZoneLatDeg = latDeg;
         _lastZoneLonDeg = wrappedLon;
         _regionalZoneManager.UpdateObservers(latDeg, wrappedLon);
+        if (_worldRoot is not null && _universalAirfieldSurface is not null)
+        {
+            SyncUniversalSceneryZone(latDeg, wrappedLon, immediate: false);
+        }
     }
 
     private void UpdateUniversalRegionalZonesFromCurrentSim(bool force = false)
@@ -227,6 +231,7 @@ public partial class Main : Node3D
             CloudFields.ActiveUniversalAnchor = newAnchor;
             _terrain?.BeginUniversalAnchorRebase();
             ReprojectUniversalAirfieldsForAnchor(newAnchor);
+            _groundClutter?.OnUniversalAnchorRebased();
         }
 
         UpdateUniversalRegionalZones(latDeg, wrappedLon, force: true);

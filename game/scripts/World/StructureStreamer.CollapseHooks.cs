@@ -113,7 +113,7 @@ public sealed partial class StructureStreamer : Node3D
         {
             if (Globe is { } globe)
             {
-                Vec3 grid = globe.GridPosition(worldOrLocalPos);
+                Vec3 grid = GridPositionOnGlobe(globe, worldOrLocalPos);
                 eastM = grid.X;
                 northM = grid.Y;
             }
@@ -489,7 +489,7 @@ public sealed partial class StructureStreamer : Node3D
                 CollapseTargetKind.Landmark, landmark.Centre.X, landmark.Centre.Y, heightM, footR, blastE, blastN, tntKg, landmark.Key);
 
             double groundY = _map.HeightAt(landmark.Centre.X, landmark.Centre.Y);
-            Vector3 blastWorld = Globe is { } globe ? globe.Position(new Vec3(blastE, blastN, groundY)) : new Vector3((float)blastE, (float)groundY, (float)-blastN);
+            Vector3 blastWorld = Globe is { } globe ? PositionOnGlobe(globe, new Vec3(blastE, blastN, groundY)) : new Vector3((float)blastE, (float)groundY, (float)-blastN);
             Vector3 blastLocal = landmark.Node.Transform.AffineInverse() * blastWorld;
             float modeF = trans.Plan.Mode == TargetCollapseMode.TowerTopple ? 2.0f : (trans.Plan.Mode == TargetCollapseMode.Pancake ? 1.0f : 0.0f);
             SetLandmarkCollapseShaderParams(landmark, 0.0f, blastLocal, modeF);

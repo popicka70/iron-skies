@@ -922,11 +922,13 @@ public partial class Main : Node3D
         }
 
         _groundClutter = new GroundClutterRing { Name = "GroundClutter" };
-        _groundClutter.Build(_heightmap, null, null, null, _structures, _forests, universalGlobe, enabled: false, gradedGround: _ground);
+        _groundClutter.Build(_heightmap, null, null, null, _structures, _forests, universalGlobe, enabled: !HasUserFlag("--no-ground-clutter"), gradedGround: _ground);
         _worldRoot.AddChild(_groundClutter);
         _alpineOutcrops = new AlpineOutcropStreamer { Name = "AlpineOutcrops" };
         _alpineOutcrops.Build(_heightmap, null, null, null, _structures, _forests, universalGlobe, GameSettings.GraphicsQuality, enabled: false, dayOfYear: _monthDay);
         _worldRoot.AddChild(_alpineOutcrops);
+
+        SyncUniversalSceneryZone(anchorLatDeg, anchorLonDeg, immediate: false);
 
         timer.Stop();
         GD.Print($"Terrain: universal globe base built in {timer.ElapsedMilliseconds} ms (anchor {anchorLatDeg:F2}, {anchorLonDeg:F2})");

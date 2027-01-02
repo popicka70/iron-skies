@@ -618,7 +618,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             return 0.0;
         }
 
-        if (Airfield.IsInClearZone(eastMeters, northMeters)
+        if (IsClearOfAirfield(eastMeters, northMeters)
             || _precincts?.Contains(eastMeters, northMeters) == true
             || (_waterMask is not null && _waterMask.ClassAt(eastMeters, northMeters) == WaterClass.Water))
         {
@@ -762,20 +762,11 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 
     public void Prewarm(double east, double north, double altitude)
     {
-        if (!Enabled)
-        {
-            return;
-        }
-
-        _focusEast = east;
-        _focusNorth = north;
-        _focusAltitude = altitude;
-        _agl = Math.Max(0.0, altitude - _map.HeightAt(east, north));
-        _lastAgl = _agl;
+        if (!Enabled || !ToZoneFocus(east, north, out east, out north)) return;
+        _focusEast = east; _focusNorth = north; _focusAltitude = altitude;
+        _agl = Math.Max(0.0, altitude - _map.HeightAt(east, north)); _lastAgl = _agl;
         UpdateShadowCasting();
-        _tileX = TileIndex(east);
-        _tileY = TileIndex(north);
-        _initialised = true;
+        _tileX = TileIndex(east); _tileY = TileIndex(north); _initialised = true;
         QueueRequiredTiles();
         foreach (int key in _required)
         {
@@ -851,11 +842,8 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 
     public void SetFocus(double east, double north, double altitude)
     {
-        if (!Enabled)
-        {
+        if (!Enabled || !ToZoneFocus(east, north, out east, out north))
             return;
-        }
-
         _focusEast = east;
         _focusNorth = north;
         _focusAltitude = altitude;
@@ -1367,7 +1355,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         job.NearLod0Radius = _nearLod0Radius;
         job.ShadowsEnabled = _shadowsEnabled;
         job.Globe = Globe;
-        job.Anchor = Globe?.UnitAt(_focusEast, _focusNorth).Basis;
+        job.Anchor = ZoneOrGlobeUnit(_focusEast, _focusNorth)?.Basis;
         job.Placed = 0;
         job.Worker = null;
         job.Uploading = false;
@@ -1431,7 +1419,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         job.MidBuildRadius = midRadius + 200.0;
         job.MidMinRadius = ForestLodModel.ComputeEffectiveMidMinRadius(in _lodRanges, _agl);
         job.Globe = Globe;
-        job.Anchor = Globe?.UnitAt(_focusEast, _focusNorth).Basis;
+        job.Anchor = ZoneOrGlobeUnit(_focusEast, _focusNorth)?.Basis;
         job.Placed = 0;
         job.Worker = null;
         job.Uploading = false;
@@ -1601,7 +1589,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                         }
 
                         if (!ForestTileCodec.PointInPolygon(tile, in polygon, localE, localN)
-                            || Airfield.IsInClearZone(east, north)
+                            || IsClearOfAirfield(east, north)
                             || _precincts?.Contains(east, north) == true)
                         {
                             continue;
@@ -1740,7 +1728,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                     double distanceSquared = DistanceSquared(east, north, job.East, job.North);
                     if (distanceSquared < midMinRadiusSq
                         || distanceSquared > midBuildRadiusSq
-                        || Airfield.IsInClearZone(east, north)
+                        || IsClearOfAirfield(east, north)
                         || _precincts?.Contains(east, north) == true)
                     {
                         continue;
@@ -1791,7 +1779,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
     private void StepMidUpload(MidJob job, long start) =>
         StepExpandedMidUpload(job, start);
 
-    private static Transform3D TreeTransform(
+    private Transform3D TreeTransform(
         GlobeRender? globe,
         GlobeGeodesy.Frame? anchor,
         double east,
@@ -1801,7 +1789,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
     {
         if (globe is null || anchor is not { } frame)
             return new Transform3D(basis, new Vector3((float)east, height, -(float)north));
-        var surface = globe.SurfaceAt(east, north);
+        var surface = ZoneOrGlobeSurface(globe, east, north);
         var localAxes = new Basis(
             SimBridge.ToGodot(frame.ToLocalVector(surface.East)),
             SimBridge.ToGodot(frame.ToLocalVector(surface.Up)),
@@ -1813,7 +1801,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
     {
         if (Globe is { } globe)
         {
-            globe.Place(layer.Nodes[buffer], east, north, exactMesh: true);
+            PlaceLayerOnGlobe(globe, layer, buffer, east, north);
             layer.Begin(buffer, Vector3.Zero);
         }
         else
@@ -1842,7 +1830,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         double midRadius = _agl < 450.0 ? Math.Min(6000.0, _midRadius) : _midRadius;
         RoadsideJob job = _roadsideJobPool;
         job.Globe = Globe;
-        job.Anchor = Globe?.UnitAt(_focusEast, _focusNorth).Basis;
+        job.Anchor = ZoneOrGlobeUnit(_focusEast, _focusNorth)?.Basis;
         job.East = _focusEast;
         job.North = _focusNorth;
         job.Agl = _agl;
@@ -1990,7 +1978,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 bool wantNear = distSq <= nearMaxSq;
                 bool wantMid = distSq >= midMinSq;
                 if ((!wantNear && !wantMid)
-                    || Airfield.IsInClearZone(c.East, c.North, 40.0)
+                    || IsClearOfAirfield(c.East, c.North, 40.0)
                     || _precincts?.Contains(c.East, c.North) == true
                     || job.Exclusions.IsBlocked(c.East, c.North)
                     || IsInResidentForest(job.TileMap, c.East, c.North))

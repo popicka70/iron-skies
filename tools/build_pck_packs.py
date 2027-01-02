@@ -722,15 +722,31 @@ def plan_packs(
                 or (p.parent.name == "rgb3600" and p.name.endswith(".jpg.bin"))
             ),
         )
+        pac_forest_entries: list[SourceEntry] = []
+        pac_zones_cfg = ROOT / "theatres" / "pacific-1942" / "forest_zones.json"
+        if pac_zones_cfg.is_file():
+            for z in json.loads(pac_zones_cfg.read_text(encoding="utf-8")).get("zones", []):
+                z_dir = terrain / z["id"] / "forests"
+                pac_forest_entries.extend(_scan_dir(
+                    game_root,
+                    z_dir,
+                    lambda p: (
+                        (
+                            p.parent.name == "forests"
+                            and (p.name in {"manifest.json", "LICENSE-DATA.txt"} or p.name.endswith(".png.bin"))
+                        )
+                        or (p.parent.name == "tiles" and p.name.endswith(".bin.gz"))
+                    ),
+                ))
         pac_visual_entries = sorted(
-            pac_rgb_entries + pac_det_entries,
+            pac_rgb_entries + pac_det_entries + pac_forest_entries,
             key=lambda e: e.rel_path,
         )
         packs.extend(_shard_entries(
             "world-pacific-visual",
             "pacific-visual",
             "visual",
-            "Pacific Theatre 1942 geodetic imagery & 30 m Sentinel-2 detail imagery (Singapore to Hawaii)",
+            "Pacific Theatre 1942 geodetic imagery, 30 m Sentinel-2 detail imagery & tropical forests (Singapore to Hawaii)",
             "none",
             pac_visual_entries,
             max_pack_bytes,

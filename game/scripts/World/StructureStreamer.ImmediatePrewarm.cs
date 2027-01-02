@@ -191,7 +191,7 @@ public sealed partial class StructureStreamer
     private void PrebuildImmediateSurfaces(Job job, bool block, double centreEast, double centreNorth)
     {
         GlobeRender? globe = Globe;
-        GlobeGeodesy.Unit? networkAnchor = globe?.UnitAt(centreEast, centreNorth);
+        GlobeGeodesy.Unit? networkAnchor = UnitOnGlobe(centreEast, centreNorth);
         var prebuilt = new Dictionary<List<Vector3>, ImmediateSurfaceData[]>(ReferenceEqualityComparer.Instance);
 
         if (block)
@@ -266,7 +266,8 @@ public sealed partial class StructureStreamer
                 {
                     int first = c * chunkSize;
                     int len = Math.Min(chunkSize, total - first);
-                    globe.ProjectMesh(
+                    ProjectOnGlobe(
+                        globe,
                         east,
                         north,
                         unit.Basis,
@@ -276,7 +277,8 @@ public sealed partial class StructureStreamer
             }
             else
             {
-                globe.ProjectMesh(
+                ProjectOnGlobe(
+                    globe,
                     east,
                     north,
                     unit.Basis,

@@ -29,7 +29,7 @@ public sealed class RegionalZoneTests
     public void BuiltInZonesActivateIndependentlyForLondonCentralAsiaAndGuadalcanal()
     {
         RegionalZoneRegistry registry = RegionalZoneRegistry.CreateDefault();
-        Assert.Equal(3, registry.Count);
+        Assert.Equal(12, registry.Count);
         Assert.True(registry.TryGetZone(RegionalZoneRegistry.EuropeZoneId, out RegionalZoneDescriptor? europe));
         Assert.True(registry.TryGetZone(RegionalZoneRegistry.SolomonsZoneId, out RegionalZoneDescriptor? solomons));
         Assert.True(registry.TryGetZone(RegionalZoneRegistry.PacificZoneId, out RegionalZoneDescriptor? pacific));
@@ -38,33 +38,52 @@ public sealed class RegionalZoneTests
         Assert.Equal("EPSG:4326", pacific!.Crs);
         Assert.Equal("pacific-geodetic-1942", pacific.PackSubdir);
         Assert.True(europe.SupportsStructures && europe.SupportsForests && europe.SupportsWaterways && europe.SupportsDetail30m);
-        Assert.True(!solomons.SupportsStructures && solomons.SupportsForests && !solomons.SupportsWaterways && !solomons.SupportsDetail30m);
+        Assert.True(solomons.SupportsStructures && solomons.SupportsForests && !solomons.SupportsWaterways && !solomons.SupportsDetail30m);
         Assert.True(!pacific.SupportsStructures && !pacific.SupportsForests && !pacific.SupportsWaterways && !pacific.SupportsDetail30m);
 
         bool[] active = new bool[registry.Count];
+        bool IsActive(string id)
+        {
+            for (int i = 0; i < registry.Count; i++)
+            {
+                if (registry.GetAt(i).Id == id) return active[i];
+            }
+            return false;
+        }
 
         // London activates only europe-1944.
         int count = registry.EvaluateActiveZones(51.5074, -0.1278, active);
         Assert.Equal(1, count);
-        Assert.True(active[0]);
-        Assert.False(active[1]);
-        Assert.False(active[2]);
+        Assert.True(IsActive(RegionalZoneRegistry.EuropeZoneId));
+        Assert.False(IsActive(RegionalZoneRegistry.SolomonsZoneId));
+        Assert.False(IsActive(RegionalZoneRegistry.PacificZoneId));
 
         // Central Asia (45 N, 85 E) activates zero zones.
         Array.Clear(active);
         count = registry.EvaluateActiveZones(45.0, 85.0, active);
         Assert.Equal(0, count);
-        Assert.False(active[0]);
-        Assert.False(active[1]);
-        Assert.False(active[2]);
 
         // Guadalcanal lies inside both solomons-1942 and pacific-1942.
         Array.Clear(active);
         count = registry.EvaluateActiveZones(-9.4280, 160.0548, active);
         Assert.Equal(2, count);
-        Assert.False(active[0]);
-        Assert.True(active[1]);
-        Assert.True(active[2]);
+        Assert.False(IsActive(RegionalZoneRegistry.EuropeZoneId));
+        Assert.True(IsActive(RegionalZoneRegistry.SolomonsZoneId));
+        Assert.True(IsActive(RegionalZoneRegistry.PacificZoneId));
+
+        // Singapore activates singapore-1942 and pacific-1942.
+        Array.Clear(active);
+        count = registry.EvaluateActiveZones(1.35, 103.82, active);
+        Assert.Equal(2, count);
+        Assert.True(IsActive("singapore-1942"));
+        Assert.True(IsActive(RegionalZoneRegistry.PacificZoneId));
+
+        // Midway (near Antimeridian) activates midway-1942 and pacific-1942.
+        Array.Clear(active);
+        count = registry.EvaluateActiveZones(28.21, -177.38, active);
+        Assert.Equal(2, count);
+        Assert.True(IsActive("midway-1942"));
+        Assert.True(IsActive(RegionalZoneRegistry.PacificZoneId));
     }
 
     [Fact]
@@ -176,7 +195,7 @@ public sealed class RegionalZoneTests
         Assert.Equal(3, count);
         Assert.True(active[0]);
         Assert.True(active[1]);
-        Assert.True(active[2]);
+        Assert.True(active[registry.Count - 1]);
 
         // Dropping Guadalcanal deactivates solomons-1942 and pacific-1942 while keeping europe-1944 active.
         ObserverGeoPoint[] onlyLondon = [new(51.5074, -0.1278)];
@@ -184,7 +203,7 @@ public sealed class RegionalZoneTests
         Assert.Equal(1, count);
         Assert.True(active[0]);
         Assert.False(active[1]);
-        Assert.False(active[2]);
+        Assert.False(active[registry.Count - 1]);
     }
 
     [Fact]
@@ -345,7 +364,7 @@ public sealed class RegionalZoneTests
             Assert.Equal(0.0, RegionalZoneRegistry.DistanceToZoneKm(pacific!, pt.Lat, pt.Lon));
             int count = registry.EvaluateActiveZones(pt.Lat, pt.Lon, active);
             Assert.True(count >= 1, $"{pt.Label} failed to activate PacificZone");
-            Assert.True(active[2], $"{pt.Label} did not activate pacific-1942");
+            Assert.True(active[registry.Count - 1], $"{pt.Label} did not activate pacific-1942");
             Assert.False(active[0], $"{pt.Label} unexpectedly activated europe-1944");
         }
 

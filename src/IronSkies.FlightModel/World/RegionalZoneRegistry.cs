@@ -76,10 +76,154 @@ public sealed class RegionalZoneRegistry
         ActivationRadiusKm: DefaultActivationRadiusKm,
         DeactivationRadiusKm: DefaultDeactivationRadiusKm,
         PackSubdir: "solomons-geodetic-1942",
-        SupportsStructures: false,
+        SupportsStructures: true,
         SupportsForests: true,
         SupportsWaterways: false,
         SupportsDetail30m: false);
+
+    public static readonly RegionalZoneDescriptor SingaporeZone = new(
+        Id: "singapore-1942",
+        DisplayName: "Singapore & Johor 1942",
+        Crs: "EPSG:32648",
+        OriginEasting: 368722.413,
+        OriginNorthing: 149247.692,
+        MinLatDeg: 0.9,
+        MaxLatDeg: 1.8,
+        MinLonDeg: 103.4,
+        MaxLonDeg: 104.6,
+        ActivationRadiusKm: 180.0,
+        DeactivationRadiusKm: 220.0,
+        PackSubdir: "pacific-geodetic-1942",
+        SupportsStructures: true,
+        SupportsForests: true);
+
+    public static readonly RegionalZoneDescriptor ManilaZone = new(
+        Id: "manila-1942",
+        DisplayName: "Manila Bay & Clark 1942",
+        Crs: "EPSG:32651",
+        OriginEasting: 263105.982,
+        OriginNorthing: 1626299.610,
+        MinLatDeg: 13.9,
+        MaxLatDeg: 15.6,
+        MinLonDeg: 119.9,
+        MaxLonDeg: 121.6,
+        ActivationRadiusKm: 180.0,
+        DeactivationRadiusKm: 220.0,
+        PackSubdir: "pacific-geodetic-1942",
+        SupportsStructures: true,
+        SupportsForests: true);
+
+    public static readonly RegionalZoneDescriptor LeyteZone = new(
+        Id: "leyte-1942",
+        DisplayName: "Leyte Gulf 1942",
+        Crs: "EPSG:32651",
+        OriginEasting: 718529.113,
+        OriginNorthing: 1216707.409,
+        MinLatDeg: 10.4,
+        MaxLatDeg: 11.6,
+        MinLonDeg: 124.4,
+        MaxLonDeg: 125.6,
+        ActivationRadiusKm: 180.0,
+        DeactivationRadiusKm: 220.0,
+        PackSubdir: "pacific-geodetic-1942",
+        SupportsStructures: true,
+        SupportsForests: true);
+
+    public static readonly RegionalZoneDescriptor RabaulZone = new(
+        Id: "rabaul-1942",
+        DisplayName: "Rabaul & New Britain 1942",
+        Crs: "EPSG:32756",
+        OriginEasting: 400121.995,
+        OriginNorthing: 9530180.525,
+        MinLatDeg: -4.7,
+        MaxLatDeg: -3.8,
+        MinLonDeg: 151.4,
+        MaxLonDeg: 152.6,
+        ActivationRadiusKm: 180.0,
+        DeactivationRadiusKm: 220.0,
+        PackSubdir: "pacific-geodetic-1942",
+        SupportsStructures: true,
+        SupportsForests: true);
+
+    public static readonly RegionalZoneDescriptor PortMoresbyZone = new(
+        Id: "port-moresby-1942",
+        DisplayName: "Port Moresby 1942",
+        Crs: "EPSG:32755",
+        OriginEasting: 521954.999,
+        OriginNorthing: 8955390.169,
+        MinLatDeg: -10.0,
+        MaxLatDeg: -8.9,
+        MinLonDeg: 146.8,
+        MaxLonDeg: 147.8,
+        ActivationRadiusKm: 180.0,
+        DeactivationRadiusKm: 220.0,
+        PackSubdir: "pacific-geodetic-1942",
+        SupportsStructures: true,
+        SupportsForests: true);
+
+    public static readonly RegionalZoneDescriptor GuamMarianasZone = new(
+        Id: "guam-marianas-1942",
+        DisplayName: "Guam & Marianas 1942",
+        Crs: "EPSG:32655",
+        OriginEasting: 305843.180,
+        OriginNorthing: 1581658.710,
+        MinLatDeg: 13.1,
+        MaxLatDeg: 15.5,
+        MinLonDeg: 144.4,
+        MaxLonDeg: 146.0,
+        ActivationRadiusKm: 180.0,
+        DeactivationRadiusKm: 220.0,
+        PackSubdir: "pacific-geodetic-1942",
+        SupportsStructures: true,
+        SupportsForests: true);
+
+    public static readonly RegionalZoneDescriptor IwoJimaZone = new(
+        Id: "iwo-jima-1942",
+        DisplayName: "Iwo Jima 1942",
+        Crs: "EPSG:32654",
+        OriginEasting: 532348.478,
+        OriginNorthing: 2740625.682,
+        MinLatDeg: 24.5,
+        MaxLatDeg: 25.0,
+        MinLonDeg: 141.0,
+        MaxLonDeg: 141.6,
+        ActivationRadiusKm: 180.0,
+        DeactivationRadiusKm: 220.0,
+        PackSubdir: "pacific-geodetic-1942",
+        SupportsStructures: true,
+        SupportsForests: true);
+
+    public static readonly RegionalZoneDescriptor MidwayZone = new(
+        Id: "midway-1942",
+        DisplayName: "Midway Atoll 1942",
+        Crs: "EPSG:32601",
+        OriginEasting: 462709.972,
+        OriginNorthing: 3120523.957,
+        MinLatDeg: 28.0,
+        MaxLatDeg: 28.5,
+        MinLonDeg: -177.6,
+        MaxLonDeg: -177.1,
+        ActivationRadiusKm: 180.0,
+        DeactivationRadiusKm: 220.0,
+        PackSubdir: "pacific-geodetic-1942",
+        SupportsStructures: true,
+        SupportsForests: true);
+
+    public static readonly RegionalZoneDescriptor PearlHarborZone = new(
+        Id: "pearl-harbor-1942",
+        DisplayName: "Pearl Harbor & Oahu 1942",
+        Crs: "EPSG:32604",
+        OriginEasting: 605690.520,
+        OriginNorthing: 2372295.749,
+        MinLatDeg: 21.1,
+        MaxLatDeg: 21.9,
+        MinLonDeg: -158.5,
+        MaxLonDeg: -157.5,
+        ActivationRadiusKm: 180.0,
+        DeactivationRadiusKm: 220.0,
+        PackSubdir: "pacific-geodetic-1942",
+        SupportsStructures: true,
+        SupportsForests: true);
 
     public static readonly RegionalZoneDescriptor PacificZone = new(
         Id: PacificZoneId,
@@ -112,6 +256,15 @@ public sealed class RegionalZoneRegistry
         var registry = new RegionalZoneRegistry();
         registry.Register(EuropeZone);
         registry.Register(SolomonsZone);
+        registry.Register(SingaporeZone);
+        registry.Register(ManilaZone);
+        registry.Register(LeyteZone);
+        registry.Register(RabaulZone);
+        registry.Register(PortMoresbyZone);
+        registry.Register(GuamMarianasZone);
+        registry.Register(IwoJimaZone);
+        registry.Register(MidwayZone);
+        registry.Register(PearlHarborZone);
         registry.Register(PacificZone);
         return registry;
     }
