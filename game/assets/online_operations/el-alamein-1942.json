@@ -375,6 +375,19 @@
           ],
           "maxStock": 6,
           "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "sm79",
+          "allowedLoadouts": [
+            "",
+            "1xit-f200-torp",
+            "2xit-f200-torp",
+            "2xit-500m",
+            "5xit-250m",
+            "12xit-100m"
+          ],
+          "maxStock": 6,
+          "replenishSeconds": 600
         }
       ]
     },
@@ -429,6 +442,19 @@
           ],
           "maxStock": 6,
           "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "sm79",
+          "allowedLoadouts": [
+            "",
+            "1xit-f200-torp",
+            "2xit-f200-torp",
+            "2xit-500m",
+            "5xit-250m",
+            "12xit-100m"
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
         },
         {
           "aircraftId": "ju52-3m",
@@ -488,6 +514,19 @@
           ],
           "maxStock": 6,
           "replenishSeconds": 600
+        },
+        {
+          "aircraftId": "sm79",
+          "allowedLoadouts": [
+            "",
+            "1xit-f200-torp",
+            "2xit-f200-torp",
+            "2xit-500m",
+            "5xit-250m",
+            "12xit-100m"
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
         },
         {
           "aircraftId": "ju52-3m",

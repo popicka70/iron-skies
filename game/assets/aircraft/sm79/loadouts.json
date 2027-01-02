@@ -1,0 +1,141 @@
+{
+  "loadouts": [
+    {
+      "name": "1xit-f200-torp",
+      "releaseMode": "single",
+      "source": "Regia Aeronautica SM.79-II Aerosiluranti standard Mediterranean anti-shipping fit: 1x Whitehead-Fiume Siluro F200 (450 mm, 5.46 m, 900 kg, 200 kg Tritolital warhead) on port semi-recessed ventral torpedo crutch (preferred single-torpedo fit for speed, climb, and evasion). Body-frame station measured against sm79_lod0.glb.",
+      "stations": [
+        {
+          "store": "it-f200-torp",
+          "count": 1,
+          "position": [0.10, -0.34, 0.92],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "2xit-f200-torp",
+      "releaseMode": "single",
+      "source": "Regia Aeronautica SM.79-II Aerosiluranti heavy twin-torpedo fit: 2x Whitehead-Fiume Siluro F200 (450 mm, 900 kg each, 1,800 kg total) on twin port/starboard semi-recessed ventral fuselage crutches, released singly. Body-frame stations measured against sm79_lod0.glb.",
+      "stations": [
+        {
+          "store": "it-f200-torp",
+          "count": 1,
+          "position": [0.10, -0.34, 0.92],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "it-f200-torp",
+          "count": 1,
+          "position": [0.10, 0.34, 0.92],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "2xit-500m",
+      "releaseMode": "pairs",
+      "source": "Regia Aeronautica SM.79 medium bomber heavy demolition fit: 2x 500 kg GP bombs suspended internally in vertical fuselage bomb-bay cells (1,000 kg total). SIAI SM.79 Catalogo Nomenclatore.",
+      "stations": [
+        {
+          "store": "it-500m",
+          "count": 1,
+          "position": [-1.45, -0.26, 0.25],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "it-500m",
+          "count": 1,
+          "position": [-1.45, 0.26, 0.25],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        }
+      ]
+    },
+    {
+      "name": "5xit-250m",
+      "releaseMode": "salvo",
+      "source": "Regia Aeronautica SM.79 standard high-level bomber fit: 5x 250 kg GP bombs in internal vertical fuselage cells (1,250 kg max internal payload). SIAI SM.79 Catalogo Nomenclatore.",
+      "stations": [
+        {
+          "store": "it-250m",
+          "count": 1,
+          "position": [-0.95, -0.26, 0.22],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "it-250m",
+          "count": 1,
+          "position": [-0.95, 0.26, 0.22],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "it-250m",
+          "count": 1,
+          "position": [-1.65, -0.26, 0.22],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "it-250m",
+          "count": 1,
+          "position": [-1.65, 0.26, 0.22],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "it-250m",
+          "count": 1,
+          "position": [-2.35, 0.0, 0.22],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        }
+      ]
+    },
+    {
+      "name": "12xit-100m",
+      "releaseMode": "salvo",
+      "source": "Regia Aeronautica SM.79 area/airfield strike fit: 12x 100 kg GP bombs in internal vertical fuselage cells (1,200 kg total). SIAI SM.79 Catalogo Nomenclatore.",
+      "stations": [
+        { "store": "it-100m", "count": 1, "position": [-0.75, -0.30, 0.22], "internal": true, "rackStyle": "esac-250-ix", "bayGroup": "vertical-cell", "orientation": "vertical-nose-up" },
+        { "store": "it-100m", "count": 1, "position": [-0.75,  0.00, 0.22], "internal": true, "rackStyle": "esac-250-ix", "bayGroup": "vertical-cell", "orientation": "vertical-nose-up" },
+        { "store": "it-100m", "count": 1, "position": [-0.75,  0.30, 0.22], "internal": true, "rackStyle": "esac-250-ix", "bayGroup": "vertical-cell", "orientation": "vertical-nose-up" },
+        { "store": "it-100m", "count": 1, "position": [-1.35, -0.30, 0.22], "internal": true, "rackStyle": "esac-250-ix", "bayGroup": "vertical-cell", "orientation": "vertical-nose-up" },
+        { "store": "it-100m", "count": 1, "position": [-1.35,  0.00, 0.22], "internal": true, "rackStyle": "esac-250-ix", "bayGroup": "vertical-cell", "orientation": "vertical-nose-up" },
+        { "store": "it-100m", "count": 1, "position": [-1.35,  0.30, 0.22], "internal": true, "rackStyle": "esac-250-ix", "bayGroup": "vertical-cell", "orientation": "vertical-nose-up" },
+        { "store": "it-100m", "count": 1, "position": [-1.95, -0.30, 0.22], "internal": true, "rackStyle": "esac-250-ix", "bayGroup": "vertical-cell", "orientation": "vertical-nose-up" },
+        { "store": "it-100m", "count": 1, "position": [-1.95,  0.00, 0.22], "internal": true, "rackStyle": "esac-250-ix", "bayGroup": "vertical-cell", "orientation": "vertical-nose-up" },
+        { "store": "it-100m", "count": 1, "position": [-1.95,  0.30, 0.22], "internal": true, "rackStyle": "esac-250-ix", "bayGroup": "vertical-cell", "orientation": "vertical-nose-up" },
+        { "store": "it-100m", "count": 1, "position": [-2.55, -0.30, 0.22], "internal": true, "rackStyle": "esac-250-ix", "bayGroup": "vertical-cell", "orientation": "vertical-nose-up" },
+        { "store": "it-100m", "count": 1, "position": [-2.55,  0.00, 0.22], "internal": true, "rackStyle": "esac-250-ix", "bayGroup": "vertical-cell", "orientation": "vertical-nose-up" },
+        { "store": "it-100m", "count": 1, "position": [-2.55,  0.30, 0.22], "internal": true, "rackStyle": "esac-250-ix", "bayGroup": "vertical-cell", "orientation": "vertical-nose-up" }
+      ]
+    }
+  ]
+}

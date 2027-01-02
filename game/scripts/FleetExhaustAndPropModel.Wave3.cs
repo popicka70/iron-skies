@@ -89,6 +89,9 @@ public static partial class FleetExhaustAndPropModel
             case "mc202":
                 profile = new(true, 1, 3, 1.525f, 0.125f, 0.0f, 0.645f, 2500.0f, LuftwaffeRlm70BladeColor, SpitfireTipColor, 0.45f, false);
                 return true;
+            case "sm79":
+                profile = new(true, 3, 3, 1.600f, 0.155f, 0.0f, 0.655f, 2300.0f, LuftwaffeRlm70BladeColor, SpitfireTipColor, 0.48f, false);
+                return true;
             case "he177":
                 profile = new(true, 2, 4, 2.250f, 0.175f, 0.0f, 0.417f, 2800.0f, LuftwaffeRlm70BladeColor, LuftwaffeWornTipColor, 0.20f, false);
                 return true;
@@ -211,6 +214,10 @@ public static partial class FleetExhaustAndPropModel
             case "mc202":
                 profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 480.0f, 2500.0f,
                     InlineAmberCore, InlineAmberTip, 1.05f, 1.02f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.5f);
+                return true;
+            case "sm79":
+                profile = new(true, ExhaustTopology.RadialCollectorRing, 3, 180.0f, 450.0f, 2300.0f,
+                    RadialFlameCore, RadialFlameTip, 0.88f, 1.06f, false, 0.94f, PistonSmokeDark, PistonSmokeLight, 3.6f);
                 return true;
             case "he177":
                 profile = new(true, ExhaustTopology.InlineEjectorBanks, 2, 180.0f, 500.0f, 2800.0f,
@@ -339,6 +346,13 @@ public static partial class FleetExhaustAndPropModel
             case "mc202":
                 hubs[0] = new(0.0f, 0.0f, -3.0589f);
                 count = 1;
+                return true;
+            case "sm79":
+                // Tri-motor order matches ADR-0012 / ju52-3m: centre, left, right.
+                hubs[0] = new(0.0f, 0.0f, -4.843f);
+                hubs[1] = new(-2.651f, -0.560f, -3.113f);
+                hubs[2] = new(2.651f, -0.560f, -3.113f);
+                count = 3;
                 return true;
             case "he177":
                 hubs[0] = new(-3.620f, 0.0f, -3.550f);
@@ -606,6 +620,15 @@ public static partial class FleetExhaustAndPropModel
                     lengthM: 0.54f, startHalfW: 0.030f, endHalfW: 0.084f, smokeScale: 0.98f,
                     ref emitterCounter, dst, count);
                 return true;
+            case "sm79":
+                // 3x Alfa Romeo 126 RC.34 9-cylinder radials with front NACA collector ring & lower-flank tailpipes.
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 2,
+                    xFront: 0.460f, xAft: 0.480f, yFront: -0.520f, yAft: -0.580f,
+                    zFront: 1.15f, zAft: 1.55f,
+                    outwardDirX: 0.16f, dirY: -0.06f,
+                    lengthM: 0.58f, startHalfW: 0.044f, endHalfW: 0.112f, smokeScale: 0.98f,
+                    ref emitterCounter, dst, count);
+                return true;
             case "he177":
                 // Coupled 24-cylinder DB 610 twin-bank shrouded ejector rows on both nacelle flanks.
                 count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
@@ -732,6 +755,10 @@ public static partial class FleetExhaustAndPropModel
                 // Asymmetric Castoldi wingtips: port -5.389 m (+20 cm), starboard +5.189 m.
                 anchors = new(new(-5.389f, -0.116f, -0.414f), new(5.189f, -0.123f, -0.407f), new(0.0f, 0.751f, 4.962f),
                     new(-2.350f, -0.340f, -1.160f), 0.030f, 0.50f, -11.0f, 170.0f, 32.0f);
+                return true;
+            case "sm79":
+                anchors = new(new(-10.580f, -0.060f, -0.580f), new(10.580f, -0.060f, -0.580f), new(0.0f, 0.560f, 11.060f),
+                    new(-4.200f, -0.250f, -1.550f), 0.042f, 0.68f, -10.5f, 195.0f, 34.0f);
                 return true;
             case "he177":
                 anchors = new(new(-15.680f, 0.650f, 0.080f), new(15.680f, 0.650f, 0.080f), new(0.0f, 0.610f, 14.040f),

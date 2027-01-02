@@ -38,6 +38,7 @@ FREE_AIMS = {
     "lancaster-b1": {"nose": 823, "mid_upper": 1239, "tail": 793},
     "pe2": {"dorsal": 505, "ventral": 154, "beam_left": 255, "beam_right": 256},
     "po2": {"rear": 521},
+    "sm79": {"dorsal": 287, "ventral": 167, "waist_l": 242, "waist_r": 242},
     "tu2": {"dorsal_fwd": 410, "dorsal_aft": 329, "ventral": 157},
     "wellington-bx": {"nose": 840, "tail": 754},
 }

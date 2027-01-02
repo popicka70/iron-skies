@@ -417,7 +417,7 @@ public static class SpitfireCockpitMotionModel
         // Luftwaffe / Imperial German Air Service (18) + IJN (1)
         "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "bf110-g4",
         "hs129", "ju87d", "ju88-a4", "he111-h16", "he177", "ju52-3m", "me262-a1a", "ar234-b2", "ho229-v3", "me163-b1a",
-        "fokker-dr1", "albatros-dva", "a6m2", "d3a1", "mc202",
+        "fokker-dr1", "albatros-dva", "a6m2", "d3a1", "mc202", "sm79",
         // VVS (11 — il2m3 listed above)
         "la5fn", "la7", "yak1", "yak9", "yak3", "i16", "pe2", "po2", "tu2", "il4",
     ];
@@ -561,7 +561,7 @@ public static class SpitfireCockpitMotionModel
                 => CockpitLightingNation.UsaAf,
             "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
                 or "hs129" or "ju87d" or "ju88-a4" or "he111-h16" or "he177" or "ju52-3m" or "me262-a1a" or "ar234-b2" or "ho229-v3" or "me163-b1a"
-                or "fokker-dr1" or "albatros-dva" or "a6m2" or "d3a1" or "mc202"
+                or "fokker-dr1" or "albatros-dva" or "a6m2" or "d3a1" or "mc202" or "sm79"
                 => CockpitLightingNation.Luftwaffe,
             "la5fn" or "la7" or "yak1" or "yak9" or "yak3" or "i16" or "il2m3" or "pe2" or "po2" or "tu2" or "il4"
                 => CockpitLightingNation.Vvs,
@@ -675,6 +675,7 @@ public static class SpitfireCockpitMotionModel
             "a6m2" => (0.000f, 0.790f, 0.320f),
             "d3a1" => (0.000f, 0.765f, 0.340f),
             "mc202" => (0.000f, 0.855f, 0.840f),
+            "sm79" => (-0.200f, 1.075f, -1.040f),
             "he177" => (-0.280f, 0.220f, -6.980f),
             _ => (0.0f, 0.720f, 0.05f),
         };
@@ -851,6 +852,7 @@ public static class SpitfireCockpitMotionModel
             case "he177":
             case "c47":
             case "ju52-3m":
+            case "sm79":
             {
                 float deckX = ex * 0.35f;
                 return new CockpitLightPlacement(
