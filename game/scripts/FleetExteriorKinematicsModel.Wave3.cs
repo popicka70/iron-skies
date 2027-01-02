@@ -405,6 +405,24 @@ public static partial class FleetExteriorKinematicsModel
         flapLeft: H(0.9905f, -0.0909f, 0.1032f),
         flapMaxDeg: 60.0f);
 
+    // Aichi D3A1 Model 11 ("Val", Mitsubishi Kinsei 44 carrier dive bomber; plane-bisected zero-pivot
+    // elliptical-wing ailerons, split landing flaps 55 deg, elevators, vertical rudder, sliding pilot
+    // canopy hood, fixed spatted 750x210 mm main wheels and fixed 180 mm tailwheel).
+    private static readonly KinematicsProfile ProfileD3a1 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 15.0f,
+        elevatorUpDeg: 26.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.56f,
+        aileronLeft: H(0.9840f, -0.1102f, 0.1399f),
+        elevatorLeft: H(0.9990f, 0.0002f, -0.0440f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.375f),
+        thirdWheel: W(0.090f),
+        flapLeft: H(0.9966f, -0.0786f, 0.0233f),
+        flapMaxDeg: 55.0f);
+
     // Heinkel He 177 A-5 Greif (twin coupled 24-cyl DB 610 heavy bomber; plane-bisected zero-pivot
     // ailerons, Fowler flaps 45 deg, elevators, large single rudder, fixed glazed stepless nose,
     // twin-strut 4-wheel main undercarriage with 1300x440 mm tyres and 700x210 mm tailwheel).

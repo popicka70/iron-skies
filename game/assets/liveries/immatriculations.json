@@ -907,6 +907,58 @@
       ]
     },
     {
+      "id": "ijn-aii-205",
+      "displayName": "IJN AII-205 — Carrier Kaga Dive-Bomber (1st CarDiv)",
+      "era": "1941-42 IJN",
+      "leadingText": "",
+      "trailingText": "",
+      "finSerial": "AII-205",
+      "textColorHex": "#1B1C1E",
+      "outlineColorHex": "#D4D2C8",
+      "outlineWidthPx": 0,
+      "fuselageBandStyle": "solid",
+      "fuselageBandHex": "#264688",
+      "noseAccentStyle": "none",
+      "spinnerStyle": "solid",
+      "spinnerHex": "#B8BEC4",
+      "compatibleMarkings": [
+        "ijn-1941",
+        "ijn-1943"
+      ],
+      "compatibleRoles": [
+        "bomber"
+      ],
+      "compatibleAircraft": [
+        "d3a1"
+      ]
+    },
+    {
+      "id": "ijn-ei-201",
+      "displayName": "IJN EI-201 — Carrier Shokaku Dive-Bomber (5th CarDiv)",
+      "era": "1941-42 IJN",
+      "leadingText": "",
+      "trailingText": "",
+      "finSerial": "EI-201",
+      "textColorHex": "#1B1C1E",
+      "outlineColorHex": "#D4D2C8",
+      "outlineWidthPx": 0,
+      "fuselageBandStyle": "solid",
+      "fuselageBandHex": "#D6D4CA",
+      "noseAccentStyle": "none",
+      "spinnerStyle": "solid",
+      "spinnerHex": "#B8BEC4",
+      "compatibleMarkings": [
+        "ijn-1941",
+        "ijn-1943"
+      ],
+      "compatibleRoles": [
+        "bomber"
+      ],
+      "compatibleAircraft": [
+        "d3a1"
+      ]
+    },
+    {
       "id": "ijn-k-310",
       "displayName": "IJN K-310 — Kanoya / Takao Kokutai",
       "era": "1941-43 IJN",

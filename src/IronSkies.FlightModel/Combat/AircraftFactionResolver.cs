@@ -158,7 +158,8 @@ public static class AircraftFactionResolver
             return AircraftNationality.SovietUnion;
         }
 
-        if (id.Equals("a6m2", StringComparison.OrdinalIgnoreCase))
+        if (id.Equals("a6m2", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("d3a1", StringComparison.OrdinalIgnoreCase))
         {
             return AircraftNationality.Japan;
         }

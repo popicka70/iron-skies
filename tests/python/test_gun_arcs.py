@@ -26,6 +26,7 @@ FREE_AIMS = {
     "b25j": {"top": 1238, "tail": 372, "waist_l": 110, "waist_r": 126, "nose": 216},
     "b26b": {"top": 1220, "tail": 353, "waist_l": 241, "waist_r": 242, "nose": 216},
     "bf110-g4": {"rear": 489},
+    "d3a1": {"rear": 388},
     "halifax-b3": {"nose": 176, "dorsal": 1235, "tail": 793},
     "he111-h16": {"nose": 86, "dorsal": 414, "ventral": 257, "waist_l": 145, "waist_r": 145},
     "he177": {"nose": 105, "ventral_fwd": 54, "ventral_aft": 220, "dorsal_fwd": 1100, "dorsal_aft": 1110, "tail": 274},
