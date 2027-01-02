@@ -1,29 +1,13 @@
 #!/usr/bin/env python3
 """Build Mitsubishi G4M1 Model 11 ("Betty") hero 3D twin-pilot cockpit (Spec 0196 / Spec 0016).
 
-Side-by-side IJN twin-engine bomber greenhouse flight deck conforming directly to
-`g4m1_lod0.glb` exterior BVHs (`Canopy`, `FuselageCenter`, `FuselageFront`):
-- Raised upper flight deck (`FLOOR_Z = +0.460 m`) inside the deep circular "cigar"
-  fuselage with IJN Interior Green stressed-skin framing, ribbed floor, forward nose-tunnel
-  step bulkhead, and aft cabin pass-through bulkhead.
-- Panoramic multi-framed side-by-side greenhouse (`ArmourPane` windscreen + `HoodPane`
-  overhead & side glazing) inset 4 mm inside exterior `Canopy` BVH with conforming IJN
-  Interior Green structural bows, sill rails, and riveted shoulder bars.
-- Left pilot seat aligned to hero eye datum `(-0.360, +2.720, +1.360)` Blender
-  (`[-0.360, +1.360, -2.720]` Godot) with unobstructed over-the-nose sightline, dual IJN
-  U-yoke control columns (`ControlColumn` animated), cast rudder pedals, and unarmoured
-  lightweight tubular bomber seats (authentic G4M1 Model 11).
-- 2048x2048 7x7 Imperial Japanese Navy twin-engine dial & placard atlas calibrated 1:1
-  to `FighterCockpit.cs` `Fit.IjnTwin`: knots ASI (0-350 kt), metric altimeter (100 m / km),
-  +-15 m/s variometer, artificial horizon + live SlipBall, Type 1 gyro heading (`DirectionCard`),
-  dual MK4A Kasei 11 tachometers (0-3000 RPM), mmHg boost (-400..+400 mmHg), CHT (0-300 C),
-  oil temp (0-120 C), 4,900 L integral wing-tank fuel gauge, hydraulic pressure, gear lamps,
-  and 3-axis trim dials.
-- Central twin-Kasei-11 pedestal carrying `ThrottleLever`, `PropLever`, `MixtureLever`,
-  `GearLever`, `FlapLever`, knurled `ElevatorTrimWheel` & `RudderTrimWheel`, and bomb-bay /
-  Type 91 aerial torpedo selector switchboard.
-
-100% original procedural geometry & PBR maps (Protected ADR-0015, `LICENSE-ASSETS.md`).
+Side-by-side IJN twin-engine bomber greenhouse flight deck conforming to `g4m1_lod0.glb`
+exterior BVHs (`Canopy`, `FuselageCenter`, `FuselageFront`): raised upper flight deck
+(`FLOOR_Z = +0.460 m`), watertight sill coaming & curved horseshoe anti-glare cowl,
+panoramic `ArmourPane`/`HoodPane` glazing (`inset = 4 mm`), left pilot eye
+`(-0.360, +2.720, +1.360)`, dual IJN U-yokes (`ControlColumn`), twin MK4A Kasei 11
+pedestal (`ThrottleLever`/`PropLever`/`MixtureLever`/`GearLever`/`FlapLever`/trim wheels),
+and 2048x2048 `Fit.IjnTwin` dial/placard atlas (`g4m1_cockpit_atlas.py`). Protected ADR-0015.
 """
 
 from __future__ import annotations
@@ -43,36 +27,28 @@ if not _GEN_MAPS_MODE:
     from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from g4m1_cockpit_atlas import (  # noqa: E402
+    ATLAS_CELL,
+    ATLAS_COLS,
+    ATLAS_SIZE,
+    ATLAS_SLOTS,
+    G4M1_PLACARDS,
+    generate_g4m1_atlas,
+)
 if not _GEN_MAPS_MODE:
     from aircraft_common import (  # noqa: E402
-        box,
-        cylinder,
-        cylinder_between,
-        export_glb,
-        image_material,
-        join_cockpit_meshes,
-        material,
-        mesh_object,
-        new_collection,
-        reset_scene,
-        tube_from_points,
+        box, cylinder, cylinder_between, export_glb, image_material,
+        join_cockpit_meshes, material, mesh_object, new_collection,
+        reset_scene, tube_from_points,
     )
     from build_bf109_cockpit import knurled_handwheel  # noqa: E402
     from build_me262_cockpit import rivet_polyline  # noqa: E402
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
     from cockpit_card_audit import (  # noqa: E402
-        CardRegistry,
-        audit_cards,
-        create_card,
-        pilot_eye_blender,
-        placard_uv_corners,
-        set_card_uvs,
-        unregistered_atlas_objects,
+        CardRegistry, audit_cards, create_card, pilot_eye_blender,
+        placard_uv_corners, set_card_uvs, unregistered_atlas_objects,
     )
-    from cockpit_primitives import (  # noqa: E402
-        build_recessed_bezel,
-        gated_quadrant_deck,
-    )
+    from cockpit_primitives import build_recessed_bezel, gated_quadrant_deck  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -85,202 +61,8 @@ PILOT_EYE = (-0.360, 2.720, 1.360)
 FLOOR_Z = 0.460
 PANEL_Y = 3.440
 FWD_BULKHEAD_Y = 3.980
-AFT_BULKHEAD_Y = 1.420
-
-ATLAS_SIZE = 2048
-ATLAS_CELL = 292
-ATLAS_COLS = 7
+AFT_BULKHEAD_Y = 1.445
 CARD_AUDIT_ID = "g4m1"
-ART_PX = 512
-
-# Synced 1:1 with FighterCockpit.cs Fit.IjnTwin!
-G4M1_CLIMB_MARKS = (15, 10, 5, 2.5, 0, 2.5, 5, 10, 15)
-G4M1_CLIMB_ANGLES = (-139, -107, -71, -43, 0, 43, 71, 107, 139)
-
-G4M1_DIALS: dict[str, tuple] = {
-    "Airspeed": (
-        "SPEED", "KNOTS",
-        (0, 50, 100, 150, 200, 250, 300, 350),
-        (-144, -102.9, -61.7, -20.6, 20.6, 61.7, 102.9, 144),
-        5,
-    ),
-    "Horizon": ("", "", (), (), 1),
-    "Climb": ("CLIMB", "m/s", G4M1_CLIMB_MARKS, G4M1_CLIMB_ANGLES, 2),
-    "Altitude": ("ALTITUDE", "100 m", tuple(range(10)), tuple(range(0, 360, 36)), 5),
-    "AltitudeThousands": ("", "km", tuple(range(10)), tuple(range(0, 360, 36)), 2),
-    "Direction": ("GYRO", "HDG", (), (), 1),
-    "Compass": ("", "", ("N", 3, 6, "E", 12, 15, "S", 21, 24, "W", 30, 33), tuple(range(0, 360, 30)), 3),
-    "TurnBank": ("TURN", "TYPE 1", ("L", "", "0", "", "R"), (-52, -26, 0, 26, 52), 2),
-    "Clock": ("TYPE 100", "CLOCK", tuple(range(1, 13)), tuple(range(30, 361, 30)), 5),
-    # Twin MK4A Kasei 11 radials (0..3000 RPM, -400..+400 mmHg, 0..300 C CHT, 0..120 C oil)
-    "RpmLeft": ("TACH L", "RPM x100", (0, 5, 10, 15, 20, 25, 30), (-135, -90, -45, 0, 45, 90, 135), 5),
-    "RpmRight": ("TACH R", "RPM x100", (0, 5, 10, 15, 20, 25, 30), (-135, -90, -45, 0, 45, 90, 135), 5),
-    "BoostLeft": ("BOOST L", "mmHg x10", (-40, -20, 0, "+10", "+20", "+30", "+40"), (-135.0, -67.5, 0.0, 33.75, 67.5, 101.25, 135.0), 2),
-    "BoostRight": ("BOOST R", "mmHg x10", (-40, -20, 0, "+10", "+20", "+30", "+40"), (-135.0, -67.5, 0.0, 33.75, 67.5, 101.25, 135.0), 2),
-    "CoolantLeft": ("CHT L", "deg C", (0, 50, 100, 150, 200, 250, 300), (-135, -90, -45, 0, 45, 90, 135), 5),
-    "CoolantRight": ("CHT R", "deg C", (0, 50, 100, 150, 200, 250, 300), (-135, -90, -45, 0, 45, 90, 135), 5),
-    "OilTempLeft": ("OIL L", "deg C", (0, 20, 40, 60, 80, 100, 120), (-135, -90, -45, 0, 45, 90, 135), 2),
-    "OilTempRight": ("OIL R", "deg C", (0, 20, 40, 60, 80, 100, 120), (-135, -90, -45, 0, 45, 90, 135), 2),
-    "Fuel": ("WING FUEL", "L x1000", (0, 1, 2, 3, 4, 4.9), (-135, -80, -25, 30, 85, 135), 4),
-    "HydroPressure": ("HYD", "kg/cm2", (0, 20, 40, 60, 80), (-135, -67.5, 0, 67.5, 135), 2),
-    "Oat": ("OAT", "deg C", (-40, -20, 0, 20, 40), (-135, -67.5, 0, 67.5, 135), 4),
-    "VoltsAmps": ("24V BUS", "VOLTS", (0, 10, 20, 24, 30), (-135, -45, 45, 81, 135), 2),
-    "Oxygen": ("OXYGEN", "kg/cm2", (0, 50, 100, 150), (-135, -45, 45, 135), 5),
-    "RadioDial": ("TYPE 96", "kHz", (300, 500, 1500, 3000, 6000), (-135, -67.5, 0, 67.5, 135), 4),
-    "PitchTrim": ("ELEV TRIM", "D / N / U", ("D", "", "0", "", "U"), (-65, -32.5, 0, 32.5, 65), 2),
-    "RollTrim": ("AIL TRIM", "L / R", ("L", "", "0", "", "R"), (-65, -32.5, 0, 32.5, 65), 2),
-    "YawTrim": ("RUD TRIM", "L / R", ("L", "", "0", "", "R"), (-65, -32.5, 0, 32.5, 65), 2),
-}
-
-G4M1_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
-    "Airspeed": [(60, 105, (64, 158, 74)), (105, 125, (214, 168, 48)), (125, 144, (206, 46, 36))],
-    "RpmLeft": [(35, 81, (64, 158, 74)), (81, 108, (214, 168, 48)), (108, 135, (206, 46, 36))],
-    "RpmRight": [(35, 81, (64, 158, 74)), (81, 108, (214, 168, 48)), (108, 135, (206, 46, 36))],
-    "BoostLeft": [(-25, 48, (64, 158, 74)), (48, 75, (214, 168, 48)), (75, 135, (206, 46, 36))],
-    "BoostRight": [(-25, 48, (64, 158, 74)), (48, 75, (214, 168, 48)), (75, 135, (206, 46, 36))],
-    "CoolantLeft": [(0, 65, (64, 158, 74)), (65, 92, (214, 168, 48)), (92, 135, (206, 46, 36))],
-    "CoolantRight": [(0, 65, (64, 158, 74)), (65, 92, (214, 168, 48)), (92, 135, (206, 46, 36))],
-    "OilTempLeft": [(-22, 56, (64, 158, 74)), (56, 80, (214, 168, 48)), (80, 135, (206, 46, 36))],
-    "OilTempRight": [(-22, 56, (64, 158, 74)), (56, 80, (214, 168, 48)), (80, 135, (206, 46, 36))],
-    "Fuel": [(-135, -98, (206, 46, 36))],
-    "Oxygen": [(-135, -80, (206, 46, 36)), (-45, 135, (56, 138, 188))],
-}
-
-IJN_CODES: dict[str, str] = {
-    "Airspeed": "TYPE 1", "Altitude": "TYPE 97", "Climb": "TYPE 99",
-    "RpmLeft": "KASEI 11", "RpmRight": "KASEI 11", "BoostLeft": "mmHg", "BoostRight": "mmHg",
-    "CoolantLeft": "CHT", "CoolantRight": "CHT", "OilTempLeft": "OIL", "OilTempRight": "OIL",
-    "Fuel": "4900 L", "HydroPressure": "GEAR/FLAP", "Oxygen": "O2", "RadioDial": "MK 3",
-}
-
-G4M1_PLACARDS: dict[str, tuple[str, str, float, str]] = {
-    "Type": ("G4M1 MODEL 11 · 2x KASEI 11", "Vne 280 kt · MAX 2450 RPM · TORP 150 kt", 4.4, "dark"),
-    "PowerQuad": ("L/R THROTTLE · PROP · MIXTURE", "KASEI 11 · FEATHER · SUPERCHARGER", 4.4, "dark"),
-    "TrimPlq": ("ELEVATOR / RUDDER TRIM", "NOSE DOWN · NEUTRAL · NOSE UP", 3.8, "dark"),
-    "GearFlap": ("GEAR / FLAP HYDRAULIC", "GEAR MAX 145 kt · FLAP 45 DEG", 4.0, "dark"),
-    "BombTorp": ("BOMB BAY / TYPE 91 TORPEDO", "DOORS OPEN · ARM · SINGLE / SALVO", 4.0, "red"),
-    "Magneto": ("KASEI 11 MAGNETO / STARTER", "PORT 1+2 · STBD 1+2 · FEATHER", 4.2, "dark"),
-    "RadioPlq": ("TYPE 96 MK 3 RADIO", "PILOT · BOMBARDIER · TAIL 20MM", 4.2, "dark"),
-    "FuelValve": ("INTEGRAL WING TANKS · 4900 L", "NO ARMOR · CROSSFEED · JETTISON", 4.0, "red"),
-    "OxygenPlq": ("OXYGEN SUPPLY", "OPEN · NORMAL · HIGH ALT", 3.8, "blue"),
-}
-
-ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(G4M1_DIALS)}
-ATLAS_SLOTS.update({k: i for i, k in enumerate(G4M1_PLACARDS, len(ATLAS_SLOTS))})
-assert len(ATLAS_SLOTS) <= ATLAS_COLS * ATLAS_COLS
-
-NOTO_FONT = Path(__file__).resolve().parents[2] / "game/assets/fonts/NotoSans-Regular.ttf"
-
-
-def _load_pil_font(size: int):
-    from PIL import ImageFont
-    if NOTO_FONT.exists():
-        return ImageFont.truetype(str(NOTO_FONT), size)
-    from cockpit_card_audit import load_font
-    return load_font(size)
-
-
-def _draw_radial_bezel_shadow(tile, c: float) -> None:
-    px = tile.load()
-    inv_c = 1.0 / c
-    for y in range(ART_PX):
-        dy = (y - c) * inv_c
-        dy2 = dy * dy
-        for x in range(ART_PX):
-            dx = (x - c) * inv_c
-            r = math.sqrt(dx * dx + dy2)
-            shade = (1.0 - 0.45 * min(1.0, (r - 0.74) / 0.26) ** 2) if r > 0.74 else (1.0 + 0.05 * (1.0 - r / 0.74))
-            r0, g0, b0 = px[x, y]
-            px[x, y] = (
-                max(0, min(255, int(r0 * shade))),
-                max(0, min(255, int(g0 * shade))),
-                max(0, min(255, int(b0 * shade))),
-            )
-
-
-def generate_g4m1_atlas(path: str) -> None:
-    """Paint crisp 2048x2048 7x7 IJN G4M1 Model 11 twin-engine dial & placard atlas."""
-    from PIL import Image, ImageDraw
-    from cockpit_card_audit import placard_band
-
-    atlas = Image.new("RGB", (ATLAS_SIZE, ATLAS_SIZE), (18, 21, 20))
-    fonts = {s: _load_pil_font(s) for s in (16, 18, 20, 22, 24, 26, 28, 30, 34)}
-
-    def paste_tile(slot: int, tile) -> None:
-        atlas.paste(
-            tile.resize((ATLAS_CELL, ATLAS_CELL), Image.Resampling.LANCZOS),
-            ((slot % ATLAS_COLS) * ATLAS_CELL, (slot // ATLAS_COLS) * ATLAS_CELL),
-        )
-
-    c = ART_PX * 0.5
-
-    def dial_pt(angle_deg: float, radius: float) -> tuple[float, float]:
-        a = math.radians(angle_deg)
-        return c + radius * math.sin(a), c - radius * math.cos(a)
-
-    for name, spec in G4M1_DIALS.items():
-        title, unit, marks, angles, minor = spec
-        tile = Image.new("RGB", (ART_PX, ART_PX), (20, 22, 22))
-        dr = ImageDraw.Draw(tile)
-        dr.ellipse((14, 14, ART_PX - 14, ART_PX - 14), fill=(22, 24, 24), outline=(58, 62, 60), width=4)
-
-        for a0, a1, col in G4M1_ARCS.get(name, []):
-            pts = [dial_pt(a0 + (a1 - a0) * k / 24.0, 212) for k in range(25)]
-            dr.line(pts, fill=col, width=10, joint="curve")
-
-        if marks and angles:
-            for i in range(len(angles)):
-                a = angles[i]
-                dr.line([dial_pt(a, 182), dial_pt(a, 224)], fill=(236, 232, 212), width=6)
-                lbl = str(marks[i])
-                lx, ly = dial_pt(a, 144)
-                fnt = fonts[28 if len(lbl) <= 2 else (24 if len(lbl) == 3 else 20)]
-                bb = dr.textbbox((0, 0), lbl, font=fnt)
-                dr.text((lx - 0.5 * (bb[2] - bb[0]), ly - 0.5 * (bb[3] - bb[1])), lbl, fill=(236, 232, 212), font=fnt)
-                if i + 1 < len(angles) and minor > 1:
-                    for m in range(1, minor):
-                        am = a + (angles[i + 1] - a) * m / minor
-                        dr.line([dial_pt(am, 198), dial_pt(am, 222)], fill=(198, 194, 178), width=3)
-
-        if name == "Horizon":
-            dr.rectangle((0, 0, ART_PX, int(c)), fill=(58, 102, 142))
-            dr.rectangle((0, int(c), ART_PX, ART_PX), fill=(52, 40, 30))
-            dr.line([(36, c), (ART_PX - 36, c)], fill=(238, 234, 214), width=5)
-            for dy in (-64, -32, 32, 64):
-                dr.line([(c - 44, c + dy), (c + 44, c + dy)], fill=(212, 208, 188), width=3)
-
-        if title:
-            bb = dr.textbbox((0, 0), title, font=fonts[24])
-            dr.text((c - 0.5 * (bb[2] - bb[0]), c - 78), title, fill=(224, 220, 200), font=fonts[24])
-        if unit:
-            bb = dr.textbbox((0, 0), unit, font=fonts[20])
-            dr.text((c - 0.5 * (bb[2] - bb[0]), c + 46), unit, fill=(184, 180, 162), font=fonts[20])
-        code = IJN_CODES.get(name, "")
-        if code:
-            bb = dr.textbbox((0, 0), code, font=fonts[16])
-            dr.text((c - 0.5 * (bb[2] - bb[0]), c + 82), code, fill=(144, 146, 134), font=fonts[16])
-
-        dr.ellipse((c - 16, c - 16, c + 16, c + 16), fill=(36, 38, 38), outline=(88, 92, 86), width=3)
-        _draw_radial_bezel_shadow(tile, c)
-        paste_tile(ATLAS_SLOTS[name], tile)
-
-    for key, (line1, line2, aspect, style) in G4M1_PLACARDS.items():
-        bg = (24, 26, 24) if style == "dark" else ((122, 26, 24) if style == "red" else (28, 62, 108))
-        tile = Image.new("RGB", (ART_PX, ART_PX), bg)
-        dr = ImageDraw.Draw(tile)
-        _, v0, _, v1 = placard_band(aspect)
-        y0, y1 = int(round(v0 * ART_PX)), int(round(v1 * ART_PX))
-        dr.rectangle((10, y0 + 6, ART_PX - 10, y1 - 6), fill=bg, outline=(194, 190, 174), width=4)
-        bh = y1 - y0
-        f1 = fonts[26 if bh >= 110 else 20]
-        f2 = fonts[18 if bh >= 110 else 16]
-        bb1 = dr.textbbox((0, 0), line1, font=f1)
-        bb2 = dr.textbbox((0, 0), line2, font=f2)
-        dr.text((c - 0.5 * (bb1[2] - bb1[0]), y0 + bh * 0.22 - 0.5 * (bb1[3] - bb1[1])), line1, fill=(238, 234, 218), font=f1)
-        dr.text((c - 0.5 * (bb2[2] - bb2[0]), y0 + bh * 0.68 - 0.5 * (bb2[3] - bb2[1])), line2, fill=(196, 194, 180), font=f2)
-        paste_tile(ATLAS_SLOTS[key], tile)
-
-    atlas.save(path)
 
 
 # ---------------------------------------------------------------------------
@@ -345,16 +127,62 @@ def hull_outer_x(y: float, z: float, fuse_bvh: BVHTree) -> float:
     return 0.88
 
 
-def sample_greenhouse_ring(y: float, ext: dict, count: int = 33, inset: float = 0.008) -> list[tuple[float, float, float]]:
+def canopy_x_at_z(y: float, z: float, ext: dict) -> float:
+    hit = ext["canopy_bvh"].ray_cast(Vector((2.0, y, z)), Vector((-1.0, 0.0, 0.0)), 2.2)[0]
+    if hit is not None:
+        return abs(hit.x)
+    return canopy_sill_xz(y, ext)[0]
+
+
+def fuselage_sill_rim_z(y: float) -> float:
+    """Upper rim Z of exterior FuselageCenter along the cockpit side sill (y = 1.27..3.70)."""
+    knots = (
+        (1.27, 1.086),
+        (1.44, 1.089),
+        (1.94, 1.098),
+        (2.56, 1.098),
+        (2.71, 1.095),
+        (3.06, 1.085),
+        (3.40, 1.063),
+        (3.53, 1.049),
+        (3.62, 1.037),
+        (3.75, 1.052),
+    )
+    if y <= knots[0][0]:
+        return knots[0][1]
+    for (y0, z0), (y1, z1) in zip(knots, knots[1:]):
+        if y <= y1:
+            t = (y - y0) / max(1e-6, y1 - y0)
+            return z0 + t * (z1 - z0)
+    return knots[-1][1]
+
+
+def clamp_inside_hull(pt: tuple[float, float, float], ext: dict, margin: float = 0.012) -> tuple[float, float, float]:
+    """Ensure an opaque cockpit vertex stays strictly inside exterior hull_bvh by >= margin."""
+    p = Vector(pt)
+    ctr = Vector((0.0, min(p.y, 3.15), 0.90))
+    loc, _, _, _ = ext["hull_bvh"].find_nearest(p)
+    if loc is not None:
+        out_dir = loc - ctr
+        if out_dir.length > 1e-6:
+            out_dir.normalize()
+            signed = (p - loc).dot(out_dir)
+            if signed > -margin:
+                p = loc - out_dir * margin
+    return (float(p.x), float(p.y), float(p.z))
+
+
+def sample_greenhouse_ring(y: float, ext: dict, count: int = 33, inset: float = 0.008,
+                           z_min_sill: float | None = None) -> list[tuple[float, float, float]]:
     """Sample a clean symmetric arch strictly inside exterior Canopy BVH at station y."""
     bvh = ext["canopy_bvh"]
     pts_y = [p for p in ext["canopy_pts"] if abs(p.y - y) < 0.08]
     if not pts_y:
         pts_y = [p for p in ext["canopy_pts"] if abs(p.y - y) < 0.18] or ext["canopy_pts"]
-    z_lo = min(p.z for p in pts_y)
+    z_lo = max(min(p.z for p in pts_y), z_min_sill) if z_min_sill is not None else min(p.z for p in pts_y)
     z_hi = max(p.z for p in pts_y)
     x_max = max(abs(p.x) for p in pts_y)
-    ctr = Vector((0.0, y, z_lo - 0.10))
+    ctr = Vector((0.0, y, z_lo - 0.02))
     half_pts: list[tuple[float, float, float]] = []
     n_half = (count - 1) // 2
     for i in range(n_half + 1):
@@ -365,6 +193,10 @@ def sample_greenhouse_ring(y: float, ext: dict, count: int = 33, inset: float = 
             guess = Vector((x_max * math.cos(ang), y, z_lo + (z_hi - z_lo) * math.sin(ang)))
             loc, _, _, _ = bvh.find_nearest(guess)
             hit = loc if loc is not None else guess
+        if z_min_sill is not None and hit.z < z_min_sill:
+            hit_z = bvh.ray_cast(Vector((2.0, y, z_min_sill)), Vector((-1.0, 0.0, 0.0)), 2.2)[0]
+            if hit_z is not None:
+                hit = hit_z
         # Move strictly inward from Canopy surface along true 3D interior vector (preserving Y on sloped windscreen!)
         inw = (Vector((0.0, min(y - 0.15, 3.10), 0.92)) - hit).normalized()
         p = hit + inw * inset
@@ -379,6 +211,65 @@ def sample_greenhouse_ring(y: float, ext: dict, count: int = 33, inset: float = 
                 px = max(0.0, abs(p2.x)) if i < n_half else 0.0
                 py_pt, pz = float(p2.y), float(p2.z)
         half_pts.append((px, py_pt, pz))
+    mirror = [(-p[0], p[1], p[2]) for p in reversed(half_pts[:-1])]
+    return half_pts + mirror
+
+
+def sample_windscreen_foot_arch(ext: dict, count: int = 37, inset: float = 0.005) -> list[tuple[float, float, float]]:
+    """Sample the horseshoe lower rim of the G4M1 windscreen where Canopy meets the nose cowl.
+
+    Sweeps symmetrically from the starboard sill corner (y = 3.580) forward & up along the
+    exact FuselageCenter/Canopy front junction to the nose apex (y ~ 4.115, z ~ 1.348) and
+    back to the port sill corner, hugging Canopy strictly inside by `inset` and staying
+    strictly above every exterior FuselageCenter front-cowl rim vertex.
+    """
+    bvh = ext["canopy_bvh"]
+    # Measured starboard half-horseshoe control knots (x, y, z_min_above_fc_rim)
+    knots = [
+        (0.790, 3.580, fuselage_sill_rim_z(3.580) + 0.022),
+        (0.768, 3.700, 1.116),
+        (0.722, 3.845, 1.148),
+        (0.668, 3.920, 1.178),
+        (0.580, 3.995, 1.240),
+        (0.455, 4.060, 1.278),
+        (0.365, 4.075, 1.304),
+        (0.240, 4.115, 1.324),
+        (0.120, 4.122, 1.339),
+        (0.000, 4.124, 1.346),
+    ]
+    # Arc-length resample to n_half + 1 points
+    segs = [0.0]
+    for a, b in zip(knots, knots[1:]):
+        segs.append(segs[-1] + math.sqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 + (b[2] - a[2]) ** 2))
+    total = segs[-1]
+    n_half = (count - 1) // 2
+    half_pts: list[tuple[float, float, float]] = []
+    for i in range(n_half + 1):
+        s = total * (i / n_half)
+        k = 0
+        while k + 1 < len(segs) - 1 and segs[k + 1] < s:
+            k += 1
+        u = (s - segs[k]) / max(1e-6, segs[k + 1] - segs[k])
+        gx = knots[k][0] + u * (knots[k + 1][0] - knots[k][0])
+        gy = knots[k][1] + u * (knots[k + 1][1] - knots[k][1])
+        gz = knots[k][2] + u * (knots[k + 1][2] - knots[k][2])
+        if i == n_half:
+            gx = 0.0
+        # Snap directly onto Canopy BVH, keeping Z >= gz so no FuselageCenter tooth peeks above
+        guess = Vector((gx, gy, gz))
+        loc, _, _, _ = bvh.find_nearest(guess)
+        hit = loc if loc is not None else guess
+        if hit.z < gz:
+            # Cast slightly forward/upward from cockpit center through (gx, gy, gz) to meet Canopy glass
+            origin = Vector((0.0, 3.10, 0.92))
+            ray_d = (Vector((gx, gy, gz)) - origin).normalized()
+            hit_r = bvh.ray_cast(origin, ray_d, 2.0)[0]
+            if hit_r is not None:
+                hit = hit_r
+        inw = (Vector((0.0, 3.10, 0.92)) - hit).normalized()
+        p = hit + inw * inset
+        px = 0.0 if i == n_half else max(0.0, float(p.x))
+        half_pts.append((px, float(p.y), float(p.z)))
     mirror = [(-p[0], p[1], p[2]) for p in reversed(half_pts[:-1])]
     return half_pts + mirror
 
@@ -753,16 +644,21 @@ def build_cabin_and_controls(c: G4m1ShowcaseCockpit, ext: dict) -> None:
     for rx in (-0.54, -0.36, -0.18, 0.18, 0.36, 0.54):
         c.box(f"Floor rib {rx:+.2f}", (rx, 2.660, FLOOR_Z + 0.002), (0.018, 2.420, 0.012), "metal", 0.001)
 
-    # 2. Port & Starboard curved fuselage sidewalls + ring formers strictly inside FuselageCenter (inset 55 mm)
-    wall_ys = [1.44, 1.85, 2.30, 2.75, 3.20, 3.58, 3.90]
+    # 2. Port & Starboard curved fuselage sidewalls + watertight sill coaming + flush ring formers
+    wall_ys = [1.42, 1.85, 2.30, 2.75, 3.20, 3.45, 3.68, 3.86]
+    sill_ys = [1.42, 1.85, 2.30, 2.75, 3.20, 3.45, 3.58]
     for side in (-1, 1):
         sfx = "R" if side > 0 else "L"
         rings = []
+        sill_rings = []
         str_pts: dict[float, list[tuple[float, float, float]]] = {0.64: [], 0.88: []}
+        wall_profiles: list[tuple[float, list[tuple[float, float, float]], float]] = []
         for wy in wall_ys:
-            ring_c = sample_greenhouse_ring(wy, ext, 9, inset=0.014)
-            x_top = min(abs(ring_c[0][0]), hull_outer_x(wy, 1.06, fuse_bvh) - 0.055)
-            z_top = ring_c[0][2] + 0.012
+            z_sill = fuselage_sill_rim_z(min(wy, 3.62)) + 0.022
+            x_can = canopy_x_at_z(min(wy, 3.62), z_sill, ext)
+            x_sill_out = min(x_can - 0.014, hull_outer_x(wy, z_sill - 0.025, fuse_bvh) - 0.018)
+            x_top = min(x_sill_out - 0.036, hull_outer_x(wy, 0.98, fuse_bvh) - 0.056)
+            z_top = (z_sill - 0.004) if wy <= 3.62 else 1.040
             x_mid = hull_outer_x(wy, 0.76, fuse_bvh) - 0.058
             x_bot = min(0.76, hull_outer_x(wy, FLOOR_Z, fuse_bvh) - 0.062)
             t64 = (0.64 - (FLOOR_Z - 0.012)) / (0.76 - (FLOOR_Z - 0.012))
@@ -777,18 +673,37 @@ def build_cabin_and_controls(c: G4m1ShowcaseCockpit, ext: dict) -> None:
                 (side * x_top, wy, z_top),
             ]
             rings.append(pts if side > 0 else list(reversed(pts)))
-            str_pts[0.64].append((side * x64, wy, 0.640))
-            str_pts[0.88].append((side * x88, wy, 0.880))
+            wall_profiles.append((wy, pts, z_sill))
+            if wy <= 3.68:
+                str_pts[0.64].append((side * x64, wy, 0.640))
+                str_pts[0.88].append((side * x88, wy, 0.880))
+
+        # Closed solid sill coaming shelf overlapping BOTH Cabin sidewall top (inboard) and
+        # Canopy glass (outboard) strictly above FuselageCenter rim (0.000% sill gaps!).
+        for sy in sill_ys:
+            z_sill = fuselage_sill_rim_z(sy) + 0.022
+            x_can = canopy_x_at_z(sy, z_sill, ext)
+            x_sill_top = min(x_can - 0.014, hull_outer_x(sy, z_sill - 0.018, fuse_bvh) - 0.018)
+            x_sill_bot = min(x_sill_top, hull_outer_x(sy, z_sill - 0.036, fuse_bvh) - 0.026)
+            x_wall_s = min(x_sill_top - 0.036, hull_outer_x(sy, 0.98, fuse_bvh) - 0.056)
+            x_in_c = x_wall_s - 0.016
+            s_ring = [
+                clamp_inside_hull((side * x_in_c, sy, z_sill - 0.036), ext, margin=0.018),
+                clamp_inside_hull((side * x_in_c, sy, z_sill), ext, margin=0.018),
+                clamp_inside_hull((side * x_sill_top, sy, z_sill), ext, margin=0.015),
+                clamp_inside_hull((side * x_sill_bot, sy, z_sill - 0.036), ext, margin=0.018),
+            ]
+            sill_rings.append(s_ring if side > 0 else list(reversed(s_ring)))
         c.skin(f"Cabin sidewall {sfx}", rings, "frame", smooth=True)
-        for fy in (1.72, 2.24, 2.76, 3.28, 3.68):
-            ring_c = sample_greenhouse_ring(fy, ext, 9, inset=0.014)
-            x_t = min(abs(ring_c[0][0]), hull_outer_x(fy, 1.06, fuse_bvh) - 0.058)
-            x_m = hull_outer_x(fy, 0.76, fuse_bvh) - 0.060
-            x_b = min(0.75, hull_outer_x(fy, FLOOR_Z + 0.02, fuse_bvh) - 0.062)
-            c.tube(f"Sidewall former {sfx} {fy:.2f}",
-                   [(side * x_b, fy, FLOOR_Z), (side * x_m, fy, 0.76), (side * x_t, fy, ring_c[0][2])],
-                   0.012, "frame", 6)
-        # Longitudinal Z-section cabin stringers seated flush on Cabin sidewall (28 verts < 35 sidewall verts -> 0.0 mm!)
+        c.skin(f"Canopy sill coaming {sfx}", sill_rings, "frame", smooth=False, closed=True)
+        # Flush sidewall formers placed AT exact wall_ys stations, hugging Cabin sidewall
+        # and terminating cleanly INSIDE Canopy sill coaming (zero exposed blunt ends!).
+        for idx_f in (1, 2, 3, 4):
+            wy_f, pts_f, z_sill_f = wall_profiles[idx_f]
+            f_pts = [(p[0] - side * 0.002, p[1], p[2]) for p in pts_f]
+            f_pts[-1] = (f_pts[-1][0], wy_f, z_sill_f - 0.014)
+            c.tube(f"Sidewall former {sfx} {wy_f:.2f}", f_pts, 0.010, "frame", 6)
+        # Longitudinal Z-section cabin stringers seated flush on Cabin sidewall (28 verts < 40 sidewall verts -> 0.0 mm!)
         str_prof = [(-0.008, -0.004), (0.008, -0.004), (0.008, 0.012), (-0.008, 0.012)]
         for sz_s, pts_s in str_pts.items():
             c.swept_section(
@@ -799,44 +714,91 @@ def build_cabin_and_controls(c: G4m1ShowcaseCockpit, ext: dict) -> None:
                 "frame",
             )
 
-    # 3. Forward bulkhead & conformal anti-glare instrument coaming + Aft bulkhead
+    # 3. Forward bulkhead & full-seal curved anti-glare coaming cowl + Full-arch Aft bulkhead
     y_fwd_bh = 3.820
-    xf_bot = min(0.68, hull_outer_x(y_fwd_bh, FLOOR_Z, fuse_bvh) - 0.095)
-    xf_top = min(0.68, hull_outer_x(y_fwd_bh, 0.98, fuse_bvh) - 0.095)
+    xf_bot = min(0.68, hull_outer_x(y_fwd_bh, FLOOR_Z, fuse_bvh) - 0.072)
+    xf_top = min(0.68, hull_outer_x(y_fwd_bh, 0.98, fuse_bvh) - 0.072)
     c.plate("Forward nose-tunnel bulkhead",
             [(-xf_bot, FLOOR_Z - 0.01), (xf_bot, FLOOR_Z - 0.01), (xf_top, 0.98), (-xf_top, 0.98)],
             y_fwd_bh, 0.024, "frame", 0.003)
     c.box("Nose crawlway arch", (0.0, y_fwd_bh - 0.018, FLOOR_Z + 0.25), (0.44, 0.024, 0.48), "black", 0.004)
 
-    # Aft partition left & right bulkheads framing central companionway
+    # Aft partition left & right bulkheads conforming cleanly inside the full Inner HoodRear arch
+    # at BOTH front (y + 0.014) and rear (y - 0.014) plate faces (0 mm exterior skin penetration!).
+    z_aft_sill = fuselage_sill_rim_z(AFT_BULKHEAD_Y) + 0.022
+    aft_arch = sample_greenhouse_ring(AFT_BULKHEAD_Y - 0.016, ext, 33, inset=0.022, z_min_sill=z_aft_sill)
+    aft_half_r = [clamp_inside_hull((p[0], AFT_BULKHEAD_Y - 0.016, p[2]), ext, margin=0.018) for p in aft_arch[:17]]
     for side, sfx in ((-1, "L"), (+1, "R")):
-        x_in, x_out = side * 0.22, side * 0.75
-        lo_x, hi_x = min(x_in, x_out), max(x_in, x_out)
-        c.plate(f"Aft bulkhead {sfx}",
-                [(lo_x, FLOOR_Z - 0.01), (hi_x, FLOOR_Z - 0.01), (hi_x, 1.07), (side * 0.58, 1.48), (side * 0.22, 1.62)],
-                AFT_BULKHEAD_Y, 0.028, "frame", 0.004)
-    c.box("Aft companionway lintel", (0.0, AFT_BULKHEAD_Y, 1.590), (0.48, 0.034, 0.080), "frame", 0.004)
-    c.box("Aft companionway blackout curtain", (0.0, AFT_BULKHEAD_Y - 0.008, 1.020), (0.44, 0.016, 1.120), "black", 0.002)
+        x_f = hull_outer_x(AFT_BULKHEAD_Y, FLOOR_Z, fuse_bvh) - 0.048
+        x_m = hull_outer_x(AFT_BULKHEAD_Y, 0.78, fuse_bvh) - 0.044
+        outer_arc = [(side * p[0], p[2]) for p in aft_half_r if p[0] >= 0.210]
+        z_in_top = max(p[2] for p in aft_half_r if p[0] <= 0.26)
+        z_in_top = min(z_in_top, clamp_inside_hull((side * 0.210, AFT_BULKHEAD_Y - 0.018, z_in_top), ext, margin=0.018)[2])
+        poly = [(side * 0.210, FLOOR_Z - 0.01), (side * x_f, FLOOR_Z - 0.01), (side * x_m, 0.78)]
+        poly.extend(outer_arc)
+        poly.append((side * 0.210, z_in_top))
+        if side < 0:
+            poly.reverse()
+        c.plate(f"Aft bulkhead {sfx}", poly, AFT_BULKHEAD_Y, 0.026, "frame", 0.004)
+    # Curved companionway lintel overlapping both Aft bulkheads cleanly up into Inner HoodRear crown
+    lintel_top = [(p[0], p[2]) for p in aft_arch if abs(p[0]) <= 0.280]
+    lintel_top = [(clamp_inside_hull((x, AFT_BULKHEAD_Y - 0.018, z), ext, margin=0.018)[0],
+                   clamp_inside_hull((x, AFT_BULKHEAD_Y - 0.018, z), ext, margin=0.018)[2]) for x, z in lintel_top]
+    lintel_poly = [(-0.275, 1.540), (+0.275, 1.540)] + sorted(lintel_top, key=lambda q: -q[0])
+    c.plate("Aft companionway lintel", lintel_poly, AFT_BULKHEAD_Y, 0.030, "frame", 0.003)
+    c.box("Aft companionway blackout curtain", (0.0, AFT_BULKHEAD_Y - 0.008, 1.000), (0.45, 0.016, 1.120), "black", 0.002)
 
-    # Conformal matte-black anti-glare coaming deck (closed solid volume so normals ALWAYS point +Z UP!)
+    # Full-seal curved matte-black anti-glare coaming cowl:
+    # Starts strictly behind Main instrument panel front face (y = 3.442 > 3.429, z_bot = 1.118)
+    # so ZERO geometry clips through the panel face, and arches forward/up to seal tightly into
+    # the horseshoe Inner Foot windscreen base frame (zero hollow nose cavity or sky slits!).
+    foot_arch = sample_windscreen_foot_arch(ext, 37, inset=0.009)
+    # Take 17 symmetric stations from port (-X) to starboard (+X) along the horseshoe foot curve
+    foot_17 = [foot_arch[len(foot_arch) - 1 - 2 * i] for i in range(17)]
+    y_deck_back = PANEL_Y + 0.002  # 3.442 m (13 mm behind panel front face 3.429 m!)
+    x_deck_back = min(0.775, canopy_x_at_z(y_deck_back, 1.110, ext) - 0.014)
     deck_rings = []
-    for t_d in (0.0, 0.25, 0.55, 0.80, 1.0):
-        yd = 3.418 + t_d * (4.030 - 3.418)
-        rc = sample_greenhouse_ring(yd, ext, 11, inset=0.022)
-        xw = min(abs(rc[0][0]) - 0.028, hull_outer_x(yd, 1.08, fuse_bvh) - 0.085)
-        zd_mid = min(1.132 + t_d * 0.075, rc[len(rc) // 2][2] - 0.065)
-        zd_edge = min(zd_mid - 0.014, rc[0][2] - 0.014)
-        z_bot = min(zd_edge - 0.045, 1.010)
-        deck_rings.append([
-            (-xw, yd, z_bot), (-xw, yd, zd_edge),
-            (0.0, yd, zd_mid),
-            (+xw, yd, zd_edge), (+xw, yd, z_bot),
-        ])
-    c.skin("Forward cowl glare deck", deck_rings, "black", smooth=False, closed=True)
-    x_lip = min(0.730, hull_outer_x(PANEL_Y, 1.12, fuse_bvh) - 0.085)
+    n_cowl = 17
+    for t_d in (0.0, 0.22, 0.48, 0.75, 1.0):
+        top_row = []
+        bot_row = []
+        for j in range(n_cowl):
+            u = -1.0 + 2.0 * j / (n_cowl - 1)
+            fx, fy, fz = foot_17[j]
+            bx = u * x_deck_back
+            by = y_deck_back
+            bz_top = 1.136 - 0.032 * (u ** 4)
+            bz_bot = 1.118 - 0.032 * (u ** 4)
+            # Smooth gentle crown rise from panel top to exact windscreen foot arch
+            s_z = t_d ** 0.92
+            px = bx + t_d * (fx - bx)
+            py = by + t_d * (fy - by)
+            pz_t = bz_top + s_z * ((fz + 0.004) - bz_top)
+            pz_b = bz_bot + s_z * ((fz - 0.024) - bz_bot)
+            top_row.append(clamp_inside_hull((px, py, pz_t), ext, margin=0.010))
+            bot_row.append(clamp_inside_hull((px, py, pz_b), ext, margin=0.014))
+        deck_rings.append(top_row + list(reversed(bot_row)))
+    c.skin("Forward cowl glare deck", deck_rings, "black", smooth=True, closed=True)
+    # Forward vertical blackout baffle below the cowl rim sealing any peripheral peek past the panel ends
+    baffle_top = [clamp_inside_hull((p[0], p[1] - 0.006, p[2] - 0.018), ext, margin=0.016) for p in foot_17]
+    baffle_bot = [clamp_inside_hull((p[0] * 0.94, min(p[1] - 0.010, 3.84), max(0.88, p[2] - 0.24)), ext, margin=0.025) for p in foot_17]
+    c.skin("Forward cowl lower baffle", [baffle_top, baffle_bot], "black", smooth=False)
+    # Side closing cheeks bridging Main instrument panel ends (|x| = 0.72..0.785) solidly into Cabin sidewalls
+    for side_c, sfx_c in ((-1, "L"), (+1, "R")):
+        x_sc_out = min(0.785, hull_outer_x(PANEL_Y + 0.012, 0.96, fuse_bvh) - 0.032)
+        x_sc_bot = min(0.760, hull_outer_x(PANEL_Y + 0.012, FLOOR_Z + 0.02, fuse_bvh) - 0.055)
+        poly_sc = [
+            (side_c * 0.700, FLOOR_Z - 0.005), (side_c * x_sc_bot, FLOOR_Z - 0.005),
+            (side_c * x_sc_out, 0.960), (side_c * x_sc_out, 1.095), (side_c * 0.700, 1.125),
+        ]
+        if side_c < 0:
+            poly_sc.reverse()
+        c.plate(f"Panel side closing cheek {sfx_c}", poly_sc, PANEL_Y + 0.014, 0.018, "frame", 0.002)
+
+    x_lip = min(0.745, hull_outer_x(PANEL_Y, 1.12, fuse_bvh) - 0.055)
     c.box("Glare shield lip", (0.0, 3.424, 1.136), (x_lip * 2.0, 0.044, 0.022), "rubber", 0.004)
-    c.rod("Glare deck stay L", (-0.42, 3.66, 1.045), (-0.42, 3.66, FLOOR_Z), 0.011, "frame", 8)
-    c.rod("Glare deck stay R", (+0.42, 3.66, 1.045), (+0.42, 3.66, FLOOR_Z), 0.011, "frame", 8)
+    c.rod("Glare deck stay L", (-0.42, 3.66, 1.125), (-0.42, 3.66, FLOOR_Z), 0.011, "frame", 8)
+    c.rod("Glare deck stay R", (+0.42, 3.66, 1.125), (+0.42, 3.66, FLOOR_Z), 0.011, "frame", 8)
 
     # 4. Dual Unarmoured Side-by-Side IJN Bomber Seats (Pilot port + Co-Pilot starboard)
     for sx, tag in ((PILOT_X, "Pilot"), (COPILOT_X, "Copilot")):
@@ -1064,14 +1026,34 @@ def build_greenhouse_canopy(c: G4m1ShowcaseCockpit, ext: dict) -> None:
     y_mid2 = 2.180
     y_mid1 = 2.940
     y_bow = 3.580
-    y_foot = 4.060
 
     # Front windscreen glazing (ArmourPane) & main greenhouse roof/sides (HoodPane)
-    # Inset 4 mm inside exterior Canopy BVH -> glazing_fit < 8 mm (< 10 mm threshold PASS!)
-    ws_ys = [y_bow + i * (y_foot - y_bow) / 8.0 for i in range(9)]
+    # Inset 4 mm inside exterior Canopy BVH -> glazing_fit < 8 mm (< 10 mm threshold PASS!).
+    # ArmourPane sweeps seamlessly from Inner Windscreen (y = 3.580) all the way forward to the
+    # curved horseshoe windscreen foot arch along the nose cowl (y = 3.58..4.122).
+    z_sill_bow = fuselage_sill_rim_z(y_bow) + 0.022
+    ws_ring_0 = sample_greenhouse_ring(y_bow, ext, 37, inset=0.004, z_min_sill=z_sill_bow)
+    ws_foot_gl = sample_windscreen_foot_arch(ext, 37, inset=0.004)
+    ws_rings = [ws_ring_0]
+    for k in range(1, 10):
+        t = k / 10.0
+        ring_k = []
+        for i in range(37):
+            p0, p1 = ws_ring_0[i], ws_foot_gl[i]
+            g = Vector((p0[0] + t * (p1[0] - p0[0]), p0[1] + t * (p1[1] - p0[1]), p0[2] + t * (p1[2] - p0[2])))
+            loc, _, _, _ = ext["canopy_bvh"].find_nearest(g)
+            hit = loc if loc is not None else g
+            inw = (Vector((0.0, 3.10, 0.92)) - hit).normalized()
+            p = hit + inw * 0.004
+            px = 0.0 if i == 18 else float(p.x)
+            ring_k.append((px, float(p.y), float(p.z)))
+        ws_rings.append(ring_k)
+    ws_rings.append(ws_foot_gl)
+
     hood_ys = [y_rear + i * (y_bow - y_rear) / 14.0 for i in range(15)]
-    c.live.append(c.skin("ArmourPane", [sample_greenhouse_ring(yy, ext, 37, inset=0.004) for yy in ws_ys], "glass", smooth=True))
-    c.live.append(c.skin("HoodPane", [sample_greenhouse_ring(yy, ext, 37, inset=0.004) for yy in hood_ys], "glass", smooth=True))
+    hood_rings = [sample_greenhouse_ring(yy, ext, 37, inset=0.004, z_min_sill=fuselage_sill_rim_z(yy) + 0.022) for yy in hood_ys]
+    c.live.append(c.skin("ArmourPane", ws_rings, "glass", smooth=True))
+    c.live.append(c.skin("HoodPane", hood_rings, "glass", smooth=True))
 
     bow_prof = [
         (-0.011, 0.000), (0.011, 0.000),
@@ -1082,11 +1064,11 @@ def build_greenhouse_canopy(c: G4m1ShowcaseCockpit, ext: dict) -> None:
     light_prof = [(u * 0.78, v * 0.78) for u, v in bow_prof]
 
     bows = {
-        "Inner Foot": (sample_greenhouse_ring(y_foot, ext, 33, inset=0.005), light_prof, y_foot),
-        "Inner Windscreen": (sample_greenhouse_ring(y_bow, ext, 41, inset=0.005), bow_prof, y_bow),
-        "Inner HoodMidFwd": (sample_greenhouse_ring(y_mid1, ext, 37, inset=0.005), light_prof, y_mid1),
-        "Inner HoodMidAft": (sample_greenhouse_ring(y_mid2, ext, 37, inset=0.005), light_prof, y_mid2),
-        "Inner HoodRear": (sample_greenhouse_ring(y_rear, ext, 37, inset=0.005), bow_prof, y_rear),
+        "Inner Foot": (sample_windscreen_foot_arch(ext, 37, inset=0.005), light_prof, 3.880),
+        "Inner Windscreen": (sample_greenhouse_ring(y_bow, ext, 41, inset=0.005, z_min_sill=fuselage_sill_rim_z(y_bow) + 0.022), bow_prof, y_bow),
+        "Inner HoodMidFwd": (sample_greenhouse_ring(y_mid1, ext, 37, inset=0.005, z_min_sill=fuselage_sill_rim_z(y_mid1) + 0.022), light_prof, y_mid1),
+        "Inner HoodMidAft": (sample_greenhouse_ring(y_mid2, ext, 37, inset=0.005, z_min_sill=fuselage_sill_rim_z(y_mid2) + 0.022), light_prof, y_mid2),
+        "Inner HoodRear": (sample_greenhouse_ring(y_rear, ext, 37, inset=0.005, z_min_sill=fuselage_sill_rim_z(y_rear) + 0.022), bow_prof, y_rear),
     }
     shadows = []
     for name, (bow, prof, by) in bows.items():
@@ -1095,11 +1077,11 @@ def build_greenhouse_canopy(c: G4m1ShowcaseCockpit, ext: dict) -> None:
             name, bow, prof, lambda p, cc=ctr: (cc - p).normalized(),
             "frame", flange_mat="flange", flange_edges=(3, 4, 5, 6),
         )
-        shadows.append(c.tube(f"{name} shadow", bow, 0.006, "frame", 3))
+        shadows.append(c.tube(f"CabinShadow {name}", bow, 0.006, "frame", 3))
         if name in ("Inner Windscreen", "Inner HoodRear"):
             rivet_polyline(c, f"{name} rivet", bow, lambda p, cc=ctr: (cc - p).normalized(), 0.018, every=4, radius=0.0016, skip_ends=3)
 
-    # Sill rails & upper canopy spine bars joining bow-to-bow cleanly (zero floating bar ends!)
+    # Sill rails sitting cleanly on top of Canopy sill coaming + overhead roof/windscreen spine
     sill_prof = [
         (-0.008, 0.000), (0.008, 0.000), (0.008, 0.011), (-0.008, 0.011),
     ]
@@ -1107,30 +1089,49 @@ def build_greenhouse_canopy(c: G4m1ShowcaseCockpit, ext: dict) -> None:
         ("HoodRearSill", y_rear, y_mid2, bows["Inner HoodRear"][0], bows["Inner HoodMidAft"][0]),
         ("HoodMidSill", y_mid2, y_mid1, bows["Inner HoodMidAft"][0], bows["Inner HoodMidFwd"][0]),
         ("HoodFwdSill", y_mid1, y_bow, bows["Inner HoodMidFwd"][0], bows["Inner Windscreen"][0]),
-        ("WindscreenSill", y_bow, y_foot, bows["Inner Windscreen"][0], bows["Inner Foot"][0]),
     ]
     for seg_name, y0, y1, b0, b1 in bow_order:
         ys = [y0 + i * (y1 - y0) / 8.0 for i in range(9)]
         for side, sfx in ((-1, "L"), (+1, "R")):
             pts = [b0[0 if side > 0 else -1]]
             for yy in ys[1:-1]:
-                sx, sz = canopy_sill_xz(yy, ext)
-                pts.append(snap_inside_canopy((side * sx, yy, sz + 0.006), ext, inset=0.006))
+                zs = fuselage_sill_rim_z(yy) + 0.022
+                sx = canopy_x_at_z(yy, zs, ext)
+                pts.append(snap_inside_canopy((side * sx, yy, zs), ext, inset=0.006))
             pts.append(b1[0 if side > 0 else -1])
             c.swept_section(f"Inner {seg_name}{sfx}", pts, sill_prof,
                             lambda _p, s=side: Vector((-s * 0.85, 0.0, -0.45)).normalized(),
                             "frame", flange_mat="flange", flange_edges=(1, 2))
-            shadows.append(c.tube(f"{seg_name}{sfx} shadow", pts, 0.005, "frame", 2))
+            shadows.append(c.tube(f"CabinShadow {seg_name}{sfx}", pts, 0.005, "frame", 2))
 
-        # Center overhead windscreen & roof spine connecting exact midpoints of consecutive bows
+        # Center overhead roof spine connecting exact midpoints of consecutive bows
         c_pts = [b0[len(b0) // 2]]
         for yy in ys[1:-1]:
-            ring = sample_greenhouse_ring(yy, ext, 9, inset=0.006)
+            ring = sample_greenhouse_ring(yy, ext, 9, inset=0.006, z_min_sill=fuselage_sill_rim_z(yy) + 0.022)
             c_pts.append(ring[4])
         c_pts.append(b1[len(b1) // 2])
         c.swept_section(f"Inner {seg_name}Spine", c_pts, sill_prof,
                         lambda _p: Vector((0.0, 0.0, -1.0)),
                         "frame", flange_mat="flange", flange_edges=(1, 2))
+
+    # Center windscreen mullion connecting Inner Windscreen crown cleanly to Inner Foot apex
+    ws_b0 = bows["Inner Windscreen"][0]
+    ws_b1 = bows["Inner Foot"][0]
+    ws_spine = [ws_b0[len(ws_b0) // 2]]
+    for k in range(1, 8):
+        t = k / 8.0
+        p0, p1 = ws_spine[0], ws_b1[len(ws_b1) // 2]
+        g = Vector((0.0, p0[1] + t * (p1[1] - p0[1]), p0[2] + t * (p1[2] - p0[2])))
+        loc, _, _, _ = ext["canopy_bvh"].find_nearest(g)
+        hit = loc if loc is not None else g
+        inw = (Vector((0.0, 3.10, 0.92)) - hit).normalized()
+        q = hit + inw * 0.006
+        ws_spine.append((0.0, float(q.y), float(q.z)))
+    ws_spine.append(ws_b1[len(ws_b1) // 2])
+    c.swept_section("Inner WindscreenSpine", ws_spine, sill_prof,
+                    lambda _p: Vector((0.0, -0.45, -0.89)).normalized(),
+                    "frame", flange_mat="flange", flange_edges=(1, 2))
+    shadows.append(c.tube("CabinShadow WindscreenSpine", ws_spine, 0.005, "frame", 2))
 
     c.live.append(join_cockpit_meshes("CabinShadowCanopy", shadows, c.group))
 
