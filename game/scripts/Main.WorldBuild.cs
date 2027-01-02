@@ -837,7 +837,6 @@ public partial class Main : Node3D
         _waterMask = null;
         _riverData = new RiverData();
         _terrainDirectory = $"res://assets/terrain/{UniversalGlobeTheatreId}";
-        Airfield.RegisterCatalog(Array.Empty<AirfieldPlacementSpec>(), Airfield.LoadCatalog());
         GD.Print($"[globe] universal tangent mode (packs={geographic.MountedPacks.Count}, baseDem={!_emptyGlobeOcean}); EGM2008 payload {GlobeRender.Datum.DatumHash}");
 
         _worldRoot = new Node3D { Name = "WorldRoot" };
@@ -903,23 +902,7 @@ public partial class Main : Node3D
         frameTimer.ProcessPriority = 1000;
         AddChild(frameTimer);
 
-        AirfieldProfileLibrary airfieldProfileLibrary = Airfield.LoadProfileLibrary();
-        _impulseAirfieldProfileLibrary = airfieldProfileLibrary;
-        _cachedImpulseGroundSurface = WheelGroundFxModel.ClassifySurface("default", AirfieldSurfaceType.Grass, onAirfield: false);
-        _cachedImpulseAirfieldIndex = int.MinValue;
-        _airfields = new AirfieldStreamer(
-            _heightmap,
-            _heightmap.Meta.Origin,
-            Array.Empty<AirfieldPlacementSpec>(),
-            airfieldProfileLibrary,
-            UniversalGlobeTheatreId,
-            null,
-            null,
-            null,
-            () => _weatherPreset,
-            universalGlobe,
-            enableProps: false,
-            airfieldSurface: null);
+        _airfields = BuildUniversalGlobeAirfields(universalGlobe);
         _worldRoot.AddChild(_airfields);
         if (!HasUserFlag("--no-clouds") && _volumetricClouds is null)
         {

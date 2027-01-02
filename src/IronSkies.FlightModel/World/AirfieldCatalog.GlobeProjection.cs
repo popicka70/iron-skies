@@ -386,4 +386,258 @@ public sealed partial class AirfieldCatalog
         while (lonDeg < -180.0) lonDeg += 360.0;
         return (latDeg, lonDeg);
     }
+
+    public const double UniversalAnchorAirfieldRadiusMeters = 450_000.0;
+    private const double UniversalParkedCoordMeters = 1_000_000_000.0;
+
+    /// <summary>
+    /// Projects a globally resolved airfield onto the active universal WGS84 tangent anchor
+    /// (zero UTM calls, deterministic double math). Returns <see langword="false"/> if the
+    /// airfield lies on the back hemisphere or outside <paramref name="maxTangentDistanceMeters"/>.
+    /// </summary>
+    public static bool TryProjectOntoUniversalAnchor(
+        in AirfieldPlacementSpec spec,
+        GlobeTangentAnchor anchor,
+        AirfieldSpec? rawSpec,
+        out AirfieldPlacementSpec projected,
+        double maxTangentDistanceMeters = UniversalAnchorAirfieldRadiusMeters)
+    {
+        if (!TryProjectRunwayToUniversalAnchor(
+                spec.Latitude, spec.Longitude, spec.TrueHeadingDeg,
+                spec.LengthMeters, spec.WidthMeters, anchor, maxTangentDistanceMeters,
+                out double centerEast, out double centerNorth, out double gridHeadingRad,
+                out double fwdE, out double fwdN, out double rightE, out double rightN,
+                out double clearBoundE, out double clearBoundN,
+                out double stripBoundE, out double stripBoundN,
+                out double spawnEast, out double spawnNorth))
+        {
+            projected = default;
+            return false;
+        }
+
+        AirfieldRunwayPlacement[]? secondaries = null;
+        if (rawSpec?.Runways is { Length: > 1 } rawRunways)
+        {
+            var secList = new List<AirfieldRunwayPlacement>(rawRunways.Length - 1);
+            for (int i = 1; i < rawRunways.Length; i++)
+            {
+                AirfieldRunwaySpec r = rawRunways[i];
+                if (!TryProjectRunwayToUniversalAnchor(
+                        r.Latitude, r.Longitude, r.HeadingDeg,
+                        r.LengthMeters, r.WidthMeters, anchor, maxTangentDistanceMeters,
+                        out double rcE, out double rcN, out double rHdg,
+                        out double rFwdE, out double rFwdN, out double rRightE, out double rRightN,
+                        out double rClearE, out double rClearN,
+                        out double rStripE, out double rStripN,
+                        out double rSpawnE, out double rSpawnN))
+                {
+                    continue;
+                }
+
+                secList.Add(new AirfieldRunwayPlacement(
+                    Id: r.Id,
+                    CenterEast: rcE,
+                    CenterNorth: rcN,
+                    GridHeadingRad: rHdg,
+                    FwdE: rFwdE,
+                    FwdN: rFwdN,
+                    RightE: rRightE,
+                    RightN: rRightN,
+                    LengthMeters: r.LengthMeters,
+                    WidthMeters: r.WidthMeters,
+                    HalfWidthMeters: r.WidthMeters * 0.5,
+                    ClearBoundingHalfEast: rClearE,
+                    ClearBoundingHalfNorth: rClearN,
+                    StripBoundingHalfEast: rStripE,
+                    StripBoundingHalfNorth: rStripN,
+                    SpawnEast: rSpawnE,
+                    SpawnNorth: rSpawnN,
+                    TrueHeadingDeg: r.HeadingDeg,
+                    SurfaceOverride: r.SurfaceOverride,
+                    IsDefault: false));
+            }
+
+            if (secList.Count > 0)
+            {
+                secondaries = secList.ToArray();
+            }
+        }
+
+        projected = spec with
+        {
+            CenterEast = centerEast,
+            CenterNorth = centerNorth,
+            GridHeadingRad = gridHeadingRad,
+            FwdE = fwdE,
+            FwdN = fwdN,
+            RightE = rightE,
+            RightN = rightN,
+            ClearBoundingHalfEast = clearBoundE,
+            ClearBoundingHalfNorth = clearBoundN,
+            StripBoundingHalfEast = stripBoundE,
+            StripBoundingHalfNorth = stripBoundN,
+            SpawnEast = spawnEast,
+            SpawnNorth = spawnNorth,
+            SecondaryRunways = secondaries,
+        };
+        return true;
+    }
+
+    /// <summary>
+    /// Projects every globally resolved airfield against <paramref name="anchor"/>:
+    /// <list type="bullet">
+    ///   <item><paramref name="registered"/> keeps all global airfields (preserving WGS84
+    ///         lat/lon/ECEF for charts and ECEF streaming), with nearby strips placed in the
+    ///         active tangent frame and distant strips parked outside the ±512 km window so flat
+    ///         spatial queries never false-positive.</item>
+    ///   <item><paramref name="localGraded"/> contains only the strips inside
+    ///         <paramref name="maxTangentDistanceMeters"/> for runway ground grading.</item>
+    /// </list>
+    /// </summary>
+    public static void ProjectAllForUniversalAnchor(
+        AirfieldPlacementSpec[] globalSpecs,
+        AirfieldCatalog? catalog,
+        GlobeTangentAnchor anchor,
+        out AirfieldPlacementSpec[] registered,
+        out AirfieldPlacementSpec[] localGraded,
+        double maxTangentDistanceMeters = UniversalAnchorAirfieldRadiusMeters)
+    {
+        if (globalSpecs is null || globalSpecs.Length == 0)
+        {
+            registered = Array.Empty<AirfieldPlacementSpec>();
+            localGraded = Array.Empty<AirfieldPlacementSpec>();
+            return;
+        }
+
+        registered = new AirfieldPlacementSpec[globalSpecs.Length];
+        var local = new List<AirfieldPlacementSpec>(32);
+        for (int i = 0; i < globalSpecs.Length; i++)
+        {
+            AirfieldPlacementSpec spec = globalSpecs[i];
+            AirfieldSpec? rawSpec = catalog?.FindById(spec.Id);
+            if (TryProjectOntoUniversalAnchor(in spec, anchor, rawSpec, out AirfieldPlacementSpec proj, maxTangentDistanceMeters))
+            {
+                registered[i] = proj;
+                local.Add(proj);
+            }
+            else
+            {
+                registered[i] = spec with
+                {
+                    CenterEast = UniversalParkedCoordMeters,
+                    CenterNorth = UniversalParkedCoordMeters,
+                    SpawnEast = UniversalParkedCoordMeters,
+                    SpawnNorth = UniversalParkedCoordMeters,
+                    SecondaryRunways = null,
+                };
+            }
+        }
+
+        localGraded = local.Count > 0 ? local.ToArray() : Array.Empty<AirfieldPlacementSpec>();
+    }
+
+    private static bool TryProjectRunwayToUniversalAnchor(
+        double latDeg,
+        double lonDeg,
+        double trueHeadingDeg,
+        double lengthMeters,
+        double widthMeters,
+        GlobeTangentAnchor anchor,
+        double maxTangentDistanceMeters,
+        out double centerEast,
+        out double centerNorth,
+        out double gridHeadingRad,
+        out double fwdE,
+        out double fwdN,
+        out double rightE,
+        out double rightN,
+        out double clearBoundE,
+        out double clearBoundN,
+        out double stripBoundE,
+        out double stripBoundN,
+        out double spawnEast,
+        out double spawnNorth)
+    {
+        double latRad = latDeg * DeterministicMath.DegToRad;
+        double lonRad = lonDeg * DeterministicMath.DegToRad;
+        if (!anchor.TryProjectGeodetic(latRad, lonRad, out centerEast, out centerNorth)
+            || DeterministicMath.Abs(centerEast) > maxTangentDistanceMeters
+            || DeterministicMath.Abs(centerNorth) > maxTangentDistanceMeters)
+        {
+            centerEast = 0.0;
+            centerNorth = 0.0;
+            gridHeadingRad = 0.0;
+            fwdE = 0.0;
+            fwdN = 1.0;
+            rightE = 1.0;
+            rightN = 0.0;
+            clearBoundE = 0.0;
+            clearBoundN = 0.0;
+            stripBoundE = 0.0;
+            stripBoundN = 0.0;
+            spawnEast = 0.0;
+            spawnNorth = 0.0;
+            return false;
+        }
+
+        // Project a +100 m geodetic step along the runway's true heading onto the tangent plane
+        // so runway azimuth stays exact even hundreds of km from the anchor at high latitudes.
+        double hdgRad = trueHeadingDeg * DeterministicMath.DegToRad;
+        double sinH = DeterministicMath.Sin(hdgRad);
+        double cosH = DeterministicMath.Cos(hdgRad);
+        const double probeMeters = 100.0;
+        double sinLat = DeterministicMath.Sin(latRad);
+        double cosLat = DeterministicMath.Cos(latRad);
+        double denom = DeterministicMath.Sqrt(1.0 - Wgs84EccentricitySq * sinLat * sinLat);
+        double nu = Wgs84SemiMajorAxisM / denom;
+        double rho = Wgs84SemiMajorAxisM * (1.0 - Wgs84EccentricitySq) / (denom * denom * denom);
+        double probeLatRad = DeterministicMath.Clamp(
+            latRad + (probeMeters * cosH) / rho,
+            -DeterministicMath.HalfPi + 1e-6,
+            DeterministicMath.HalfPi - 1e-6);
+        double lonDenom = DeterministicMath.Max(1.0, nu * DeterministicMath.Abs(cosLat));
+        double probeLonRad = GlobeTangentAnchor.WrapLonRad(lonRad + (probeMeters * sinH) / lonDenom);
+
+        if (anchor.TryProjectGeodetic(probeLatRad, probeLonRad, out double probeE, out double probeN))
+        {
+            double dE = probeE - centerEast;
+            double dN = probeN - centerNorth;
+            double len = DeterministicMath.Sqrt(dE * dE + dN * dN);
+            if (len > 1e-3)
+            {
+                fwdE = dE / len;
+                fwdN = dN / len;
+                gridHeadingRad = DeterministicMath.Atan2(fwdE, fwdN);
+            }
+            else
+            {
+                fwdE = sinH;
+                fwdN = cosH;
+                gridHeadingRad = hdgRad;
+            }
+        }
+        else
+        {
+            fwdE = sinH;
+            fwdN = cosH;
+            gridHeadingRad = hdgRad;
+        }
+
+        rightE = fwdN;
+        rightN = -fwdE;
+        double halfL = lengthMeters * 0.5;
+        double halfW = widthMeters * 0.5;
+        double clearHalfLen = halfL + ClearCorridorEnds;
+        double clearHalfWid = DeterministicMath.Max(ClearCorridorHalfWidth, halfW + 90.0);
+        clearBoundE = DeterministicMath.Abs(fwdE) * clearHalfLen + DeterministicMath.Abs(rightE) * clearHalfWid;
+        clearBoundN = DeterministicMath.Abs(fwdN) * clearHalfLen + DeterministicMath.Abs(rightN) * clearHalfWid;
+        double stripHalfLen = halfL + ShoulderMeters;
+        double stripHalfWid = halfW + ShoulderMeters;
+        stripBoundE = DeterministicMath.Abs(fwdE) * stripHalfLen + DeterministicMath.Abs(rightE) * stripHalfWid;
+        stripBoundN = DeterministicMath.Abs(fwdN) * stripHalfLen + DeterministicMath.Abs(rightN) * stripHalfWid;
+        double spawnOffset = -halfL + AirfieldPlacementSpec.SpawnAlongMeters;
+        spawnEast = centerEast + fwdE * spawnOffset;
+        spawnNorth = centerNorth + fwdN * spawnOffset;
+        return true;
+    }
 }

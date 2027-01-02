@@ -12,6 +12,9 @@ public partial class Main : Node3D
 
     private GeodeticTerrain? _universalGlobeTerrain;
     private RegionalZoneManager? _regionalZoneManager;
+    private AirfieldCatalog? _universalAirfieldCatalog;
+    private AirfieldPlacementSpec[] _universalGlobalAirfields = Array.Empty<AirfieldPlacementSpec>();
+    private AirfieldSurface? _universalAirfieldSurface;
     private double _lastZoneLatDeg = double.NaN;
     private double _lastZoneLonDeg = double.NaN;
 
@@ -110,6 +113,104 @@ public partial class Main : Node3D
             diagnostics: _globeCombatDiagnostics);
     }
 
+    private AirfieldStreamer BuildUniversalGlobeAirfields(GlobeRender universalGlobe)
+    {
+        MissionDate? missionDate = ResolveMissionDate();
+        AirfieldCatalog rawCatalog = Airfield.LoadCatalog().FilterForEarthGlobe();
+        AirfieldCatalog catalog = missionDate.HasValue ? rawCatalog.FilterForDate(missionDate.Value) : rawCatalog;
+        AirfieldPlacementSpec[] globalSpecs = catalog.ResolveAllGlobal();
+        _universalAirfieldCatalog = catalog;
+        _universalGlobalAirfields = globalSpecs;
+
+        AirfieldCatalog.ProjectAllForUniversalAnchor(
+            globalSpecs,
+            catalog,
+            universalGlobe.Anchor,
+            out AirfieldPlacementSpec[] registered,
+            out AirfieldPlacementSpec[] localGraded);
+        Airfield.RegisterCatalog(registered, catalog);
+
+        _universalAirfieldSurface = new AirfieldSurface(_ground, localGraded, allowEmpty: true);
+        _ground = _universalAirfieldSurface;
+
+        AirfieldProfileLibrary airfieldProfileLibrary = Airfield.LoadProfileLibrary();
+        string? airfieldProfileOpt = ReadUserOption("--airfield-profile");
+        string? airfieldSurfaceOpt = ReadUserOption("--airfield-surface");
+        _impulseAirfieldProfileLibrary = airfieldProfileLibrary;
+        _impulseAirfieldProfileOverride = airfieldProfileOpt;
+        _impulseAirfieldSurfaceOverride = airfieldSurfaceOpt;
+        _cachedImpulseGroundSurface = WheelGroundFxModel.ClassifySurface("default", AirfieldSurfaceType.Grass, onAirfield: false);
+        _cachedImpulseAirfieldIndex = int.MinValue;
+
+        GD.Print(FormattableString.Invariant(
+            $"[globe] universal airfields registered={registered.Length} localGraded={localGraded.Length}"));
+
+        return new AirfieldStreamer(
+            _heightmap,
+            _heightmap.Meta.Origin,
+            registered,
+            airfieldProfileLibrary,
+            UniversalGlobeTheatreId,
+            airfieldProfileOpt,
+            airfieldSurfaceOpt,
+            null,
+            () => _weatherPreset,
+            universalGlobe,
+            enableProps: !HasUserFlag("--no-airfield-props"),
+            airfieldSurface: _universalAirfieldSurface);
+    }
+
+    private void ReprojectUniversalAirfieldsForAnchor(GlobeTangentAnchor anchor)
+    {
+        if (_universalGlobalAirfields.Length == 0)
+        {
+            return;
+        }
+
+        AirfieldCatalog.ProjectAllForUniversalAnchor(
+            _universalGlobalAirfields,
+            _universalAirfieldCatalog,
+            anchor,
+            out AirfieldPlacementSpec[] registered,
+            out AirfieldPlacementSpec[] localGraded);
+        Airfield.RegisterCatalog(registered, _universalAirfieldCatalog);
+        _universalAirfieldSurface?.ReplaceAirfields(localGraded, allowEmpty: true);
+        _airfields?.OnUniversalAnchorRebased();
+    }
+
+    private void LogUniversalSpawnPackCoverage(double latDeg, double lonDeg)
+    {
+        if (_universalGlobeTerrain is null || !double.IsFinite(latDeg) || !double.IsFinite(lonDeg))
+        {
+            return;
+        }
+
+        double wrappedLon = GlobeTangentAnchor.WrapLonDeg(lonDeg);
+        var key = new GeodeticTerrain.Key(
+            GeodeticTerrain.WrapLonDeg((int)Math.Floor(wrappedLon)),
+            Math.Clamp((int)Math.Floor(latDeg), -90, 89));
+        if (_universalGlobeTerrain.HasPage(key))
+        {
+            return;
+        }
+
+        string packHint = "a regional geodetic terrain pack";
+        RegionalZoneRegistry reg = RegionalZoneRegistry.Default;
+        for (int i = 0; i < reg.Count; i++)
+        {
+            RegionalZoneDescriptor zone = reg.GetAt(i);
+            if (!string.IsNullOrEmpty(zone.PackSubdir)
+                && RegionalZoneRegistry.DistanceToZoneKm(zone, latDeg, wrappedLon) <= 1.0)
+            {
+                packHint = $"{zone.DisplayName} ({zone.PackSubdir})";
+                break;
+            }
+        }
+
+        GD.PushWarning(FormattableString.Invariant(
+            $"[globe] coarse ETOPO1 base DEM at ({latDeg:F3}, {wrappedLon:F3}): high-res pack '{packHint}' is not installed locally (install world packs or copy game/assets/terrain/<pack> to see coastlines & satellite imagery)."));
+    }
+
     private void RebaseUniversalAnchorForSpawn(double latDeg, double lonDeg)
     {
         if (_renderOrigin.Globe is not { Mode: GlobeCoordinateMode.UniversalTangent } uGlobe)
@@ -125,8 +226,10 @@ public partial class Main : Node3D
             uGlobe.RebaseAnchor(newAnchor, 0.0, 0.0);
             CloudFields.ActiveUniversalAnchor = newAnchor;
             _terrain?.BeginUniversalAnchorRebase();
+            ReprojectUniversalAirfieldsForAnchor(newAnchor);
         }
 
         UpdateUniversalRegionalZones(latDeg, wrappedLon, force: true);
+        LogUniversalSpawnPackCoverage(latDeg, wrappedLon);
     }
 }
