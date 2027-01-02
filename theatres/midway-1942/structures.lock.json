@@ -1,0 +1,20 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R6_C2": "ced06ba22ee99ee5ee81f619670b5829f6284333feacbdac61262d6b68849c8b"
+    },
+    "tiles": [
+      "R6_C2"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 28078811,
+      "file": "hawaii-270101.osm.pbf",
+      "region": "north-america/us/hawaii",
+      "sha256": "aeb35688d3bf4faf8d1a6c5c874391735685ba66e65255bc2954c25a0da70a71"
+    }
+  ]
+}

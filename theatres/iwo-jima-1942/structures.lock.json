@@ -1,0 +1,22 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R6_C32": "efcd33659b4459ec1f5f517d0cbdf1a8fe4c422e97c7b8c1e1414f5b64a9b7ad",
+      "R7_C32": "04d6f008ec9d11a381e0b90465982c55b7264c79b65b520dbcf656f51bb5b60e"
+    },
+    "tiles": [
+      "R6_C32",
+      "R7_C32"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 534269798,
+      "file": "kanto-270101.osm.pbf",
+      "region": "asia/japan/kanto",
+      "sha256": "63e7f4d5241bf2769f7f97037d491abec60de0708c64df037f9727103645c587"
+    }
+  ]
+}

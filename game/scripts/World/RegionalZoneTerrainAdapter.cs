@@ -23,7 +23,7 @@ internal sealed class RegionalZoneTerrainAdapter : ITerrainSource
     public int Width => 0;
     public int Height => 0;
     public double Spacing => 90.0;
-    public double HalfExtent => 250_000.0;
+    public double HalfExtent { get; }
     public IReadOnlyList<TerrainLayer> Layers => _emptyLayers;
     internal RegionalZoneDescriptor Zone => _zone;
 
@@ -38,6 +38,11 @@ internal sealed class RegionalZoneTerrainAdapter : ITerrainSource
         _geodetic = geodetic;
         _universalAirfields = universalAirfields;
         _anchorProvider = anchorProvider;
+        HalfExtent = string.Equals(zone.Id, RegionalZoneRegistry.EuropeZoneId, StringComparison.OrdinalIgnoreCase)
+            ? 2_500_000.0
+            : string.Equals(zone.Id, RegionalZoneRegistry.SolomonsZoneId, StringComparison.OrdinalIgnoreCase)
+                ? 650_000.0
+                : 250_000.0;
         Meta = new TerrainMeta
         {
             Id = zone.Id,
@@ -70,7 +75,10 @@ internal sealed class RegionalZoneTerrainAdapter : ITerrainSource
             return airfields.HeightAt(tx, ty);
         }
 
-        return _geodetic.HeightAtLatLon(geo.Latitude, geo.Longitude);
+        return _geodetic.HeightAtLatLon(
+            geo.Latitude * GlobeTangentAnchor.RadToDeg,
+            geo.Longitude * GlobeTangentAnchor.RadToDeg,
+            GeodeticTerrain.Fine);
     }
 }
 

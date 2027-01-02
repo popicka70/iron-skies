@@ -1,0 +1,27 @@
+# World structures inputs for rabaul-1942 (Spec 0210, ADR-0078).
+era = "pacific_island_1942"
+cell_size_m = 2000
+block_size_m = 8000
+
+[region]
+crs = "EPSG:32756"
+origin_e = 400121.995
+origin_n = 9530180.525
+bounds_m = [-80000, -56000, 56000, 56000]
+tier = "A"
+palette = "pacific_island"
+registry = "pacific-structures-regions.toml"
+height_source = "geodetic"
+height_pack = "pacific-geodetic-1942"
+
+[osm]
+provider = "geofabrik"
+extracts = ["australia-oceania/papua-new-guinea"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

@@ -216,28 +216,47 @@ class _GeodeticSet:
     allow_negative = False
     density = 1200
 
-    def __init__(self, directory: Path):
+    def __init__(self, directory: Path, *, crs: str = CRS,
+                 origin_e: float = ORIGIN_EASTING,
+                 origin_n: float = ORIGIN_NORTHING):
         from rasterio.warp import transform
 
         self.directory = directory
+        self.crs = crs
+        self.origin_e = float(origin_e)
+        self.origin_n = float(origin_n)
         meta = json.loads((directory / "catalog.json").read_text())
-        if meta["version"] != 1 or meta["dem"] != "copernicus-glo90":
+        version = meta.get("version")
+        if version not in (1, 2) or meta.get("dem") != "copernicus-glo90":
             raise ValueError(f"{directory}: unsupported geodetic height catalog")
+        self.version = int(version)
         self.bounds = meta["bounds"]
+        self.pages: set[tuple[int, int]] | None = (
+            {(int(p[0]), int(p[1])) for p in meta.get("pages", [])}
+            if self.version == 2 else None
+        )
         self.transform = transform
         self._tiles = OrderedDict()
 
     def sample(self, x, y):
-        lons, lats = self.transform(CRS, "EPSG:4326", [x + ORIGIN_EASTING], [y + ORIGIN_NORTHING])
+        lons, lats = self.transform(self.crs, "EPSG:4326",
+                                    [x + self.origin_e], [y + self.origin_n])
         lon, lat = lons[0], lats[0]
-        w, s, e, n = self.bounds
-        if not (w <= lon <= e and s <= lat <= n):
-            raise ValueError(f"region height query outside geodetic coverage: {lon:.6f},{lat:.6f}")
-        key = tx, ty = min(math.floor(lon), e - 1), min(math.floor(lat), n - 1)
+        if self.version == 2:
+            key = tx, ty = math.floor(lon), math.floor(lat)
+            if self.pages is None or key not in self.pages:
+                return 0.0
+        else:
+            w, s, e, n = self.bounds
+            if not (w <= lon <= e and s <= lat <= n):
+                raise ValueError(f"region height query outside geodetic coverage: {lon:.6f},{lat:.6f}")
+            key = tx, ty = min(math.floor(lon), e - 1), min(math.floor(lat), n - 1)
         d = self.density
         tile = self._tiles.get(key)
         if tile is None:
             path = self.directory / f"h{d}" / f"{tx}_{ty}.bin"
+            if self.version == 2 and not path.exists():
+                return 0.0
             tile = np.frombuffer(zlib.decompress(path.read_bytes()), dtype="<i2").reshape(d + 1, d + 1)
             self._tiles[key] = tile
             if len(self._tiles) > MAX_TILES:
@@ -260,21 +279,32 @@ class HeightSource:
         self.sources: list[_RegionLayer | _Layer | _TileSet | _GeodeticSet] = []
         self.found: list[str] = []
         self.sea_level_floor = sea_level_floor
-        if water_mask_path is None:
-            candidate = ROOT / "game" / "assets" / "water" / "polder-mask.json"
-            water_mask_path = candidate if candidate.exists() else None
-        self.mask = water_mask.load(water_mask_path)
-
+        region_cfg: dict = {}
         config = THEATRES / region_id / "structures.toml"
         if config.is_file():
-            height_source = tomllib.loads(config.read_text()).get("region", {}).get("height_source")
-            if height_source == "geodetic":
-                directory = Path(root) / "europe-geodetic-1944"
-                self.sources.append(_GeodeticSet(directory))
-                self.found.append("europe-geodetic-1944 GLO-90")
-                return
-            if height_source is not None:
-                raise ValueError(f"{config}: unsupported region height_source {height_source!r}")
+            region_cfg = tomllib.loads(config.read_text()).get("region", {})
+        crs = region_cfg.get("crs", CRS)
+        origin_e = float(region_cfg.get("origin_e", ORIGIN_EASTING))
+        origin_n = float(region_cfg.get("origin_n", ORIGIN_NORTHING))
+
+        if water_mask_path is None:
+            if crs == CRS:
+                candidate = ROOT / "game" / "assets" / "water" / "polder-mask.json"
+                water_mask_path = candidate if candidate.exists() else None
+            else:
+                water_mask_path = None
+        self.mask = water_mask.load(water_mask_path)
+
+        height_source = region_cfg.get("height_source")
+        if height_source == "geodetic":
+            height_pack = str(region_cfg.get("height_pack") or "europe-geodetic-1944")
+            directory = Path(root) / height_pack
+            self.sources.append(_GeodeticSet(
+                directory, crs=crs, origin_e=origin_e, origin_n=origin_n))
+            self.found.append(f"{height_pack} GLO-90")
+            return
+        if height_source is not None:
+            raise ValueError(f"{config}: unsupported region height_source {height_source!r}")
 
         region_dir = Path(root) / region_id
         region_meta = region_dir / "meta.json"

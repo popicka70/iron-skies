@@ -2041,28 +2041,18 @@ def apply_density(kept: list[Footprint], era: dict) -> list[Footprint]:
 
 
 def region_entries(theatre: Theatre, registry: list[str]) -> list[RegionBounds]:
-    """Resolve registry ids to bounds and ownership areas.
-
-    Each region's ``structures.toml`` decides its ownership kind. A region with
-    ``ownership = "extracts"`` also loads its pinned Geofabrik outlines here
-    (spec 0010 P7 follow-up); bounds-only regions carry no geometry and keep
-    today's byte-identical output.
-    """
+    """Resolve registry ids to bounds and ownership areas (same CRS/origin frame)."""
     if theatre.id not in registry:
-        raise SystemExit(f"{theatre.id} is not listed in the structure ownership "
-                         f"registry theatres/structures-regions.toml "
-                         f"(regions = {registry})")
+        raise SystemExit(f"{theatre.id} not in {theatre.registry_path} ({registry})")
+    frame = (theatre.crs, theatre.origin_e, theatre.origin_n)
     regions = []
     for region_id in registry:
-        config = theatre if region_id == theatre.id else load_theatre(region_id)
-        ownership = config.ownership
-        geometry = None
-        digest = ""
-        if ownership == "extracts":
-            geometry = ownership_geometry(config)
-            digest = poly_digest(config)
-        regions.append(RegionBounds(region_id, config.bounds_m, ownership,
-                                    geometry, digest))
+        cfg = theatre if region_id == theatre.id else load_theatre(region_id)
+        if (cfg.crs, cfg.origin_e, cfg.origin_n) != frame:
+            continue
+        own = cfg.ownership
+        geom, dig = (ownership_geometry(cfg), poly_digest(cfg)) if own == "extracts" else (None, "")
+        regions.append(RegionBounds(region_id, cfg.bounds_m, own, geom, dig))
     return regions
 
 
@@ -3718,10 +3708,11 @@ def landmarks_only(theatre: Theatre, *, out_dir: Path | None = None,
     from fetch_structure_sources import osm_paths
 
     if registry is None:
-        registry = load_registry()
+        registry = load_registry(theatre.registry_path)
     if theatre.id in registry:
         registry = list(registry[:registry.index(theatre.id) + 1])
     regions = region_entries(theatre, registry)
+    registry = [region.id for region in regions]
     if out_dir is None:
         out_dir = theatre.output_dir()
     if landmarks_file is None:
@@ -3802,13 +3793,14 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
     from structure_fill import settings as fill_settings
 
     if registry is None:
-        registry = load_registry()
+        registry = load_registry(theatre.registry_path)
     # Only this region and the regions before it can own its cells, so the
     # manifest and the tile keys use that prefix: appending a later region to
     # the registry must not change (or invalidate) an earlier region's bundle.
     if theatre.id in registry:
         registry = list(registry[:registry.index(theatre.id) + 1])
     regions = region_entries(theatre, registry)
+    registry = [region.id for region in regions]
     if osm_file is None:
         osm_file = osm_paths(theatre)
     if ghsl_files is None:
