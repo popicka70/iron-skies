@@ -29,7 +29,7 @@ public sealed class RegionalZoneTests
     public void BuiltInZonesActivateIndependentlyForLondonCentralAsiaAndGuadalcanal()
     {
         RegionalZoneRegistry registry = RegionalZoneRegistry.CreateDefault();
-        Assert.Equal(12, registry.Count);
+        Assert.Equal(34, registry.Count);
         Assert.True(registry.TryGetZone(RegionalZoneRegistry.EuropeZoneId, out RegionalZoneDescriptor? europe));
         Assert.True(registry.TryGetZone(RegionalZoneRegistry.SolomonsZoneId, out RegionalZoneDescriptor? solomons));
         Assert.True(registry.TryGetZone(RegionalZoneRegistry.PacificZoneId, out RegionalZoneDescriptor? pacific));
@@ -430,5 +430,62 @@ public sealed class RegionalZoneTests
         // CRS lookup isolates Solomon Islands rect from Europe rect.
         Assert.Equal(0, catalog.SelectPage(0.0, 0.0, "EPSG:32757", isGlobe: true, out string? zoneId, out _, out _));
         Assert.Equal("solomons-1942", zoneId);
+    }
+
+    [Fact]
+    public void ConcretePacificZonesDoNotOverlapAndCoverAllPacificStartLocationsAndAirfields()
+    {
+        RegionalZoneRegistry registry = RegionalZoneRegistry.CreateDefault();
+        RegionalZoneDescriptor[] pacificConcrete = registry.Zones
+            .Where(z => !string.Equals(z.Id, RegionalZoneRegistry.EuropeZoneId, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(z.Id, RegionalZoneRegistry.PacificZoneId, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        Assert.Equal(32, pacificConcrete.Length);
+        Assert.All(pacificConcrete, z => Assert.True(z.SupportsStructures && z.SupportsForests, z.Id));
+
+        // No two concrete Pacific/Solomons zones may overlap in WGS84 lat/lon.
+        for (int i = 0; i < pacificConcrete.Length; i++)
+        {
+            RegionalZoneDescriptor a = pacificConcrete[i];
+            for (int j = i + 1; j < pacificConcrete.Length; j++)
+            {
+                RegionalZoneDescriptor b = pacificConcrete[j];
+                bool lonOverlap = a.MinLonDeg < b.MaxLonDeg && b.MinLonDeg < a.MaxLonDeg;
+                bool latOverlap = a.MinLatDeg < b.MaxLatDeg && b.MinLatDeg < a.MaxLatDeg;
+                Assert.False(lonOverlap && latOverlap, $"Zones '{a.Id}' and '{b.Id}' overlap.");
+            }
+        }
+
+        string root = FindRepoRoot();
+        AirfieldCatalog full = AirfieldCatalog.Load(
+            File.ReadAllText(Path.Combine(root, "game", "assets", "airfields", "airfields.json")));
+        AirfieldCatalog pacificAirfields = full.FilterForTheatre(AirfieldCatalog.PacificTheatreId);
+        Assert.Equal(58, pacificAirfields.Specs.Count);
+        foreach (AirfieldSpec spec in pacificAirfields.Specs)
+        {
+            int hits = pacificConcrete.Count(z => RegionalZoneRegistry.DistanceToZoneKm(z, spec.Latitude, spec.Longitude) == 0.0);
+            Assert.True(hits == 1, $"Pacific airfield '{spec.Id}' ({spec.Latitude}, {spec.Longitude}) covered by {hits} concrete zones (expected 1).");
+        }
+
+        using var doc = System.Text.Json.JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(root, "game", "assets", "starts", "start_locations.json")));
+        System.Text.Json.JsonElement locs = doc.RootElement.TryGetProperty("locations", out var l) ? l : doc.RootElement;
+        int pacificStarts = 0;
+        foreach (var loc in locs.EnumerateArray())
+        {
+            double lat = loc.TryGetProperty("lat", out var la) ? la.GetDouble() : loc.GetProperty("latitude").GetDouble();
+            double lon = loc.TryGetProperty("lon", out var lo) ? lo.GetDouble() : loc.GetProperty("longitude").GetDouble();
+            if (lon <= 60.0 && lon >= -100.0)
+            {
+                continue;
+            }
+
+            pacificStarts++;
+            string id = loc.TryGetProperty("id", out var idProp) ? idProp.GetString() ?? "?" : "?";
+            int hits = pacificConcrete.Count(z => RegionalZoneRegistry.DistanceToZoneKm(z, lat, lon) == 0.0);
+            Assert.True(hits == 1, $"Pacific start '{id}' ({lat}, {lon}) covered by {hits} concrete zones (expected 1).");
+        }
+
+        Assert.Equal(28, pacificStarts);
     }
 }

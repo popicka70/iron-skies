@@ -1,0 +1,20 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R8_C35": "5beea11d1d4f5b13a6fc0d21c07167ff9f54ec78c8f734a396eed36a74f412cb"
+    },
+    "tiles": [
+      "R8_C35"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 4584168,
+      "file": "marshall-islands-270101.osm.pbf",
+      "region": "australia-oceania/marshall-islands",
+      "sha256": "ff24cf204c8a47d4f4d6006bce20f5fc46e0776d60a9c0e12da2b22bc3485b70"
+    }
+  ]
+}

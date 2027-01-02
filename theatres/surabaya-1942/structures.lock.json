@@ -1,0 +1,20 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R10_C30": "8411cb60f55848685a4d9f94728d11588169fc3fc58c7c20bdff2edc89e2e8fd"
+    },
+    "tiles": [
+      "R10_C30"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 901496143,
+      "file": "java-270101.osm.pbf",
+      "region": "asia/indonesia/java",
+      "sha256": "715d7b161e108f843aee57622bb43855c773450fe5e4f8f843e30e5f01dc2aba"
+    }
+  ]
+}

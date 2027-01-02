@@ -380,6 +380,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--detail", action="store_true",
                         help="also build 30 m rgb3600 detail ortho for flagship battlefields")
+    parser.add_argument("--detail-only", action="store_true",
+                        help="build only 30 m rgb3600 detail ortho cells (skip base height/imagery)")
     parser.add_argument("--detail-quality", type=int, default=88)
     parser.add_argument("--heights-only", action="store_true",
                         help="stop after GLO-90 height pages (skip Sentinel-2 imagery)")
@@ -393,14 +395,32 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--workers must be positive")
 
     config = load_config(args.config)
-    bounds = tuple(int(v) for v in config["bounds"])
-    keys, stats = select_pacific_pages(config, land_mask_path=args.land_mask)
-    reduction_pct = (1.0 - stats["final"] / stats["dense"]) * 100.0 if stats["dense"] else 0.0
-
     detail_output = args.detail_output
     if detail_output is None:
         detail_id = config.get("detailId") or DEFAULT_DETAIL_OUTPUT.name
         detail_output = args.output.parent / detail_id
+
+    if args.detail_only:
+        if args.dry_run:
+            detail_cells = collect_detail_cells(config, geo_dir=args.output if args.output.is_dir() else None)
+            print(
+                f"Dry run (--detail-only): detail_cells={len(detail_cells)} across "
+                f"{len(config.get('detailBattlefields', ()))} battlefields -> {detail_output}",
+                flush=True,
+            )
+            return 0
+        build_detail_pack(
+            config,
+            geo_dir=args.output,
+            detail_output=detail_output,
+            workers=args.workers,
+            quality=args.detail_quality,
+        )
+        return 0
+
+    bounds = tuple(int(v) for v in config["bounds"])
+    keys, stats = select_pacific_pages(config, land_mask_path=args.land_mask)
+    reduction_pct = (1.0 - stats["final"] / stats["dense"]) * 100.0 if stats["dense"] else 0.0
 
     seed_dirs: list[Path] = list(args.seed_from)
     if not args.no_seed:

@@ -1,0 +1,20 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R9_C36": "7e9735cded05453551777dcecec0a34dce11896043179487911d74a3d9fbd5f3"
+    },
+    "tiles": [
+      "R9_C36"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 2464060,
+      "file": "kiribati-270101.osm.pbf",
+      "region": "australia-oceania/kiribati",
+      "sha256": "9a2a04811a82ab6e6678223bb7797968ed9e364362b838709fba384138cfc7fd"
+    }
+  ]
+}
