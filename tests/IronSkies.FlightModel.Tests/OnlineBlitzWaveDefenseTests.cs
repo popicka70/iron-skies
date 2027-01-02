@@ -165,7 +165,7 @@ public sealed class OnlineBlitzWaveDefenseTests
             ("blitz-normandy-beachhead-1944", "axis", "ju87d", "ju88-a4"),
             ("blitz-kursk-prokhorovka-1943", "axis", "ju87d", "he111-h16"),
             ("blitz-ruhr-jabo-defense-1944", "allies", "typhoon-1b", "b26b"),
-            ("blitz-guadalcanal-henderson-1942", "axis", "a6m2", "a6m2"),
+            ("blitz-guadalcanal-henderson-1942", "axis", "d3a1", "d3a1"),
         };
 
         Span<OnlineAiWaypoint> wps = stackalloc OnlineAiWaypoint[OnlineAiScaler.MaxWaypointsPerPlan];

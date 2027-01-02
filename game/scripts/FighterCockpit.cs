@@ -248,6 +248,7 @@ internal sealed class FighterCockpit
             "il4" => (Fit.VvsTwin, "Ilyushin Il-4 (DB-3F)"),
             "tu2" => (Fit.VvsTwin, "Tupolev Tu-2S"),
             "a6m2" => (Fit.IjnFighter, "Mitsubishi A6M2 Model 21 Zero"),
+            "d3a1" => (Fit.IjnFighter, "Aichi D3A1 Model 11 Val"),
             "he177" => (Fit.Ju88, "Heinkel He 177 A-5 Greif"),
             _ => throw new ArgumentOutOfRangeException(nameof(aircraftId), aircraftId, "No fighter cockpit fit"),
         };
@@ -311,7 +312,7 @@ internal sealed class FighterCockpit
 
         MeshInstance3D? Mesh(string name) => root.FindChild(name, true, false) as MeshInstance3D;
         var rearArmour = Mesh("RearArmourPane");
-        bool fixedGear = fit is Fit.TanteJu or Fit.Ju87 or Fit.Ww1Scout || aircraftId == "po2";
+        bool fixedGear = fit is Fit.TanteJu or Fit.Ju87 or Fit.Ww1Scout || aircraftId is "po2" or "d3a1";
         var gearUpMesh = Mesh("GearUp");
         var gearDownLeft = Mesh("GearDownLeft");
         var gearDownRight = Mesh("GearDownRight");

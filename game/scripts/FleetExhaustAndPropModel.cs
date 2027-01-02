@@ -16,7 +16,7 @@ public static partial class FleetExhaustAndPropModel
 
     public static readonly string[] All26Aircraft =
     {
-        "a20g", "a6m2", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
+        "a20g", "a6m2", "ar234-b2", "b17g", "b24j", "b25j", "b26b", "d3a1",
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "he177", "hs129", "ju52-3m", "ju87d", "ju88-a4", "la5fn", "la7", "lancaster-b1", "me262-a1a",
         "mosquito-fb6", "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "pe2", "po2", "hurricane-mk2b", "il2m3", "il4", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",

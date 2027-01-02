@@ -989,7 +989,7 @@ public sealed partial class CrewStationSchematicOverlay : Control
     {
         "b17g" or "b24j" or "lancaster-b1" or "halifax-b3" => 4,
         "ju52-3m" => 3,
-        "ju87d" or "po2" => 1,
+        "ju87d" or "po2" or "d3a1" => 1,
         _ => 2,
     };
 

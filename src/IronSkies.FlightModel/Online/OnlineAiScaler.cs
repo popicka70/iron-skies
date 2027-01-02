@@ -530,6 +530,7 @@ public sealed class OnlineAiScaler
             return OnlineAiAircraftClass.TwinFighterOrRecon;
 
         if (id.Equals("ju87d", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("d3a1", StringComparison.OrdinalIgnoreCase)
             || id.Equals("il2m3", StringComparison.OrdinalIgnoreCase)
             || id.Equals("hs129", StringComparison.OrdinalIgnoreCase))
             return OnlineAiAircraftClass.AttackerOrDiveBomber;
@@ -877,6 +878,7 @@ public sealed class OnlineAiScaler
         ReadOnlySpan<char> id = aircraftId.AsSpan().Trim();
         return id.Equals("a20g", StringComparison.OrdinalIgnoreCase)
             || id.Equals("ju87d", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("d3a1", StringComparison.OrdinalIgnoreCase)
             || id.Equals("il2m3", StringComparison.OrdinalIgnoreCase)
             || id.Equals("hs129", StringComparison.OrdinalIgnoreCase)
             || id.Equals("typhoon-1b", StringComparison.OrdinalIgnoreCase)
