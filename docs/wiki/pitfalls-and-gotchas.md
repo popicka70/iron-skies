@@ -1,9 +1,10 @@
 ---
-updated: 2027-01-01
+updated: 2027-01-02
 covers:
   - "tools/**"
   - "game/scripts/**"
   - "src/**"
+  - "tests/**"
 related_adrs:
   - "0001"
   - "0007"

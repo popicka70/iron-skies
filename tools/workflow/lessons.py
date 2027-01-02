@@ -30,6 +30,7 @@ CONDITIONS = (
     "blender-missing-exit-code",
     "pacing-csv-raw-reader",
     "aircraft-tool-cli-args",
+    "raw-worktree-add",
 )
 FSTRING_BSLASH_QUOTE_RE = re.compile(
     r'(?<![A-Za-z0-9_])(?:[rR]?[fF]|[fF][rR])(?:"(?:[^"\\\n]|\\.)*\{[^}\n]*\\"|'
@@ -461,6 +462,26 @@ def _hits(guard: Guard, cmd: Command, branch_of: Callable[[str | None], str | No
         if LFS_JPG_RE.search(repo_path) or (LFS_JPG_RE.search(cmd.stdout_redirect) and not repo_path.startswith("docs/")):
             return not repo_path.startswith(("docs/media/", "game/assets/terrain/"))
         return False
+    if guard.when == "raw-worktree-add":
+        if cmd.remote:
+            return False
+        where = cmd.cwd
+        args = cmd.argv[1:]
+        k = 0
+        while k < len(args) and args[k].startswith("-"):
+            if args[k] == "-C" and k + 1 < len(args):
+                target = args[k + 1]
+                where = (
+                    os.path.normpath(os.path.join(where, target))
+                    if where and not os.path.isabs(target)
+                    else target
+                )
+                k += 2
+                continue
+            k += 2 if args[k] in ("-c", "--git-dir", "--work-tree") else 1
+        if where is not None and branch_of is not None and branch_of(where) is None:
+            return False
+        return True
     if guard.when == "remote-branch-gone":
         if cmd.remote or remote_absent is None:
             return False
