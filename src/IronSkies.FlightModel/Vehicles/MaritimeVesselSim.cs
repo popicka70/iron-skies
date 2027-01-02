@@ -104,6 +104,9 @@ public sealed class MaritimeVesselSim
     public uint Id { get; }
     public MaritimeVesselSpec Spec => _spec;
     public MaritimeDamageModel Damage => _damage;
+    /// <summary>Optional frontline-resolved faction overriding <see cref="MaritimeVesselSpec.Faction"/>.</summary>
+    public VesselFaction? RuntimeFaction { get; set; }
+    public VesselFaction EffectiveFaction => RuntimeFaction ?? _spec.Faction;
 
     public double EastM { get; private set; }
     public double NorthM { get; private set; }
@@ -171,9 +174,12 @@ public sealed class MaritimeVesselSim
         return waterDepthM >= minDepth && !_damage.CannotDive && !_damage.IsSinking && State != SubmarineState.Sunk;
     }
 
-    public bool ApplyProjectileHit(in MaritimeProjectileHit hit)
+    public bool ApplyProjectileHit(in MaritimeProjectileHit hit) =>
+        ApplyDetailedProjectileHit(in hit).Applied;
+
+    public MaritimeHitResult ApplyDetailedProjectileHit(in MaritimeProjectileHit hit)
     {
-        bool applied = _damage.ApplyProjectileHit(hit, DepthM, WorldPosition);
+        MaritimeHitResult result = _damage.ApplyDetailedProjectileHit(hit, DepthM, WorldPosition);
         if (_damage.CannotDive && _spec.IsSubmarine && IsBelowSurfaceState(State))
         {
             BeginEmergencyBlow();
@@ -181,7 +187,7 @@ public sealed class MaritimeVesselSim
 
         SyncSinkingState();
         UpdateDeckAaaFlag();
-        return applied;
+        return result;
     }
 
     public bool ApplyUnderwaterShock(in MaritimeBlastShock shock)
@@ -237,6 +243,7 @@ public sealed class MaritimeVesselSim
         double subPitchDeg = 0.0;
         if (State == SubmarineState.Sunk)
         {
+            _damage.MarkSunk();
             SpeedMs = 0.0;
             YawRateRadSec = 0.0;
             BallastVentActive = false;
@@ -536,7 +543,9 @@ public sealed class MaritimeVesselSim
         in MaritimeControlInput input, INavigableWaterQuery waterQuery, in WaterSample currentWater, double dt)
     {
         double throttle = DeterministicMath.Clamp(input.Throttle, -1.0, 1.0);
-        double rudderCmd = DeterministicMath.Clamp(input.Rudder, -1.0, 1.0);
+        double rudderCmd = _damage.RudderJammed
+            ? _damage.JammedRudderAngle
+            : DeterministicMath.Clamp(input.Rudder, -1.0, 1.0);
 
         double maxAhead = _spec.MaxSpeedMs;
         if (_spec.IsSubmarine && State == SubmarineState.Submerged)
@@ -619,11 +628,32 @@ public sealed class MaritimeVesselSim
 
         _damage.Step(dt, WorldPosition);
         _sinkingElapsedSec += dt;
-        double sinkRate = 1.2 + _damage.TotalFlood01 * 2.3 + (_damage.IsHullBroken ? 0.85 : 0.0);
-        _sinkVerticalOffsetM += sinkRate * dt;
 
         // Drive capsize (±110°..±165°) and bow/stern plunge (±48°) across the visible surface submergence window.
-        double submergeSpan = DeterministicMath.Max(4.0, _spec.FreeboardM + _spec.DraftM + 6.0);
+        double submergeSpan = DeterministicMath.Max(6.0, _spec.FreeboardM + _spec.DraftM + 6.0);
+        double sinkRate;
+        if (_damage.IsHullBroken)
+        {
+            // Catastrophic keel-break plunge: ~5-8 s surface capsize/fold, then rapid settling.
+            sinkRate = _sinkVerticalOffsetM < submergeSpan
+                ? (1.8 + _damage.TotalFlood01 * 1.8)
+                : 4.5;
+        }
+        else
+        {
+            // Realistic intact-keel flooding sink: 45-180 s on surface scaled by displacement.
+            double dispScale = DeterministicMath.Clamp(
+                DeterministicMath.Sqrt(1000.0 / DeterministicMath.Max(150.0, _spec.DisplacementTonnes)),
+                0.30,
+                1.45);
+            double surfaceRate = DeterministicMath.Clamp(
+                (submergeSpan / (55.0 / dispScale)) * (0.65 + 0.70 * _damage.TotalFlood01),
+                0.12,
+                1.40);
+            sinkRate = _sinkVerticalOffsetM < submergeSpan ? surfaceRate : 2.8;
+        }
+
+        _sinkVerticalOffsetM += sinkRate * dt;
         double capsizeFrac = DeterministicMath.Clamp(_sinkVerticalOffsetM / submergeSpan, 0.0, 1.0);
         double ease = capsizeFrac * capsizeFrac * (3.0 - 2.0 * capsizeFrac);
         PitchDeg = DeterministicMath.Clamp(
@@ -639,7 +669,7 @@ public sealed class MaritimeVesselSim
 
         if (_damage.IsHullBroken)
         {
-            BreakFoldRad = MoveTowards(BreakFoldRad, MaxBreakFoldRad, 0.14 * dt);
+            BreakFoldRad = MoveTowards(BreakFoldRad, MaxBreakFoldRad, 0.22 * dt);
         }
 
         ElevationM = water.SurfaceElevationM - DepthM - _damage.ExtraDraftM - _sinkVerticalOffsetM;
@@ -648,6 +678,7 @@ public sealed class MaritimeVesselSim
         {
             ElevationM = DeterministicMath.Max(water.BedElevationM, water.SurfaceElevationM - sunkLimit);
             State = SubmarineState.Sunk;
+            _damage.MarkSunk();
             SpeedMs = 0.0;
             Wake = default;
             return;

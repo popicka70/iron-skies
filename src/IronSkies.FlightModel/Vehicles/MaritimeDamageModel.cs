@@ -23,6 +23,7 @@ public enum VesselWeaponKind : byte
     SkipBomb = 4,
     DirectBomb = 5,
     DepthCharge = 6,
+    Torpedo = 7,
 }
 
 /// <summary>Hazard detonation/ignition events emitted for ADR-0037 strategic hazard coupling.</summary>
@@ -35,7 +36,7 @@ public enum MaritimeHazardEventKind : byte
     OilSlickIgnited = 4,
 }
 
-/// <summary>Direct projectile, rocket, skip-bomb, or bomb hit payload.</summary>
+/// <summary>Direct projectile, rocket, skip-bomb, bomb, or torpedo hit payload.</summary>
 public readonly record struct MaritimeProjectileHit(
     VesselHitZone Zone,
     VesselWeaponKind Weapon,
@@ -45,7 +46,13 @@ public readonly record struct MaritimeProjectileHit(
     double DamageRadiusM,
     bool IsIncendiary = false,
     bool IsWaterline = false,
-    double SideSign = 0.0);
+    double SideSign = 0.0,
+    VesselVitalModule TargetModule = VesselVitalModule.None,
+    int DeckMountIndex = -1,
+    double ImpactObliquityDeg = 0.0,
+    WarheadClass Warhead = WarheadClass.GeneralPurpose,
+    ExplosiveFillerKind Filler = ExplosiveFillerKind.Tnt,
+    bool IsBelowWaterline = false);
 
 /// <summary>Underwater or near-miss blast shockwave query in ENU metres.</summary>
 public readonly record struct MaritimeBlastShock(
@@ -68,10 +75,10 @@ public readonly record struct MaritimeHazardEvent(
 
 /// <summary>
 /// Engine-free, zero-allocation compartmentalized damage, armour penetration, underwater
-/// mining-shock, progressive flooding, sinking, oil slick, and hazard event model (ADR-0034).
+/// mining-shock, progressive flooding, sinking, oil slick, and hazard event model (ADR-0034, ADR-0075).
 /// Strictly uses <see cref="double"/> and <see cref="DeterministicMath"/>.
 /// </summary>
-public sealed class MaritimeDamageModel
+public sealed partial class MaritimeDamageModel
 {
     public const int MaxCompartments = MaritimeVesselCatalog.MaxCompartments;
     public const int MaxHazardEvents = 8;
@@ -102,6 +109,7 @@ public sealed class MaritimeDamageModel
         PressureHullIntegrity01 = spec.IsSubmarine ? 1.0 : 0.0;
         RudderAuthority01 = 1.0;
         PropulsionAuthority01 = 1.0;
+        InitializeModules();
     }
 
     public int CompartmentCount { get; }
@@ -131,8 +139,7 @@ public sealed class MaritimeDamageModel
     /// </summary>
     public double FireSmokeIntensity01 =>
         FireIntensity01 > 0.15 ? DeterministicMath.Clamp((FireIntensity01 - 0.15) / 0.85, 0.0, 1.0) : 0.0;
-    public bool DeckArmamentSilenced =>
-        _spec.DeckAaaMountIds.Length == 0 || DeckArmamentIntegrity01 <= 0.05 || AaaSuppressedTimerSec > 0.0;
+    public bool DeckArmamentSilenced => !HasAnyOperationalDeckMount;
 
     /// <summary>Returns true once when <see cref="IsHullBroken"/> transitions to true (for Channel 3 <c>EntityEventKind.HullBreak</c> replication).</summary>
     public bool ConsumeHullBreakTriggered()
@@ -213,65 +220,122 @@ public sealed class MaritimeDamageModel
     }
 
     /// <summary>
-    /// Applies a direct projectile, rocket, skip-bomb, or bomb hit.
-    /// Returns false when completely deflected (e.g., gun hits against a submarine past 6 m depth).
+    /// Applies a direct projectile, rocket, skip-bomb, bomb, or torpedo hit.
+    /// Returns false when completely deflected (e.g., gun hits against a submarine past 6 m depth or ricochet).
     /// </summary>
     public bool ApplyProjectileHit(in MaritimeProjectileHit hit, double currentDepthM, Vec3 vesselWorldPos)
+    {
+        MaritimeHitResult result = ApplyDetailedProjectileHit(in hit, currentDepthM, vesselWorldPos);
+        return result.Applied;
+    }
+
+    /// <summary>
+    /// Applies a direct hit and returns the detailed outcome (ricochet, per-mount AAA loss,
+    /// module disable, bilge stabilization, slow/rapid sinking, cook-off, or instant detonation).
+    /// </summary>
+    public MaritimeHitResult ApplyDetailedProjectileHit(in MaritimeProjectileHit hit, double currentDepthM, Vec3 vesselWorldPos)
     {
         if (currentDepthM < 0.0)
         {
             currentDepthM = 0.0;
         }
 
-        bool isGun = hit.Weapon == VesselWeaponKind.MachineGun
-            || hit.Weapon == VesselWeaponKind.Cannon20mm
-            || hit.Weapon == VesselWeaponKind.HeavyCannon;
+        bool isGun = hit.Weapon is VesselWeaponKind.MachineGun
+            or VesselWeaponKind.Cannon20mm
+            or VesselWeaponKind.HeavyCannon;
+        bool isTorpedo = hit.Weapon == VesselWeaponKind.Torpedo;
 
         if (_spec.Submarine is { } sub && isGun && currentDepthM > sub.GunImmuneDepthM)
         {
-            return false;
+            return new MaritimeHitResult(false, VesselDamageOutcome.None, VesselVitalModule.None, -1, false, false, false, 0.0, hit.PenetrationMmRha);
         }
 
         double side = ResolveSideSign(hit.SideSign);
-        double armorMm = ArmorForHit(hit.Zone, hit.IsWaterline || hit.Weapon == VesselWeaponKind.SkipBomb);
+        double baseArmorMm = ArmorForHit(hit.Zone, hit.IsWaterline || hit.Weapon == VesselWeaponKind.SkipBomb);
+        double effArmorMm = ComputeEffectiveArmorMm(baseArmorMm, hit.ImpactObliquityDeg, hit.Weapon);
         double effectiveDamage = DeterministicMath.Max(0.0, hit.DamagePoints);
-        bool causedAnyEffect = false;
+        bool wasSinking = IsSinking;
+        bool wasCatastrophic = _catastrophicEmitted;
 
         if (hit.Zone == VesselHitZone.DeckArmament)
         {
-            if (_spec.DeckAaaMountIds.Length > 0)
+            if (_mountCount == 0)
             {
-                double suppressSec = isGun ? 10.0 : 15.0;
-                AaaSuppressedTimerSec = DeterministicMath.Max(AaaSuppressedTimerSec, suppressSec);
-                double penScale = ComputeGunArmorFactor(hit.PenetrationMmRha, armorMm, isGun);
-                double loss = (effectiveDamage * (isGun ? 0.85 : 1.15) * penScale)
-                    / DeterministicMath.Max(1.0, _spec.DeckArmamentStrength);
-                DeckArmamentIntegrity01 = DeterministicMath.Clamp(DeckArmamentIntegrity01 - loss, 0.0, 1.0);
-                causedAnyEffect = true;
+                return new MaritimeHitResult(false, VesselDamageOutcome.None, VesselVitalModule.None, -1, false, false, false, effArmorMm, hit.PenetrationMmRha);
             }
 
+            if (CheckObliquityRicochet(in hit, effArmorMm) && !hit.IsIncendiary)
+            {
+                return new MaritimeHitResult(false, VesselDamageOutcome.Ricochet, VesselVitalModule.None, hit.DeckMountIndex, true, false, false, effArmorMm, hit.PenetrationMmRha);
+            }
+
+            double suppressSec = isGun ? 10.0 : 15.0;
+            double penScale = ComputeGunArmorFactor(hit.PenetrationMmRha, effArmorMm, isGun);
+            double loss = (effectiveDamage * (isGun ? 0.85 : 1.15) * penScale)
+                / DeterministicMath.Max(1.0, _spec.DeckArmamentStrength);
+            VesselDamageOutcome mountOutcome = VesselDamageOutcome.AaaMountDamaged;
+            int affectedMount = hit.DeckMountIndex;
+
+            if (hit.DeckMountIndex >= 0 && hit.DeckMountIndex < _mountCount)
+            {
+                _mountSuppressedSec[hit.DeckMountIndex] = DeterministicMath.Max(_mountSuppressedSec[hit.DeckMountIndex], suppressSec);
+                _mountIntegrity01[hit.DeckMountIndex] = DeterministicMath.Clamp(_mountIntegrity01[hit.DeckMountIndex] - loss, 0.0, 1.0);
+                if (_mountIntegrity01[hit.DeckMountIndex] <= 0.10)
+                {
+                    mountOutcome = VesselDamageOutcome.AaaMountDestroyed;
+                }
+            }
+            else
+            {
+                // Legacy/unindexed hit suppresses and damages all mounts (preserving existing tests).
+                AaaSuppressedTimerSec = DeterministicMath.Max(AaaSuppressedTimerSec, suppressSec);
+                for (int m = 0; m < _mountCount; m++)
+                {
+                    _mountSuppressedSec[m] = DeterministicMath.Max(_mountSuppressedSec[m], suppressSec);
+                    _mountIntegrity01[m] = DeterministicMath.Clamp(_mountIntegrity01[m] - loss, 0.0, 1.0);
+                }
+
+                if (_mountIntegrity01[0] <= 0.10)
+                {
+                    mountOutcome = VesselDamageOutcome.AaaMountDestroyed;
+                }
+            }
+
+            RecomputeAggregateMountIntegrity();
             if (hit.ExplosiveKg > 0.0 || hit.IsIncendiary)
             {
                 FireIntensity01 = DeterministicMath.Clamp(FireIntensity01 + (hit.IsIncendiary ? 0.14 : 0.06), 0.0, 1.0);
-                causedAnyEffect = true;
             }
 
-            return causedAnyEffect;
+            return new MaritimeHitResult(true, mountOutcome, VesselVitalModule.None, affectedMount, false, false, false, effArmorMm, hit.PenetrationMmRha);
         }
 
         if (hit.Zone == VesselHitZone.Superstructure)
         {
-            double penScale = ComputeGunArmorFactor(hit.PenetrationMmRha, armorMm, isGun);
+            if (CheckObliquityRicochet(in hit, effArmorMm) && !hit.IsIncendiary)
+            {
+                return new MaritimeHitResult(false, VesselDamageOutcome.Ricochet, VesselVitalModule.Bridge, -1, true, false, false, effArmorMm, hit.PenetrationMmRha);
+            }
+
+            double penScale = ComputeGunArmorFactor(hit.PenetrationMmRha, effArmorMm, isGun);
             double superLoss = (effectiveDamage * penScale) / DeterministicMath.Max(1.0, _spec.SuperstructureStrength);
             SuperstructureIntegrity01 = DeterministicMath.Clamp(SuperstructureIntegrity01 - superLoss, 0.0, 1.0);
-            if (_spec.DeckAaaMountIds.Length > 0 && isGun)
+            if (_mountCount > 0 && isGun && hit.DeckMountIndex < 0)
             {
                 AaaSuppressedTimerSec = DeterministicMath.Max(AaaSuppressedTimerSec, 8.0);
+            }
+
+            VesselDamageOutcome superOutcome = superLoss > 0.0 ? VesselDamageOutcome.Superficial : VesselDamageOutcome.Ricochet;
+            if (hit.TargetModule == VesselVitalModule.Bridge && superLoss > 0.0)
+            {
+                _moduleIntegrity01[(int)VesselVitalModule.Bridge] = DeterministicMath.Clamp(
+                    _moduleIntegrity01[(int)VesselVitalModule.Bridge] - superLoss * 1.1, 0.0, 1.0);
             }
 
             if (hit.IsIncendiary || hit.ExplosiveKg >= 10.0)
             {
                 FireIntensity01 = DeterministicMath.Clamp(FireIntensity01 + (hit.IsIncendiary ? 0.22 : 0.10), 0.0, 1.0);
+                superOutcome = VesselDamageOutcome.FireStarted;
             }
 
             if (OilSlickActive && hit.IsIncendiary)
@@ -279,36 +343,63 @@ public sealed class MaritimeDamageModel
                 IgniteOilSlick(vesselWorldPos);
             }
 
-            return superLoss > 0.0 || hit.IsIncendiary;
+            bool appliedSuper = superLoss > 0.0 || hit.IsIncendiary;
+            return new MaritimeHitResult(appliedSuper, superOutcome, hit.TargetModule, -1, !appliedSuper, false, false, effArmorMm, hit.PenetrationMmRha);
+        }
+
+        if (CheckObliquityRicochet(in hit, effArmorMm) && !hit.IsIncendiary && !isTorpedo)
+        {
+            return new MaritimeHitResult(false, VesselDamageOutcome.Ricochet, hit.TargetModule, -1, true, false, false, effArmorMm, hit.PenetrationMmRha);
         }
 
         int compartment = MapZoneToCompartment(hit.Zone);
         double hullArmorFactor = hit.Weapon switch
         {
-            VesselWeaponKind.Rocket => DeterministicMath.Max(0.75, ComputeGunArmorFactor(hit.PenetrationMmRha, armorMm, false)),
+            VesselWeaponKind.Rocket => DeterministicMath.Max(0.75, ComputeGunArmorFactor(hit.PenetrationMmRha, effArmorMm, false)),
             VesselWeaponKind.SkipBomb => 1.35,
-            VesselWeaponKind.DirectBomb => ComputeBombArmorFactor(hit.PenetrationMmRha, armorMm, hit.ExplosiveKg),
+            VesselWeaponKind.DirectBomb => ComputeBombArmorFactor(hit.PenetrationMmRha, effArmorMm, hit.ExplosiveKg),
             VesselWeaponKind.DepthCharge => 1.45,
-            _ => ComputeGunArmorFactor(hit.PenetrationMmRha, armorMm, isGun: true),
+            VesselWeaponKind.Torpedo => ComputeTorpedoBulgeFactor(),
+            _ => ComputeGunArmorFactor(hit.PenetrationMmRha, effArmorMm, isGun: true),
         };
 
         if (hullArmorFactor <= 0.0 && !hit.IsIncendiary)
         {
-            return false;
+            return new MaritimeHitResult(false, VesselDamageOutcome.Ricochet, hit.TargetModule, -1, true, false, false, effArmorMm, hit.PenetrationMmRha);
         }
 
+        double reFactor = DetonationFxModel.RelativeEffectiveness(hit.Filler);
+        double effExpKg = hit.ExplosiveKg * (reFactor > 0.0 ? reFactor : 1.0);
         double hullLoss = (effectiveDamage * hullArmorFactor) / DeterministicMath.Max(1.0, _spec.HullStrength);
+        if (isTorpedo)
+        {
+            // Displacement scaling: 1 torpedo sinks destroyers/merchants, battleships absorb 2-4+.
+            double dispScale = DeterministicMath.Clamp(DeterministicMath.Sqrt(4500.0 / DeterministicMath.Max(400.0, _spec.DisplacementTonnes)), 0.38, 1.85);
+            hullLoss = DeterministicMath.Clamp(hullLoss * dispScale * 1.15, 0.14, 0.95);
+        }
+
         HullIntegrity01 = DeterministicMath.Clamp(HullIntegrity01 - hullLoss, 0.0, 1.0);
 
         double breachImmediate = 0.0;
         double breachRate = 0.0;
+        VesselDamageOutcome outcome = hullLoss > 0.005 ? VesselDamageOutcome.Superficial : VesselDamageOutcome.None;
 
-        if (hit.Weapon == VesselWeaponKind.SkipBomb)
+        if (isTorpedo)
+        {
+            double torpScale = DeterministicMath.Clamp(0.45 + effExpKg / 320.0, 0.45, 1.65) * hullArmorFactor;
+            breachImmediate = 0.34 * torpScale;
+            breachRate = 0.062 * torpScale;
+            SpillAdjacentFlood(compartment, breachImmediate * 0.42, breachRate * 0.40);
+            FireIntensity01 = DeterministicMath.Clamp(FireIntensity01 + 0.16, 0.0, 1.0);
+            outcome = VesselDamageOutcome.FloodingUncontrolled;
+        }
+        else if (hit.Weapon == VesselWeaponKind.SkipBomb)
         {
             double bombScale = DeterministicMath.Clamp(0.35 + hit.ExplosiveKg / 260.0, 0.35, 1.25);
             breachImmediate = 0.26 * bombScale;
             breachRate = 0.048 * bombScale;
             FireIntensity01 = DeterministicMath.Clamp(FireIntensity01 + 0.25, 0.0, 1.0);
+            outcome = VesselDamageOutcome.FloodingUncontrolled;
         }
         else if (hit.Weapon == VesselWeaponKind.Rocket)
         {
@@ -316,6 +407,7 @@ public sealed class MaritimeDamageModel
             breachImmediate = 0.14 * rocketScale;
             breachRate = 0.026 * rocketScale;
             FireIntensity01 = DeterministicMath.Clamp(FireIntensity01 + (hit.IsIncendiary ? 0.18 : 0.08), 0.0, 1.0);
+            outcome = VesselDamageOutcome.FloodingUncontrolled;
         }
         else if (hit.Weapon == VesselWeaponKind.DirectBomb)
         {
@@ -324,26 +416,37 @@ public sealed class MaritimeDamageModel
             breachRate = 0.032 * yieldScale;
             SpillAdjacentFlood(compartment, breachImmediate * 0.35, breachRate * 0.35);
             FireIntensity01 = DeterministicMath.Clamp(FireIntensity01 + (hit.IsIncendiary ? 0.30 : 0.18), 0.0, 1.0);
+            outcome = VesselDamageOutcome.FloodingUncontrolled;
         }
         else if (hit.Weapon == VesselWeaponKind.DepthCharge)
         {
             double dcScale = DeterministicMath.Clamp(0.30 + hit.ExplosiveKg / 180.0, 0.30, 1.3);
             breachImmediate = 0.22 * dcScale;
             breachRate = 0.042 * dcScale;
+            outcome = VesselDamageOutcome.FloodingUncontrolled;
         }
         else
         {
-            // Gun / 20 mm cannon breaches only light hulls or when armor is meaningfully defeated.
             if (hullArmorFactor >= 0.45)
             {
                 double waterlineMult = hit.IsWaterline ? 1.4 : 0.55;
                 breachImmediate = hullLoss * 0.25 * waterlineMult;
                 breachRate = hullLoss * 0.015 * waterlineMult;
+                if (breachRate > 0.0)
+                {
+                    outcome = breachRate <= ComputeBilgePumpCapacityPerSec()
+                        ? VesselDamageOutcome.FloodingControlled
+                        : VesselDamageOutcome.FloodingUncontrolled;
+                }
             }
 
             if (hit.IsIncendiary)
             {
                 FireIntensity01 = DeterministicMath.Clamp(FireIntensity01 + 0.10, 0.0, 1.0);
+                if (outcome < VesselDamageOutcome.FireStarted)
+                {
+                    outcome = VesselDamageOutcome.FireStarted;
+                }
             }
         }
 
@@ -359,10 +462,10 @@ public sealed class MaritimeDamageModel
         if (_spec.Submarine is { } subSpec && hullArmorFactor > 0.0)
         {
             double pressureDmg = effectiveDamage * hullArmorFactor;
-            if (hit.Weapon == VesselWeaponKind.Rocket || hit.Weapon == VesselWeaponKind.SkipBomb
-                || hit.Weapon == VesselWeaponKind.DirectBomb || hit.Weapon == VesselWeaponKind.DepthCharge)
+            if (hit.Weapon is VesselWeaponKind.Rocket or VesselWeaponKind.SkipBomb
+                or VesselWeaponKind.DirectBomb or VesselWeaponKind.DepthCharge or VesselWeaponKind.Torpedo)
             {
-                pressureDmg *= 1.25;
+                pressureDmg *= isTorpedo ? 2.1 : 1.25;
             }
 
             ApplyPressureHullDamage(pressureDmg, subSpec);
@@ -379,6 +482,23 @@ public sealed class MaritimeDamageModel
                 PropulsionAuthority01 - hullLoss * 1.1 - breachImmediate * 0.25, 0.0, 1.0);
         }
 
+        if (hullArmorFactor > 0.0 && hit.TargetModule != VesselVitalModule.None)
+        {
+            ApplyVitalModuleDamage(
+                hit.TargetModule,
+                hullLoss,
+                effExpKg,
+                hit.IsIncendiary,
+                isTorpedo,
+                compartment,
+                side,
+                ref outcome);
+            if (outcome == VesselDamageOutcome.InstantMagazineDetonation && !_catastrophicEmitted)
+            {
+                EmitCatastrophicHazard(MaritimeHazardEventKind.MagazineDetonation, compartment, vesselWorldPos);
+            }
+        }
+
         if (OilSlickActive && hit.IsIncendiary)
         {
             IgniteOilSlick(vesselWorldPos);
@@ -387,15 +507,29 @@ public sealed class MaritimeDamageModel
         EvaluateCatastrophicHazard(hit.Zone, hit.ExplosiveKg, hit.IsIncendiary, compartment, vesselWorldPos);
         if (!IsHullBroken
             && hit.Zone == VesselHitZone.Midships
-            && hit.Weapon is VesselWeaponKind.DirectBomb or VesselWeaponKind.SkipBomb or VesselWeaponKind.DepthCharge
-            && (hit.ExplosiveKg >= 150.0 || HullIntegrity01 <= 0.25)
-            && HullIntegrity01 <= 0.45)
+            && hit.Weapon is VesselWeaponKind.DirectBomb or VesselWeaponKind.SkipBomb or VesselWeaponKind.DepthCharge or VesselWeaponKind.Torpedo
+            && ((isTorpedo && (_spec.DisplacementTonnes < 8000.0 || HullIntegrity01 <= 0.38))
+                || (!isTorpedo && (hit.ExplosiveKg >= 150.0 || HullIntegrity01 <= 0.25) && HullIntegrity01 <= 0.45)))
         {
             TriggerHullBreak(compartment);
         }
 
         RecomputeHydrostatics();
-        return true;
+
+        bool triggeredCatastrophic = !wasCatastrophic && _catastrophicEmitted;
+        bool triggeredSlowSink = !wasSinking && IsSinking && !IsHullBroken;
+        if (triggeredCatastrophic)
+        {
+            outcome = _spec.CargoHazardClass == VesselCargoHazardClass.FuelTanker
+                ? VesselDamageOutcome.TankerBleve
+                : VesselDamageOutcome.InstantMagazineDetonation;
+        }
+        else if (IsSinking && !wasSinking)
+        {
+            outcome = IsHullBroken ? VesselDamageOutcome.RapidSinking : VesselDamageOutcome.SlowSinking;
+        }
+
+        return new MaritimeHitResult(true, outcome, hit.TargetModule, -1, false, triggeredCatastrophic, triggeredSlowSink, effArmorMm, hit.PenetrationMmRha);
     }
 
     /// <summary>
@@ -420,10 +554,23 @@ public sealed class MaritimeDamageModel
         }
 
         double shockLimit = MiningShockRadiusMultiplier * shock.DamageRadiusM;
+        // Measure closest distance to the oriented hull box so blasts near the bow/stern of long ships register.
+        double fwdE = DeterministicMath.Sin(headingRad);
+        double fwdN = DeterministicMath.Cos(headingRad);
         double dx = shock.WorldPosition.X - vesselWorldPos.X;
         double dy = shock.WorldPosition.Y - vesselWorldPos.Y;
         double dz = shock.WorldPosition.Z - vesselWorldPos.Z;
-        double dist = DeterministicMath.Sqrt(dx * dx + dy * dy + dz * dz);
+        double alongM = dx * fwdE + dy * fwdN;
+        double acrossM = dx * fwdN - dy * fwdE;
+        double halfLen = DeterministicMath.Max(1.0, 0.5 * _spec.LengthM);
+        double halfBeam = DeterministicMath.Max(0.5, 0.5 * _spec.BeamM);
+        double clampedAlong = DeterministicMath.Clamp(alongM, -halfLen, halfLen);
+        double clampedAcross = DeterministicMath.Clamp(acrossM, -halfBeam, halfBeam);
+        double clampedUp = DeterministicMath.Clamp(dz, -_spec.DraftM, _spec.FreeboardM);
+        double dAlong = alongM - clampedAlong;
+        double dAcross = acrossM - clampedAcross;
+        double dUp = dz - clampedUp;
+        double dist = DeterministicMath.Sqrt(dAlong * dAlong + dAcross * dAcross + dUp * dUp);
         if (dist > shockLimit)
         {
             return false;
@@ -437,14 +584,9 @@ public sealed class MaritimeDamageModel
             return false;
         }
 
-        double fwdE = DeterministicMath.Sin(headingRad);
-        double fwdN = DeterministicMath.Cos(headingRad);
-        double alongM = dx * fwdE + dy * fwdN;
-        double acrossM = dx * fwdN - dy * fwdE;
         double side = acrossM >= 0.0 ? 1.0 : -1.0;
 
-        double halfLen = DeterministicMath.Max(1.0, 0.5 * _spec.LengthM);
-        double station01 = DeterministicMath.Clamp(0.5 - 0.5 * (alongM / halfLen), 0.0, 1.0);
+        double station01 = DeterministicMath.Clamp(0.5 - 0.5 * (clampedAlong / halfLen), 0.0, 1.0);
         int compartment = (int)DeterministicMath.Clamp(
             DeterministicMath.Floor(station01 * CompartmentCount), 0.0, CompartmentCount - 1);
 
@@ -507,7 +649,7 @@ public sealed class MaritimeDamageModel
         return true;
     }
 
-    /// <summary>Advances progressive flooding, oil slick spread, fires, and AAA suppression decay.</summary>
+    /// <summary>Advances progressive flooding, bilge pumps, firefighting, cook-offs, oil slick spread, and AAA suppression decay.</summary>
     public void Step(double dt, Vec3 vesselWorldPos)
     {
         if (dt <= 0.0)
@@ -519,6 +661,8 @@ public sealed class MaritimeDamageModel
         {
             AaaSuppressedTimerSec = DeterministicMath.Max(0.0, AaaSuppressedTimerSec - dt);
         }
+
+        StepModules(dt, vesselWorldPos);
 
         if (FireIntensity01 > 0.0)
         {
@@ -532,15 +676,41 @@ public sealed class MaritimeDamageModel
 
             if (IsSinking)
             {
-                FireIntensity01 = DeterministicMath.Clamp(FireIntensity01 - 0.06 * dt, 0.0, 1.0);
+                if (OilSlickIgnited && !_hasSunkRef)
+                {
+                    FireIntensity01 = DeterministicMath.Clamp(
+                        DeterministicMath.Max(0.55, FireIntensity01 - 0.012 * dt), 0.0, 1.0);
+                }
+                else
+                {
+                    double sinkDecay = IsHullBroken ? 0.035 : 0.008;
+                    FireIntensity01 = DeterministicMath.Clamp(FireIntensity01 - sinkDecay * dt, 0.0, 1.0);
+                }
+            }
+            else if (_fuelFireSustained || FireIntensity01 >= 0.45)
+            {
+                // Self-sustaining heavy fuel / conflagration burn resists crew firefighting.
+                FireIntensity01 = DeterministicMath.Clamp(FireIntensity01 + (OilSlickIgnited ? 0.002 : -0.0005) * dt, 0.0, 1.0);
             }
             else
             {
-                FireIntensity01 = DeterministicMath.Clamp(FireIntensity01 - 0.004 * dt, 0.0, 1.0);
+                // Crew damage control slowly knocks down minor localized fires.
+                double crewFactor = DeterministicMath.Clamp(0.4 + 0.6 * SuperstructureIntegrity01, 0.4, 1.0);
+                FireIntensity01 = DeterministicMath.Clamp(FireIntensity01 - 0.008 * crewFactor * dt, 0.0, 1.0);
             }
         }
 
+        double rawLeakSum = 0.0;
+        for (int i = 0; i < CompartmentCount; i++)
+        {
+            rawLeakSum += _floodRatePerSec[i];
+        }
+
+        double pumpBudget = ComputeBilgePumpCapacityPerSec();
+        double netRateSum = 0.0;
         double maxLeak = 0.0;
+        bool anyLeak = rawLeakSum > 1e-6;
+
         for (int i = 0; i < CompartmentCount; i++)
         {
             double rate = _floodRatePerSec[i];
@@ -548,7 +718,13 @@ public sealed class MaritimeDamageModel
             {
                 rate = 0.08;
             }
+            else if (!IsSinking && rate > 0.0 && pumpBudget > 0.0)
+            {
+                double pumpShare = rawLeakSum > 0.0 ? pumpBudget * (rate / rawLeakSum) : 0.0;
+                rate = DeterministicMath.Max(0.0, rate - pumpShare);
+            }
 
+            netRateSum += rate;
             if (rate > 0.0)
             {
                 _flood01[i] = DeterministicMath.Clamp(_flood01[i] + rate * dt, 0.0, 1.0);
@@ -559,6 +735,9 @@ public sealed class MaritimeDamageModel
                 maxLeak = _flood01[i];
             }
         }
+
+        _activeFloodRatePerSec = netRateSum;
+        _floodingStabilized = anyLeak && !IsSinking && netRateSum <= 1e-5;
 
         if (OilSlickActive || maxLeak > 0.05)
         {
@@ -599,7 +778,7 @@ public sealed class MaritimeDamageModel
             hash = MixDouble(hash, _floodRatePerSec[i]);
         }
 
-        return hash;
+        return MixModuleStateHash(hash);
     }
 
     private void ApplyPressureHullDamage(double pressureDamage, SubmarineSpec sub)
@@ -692,7 +871,10 @@ public sealed class MaritimeDamageModel
         }
         else if (_spec.CargoHazardClass == VesselCargoHazardClass.Magazine)
         {
-            bool severeTrigger = (zone == VesselHitZone.Midships && (HullIntegrity01 <= 0.35 || explosiveKg >= 180.0))
+            // Capital ships with armored torpedo bulges resist single midships hits unless hull is heavily weakened
+            // or a direct Magazine module hit triggers detonation.
+            double instantExpThreshold = _spec.DisplacementTonnes >= 15000.0 ? 500.0 : 180.0;
+            bool severeTrigger = (zone == VesselHitZone.Midships && (HullIntegrity01 <= 0.35 || explosiveKg >= instantExpThreshold))
                 || (FireIntensity01 >= 0.65 && HullIntegrity01 <= 0.55);
             if (severeTrigger)
             {
@@ -713,6 +895,7 @@ public sealed class MaritimeDamageModel
     private void EmitCatastrophicHazard(MaritimeHazardEventKind kind, int compartment, Vec3 vesselWorldPos)
     {
         _catastrophicEmitted = true;
+        _delayedMagazineTimerSec = 0.0;
         double equivTnt = _spec.HazardEquivalentTntKg > 0.0
             ? _spec.HazardEquivalentTntKg
             : (_spec.CargoHazardClass == VesselCargoHazardClass.FuelTanker ? 4200.0 : 1200.0);
@@ -727,6 +910,7 @@ public sealed class MaritimeDamageModel
             IsCatastrophic: true));
         HullIntegrity01 = DeterministicMath.Clamp(HullIntegrity01 - 0.55, 0.0, 1.0);
         FireIntensity01 = 1.0;
+        _fuelFireSustained = true;
         IsSinking = true;
         AddCompartmentBreach(compartment, 0.55, 0.14, 0.0);
         SpillAdjacentFlood(compartment, 0.35, 0.10);
@@ -828,7 +1012,6 @@ public sealed class MaritimeDamageModel
             return DeterministicMath.Lerp(0.45, 1.0, (ratio - 0.65) / 0.60);
         }
 
-        // Heavy armoured cruisers effectively shrug off rifle-calibre and light 20 mm fire.
         return isGun ? 0.0 : 0.15;
     }
 
