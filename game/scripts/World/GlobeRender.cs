@@ -25,9 +25,9 @@ internal sealed class GlobeRender
 
     internal static void SetActiveTheatre(string? theatreId)
     {
-        if (string.Equals(theatreId, "earth-globe", System.StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(theatreId, TheatreCatalog.EarthGlobeId, System.StringComparison.OrdinalIgnoreCase))
         {
-            _activeTheatreId = "earth-globe";
+            _activeTheatreId = TheatreCatalog.EarthGlobeId;
             SetCoordinateMode(GlobeCoordinateMode.UniversalTangent);
             return;
         }
@@ -251,6 +251,17 @@ internal sealed class GlobeRender
     internal Transform3D EcefTransform(Quat orientation, Vec3 position) => new(
         new Basis(EcefVector(orientation.Rotate(Vec3.UnitY)), EcefVector(-orientation.Rotate(Vec3.UnitZ)),
             EcefVector(-orientation.Rotate(Vec3.UnitX))), EcefPosition(position));
+
+    internal bool TryGridAtEcef(Vec3 ecef, out Vec3 grid)
+    {
+        if (Mode == GlobeCoordinateMode.UniversalTangent)
+        {
+            GlobeTangentAnchor.FromEcefGeodetic(ecef, out double latRad, out double lonRad, out double height);
+            return TryGridAt(new Geodetic(latRad, lonRad, height), out grid);
+        }
+
+        return TryGridAt(FromEcef(ecef), out grid);
+    }
 
     internal Vec3 GridPosition(Vector3 render)
     {

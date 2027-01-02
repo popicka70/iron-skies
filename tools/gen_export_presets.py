@@ -64,6 +64,7 @@ COMMON_DATA_INCLUDE = (
     "assets/geodesy/egm2008-global.gz",
     "assets/geodesy/egm2008-solomons.gz",
     "assets/geodesy/etopo1-global-coarse.gz",
+    "assets/terrain/earth-globe/meta.json",
     "assets/terrain/solomons-1942/meta.json",
     "assets/terrain/solomons-1942/LICENSE-DATA.txt",
     "assets/liveries/*.json",
@@ -248,6 +249,8 @@ def build_minimal_exclude(theatres_dir: Path = THEATRES) -> str:
         "assets/terrain/airfield-ortho-1944/*",
         "assets/terrain/baked-lod-1944/*",
         "assets/terrain/europe-*/*",
+        "assets/terrain/earth-globe/forests/*",
+        "assets/terrain/earth-globe/structures/*",
         "assets/terrain/solomons-1942/forests/*",
         "assets/terrain/solomons-1942/structures/*",
         "assets/terrain/solomons-geodetic-*/*",
@@ -260,7 +263,7 @@ def build_minimal_exclude(theatres_dir: Path = THEATRES) -> str:
             if not path.is_dir():
                 continue
             name = path.name
-            if name in {"normandy-1944", "solomons-1942"} or name.startswith("europe-"):
+            if name in {"normandy-1944", "solomons-1942", "earth-globe"} or name.startswith("europe-"):
                 continue
             patterns.append(f"assets/terrain/{name}/*")
     return ",".join(dict.fromkeys(patterns))

@@ -16,6 +16,8 @@ public sealed class GlobeNetProtocolTests
     }
 
     [Theory]
+    [InlineData(GlobeNetProtocol.GlobeUniversalMode, true, true)]
+    [InlineData(GlobeNetProtocol.GlobeSolomonsMode, true, true)]
     [InlineData(GlobeNetProtocol.WrongVersion, true, true)]
     [InlineData(GlobeNetProtocol.RequiresFlat, true, false)]
     [InlineData(GlobeNetProtocol.RequiresGlobe, false, false)]
@@ -25,6 +27,17 @@ public sealed class GlobeNetProtocolTests
     {
         Assert.Equal(known, GlobeNetProtocol.TryReadServerMode(reason, out bool isGlobe));
         Assert.Equal(globe, isGlobe);
+    }
+
+    [Fact]
+    public void UniversalModeQueryReturnsEarthGlobeTheatreId()
+    {
+        Assert.True(GlobeNetProtocol.TryReadServerMode(
+            GlobeNetProtocol.GlobeUniversalMode, out bool isGlobe, out string theatreId));
+        Assert.True(isGlobe);
+        Assert.Equal("earth-globe", theatreId);
+        Assert.NotEqual(GlobeNetProtocol.GlobeSolomonsMode, GlobeNetProtocol.GlobeUniversalMode);
+        Assert.NotEqual(GlobeNetProtocol.WrongVersion, GlobeNetProtocol.GlobeUniversalMode);
     }
 
     [Fact]

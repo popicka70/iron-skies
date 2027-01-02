@@ -260,7 +260,7 @@ public sealed partial class MultiplayerMain : Node3D
     /// </summary>
     private bool EnsureClientTheatreForBriefing(OnlineBriefingPacket briefing)
     {
-        if (!_globe || _serverMode) return true;
+        if (!_globe || _serverMode || _universalGlobe) return true;
         string requestedTheatre = string.IsNullOrWhiteSpace(briefing.EffectiveTheatreId)
             ? TheatreCatalog.EuropeId
             : briefing.EffectiveTheatreId.Trim();
@@ -615,7 +615,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     private bool SyncRemoteInActiveGlobe(IronSkies.FlightModel.Math.Vec3 position, AircraftVisual visual)
     {
-        if (_renderOrigin.Globe is { } globe && !globe.TryGridAt(GlobeGeodesy.FromEcef(position), out _))
+        if (_renderOrigin.Globe is { } globe && !globe.TryGridAtEcef(position, out _))
         {
             visual.Visible = false;
             return false;

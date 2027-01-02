@@ -487,6 +487,7 @@ public sealed partial class NetworkClient : Node
                     GlobeNetProtocol.RequiresGlobe => "World frame mismatch: server requires --globe.",
                     GlobeNetProtocol.RequiresFlat => "World frame mismatch: connect without --globe.",
                     GlobeNetProtocol.WrongVersion => "Incompatible globe protocol version.",
+                    GlobeNetProtocol.GlobeUniversalMode => "World frame mismatch: server requires universal globe (--universal-globe).",
                     DestructionNetProtocol.IncompatibleVersionReason => "Incompatible destruction protocol version.",
                     NetProtocol.AuthFailBanned => $"Banned from {Address}:{Port}",
                     NetProtocol.AuthFailNotWhitelisted => $"Not whitelisted on {Address}:{Port}",

@@ -94,7 +94,7 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        if (TheatreCatalog.IsGlobeNativeTheatre(_activeTheatreId))
+        if (TheatreCatalog.IsGlobeNativeTheatre(_activeTheatreId) || _universalGlobe)
         {
             _mpActiveFacilities = Array.Empty<StrategicFacilitySpec>();
             _mpFacilityOrigins = Array.Empty<Vec3>();
