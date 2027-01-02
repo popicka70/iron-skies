@@ -1,0 +1,415 @@
+{
+  "region": "pacific-central",
+  "description": "Historical 1941-1945 Central Pacific WW2 airfields: Carolines, Marianas, Marshalls, Gilberts, Wake, Midway, and Hawaii (Spec 0206).",
+  "airfields": [
+    {
+      "id": "airfield-peleliu",
+      "name": "Peleliu Airfield (Palau)",
+      "country": "Palau",
+      "profile": "pacific-coral",
+      "lat": 6.9985,
+      "lon": 134.2325,
+      "headingDeg": 45.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "USMC",
+        "USAAF"
+      ],
+      "source": "Historical 1941-45 Caroline/Palau airfield registry (Peleliu Airfield)"
+    },
+    {
+      "id": "airfield-truk-moen",
+      "name": "Truk — Moen Airfield (Caroline Islands)",
+      "country": "Micronesia",
+      "profile": "pacific-coral",
+      "lat": 7.4544,
+      "lon": 151.8536,
+      "headingDeg": 35.0,
+      "lengthMeters": 1550.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN"
+      ],
+      "source": "Historical 1941-45 Caroline Islands airfield registry (Moen No. 1, Truk Lagoon)"
+    },
+    {
+      "id": "airfield-guam-orote",
+      "name": "Orote Field (Guam)",
+      "country": "Guam",
+      "profile": "pacific-coral",
+      "lat": 13.4375,
+      "lon": 144.644,
+      "headingDeg": 72.0,
+      "lengthMeters": 1650.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "clusterId": "guam",
+      "activeFrom": "1942-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "USMC",
+        "USN"
+      ],
+      "source": "Historical 1942-45 Mariana Islands airfield registry (Orote Peninsula, Guam)"
+    },
+    {
+      "id": "airfield-guam-andersen",
+      "name": "North Field / Andersen (Guam)",
+      "country": "Guam",
+      "profile": "raf-bomber-class-a",
+      "lat": 13.584,
+      "lon": 144.93,
+      "headingDeg": 62.0,
+      "lengthMeters": 2600.0,
+      "widthMeters": 52.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "clusterId": "guam",
+      "activeFrom": "1944-11-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF"
+      ],
+      "source": "Historical 1944-45 Mariana Islands airfield registry (North Field / Andersen, Guam)"
+    },
+    {
+      "id": "airfield-saipan-aslito",
+      "name": "Aslito / Isley Field (Saipan)",
+      "country": "Northern Mariana Islands",
+      "profile": "pacific-coral",
+      "lat": 15.119,
+      "lon": 145.7294,
+      "headingDeg": 68.0,
+      "lengthMeters": 2400.0,
+      "widthMeters": 50.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "USAAF",
+        "USMC"
+      ],
+      "source": "Historical 1941-45 Mariana Islands airfield registry (Aslito / Isley Field, Saipan)"
+    },
+    {
+      "id": "airfield-tinian-north",
+      "name": "North Field (Tinian)",
+      "country": "Northern Mariana Islands",
+      "profile": "pacific-coral",
+      "lat": 15.0706,
+      "lon": 145.6378,
+      "headingDeg": 80.0,
+      "lengthMeters": 2600.0,
+      "widthMeters": 52.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1944-08-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF"
+      ],
+      "source": "Historical 1944-45 Mariana Islands airfield registry (North Field, Tinian)"
+    },
+    {
+      "id": "airfield-eniwetok",
+      "name": "Eniwetok — Stickell Field (Marshall Islands)",
+      "country": "Marshall Islands",
+      "profile": "pacific-coral",
+      "lat": 11.3406,
+      "lon": 162.3278,
+      "headingDeg": 60.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1943-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "USAAF",
+        "USN"
+      ],
+      "source": "Historical 1943-45 Marshall Islands airfield registry (Eniwetok Atoll)"
+    },
+    {
+      "id": "airfield-kwajalein",
+      "name": "Kwajalein — Bucholz Field (Marshall Islands)",
+      "country": "Marshall Islands",
+      "profile": "pacific-coral",
+      "lat": 8.7216,
+      "lon": 167.7309,
+      "headingDeg": 64.0,
+      "lengthMeters": 1750.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "USAAF",
+        "USN"
+      ],
+      "source": "Historical 1941-45 Marshall Islands airfield registry (Kwajalein Atoll)"
+    },
+    {
+      "id": "airfield-tarawa-hawkins",
+      "name": "Tarawa — Hawkins Field (Betio, Gilbert Islands)",
+      "country": "Kiribati",
+      "profile": "pacific-coral",
+      "lat": 1.3563,
+      "lon": 172.9317,
+      "headingDeg": 98.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 40.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1942-11-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "IJN",
+        "USMC",
+        "USN",
+        "USAAF"
+      ],
+      "source": "Historical 1942-45 Gilbert Islands airfield registry (Betio / Hawkins Field, Tarawa)"
+    },
+    {
+      "id": "airfield-wake-island",
+      "name": "Wake Island Airfield",
+      "country": "United States",
+      "profile": "pacific-coral",
+      "lat": 19.2821,
+      "lon": 166.6364,
+      "headingDeg": 100.0,
+      "lengthMeters": 1700.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USMC",
+        "IJN"
+      ],
+      "source": "Historical 1941-45 Central Pacific airfield registry (Wake Island)"
+    },
+    {
+      "id": "airfield-midway-henderson",
+      "name": "Midway — Henderson Field (Midway Atoll)",
+      "country": "United States",
+      "profile": "pacific-psp",
+      "lat": 28.2017,
+      "lon": -177.3806,
+      "headingDeg": 62.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USN",
+        "USMC",
+        "USAAF"
+      ],
+      "source": "Historical 1941-45 Central Pacific airfield registry (Henderson Field, Midway Atoll)"
+    },
+    {
+      "id": "airfield-pearl-harbor-ford-island",
+      "name": "NAS Ford Island (Pearl Harbor, Oahu)",
+      "country": "United States",
+      "profile": "raf-bomber-class-a",
+      "lat": 21.3636,
+      "lon": -157.9597,
+      "headingDeg": 44.0,
+      "lengthMeters": 1220.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "clusterId": "oahu-pearl-harbor",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USN"
+      ],
+      "source": "Historical 1941-45 Hawaii airfield registry (NAS Ford Island, Pearl Harbor)"
+    },
+    {
+      "id": "airfield-hickam-field",
+      "name": "Hickam Field (Oahu, Hawaii)",
+      "country": "United States",
+      "profile": "raf-bomber-class-a",
+      "lat": 21.3358,
+      "lon": -157.933,
+      "headingDeg": 86.0,
+      "lengthMeters": 2200.0,
+      "widthMeters": 48.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "clusterId": "oahu-pearl-harbor",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF"
+      ],
+      "source": "Historical 1941-45 Hawaii airfield registry (Hickam Field, Oahu)"
+    },
+    {
+      "id": "airfield-wheeler-field",
+      "name": "Wheeler Field (Oahu, Hawaii)",
+      "country": "United States",
+      "profile": "raf-bomber-class-a",
+      "lat": 21.4835,
+      "lon": -158.0397,
+      "headingDeg": 62.0,
+      "lengthMeters": 1700.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "clusterId": "oahu-pearl-harbor",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF"
+      ],
+      "source": "Historical 1941-45 Hawaii airfield registry (Wheeler Field, Oahu)"
+    },
+    {
+      "id": "airfield-kaneohe-bay",
+      "name": "NAS Kaneohe Bay (Oahu, Hawaii)",
+      "country": "United States",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 21.4468,
+      "lon": -157.753,
+      "headingDeg": 45.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "clusterId": "oahu-pearl-harbor",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USN",
+        "USMC"
+      ],
+      "source": "Historical 1941-45 Hawaii airfield registry (NAS Kaneohe Bay, Mokapu Peninsula)"
+    },
+    {
+      "id": "airfield-barbers-point",
+      "name": "NAS Barbers Point / Ewa (Oahu, Hawaii)",
+      "country": "United States",
+      "profile": "raf-bomber-class-a",
+      "lat": 21.3058,
+      "lon": -158.068,
+      "headingDeg": 44.0,
+      "lengthMeters": 2100.0,
+      "widthMeters": 48.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "clusterId": "oahu-pearl-harbor",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USN",
+        "USMC"
+      ],
+      "source": "Historical 1941-45 Hawaii airfield registry (NAS Barbers Point / Ewa, Oahu)"
+    },
+    {
+      "id": "airfield-bellows-field",
+      "name": "Bellows Field (Oahu, Hawaii)",
+      "country": "United States",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 21.36,
+      "lon": -157.716,
+      "headingDeg": 35.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 44.0,
+      "tier": 2,
+      "region": "pacific-central",
+      "clusterId": "oahu-pearl-harbor",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF"
+      ],
+      "source": "Historical 1941-45 Hawaii airfield registry (Bellows Field, Waimanalo, Oahu)"
+    },
+    {
+      "id": "airfield-kahului-maui",
+      "name": "NAS Kahului (Maui, Hawaii)",
+      "country": "United States",
+      "profile": "raf-bomber-class-a",
+      "lat": 20.8986,
+      "lon": -156.4305,
+      "headingDeg": 24.0,
+      "lengthMeters": 2100.0,
+      "widthMeters": 48.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1942-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USN",
+        "USMC"
+      ],
+      "source": "Historical 1942-45 Hawaii airfield registry (NAS Kahului, Maui)"
+    },
+    {
+      "id": "airfield-hilo-hawaii",
+      "name": "Hilo — Lyman Field (Hawaii)",
+      "country": "United States",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 19.7203,
+      "lon": -155.0485,
+      "headingDeg": 80.0,
+      "lengthMeters": 1900.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "pacific-central",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF",
+        "USN"
+      ],
+      "source": "Historical 1941-45 Hawaii airfield registry (General Lyman Field, Hilo)"
+    },
+    {
+      "id": "airfield-barking-sands-kauai",
+      "name": "Barking Sands Field (Kauai, Hawaii)",
+      "country": "United States",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 22.0228,
+      "lon": -159.785,
+      "headingDeg": 162.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "pacific-central",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "operators": [
+        "USAAF",
+        "USN"
+      ],
+      "source": "Historical 1941-45 Hawaii airfield registry (Barking Sands / Mana, Kauai)"
+    }
+  ]
+}

@@ -18,6 +18,7 @@ import datetime as dt
 import json
 import math
 import sys
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,6 +70,57 @@ MAX_DEM_SLOPE_ERROR_PCT = 5.0
 
 ORIGIN_EASTING = 691506.364
 ORIGIN_NORTHING = 5455241.9
+
+SOLOMONS_REGIONS = {"solomons", "bougainville"}
+PACIFIC_WIDE_REGIONS = {"pacific", "pacific-west", "pacific-central"}
+PACIFIC_REGIONS = SOLOMONS_REGIONS | PACIFIC_WIDE_REGIONS
+
+
+def coords_in_region_bounds(lat: float, lon: float, region: str) -> bool:
+    reg = region.strip().lower()
+    if reg in SOLOMONS_REGIONS:
+        return -15.0 <= lat <= 0.0 and 150.0 <= lon <= 168.0
+    if reg in PACIFIC_WIDE_REGIONS:
+        return -14.0 <= lat <= 29.0 and (lon >= 99.0 or lon <= -153.0)
+    return 25.0 <= lat <= 72.0 and -50.0 <= lon <= 50.0
+
+
+def _sample_geodetic_bundle(
+    bundle_dir: Path,
+    page_cache: dict[tuple[int, int], object],
+    lat_deg: float,
+    lon_deg: float,
+) -> float | None:
+    import numpy as np
+
+    raw_x = int(math.floor(lon_deg))
+    x = ((raw_x + 180) % 360 + 360) % 360 - 180
+    y = int(math.floor(lat_deg))
+    key = (x, y)
+    if key not in page_cache:
+        loaded = None
+        for level in (1200, 300, 75):
+            path = bundle_dir / f"h{level}" / f"{x}_{y}.bin"
+            if path.is_file():
+                arr = np.frombuffer(zlib.decompress(path.read_bytes()), dtype="<i2").reshape(level + 1, level + 1)
+                loaded = (level, arr)
+                break
+        page_cache[key] = loaded
+    entry = page_cache[key]
+    if entry is None:
+        return None
+    level, arr = entry  # type: ignore[misc]
+    u = (lon_deg - math.floor(lon_deg)) * float(level)
+    v = (math.floor(lat_deg) + 1.0 - lat_deg) * float(level)
+    c0 = min(level - 1, max(0, int(math.floor(u))))
+    r0 = min(level - 1, max(0, int(math.floor(v))))
+    fc = u - c0
+    fr = v - r0
+    h00 = float(arr[r0, c0])
+    h01 = float(arr[r0, c0 + 1])
+    h10 = float(arr[r0 + 1, c0])
+    h11 = float(arr[r0 + 1, c0 + 1])
+    return (1.0 - fr) * ((1.0 - fc) * h00 + fc * h01) + fr * ((1.0 - fc) * h10 + fc * h11)
 
 
 def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -258,19 +310,13 @@ def validate_catalog(
         if not (1 <= len(runways) <= 3):
             errors.append(f"Airfield '{aid}' runway count {len(runways)} outside [1, 3].")
         region = str(entry.get("region", "")).strip().lower()
-        is_solomons = region == "solomons"
         for r_idx, rwy in enumerate(runways):
             lat = float(rwy.get("lat", float("nan")))
             lon = float(rwy.get("lon", float("nan")))
             hdg = float(rwy.get("headingDeg", float("nan")))
             rl = float(rwy.get("lengthMeters", entry.get("lengthMeters", 1200.0)))
             rw = float(rwy.get("widthMeters", entry.get("widthMeters", 44.0)))
-            in_bounds = (
-                (-15.0 <= lat <= 0.0 and 150.0 <= lon <= 168.0)
-                if is_solomons
-                else (25.0 <= lat <= 72.0 and -50.0 <= lon <= 50.0)
-            )
-            if not in_bounds:
+            if not coords_in_region_bounds(lat, lon, region):
                 errors.append(f"Airfield '{aid}' rwy[{r_idx}] out of map bounds ({lat}, {lon}).")
             if not (0.0 <= hdg < 360.0):
                 errors.append(f"Airfield '{aid}' rwy[{r_idx}] headingDeg={hdg} outside [0, 360).")
@@ -346,7 +392,7 @@ def validate_catalog(
             water_mask = WaterMask.load(water_mask_path)
             flagged_water = 0
             for entry in airfields:
-                if str(entry.get("region", "")).strip().lower() == "solomons":
+                if str(entry.get("region", "")).strip().lower() in PACIFIC_REGIONS:
                     continue
                 for r_idx, rwy in enumerate(_runways_for(entry)):
                     e, n = wgs84_to_utm30n_local(float(rwy["lat"]), float(rwy["lon"]))
@@ -384,7 +430,7 @@ def validate_catalog(
 
                 sampled = 0
                 for entry in airfields:
-                    if str(entry.get("region", "")).strip().lower() == "solomons":
+                    if str(entry.get("region", "")).strip().lower() in PACIFIC_REGIONS:
                         continue
                     for r_idx, rwy in enumerate(_runways_for(entry)):
                         e_c, n_c = wgs84_to_utm30n_local(float(rwy["lat"]), float(rwy["lon"]))
@@ -423,6 +469,62 @@ def validate_catalog(
                                 f"Airfield '{entry['id']}' rwy[{r_idx}] DEM longitudinal grade {grade_pct:.2f}% > {MAX_DEM_SLOPE_WARN_PCT:.1f}%."
                             )
                 infos.append(f"DEM check: sampled {sampled} runway strips via {hs.describe()}.")
+
+            # Pacific geodetic GLO-90 DEM check when pacific-geodetic-1942 is installed locally.
+            pac_bundle = terrain_arg / "pacific-geodetic-1942"
+            if (pac_bundle / "catalog.json").is_file() and (pac_bundle / "h1200").is_dir():
+                pac_cache: dict[tuple[int, int], object] = {}
+                pac_sampled = 0
+                for entry in airfields:
+                    reg = str(entry.get("region", "")).strip().lower()
+                    if reg not in PACIFIC_WIDE_REGIONS:
+                        continue
+                    for r_idx, rwy in enumerate(_runways_for(entry)):
+                        r_lat = float(rwy["lat"])
+                        r_lon = float(rwy["lon"])
+                        rl = float(rwy.get("lengthMeters", entry.get("lengthMeters", 1200.0)))
+                        rad = math.radians(float(rwy["headingDeg"]))
+                        m_lat = 111320.0
+                        m_lon = max(1000.0, 111320.0 * math.cos(math.radians(r_lat)))
+                        samples: list[float] = []
+                        missing = False
+                        for frac in (-0.5, -0.25, 0.0, 0.25, 0.5):
+                            d_n = frac * rl * math.cos(rad)
+                            d_e = frac * rl * math.sin(rad)
+                            s_lat = r_lat + d_n / m_lat
+                            s_lon = ((r_lon + d_e / m_lon + 180.0) % 360.0 + 360.0) % 360.0 - 180.0
+                            h_val = _sample_geodetic_bundle(pac_bundle, pac_cache, s_lat, s_lon)
+                            if h_val is None:
+                                missing = True
+                                break
+                            samples.append(h_val)
+                        if missing:
+                            errors.append(
+                                f"Airfield '{entry['id']}' rwy[{r_idx}] ({r_lat:.4f}, {r_lon:.4f}) "
+                                f"missing from installed pacific-geodetic-1942 DEM."
+                            )
+                            continue
+                        pac_sampled += 1
+                        min_h = min(samples)
+                        if min_h <= 0.0:
+                            errors.append(
+                                f"Airfield '{entry['id']}' rwy[{r_idx}] submerged/water GLO-90 elevation "
+                                f"({min_h:.1f} m <= 0.0 m)."
+                            )
+                        grade_pct = abs(samples[-1] - samples[0]) / max(1.0, rl) * 100.0
+                        if grade_pct > MAX_DEM_SLOPE_ERROR_PCT:
+                            errors.append(
+                                f"Airfield '{entry['id']}' rwy[{r_idx}] Pacific GLO-90 longitudinal grade "
+                                f"{grade_pct:.2f}% > {MAX_DEM_SLOPE_ERROR_PCT:.1f}%."
+                            )
+                        elif grade_pct > MAX_DEM_SLOPE_WARN_PCT:
+                            warnings.append(
+                                f"Airfield '{entry['id']}' rwy[{r_idx}] Pacific GLO-90 longitudinal grade "
+                                f"{grade_pct:.2f}% > {MAX_DEM_SLOPE_WARN_PCT:.1f}%."
+                            )
+                infos.append(f"Pacific DEM check: sampled {pac_sampled} runway strips via {pac_bundle.name}.")
+            else:
+                infos.append("Pacific DEM check: pacific-geodetic-1942 not installed locally, skipped.")
         except Exception as exc:
             infos.append(f"DEM check skipped cleanly ({exc}).")
 

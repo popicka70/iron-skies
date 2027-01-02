@@ -466,7 +466,8 @@ public partial class Main : Node3D
         if (_universalGlobe
             || string.Equals(requestedTheatre, UniversalGlobeTheatreId, StringComparison.OrdinalIgnoreCase)
             || (requestedTheatre is null && startLocationEligible
-                && TheatreCatalog.IsUniversalGlobe(LaunchConfig.CurrentTheatre)))
+                && (TheatreCatalog.IsUniversalGlobe(LaunchConfig.CurrentTheatre)
+                    || TheatreCatalog.IsUniversalGlobe(requiredTheatre))))
         {
             _universalGlobe = true;
             _globe = true;
