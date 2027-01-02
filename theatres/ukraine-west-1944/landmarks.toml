@@ -148,3 +148,24 @@ height_m = 21.0 # Late 15th-c. / 1543-1546 circular Moldavian stone fortress on 
 replace_generic = false
 model = "soroca-fortress"
 model_heading_deg = 99 # Anchored on relation/12593748 (envelope 47.402 x 52.321 m, +X East toward Dniester gatehouse); -5.5 m limestone foundation skirt seats the ring cleanly on the riverbank.
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "drohobycz-polmin-refinery"
+name = "Drohobycz–Borysław Oil Refineries (Polmin)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Ukraine, refinery): Carpathian foothills crude-oil hub (Polmin / Galicja refineries) supplying Eastern Front Axis fuel; bombed by 15th AF 1944.
+lat = 49.35450
+lon = 23.52450
+heading_deg = 72.0
+length_m = 960.0
+width_m = 580.0
+height_m = 14.0
+style = "refinery"
+chimneys = 5
+chimney_m = 42.0
+replace_generic = false

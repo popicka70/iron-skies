@@ -156,3 +156,109 @@ replace_generic = false
 ground_fit = "max_skirt"
 model = "gjirokaster-castle"
 model_heading_deg = 27.933 # +X along the ridge; OSM envelope heading.
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "pernik-coal-power-complex"
+name = "Pernik Coal Mines & Thermal Power Station"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Bulgaria, colliery): Bulgaria's primary coal basin and thermal power plant southwest of Sofia.
+lat = 42.60500
+lon = 23.03800
+heading_deg = 82.0
+length_m = 780.0
+width_m = 440.0
+height_m = 18.0
+style = "colliery"
+chimneys = 3
+chimney_m = 54.0
+replace_generic = false
+
+[[landmark]]
+id = "burgas-port-oil-depot"
+name = "Burgas Black Sea Port & Oil Storage Complex"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Bulgaria, refinery): Black Sea coastal petroleum depot and railhead servicing Axis Aegean/Danube shipping.
+lat = 42.48750
+lon = 27.47500
+heading_deg = 118.0
+length_m = 820.0
+width_m = 460.0
+height_m = 13.0
+style = "refinery"
+chimneys = 3
+chimney_m = 38.0
+replace_generic = false
+
+[[landmark]]
+id = "kucove-agip-oil-complex"
+name = "Kuçovë (AGIP) Oilfield Pumping & Refining Complex"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Albania, refinery): Devoli / Kuçovë (Petrolia) Italian AGIP crude oilfields, tank farms, and Vlorë pipeline head; raided by RAF & USAAF.
+lat = 40.80250
+lon = 19.91450
+heading_deg = 36.0
+length_m = 760.0
+width_m = 480.0
+height_m = 13.0
+style = "refinery"
+chimneys = 3
+chimney_m = 36.0
+replace_generic = false
+
+[[landmark]]
+id = "durres-port-fuel-terminal"
+name = "Durrës Adriatic Port & Fuel Terminal"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Albania, refinery): Primary Adriatic supply port and coastal petroleum tank depot for Italian/German forces in Albania.
+lat = 41.30950
+lon = 19.45700
+heading_deg = 118.0
+length_m = 680.0
+width_m = 380.0
+height_m = 12.0
+style = "refinery"
+chimneys = 2
+chimney_m = 34.0
+replace_generic = false
+
+[[landmark]]
+id = "skopje-chrome-rail-works"
+name = "Skopje Rail Marshalling & Chrome Processing Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (North Macedonia, steelworks): Vardar corridor rail junction and Raduša chromite ore transshipment/smelting works vital for Axis alloy steel.
+lat = 41.99450
+lon = 21.45450
+heading_deg = 108.0
+length_m = 760.0
+width_m = 400.0
+height_m = 16.0
+style = "steelworks"
+chimneys = 3
+chimney_m = 46.0
+replace_generic = false
+
+[[landmark]]
+id = "tivat-adriatic-naval-arsenal"
+name = "Tivat Naval Arsenal & Repair Dockyard, Bay of Kotor"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Montenegro, shipyard): Adriatic naval repair yard, slipways, and fuel stores inside the heavily fortified Bay of Kotor.
+lat = 42.43250
+lon = 18.69350
+heading_deg = 162.0
+length_m = 680.0
+width_m = 360.0
+height_m = 16.0
+style = "shipyard"
+chimneys = 2
+chimney_m = 42.0
+replace_generic = false

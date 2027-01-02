@@ -51,6 +51,7 @@ source = "osm"
 # no tank is buried at the high end or floating at the low end. The fallback
 # `works` recipe supplies the collision plot grid plus the eight 41 m stacks.
 osm = "way/222683251"
+style = "refinery"
 height_m = 14.0
 chimneys = 8
 chimney_m = 41.0
@@ -86,6 +87,7 @@ source = "osm"
 # the model carries a baked bilinear height grid of that field and follows it,
 # so nothing is buried or floating.
 osm = "way/560990911"
+style = "refinery"
 height_m = 12.0
 chimneys = 5
 chimney_m = 37.0
@@ -203,3 +205,204 @@ height_m = 66.0
 replace_generic = false
 model = "peles-castle"
 model_heading_deg = 74.8241 # +X downhill, out of the main façade; OSM envelope heading.
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "romano-americana"
+name = "Româno-Americană Oil Refinery, Teleajen–Ploiești (Tidal Wave White I)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Romania, refinery): Standard Oil (NJ) Teleajen refinery (~1.0 Mt/yr); Operation Tidal Wave Target White I (376th BG, 1 Aug 1943) and 15th AF 1944 raids.
+lat = 44.94850
+lon = 26.07150
+heading_deg = 78.0
+length_m = 1200.0
+width_m = 760.0
+height_m = 14.0
+style = "refinery"
+chimneys = 6
+chimney_m = 42.0
+replace_generic = false
+model = "romano-americana"
+model_heading_deg = 78.0
+
+[[landmark]]
+id = "unirea-speranta"
+name = "Standard Petrol Block & Unirea Speranța Refinery, Ploiești (Tidal Wave White III)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Romania, refinery): Paired Ploiești N/E refineries adjacent to Concordia Vega; Tidal Wave Target White III (93rd BG, 1 Aug 1943).
+lat = 44.95650
+lon = 26.04600
+heading_deg = 18.0
+length_m = 820.0
+width_m = 560.0
+height_m = 13.0
+style = "refinery"
+chimneys = 5
+chimney_m = 38.0
+replace_generic = false
+model = "unirea-speranta"
+model_heading_deg = 18.0
+
+[[landmark]]
+id = "columbia-aquila"
+name = "Columbia Aquila Oil Refinery, Ploiești West (Tidal Wave White V)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Romania, refinery): Franco-Romanian high-octane aviation-spirit cracking plant beside west rail yards; Tidal Wave Target White V (44th BG).
+lat = 44.92550
+lon = 25.99600
+heading_deg = 112.0
+length_m = 780.0
+width_m = 500.0
+height_m = 13.0
+style = "refinery"
+chimneys = 4
+chimney_m = 38.0
+replace_generic = false
+model = "columbia-aquila"
+model_heading_deg = 112.0
+
+[[landmark]]
+id = "creditul-minier-brazi"
+name = "Creditul Minier Aviation-Fuel Refinery, Brazi (Tidal Wave Blue)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Romania, refinery): Modern 100-octane ethyl-blended aviation gasoline refinery south of Ploiești; Tidal Wave Target Blue (389th/44th BG).
+lat = 44.84350
+lon = 26.00550
+heading_deg = 34.0
+length_m = 920.0
+width_m = 620.0
+height_m = 14.0
+style = "refinery"
+chimneys = 5
+chimney_m = 40.0
+replace_generic = false
+model = "creditul-minier-brazi"
+model_heading_deg = 34.0
+
+[[landmark]]
+id = "steaua-romana-campina"
+name = "Steaua Română Oil Refinery, Câmpina (Tidal Wave Red)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Romania, refinery): Prahova Valley foothills refinery (~1.4 Mt/yr) flanked by flak ridges; Tidal Wave Target Red (389th BG, 1 Aug 1943).
+lat = 45.13050
+lon = 25.73880
+heading_deg = 125.0
+length_m = 680.0
+width_m = 440.0
+height_m = 13.0
+style = "refinery"
+chimneys = 5
+chimney_m = 39.0
+replace_generic = false
+model = "steaua-romana-campina"
+model_heading_deg = 125.0
+
+[[landmark]]
+id = "iar-brasov-aircraft-works"
+name = "IAR Brașov Aircraft Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Romania, aircraft_factory): Industria Aeronautică Română main plant producing IAR 80/81 fighters and Bf 109 G under licence; heavily bombed by 15th AF Apr-Jul 1944.
+lat = 45.65800
+lon = 25.62900
+heading_deg = 62.0
+length_m = 680.0
+width_m = 380.0
+height_m = 14.0
+style = "aircraft_factory"
+chimneys = 2
+chimney_m = 46.0
+replace_generic = false
+
+[[landmark]]
+id = "resita-steelworks"
+name = "UDR Reșița Iron & Steel Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Romania, steelworks): Uzinele și Domeniile Reșița — Romania's primary integrated steelworks, locomotive and artillery-tube complex in the Banat.
+lat = 45.30100
+lon = 21.88300
+heading_deg = 145.0
+length_m = 860.0
+width_m = 420.0
+height_m = 18.0
+style = "steelworks"
+chimneys = 4
+chimney_m = 58.0
+replace_generic = false
+
+[[landmark]]
+id = "bor-copper-smelter"
+name = "Bor Copper Mines & Smelter"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Serbia, steelworks): Europe's richest copper mine and smelter supplying ~50% of German wartime copper needs.
+lat = 44.07550
+lon = 22.10050
+heading_deg = 152.0
+length_m = 920.0
+width_m = 520.0
+height_m = 19.0
+style = "steelworks"
+chimneys = 5
+chimney_m = 68.0
+replace_generic = false
+
+[[landmark]]
+id = "pancevo-danube-oil-works"
+name = "Pančevo Danube Fuel Terminal & Aircraft Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Serbia, refinery): Danube petroleum storage/barge terminal and Utva aircraft plant east of Belgrade; bombed April 1944.
+lat = 44.86300
+lon = 20.64800
+heading_deg = 128.0
+length_m = 860.0
+width_m = 500.0
+height_m = 14.0
+style = "refinery"
+chimneys = 4
+chimney_m = 40.0
+replace_generic = false
+
+[[landmark]]
+id = "smederevo-steelworks"
+name = "Smederevo Iron & Steel Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Serbia, steelworks): SARTID Danube-side ironworks and river transshipment yard southeast of Belgrade.
+lat = 44.65250
+lon = 20.93550
+heading_deg = 64.0
+length_m = 820.0
+width_m = 440.0
+height_m = 18.0
+style = "steelworks"
+chimneys = 3
+chimney_m = 52.0
+replace_generic = false
+
+[[landmark]]
+id = "ruse-danube-refinery"
+name = "Ruse Danube Oil Refinery & Port"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Bulgaria, refinery): First Bulgarian petroleum refinery and major Danube oil-barge terminal opposite Giurgiu; bombed 1944.
+lat = 43.86100
+lon = 25.98400
+heading_deg = 58.0
+length_m = 780.0
+width_m = 460.0
+height_m = 13.0
+style = "refinery"
+chimneys = 4
+chimney_m = 38.0
+replace_generic = false

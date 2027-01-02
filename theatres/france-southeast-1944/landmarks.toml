@@ -181,3 +181,24 @@ ground_fit = "max_skirt" # 8.1 m of relief across the long block.
 model = "vichy-opera"
 model_heading_deg = 339.5606 # +X towards the park front (NNW).
 replace_generic = false
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "schneider-le-creusot"
+name = "Schneider Steel & Ordnance Works, Le Creusot"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (France, steelworks): Schneider-Creusot heavy artillery, locomotive, and armour works; target of famous RAF 94-Lancaster low-level daylight raid (17 Oct 1942).
+lat = 46.80300
+lon = 4.43250
+heading_deg = 64.0
+length_m = 1180.0
+width_m = 560.0
+height_m = 20.0
+style = "steelworks"
+chimneys = 6
+chimney_m = 62.0
+replace_generic = false

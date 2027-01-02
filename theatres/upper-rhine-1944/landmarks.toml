@@ -110,3 +110,24 @@ osm = "way/79135875"
 height_m = 25.0
 west_towers_m = 68.0
 style = "gothic"
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "pechelbronn-oil-refinery"
+name = "Pechelbronn Oil Refinery, Alsace"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (France, refinery): Historic Alsace crude oilfield and refinery (Merkwiller-Pechelbronn) operated for Axis fuel; bombed by 8th AF 3 Aug 1944.
+lat = 48.93800
+lon = 7.82100
+heading_deg = 48.0
+length_m = 760.0
+width_m = 480.0
+height_m = 13.0
+style = "refinery"
+chimneys = 4
+chimney_m = 38.0
+replace_generic = false

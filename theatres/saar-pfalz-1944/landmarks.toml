@@ -104,3 +104,24 @@ osm = "way/314076805"
 height_m = 10.0
 keep_m = 30.0
 style = "medieval"
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "ig-farben-ludwigshafen"
+name = "I.G. Farben Chemical & Buna Works, Ludwigshafen–Oppau"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Germany, chemical_works): BASF / I.G. Farben Rhine complex producing synthetic nitrates, Buna rubber, methanol, and fuels; bombed in 65+ Allied raids.
+lat = 49.50300
+lon = 8.43100
+heading_deg = 168.0
+length_m = 1320.0
+width_m = 680.0
+height_m = 20.0
+style = "chemical_works"
+chimneys = 6
+chimney_m = 76.0
+replace_generic = false

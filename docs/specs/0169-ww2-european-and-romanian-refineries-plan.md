@@ -1,7 +1,7 @@
 # 0169 — WW2 Strategic Oil Refineries: Ploiești (Romania) & European Oil Campaign Plan
 
-**Status:** proposed
-**Updated:** 2026-12-30
+**Status:** active (executing via [Spec 0212](0212-european-industrial-complexes-and-refineries.md))
+**Updated:** 2027-01-02
 **Area:** world, landmarks, structures, combat, mission, multiplayer, tools, docs
 
 > **Related:** [ADR-0011](../adr/0011-world-structures.md),
@@ -19,12 +19,11 @@ Establish a historically grounded, multi-phase rollout plan to implement the Rom
 
 ## Current state
 
-- **Ploiești landmarks already authored (`R17 balkans-romania-1944`):**
-  - `astra-romana.glb` (`way/222683251`, `44.91892° N, 26.02465° E`, 71 earth-bunded storage tanks, 3 distillation batteries, cracking vessels, 10 stacks, rail racks) — Target **White IV** of Operation Tidal Wave.
-  - `concordia-vega.glb` (`way/560990911`, `44.96060° N, 26.02890° E`, 67 earth-bunded tanks, 2 distillation batteries, cracking unit, 5 stacks) — Target **White II** of Operation Tidal Wave.
-  - Spec `0168` wires initial interactive `StrategicFacilitySpec` hazard overlays (`2026`, `2027`) onto these two Ploiești landmarks and ships the 60 km developing wind-advected fire/smoke plume engine.
-- **Ruhr baseline:** `gelsenkirchen-refinery` (`2004`, Gelsenkirchen–Scholven) exists as a procedural `StrategicFacilityKit` complex without a bespoke OSM-fitted landmark GLB.
-- **Gaps:** Five remaining Ploiești / Prahova Valley Tidal Wave refineries, historical Ploiești flak/smoke-screen defences, the Reich's four giant synthetic oil plants (Leuna, Pölitz, Brüx/Most, Blechhammer), Danube/Central-European refineries (Vienna–Lobau, Bratislava–Apollo, Budapest, Sisak/Rijeka), and dedicated Ploiești / Oil Campaign SP missions & Online Theatre Operations remain to be built.
+- **All 7 Romanian Ploiești / Prahova Tidal Wave refineries shipped as DEM-fitted Round-3.5 GLB landmarks (`R17 balkans-romania-1944`, delivered via [Spec 0212](0212-european-industrial-complexes-and-refineries.md)):**
+  - `astra-romana.glb` (**White IV**, `2026`), `concordia-vega.glb` (**White II**, `2027`), `romano-americana.glb` (**White I**, `2030`), `unirea-speranta.glb` (**White III**, `2031`), `columbia-aquila.glb` (**White V**, `2032`), `creditul-minier-brazi.glb` (**Blue**, `2033`), and `steaua-romana-campina.glb` (**Red**, `2034`), each paired with `landmark_zone` strategic hazard overlays (`strategic_facilities.json`), airborne approach start locations (`start_locations_landmarks.json`), and Festung Ploiești / Prahova heavy & light flak + radar + barrage-balloon rings (`aaa_sites.json`).
+- **Reich Synthetic Fuel "Big Four" & Danube/Western flagship refineries shipped as DEM-fitted GLB landmarks (Spec `0212`):**
+  - `leuna-merseburg.glb`, `poelitz-hydrierwerke.glb`, `bruex-most-stw.glb`, `blechhammer-north.glb`, `gelsenkirchen-scholven.glb`, `vienna-lobau-refinery.glb`, `bratislava-apollo-refinery.glb`, and `rotterdam-pernis-refinery.glb`, plus Tier-3 European crude/synthetic/shale refineries (`wesseling`, `zeitz-troeglitz`, `hamburg-harburg`, `almasfuzito-szony`, `pardubice-fanto`, `trzebinia`, `drohobycz-polmin`, `rijeka-romsa`, `sisak`, `bosanski-brod`, `pancevo`, `ruse`, `piraeus-drapetsona`, `kucove`, `kohtla-jarve`, `kivioli`, `fawley`, `stanlow`, `gonfreville`, `donges`, `berre`, `pechelbronn`, `porto-marghera`, `trieste-aquila`, `naples-san-giovanni`, `antwerp-petroleum-zuid`) with upgraded procedural refinery silhouettes, starts, strategic hazard overlays, and flak defences.
+- **Remaining campaign-layer gaps:** Dedicated Ploiești / European Oil Campaign single-player missions, Online Theatre Operations (`ploiesti-oil-campaign-1944.json`, `central-germany-oil-campaign-1944.json`), radar-triggered `smoke-screen-generator` defensive screening veils, and linking refinery `outputMultiplier` into `OnlineLogisticsModel` / fuel-train dispatch frequency.
 
 ## Target Roster — Part A: Romanian Refineries (Ploiești & Prahova Valley)
 
@@ -32,13 +31,13 @@ Ploiești supplied roughly one-third of Axis crude petroleum products and was th
 
 | ID | Target Name | Tidal Wave Code | Location (approx. WGS84) | Wartime Role & Key Components | Asset Status |
 | --- | --- | --- | --- | --- | --- |
-| `2026` | **Astra Română**, Ploiești | **White IV** (98th BG) | `44.9189° N, 26.0247° E` | Largest Romanian refinery (~1.6 Mt/yr); 6 bunded tank farms (71 tanks), 3 distillation batteries, cracking units, rail loading yard | GLB shipped (`R17`); hazard overlay wired in `0168` |
-| `2027` | **Concordia Vega**, Ploiești | **White II** (93rd BG) | `44.9606° N, 26.0289° E` | 2nd largest Ploiești plant; 7 bunded tank farms (67 tanks), 2 distillation batteries, cat cracker, boiler houses | GLB shipped (`R17`); hazard overlay wired in `0168` |
-| `2030` | **Româno-Americană**, Teleajen (Ploiești E) | **White I** (376th BG) | `44.9485° N, 26.0715° E` | Standard Oil (NJ) pre-war plant (~1.0 Mt/yr); large east tank farm, modern pipe stills, cracking battery, rail sidings | Planned GLB + hazard overlay |
-| `2031` | **Standard Petrol Block & Unirea Speranța**, Ploiești N/E | **White III** (93rd BG) | `44.9565° N, 26.0460° E` | Paired medium refineries adjacent to Vega; dense crude/spirit tanks, thermal crackers, pump houses | Planned GLB + hazard overlay |
-| `2032` | **Columbia Aquila**, Ploiești W | **White V** (44th BG) | `44.9255° N, 25.9960° E` | Franco-Romanian high-octane aviation-spirit cracker & compact tank farm beside west rail yards | Planned GLB + hazard overlay |
-| `2033` | **Creditul Minier**, Brazi (S of Ploiești) | **Blue** (389th/44th BG) | `44.8435° N, 26.0055° E` | Modern high-grade aviation-gasoline refinery (100-octane ethyl blending); isolated south of town along Prahova rail corridor | Planned GLB + hazard overlay |
-| `2034` | **Steaua Română**, Câmpina (NW of Ploiești) | **Red** (389th BG) | `45.1265° N, 25.7365° E` | Prahova Valley foothills refinery (~1.4 Mt/yr); valley-floor tank terraces, narrow approach corridor flanked by flak ridges | Planned GLB + hazard overlay |
+| `2026` | **Astra Română**, Ploiești | **White IV** (98th BG) | `44.9189° N, 26.0247° E` | Largest Romanian refinery (~1.6 Mt/yr); 6 bunded tank farms (71 tanks), 3 distillation batteries, cracking units, rail loading yard | Round-3.5 GLB + hazard overlay + Festung Ploiești AAA shipped (`0212`) |
+| `2027` | **Concordia Vega**, Ploiești | **White II** (93rd BG) | `44.9606° N, 26.0289° E` | 2nd largest Ploiești plant; 7 bunded tank farms (67 tanks), 4 bitumen lagoons, 2 distillation batteries, cat cracker, boiler houses | Round-3.5 GLB + hazard overlay + Festung Ploiești AAA shipped (`0212`) |
+| `2030` | **Româno-Americană**, Teleajen (Ploiești E) | **White I** (376th BG) | `44.9485° N, 26.0715° E` | Standard Oil (NJ) pre-war plant (~1.0 Mt/yr); large east tank farm, modern pipe stills, cracking battery, rail sidings | GLB + hazard overlay + AAA + start shipped (`0212`) |
+| `2031` | **Standard Petrol Block & Unirea Speranța**, Ploiești N/E | **White III** (93rd BG) | `44.9565° N, 26.0460° E` | Paired medium refineries adjacent to Vega; dense crude/spirit tanks, thermal crackers, pump houses | GLB + hazard overlay + AAA + start shipped (`0212`) |
+| `2032` | **Columbia Aquila**, Ploiești W | **White V** (44th BG) | `44.9255° N, 25.9960° E` | Franco-Romanian high-octane aviation-spirit cracker & compact tank farm beside west rail yards | GLB + hazard overlay + AAA + start shipped (`0212`) |
+| `2033` | **Creditul Minier**, Brazi (S of Ploiești) | **Blue** (389th/44th BG) | `44.8435° N, 26.0055° E` | Modern high-grade aviation-gasoline refinery (100-octane ethyl blending); isolated south of town along Prahova rail corridor | GLB + hazard overlay + AAA + start shipped (`0212`) |
+| `2034` | **Steaua Română**, Câmpina (NW of Ploiești) | **Red** (389th BG) | `45.1305° N, 25.7388° E` | Prahova Valley foothills refinery (~1.4 Mt/yr); valley-floor tank terraces, narrow approach corridor flanked by flak ridges | GLB + hazard overlay + AAA + start shipped (`0212`) |
 | `2035` | **Orion / Xenia & Ploiești Marshalling Yard** | Oil Campaign 1944 | `44.9280° N, 26.0380° E` | Tank-car marshalling yards & crude storage dispatching fuel trains north toward Hungary/Germany | Planned rail-yard + fuel-train hub |
 
 ### Ploiești Integrated Defences & Airfields
@@ -104,8 +103,9 @@ Ploiești supplied roughly one-third of Axis crude petroleum products and was th
 
 ## Remaining work
 
-- Ready for Phase 1 implementation once prioritized after Spec `0168` merges.
+- Campaign-layer follow-ups: Ploiești & Central Germany Oil Campaign SP missions, Online Theatre Operations (`ploiesti-oil-campaign-1944.json`, `central-germany-oil-campaign-1944.json`), radar-triggered `smoke-screen-generator` screening veils, and `OnlineLogisticsModel` / fuel-train feedback.
 
 ## Changelog
 
 - 2026-12-30 — initial plan — Created master planning spec for Romanian Ploiești refineries (Operation Tidal Wave & 15th AF Oil Campaign) and major WW2 European oil refineries.
+- 2027-01-02 — landmarks/starts/AAA delivered — Delivered all 7 Ploiești/Prahova Tidal Wave refinery GLBs, the Reich Big Four synthetic fuel GLBs, 4 Danube/Ruhr/Rotterdam flagship refinery GLBs, Tier-3 European refineries, airborne starts, multi-component `strategic_facilities.json` zones, and Festung Ploiești + European flak rings via [Spec 0212](0212-european-industrial-complexes-and-refineries.md).

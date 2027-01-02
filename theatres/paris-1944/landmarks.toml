@@ -181,3 +181,24 @@ osm = "relation/1149002"
 height_m = 12.0
 style = "classical"
 replace_generic = true
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "renault-billancourt"
+name = "Renault Billancourt Works (Île Seguin), Paris"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (France, aircraft_factory): Iconic island vehicle & military-truck plant in the Seine loop; devastated by RAF Bomber Command raid of 3-4 March 1942.
+lat = 48.82400
+lon = 2.23350
+heading_deg = 58.0
+length_m = 880.0
+width_m = 320.0
+height_m = 15.0
+style = "aircraft_factory"
+chimneys = 3
+chimney_m = 50.0
+replace_generic = false

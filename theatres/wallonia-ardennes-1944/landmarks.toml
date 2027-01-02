@@ -126,3 +126,58 @@ width_m = 30.0
 height_m = 25.0
 west_towers_m = 65.0
 style = "gothic"
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "charleroi-marcinelle-steel"
+name = "Charleroi–Marcinelle Steelworks & Collieries"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Belgium, steelworks): Sambre valley industrial belt of integrated blast furnaces, rolling mills, and coal collieries.
+lat = 50.40850
+lon = 4.43200
+heading_deg = 102.0
+length_m = 1120.0
+width_m = 540.0
+height_m = 21.0
+style = "steelworks"
+chimneys = 6
+chimney_m = 62.0
+replace_generic = false
+
+[[landmark]]
+id = "arbed-esch-belval-steel"
+name = "ARBED Esch-Belval Iron & Steel Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Luxembourg, steelworks): Flagship Luxembourg integrated blast-furnace and rolling-mill complex in the Minette iron-ore basin.
+lat = 49.50150
+lon = 5.94800
+heading_deg = 124.0
+length_m = 1160.0
+width_m = 600.0
+height_m = 22.0
+style = "steelworks"
+chimneys = 6
+chimney_m = 65.0
+replace_generic = false
+
+[[landmark]]
+id = "arbed-differdange-steel"
+name = "ARBED Differdange Steelworks"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Luxembourg, steelworks): Major Grey-beam rolling mill and blast-furnace steelworks west of Esch-sur-Alzette.
+lat = 49.52750
+lon = 5.89350
+heading_deg = 138.0
+length_m = 960.0
+width_m = 480.0
+height_m = 20.0
+style = "steelworks"
+chimneys = 4
+chimney_m = 60.0
+replace_generic = false

@@ -21,3 +21,58 @@ osm = "way/240478077" # 1816-26 Classicist cathedral (converted to Cinema Oktyab
 height_m = 16.0 # Main square chetverik cornice/roof (~15-16 m; 20 m bare-brick dome reaches ~38.8 m in unrestored mid-1944 state without 1935-demolished bell towers/corner cupolas).
 model = "znamensky-cathedral"
 model_heading_deg = 51 # +X ENE toward semicircular eastern apse (+Y NNW toward Red Square; ring long edge bears 50.84 deg).
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "tula-arms-steelworks"
+name = "Tula Arms Plant (TOZ) & Kosaya Gora Steelworks"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Russia, steelworks): Historic Russian small-arms, aircraft-cannon (ShVAK/B-20), and blast-furnace hub defending Moscow's southern approach.
+lat = 54.20150
+lon = 37.61550
+heading_deg = 16.0
+length_m = 980.0
+width_m = 520.0
+height_m = 18.0
+style = "steelworks"
+chimneys = 5
+chimney_m = 58.0
+replace_generic = false
+
+[[landmark]]
+id = "voronezh-aircraft-plant"
+name = "Voronezh Aircraft Plant (VASO Il-2 Works)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Russia, aircraft_factory): Plant No. 18 — lead Ilyushin Il-2 Shturmovik production complex on the left bank of the Voronezh river.
+lat = 51.64850
+lon = 39.24200
+heading_deg = 24.0
+length_m = 960.0
+width_m = 500.0
+height_m = 15.0
+style = "aircraft_factory"
+chimneys = 3
+chimney_m = 50.0
+replace_generic = false
+
+[[landmark]]
+id = "bryansk-locomotive-works"
+name = "Bryansk Bezhitsa Locomotive & Armaments Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Russia, steelworks): Krasny Profintern heavy locomotive, artillery, and armoured-train complex on the Desna.
+lat = 53.30700
+lon = 34.31050
+heading_deg = 134.0
+length_m = 1080.0
+width_m = 540.0
+height_m = 19.0
+style = "steelworks"
+chimneys = 5
+chimney_m = 58.0
+replace_generic = false
