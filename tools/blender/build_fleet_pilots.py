@@ -244,6 +244,20 @@ def _fleet_specs() -> dict[str, dict]:
                  oxygen_mask=False, scarf_trail=False, leg_scale=0.78),
     ], open_cockpit=False, diag_dist=2.55)
 
+    g4_eye = _read_eye("g4m1")
+    add("g4m1", [
+        CrewSpec("pilot", g4_eye, "ww2_ijn",
+                 scale=0.95, head_offset=(0.01, -0.02, -0.015),
+                 shoulder_scale=0.92, arm_spread=0.86,
+                 head_yaw_deg=8.0, fur_collar=True, oxygen_mask=False,
+                 scarf_trail=False, leg_scale=0.90),
+        CrewSpec("copilot", (0.36, g4_eye[1], g4_eye[2]), "ww2_ijn",
+                 scale=0.94, head_offset=(-0.01, -0.02, -0.015),
+                 shoulder_scale=0.90, arm_spread=0.84,
+                 pose="observer", head_yaw_deg=-10.0, fur_collar=True,
+                 oxygen_mask=False, scarf_trail=False, leg_scale=0.90),
+    ], open_cockpit=False, diag_dist=2.65)
+
     # --- WW2 Luftwaffe Heavy Bomber (1, replacing pilot + observer cylinder stubs) ---
     h_eye = _read_eye("he177")
     add("he177", [
@@ -257,13 +271,25 @@ def _fleet_specs() -> dict[str, dict]:
                  pose="observer", head_yaw_deg=-12.0, leg_scale=0.90),
     ], open_cockpit=False, diag_dist=2.30)
 
-    # --- WW2 Regia Aeronautica (1) ---
+    # --- WW2 Regia Aeronautica (2) ---
     add("mc202", [
         CrewSpec("pilot", _read_eye("mc202"), "ww2_luftwaffe",
                  scale=0.90, head_offset=(0.0, -0.01, -0.015),
                  shoulder_scale=0.90, arm_spread=0.84,
                  head_yaw_deg=8.0, leg_scale=0.88),
     ], open_cockpit=False, diag_dist=1.55)
+
+    sm_eye = _read_eye("sm79")
+    add("sm79", [
+        CrewSpec("pilot", sm_eye, "ww2_luftwaffe",
+                 scale=0.80, head_offset=(+0.025, -0.02, -0.030),
+                 shoulder_scale=0.76, arm_spread=0.70,
+                 head_yaw_deg=7.0, leg_scale=0.76),
+        CrewSpec("copilot", (-sm_eye[0], sm_eye[1], sm_eye[2]), "ww2_luftwaffe",
+                 scale=0.80, head_offset=(-0.025, -0.02, -0.030),
+                 shoulder_scale=0.76, arm_spread=0.70,
+                 pose="observer", head_yaw_deg=-9.0, leg_scale=0.76),
+    ], open_cockpit=False, diag_dist=2.20)
 
     return specs
 
@@ -430,7 +456,7 @@ def render_diagnostics(
         low = obj.name.lower()
         if any(k in low for k in ("canopy", "glass", "kopfpanzer")) and "frame" not in low:
             obj.hide_render = True
-        if "legacy" in low and aid in ("a6m2", "he177"):
+        if "legacy" in low and aid in ("a6m2", "he177", "g4m1"):
             obj.hide_render = True
         if "canopyhoodframe" in low or "rearcanopyframe" in low:
             obj.hide_render = True

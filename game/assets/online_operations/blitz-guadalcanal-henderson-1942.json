@@ -152,6 +152,18 @@
       },
       "planeset": [
         {
+          "aircraftId": "g4m1",
+          "allowedLoadouts": [
+            "4x250kg",
+            "1x800kg-he",
+            "12x60kg",
+            "1xtype91-torp",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
+        },
+        {
           "aircraftId": "d3a1",
           "allowedLoadouts": [
             "1x250kg+2x60kg",

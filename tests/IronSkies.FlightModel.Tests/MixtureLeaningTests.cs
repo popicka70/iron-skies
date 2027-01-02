@@ -24,13 +24,13 @@ public sealed class MixtureLeaningTests
     {
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "hs129", "ju87d", "ju88-a4", "lancaster-b1", "mosquito-fb6", "wellington-bx",
-        "a6m2", "d3a1", "he177", "mc202", "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "hurricane-mk2b", "la5fn", "la7", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
+        "a6m2", "d3a1", "g4m1", "he177", "mc202", "p38j", "p39q", "p47b", "p47d-25", "p51d-25", "hurricane-mk2b", "la5fn", "la7", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
         "tempest-v", "tu2", "typhoon-1b",
     };
 
     private static readonly string[] ManualMixturePistons =
     {
-        "a20g", "b17g", "b24j", "b25j", "b26b", "c47", "il2m3", "il4", "ju52-3m", "pe2", "po2", "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel", "yak1", "yak9", "yak3", "i16",
+        "a20g", "b17g", "b24j", "b25j", "b26b", "c47", "il2m3", "il4", "ju52-3m", "pe2", "po2", "fokker-dr1", "albatros-dva", "nieuport-17", "sopwith-triplane", "sopwith-camel", "sm79", "yak1", "yak9", "yak3", "i16",
     };
 
     private static readonly string[] Jets = { "ar234-b2", "ho229-v3", "me262-a1a" };
@@ -66,7 +66,7 @@ public sealed class MixtureLeaningTests
     [Fact]
     public void FleetDefinitions_HaveExpectedMixtureFlagsAndUntouchedJets()
     {
-        Assert.Equal(52, AutoMixturePistons.Length + ManualMixturePistons.Length);
+        Assert.Equal(54, AutoMixturePistons.Length + ManualMixturePistons.Length);
 
         foreach (string id in AutoMixturePistons)
         {

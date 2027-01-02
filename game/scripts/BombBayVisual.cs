@@ -105,6 +105,13 @@ public sealed partial class BombBayVisual : Node3D
             ExteriorColor: new Color(0.47f, 0.57f, 0.63f),
             CameraPosLocal: new Vector3(0.22f, -1.25f, -2.10f),
             CameraLookLocal: new Vector3(0.0f, -3.20f, 0.65f), CameraFovDeg: 64.0f),
+        ["g4m1"] = new(
+            ZMin: -3.40f, ZMax: 2.00f, HalfWidth: 0.58f, BottomY: -1.35f, TopY: -0.25f,
+            DoorStyle: BombBayDoorStyle.Clamshell, HasCenterCatwalk: false,
+            InteriorColor: new Color(0.16f, 0.21f, 0.16f),
+            ExteriorColor: new Color(0.61f, 0.63f, 0.59f),
+            CameraPosLocal: new Vector3(0.18f, -1.25f, -2.20f),
+            CameraLookLocal: new Vector3(0.0f, -3.10f, 0.55f), CameraFovDeg: 64.0f),
         ["ju88-a4"] = new(
             ZMin: -0.95f, ZMax: 0.75f, HalfWidth: 0.68f, BottomY: -1.45f, TopY: -0.40f,
             DoorStyle: BombBayDoorStyle.VerticalCells, HasCenterCatwalk: false,
@@ -133,6 +140,13 @@ public sealed partial class BombBayVisual : Node3D
             ExteriorColor: new Color(0.56f, 0.65f, 0.71f),
             CameraPosLocal: new Vector3(0.0f, -0.85f, -1.50f),
             CameraLookLocal: new Vector3(0.0f, -2.85f, 0.30f), CameraFovDeg: 64.0f),
+        ["sm79"] = new(
+            ZMin: 0.45f, ZMax: 2.85f, HalfWidth: 0.54f, BottomY: -0.64f, TopY: 0.55f,
+            DoorStyle: BombBayDoorStyle.VerticalCells, HasCenterCatwalk: false,
+            InteriorColor: new Color(0.31f, 0.35f, 0.33f),
+            ExteriorColor: new Color(0.49f, 0.53f, 0.51f),
+            CameraPosLocal: new Vector3(0.0f, -0.95f, 3.65f),
+            CameraLookLocal: new Vector3(0.0f, -0.65f, 1.65f), CameraFovDeg: 64.0f),
         ["wellington-bx"] = new(
             ZMin: -2.60f, ZMax: 1.80f, HalfWidth: 0.64f, BottomY: -1.76f, TopY: -0.66f,
             DoorStyle: BombBayDoorStyle.Clamshell, HasCenterCatwalk: false,

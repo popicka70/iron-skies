@@ -27,6 +27,7 @@ FREE_AIMS = {
     "b26b": {"top": 1220, "tail": 353, "waist_l": 241, "waist_r": 242, "nose": 216},
     "bf110-g4": {"rear": 489},
     "d3a1": {"rear": 388},
+    "g4m1": {"nose": 230, "dorsal": 415, "waist_left": 200, "waist_right": 200, "tail": 270},
     "halifax-b3": {"nose": 176, "dorsal": 1235, "tail": 793},
     "he111-h16": {"nose": 86, "dorsal": 414, "ventral": 257, "waist_l": 145, "waist_r": 145},
     "he177": {"nose": 105, "ventral_fwd": 54, "ventral_aft": 220, "dorsal_fwd": 1100, "dorsal_aft": 1110, "tail": 274},
@@ -38,6 +39,7 @@ FREE_AIMS = {
     "lancaster-b1": {"nose": 823, "mid_upper": 1239, "tail": 793},
     "pe2": {"dorsal": 505, "ventral": 154, "beam_left": 255, "beam_right": 256},
     "po2": {"rear": 521},
+    "sm79": {"dorsal": 287, "ventral": 167, "waist_l": 242, "waist_r": 242},
     "tu2": {"dorsal_fwd": 410, "dorsal_aft": 329, "ventral": 157},
     "wellington-bx": {"nose": 840, "tail": 754},
 }

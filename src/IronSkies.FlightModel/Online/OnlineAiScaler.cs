@@ -518,10 +518,12 @@ public sealed class OnlineAiScaler
             || id.Equals("he111-h16", StringComparison.OrdinalIgnoreCase)
             || id.Equals("wellington-bx", StringComparison.OrdinalIgnoreCase)
             || id.Equals("il4", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("g4m1", StringComparison.OrdinalIgnoreCase)
             || id.Equals("pe2", StringComparison.OrdinalIgnoreCase)
             || id.Equals("tu2", StringComparison.OrdinalIgnoreCase)
             || id.Equals("a20g", StringComparison.OrdinalIgnoreCase)
-            || id.Equals("ar234-b2", StringComparison.OrdinalIgnoreCase))
+            || id.Equals("ar234-b2", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("sm79", StringComparison.OrdinalIgnoreCase))
             return OnlineAiAircraftClass.MediumBomber;
 
         if (id.Equals("mosquito-fb6", StringComparison.OrdinalIgnoreCase)

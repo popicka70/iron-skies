@@ -1,0 +1,55 @@
+base = "fa7731899e9e4e7400563497a569405957cbde2cdfb4f079f203701254d3a5cd"
+base_size = 5033915
+
+[materials]
+dark = [0.08, 0.08, 0.09]
+tyre = [0.07, 0.07, 0.07]
+metal_strut = [0.28, 0.30, 0.32]
+metal_hub = [0.42, 0.44, 0.46]
+chrome = [0.76, 0.78, 0.80]
+well = [0.16, 0.22, 0.15]
+
+# Retractable backward-folding twin-strut nacelle main gear and fixed steerable
+# tailwheel of the Mitsubishi G4M1 Model 11 ("Betty", ADR-0065 / Spec 0196).
+# Twin parallel oleo struts straddle the 1320x400 mm main wheel and swing straight
+# aft into the deep lower Kasei 11 nacelle bay (Z in [-0.893, +0.527], strictly
+# below the upper wing skin at Z = +0.745 m and nacelle roof at Z = +0.851 m).
+
+[main]
+pivot = [2.937, 1.051, -0.470]
+wheel = [2.937, 0.785, -1.706]
+stowed = [2.937, -0.150, -0.075]
+stowed_axle = [1, 0, 0]
+window = [0.12, 0.86]
+node = [{ name = "GearOleo", pivot = [2.937, 0.859, -1.360], dir = [0.0, 0.2104, 0.9776], oleo = 0.28 }]
+tyre = { dia = 1.320, width = 0.400, rim = 0.600, style = "spokes:10", tread = "ribs", seg = 26 }
+part = [
+  { kind = "oleo", low_on = "GearOleo", a = [2.675, 1.051, -0.470], b = [2.675, 0.785, -1.706], r = 0.050, stroke = 0.28, split = 0.62 },
+  { kind = "oleo", low_on = "GearOleo", a = [3.199, 1.051, -0.470], b = [3.199, 0.785, -1.706], r = 0.050, stroke = 0.28, split = 0.62 },
+  { kind = "tube", on = "GearOleo", a = [2.655, 0.785, -1.706], b = [3.219, 0.785, -1.706], r = 0.046, seg = 12 },
+  { kind = "tube", a = [2.655, 1.051, -0.470], b = [3.219, 1.051, -0.470], r = 0.048, seg = 12 },
+  { kind = "tube", a = [2.675, 0.950, -0.940], b = [3.199, 0.950, -0.940], r = 0.034, seg = 10 },
+]
+link = [
+  { name = "GearDragIn", kind = "fold", a = [2.675, -0.050, -0.400], b = [2.675, 0.907, -1.137], bend = [0, 0, 1], width = 0.055, r = 0.022 },
+  { name = "GearDragOut", kind = "fold", a = [3.199, -0.050, -0.400], b = [3.199, 0.907, -1.137], bend = [0, 0, 1], width = 0.055, r = 0.022 },
+]
+well = [
+  { outline = [[2.59, -0.88], [3.284, -0.88], [3.284, 1.22], [2.59, 1.22]], depth = 1.42, ribs = 0.36, nearest = true },
+]
+door = [
+  { name = "GearDoorIn", outline = [[2.59, -0.88], [2.937, -0.88], [2.937, 1.22], [2.59, 1.22]], hinge = [[2.59, -0.82], [2.59, 1.16]], open = 95, thickness = 0.012 },
+  { name = "GearDoorOut", outline = [[2.937, -0.88], [3.284, -0.88], [3.284, 1.22], [2.937, 1.22]], hinge = [[3.284, -0.82], [3.284, 1.16]], open = 95, thickness = 0.012 },
+]
+
+[third]
+retracts = false
+pivot = [0.0, -8.760, -0.780]
+wheel = [0.0, -8.894, -1.142]
+node = [{ name = "GearTailOleo", pivot = [0.0, -8.820, -0.940], dir = [0.0, 0.348, 0.937], oleo = 0.08 }]
+tyre = { dia = 0.500, width = 0.170, rim = 0.240, style = "disc", tread = "smooth", seg = 20 }
+part = [
+  { kind = "tube", a = [0.0, -8.760, -0.740], b = [0.0, -8.825, -0.950], r = 0.036, seg = 10 },
+  { kind = "tube", on = "GearTailOleo", a = [0.0, -8.820, -0.930], b = [0.0, -8.855, -1.025], r = 0.030, seg = 10 },
+  { kind = "fork", on = "GearTailOleo", a = [0.0, -8.850, -1.010], b = [0.0, -8.894, -1.142], gap = 0.205, r = 0.020 },
+]

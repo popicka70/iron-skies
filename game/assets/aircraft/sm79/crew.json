@@ -1,0 +1,55 @@
+{
+  "stations": [
+    {
+      "id": "pilot",
+      "kind": "pilot",
+      "crewMemberId": "crew_pilot",
+      "requiresLeavingPilotSeat": false,
+      "planformNormPos": [0.42, 0.25],
+      "isOpenSlipstream": false,
+      "usesSharedCockpit": true
+    },
+    {
+      "id": "bombardier",
+      "kind": "bombardier",
+      "crewMemberId": "crew_bombardier",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.50, 0.55],
+      "isOpenSlipstream": false,
+      "eyeBody": [-3.75, 0.0, 0.62],
+      "usesSharedCockpit": false
+    },
+    {
+      "id": "dorsal",
+      "kind": "gunner",
+      "crewMemberId": "crew_dorsal",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.50, 0.42],
+      "isOpenSlipstream": false
+    },
+    {
+      "id": "ventral",
+      "kind": "gunner",
+      "crewMemberId": "crew_bombardier",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.50, 0.67],
+      "isOpenSlipstream": false
+    },
+    {
+      "id": "waist_l",
+      "kind": "gunner",
+      "crewMemberId": "crew_waist",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.36, 0.68],
+      "isOpenSlipstream": true
+    },
+    {
+      "id": "waist_r",
+      "kind": "gunner",
+      "crewMemberId": "crew_waist",
+      "requiresLeavingPilotSeat": true,
+      "planformNormPos": [0.64, 0.68],
+      "isOpenSlipstream": true
+    }
+  ]
+}

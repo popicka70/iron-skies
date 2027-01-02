@@ -695,9 +695,17 @@ public static class AircraftMaterialFinishModel
                 profile = LuftwaffeSatinFighter with { RoughnessScale = 0.68, ClearcoatStrength = 0.24, FabricControlBlend = 0.42, SkinWavinessStrength = 0.18 };
                 return true;
 
-            // Regia Aeronautica fighters (matte-satin Mediterranean enamel over flush Macchi stressed-skin aluminum)
+            // Imperial Japanese Navy land-based medium bombers (D2/D1 dark navy green over J3 grey)
+            case "g4m1":
+                profile = LuftwaffeTactical with { RoughnessScale = 0.74, ClearcoatStrength = 0.18, FabricControlBlend = 0.42, ExhaustAndOilStrength = 0.78 };
+                return true;
+
+            // Regia Aeronautica fighters & bombers (matte-satin Mediterranean enamel over metal/plywood/fabric)
             case "mc202":
                 profile = LuftwaffeSatinFighter with { RoughnessScale = 0.76, ClearcoatStrength = 0.16, FabricControlBlend = 0.40, SkinWavinessStrength = 0.22 };
+                return true;
+            case "sm79":
+                profile = LuftwaffeTactical with { RoughnessScale = 0.80, ClearcoatStrength = 0.12, FabricControlBlend = 0.52, SkinWavinessStrength = 0.18, ExhaustAndOilStrength = 0.80 };
                 return true;
 
             // Corrugated metal

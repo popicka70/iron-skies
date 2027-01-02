@@ -114,6 +114,17 @@
           ],
           "maxStock": -1,
           "replenishSeconds": 0
+        },
+        {
+          "aircraftId": "g4m1",
+          "allowedLoadouts": [
+            "1xtype91-torp",
+            "4x250kg",
+            "1x800kg-he",
+            ""
+          ],
+          "maxStock": -1,
+          "replenishSeconds": 0
         }
       ]
     },
