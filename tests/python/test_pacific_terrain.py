@@ -187,6 +187,22 @@ class PacificTerrainTests(unittest.TestCase):
         cfg_text = (ROOT / "theatres" / "pacific-1942" / "pacific_pages_config.json").read_text(encoding="utf-8")
         self.assertNotIn("/home/", cfg_text)
 
+    def test_export_presets_exclude_pacific_geodetic_from_minimal_and_server_rgb(self) -> None:
+        import fnmatch
+        import gen_export_presets as gen
+
+        minimal_excludes = gen.build_minimal_exclude().split(",")
+        server_excludes = gen.SERVER_EXCLUDE.split(",")
+        full_includes = gen.build_full_include().split(",")
+        self.assertTrue(any(fnmatch.fnmatchcase("assets/terrain/pacific-geodetic-1942/catalog.json", p) for p in full_includes))
+        self.assertTrue(any(fnmatch.fnmatchcase("assets/terrain/pacific-geodetic-detail-1942/rgb3600/-355_56.jpg.bin", p) for p in full_includes))
+        self.assertTrue(any(fnmatch.fnmatchcase("assets/terrain/pacific-geodetic-1942/catalog.json", p) for p in minimal_excludes))
+        self.assertTrue(any(fnmatch.fnmatchcase("assets/terrain/pacific-geodetic-detail-1942/catalog.json", p) for p in minimal_excludes))
+        self.assertTrue(any(fnmatch.fnmatchcase("assets/terrain/pacific-1942/structures/manifest.json", p) for p in minimal_excludes))
+        self.assertTrue(any(fnmatch.fnmatchcase("assets/terrain/pacific-geodetic-1942/rgb900/103_1.bin", p) for p in server_excludes))
+        self.assertTrue(any(fnmatch.fnmatchcase("assets/terrain/pacific-geodetic-detail-1942/catalog.json", p) for p in server_excludes))
+        self.assertFalse(any(fnmatch.fnmatchcase("assets/terrain/pacific-geodetic-1942/h1200/103_1.bin", p) for p in server_excludes))
+
 
 if __name__ == "__main__":
     unittest.main()
