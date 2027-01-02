@@ -105,6 +105,13 @@ public sealed partial class BombBayVisual : Node3D
             ExteriorColor: new Color(0.47f, 0.57f, 0.63f),
             CameraPosLocal: new Vector3(0.22f, -1.25f, -2.10f),
             CameraLookLocal: new Vector3(0.0f, -3.20f, 0.65f), CameraFovDeg: 64.0f),
+        ["g4m1"] = new(
+            ZMin: -3.40f, ZMax: 2.00f, HalfWidth: 0.58f, BottomY: -1.35f, TopY: -0.25f,
+            DoorStyle: BombBayDoorStyle.Clamshell, HasCenterCatwalk: false,
+            InteriorColor: new Color(0.16f, 0.21f, 0.16f),
+            ExteriorColor: new Color(0.61f, 0.63f, 0.59f),
+            CameraPosLocal: new Vector3(0.18f, -1.25f, -2.20f),
+            CameraLookLocal: new Vector3(0.0f, -3.10f, 0.55f), CameraFovDeg: 64.0f),
         ["ju88-a4"] = new(
             ZMin: -0.95f, ZMax: 0.75f, HalfWidth: 0.68f, BottomY: -1.45f, TopY: -0.40f,
             DoorStyle: BombBayDoorStyle.VerticalCells, HasCenterCatwalk: false,

@@ -59,6 +59,11 @@ LIMITS = {
     ("il4", "dorsal"): 0.10,  # aerial wire, straight aft
     ("ju87d", "rear"): 0.17,  # aerial wire, tailplane and one canopy bow
     ("d3a1", "rear"): 0.10,  # dorsal radio aerial mast
+    ("g4m1", "nose"): 0.05,
+    ("g4m1", "dorsal"): 0.10,  # dorsal aerial mast ahead/aft
+    ("g4m1", "waist_left"): 0.05,
+    ("g4m1", "waist_right"): 0.05,
+    ("g4m1", "tail"): 0.05,  # tail nav light at one aim
     ("b24j", "nose"): 0.15,  # the turret ring, 44 mm thick, at one elevation
     ("b24j", "tail"): 0.15,
     ("sm79", "dorsal"): 0.10,  # aft gobbo dorsal gun over fin/aerial wire
@@ -66,7 +71,7 @@ LIMITS = {
     ("sm79", "waist_l"): 0.10,  # open waist hatch edge at extreme aft/fwd sweep
     ("sm79", "waist_r"): 0.10,
 }
-TAIL_LEG_STAYS_OUT = {"bf110-g4", "sm79"}  # `retractable` for the physics, but the drawn wheel stays down
+TAIL_LEG_STAYS_OUT = {"bf110-g4", "g4m1", "sm79"}  # `retractable` for the physics, but the drawn wheel stays down
 AZ_STEPS, EL_STEPS = 9, 7
 NEAR_M, FAR_M = 0.05, 12.0
 

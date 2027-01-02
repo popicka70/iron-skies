@@ -11,7 +11,7 @@ internal sealed class FighterCockpit
 {
     private static readonly StringName HorizonPitchParam = "pitch";
     private static readonly StringName HorizonRollParam = "roll";
-    internal enum Fit { Bf109, Bf109K4, Ju87, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Airacobra, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu, VvsFighter, VvsTwin, Ww1Scout, IjnFighter, ItalianFighter, ItalianTrimotor }
+    internal enum Fit { Bf109, Bf109K4, Ju87, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Airacobra, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu, VvsFighter, VvsTwin, Ww1Scout, IjnFighter, IjnTwin, ItalianFighter, ItalianTrimotor }
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
@@ -259,6 +259,7 @@ internal sealed class FighterCockpit
             "tu2" => (Fit.VvsTwin, "Tupolev Tu-2S"),
             "a6m2" => (Fit.IjnFighter, "Mitsubishi A6M2 Model 21 Zero"),
             "d3a1" => (Fit.IjnFighter, "Aichi D3A1 Model 11 Val"),
+            "g4m1" => (Fit.IjnTwin, "Mitsubishi G4M1 Model 11 Betty"),
             "mc202" => (Fit.ItalianFighter, "Macchi C.202 Folgore"),
             "sm79" => (Fit.ItalianTrimotor, "Savoia-Marchetti SM.79 Sparviero"),
             "he177" => (Fit.Ju88, "Heinkel He 177 A-5 Greif"),
@@ -281,7 +282,7 @@ internal sealed class FighterCockpit
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
             Fit.Me262 or Fit.Ar234 => Me262MovingNodes,
-            Fit.Lightning or Fit.Mosquito or Fit.Wellington or Fit.Bf110 or Fit.Ju88 or Fit.He111 or Fit.VvsTwin => PistonTwinMovingNodes,
+            Fit.Lightning or Fit.Mosquito or Fit.Wellington or Fit.Bf110 or Fit.Ju88 or Fit.He111 or Fit.VvsTwin or Fit.IjnTwin => PistonTwinMovingNodes,
             Fit.Mitchell or Fit.Marauder or Fit.Havoc or Fit.Skytrain => TwinUtilityMovingNodes,
             Fit.TanteJu => PistonTriMovingNodes,
             Fit.ItalianTrimotor => ItalianTrimotorMovingNodes,
@@ -383,7 +384,7 @@ internal sealed class FighterCockpit
                 reflector.Visible = false;
             }
         }
-        else if (fit is Fit.Ar234 or Fit.He111 or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax or Fit.Wellington or Fit.TanteJu
+        else if (fit is Fit.Ar234 or Fit.He111 or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax or Fit.Wellington or Fit.TanteJu or Fit.IjnTwin
             || aircraftId is "il4" or "po2" or "he177")
         {
             // Unarmed transport / heavy or glazed-nose bomber without forward fixed guns: keep eye-line reference quad hidden at runtime.
@@ -720,7 +721,7 @@ internal sealed class FighterCockpit
             Fit.VvsFighter => _aircraftId == "la5fn"
                 ? Interpolate(ias * 3.6, SpeedMarks, SpeedAngles)
                 : Interpolate(ias * 3.6, VvsSpeedMarks, VvsSpeedAngles),
-            Fit.IjnFighter => Linear(ias * 1.94384449, 0, 350, -144, 144),
+            Fit.IjnFighter or Fit.IjnTwin => Linear(ias * 1.94384449, 0, 350, -144, 144),
             Fit.ItalianFighter => Linear(ias * 3.6, 0, 800, -144, 144),
             Fit.ItalianTrimotor => Linear(ias * 3.6, 0, 550, -144, 144),
             _ => Interpolate(ias * 3.6, SpeedMarks, SpeedAngles),
@@ -739,7 +740,7 @@ internal sealed class FighterCockpit
             Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Airacobra or Fit.Mosquito or Fit.Wellington or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax => Interpolate(fpm, UsClimbMarks, ClimbAngles),
             Fit.Typhoon => Linear(fpm, -3000, 3000),
             Fit.Komet => Interpolate(sim.State.VelocityEnu.Z, KometClimbMarks, ClimbAngles),
-            Fit.Ju88 or Fit.He111 => Interpolate(sim.State.VelocityEnu.Z, Ju88ClimbMarks, ClimbAngles),
+            Fit.Ju88 or Fit.He111 or Fit.IjnTwin => Interpolate(sim.State.VelocityEnu.Z, Ju88ClimbMarks, ClimbAngles),
             _ => Interpolate(sim.State.VelocityEnu.Z, ClimbMarks, ClimbAngles),
         });
 
@@ -808,7 +809,7 @@ internal sealed class FighterCockpit
             return;
         }
 
-        if (_fit is Fit.Lightning or Fit.Mosquito or Fit.Wellington or Fit.Bf110 or Fit.Havoc or Fit.Ju88 or Fit.Mitchell or Fit.Marauder or Fit.He111 or Fit.Skytrain or Fit.VvsTwin)
+        if (_fit is Fit.Lightning or Fit.Mosquito or Fit.Wellington or Fit.Bf110 or Fit.Havoc or Fit.Ju88 or Fit.Mitchell or Fit.Marauder or Fit.He111 or Fit.Skytrain or Fit.VvsTwin or Fit.IjnTwin)
         {
             UpdatePistonEngine(sim, 0, "Left");
             UpdatePistonEngine(sim, 1, "Right");
@@ -1084,7 +1085,7 @@ internal sealed class FighterCockpit
         bool tanteJu = _fit == Fit.TanteJu;
         bool itTri = _fit == Fit.ItalianTrimotor;
         double map = sim.EngineManifoldPressureAt(index);
-        SetAngle("NeedleRpm" + side, Linear(sim.EngineRpmAt(index), bf110 || ju88 ? 500 : (he111 ? 600 : 0), rafMerlin ? 4000 : (he111 || tanteJu || itTri ? 3000 : 3500)));
+        SetAngle("NeedleRpm" + side, Linear(sim.EngineRpmAt(index), bf110 || ju88 ? 500 : (he111 ? 600 : 0), rafMerlin ? 4000 : (he111 || tanteJu || _fit == Fit.IjnTwin || itTri ? 3000 : 3500)));
         if (!tanteJu)
         {
             SetAngle("NeedleBoost" + side, _fit switch
@@ -1092,6 +1093,7 @@ internal sealed class FighterCockpit
                 Fit.Mosquito or Fit.Lancaster or Fit.Halifax or Fit.Wellington => Linear((map - 29.92126) * 0.491154, -4, 20),
                 Fit.Bf110 or Fit.Ju88 or Fit.He111 or Fit.ItalianTrimotor => Linear(map * (3386.389 / 98066.5), 0.6, 1.8),
                 Fit.VvsTwin => Linear(map * 25.4, 300, 1200),
+                Fit.IjnTwin => Linear((map - 29.92126) * 25.4, -400.0, 400.0),
                 Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator => Linear(map, 10, 60),
                 _ => Linear(map, 10, 80),
             });
@@ -1099,7 +1101,7 @@ internal sealed class FighterCockpit
             {
                 SetAngle("NeedleCoolant" + side, _fit is Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Halifax or Fit.Wellington
                     ? Linear(sim.EngineCoolantAt(index) * 2.15, 0, 300)
-                    : _fit == Fit.VvsTwin
+                    : _fit is Fit.VvsTwin or Fit.IjnTwin
                         ? Linear(sim.EngineCoolantAt(index), 0, sim.Definition.CoolantMaxC > 140.0 ? 300 : 120)
                         : he111
                             ? Linear(sim.EngineCoolantAt(index), 0, 120)

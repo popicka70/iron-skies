@@ -1,0 +1,45 @@
+{
+  "aircraftId": "g4m1",
+  "sight": "Lotfe7",
+  "secondarySight": "None",
+  "sightVariantId": "ijn-type90-mod2",
+  "secondarySightVariantId": null,
+  "autopilot": "LevelHold",
+  "defaultApproach": "medium-level",
+  "defaultFuze": "Instant",
+  "rackProfile": "internal-bay",
+  "optics": {
+    "magnification": 1.5,
+    "fovDeg": 36.0,
+    "maxForwardDeg": 68.0,
+    "trailMaxMrad": 260.0
+  },
+  "station": {
+    "eyeBody": [6.22, 0.16, 0.02],
+    "lookDirBody": [0.58, 0.0, 0.815],
+    "freeLookFovDeg": 64.0,
+    "opticalFlatBody": [6.65, 0.14, 0.42],
+    "isGlazedNose": true,
+    "hasExteriorCutout": true,
+    "posture": "kneeling-starboard"
+  },
+  "bombBay": {
+    "style": "Clamshell",
+    "zMin": -3.40,
+    "zMax": 2.00,
+    "halfWidth": 0.58,
+    "bottomY": -1.35,
+    "topY": -0.25,
+    "hasCenterCatwalk": false,
+    "interiorColor": "#28362a",
+    "exteriorColor": "#9ca096",
+    "transitSeconds": 6.0,
+    "openDragAreaM2": 1.25,
+    "pitchMomentCue": -0.010,
+    "cameraPosLocal": [0.18, -1.25, -2.20],
+    "cameraLookLocal": [0.0, -3.10, 0.55],
+    "cameraFovDeg": 64.0,
+    "wingCells": []
+  },
+  "diveBrakes": null
+}
