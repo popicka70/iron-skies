@@ -205,9 +205,25 @@ public partial class Main : Node3D
     private void UpdateRenderOrigin(bool force = false)
     {
         using PerfTrace.MainSpan span = PerfTrace.Span("render-origin");
+        bool anchorRebased = false;
+        if (_renderOrigin.Globe is { Mode: GlobeCoordinateMode.UniversalTangent } uGlobe)
+        {
+            if (_renderOrigin.UpdateAnchorIfNeeded(_sim.State.Position.X, _sim.State.Position.Y, out GlobeTangentAnchor newAnchor))
+            {
+                anchorRebased = true;
+                _globeFlight?.RebaseAnchor(newAnchor, _sim.State);
+                CloudFields.ActiveUniversalAnchor = newAnchor;
+                _terrain?.BeginUniversalAnchorRebase();
+            }
+            else
+            {
+                CloudFields.ActiveUniversalAnchor = uGlobe.Anchor;
+            }
+        }
+
         bool changed = _renderOrigin.Update(
             _sim.State.Position.X, _sim.State.Position.Y);
-        if (!changed && !force)
+        if (!changed && !anchorRebased && !force)
         {
             return;
         }
@@ -217,7 +233,7 @@ public partial class Main : Node3D
             _worldRoot.Position = _renderOrigin.WorldNodePosition;
         }
 
-        if (changed && !force)
+        if ((changed || anchorRebased) && !force)
         {
             StreamBudget.SuppressForRebase(additionalFrames: 1);
         }

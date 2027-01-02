@@ -167,6 +167,7 @@ public sealed partial class FarTerrainLod : Node3D
         public SeaVertexBufferSet? SeaVertexBuffers { get; init; }
         public Vector3[]? SeaVertices => SeaVertexBuffers?.Vertices;
         public Vector2[]? SeaUv => SeaVertexBuffers?.Uv;
+        public Vector2[]? SeaGeoUv { get; init; }
         public int[]? SeaIndices { get; init; }
         public required int GlobeBytes { get; init; }
         public required int Vertices { get; init; }
@@ -1128,6 +1129,8 @@ public sealed partial class FarTerrainLod : Node3D
                     seaArrays.Resize((int)Mesh.ArrayType.Max);
                     MeshRelease.SetArray(seaArrays, Mesh.ArrayType.Vertex, seaVertices);
                     MeshRelease.SetArray(seaArrays, Mesh.ArrayType.TexUV, seaUv);
+                    if (ringRes.SeaGeoUv is { } seaGeoUv)
+                        MeshRelease.SetArray(seaArrays, Mesh.ArrayType.TexUV2, seaGeoUv);
                     MeshRelease.SetArray(seaArrays, Mesh.ArrayType.Index, seaIndices);
                     MeshRelease.AddSurface(seaMesh, seaArrays);
                 }
@@ -1191,6 +1194,7 @@ public sealed partial class FarTerrainLod : Node3D
 
         if (anyRebuilt)
         {
+            OnUniversalBatchCommitted();
             _rebuildCount++;
             if (_rebuildCount <= 2 || _rebuildCount % 10 == 0)
             {
@@ -1640,6 +1644,7 @@ public sealed partial class FarTerrainLod : Node3D
             SeaVertexBufferSet? seaVertexBuffers = null;
             Vector3[]? seaVertices = null;
             Vector2[]? seaUv = null;
+            Vector2[]? seaGeoUv = null;
             int[]? seaIndices = null;
 
             if (Globe is { } globe)
@@ -1784,6 +1789,9 @@ public sealed partial class FarTerrainLod : Node3D
                     });
 
                     globeBytes += seaVertices.Length * 5 * sizeof(float) + seaIndices.Length * sizeof(int);
+                    seaGeoUv = BuildUniversalSeaGeoUv(
+                        globe, geographicUv, seaInnerCount, nonSkirtCount,
+                        scratch.SeaInnerEast, scratch.SeaInnerNorth);
                 }
 
                 projectionMs = ElapsedMilliseconds(projStart);
@@ -1821,6 +1829,7 @@ public sealed partial class FarTerrainLod : Node3D
                 Signature = data.Signature,
                 Land = landBuf,
                 SeaVertexBuffers = seaVertexBuffers,
+                SeaGeoUv = seaGeoUv,
                 SeaIndices = seaIndices,
                 GlobeBytes = globeBytes,
                 Vertices = vertexCount,
@@ -1991,6 +2000,7 @@ public sealed partial class FarTerrainLod : Node3D
             DiscardResult(r);
 
         FlushDeferredMeshClears();
+        OnUniversalBatchCommitted();
 
         for (int k = 0; k < MaxRings; k++)
         {

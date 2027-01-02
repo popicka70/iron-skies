@@ -54,7 +54,7 @@ public sealed partial class TerrainWorld : Node3D
         // Under --globe, an optional east canopy page extends coverage beyond +2,000 km
         // without changing the flat bundle or flat VRAM budget (absent = off).
         string canopyPath = $"{directory}/forests/canopy.png.bin";
-        Texture2D? canopy = EnableForestCanopy && FileAccess.FileExists(canopyPath)
+        Texture2D? canopy = !IsUniversalGlobe && EnableForestCanopy && FileAccess.FileExists(canopyPath)
             ? LoadTexture(canopyPath) : null;
         if (canopy is not null)
         {
@@ -108,8 +108,8 @@ public sealed partial class TerrainWorld : Node3D
         }
         ApplyWaterMask(rockMaterial);
         ApplyWaterMask(lowlandMaterial);
-        GroundMaskCache.Bind(rockMaterial, lowlandMaterial, EnableGroundMask);
-        if (!TheatreCatalog.IsGlobeNativeTheatre(map.Meta.Id))
+        GroundMaskCache.Bind(rockMaterial, lowlandMaterial, EnableGroundMask && !IsUniversalGlobe);
+        if (!IsUniversalGlobe && !TheatreCatalog.IsGlobeNativeTheatre(map.Meta.Id))
         {
             BakedLodCache.Bind(rockMaterial, lowlandMaterial, EnableGroundMask);
         }
@@ -260,6 +260,8 @@ public sealed partial class TerrainWorld : Node3D
 
     private void ApplyCoastalCliffUniforms(bool force = false)
     {
+        if (IsUniversalGlobe)
+            return;
         ApplyMountainLithologyUniforms(force);
         if (_material is null || _coastalCliffs is null)
             return;
@@ -760,12 +762,18 @@ public sealed partial class TerrainWorld : Node3D
 
         SetTerrainParameter("map_rect", MapRect());
         ApplyRockOriginWrap(_material);
-        ApplyCoastalCliffUniforms(force: true);
-        ApplyFieldGaps();
+        if (!IsUniversalGlobe)
+        {
+            ApplyCoastalCliffUniforms(force: true);
+            ApplyFieldGaps();
+        }
         ApplyGroundDetailOriginWrap(_material);
         ApplyGroundDetailOriginWrap(_lowlandMaterial);
-        GroundMaskCache.SetRenderOrigin(origin);
-        BakedLodCache.SetRenderOrigin(origin);
+        if (!IsUniversalGlobe)
+        {
+            GroundMaskCache.SetRenderOrigin(origin);
+            BakedLodCache.SetRenderOrigin(origin);
+        }
         ApplyTerrainFocus();
         ApplyCanopyEastRect(_material);
         ApplyCanopyEastRect(_lowlandMaterial);
@@ -779,6 +787,8 @@ public sealed partial class TerrainWorld : Node3D
         {
             ApplyWaterOrtho(_seaMaterial);
             ApplySeaOrigin(_seaMaterial);
+            if (IsUniversalGlobe)
+                ApplyUniversalSeaParameters(force: true);
         }
         if (_riverMaterial is not null)
         {
@@ -788,8 +798,15 @@ public sealed partial class TerrainWorld : Node3D
         // Force the inset pass to re-apply its rects instead of early-returning on
         // the unchanged inset selection.
         _insetAppliedValid = false;
-        UpdateInsets();
-        ApplyDetailOrtho();
+        if (IsUniversalGlobe)
+        {
+            _universalImagery?.InvalidateRects();
+        }
+        else
+        {
+            UpdateInsets();
+            ApplyDetailOrtho();
+        }
     }
 
     private Vector4 MapRect()
@@ -833,6 +850,8 @@ public sealed partial class TerrainWorld : Node3D
         bool isTropicalSea = _map is not null
             && string.Equals(_map.Meta.Id, TheatreCatalog.SolomonsId, StringComparison.OrdinalIgnoreCase);
         shaderMaterial.SetShaderParameter("tropical_sea", isTropicalSea ? 1.0f : 0.0f);
+        if (IsUniversalGlobe)
+            ApplyUniversalSeaParameters(force: true);
 
         _seaNode = new MeshInstance3D
         {

@@ -1,42 +1,148 @@
 using System.Collections.Generic;
 using Godot;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.World;
 using static IronSkies.Game.World.GlobeGeodesy;
 
 namespace IronSkies.Game.World;
 
-internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
+internal sealed class GlobeRender
 {
     private static readonly System.Lazy<GlobeDatum> EuropeGrid = new(() =>
         new GlobeDatum(FileAccess.GetFileAsBytes("res://assets/geodesy/egm2008-europe.gz")));
     private static readonly System.Lazy<GlobeDatum> SolomonsGrid = new(() =>
         GlobeDatum.LoadSolomons(FileAccess.GetFileAsBytes("res://assets/geodesy/egm2008-solomons.gz")));
+    private static readonly System.Lazy<GlobeDatum> GlobalGrid = new(() =>
+        GlobeDatum.LoadGlobal(FileAccess.GetFileAsBytes("res://assets/geodesy/egm2008-global.gz")));
     private static string _activeTheatreId = TheatreCatalog.EuropeId;
+    private static GlobeCoordinateMode _activeCoordinateMode = GlobeCoordinateMode.RegionalUtm;
 
-    internal static void SetActiveTheatre(string? theatreId) =>
+    internal static void SetCoordinateMode(GlobeCoordinateMode mode)
+    {
+        _activeCoordinateMode = mode;
+        GlobeGeodesy.SetCoordinateMode(mode);
+    }
+
+    internal static void SetActiveTheatre(string? theatreId)
+    {
+        if (string.Equals(theatreId, "earth-globe", System.StringComparison.OrdinalIgnoreCase))
+        {
+            _activeTheatreId = "earth-globe";
+            SetCoordinateMode(GlobeCoordinateMode.UniversalTangent);
+            return;
+        }
+
         _activeTheatreId = string.Equals(theatreId, TheatreCatalog.SolomonsId, System.StringComparison.OrdinalIgnoreCase)
             ? TheatreCatalog.SolomonsId
             : TheatreCatalog.EuropeId;
+        SetCoordinateMode(GlobeCoordinateMode.RegionalUtm);
+    }
 
     internal static GlobeDatum Datum =>
-        string.Equals(_activeTheatreId, TheatreCatalog.SolomonsId, System.StringComparison.OrdinalIgnoreCase)
-            ? SolomonsGrid.Value
-            : EuropeGrid.Value;
+        _activeCoordinateMode == GlobeCoordinateMode.UniversalTangent
+            ? GlobalGrid.Value
+            : string.Equals(_activeTheatreId, TheatreCatalog.SolomonsId, System.StringComparison.OrdinalIgnoreCase)
+                ? SolomonsGrid.Value
+                : EuropeGrid.Value;
 
-    internal bool ShowHorizon { get; } = showHorizon;
+    private readonly TerrainOrigin _sourceOrigin;
+    internal GlobeCoordinateMode Mode { get; }
+    internal bool ShowHorizon { get; }
     internal Frame CurrentFrame => _frame;
+    internal GlobeTangentAnchor Anchor { get; private set; }
+    internal double AnchorLatitudeDeg => Anchor.LatitudeDeg;
+    internal double AnchorLongitudeDeg => Anchor.LongitudeDeg;
+    internal long AnchorEpoch { get; private set; }
+    internal GlobeDatum ActiveDatum => Mode == GlobeCoordinateMode.UniversalTangent ? GlobalGrid.Value : Datum;
+
     private readonly record struct Placement(Unit Unit, double East, double North, double Lift,
-        bool GridUv, bool AbsoluteVertices, Basis? ModelBasis);
+        bool GridUv, bool AbsoluteVertices, Basis? ModelBasis, long PlacedAnchorEpoch);
 
     private readonly Dictionary<Node3D, Placement> _nodes = new();
     private double _east, _north;
-    private Frame _frame = AnchorAt(sourceOrigin.Easting, sourceOrigin.Northing).Basis;
+    private Frame _frame;
+
+    internal GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
+    {
+        _sourceOrigin = sourceOrigin;
+        Mode = GlobeCoordinateMode.RegionalUtm;
+        ShowHorizon = showHorizon;
+        _frame = AnchorAt(sourceOrigin.Easting, sourceOrigin.Northing).Basis;
+    }
+
+    private GlobeRender(GlobeTangentAnchor initialAnchor, bool showHorizon)
+    {
+        _sourceOrigin = new TerrainOrigin();
+        Mode = GlobeCoordinateMode.UniversalTangent;
+        ShowHorizon = showHorizon;
+        Anchor = initialAnchor;
+        _frame = UniversalUnitAt(0.0, 0.0).Basis;
+    }
+
+    internal static GlobeRender CreateUniversal(double latitudeDeg, double longitudeDeg, bool showHorizon = true) =>
+        new(GlobeTangentAnchor.FromDegrees(latitudeDeg, longitudeDeg), showHorizon);
+
+    internal static GlobeRender CreateUniversal(GlobeTangentAnchor initialAnchor, bool showHorizon = true) =>
+        new(initialAnchor, showHorizon);
+
+    internal bool ShouldRecenterAnchor(double x, double y, double hysteresisMeters = GlobeTangentAnchor.DefaultRecenterHysteresisMeters) =>
+        Mode == GlobeCoordinateMode.UniversalTangent && Anchor.ShouldRecenter(x, y, hysteresisMeters);
+
+    internal void RebaseAnchor(double latitudeRad, double longitudeRad, double localX = 0.0, double localY = 0.0)
+    {
+        if (Mode != GlobeCoordinateMode.UniversalTangent)
+        {
+            throw new System.InvalidOperationException("RebaseAnchor requires UniversalTangent mode.");
+        }
+
+        Anchor = GlobeTangentAnchor.FromGeodetic(latitudeRad, longitudeRad);
+        AnchorEpoch++;
+        _east = localX;
+        _north = localY;
+        _frame = UniversalUnitAt(localX, localY).Basis;
+        foreach ((Node3D node, Placement placement) in _nodes)
+        {
+            Apply(node, placement);
+        }
+    }
+
+    internal void RebaseAnchor(GlobeTangentAnchor newAnchor, double localX = 0.0, double localY = 0.0)
+    {
+        if (Mode != GlobeCoordinateMode.UniversalTangent)
+        {
+            throw new System.InvalidOperationException("RebaseAnchor requires UniversalTangent mode.");
+        }
+
+        Anchor = newAnchor;
+        AnchorEpoch++;
+        _east = localX;
+        _north = localY;
+        _frame = UniversalUnitAt(localX, localY).Basis;
+        foreach ((Node3D node, Placement placement) in _nodes)
+        {
+            Apply(node, placement);
+        }
+    }
 
     internal Unit UnitAt(double east, double north) =>
-        AnchorAt(sourceOrigin.Easting + east, sourceOrigin.Northing + north);
+        Mode == GlobeCoordinateMode.UniversalTangent
+            ? UniversalUnitAt(east, north)
+            : AnchorAt(_sourceOrigin.Easting + east, _sourceOrigin.Northing + north);
 
     internal double ConvergenceAt(double east, double north) =>
-        Project(Unproject(sourceOrigin.Easting + east, sourceOrigin.Northing + north)).Convergence;
+        Mode == GlobeCoordinateMode.UniversalTangent
+            ? 0.0
+            : Project(Unproject(_sourceOrigin.Easting + east, _sourceOrigin.Northing + north)).Convergence;
+
+    private Unit UniversalUnitAt(double x, double y)
+    {
+        Anchor.TryUnproject(x, y, out _, out double latRad, out double lonRad);
+        double h = GlobalGrid.Value.Undulation(latRad, lonRad, renderEdge: true);
+        GlobeTangentAnchor.TrueEnuFrame(
+            latRad, lonRad, h,
+            out Vec3 origin, out Vec3 east, out Vec3 north, out Vec3 up, out _);
+        return new Unit(new Frame(origin, east, north, up), 1.0);
+    }
 
     private static Unit AnchorAt(double east, double north)
     {
@@ -47,11 +153,25 @@ internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
     }
 
     internal Frame SurfaceAt(double east, double north) =>
-        GridSurface(sourceOrigin.Easting + east, sourceOrigin.Northing + north, Datum);
+        Mode == GlobeCoordinateMode.UniversalTangent
+            ? UniversalUnitAt(east, north).Basis
+            : GridSurface(_sourceOrigin.Easting + east, _sourceOrigin.Northing + north, Datum);
 
     internal Frame SurfaceAt(double east, double north, out Vector2 geographicUv)
     {
-        var frame = GridSurface(sourceOrigin.Easting + east, sourceOrigin.Northing + north, Datum,
+        if (Mode == GlobeCoordinateMode.UniversalTangent)
+        {
+            Anchor.TryUnproject(east, north, out _, out double latRad, out double lonRad);
+            double h = GlobalGrid.Value.Undulation(latRad, lonRad, renderEdge: true);
+            GlobeTangentAnchor.TrueEnuFrame(
+                latRad, lonRad, h,
+                out Vec3 origin, out Vec3 eVec, out Vec3 nVec, out Vec3 uVec, out _);
+            double unwrappedLonDeg = Anchor.UnwrapLonDeg(lonRad * GlobeTangentAnchor.RadToDeg);
+            geographicUv = new((float)unwrappedLonDeg, (float)(-latRad * GlobeTangentAnchor.RadToDeg));
+            return new Frame(origin, eVec, nVec, uVec);
+        }
+
+        var frame = GridSurface(_sourceOrigin.Easting + east, _sourceOrigin.Northing + north, Datum,
             out double latitude, out double longitude);
         geographicUv = new((float)(longitude / Degrees), (float)(-latitude / Degrees));
         return frame;
@@ -83,20 +203,42 @@ internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
 
     internal Vec3 GridAt(Geodetic p)
     {
+        if (Mode == GlobeCoordinateMode.UniversalTangent)
+        {
+            if (!Anchor.TryProjectGeodetic(p.Latitude, p.Longitude, out double x, out double y))
+            {
+                throw new System.ArgumentOutOfRangeException(nameof(p), "Point is on the back hemisphere of the active tangent anchor.");
+            }
+
+            return new(x, y, p.Height - GlobalGrid.Value.Undulation(p.Latitude, p.Longitude, renderEdge: true));
+        }
+
         Utm u = Project(p);
-        return new(u.East - sourceOrigin.Easting, u.North - sourceOrigin.Northing,
+        return new(u.East - _sourceOrigin.Easting, u.North - _sourceOrigin.Northing,
             p.Height - Datum.Undulation(p.Latitude, p.Longitude, renderEdge: true));
     }
 
     internal bool TryGridAt(Geodetic p, out Vec3 grid)
     {
+        if (Mode == GlobeCoordinateMode.UniversalTangent)
+        {
+            if (!Anchor.TryProjectGeodetic(p.Latitude, p.Longitude, out double x, out double y))
+            {
+                grid = default;
+                return false;
+            }
+
+            grid = new(x, y, p.Height - GlobalGrid.Value.Undulation(p.Latitude, p.Longitude, renderEdge: true));
+            return true;
+        }
+
         if (!TryProject(p, out Utm u))
         {
             grid = default;
             return false;
         }
 
-        grid = new(u.East - sourceOrigin.Easting, u.North - sourceOrigin.Northing,
+        grid = new(u.East - _sourceOrigin.Easting, u.North - _sourceOrigin.Northing,
             p.Height - Datum.Undulation(p.Latitude, p.Longitude, renderEdge: true));
         return true;
     }
@@ -110,8 +252,17 @@ internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
         new Basis(EcefVector(orientation.Rotate(Vec3.UnitY)), EcefVector(-orientation.Rotate(Vec3.UnitZ)),
             EcefVector(-orientation.Rotate(Vec3.UnitX))), EcefPosition(position));
 
-    internal Vec3 GridPosition(Vector3 render) =>
-        GridAt(FromEcef(_frame.ToEcef(SimBridge.ToSim(render))));
+    internal Vec3 GridPosition(Vector3 render)
+    {
+        Vec3 ecef = _frame.ToEcef(SimBridge.ToSim(render));
+        if (Mode == GlobeCoordinateMode.UniversalTangent)
+        {
+            GlobeTangentAnchor.FromEcefGeodetic(ecef, out double latRad, out double lonRad, out double height);
+            return GridAt(new Geodetic(latRad, lonRad, height));
+        }
+
+        return GridAt(FromEcef(ecef));
+    }
 
     internal Basis Orientation(Vec3 grid, Basis orientation)
     {
@@ -133,7 +284,7 @@ internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
     {
         Unit unit = UnitAt(east, north);
         if (exactMesh) unit = new(unit.Basis, 1);
-        var placement = new Placement(unit, east, north, lift, gridUv, absoluteVertices, modelBasis);
+        var placement = new Placement(unit, east, north, lift, gridUv, absoluteVertices, modelBasis, AnchorEpoch);
         if (!_nodes.ContainsKey(node))
         {
             node.TopLevel = true;
@@ -154,8 +305,21 @@ internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
             position -= basis * new Vector3((float)p.East, 0, (float)-p.North);
         node.GlobalTransform = new Transform3D(p.ModelBasis is { } model ? basis * model : basis, position);
         if (p.GridUv && node is MeshInstance3D mesh)
+        {
+            double gridEast = p.East;
+            double gridNorth = p.North;
+            if (Mode == GlobeCoordinateMode.UniversalTangent && p.PlacedAnchorEpoch != AnchorEpoch)
+            {
+                if (Anchor.TryProject(local.Origin, out double px, out double py))
+                {
+                    gridEast = px;
+                    gridNorth = py;
+                }
+            }
+
             mesh.SetInstanceShaderParameter(ParamGlobeGrid,
-                new Vector3((float)(p.East - _east), (float)(_north - p.North), 1));
+                new Vector3((float)(gridEast - _east), (float)(_north - gridNorth), 1));
+        }
     }
 
     private Basis ChangeBasis(Frame local, double scale) => new(

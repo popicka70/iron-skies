@@ -1,6 +1,7 @@
 using System;
 using System.Text;
 using Godot;
+using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
 
@@ -19,13 +20,46 @@ public sealed class RenderOrigin
     public const double HysteresisMeters = 2000.0;
     public const double RebaseThresholdMeters = CellSizeMeters * 0.5 + HysteresisMeters;
     public const double PrecisionBudgetMeters = 0.01;
+    public const double SuperAnchorWindowMeters = GlobeTangentAnchor.WindowHalfExtentMeters;
+    public const double SuperAnchorHysteresisMeters = GlobeTangentAnchor.DefaultRecenterHysteresisMeters;
 
     /// <summary>Origin cell in absolute ENU metres (east, north).</summary>
     public double East { get; private set; }
     public double North { get; private set; }
     internal GlobeRender? Globe { get; set; }
     internal long Epoch { get; set; }
+    internal long AnchorEpoch { get; private set; }
     private bool _snapped;
+
+    /// <summary>
+    /// Recenters the <see cref="GlobeCoordinateMode.UniversalTangent"/> super-anchor when the
+    /// aircraft crosses the 320 km hysteresis boundary inside the ±512 km tangent window,
+    /// resetting the local 16 km cell origin while keeping ECEF placements continuous.
+    /// No-op in flat and <see cref="GlobeCoordinateMode.RegionalUtm"/> modes.
+    /// </summary>
+    internal bool UpdateAnchorIfNeeded(
+        double localX,
+        double localY,
+        out GlobeTangentAnchor newAnchor,
+        double hysteresisMeters = SuperAnchorHysteresisMeters)
+    {
+        if (Globe is not { Mode: GlobeCoordinateMode.UniversalTangent } globe
+            || !globe.ShouldRecenterAnchor(localX, localY, hysteresisMeters)
+            || !globe.Anchor.TryUnproject(localX, localY, out _, out double latRad, out double lonRad))
+        {
+            newAnchor = default;
+            return false;
+        }
+
+        newAnchor = GlobeTangentAnchor.FromGeodetic(latRad, lonRad);
+        globe.RebaseAnchor(newAnchor, 0.0, 0.0);
+        East = 0.0;
+        North = 0.0;
+        _snapped = false;
+        Epoch++;
+        AnchorEpoch++;
+        return true;
+    }
 
     /// <summary>
     /// Snaps the origin to the 16 km cell containing the given absolute position.
@@ -66,6 +100,7 @@ public sealed class RenderOrigin
         East = 0.0;
         North = 0.0;
         Epoch = 0;
+        AnchorEpoch = 0;
         _snapped = false;
     }
 
