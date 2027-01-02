@@ -36,6 +36,7 @@ public partial class Main : Node3D
         "he177",
         "ju87d",
         "d3a1",
+        "g4m1",
         "po2",
         "ju88-a4",
         "bf110-g4",

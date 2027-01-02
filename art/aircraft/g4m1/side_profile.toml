@@ -1,0 +1,155 @@
+# Side outline of the Mitsubishi G4M1 Model 11 ("Betty", Type 1 Land-Based Attack Aircraft,
+# 1941, twin Mitsubishi MK4A Kasei 11 14-cylinder radials) in the frame of the model
+# (y forward, z up, metres). Checked by tools/check_side_profile.py (spec 0140 / spec 0196).
+#
+# Sources (independent published engineering dimensions & PD wartime manuals; zero CC BY-SA/NC/ND):
+#   ONI   U.S. War Dept. FM 30-30 / ONI 208-J "Japanese Aircraft Identification" (1942-44, Public Domain):
+#         Mitsubishi Navy Type 1 Attack Bomber Model 11 ("Betty") orthographic 3-view confirming
+#         wingspan 24.89 m (half-span 12.445 m), length 19.97 m, deep circular-section "cigar"
+#         fuselage, glazed nose cone, flush side-by-side pilot greenhouse, dorsal blister, oval
+#         port/starboard beam blisters, tall swept vertical fin/rudder, and glazed tail gun cone
+#         mounting the 20 mm Type 99 Model 1 cannon.
+#   TAIC  U.S. Navy Technical Air Intelligence Center summary for Mitsubishi G4M1 "Betty"
+#         (1942-44, Public Domain): twin 3-blade Sumitomo-Hamilton propellers 3.40 m dia, Kasei 11
+#         cowling dia ~1.34 m at +/-2.94 m span, main track 5.87 m, 1320 x 400 mm main tyres
+#         retracting aft into deep nacelle bays, fixed 500 x 170 mm tailwheel, 3-point pitch 5.7 deg.
+
+tolerance_m = 0.035
+
+top = [
+  [6.60, 0.701, 0.04], [5.80, 1.024], [4.80, 1.232], [3.80, 1.595, 0.04],
+  [2.80, 1.751], [1.80, 1.755], [0.80, 1.690], [-0.20, 1.867, 0.04],
+  [-1.20, 1.477], [-2.50, 1.461], [-4.00, 1.453], [-5.80, 1.406],
+  [-7.80, 1.295], [-9.60, 2.546, 0.045], [-10.80, 3.646, 0.04],
+  [-11.60, 3.555], [-12.30, 1.449, 0.045],
+]
+
+bottom = [
+  [6.60, -0.196, 0.04], [5.80, -0.603], [4.80, -0.813], [3.80, -0.919],
+  [2.80, -1.018], [1.80, -1.089], [0.80, -1.139], [-0.20, -1.282],
+  [-1.20, -1.335], [-2.50, -1.340], [-4.00, -1.236], [-5.80, -1.111],
+  [-7.80, -1.053], [-9.60, -0.934], [-10.80, -0.836], [-11.60, -0.741],
+  [-12.30, -0.506],
+]
+
+[[edge]]
+name = "glazed nose tip"
+node = ["NoseGlass", "NoseFrame"]
+edge = "front"
+z = 0.25
+y = 6.985
+tolerance_m = 0.035
+
+[[edge]]
+name = "windscreen front slope"
+node = ["Canopy", "WindscreenFrame"]
+edge = "front"
+z = 1.45
+y = 4.014
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, low"
+node = ["Fin"]
+edge = "front"
+z = 1.80
+y = -8.885
+tolerance_m = 0.04
+
+[[edge]]
+name = "fin leading edge, high"
+node = ["Fin"]
+edge = "front"
+z = 2.90
+y = -9.940
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, mid"
+node = ["Rudder"]
+edge = "rear"
+z = 1.80
+y = -12.207
+tolerance_m = 0.04
+
+[[edge]]
+name = "rudder trailing edge, upper"
+node = ["Rudder"]
+edge = "rear"
+z = 2.90
+y = -11.929
+tolerance_m = 0.04
+
+[[edge]]
+name = "tail cone rear glazing"
+node = ["TailGlass", "TailFrame"]
+edge = "rear"
+z = 0.10
+y = -12.979
+tolerance_m = 0.04
+
+[[level]]
+name = "pilot greenhouse crown"
+node = ["Canopy", "WindscreenFrame"]
+window = [1.40, 3.60]
+side = "high"
+z = 1.759
+tolerance_m = 0.03
+
+[[level]]
+name = "dorsal blister crown"
+node = ["DorsalGlass", "DorsalFrame"]
+window = [-1.50, 0.50]
+side = "high"
+z = 1.976
+tolerance_m = 0.035
+
+[[level]]
+name = "fin and rudder tip"
+node = ["Fin", "Rudder"]
+window = [-12.50, -10.50]
+side = "high"
+z = 3.732
+tolerance_m = 0.03
+
+[[width]]
+name = "outer wing half-span"
+node = ["ExteriorStatic"]
+y = -0.80
+x = 12.196
+tolerance_m = 0.035
+
+[[width]]
+name = "nacelle outer width"
+node = ["ExteriorStatic"]
+y = 1.50
+x = 3.751
+tolerance_m = 0.035
+
+[[width]]
+name = "tailplane half-span"
+node = ["ExteriorStatic", "ElevatorL", "ElevatorR"]
+y = -10.80
+x = 5.027
+tolerance_m = 0.035
+
+[[part]]
+name = "propeller spinner"
+node = ["SpinnerR", "SpinnerL"]
+at_y = { front = 4.369 }
+at_z = { middle = 0.000 }
+tolerance_m = 0.03
+
+[[part]]
+name = "main wheel"
+node = ["GearWheelR_tyre"]
+at_y = { middle = 0.785 }
+at_z = { low = -2.366 }
+tolerance_m = 0.025
+
+[[part]]
+name = "tail wheel"
+node = ["GearWheelTail_tyre"]
+at_y = { middle = -8.894 }
+at_z = { low = -1.392 }
+tolerance_m = 0.025

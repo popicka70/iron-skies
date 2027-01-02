@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_FLEET_COUNT = 58
+EXPECTED_FLEET_COUNT = 59
 
 VALID_COOLING_TYPES = frozenset({"liquid", "air", "jet", "rocket"})
 VALID_PROP_GOVERNOR_TYPES = frozenset({
@@ -55,7 +55,7 @@ VALID_EXTINGUISHER_TYPES = frozenset({"none", "co2", "methyl_bromide"})
 
 # Historical propulsion & airframe reference sets (ADR-0068 / Spec 0158 / Spec 0159 / Spec 0160).
 KNOWN_AIR_COOLED_RADIALS = frozenset({
-    "a20g", "a6m2", "b17g", "b24j", "b25j", "b26b", "c47", "cr42", "d3a1", "fokker-dr1", "fw190-a8", "halifax-b3", "hs129",
+    "a20g", "a6m2", "b17g", "b24j", "b25j", "b26b", "c47", "cr42", "d3a1", "fokker-dr1", "fw190-a8", "g4m1", "halifax-b3", "hs129",
     "i16", "il4", "ju52-3m", "la5fn", "la7", "nieuport-17", "p47b", "p47d-25", "po2",
     "sm79", "sopwith-camel", "sopwith-triplane", "tu2", "wellington-bx",
 })

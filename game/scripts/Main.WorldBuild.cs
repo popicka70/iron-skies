@@ -963,6 +963,7 @@ public partial class Main : Node3D
             or "ar234-b2" or "me262-a1a" or "ho229-v3" or "me163-b1a" => "spitfire-mk9",
         "a6m2" => "p51d-25",
         "d3a1" => "p38j",
+        "g4m1" => "p38j",
         "cr42" => "hurricane-mk2b",
         "mc202" or "sm79" => "spitfire-mk9",
         "ju87d" => "hurricane-mk2b",

@@ -494,4 +494,23 @@ public static partial class FleetExteriorKinematicsModel
         thirdWheel: W(0.350f),
         flapLeft: H(0.9967f, -0.0473f, 0.0654f),
         flapMaxDeg: 45.0f);
+
+    // Mitsubishi G4M1 Model 11 ("Betty", twin MK4A Kasei 11 long-range torpedo/level bomber;
+    // plane-bisected zero-pivot ailerons, nacelle-slotted split flaps 45 deg, elevators, single
+    // tall rudder, fixed cockpit greenhouse, retractable 1320x400 mm nacelle main gear and fixed
+    // 500x170 mm tailwheel).
+    private static readonly KinematicsProfile ProfileG4m1 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 16.0f,
+        elevatorUpDeg: 25.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9900f, -0.0850f, 0.1129f),
+        elevatorLeft: H(0.9999f, 0.0000f, -0.0131f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.660f),
+        thirdWheel: W(0.250f),
+        flapLeft: H(0.9886f, -0.0904f, 0.1201f),
+        flapMaxDeg: 45.0f);
 }

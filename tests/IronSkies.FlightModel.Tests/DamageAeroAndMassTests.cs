@@ -129,7 +129,7 @@ public sealed class DamageAeroAndMassTests
     public void All27AircraftWithDeferredIntactFuelShift_ExhibitNonzeroCogShiftMomentsOnDetachment()
     {
         string[] ids = AllAircraftIds();
-        Assert.Equal(58, ids.Length);
+        Assert.Equal(59, ids.Length);
 
         // Spec 0158 populated fuelTanks[] on all 47 aircraft; the 27 newly-tanked aircraft carry
         // intactFuelMassShift: false so intact flight keeps CoG at datum while detachment and
@@ -168,7 +168,7 @@ public sealed class DamageAeroAndMassTests
             Assert.True(tailCg.X > 0.02, $"{id}: detaching tailplanes must shift CoG forward (+X), got {tailCg}");
         }
 
-        Assert.Equal(29, deferredShiftCount);
+        Assert.Equal(30, deferredShiftCount);
     }
 
     // ---- 3. Wing-detachment cascade (engines, props, stores, wing fuel) -----------------------
@@ -683,7 +683,7 @@ public sealed class DamageAeroAndMassTests
     public void SeededRandomDetachmentMasks_1000CasesAcrossAll47Aircraft_MaintainSpdInertiaFiniteStateAndContinuousMomentum()
     {
         string[] ids = AllAircraftIds();
-        Assert.Equal(58, ids.Length);
+        Assert.Equal(59, ids.Length);
 
         var defs = new AircraftDefinition[ids.Length];
         var layouts = new AirframeHitboxLayout[ids.Length];

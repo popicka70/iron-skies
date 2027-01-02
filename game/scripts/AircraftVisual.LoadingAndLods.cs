@@ -183,6 +183,7 @@ public sealed partial class AircraftVisual : Node3D
                 || IsBombBayCutaway(mesh)
                 || IsProtectedCrewStationExteriorNode(mesh, name)
                 || _propBladeNodeSet.Contains(mesh)
+                || (_exteriorCanopyMaterial is not null && mesh.MaterialOverride == _exteriorCanopyMaterial)
                 || name.StartsWith("PropDisc_", StringComparison.Ordinal))
             {
                 continue;
