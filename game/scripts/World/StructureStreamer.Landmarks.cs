@@ -108,6 +108,17 @@ public sealed partial class StructureStreamer : Node3D
                 if (!precincts.Add(precinct))
                     GD.PushWarning($"Structures: landmark {entry.Id} has an invalid precinct");
             }
+            else if (string.Equals(entry.Kind, "works", StringComparison.OrdinalIgnoreCase) && entry.Ring.Length >= 3)
+            {
+                // Suppress overlapping modern OSM generic buildings, trees, and grass inside industrial works
+                // footprints at runtime without requiring offline ISST v2 cell rebuilds (Spec 0212).
+                var precinct = new (double E, double N)[entry.Ring.Length];
+                for (int i = 0; i < precinct.Length; i++)
+                {
+                    precinct[i] = (entry.Ring[i][0], entry.Ring[i][1]);
+                }
+                precincts.Add(precinct);
+            }
 
             if (landmarks is null || palette is null)
                 continue;

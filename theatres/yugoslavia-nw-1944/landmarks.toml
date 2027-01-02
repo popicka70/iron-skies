@@ -100,3 +100,126 @@ height_m = 20.6 # Upper Courtyard Residential Palas ridge above H0; flanked by c
 ground_fit = "max_skirt" # Steep lakefront cliff crest above Lake Bled; flared -26 m karst rock pedestal encloses the runtime earth skirt.
 model = "bled-castle"
 model_heading_deg = 290 # +X WNW along the Upper-to-Lower Courtyard axis (long edge bears 289.94 deg).
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "rijeka-romsa-refinery"
+name = "ROMSA Oil Refinery & Torpedo Works, Rijeka"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Croatia, refinery): Raffineria Oli Minerali S.A. (Fiume) coastal crude refinery beside the Whitehead torpedo plant; bombed heavily by 15th AF 1944-45.
+lat = 45.33100
+lon = 14.41400
+heading_deg = 114.0
+length_m = 860.0
+width_m = 460.0
+height_m = 14.0
+style = "refinery"
+chimneys = 5
+chimney_m = 42.0
+replace_generic = false
+
+[[landmark]]
+id = "sisak-oil-refinery"
+name = "Sisak Oil Refinery (Caprag)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Croatia, refinery): Former Shell Sava-valley crude oil refinery south of Zagreb; bombed by 15th AF during the 1944 Balkans Oil Campaign.
+lat = 45.45850
+lon = 16.39200
+heading_deg = 152.0
+length_m = 820.0
+width_m = 500.0
+height_m = 13.0
+style = "refinery"
+chimneys = 4
+chimney_m = 38.0
+replace_generic = false
+
+[[landmark]]
+id = "slavonski-brod-rail-refinery"
+name = "Slavonski Brod Oil Depot & Rail Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Croatia, refinery): Đuro Đaković locomotive/rail works and Sava crossing oil hub; subjected to 27 Allied air raids in 1944-45.
+lat = 45.16650
+lon = 18.01550
+heading_deg = 84.0
+length_m = 880.0
+width_m = 460.0
+height_m = 13.0
+style = "refinery"
+chimneys = 4
+chimney_m = 40.0
+replace_generic = false
+
+[[landmark]]
+id = "jesenice-steelworks"
+name = "Jesenice Iron & Steel Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Slovenia, steelworks): Kranjska industrijska družba Alpine valley steelworks along the Sava Dolinka railway corridor.
+lat = 46.43450
+lon = 14.04100
+heading_deg = 128.0
+length_m = 860.0
+width_m = 380.0
+height_m = 18.0
+style = "steelworks"
+chimneys = 4
+chimney_m = 54.0
+replace_generic = false
+
+[[landmark]]
+id = "maribor-tezno-aero-works"
+name = "Maribor Tezno Aero-Engine Works (VDM Luftfahrtwerke)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Slovenia, aircraft_factory): Major Luftwaffe aircraft-engine and component dispersal complex in Styria; bombed 29 times by 15th AF 1944-45.
+lat = 46.53300
+lon = 15.67500
+heading_deg = 148.0
+length_m = 840.0
+width_m = 480.0
+height_m = 15.0
+style = "aircraft_factory"
+chimneys = 3
+chimney_m = 46.0
+replace_generic = false
+
+[[landmark]]
+id = "zenica-steelworks"
+name = "Zenica Iron & Steel Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Bosnia and Herzegovina, steelworks): Largest metallurgical complex in Yugoslavia along the Bosna river valley.
+lat = 44.21250
+lon = 17.90400
+heading_deg = 164.0
+length_m = 1020.0
+width_m = 480.0
+height_m = 20.0
+style = "steelworks"
+chimneys = 5
+chimney_m = 58.0
+replace_generic = false
+
+[[landmark]]
+id = "bosanski-brod-refinery"
+name = "Bosanski Brod Crude Oil Refinery"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Bosnia and Herzegovina, refinery): Historic Sava-bank crude refinery opposite Slavonski Brod; primary Balkans fuel hub bombed heavily in 1944.
+lat = 45.13450
+lon = 17.98900
+heading_deg = 68.0
+length_m = 860.0
+width_m = 540.0
+height_m = 14.0
+style = "refinery"
+chimneys = 4
+chimney_m = 40.0
+replace_generic = false

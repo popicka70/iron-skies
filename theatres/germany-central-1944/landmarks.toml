@@ -48,3 +48,43 @@ height_m = 42.5 # Gaetano Chiaveri 1755 Italian Baroque court cathedral (outer a
 west_towers_m = 83.3 # Slender four-tier open columned Baroque bell tower with verdigris-copper onion cupola and gilded cross facing Schlossplatz (+Y).
 model = "hofkirche-dresden"
 model_heading_deg = 141 # +X SE toward Residenzschloss (edge bears 140.81 deg; +Y NE bell tower toward Schlossplatz & Augustusbruecke).
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "leuna-merseburg"
+name = "I.G. Farben Leuna Synthetic Fuel Works, Merseburg"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Germany, synthetic_fuel): Ammoniakwerk Merseburg (I.G. Farben) — largest Reich Bergius hydrogenation aviation-fuel plant (~600 kt/yr); heaviest flak concentration in Europe, raided 22 times 1944-45.
+lat = 51.31600
+lon = 12.01800
+heading_deg = 8.0
+length_m = 1400.0
+width_m = 760.0
+height_m = 20.0
+style = "synthetic_fuel"
+chimneys = 8
+chimney_m = 95.0
+replace_generic = false
+model = "leuna-merseburg"
+model_heading_deg = 8.0
+
+[[landmark]]
+id = "zeitz-troeglitz-brabag"
+name = "BRABAG Zeitz–Tröglitz Synthetic Oil Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Germany, synthetic_fuel): Braunkohle-Benzin AG brown-coal hydrogenation plant in Saxony-Anhalt; prime USAAF 8th AF Oil Campaign target May 1944-Jan 1945.
+lat = 51.06400
+lon = 12.19200
+heading_deg = 40.0
+length_m = 1020.0
+width_m = 640.0
+height_m = 18.0
+style = "synthetic_fuel"
+chimneys = 6
+chimney_m = 80.0
+replace_generic = false

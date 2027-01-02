@@ -116,3 +116,92 @@ osm = "way/30964149" # Porta San Giacomo (9.13 x 19.05 m) anchor; model traces a
 height_m = 16.3 # Porta San Giacomo triumphal-arch pediment (1592); battered Venetian sandstone scarp walls rise ~12-18 m on the downhill slopes with -22 m footings.
 model = "bergamo-citta-alta-walls"
 model_heading_deg = 131 # Porta San Giacomo anchor ring long edge bears 130.64 deg (+X downhill SE).
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "porto-marghera-refinery"
+name = "Porto Marghera Oil Refineries & Docks, Venice"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Italy, refinery): Venice lagoon industrial hub (AGIP refinery, aluminium smelters, chemical works, oil docks); major 15th AF target 1944-45.
+lat = 45.45650
+lon = 12.23850
+heading_deg = 124.0
+length_m = 1180.0
+width_m = 680.0
+height_m = 14.0
+style = "refinery"
+chimneys = 6
+chimney_m = 46.0
+replace_generic = false
+
+[[landmark]]
+id = "trieste-aquila-refinery"
+name = "Aquila Oil Refinery & Monfalcone Docks, Trieste"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Italy, refinery): Premier Adriatic crude refinery in the Bay of Muggia; heavily bombed by 15th AF on 10 June 1944.
+lat = 45.60900
+lon = 13.80500
+heading_deg = 142.0
+length_m = 960.0
+width_m = 560.0
+height_m = 14.0
+style = "refinery"
+chimneys = 5
+chimney_m = 44.0
+replace_generic = false
+
+[[landmark]]
+id = "fiat-mirafiori-turin"
+name = "Fiat Mirafiori Vehicle & Aero Works, Turin"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Italy, aircraft_factory): Italy's largest industrial plant producing military vehicles, tanks, and Fiat aircraft engines; repeatedly hit by RAF Bomber Command.
+lat = 45.02750
+lon = 7.62800
+heading_deg = 16.0
+length_m = 1120.0
+width_m = 620.0
+height_m = 15.0
+style = "aircraft_factory"
+chimneys = 3
+chimney_m = 52.0
+replace_generic = false
+
+[[landmark]]
+id = "breda-sesto-milan"
+name = "Breda Steel, Ordnance & Aircraft Works, Sesto San Giovanni (Milan)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Italy, steelworks): Società Italiana Ernesto Breda heavy steel, artillery, locomotive, and aircraft complex northeast of Milan.
+lat = 45.53450
+lon = 9.21650
+heading_deg = 22.0
+length_m = 1160.0
+width_m = 580.0
+height_m = 19.0
+style = "steelworks"
+chimneys = 5
+chimney_m = 60.0
+replace_generic = false
+
+[[landmark]]
+id = "ansaldo-cornigliano-genoa"
+name = "Ansaldo Shipyards & Ilva Steelworks, Genoa"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Italy, shipyard): Genoa-Sestri Ponente & Cornigliano naval shipyard (battleship Roma) and coastal steelworks; bombed by RAF & 15th AF.
+lat = 44.41250
+lon = 8.86700
+heading_deg = 98.0
+length_m = 1140.0
+width_m = 480.0
+height_m = 18.0
+style = "shipyard"
+chimneys = 3
+chimney_m = 54.0
+replace_generic = false

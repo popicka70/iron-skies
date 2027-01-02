@@ -45,3 +45,73 @@ osm = "relation/11335890"
 height_m = 9.5 # Curtain-wall walk; the three lake-face tower shafts reach 20.5 m.
 model = "olavinlinna"
 model_heading_deg = 44 # +X along the long edge (ring long edge bears 43.7 deg).
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "tampere-tampella-vl-works"
+name = "Tampere Tampella Foundry & State Aircraft Works (VL)"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Finland, aircraft_factory): Finland's industrial heartland — Tampella artillery/locomotive works & Valtion Lentokonetehdas aircraft plant; bombed 1939-44.
+lat = 61.50300
+lon = 23.76000
+heading_deg = 14.0
+length_m = 860.0
+width_m = 440.0
+height_m = 15.0
+style = "aircraft_factory"
+chimneys = 3
+chimney_m = 50.0
+replace_generic = false
+
+[[landmark]]
+id = "imatra-hydro-power-station"
+name = "Imatrankoski Hydroelectric Power Station"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Finland, hydro_power): Finland's largest hydroelectric power station on the Vuoksi river near the Karelian front; heavily defended by Bofors & 76 mm AA.
+lat = 61.16800
+lon = 28.77350
+heading_deg = 32.0
+length_m = 560.0
+width_m = 320.0
+height_m = 24.0
+style = "hydro_power"
+replace_generic = false
+
+[[landmark]]
+id = "helsinki-hietalahti-shipyard"
+name = "Helsinki Hietalahti (Sandviken) Shipyard & Power Plant"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Finland, shipyard): Sandviken drydocks, icebreaker shipyard, and Salmisaari coal power plant; target of February 1944 Soviet Great Raids on Helsinki.
+lat = 60.15900
+lon = 24.92250
+heading_deg = 134.0
+length_m = 780.0
+width_m = 400.0
+height_m = 17.0
+style = "shipyard"
+chimneys = 2
+chimney_m = 50.0
+replace_generic = false
+
+[[landmark]]
+id = "kotka-karhula-industrial"
+name = "Kotka–Karhula Port, Pulp & Power Complex"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Finland, power_station): Gulf of Finland export harbour, industrial sawmills/pulp works, and coastal power station raided repeatedly in 1941-44.
+lat = 60.47150
+lon = 26.94250
+heading_deg = 42.0
+length_m = 820.0
+width_m = 440.0
+height_m = 20.0
+style = "power_station"
+chimneys = 4
+chimney_m = 58.0
+replace_generic = false

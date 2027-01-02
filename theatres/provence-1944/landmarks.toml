@@ -235,3 +235,24 @@ height_m = 9.0 # Bastioned curtain/rampart height.
 replace_generic = false
 model = "fort-saint-nicolas-marseille"
 model_heading_deg = 3.658 # +X north along the citadel axis toward the Vieux-Port.
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "berre-oil-refinery"
+name = "Étang de Berre Oil Refinery, Provence"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (France, refinery): Mediterranean refinery complex on the Étang de Berre near Marseille; targeted prior to Operation Dragoon (Aug 1944).
+lat = 43.47950
+lon = 5.17450
+heading_deg = 112.0
+length_m = 1060.0
+width_m = 620.0
+height_m = 14.0
+style = "refinery"
+chimneys = 5
+chimney_m = 42.0
+replace_generic = false

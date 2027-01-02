@@ -1016,12 +1016,18 @@ public partial class Main : Node3D
 
         if (_strategicFacilityKit is not null && _strategicResolver is not null)
         {
+            const double StrategicRenderBubbleM = 45_000.0;
             int written = 0;
             int flatCompIdx = 0;
             for (int f = 0; f < _stratActiveFacilities.Length && written < _stratRenderScratch.Length; f++)
             {
                 StrategicFacilitySpec fac = _stratActiveFacilities[f];
                 Vec3 origin = _stratFacilityOrigins[f];
+                if (!WithinRadius(origin.X, origin.Y, focus.X, focus.Y, StrategicRenderBubbleM))
+                {
+                    flatCompIdx += fac.Components.Length;
+                    continue;
+                }
                 for (int c = 0; c < fac.Components.Length && written < _stratRenderScratch.Length; c++)
                 {
                     StrategicComponentSpec comp = fac.Components[c];

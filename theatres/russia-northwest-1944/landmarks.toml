@@ -195,3 +195,41 @@ height_m = 12.0
 replace_generic = false
 model = "oreshek-fortress"
 model_heading_deg = 25.4779 # +X along the long island axis; OSM envelope heading.
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "kirov-tank-plant-leningrad"
+name = "Kirov Plant (Heavy Tank & Artillery Works), Leningrad"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Russia, steelworks): Historic Putilov / Kirov Plant producing KV-1 heavy tanks and artillery just 4 km from the Leningrad siege front line.
+lat = 59.87850
+lon = 30.26100
+heading_deg = 112.0
+length_m = 1220.0
+width_m = 640.0
+height_m = 20.0
+style = "steelworks"
+chimneys = 6
+chimney_m = 64.0
+replace_generic = false
+
+[[landmark]]
+id = "baltic-shipyard-leningrad"
+name = "Baltic Shipyard & Admiralty Yards, Leningrad"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Russia, shipyard): Major Neva-mouth Baltic Fleet shipyards building cruisers, submarines, and repairing capital ships under siege.
+lat = 59.92250
+lon = 30.26400
+heading_deg = 42.0
+length_m = 1080.0
+width_m = 480.0
+height_m = 18.0
+style = "shipyard"
+chimneys = 3
+chimney_m = 54.0
+replace_generic = false

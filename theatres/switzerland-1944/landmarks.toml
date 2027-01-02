@@ -92,3 +92,58 @@ crossing_m = 71.0 # Central Gothic green-copper crossing fleche spire (flanked b
 crossing_spire = true
 model = "st-pierre-geneva"
 model_heading_deg = 106 # +X ESE from Corinthian west portico toward polygonal east choir apse (oriented envelope long edge bears 106.44 deg).
+
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "schaffhausen-georg-fischer"
+name = "Georg Fischer Iron & Engineering Works, Schaffhausen"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Switzerland, steelworks): Major Swiss foundry and machine works along the High Rhine; neutral city accidentally bombed by USAAF B-24s on 1 April 1944.
+lat = 47.70550
+lon = 8.63600
+heading_deg = 68.0
+length_m = 720.0
+width_m = 380.0
+height_m = 16.0
+style = "steelworks"
+chimneys = 3
+chimney_m = 48.0
+replace_generic = false
+
+[[landmark]]
+id = "basel-kleinhuningen-chemical"
+name = "Basel Chemical Works & Kleinhüningen Rhine Port"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Switzerland, chemical_works): Ciba / Sandoz / Geigy chemical complexes and Rhine harbour oil silos at the Swiss-German-French tripoint.
+lat = 47.57500
+lon = 7.58950
+heading_deg = 168.0
+length_m = 880.0
+width_m = 480.0
+height_m = 18.0
+style = "chemical_works"
+chimneys = 4
+chimney_m = 56.0
+replace_generic = false
+
+[[landmark]]
+id = "baden-brown-boveri"
+name = "Brown, Boveri & Cie Turbine Works, Baden"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Switzerland, power_station): Flagship Swiss heavy electrical, steam-turbine, and locomotive manufacturing halls beside the Limmat.
+lat = 47.47950
+lon = 8.30850
+heading_deg = 146.0
+length_m = 680.0
+width_m = 360.0
+height_m = 18.0
+style = "power_station"
+chimneys = 2
+chimney_m = 46.0
+replace_generic = false

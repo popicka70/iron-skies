@@ -136,3 +136,23 @@ model_heading_deg = 30.7675 # +X ENE across cour d'honneur toward Grand Gate (-X
 ground_fit = "max_skirt" # 8.0 m garden-to-forecourt slope (136.8..144.8 m MSL); -12 m masonry retaining terrace keeps cour d'honneur level.
 replace_generic = false
 
+# ---------------------------------------------------------------------------
+# Spec 0212 — Strategic WW2 Industrial Complexes & Oil Refineries
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "stalowa-wola-steelworks"
+name = "Stalowa Wola Steel & Artillery Works"
+kind = "works"
+source = "manual"
+# Spec 0212 industrial complex (Poland, steelworks): Pre-war Polish Central Industrial Region (COP) flagship alloy-steel and artillery plant operated as Stahlwerke Braunschweig.
+lat = 50.56200
+lon = 22.06300
+heading_deg = 132.0
+length_m = 960.0
+width_m = 520.0
+height_m = 18.0
+style = "steelworks"
+chimneys = 4
+chimney_m = 56.0
+replace_generic = false
